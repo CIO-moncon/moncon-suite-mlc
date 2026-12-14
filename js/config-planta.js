@@ -45,7 +45,6 @@ export const CONFIG_PLANTA = {
     { id: 'ciclos', href: './ciclos.html', etiqueta: 'Ciclos', icono: 'fa-gauge-dial', roles: [] },
     { id: 'hallazgos', href: './hallazgos.html', etiqueta: 'Hallazgos', icono: 'fa-clipboard-check', roles: [] },
     { id: 'terreno', href: './terreno.html', etiqueta: 'Terreno PWA', icono: 'fa-mobile-screen-button', roles: [] },
-    { id: 'ruf-rul', href: './ruf-rul.html', etiqueta: 'RUF / RUL', icono: 'fa-chart-line', roles: [] },
     { id: 'dynamox', href: './sensores-dynamox.html', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast', roles: [] },
     { id: 'control-sap', href: './control-sap.html', etiqueta: 'Control SAP', icono: 'fa-clipboard-list', roles: [] },
     { id: 'informes-om', href: './informes-om.html', etiqueta: 'Informes OM', icono: 'fa-file-shield', roles: [] },

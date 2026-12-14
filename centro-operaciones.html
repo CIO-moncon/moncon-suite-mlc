@@ -23,7 +23,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ae"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
   <script type="module" src="./js/tv.js?v=2026-04-06a"></script>
   <script type="module" src="./js/audit.js?v=2026-04-06a"></script>
 </head>
@@ -94,6 +94,7 @@
             <a href="./control-sap.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">SAP</a>
             <a href="./mediciones-tag.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Vibraciones</a>
             <a href="./analisis-aceite.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Aceite</a>
+            <a id="coLinkRufRul" href="#coRulSection" class="px-2 py-1 rounded bg-cyan-50 border border-cyan-300 hover:border-cyan-500 text-cyan-800 font-bold">RUF / RUL ↓</a>
           </div>
         </div>
       </div>
@@ -131,8 +132,42 @@
       </div>
     </section>
 
-    <!-- 5 TARJETAS DE ESTADO POR TÉCNICA -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    <!-- RANGO DE FECHAS GLOBAL + ANOTACIONES DE CAMBIOS / INTERVENCIONES -->
+    <section id="coGlobalRangeSection" class="glass-card mp-card rounded-2xl p-3.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
+            <i class="fa-solid fa-calendar-days text-cyan-600 mr-1.5"></i>Rango de Fechas Global (Todo 360° &amp; RUF/RUL)
+          </span>
+          <select id="coGlobalPreset" class="glass-input rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800">
+            <option value="all" selected>Todo el historial</option>
+            <option value="3m">Últimos 3 meses</option>
+            <option value="6m">Últimos 6 meses</option>
+            <option value="12m">Último año</option>
+            <option value="last6">Últimas 6 med.</option>
+            <option value="last12">Últimas 12 med.</option>
+          </select>
+          <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-0.5">
+            <label for="coGlobalFrom" class="text-[10px] font-bold text-slate-500">Desde</label>
+            <input id="coGlobalFrom" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
+            <label for="coGlobalTo" class="text-[10px] font-bold text-slate-500">Hasta</label>
+            <input id="coGlobalTo" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
+            <button id="coGlobalClear" type="button" class="text-[10px] font-bold text-blue-600 hover:underline px-1">Limpiar</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="coChangeDate" type="date" title="Fecha del cambio / mantención" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] text-slate-800" />
+          <input id="coChangeNote" type="text" placeholder="Anotar cambio (ej. Cambio aceite / rodamiento)" class="rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-[11px] text-slate-800 w-56" />
+          <button id="coChangeAddBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold transition">
+            <i class="fa-solid fa-plus mr-1"></i>Anotar hito
+          </button>
+        </div>
+      </div>
+      <div id="coChangeList" class="hidden flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+    </section>
+
+    <!-- 6 TARJETAS DE ESTADO POR TÉCNICA + RUL -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
       <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
         <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
           <span><i class="fa-solid fa-rotate text-sky-600 mr-1"></i>Ciclo Monitoreo</span>
@@ -177,26 +212,53 @@
         <div id="kpiOilVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiOilSub" class="text-[11px] text-slate-500">Sin muestras de aceite</div>
       </div>
+
+      <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-hourglass-half text-cyan-600 mr-1"></i>RUL Estimado</span>
+          <span id="kpiRulBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
+        </div>
+        <div id="kpiRulVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
+        <div class="flex items-center justify-between gap-1">
+          <span id="kpiRulSub" class="text-[11px] text-slate-500 truncate">Requiere serie histórica</span>
+          <a id="kpiRulLink" href="#coRulSection" class="text-[10px] font-bold text-cyan-700 hover:underline shrink-0">Ver curva ↓</a>
+        </div>
+      </div>
     </section>
 
-    <!-- GRÁFICO CRUZADO MULTI-TÉCNICA (DOBLE EJE Y) -->
+    <!-- GRÁFICO CRUZADO MULTI-TÉCNICA (HASTA 5 VARIABLES) -->
     <section class="glass-card mp-card rounded-2xl p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Gráfico Cruzado Multi-Técnica (Doble Eje)
+            <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Gráfico Cruzado Multi-Técnica (Hasta 5 Variables)
           </h2>
-          <p class="text-[11px] text-slate-500">Superpone cualquier variable de Vibraciones/Temperatura con cualquier variable de Análisis de Aceite en la misma línea de tiempo.</p>
+          <p class="text-[11px] text-slate-500">Superpone hasta 5 variables de Vibraciones/Temperatura y/o Análisis de Aceite en el mismo rango de fechas.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block"></span>
-            <select id="coSeriesA" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800 max-w-[260px]"></select>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>
-            <select id="coSeriesB" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800 max-w-[260px]"></select>
-          </div>
+        <button id="coBtnTop5Oil" type="button" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-sm shrink-0">
+          <i class="fa-solid fa-oil-can mr-1.5"></i>Cargar Top 5 Aceite
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-600 shrink-0"></span>
+          <select id="coSeriesA" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
+          <select id="coSeriesB" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-purple-600 shrink-0"></span>
+          <select id="coSeriesC" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-600 shrink-0"></span>
+          <select id="coSeriesD" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+          <select id="coSeriesE" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
       </div>
       <div class="h-80 w-full">
@@ -223,18 +285,96 @@
       </div>
     </section>
 
-    <!-- RANKING TOP 10 BAD ACTORS (CIERRE DE LAZO PDM x SAP) -->
-    <section id="coBadActorsSection" class="glass-card mp-card mp-card--crit rounded-2xl p-4 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- PROYECCIÓN RUF / RUL PREDICTIVO INTEGRADA (ISO 20816-3 + TRIBOLOGÍA) -->
+    <section id="coRulSection" class="glass-card mp-card rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-ranking-star text-rose-500 mr-1.5"></i>Top 10 Bad Actors de Planta (PdM × SAP)
+            <i class="fa-solid fa-hourglass-half text-cyan-600 mr-1.5"></i>Proyección RUF / RUL Predictivo (ISO 20816-3 &amp; Tribología)
           </h2>
-          <p class="text-[11px] text-slate-500">Priorización automática según reincidencia de hallazgos, ciclos acotados (&lt;30d) y backlog/reprogramaciones SAP. Haz clic en un equipo para abrir su vista 360°.</p>
+          <p class="text-[11px] text-slate-500">Proyección Lineal y Exponencial con rango de fechas configurable usando todos los datos reales de Vibraciones, Temperatura y Aceite.</p>
         </div>
-        <span id="coBadActorsBadge" class="mp-chip mp-chip--crit text-[10px]">Calculando…</span>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="coIsoGroup" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="group1">Grupo 1 (&gt;300 kW)</option>
+            <option value="group2">Grupo 2 (15–300 kW)</option>
+          </select>
+          <select id="coIsoSupport" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="rigid">Base Rígida</option>
+            <option value="flexible">Base Flexible</option>
+          </select>
+          <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-xl px-2.5 py-1">
+            <label for="coCollapseLimit" class="text-[11px] font-bold text-slate-500">Colapso Vib:</label>
+            <input id="coCollapseLimit" type="number" step="0.5" min="2" value="11.0" class="w-14 text-xs font-bold text-rose-600 mono text-center focus:outline-none" />
+            <span class="text-[11px] text-slate-400">mm/s</span>
+          </div>
+        </div>
       </div>
-      <div id="coBadActorsTable" class="mp-table-wrap overflow-x-auto text-xs text-slate-600">Cargando ranking de planta…</div>
+
+      <!-- Barra de selección de variable, cruce Aceite/Vib, umbral y rango de fechas -->
+      <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-1.5 flex-1 min-w-[210px]">
+          <label for="coRulSeries" class="text-[11px] font-bold text-blue-700 shrink-0">Variable 1:</label>
+          <select id="coRulSeries" class="glass-input flex-1 rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800 max-w-[290px]"></select>
+        </div>
+        <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
+          <label for="coRulLimit" class="text-[11px] font-bold text-slate-500">Lím. 1:</label>
+          <input id="coRulLimit" type="number" step="0.5" min="0.5" value="11" class="w-16 text-xs font-bold text-rose-600 mono text-center focus:outline-none" />
+        </div>
+        <div class="flex items-center gap-1.5 flex-1 min-w-[210px]">
+          <label for="coRulCrossSeries" class="text-[11px] font-bold text-purple-700 shrink-0">Cruzar con:</label>
+          <select id="coRulCrossSeries" class="glass-input flex-1 rounded-lg bg-white border border-purple-300 px-2 py-1 text-xs font-semibold text-slate-800 max-w-[290px]"></select>
+        </div>
+        <div class="flex items-center gap-1 bg-white border border-purple-300 rounded-lg px-2 py-1">
+          <label for="coRulCrossLimit" class="text-[11px] font-bold text-slate-500">Lím. 2:</label>
+          <input id="coRulCrossLimit" type="number" step="0.5" min="0.5" value="100" class="w-16 text-xs font-bold text-purple-700 mono text-center focus:outline-none" />
+        </div>
+        <select id="coRulPreset" class="glass-input rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800">
+          <option value="all" selected>Todo el historial</option>
+          <option value="last6">Últimas 6</option>
+          <option value="last12">Últimas 12</option>
+          <option value="6m">Últimos 6 meses</option>
+          <option value="12m">Último año</option>
+        </select>
+        <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-0.5">
+          <label for="coRulFrom" class="text-[10px] font-bold text-slate-500">Desde</label>
+          <input id="coRulFrom" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
+          <label for="coRulTo" class="text-[10px] font-bold text-slate-500">Hasta</label>
+          <input id="coRulTo" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
+          <button id="coRulClearDates" type="button" class="text-[10px] font-bold text-blue-600 hover:underline px-1">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Límites ISO 20816-3</div>
+          <div id="coRulIsoZones" class="font-bold text-slate-800 mt-1 mono">B/C: 4.5 · C/D: 7.1 mm/s</div>
+          <div id="coRulDataCount" class="text-[11px] text-slate-500 mt-0.5">—</div>
+        </div>
+        <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-3">
+          <div class="text-[10px] font-bold uppercase text-blue-700">RUL Vibración</div>
+          <div id="coRulVibVal" class="text-base font-extrabold text-slate-900 mt-0.5 mono">—</div>
+          <div id="coRulVibSub" class="text-[11px] text-slate-600">Sin serie de vibraciones</div>
+        </div>
+        <div class="rounded-xl border border-purple-200 bg-purple-50/60 p-3">
+          <div class="text-[10px] font-bold uppercase text-purple-700">RUL Tribología (Aceite)</div>
+          <div id="coRulOilVal" class="text-base font-extrabold text-slate-900 mt-0.5 mono">—</div>
+          <div id="coRulOilSub" class="text-[11px] text-slate-600">Sin serie de aceite</div>
+        </div>
+        <div class="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3">
+          <div class="text-[10px] font-bold uppercase text-cyan-800">RUF &amp; Ventana Crítica</div>
+          <div id="coRulMinVal" class="text-base font-extrabold text-slate-900 mt-0.5 mono">—</div>
+          <div id="coRulMinSub" class="text-[11px] text-slate-600">Selecciona un equipo MH</div>
+        </div>
+      </div>
+
+      <div id="coRufSummaryBox" class="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700">
+        <strong class="text-slate-900">Dictamen RUF (Modo de Falla Probable):</strong> <span id="coRufText">Consulta un equipo MH para evaluar tendencia y modo de falla.</span>
+      </div>
+
+      <div class="h-72 w-full">
+        <canvas id="coRulChart"></canvas>
+      </div>
     </section>
 
     <!-- CORRELACIÓN CRUZADA 360° CON PANCHA (VIBRACIONES × ACEITE × HALLAZGOS × SAP) -->
@@ -258,8 +398,22 @@
       <div id="coPanchaResult" class="text-xs text-slate-500">Consulta un equipo MH y presiona "Analizar 360° con Pancha".</div>
     </section>
 
+    <!-- RANKING TOP 10 BAD ACTORS (CIERRE DE LAZO PDM x SAP) -->
+    <section id="coBadActorsSection" class="glass-card mp-card mp-card--crit rounded-2xl p-4 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid fa-ranking-star text-rose-500 mr-1.5"></i>Top 10 Bad Actors de Planta (PdM × SAP)
+          </h2>
+          <p class="text-[11px] text-slate-500">Priorización automática según reincidencia de hallazgos, ciclos acotados (&lt;30d) y backlog/reprogramaciones SAP. Haz clic en un equipo para abrir su vista 360°.</p>
+        </div>
+        <span id="coBadActorsBadge" class="mp-chip mp-chip--crit text-[10px]">Calculando…</span>
+      </div>
+      <div id="coBadActorsTable" class="mp-table-wrap overflow-x-auto text-xs text-slate-600">Cargando ranking de planta…</div>
+    </section>
+
   </main>
 
-  <script type="module" src="./js/centro-operaciones.js?v=2026-12-14v"></script>
+  <script type="module" src="./js/centro-operaciones.js?v=2026-12-14ao"></script>
 </body>
 </html>

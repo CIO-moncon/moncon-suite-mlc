@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ah';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
@@ -21,6 +21,7 @@ let currentMh = '';
 let currentData = null;
 let availableSeries = []; // [{ id, label, unit, source, points: [{ fecha, val }] }]
 let crossChart = null;
+let rulChart = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,18 +56,47 @@ function setBadge(id, text, cls) {
   el.className = `px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}`;
 }
 
+function normalizeFechaIso(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{5}$/.test(s)) {
+    const ms = (Number(s) - 25569) * 86400000;
+    return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : s;
+  }
+  const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{2,4})$/);
+  if (m) {
+    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${y}-${m[2]}-${m[1]}`;
+  }
+  const dt = new Date(s);
+  return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : s;
+}
+
 // ============================================================================
 // Extracción de series históricas (Vibraciones/Temp + Aceite) para gráfico cruzado
 // ============================================================================
 function buildCrossSeries(vibRecords, oilComponents) {
   const series = [];
 
-  // 1. Series desde Mediciones TAG (Vibraciones / Temperatura / CF+)
-  const orderedVib = [...(vibRecords || [])].sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+  // 1. Series desde Mediciones TAG (Vibraciones / Temperatura / CF+) + Máximo Global por fecha
+  const orderedVib = [...(vibRecords || [])]
+    .map((r) => ({ ...r, _isoFecha: normalizeFechaIso(r && r.fecha) }))
+    .filter((r) => r._isoFecha)
+    .sort((a, b) => a._isoFecha.localeCompare(b._isoFecha));
+
   const vibBuckets = {};
+  const globalVibByDate = {};
+  const globalTempByDate = {};
+  const globalCfByDate = {};
+
   orderedVib.forEach((rec) => {
-    if (!rec.fecha) return;
-    // Soportar tanto nuevo formato `sections` como antiguo `pulleys`/`points`
+    const fecha = rec._isoFecha;
+    const pushPoint = (id, label, unit, val) => {
+      if (!vibBuckets[id]) vibBuckets[id] = { id, label, unit, source: 'vib', points: [] };
+      vibBuckets[id].points.push({ fecha, val });
+    };
+
     if (Array.isArray(rec.sections)) {
       rec.sections.forEach((sec) => {
         const textCols = (sec.columns || []).filter((c) => c.type === 'text');
@@ -78,10 +108,36 @@ function buildCrossSeries(vibRecords, oilComponents) {
             if (val === null) return;
             const unit = col.type === 'temp' ? '°C' : (col.type === 'cf' ? 'CF+' : 'mm/s');
             const label = `[VIB] ${rowName}${col.group ? ' ' + col.group : ''} (${col.label || unit})`;
-            const id = `VIB::${label}`;
-            if (!vibBuckets[id]) vibBuckets[id] = { id, label, unit, source: 'vib', points: [] };
-            vibBuckets[id].points.push({ fecha: rec.fecha, val });
+            pushPoint(`VIB::${label}`, label, unit, val);
+            if (col.type === 'vib' && (globalVibByDate[fecha] === undefined || val > globalVibByDate[fecha])) globalVibByDate[fecha] = val;
+            if (col.type === 'temp' && (globalTempByDate[fecha] === undefined || val > globalTempByDate[fecha])) globalTempByDate[fecha] = val;
+            if (col.type === 'cf' && (globalCfByDate[fecha] === undefined || val > globalCfByDate[fecha])) globalCfByDate[fecha] = val;
           });
+        });
+      });
+    } else if (Array.isArray(rec.pulleys)) {
+      rec.pulleys.forEach((pl, idx) => {
+        const name = String(pl.elemento || pl.nombre || `Polea ${idx + 1}`).trim();
+        [['laVib', 'L/A'], ['lbVib', 'L/B']].forEach(([k, side]) => {
+          const v = parseNum(pl[k]);
+          if (v !== null) {
+            pushPoint(`VIB::[VIB] ${name} ${side} (mm/s)`, `[VIB] ${name} ${side} (mm/s)`, 'mm/s', v);
+            if (globalVibByDate[fecha] === undefined || v > globalVibByDate[fecha]) globalVibByDate[fecha] = v;
+          }
+        });
+        [['laTemp', 'L/A'], ['lbTemp', 'L/B']].forEach(([k, side]) => {
+          const t = parseNum(pl[k]);
+          if (t !== null) {
+            pushPoint(`VIB::[TEMP] ${name} ${side} (°C)`, `[TEMP] ${name} ${side} (°C)`, '°C', t);
+            if (globalTempByDate[fecha] === undefined || t > globalTempByDate[fecha]) globalTempByDate[fecha] = t;
+          }
+        });
+        [['laCf', 'L/A'], ['lbCf', 'L/B']].forEach(([k, side]) => {
+          const c = parseNum(pl[k]);
+          if (c !== null) {
+            pushPoint(`VIB::[CF+] ${name} ${side} (CF+)`, `[CF+] ${name} ${side} (CF+)`, 'CF+', c);
+            if (globalCfByDate[fecha] === undefined || c > globalCfByDate[fecha]) globalCfByDate[fecha] = c;
+          }
         });
       });
     } else {
@@ -89,39 +145,55 @@ function buildCrossSeries(vibRecords, oilComponents) {
         const v = parseNum(pt.vib);
         if (v !== null) {
           const label = `[VIB] ${pt.componente} ${pt.punto} (mm/s)`;
-          const id = `VIB::${label}`;
-          if (!vibBuckets[id]) vibBuckets[id] = { id, label, unit: 'mm/s', source: 'vib', points: [] };
-          vibBuckets[id].points.push({ fecha: rec.fecha, val: v });
+          pushPoint(`VIB::${label}`, label, 'mm/s', v);
+          if (globalVibByDate[fecha] === undefined || v > globalVibByDate[fecha]) globalVibByDate[fecha] = v;
         }
         const t = parseNum(pt.temp);
         if (t !== null) {
           const label = `[TEMP] ${pt.componente} ${pt.punto} (°C)`;
-          const id = `VIB::${label}`;
-          if (!vibBuckets[id]) vibBuckets[id] = { id, label, unit: '°C', source: 'vib', points: [] };
-          vibBuckets[id].points.push({ fecha: rec.fecha, val: t });
+          pushPoint(`VIB::${label}`, label, '°C', t);
+          if (globalTempByDate[fecha] === undefined || t > globalTempByDate[fecha]) globalTempByDate[fecha] = t;
         }
       });
     }
   });
+
+  const gVibPts = Object.entries(globalVibByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
+  if (gVibPts.length) {
+    series.push({ id: 'VIB::__GLOBAL_MAX__', label: '[VIB] Máximo Global del Equipo (mm/s)', unit: 'mm/s', source: 'vib', limit: 11.0, points: gVibPts });
+  }
+  const gTempPts = Object.entries(globalTempByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
+  if (gTempPts.length) {
+    series.push({ id: 'VIB::__GLOBAL_TEMP__', label: '[TEMP] Máxima Global del Equipo (°C)', unit: '°C', source: 'vib', limit: 75, points: gTempPts });
+  }
+  const gCfPts = Object.entries(globalCfByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
+  if (gCfPts.length) {
+    series.push({ id: 'VIB::__GLOBAL_CF__', label: '[CF+] Máximo Global del Equipo (CF+)', unit: 'CF+', source: 'vib', limit: 15, points: gCfPts });
+  }
+
   Object.values(vibBuckets).forEach((s) => {
     if (s.points.length) series.push(s);
   });
 
-  // 2. Series desde Análisis de Aceite
+  // 2. Series desde Análisis de Aceite (incluyendo límite real configurado en la variable)
   Object.values(oilComponents || {}).forEach((comp) => {
     if (!comp || !Array.isArray(comp.variables) || !Array.isArray(comp.samples)) return;
     const compShort = comp.id || comp.sheetName || 'Aceite';
     comp.variables.forEach((v) => {
       const pts = [];
       comp.samples.forEach((s) => {
-        if (!s.fecha) return;
+        const fIso = normalizeFechaIso(s && s.fecha);
+        if (!fIso) return;
         const val = parseNum(s.values && s.values[v.key]);
-        if (val !== null) pts.push({ fecha: s.fecha, val });
+        if (val !== null) pts.push({ fecha: fIso, val });
       });
       if (pts.length) {
+        pts.sort((a, b) => a.fecha.localeCompare(b.fecha));
         const vName = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
         const label = `[ACEITE ${compShort}] ${vName}`;
-        series.push({ id: `OIL::${compShort}::${v.key}`, label, unit: '', source: 'oil', points: pts });
+        const realLim = parseNum(v.limit);
+        const unit = /ppm/i.test(vName) ? 'ppm' : (/^>\s*(4|6|14)/.test(v.name) ? 'ISO' : (/cst|visc/i.test(vName) ? 'cSt' : ''));
+        series.push({ id: `OIL::${compShort}::${v.key}`, label, unit, source: 'oil', limit: realLim, points: pts });
       }
     });
   });
@@ -129,89 +201,243 @@ function buildCrossSeries(vibRecords, oilComponents) {
   return series;
 }
 
-function populateCrossSelectors() {
-  const selA = $('coSeriesA');
-  const selB = $('coSeriesB');
-  selA.innerHTML = '';
-  selB.innerHTML = '<option value="">— Solo Eje Izquierdo —</option>';
+function parseFechaRulMs(raw) {
+  const iso = normalizeFechaIso(raw);
+  if (!iso) return NaN;
+  return new Date(`${iso}T00:00:00`).getTime();
+}
 
-  if (!availableSeries.length) {
-    selA.innerHTML = '<option value="">Sin series numéricas cargadas</option>';
+function getDefaultLimitForSeries(s) {
+  if (!s) return Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+  if (s.source === 'vib') {
+    if (s.unit === 'mm/s') return Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+    if (s.unit === '°C') return 75;
+    if (s.unit === 'CF+') return 15;
+  }
+  if (Number.isFinite(s.limit) && s.limit > 0) return s.limit;
+  const lbl = String(s.label || '').toLowerCase();
+  if (/fierro|\(fe\)/i.test(lbl)) return 120;
+  if (/silicio|\(si\)/i.test(lbl)) return 35;
+  if (/cobre|\(cu\)/i.test(lbl)) return 50;
+  if (/aluminio|\(al\)/i.test(lbl)) return 25;
+  if (/cromo|\(cr\)/i.test(lbl)) return 20;
+  if (/plomo|\(pb\)/i.test(lbl)) return 40;
+  if (/ferrocheck|\bpq\b/i.test(lbl)) return 500;
+  if (/^.*>\s*6\b/i.test(lbl)) return 21;
+  if (/^.*>\s*14\b/i.test(lbl)) return 18;
+  if (/agua/i.test(lbl)) return 500;
+  return 100;
+}
+
+function enrichAndSortSeries(list, minPoints = 1) {
+  const valid = (list || []).filter((s) => s && Array.isArray(s.points) && s.points.length >= minPoints);
+  if (!valid.length) return [];
+  let maxLastMs = 0;
+  const enriched = valid.map((s) => {
+    const sortedPts = s.points
+      .map((p) => ({ ...p, fechaIso: normalizeFechaIso(p.fecha), ms: parseFechaRulMs(p.fecha) }))
+      .filter((p) => p.fechaIso && Number.isFinite(p.ms))
+      .sort((a, b) => a.ms - b.ms);
+    const last = sortedPts[sortedPts.length - 1] || null;
+    const lastMs = last ? last.ms : 0;
+    if (lastMs > maxLastMs) maxLastMs = lastMs;
+    const lim = getDefaultLimitForSeries(s);
+    const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(s.label || '');
+    const ratio = last && lim > 0 && !isMetaOrAdd ? (last.val / lim) : 0;
+    return { series: s, last, lastMs, lim, ratio, isMetaOrAdd, count: sortedPts.length };
+  });
+
+  const freshCutoff = maxLastMs - 90 * 86400000;
+  enriched.sort((a, b) => {
+    const aFresh = a.lastMs >= freshCutoff ? 1 : 0;
+    const bFresh = b.lastMs >= freshCutoff ? 1 : 0;
+    if (aFresh !== bFresh) return bFresh - aFresh;
+    if (a.isMetaOrAdd !== b.isMetaOrAdd) return a.isMetaOrAdd ? 1 : -1;
+    const aTier = a.ratio >= 1 ? 3 : (a.ratio >= 0.7 ? 2 : (a.ratio >= 0.4 ? 1 : 0));
+    const bTier = b.ratio >= 1 ? 3 : (b.ratio >= 0.7 ? 2 : (b.ratio >= 0.4 ? 1 : 0));
+    if (aTier !== bTier) return bTier - aTier;
+    if (Math.abs(b.ratio - a.ratio) > 0.08) return b.ratio - a.ratio;
+    if (b.lastMs !== a.lastMs) return b.lastMs - a.lastMs;
+    if (a.series.id === 'VIB::__GLOBAL_MAX__') return -1;
+    if (b.series.id === 'VIB::__GLOBAL_MAX__') return 1;
+    return 0;
+  });
+  return enriched;
+}
+
+function formatSeriesOptionText(item) {
+  const icon = item.ratio >= 1 ? '🔴' : (item.ratio >= 0.7 ? '🟡' : '🟢');
+  const valTxt = item.last ? `${item.last.val}/${item.lim}` : '';
+  const dateTxt = item.last ? item.last.fechaIso : '';
+  return `${icon} ${item.series.label} · ${valTxt} · ${dateTxt} (${item.count} pts)`;
+}
+
+const CROSS_SLOTS = [
+  { id: 'coSeriesA', color: '#0284c7', bg: 'rgba(2, 132, 199, 0.10)' },
+  { id: 'coSeriesB', color: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)' },
+  { id: 'coSeriesC', color: '#9333ea', bg: 'rgba(147, 51, 234, 0.08)' },
+  { id: 'coSeriesD', color: '#d97706', bg: 'rgba(217, 119, 6, 0.08)' },
+  { id: 'coSeriesE', color: '#059669', bg: 'rgba(5, 150, 105, 0.08)' }
+];
+
+function populateCrossSelectors() {
+  const selects = CROSS_SLOTS.map((sl) => $(sl.id)).filter(Boolean);
+  selects.forEach((sel, idx) => {
+    sel.innerHTML = idx === 0 ? '' : `<option value="">— Variable ${idx + 1} (opcional) —</option>`;
+  });
+
+  const ranked = enrichAndSortSeries(availableSeries, 1);
+  if (!ranked.length) {
+    if (selects[0]) selects[0].innerHTML = '<option value="">Sin series numéricas cargadas</option>';
     return;
   }
 
-  availableSeries.forEach((s) => {
-    const optA = document.createElement('option');
-    optA.value = s.id;
-    optA.textContent = s.label;
-    selA.appendChild(optA);
-
-    const optB = document.createElement('option');
-    optB.value = s.id;
-    optB.textContent = s.label;
-    selB.appendChild(optB);
+  ranked.forEach((item) => {
+    const labelTxt = formatSeriesOptionText(item);
+    selects.forEach((sel) => {
+      const opt = document.createElement('option');
+      opt.value = item.series.id;
+      opt.textContent = labelTxt;
+      sel.appendChild(opt);
+    });
   });
 
-  // Preseleccionar inteligentemente: una serie de Aceite (Fe o Ferrocheck) y una de Vibración si existen ambas
-  const oilFe = availableSeries.find((s) => s.source === 'oil' && /fierro|\(fe\)|ferrocheck/i.test(s.label));
-  const firstVib = availableSeries.find((s) => s.source === 'vib');
-  if (firstVib && oilFe) {
-    selA.value = firstVib.id;
-    selB.value = oilFe.id;
-  } else if (oilFe) {
-    selA.value = oilFe.id;
-    const secondOil = availableSeries.find((s) => s.source === 'oil' && s.id !== oilFe.id && /ferrocheck|silicio|>6|fatiga/i.test(s.label));
-    if (secondOil) selB.value = secondOil.id;
+  // Preseleccionar inteligentemente hasta 5 variables más frescas/alteradas (mezclando Vibración + Aceite)
+  const topVib = ranked.find((x) => x.series.id === 'VIB::__GLOBAL_MAX__') || ranked.find((x) => x.series.source === 'vib');
+  const topOils = ranked.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd);
+
+  const picks = [];
+  if (topVib && topOils.length) {
+    if (topOils[0].ratio >= topVib.ratio) {
+      picks.push(topOils[0].series.id, topVib.series.id, ...topOils.slice(1, 4).map((x) => x.series.id));
+    } else {
+      picks.push(topVib.series.id, ...topOils.slice(0, 4).map((x) => x.series.id));
+    }
+  } else {
+    ranked.filter((x) => !x.isMetaOrAdd).slice(0, 5).forEach((x) => picks.push(x.series.id));
+    if (!picks.length && ranked[0]) picks.push(ranked[0].series.id);
   }
+
+  selects.forEach((sel, idx) => {
+    sel.value = picks[idx] || '';
+  });
+}
+
+function loadTop5OilInCrossChart() {
+  const selects = CROSS_SLOTS.map((sl) => $(sl.id)).filter(Boolean);
+  const rankedOils = enrichAndSortSeries(availableSeries, 1)
+    .filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd)
+    .slice(0, 5);
+  if (!rankedOils.length) {
+    notify('Este equipo no tiene variables de aceite disponibles.', 'warning');
+    return;
+  }
+  selects.forEach((sel, idx) => {
+    sel.value = rankedOils[idx] ? rankedOils[idx].series.id : '';
+  });
+  renderCrossChart();
+}
+
+const HITOS_STORAGE_KEY = 'moncon_360_hitos_v1';
+
+function readAllHitos() {
+  try {
+    return JSON.parse(localStorage.getItem(HITOS_STORAGE_KEY) || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function getEquipoHitos(mh) {
+  const all = readAllHitos();
+  return Array.isArray(all[mh]) ? all[mh] : [];
+}
+
+function saveEquipoHitos(mh, list) {
+  const all = readAllHitos();
+  all[mh] = list;
+  try { localStorage.setItem(HITOS_STORAGE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+function getActiveDateFilter() {
+  const from = ($('coGlobalFrom') && $('coGlobalFrom').value) || ($('coRulFrom') && $('coRulFrom').value) || '';
+  const to = ($('coGlobalTo') && $('coGlobalTo').value) || ($('coRulTo') && $('coRulTo').value) || '';
+  const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || ($('coRulPreset') && $('coRulPreset').value) || 'all';
+  return { from, to, preset };
+}
+
+function filterSeriesPointsByGlobalRange(points) {
+  const mapped = (points || [])
+    .map((p) => {
+      const iso = normalizeFechaIso(p.fecha);
+      const ms = iso ? new Date(`${iso}T00:00:00`).getTime() : NaN;
+      return { ...p, fechaIso: iso, ms };
+    })
+    .filter((p) => p.fechaIso && Number.isFinite(p.ms))
+    .sort((a, b) => a.ms - b.ms);
+  if (!mapped.length) return [];
+
+  const { from, to, preset } = getActiveDateFilter();
+  let out = mapped;
+  if (from) out = out.filter((p) => p.fechaIso >= from);
+  if (to) out = out.filter((p) => p.fechaIso <= to);
+
+  if (!from && !to) {
+    if (preset === 'last6') out = out.slice(-6);
+    else if (preset === 'last12') out = out.slice(-12);
+    else if (preset === '3m' && out.length) {
+      const cut = out[out.length - 1].ms - 92 * 86400000;
+      out = out.filter((p) => p.ms >= cut);
+    } else if (preset === '6m' && out.length) {
+      const cut = out[out.length - 1].ms - 183 * 86400000;
+      out = out.filter((p) => p.ms >= cut);
+    } else if (preset === '12m' && out.length) {
+      const cut = out[out.length - 1].ms - 365 * 86400000;
+      out = out.filter((p) => p.ms >= cut);
+    }
+  }
+  return out;
 }
 
 function renderCrossChart() {
   const canvas = $('coCrossChart');
   if (!canvas || typeof Chart === 'undefined') return;
 
-  const sA = availableSeries.find((s) => s.id === $('coSeriesA').value);
-  const sB = availableSeries.find((s) => s.id === $('coSeriesB').value);
+  const activeItems = CROSS_SLOTS.map((sl) => {
+    const el = $(sl.id);
+    const ser = el && el.value ? availableSeries.find((s) => s.id === el.value) : null;
+    return ser ? { slot: sl, series: ser, pts: filterSeriesPointsByGlobalRange(ser.points) } : null;
+  }).filter(Boolean);
 
   if (crossChart) crossChart.destroy();
-  if (!sA && !sB) return;
+  if (!activeItems.length) return;
 
   // Unificar fechas ordenadas
   const dateSet = new Set();
-  if (sA) sA.points.forEach((p) => dateSet.add(p.fecha));
-  if (sB) sB.points.forEach((p) => dateSet.add(p.fecha));
+  activeItems.forEach((it) => it.pts.forEach((p) => dateSet.add(p.fechaIso)));
   const labels = Array.from(dateSet).sort();
 
-  const mapPoints = (ser) => {
+  const mapPoints = (pts) => {
     const m = {};
-    ser.points.forEach((p) => { m[p.fecha] = p.val; });
+    pts.forEach((p) => { m[p.fechaIso] = p.val; });
     return labels.map((d) => (m[d] !== undefined ? m[d] : null));
   };
 
-  const datasets = [];
-  if (sA) {
-    datasets.push({
-      label: sA.label,
-      data: mapPoints(sA),
-      borderColor: '#0284c7',
-      backgroundColor: 'rgba(2, 132, 199, 0.12)',
-      yAxisID: 'y',
-      tension: 0.25,
-      spanGaps: true,
-      pointRadius: 3.5
-    });
-  }
-  if (sB) {
-    datasets.push({
-      label: sB.label,
-      data: mapPoints(sB),
-      borderColor: '#e11d48',
-      backgroundColor: 'rgba(225, 29, 72, 0.10)',
-      yAxisID: 'y1',
-      tension: 0.25,
-      spanGaps: true,
-      pointRadius: 3.5
-    });
-  }
+  // Si mezclamos vib y oil, vib en eje izquierdo ('y') y oil en derecho ('y1'); si todas son de una técnica, comparar en eje 'y'
+  const hasMixedSources = activeItems.some((it) => it.series.source === 'vib')
+    && activeItems.some((it) => it.series.source === 'oil');
+
+  const datasets = activeItems.map((it, idx) => ({
+    label: it.series.label,
+    data: mapPoints(it.pts),
+    borderColor: it.slot.color,
+    backgroundColor: it.slot.bg,
+    yAxisID: hasMixedSources ? (it.series.source === 'vib' ? 'y' : 'y1') : 'y',
+    tension: 0.25,
+    spanGaps: true,
+    pointRadius: 3.5,
+    borderWidth: idx === 0 ? 2.5 : 2
+  }));
 
   crossChart = new Chart(canvas, {
     type: 'line',
@@ -225,7 +451,7 @@ function renderCrossChart() {
       scales: {
         x: { ticks: { color: '#475569', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(148,163,184,0.18)' } },
         y: { type: 'linear', position: 'left', beginAtZero: true, ticks: { color: '#0369a1', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.18)' } },
-        y1: { type: 'linear', position: 'right', display: Boolean(sB), beginAtZero: true, ticks: { color: '#be123c', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+        y1: { type: 'linear', position: 'right', display: hasMixedSources, beginAtZero: true, ticks: { color: '#be123c', font: { size: 10 } }, grid: { drawOnChartArea: false } }
       }
     }
   });
@@ -271,7 +497,7 @@ function evaluateAndRender360(data) {
   );
 
   // 4. Vibraciones / Temp (peor valor en la última medición)
-  const sortedVib = [...vibRecords].sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  const sortedVib = [...vibRecords].sort((a, b) => normalizeFechaIso(b && b.fecha).localeCompare(normalizeFechaIso(a && a.fecha)));
   const lastVib = sortedVib[0] || null;
   let maxVib = null;
   let maxTemp = null;
@@ -290,6 +516,12 @@ function evaluateAndRender360(data) {
           });
         });
       });
+    } else if (Array.isArray(lastVib.pulleys)) {
+      lastVib.pulleys.forEach((pl) => {
+        ['laVib', 'lbVib'].forEach((k) => { const v = parseNum(pl[k]); if (v !== null && (maxVib === null || v > maxVib)) maxVib = v; });
+        ['laTemp', 'lbTemp'].forEach((k) => { const t = parseNum(pl[k]); if (t !== null && (maxTemp === null || t > maxTemp)) maxTemp = t; });
+        ['laCf', 'lbCf'].forEach((k) => { const c = parseNum(pl[k]); if (c !== null && (maxCf === null || c > maxCf)) maxCf = c; });
+      });
     } else {
       (lastVib.points || []).forEach((pt) => {
         const v = parseNum(pt.vib);
@@ -302,7 +534,7 @@ function evaluateAndRender360(data) {
   const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66) || (maxCf !== null && maxCf > 15);
   const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46) || (maxCf !== null && maxCf > 10));
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
-  $('kpiVibSub').textContent = lastVib ? `Última: ${lastVib.fecha || '—'} (${vibRecords.length} reg.)` : 'Carga mediciones en Mediciones TAG';
+  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : 'Carga mediciones en Mediciones TAG';
   setBadge(
     'kpiVibBadge',
     !lastVib ? 'S/D' : (vibCrit ? 'CRÍTICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
@@ -360,57 +592,732 @@ function evaluateAndRender360(data) {
     !oilComps.length ? 'bg-slate-100 text-slate-600' : (oilCrit ? 'bg-rose-100 text-rose-800' : (oilWarn ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'))
   );
 
+  const hasVib = Boolean(lastVib);
+  const hasOil = oilComps.some((c) => c && Array.isArray(c.samples) && c.samples.length > 0);
+  const faltantes = [];
+  if (!hasVib) faltantes.push('Vibraciones');
+  if (!hasOil) faltantes.push('Análisis de Aceite');
+
+  // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
+  const filterPointsByRulRange = (points) => filterSeriesPointsByGlobalRange(points);
+
+  const calcSeriesRul = (seriesObj, threshold) => {
+    if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
+    const pts = filterPointsByRulRange(seriesObj.points);
+    if (pts.length < 2) return null;
+
+    const t0 = pts[0].ms;
+    const xs = pts.map((p) => (p.ms - t0) / 86400000);
+    const ys = pts.map((p) => p.val);
+    const n = xs.length;
+    const sumX = xs.reduce((a, b) => a + b, 0);
+    const sumY = ys.reduce((a, b) => a + b, 0);
+    const sumXY = xs.reduce((a, x, i) => a + x * ys[i], 0);
+    const sumXX = xs.reduce((a, x) => a + x * x, 0);
+    const den = n * sumXX - sumX * sumX;
+    const lastVal = ys[n - 1];
+    const lastX = xs[n - 1];
+
+    // R² lineal
+    let r2 = 0;
+    const slope = den ? (n * sumXY - sumX * sumY) / den : 0;
+    const intercept = (sumY - slope * sumX) / n;
+    if (den) {
+      const meanY = sumY / n;
+      const ssTot = ys.reduce((acc, y) => acc + Math.pow(y - meanY, 2), 0);
+      const ssRes = ys.reduce((acc, y, i) => acc + Math.pow(y - (intercept + slope * xs[i]), 2), 0);
+      r2 = ssTot > 0 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
+    }
+
+    // Ajuste exponencial y = a * e^(b*x) si todos y > 0
+    let expDias = null;
+    let expA = null;
+    let expB = null;
+    if (ys.every((y) => y > 0) && den) {
+      const lnYs = ys.map((y) => Math.log(y));
+      const sumLnY = lnYs.reduce((a, b) => a + b, 0);
+      const sumXLnY = xs.reduce((a, x, i) => a + x * lnYs[i], 0);
+      expB = (n * sumXLnY - sumX * sumLnY) / den;
+      expA = Math.exp((sumLnY - expB * sumX) / n);
+      if (expB > 0.002 && threshold > lastVal) {
+        const xTarget = Math.log(threshold / expA) / expB;
+        if (Number.isFinite(xTarget) && xTarget > lastX) {
+          expDias = Math.max(1, Math.round(xTarget - lastX));
+        }
+      }
+    }
+
+    if (lastVal >= threshold) {
+      return { dias: 0, expDias: 0, superado: true, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+    }
+    if (!den || slope <= 0.01) {
+      return { dias: null, expDias, superado: false, estable: true, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+    }
+    const dias = Math.max(1, Math.round((threshold - lastVal) / slope));
+    return { dias, expDias, superado: false, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+  };
+
+  // Poblar selectores de variable RUL (Principal + Cruce Aceite/Vibración)
+  const populateRulSeriesSelector = () => {
+    const sel = $('coRulSeries');
+    const selCross = $('coRulCrossSeries');
+    if (!sel) return;
+    const isSameMh = sel.dataset.currentMh === mh;
+    const prevVal = isSameMh ? sel.value : '';
+    const prevCrossVal = selCross && selCross.dataset.currentMh === mh ? selCross.value : '__AUTO__';
+    sel.innerHTML = '';
+    sel.dataset.currentMh = mh;
+
+    const ranked = enrichAndSortSeries(availableSeries, 2);
+    if (!ranked.length) {
+      sel.innerHTML = '<option value="">Sin series con ≥ 2 puntos</option>';
+      if (selCross) {
+        selCross.innerHTML = '<option value="">Sin cruce (1 variable)</option>';
+        selCross.dataset.currentMh = mh;
+      }
+      return;
+    }
+
+    ranked.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item.series.id;
+      opt.textContent = formatSeriesOptionText(item);
+      sel.appendChild(opt);
+    });
+
+    if (prevVal && ranked.some((x) => x.series.id === prevVal)) {
+      sel.value = prevVal;
+    } else if (ranked[0]) {
+      sel.value = ranked[0].series.id;
+    }
+
+    const chosen = ranked.find((x) => x.series.id === sel.value);
+    const limInp = $('coRulLimit');
+    if (chosen && limInp && (!prevVal || sel.dataset.lastAutoSeries !== chosen.series.id)) {
+      limInp.value = chosen.lim;
+      sel.dataset.lastAutoSeries = chosen.series.id;
+    }
+
+    if (selCross) {
+      selCross.innerHTML = '<option value="">Sin cruce (1 variable en unidad real)</option>';
+      selCross.dataset.currentMh = mh;
+      ranked.forEach((item) => {
+        const opt = document.createElement('option');
+        opt.value = item.series.id;
+        opt.textContent = formatSeriesOptionText(item);
+        selCross.appendChild(opt);
+      });
+
+      if (prevCrossVal !== '__AUTO__' && (prevCrossVal === '' || ranked.some((x) => x.series.id === prevCrossVal))) {
+        selCross.value = prevCrossVal;
+      } else if (chosen) {
+        const oppSource = chosen.series.source === 'vib' ? 'oil' : 'vib';
+        const autoOpp = ranked.find((x) => x.series.source === oppSource && !x.isMetaOrAdd && (oppSource !== 'vib' || x.series.unit === 'mm/s'))
+          || ranked.find((x) => x.series.source === oppSource && !x.isMetaOrAdd)
+          || null;
+        selCross.value = autoOpp ? autoOpp.series.id : '';
+      }
+
+      const chosenCross = ranked.find((x) => x.series.id === selCross.value);
+      const crossLimInp = $('coRulCrossLimit');
+      if (chosenCross && crossLimInp && (prevCrossVal === '__AUTO__' || selCross.dataset.lastAutoSeries !== chosenCross.series.id)) {
+        crossLimInp.value = chosenCross.lim;
+        selCross.dataset.lastAutoSeries = chosenCross.series.id;
+      }
+    }
+  };
+
+  const renderIntegratedRufRul = (syncLimitMode = false) => {
+    const isoCfg = CONFIG_PLANTA.modelosPredictivos && CONFIG_PLANTA.modelosPredictivos.limitesIso
+      ? CONFIG_PLANTA.modelosPredictivos.limitesIso
+      : {
+          group1: { rigid: { ab: 2.3, bc: 4.5, cd: 7.1 }, flexible: { ab: 3.5, bc: 7.1, cd: 11.0 } },
+          group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } }
+        };
+    const grp = ($('coIsoGroup') && $('coIsoGroup').value) || 'group1';
+    const sup = ($('coIsoSupport') && $('coIsoSupport').value) || 'rigid';
+    const lim = (isoCfg[grp] && isoCfg[grp][sup]) || { ab: 2.3, bc: 4.5, cd: 7.1 };
+    const colapsoVal = Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+
+    if ($('coRulIsoZones')) {
+      $('coRulIsoZones').textContent = `A/B: ${lim.ab} · B/C: ${lim.bc} · C/D: ${lim.cd} mm/s`;
+    }
+
+    const rankedAll = enrichAndSortSeries(availableSeries, 2);
+    const vibSeries = rankedAll.filter((x) => x.series.source === 'vib' && x.series.unit === 'mm/s').map((x) => x.series);
+    const oilSeries = rankedAll.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd).map((x) => x.series);
+
+    const vibRul = calcSeriesRul(vibSeries[0], colapsoVal);
+    const oilRul = calcSeriesRul(oilSeries[0], getDefaultLimitForSeries(oilSeries[0]));
+
+    const selId = ($('coRulSeries') && $('coRulSeries').value) || '';
+    const activeSeriesObj = availableSeries.find((s) => s.id === selId) || vibSeries[0] || oilSeries[0] || null;
+    if ((syncLimitMode === true || syncLimitMode === 'primary') && activeSeriesObj && $('coRulLimit')) {
+      $('coRulLimit').value = getDefaultLimitForSeries(activeSeriesObj);
+    }
+    const activeLimit = Number($('coRulLimit') && $('coRulLimit').value) || getDefaultLimitForSeries(activeSeriesObj);
+    const activeRul = calcSeriesRul(activeSeriesObj, activeLimit);
+
+    const crossSelId = ($('coRulCrossSeries') && $('coRulCrossSeries').value) || '';
+    const crossSeriesObj = crossSelId && crossSelId !== selId
+      ? availableSeries.find((s) => s.id === crossSelId) || null
+      : null;
+    if (syncLimitMode === 'cross' && crossSeriesObj && $('coRulCrossLimit')) {
+      $('coRulCrossLimit').value = getDefaultLimitForSeries(crossSeriesObj);
+    }
+    const crossLimit = Number($('coRulCrossLimit') && $('coRulCrossLimit').value) || getDefaultLimitForSeries(crossSeriesObj);
+    const crossRul = calcSeriesRul(crossSeriesObj, crossLimit);
+
+    const isCrossActive = Boolean(activeRul && crossRul);
+    if ($('coRulDataCount')) {
+      if (isCrossActive) {
+        $('coRulDataCount').textContent = `Cruce activo (% límite): ${activeRul.pts.length} pts (${activeRul.series.source === 'vib' ? 'Vib' : 'Aceite'}) × ${crossRul.pts.length} pts (${crossRul.series.source === 'vib' ? 'Vib' : 'Aceite'})`;
+      } else if (activeRul) {
+        $('coRulDataCount').textContent = `${activeRul.pts.length} puntos en rango · R²=${(activeRul.r2 * 100).toFixed(0)}%`;
+      } else {
+        $('coRulDataCount').textContent = 'Sin ≥ 2 puntos en el rango elegido';
+      }
+    }
+
+    const fmtRulCard = (r, valEl, subEl, emptyTxt) => {
+      if (!valEl || !subEl) return;
+      if (!r) {
+        valEl.textContent = 'S/D';
+        subEl.textContent = emptyTxt;
+      } else if (r.superado) {
+        valEl.textContent = 'SUPERADO (0 d)';
+        subEl.textContent = `${r.lastVal} >= límite ${r.threshold} (${r.series.label})`;
+      } else if (r.estable) {
+        valEl.textContent = 'Estable';
+        subEl.textContent = `${r.lastVal} ${r.series.unit} (${r.slope < 0 ? 'a la baja' : 'sin alza'} en rango)`;
+      } else {
+        const expTxt = r.expDias ? ` · Exp: ${r.expDias}d` : '';
+        valEl.textContent = `${r.dias} días${expTxt}`;
+        subEl.textContent = `+${r.slope.toFixed(2)} ${r.series.unit}/día → límite ${r.threshold}`;
+      }
+    };
+
+    fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s');
+    fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
+
+    const chartTarget = activeRul || crossRul || vibRul || oilRul;
+    const rulEffDays = (r) => {
+      if (!r) return Infinity;
+      if (r.superado) return 0;
+      if (r.estable || r.dias === null) return Infinity;
+      return r.expDias ? Math.min(r.dias, r.expDias) : r.dias;
+    };
+
+    // Ventana Crítica cruzada: compara todas las técnicas activas (Vib vs Aceite) y elige la que vence primero
+    const candidateRuls = [activeRul, crossRul, vibRul, oilRul].filter(Boolean);
+    const winnerRul = candidateRuls.slice().sort((a, b) => rulEffDays(a) - rulEffDays(b))[0] || null;
+    const winnerDays = rulEffDays(winnerRul);
+
+    if ($('coRulMinVal') && $('coRulMinSub')) {
+      if (!winnerRul) {
+        $('coRulMinVal').textContent = 'S/D';
+        $('coRulMinSub').textContent = 'Sin series suficientes en rango';
+      } else if (winnerDays === 0) {
+        const superados = [];
+        if (vibRul && vibRul.superado) superados.push('Vibración');
+        if (oilRul && oilRul.superado) superados.push('Aceite');
+        if (!superados.length) superados.push(winnerRul.series.source === 'vib' ? 'Vibración' : 'Aceite');
+        $('coRulMinVal').textContent = '0 días';
+        $('coRulMinSub').textContent = `Superado en ${superados.join(' + ')} (${winnerRul.lastVal} ≥ ${winnerRul.threshold})`;
+      } else if (!Number.isFinite(winnerDays)) {
+        $('coRulMinVal').textContent = 'Estable';
+        $('coRulMinSub').textContent = vibRul && oilRul ? 'Vib y Aceite sin alza en rango' : (winnerRul.slope < 0 ? 'Tendencia a la baja en rango' : 'Sin degradación activa');
+      } else {
+        const srcTag = winnerRul.series.source === 'vib' ? 'Vibración' : 'Tribología';
+        const dVib = rulEffDays(vibRul);
+        const dOil = rulEffDays(oilRul);
+        const compNote = (Number.isFinite(dVib) && Number.isFinite(dOil))
+          ? `Vib: ${dVib}d vs Aceite: ${dOil}d`
+          : `Lin: ${winnerRul.dias}d${winnerRul.expDias ? ` · Exp: ${winnerRul.expDias}d` : ''}`;
+        $('coRulMinVal').textContent = `${winnerDays} días`;
+        $('coRulMinSub').textContent = `Primero en ${srcTag} · ${compNote}`;
+      }
+    }
+
+    // Dictamen RUF cruzado automático (Vibraciones × Tribología × Hitos)
+    const rufEl = $('coRufText');
+    if (rufEl) {
+      const hitos = getEquipoHitos(mh);
+      const hitoNota = hitos.length ? ` · Hitos registrados: ${hitos.slice(-2).map((h) => `${h.fecha || 's/f'} (${h.nota})`).join(', ')}.` : '';
+      const vibModeTxt = (maxCf !== null && maxCf > 10)
+        ? 'Patrón vibratorio compatible con impactos/daño incipiente en rodamiento (CF+ elevado).'
+        : (vibCrit || vibWarn
+            ? `Severidad vibratoria ISO ${vibCrit ? 'Zona C/D' : 'Zona B/C'} (${maxVib ?? '—'} mm/s${maxTemp !== null ? `, ${maxTemp}°C` : ''}).`
+            : '');
+
+      const vibDegrading = Boolean(vibRul && (vibRul.superado || (!vibRul.estable && vibRul.dias !== null)));
+      const oilDegrading = Boolean(oilRul && (oilRul.superado || (!oilRul.estable && oilRul.dias !== null)));
+
+      if (!winnerRul) {
+        rufEl.textContent = `Selecciona una variable con al menos 2 registros en el rango de fechas para calcular RUF y RUL.${hitoNota}`;
+      } else if (vibDegrading && oilDegrading) {
+        rufEl.textContent = `CONVERGENCIA CRÍTICA VIBRACIÓN × TRIBOLOGÍA: Ambas técnicas muestran degradación activa (${vibRul.series.label} y ${oilRul.series.label}). Falla avanzada en curso (desgaste + respuesta dinámica) — priorizar intervención conjunta.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
+      } else if (oilDegrading && vibRul && !vibDegrading) {
+        rufEl.textContent = `ALERTA TEMPRANA TRIBOLÓGICA: ${oilRul.series.label} proyecta agotamiento (${oilRul.superado ? 'límite superado' : `${rulEffDays(oilRul)} días`}) mientras la vibración global sigue estable (${vibRul.lastVal} mm/s). Desgaste/contaminación en etapa temprana antes de manifestarse en vibración.${hitoNota}`;
+      } else if (vibDegrading && oilRul && !oilDegrading) {
+        rufEl.textContent = `MODO DE FALLA DINÁMICO/MECÁNICO: ${vibRul.series.label} degrada (${vibRul.superado ? 'límite superado' : `${rulEffDays(vibRul)} días`}) con lubricante estable (${oilRul.series.label}: ${oilRul.lastVal} ${oilRul.series.unit}). Evaluar desbalanceo, desalineamiento, soltura o falla eléctrica.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
+      } else if (winnerRul.superado) {
+        rufEl.textContent = `${winnerRul.series.label} supera el límite (${winnerRul.lastVal} ≥ ${winnerRul.threshold}). ${vibModeTxt || (oilFeHigh ? 'Desgaste ferroso activo en lubricante.' : 'Requiere verificación en terreno o intervención.')}${hitoNota}`;
+      } else if (winnerRul.estable) {
+        rufEl.textContent = `${winnerRul.series.label} presenta tendencia ${winnerRul.slope < 0 ? 'descendente (en recuperación)' : 'estable'} dentro del rango analizado. ${vibModeTxt || 'Continuar monitoreo preventivo.'}${hitoNota}`;
+      } else {
+        rufEl.textContent = `Degradación proyectada en ${winnerRul.series.label} a +${winnerRul.slope.toFixed(2)} ${winnerRul.series.unit}/día (R² ${(winnerRul.r2 * 100).toFixed(0)}%). Ventana estimada: ${winnerDays} días. ${vibModeTxt}${hitoNota}`;
+      }
+    }
+
+    if ($('kpiRulVal') && $('kpiRulSub')) {
+      const kpiTarget = winnerRul;
+      if (!hasVib && !hasOil) {
+        $('kpiRulVal').textContent = 'S/D';
+        $('kpiRulSub').textContent = 'Sin series históricas';
+        setBadge('kpiRulBadge', 'S/D', 'bg-slate-100 text-slate-600');
+      } else if (!kpiTarget) {
+        $('kpiRulVal').textContent = '≥ 2 reg.';
+        $('kpiRulSub').textContent = 'Ajustar rango o variable';
+        setBadge('kpiRulBadge', 'PARCIAL', 'bg-slate-100 text-slate-600');
+      } else if (winnerDays === 0) {
+        $('kpiRulVal').textContent = '0 días';
+        $('kpiRulSub').textContent = `Superado (${kpiTarget.series.source === 'vib' ? 'Vib' : 'Aceite'}) · ver curva`;
+        setBadge('kpiRulBadge', 'CRÍTICO', 'bg-rose-100 text-rose-800');
+      } else if (!Number.isFinite(winnerDays)) {
+        $('kpiRulVal').textContent = 'Estable';
+        $('kpiRulSub').textContent = 'Sin degradación activa';
+        setBadge('kpiRulBadge', 'OK', 'bg-emerald-100 text-emerald-800');
+      } else {
+        $('kpiRulVal').textContent = `${winnerDays} días`;
+        $('kpiRulSub').textContent = `${kpiTarget.series.source === 'vib' ? 'Vib' : 'Aceite'} · ~${winnerDays * 24} h ↓`;
+        setBadge('kpiRulBadge', winnerDays <= 15 ? 'ACOTADO' : 'ESTIMADO', winnerDays <= 15 ? 'bg-amber-100 text-amber-800' : 'bg-cyan-100 text-cyan-800');
+      }
+    }
+
+    // Gráfico de proyección RUL (Modo Cruzado % del Límite si hay 2 variables, o unidad real si hay 1)
+    const ctxRul = $('coRulChart');
+    if (ctxRul && window.Chart) {
+      if (rulChart) { rulChart.destroy(); rulChart = null; }
+      if (isCrossActive) {
+        const buildProjPoints = (r) => {
+          const out = [];
+          if (!r.estable && !r.superado && r.dias !== null) {
+            const lastMs = r.pts[r.pts.length - 1].ms;
+            const projDias = Math.min(365, r.dias);
+            for (let s = 1; s <= 4; s++) {
+              const dStep = Math.round((projDias * s) / 4);
+              const dt = new Date(lastMs + dStep * 86400000);
+              const val = Number((r.lastVal + r.slope * dStep).toFixed(2));
+              out.push({ fechaIso: dt.toISOString().slice(0, 10), val });
+            }
+          }
+          return out;
+        };
+
+        const p1Proj = buildProjPoints(activeRul);
+        const p2Proj = buildProjPoints(crossRul);
+        const dateSet = new Set([
+          ...activeRul.pts.map((p) => p.fechaIso),
+          ...p1Proj.map((p) => p.fechaIso),
+          ...crossRul.pts.map((p) => p.fechaIso),
+          ...p2Proj.map((p) => p.fechaIso)
+        ]);
+        const labels = Array.from(dateSet).sort();
+
+        const mapSeriesToPct = (r, projArr) => {
+          const histMap = new Map();
+          r.pts.forEach((p) => histMap.set(p.fechaIso, p.val));
+          const projMap = new Map();
+          const lastHist = r.pts[r.pts.length - 1];
+          if (projArr.length && lastHist) projMap.set(lastHist.fechaIso, lastHist.val);
+          projArr.forEach((p) => projMap.set(p.fechaIso, p.val));
+
+          const histPct = labels.map((d) => (histMap.has(d) ? Number(((histMap.get(d) / r.threshold) * 100).toFixed(1)) : null));
+          const projPct = labels.map((d) => (projMap.has(d) ? Number(((projMap.get(d) / r.threshold) * 100).toFixed(1)) : null));
+          const histRaw = labels.map((d) => (histMap.has(d) ? histMap.get(d) : null));
+          const projRaw = labels.map((d) => (projMap.has(d) ? projMap.get(d) : null));
+          return { histPct, projPct, histRaw, projRaw };
+        };
+
+        const m1 = mapSeriesToPct(activeRul, p1Proj);
+        const m2 = mapSeriesToPct(crossRul, p2Proj);
+
+        const datasets = [
+          {
+            label: `Histórico 1: ${activeRul.series.label} (% lím ${activeRul.threshold} ${activeRul.series.unit})`,
+            data: m1.histPct,
+            rawVals: m1.histRaw,
+            unit: activeRul.series.unit,
+            limit: activeRul.threshold,
+            borderColor: '#0284C7',
+            backgroundColor: 'rgba(2,132,199,0.10)',
+            borderWidth: 2.5,
+            tension: 0.2,
+            spanGaps: true,
+            pointRadius: 4,
+            fill: false
+          },
+          {
+            label: `Proyección 1 (${activeRul.superado ? 'Superado' : activeRul.estable ? 'Estable' : `${activeRul.dias}d`})`,
+            data: m1.projPct,
+            rawVals: m1.projRaw,
+            unit: activeRul.series.unit,
+            limit: activeRul.threshold,
+            borderColor: '#F59E0B',
+            borderDash: [6, 4],
+            borderWidth: 2.2,
+            spanGaps: true,
+            pointRadius: 3,
+            fill: false
+          },
+          {
+            label: `Histórico 2: ${crossRul.series.label} (% lím ${crossRul.threshold} ${crossRul.series.unit})`,
+            data: m2.histPct,
+            rawVals: m2.histRaw,
+            unit: crossRul.series.unit,
+            limit: crossRul.threshold,
+            borderColor: '#9333EA',
+            backgroundColor: 'rgba(147,51,234,0.10)',
+            borderWidth: 2.5,
+            tension: 0.2,
+            spanGaps: true,
+            pointRadius: 4,
+            fill: false
+          },
+          {
+            label: `Proyección 2 (${crossRul.superado ? 'Superado' : crossRul.estable ? 'Estable' : `${crossRul.dias}d`})`,
+            data: m2.projPct,
+            rawVals: m2.projRaw,
+            unit: crossRul.series.unit,
+            limit: crossRul.threshold,
+            borderColor: '#059669',
+            borderDash: [5, 3],
+            borderWidth: 2.2,
+            spanGaps: true,
+            pointRadius: 3,
+            fill: false
+          },
+          {
+            label: 'Límite Unificado de Falla / Colapso (100%)',
+            data: labels.map(() => 100),
+            borderColor: '#EF4444',
+            borderDash: [4, 4],
+            borderWidth: 1.8,
+            pointRadius: 0,
+            fill: false
+          }
+        ];
+
+        rulChart = new Chart(ctxRul.getContext('2d'), {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const ds = ctx.dataset;
+                    const pct = ctx.parsed && ctx.parsed.y;
+                    if (pct === null || pct === undefined) return null;
+                    if (ds.rawVals && ds.rawVals[ctx.dataIndex] !== null && ds.rawVals[ctx.dataIndex] !== undefined) {
+                      return `${ds.label.split(':')[0]}: ${pct}% (${ds.rawVals[ctx.dataIndex]} ${ds.unit} / Lím ${ds.limit})`;
+                    }
+                    return `${ds.label}: ${pct}%`;
+                  }
+                }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                title: { display: true, text: '% respecto al Límite Crítico (100% = Colapso)' }
+              }
+            }
+          }
+        });
+      } else if (chartTarget && chartTarget.pts && chartTarget.pts.length) {
+        const labels = chartTarget.pts.map((p) => p.fechaIso);
+        const histData = chartTarget.pts.map((p) => p.val);
+        const projLin = new Array(histData.length).fill(null);
+        const projExp = new Array(histData.length).fill(null);
+        projLin[projLin.length - 1] = chartTarget.lastVal;
+        projExp[projExp.length - 1] = chartTarget.lastVal;
+
+        if (!chartTarget.estable && !chartTarget.superado && chartTarget.dias !== null) {
+          const lastMs = chartTarget.pts[chartTarget.pts.length - 1].ms;
+          const projDias = Math.min(365, chartTarget.dias);
+          const steps = 4;
+          for (let s = 1; s <= steps; s++) {
+            const dStep = Math.round((projDias * s) / steps);
+            const dt = new Date(lastMs + dStep * 86400000);
+            labels.push(dt.toISOString().slice(0, 10));
+            histData.push(null);
+            projLin.push(Number((chartTarget.lastVal + chartTarget.slope * dStep).toFixed(2)));
+            if (chartTarget.expA && chartTarget.expB > 0.002) {
+              const valExp = chartTarget.expA * Math.exp(chartTarget.expB * (chartTarget.lastX + dStep));
+              projExp.push(Number(Math.min(chartTarget.threshold * 1.3, valExp).toFixed(2)));
+            } else {
+              projExp.push(null);
+            }
+          }
+        }
+
+        const datasets = [
+          {
+            label: `Histórico (${chartTarget.series.label})`,
+            data: histData,
+            borderColor: '#0284C7',
+            backgroundColor: 'rgba(2,132,199,0.12)',
+            borderWidth: 2.5,
+            tension: 0.2,
+            pointRadius: 4,
+            fill: true
+          },
+          {
+            label: 'Proyección Lineal',
+            data: projLin,
+            borderColor: '#F59E0B',
+            borderDash: [6, 4],
+            borderWidth: 2.5,
+            pointRadius: 3,
+            fill: false
+          }
+        ];
+
+        if (projExp.slice(chartTarget.pts.length).some((v) => v !== null)) {
+          datasets.push({
+            label: 'Proyección Exponencial',
+            data: projExp,
+            borderColor: '#9333EA',
+            borderDash: [3, 3],
+            borderWidth: 2,
+            pointRadius: 2,
+            fill: false
+          });
+        }
+
+        datasets.push({
+          label: `Límite (${chartTarget.threshold} ${chartTarget.series.unit})`,
+          data: labels.map(() => chartTarget.threshold),
+          borderColor: '#EF4444',
+          borderDash: [4, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+
+        rulChart = new Chart(ctxRul.getContext('2d'), {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+    }
+  };
+
+  populateRulSeriesSelector();
+  try { renderIntegratedRufRul(false); } catch (e) { console.warn('RUL render:', e); }
+
+  const renderHitosPills = () => {
+    const box = $('coChangeList');
+    if (!box) return;
+    const hitos = getEquipoHitos(mh);
+    if (!hitos.length) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = `<span class="text-[10px] font-bold uppercase text-slate-500 mr-1">Hitos/Cambios:</span>` + hitos.map((h, idx) => `
+      <span class="inline-flex items-center gap-1.5 rounded-lg bg-cyan-50 border border-cyan-200 px-2 py-0.5 text-[11px] text-cyan-900">
+        <strong>${escapeHtml(h.fecha || 's/f')}</strong> · ${escapeHtml(h.nota)}
+        ${h.fecha ? `<button type="button" data-hito-from="${escapeHtml(h.fecha)}" class="text-blue-700 font-bold hover:underline" title="Filtrar todo desde esta fecha">Desde aquí</button>` : ''}
+        <button type="button" data-hito-del="${idx}" class="text-slate-400 hover:text-rose-600" title="Eliminar hito">×</button>
+      </span>
+    `).join('');
+
+    box.querySelectorAll('[data-hito-from]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const d = b.getAttribute('data-hito-from') || '';
+        if ($('coGlobalFrom')) $('coGlobalFrom').value = d;
+        if ($('coRulFrom')) $('coRulFrom').value = d;
+        renderCrossChart();
+        try { renderIntegratedRufRul(false); } catch (e) {}
+      });
+    });
+    box.querySelectorAll('[data-hito-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-hito-del'));
+        const next = getEquipoHitos(mh).filter((_, i) => i !== idx);
+        saveEquipoHitos(mh, next);
+        renderHitosPills();
+        try { renderIntegratedRufRul(false); } catch (e) {}
+      });
+    });
+  };
+  renderHitosPills();
+
+  if ($('coChangeAddBtn') && !$('coChangeAddBtn').dataset.hitoBound) {
+    $('coChangeAddBtn').dataset.hitoBound = '1';
+    $('coChangeAddBtn').addEventListener('click', () => {
+      if (!currentMh) return;
+      const d = ($('coChangeDate') && $('coChangeDate').value) || '';
+      const nota = ($('coChangeNote') && $('coChangeNote').value.trim()) || '';
+      if (!nota) return;
+      const next = [...getEquipoHitos(currentMh), { fecha: d, nota }];
+      saveEquipoHitos(currentMh, next);
+      if ($('coChangeNote')) $('coChangeNote').value = '';
+      renderHitosPills();
+      try { renderIntegratedRufRul(false); } catch (e) {}
+      notify('Hito/cambio anotado en el equipo.', 'success');
+    });
+  }
+
+  const syncRangeAndRefresh = (source) => {
+    const gFrom = $('coGlobalFrom');
+    const gTo = $('coGlobalTo');
+    const gPre = $('coGlobalPreset');
+    const rFrom = $('coRulFrom');
+    const rTo = $('coRulTo');
+    const rPre = $('coRulPreset');
+    if (source === 'global') {
+      if (rFrom && gFrom) rFrom.value = gFrom.value;
+      if (rTo && gTo) rTo.value = gTo.value;
+      if (rPre && gPre && rPre.querySelector(`option[value="${gPre.value}"]`)) rPre.value = gPre.value;
+    } else if (source === 'rul') {
+      if (gFrom && rFrom) gFrom.value = rFrom.value;
+      if (gTo && rTo) gTo.value = rTo.value;
+      if (gPre && rPre && gPre.querySelector(`option[value="${rPre.value}"]`)) gPre.value = rPre.value;
+    }
+    renderCrossChart();
+    try { renderIntegratedRufRul(false); } catch (e) {}
+  };
+
+  ['coGlobalPreset', 'coGlobalFrom', 'coGlobalTo'].forEach((id) => {
+    const el = $(id);
+    if (el && !el.dataset.globalBound) {
+      el.dataset.globalBound = '1';
+      el.addEventListener('change', () => syncRangeAndRefresh('global'));
+    }
+  });
+  if ($('coGlobalClear') && !$('coGlobalClear').dataset.globalBound) {
+    $('coGlobalClear').dataset.globalBound = '1';
+    $('coGlobalClear').addEventListener('click', () => {
+      if ($('coGlobalFrom')) $('coGlobalFrom').value = '';
+      if ($('coGlobalTo')) $('coGlobalTo').value = '';
+      if ($('coGlobalPreset')) $('coGlobalPreset').value = 'all';
+      syncRangeAndRefresh('global');
+    });
+  }
+
+  if ($('coRulSeries') && !$('coRulSeries').dataset.rulBound) {
+    $('coRulSeries').dataset.rulBound = '1';
+    $('coRulSeries').addEventListener('change', () => { try { renderIntegratedRufRul('primary'); } catch (e) {} });
+  }
+  if ($('coRulCrossSeries') && !$('coRulCrossSeries').dataset.rulBound) {
+    $('coRulCrossSeries').dataset.rulBound = '1';
+    $('coRulCrossSeries').addEventListener('change', () => { try { renderIntegratedRufRul('cross'); } catch (e) {} });
+  }
+  ['coIsoGroup', 'coIsoSupport', 'coCollapseLimit', 'coRulLimit', 'coRulCrossLimit'].forEach((id) => {
+    const el = $(id);
+    if (el && !el.dataset.rulBound) {
+      el.dataset.rulBound = '1';
+      el.addEventListener('change', () => { try { renderIntegratedRufRul(false); } catch (e) {} });
+    }
+  });
+  ['coRulPreset', 'coRulFrom', 'coRulTo'].forEach((id) => {
+    const el = $(id);
+    if (el && !el.dataset.rulBound) {
+      el.dataset.rulBound = '1';
+      el.addEventListener('change', () => syncRangeAndRefresh('rul'));
+    }
+  });
+  if ($('coRulClearDates') && !$('coRulClearDates').dataset.rulBound) {
+    $('coRulClearDates').dataset.rulBound = '1';
+    $('coRulClearDates').addEventListener('click', () => {
+      if ($('coRulFrom')) $('coRulFrom').value = '';
+      if ($('coRulTo')) $('coRulTo').value = '';
+      if ($('coRulPreset')) $('coRulPreset').value = 'all';
+      syncRangeAndRefresh('rul');
+    });
+  }
+
   // ==========================================================================
   // Motor de Correlación Cruzada y Puntaje de Salud (0 - 100)
   // ==========================================================================
+
   let score = 100;
   const correlations = [];
   const actions = [];
 
-  if (critHall.length) score -= 30;
-  else if (activeHall.length) score -= 15;
-  if (vibCrit) score -= 30;
-  else if (vibWarn) score -= 15;
-  if (oilCrit) score -= 30;
-  else if (oilWarn) score -= 15;
-  if (pendingSap.length) score -= 10;
-  score = Math.max(5, score);
+  if (!hasVib && !hasOil) {
+    correlations.push('<strong class="text-slate-700">Sin datos para analizar:</strong> El equipo no registra mediciones de Vibraciones ni muestras de Análisis de Aceite.');
+    actions.push('Cargar mediciones en <strong>Mediciones TAG</strong> o muestras en <strong>Análisis de Aceite</strong> para habilitar el diagnóstico 360°.');
+  } else {
+    if (critHall.length) score -= 30;
+    else if (activeHall.length) score -= 15;
+    if (vibCrit) score -= 30;
+    else if (vibWarn) score -= 15;
+    if (oilCrit) score -= 30;
+    else if (oilWarn) score -= 15;
+    if (pendingSap.length) score -= 10;
+    score = Math.max(5, score);
 
-  // Reglas de cruce entre técnicas (Triángulo PdM)
-  if (oilFeHigh && ((maxCf !== null && maxCf > 10) || vibCrit || vibWarn)) {
-    correlations.push(`<strong class="text-rose-700">Triángulo PdM · Falla de Rodamiento Etapa 2–3:</strong> Desgaste ferroso (${oilSummaryParts.filter((p) => /Fe|Ferro/i.test(p)).join(', ')}) combinado con impacto/vibración (${maxCf !== null ? `CF+ ${maxCf}` : `${maxVib ?? '—'} mm/s`}).`);
-    actions.push('Tomar espectro de envolvente / alta frecuencia y emitir <strong>Aviso SAP A2</strong>.');
-  }
-  if (oilSiHigh && oilFeHigh) {
-    correlations.push('<strong class="text-amber-700">Triángulo PdM · Contaminación Abrasiva:</strong> Silicio (Si) + Fierro elevados indican ingreso de polvo por sello o respiradero dañado.');
-    actions.push('Inspeccionar sellos, retenes y respiraderos; programar filtración o cambio de aceite.');
-  }
-  if (maxTemp !== null && maxTemp > 46 && (oilWaterHigh || oilCrit || oilWarn)) {
-    correlations.push(`<strong class="text-amber-700">Triángulo PdM · Estrés Térmico Lubricante:</strong> Temperatura elevada (${maxTemp}°C) con condición tribológica alterada.`);
-    actions.push('Verificar nivel/viscosidad de lubricante, enfriamiento y carga del equipo.');
-  }
+    if (faltantes.length === 1) {
+      const faltaTxt = faltantes[0];
+      const tieneTxt = hasVib ? 'Vibraciones' : 'Análisis de Aceite';
+      correlations.push(`<strong class="text-slate-700">Datos insuficientes para cruce completo:</strong> Solo hay registros de ${tieneTxt}; faltan datos de <strong>${faltaTxt}</strong>.`);
+      actions.push(`Ingresar datos de <strong>${faltaTxt}</strong> para completar la correlación integral del equipo.`);
+    }
 
-  if ((oilCrit || oilWarn) && (vibCrit || vibWarn)) {
-    correlations.push('<strong class="text-rose-700">Cruce Aceite + Vibraciones:</strong> Desgaste/contaminación en lubricante confirmado por vibración/temperatura elevada. Alta probabilidad de falla mecánica activa (rodamiento/engranaje).');
-    actions.push('Emitir/escalar <strong>Aviso SAP A2</strong> y planificar intervención correctiva.');
-    actions.push('Acotar ciclo de monitoreo a <strong>7 días</strong> e inspeccionar tapón magnético/filtros.');
-  } else if (oilCrit || oilWarn) {
-    correlations.push(`<strong class="text-amber-700">Alerta Tribológica (Aceite):</strong> ${oilSummaryParts.join(', ') || 'Variables sobre límite'} sin confirmación severa aún en vibraciones (etapa temprana de desgaste o contaminación).`);
-    actions.push('Realizar remuestreo de confirmación, revisar respiración/sellos y evaluar filtración o cambio de aceite.');
-    actions.push('Reforzar medición de vibraciones en el componente afectado en el próximo ciclo.');
-  } else if (vibCrit || vibWarn) {
-    correlations.push(`<strong class="text-amber-700">Alerta Vibración/Temperatura:</strong> Máx. ${maxVib ?? '—'} mm/s / ${maxTemp ?? '—'} °C con aceite en rango normal (sugiere desalineamiento, soltura mecánica, desbalanceo o falta de lubricación en descanso).`);
-    actions.push('Inspeccionar alineamiento, fijaciones, poleas/descansos y emitir <strong>Aviso SAP A1</strong>.');
-  }
+    // Reglas de cruce entre técnicas (Triángulo PdM)
+    if (oilFeHigh && ((maxCf !== null && maxCf > 10) || vibCrit || vibWarn)) {
+      correlations.push(`<strong class="text-rose-700">Triángulo PdM · Falla de Rodamiento Etapa 2–3:</strong> Desgaste ferroso (${oilSummaryParts.filter((p) => /Fe|Ferro/i.test(p)).join(', ')}) combinado con impacto/vibración (${maxCf !== null ? `CF+ ${maxCf}` : `${maxVib ?? '—'} mm/s`}).`);
+      actions.push('Tomar espectro de envolvente / alta frecuencia y emitir <strong>Aviso SAP A2</strong>.');
+    }
+    if (oilSiHigh && oilFeHigh) {
+      correlations.push('<strong class="text-amber-700">Triángulo PdM · Contaminación Abrasiva:</strong> Silicio (Si) + Fierro elevados indican ingreso de polvo por sello o respiradero dañado.');
+      actions.push('Inspeccionar sellos, retenes y respiraderos; programar filtración o cambio de aceite.');
+    }
+    if (maxTemp !== null && maxTemp > 46 && (oilWaterHigh || oilCrit || oilWarn)) {
+      correlations.push(`<strong class="text-amber-700">Triángulo PdM · Estrés Térmico Lubricante:</strong> Temperatura elevada (${maxTemp}°C) con condición tribológica alterada.`);
+      actions.push('Verificar nivel/viscosidad de lubricante, enfriamiento y carga del equipo.');
+    }
 
-  if (activeHall.length && pendingSap.length) {
-    correlations.push(`<strong class="text-rose-700">Riesgo de Backlog:</strong> Existen ${activeHall.length} hallazgo(s) abierto(s) y ${pendingSap.length} orden(es) SAP pendiente(s)/reprogramada(s).`);
-    actions.push('Priorizar ejecución de OM pendiente en reunión de programación semanal.');
-  }
+    if ((oilCrit || oilWarn) && (vibCrit || vibWarn)) {
+      correlations.push('<strong class="text-rose-700">Cruce Aceite + Vibraciones:</strong> Desgaste/contaminación en lubricante confirmado por vibración/temperatura elevada. Alta probabilidad de falla mecánica activa (rodamiento/engranaje).');
+      actions.push('Emitir/escalar <strong>Aviso SAP A2</strong> y planificar intervención correctiva.');
+      actions.push('Acotar ciclo de monitoreo a <strong>7 días</strong> e inspeccionar tapón magnético/filtros.');
+    } else if (oilCrit || oilWarn) {
+      correlations.push(`<strong class="text-amber-700">Alerta Tribológica (Aceite):</strong> ${oilSummaryParts.join(', ') || 'Variables sobre límite'} ${hasVib ? 'sin confirmación severa aún en vibraciones' : '(sin datos de vibraciones para contrastar)'}.`);
+      actions.push('Realizar remuestreo de confirmación, revisar respiración/sellos y evaluar filtración o cambio de aceite.');
+      actions.push('Reforzar medición de vibraciones en el componente afectado en el próximo ciclo.');
+    } else if (vibCrit || vibWarn) {
+      correlations.push(`<strong class="text-amber-700">Alerta Vibración/Temperatura:</strong> Máx. ${maxVib ?? '—'} mm/s / ${maxTemp ?? '—'} °C ${hasOil ? 'con aceite en rango normal' : '(sin datos de aceite para contrastar)'} (sugiere desalineamiento, soltura mecánica, desbalanceo o falta de lubricación en descanso).`);
+      actions.push('Inspeccionar alineamiento, fijaciones, poleas/descansos y emitir <strong>Aviso SAP A1</strong>.');
+    }
 
-  if (!correlations.length) {
-    correlations.push('Sin anomalías cruzadas detectadas entre las técnicas cargadas para este equipo.');
-    actions.push('Mantener monitoreo preventivo según ciclo normal de 30 días.');
+    if (activeHall.length && pendingSap.length) {
+      correlations.push(`<strong class="text-rose-700">Riesgo de Backlog:</strong> Existen ${activeHall.length} hallazgo(s) abierto(s) y ${pendingSap.length} orden(es) SAP pendiente(s)/reprogramada(s).`);
+      actions.push('Priorizar ejecución de OM pendiente en reunión de programación semanal.');
+    }
+
+    if (!correlations.length) {
+      correlations.push('Sin anomalías cruzadas detectadas entre las técnicas cargadas para este equipo.');
+      actions.push('Mantener monitoreo preventivo según ciclo normal de 30 días.');
+    }
   }
 
   // Banner de decisión
@@ -420,42 +1327,73 @@ function evaluateAndRender360(data) {
   const subEl = $('coDecisionSub');
   const badgeEl = $('coDecisionBadge');
 
-  scoreEl.textContent = String(score);
-  if (score <= 55) {
-    banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-4';
-    scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-rose-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
-    titleEl.className = 'text-base font-extrabold text-rose-900 mt-0.5';
-    titleEl.textContent = `${mh} — CONDICIÓN CRÍTICA (Intervención Prioritaria)`;
-    subEl.className = 'text-xs text-rose-700 mt-0.5';
-    subEl.textContent = 'Se detectaron alertas críticas o convergencia entre técnicas. Revisar recomendaciones inmediatas.';
-    badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
-    badgeEl.textContent = 'CRÍTICO · A2';
-  } else if (score <= 80) {
-    banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-4';
-    scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
-    titleEl.className = 'text-base font-extrabold text-amber-900 mt-0.5';
-    titleEl.textContent = `${mh} — EN SEGUIMIENTO / ALERTA`;
-    subEl.className = 'text-xs text-amber-800 mt-0.5';
-    subEl.textContent = 'El equipo presenta desviaciones que requieren seguimiento acotado y planificación preventiva.';
-    badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
-    badgeEl.textContent = 'ALERTA · A1';
+  if (!hasVib && !hasOil) {
+    scoreEl.textContent = 'S/D';
+    banner.className = 'rounded-xl border border-slate-300 bg-slate-100 p-4 flex flex-wrap items-center justify-between gap-4';
+    scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-slate-500 text-white flex flex-col items-center justify-center font-extrabold text-base shrink-0';
+    titleEl.className = 'text-base font-extrabold text-slate-800 mt-0.5';
+    titleEl.textContent = `${mh} — SIN DATOS PARA ANALIZAR`;
+    subEl.className = 'text-xs text-slate-600 mt-0.5';
+    subEl.textContent = 'No hay mediciones de Vibraciones ni de Análisis de Aceite registradas para este equipo.';
+    badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
+    badgeEl.textContent = 'SIN DATOS';
   } else {
-    banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-4';
-    scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-emerald-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
-    titleEl.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
-    titleEl.textContent = `${mh} — OPERACIÓN NORMAL`;
-    subEl.className = 'text-xs text-emerald-700 mt-0.5';
-    subEl.textContent = 'Todas las técnicas disponibles se encuentran dentro de rangos aceptables.';
-    badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
-    badgeEl.textContent = 'NORMAL';
+    scoreEl.textContent = String(score);
+    const sufijoInsuf = faltantes.length ? ` (Datos insuficientes: falta ${faltantes[0]})` : '';
+    if (score <= 55) {
+      banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-rose-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-rose-900 mt-0.5';
+      titleEl.textContent = `${mh} — CONDICIÓN CRÍTICA${sufijoInsuf}`;
+      subEl.className = 'text-xs text-rose-700 mt-0.5';
+      subEl.textContent = faltantes.length
+        ? `Alerta crítica detectada; faltan datos de ${faltantes[0]} para completar el análisis cruzado.`
+        : 'Se detectaron alertas críticas o convergencia entre técnicas. Revisar recomendaciones inmediatas.';
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
+      badgeEl.textContent = 'CRÍTICO · A2';
+    } else if (score <= 80) {
+      banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-amber-900 mt-0.5';
+      titleEl.textContent = `${mh} — EN SEGUIMIENTO / ALERTA${sufijoInsuf}`;
+      subEl.className = 'text-xs text-amber-800 mt-0.5';
+      subEl.textContent = faltantes.length
+        ? `Desviación detectada; faltan datos de ${faltantes[0]} para validar correlación completa.`
+        : 'El equipo presenta desviaciones que requieren seguimiento acotado y planificación preventiva.';
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
+      badgeEl.textContent = 'ALERTA · A1';
+    } else if (faltantes.length) {
+      banner.className = 'rounded-xl border border-slate-300 bg-slate-100 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-slate-500 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-slate-800 mt-0.5';
+      titleEl.textContent = `${mh} — DATOS INSUFICIENTES (Falta ${faltantes[0]})`;
+      subEl.className = 'text-xs text-slate-600 mt-0.5';
+      subEl.textContent = `La técnica disponible está dentro de rango, pero faltan datos de ${faltantes[0]} para un diagnóstico integral.`;
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
+      badgeEl.textContent = 'DATOS INSUFICIENTES';
+    } else {
+      banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-emerald-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
+      titleEl.textContent = `${mh} — OPERACIÓN NORMAL`;
+      subEl.className = 'text-xs text-emerald-700 mt-0.5';
+      subEl.textContent = 'Todas las técnicas disponibles se encuentran dentro de rangos aceptables.';
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
+      badgeEl.textContent = 'NORMAL';
+    }
   }
 
   $('coCorrelationsList').innerHTML = correlations.map((c) => `<li>${c}</li>`).join('');
   $('coActionsList').innerHTML = actions.map((a) => `<li>${a}</li>`).join('');
   $('coRecsContainer').classList.remove('hidden');
 
-  // Enriquecimiento automático no bloqueante con Pancha en el bloque superior 360°
-  autoEnrichTop360WithPancha(mh);
+  // Enriquecimiento automático no bloqueante con Pancha solo si existen datos para analizar
+  if (hasVib || hasOil) {
+    autoEnrichTop360WithPancha(mh, { hasVib, hasOil, faltantes });
+  } else {
+    const pBox = $('coPanchaResult');
+    if (pBox) pBox.innerHTML = '<span class="text-slate-500">Sin datos de Vibraciones ni Aceite para analizar con Pancha.</span>';
+  }
 
   // Tablas consolidadas de Hallazgos y SAP
   $('coHallazgosTable').innerHTML = hallazgos.length
@@ -469,7 +1407,7 @@ function evaluateAndRender360(data) {
   // Guardar resumen de texto plano para WhatsApp
   currentData.summaryText = [
     `*RESUMEN 360° EQUIPO ${mh}* (${(asset && asset.area) || 'MLC'})`,
-    `• Salud Integral: *${score}/100* (${badgeEl.textContent})`,
+    `• Salud Integral: *${(!hasVib && !hasOil) ? 'SIN DATOS' : `${score}/100`}* (${badgeEl.textContent})`,
     `• Ciclo: ${cycleDays} días`,
     `• Hallazgos activos: ${activeHall.length}`,
     `• SAP pendientes: ${pendingSap.length} / ${sapOrders.length}`,
@@ -523,8 +1461,8 @@ async function loadEquipo360(mhRaw) {
     oilComponents
   };
 
-  evaluateAndRender360(currentData);
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
+  evaluateAndRender360(currentData);
   populateCrossSelectors();
   renderCrossChart();
 }
@@ -694,8 +1632,11 @@ function initModule() {
   });
 
   $('coBtnLoad').addEventListener('click', () => loadEquipo360($('coEquipoInput').value));
-  $('coSeriesA').addEventListener('change', renderCrossChart);
-  $('coSeriesB').addEventListener('change', renderCrossChart);
+  CROSS_SLOTS.forEach((sl) => {
+    const el = $(sl.id);
+    if (el) el.addEventListener('change', renderCrossChart);
+  });
+  if ($('coBtnTop5Oil')) $('coBtnTop5Oil').addEventListener('click', loadTop5OilInCrossChart);
 async function exportCoPdf() {
   if (!currentData || !currentMh) {
     notify('Consulta un equipo MH antes de generar el PDF.', 'warning');
@@ -826,7 +1767,7 @@ async function exportCoPdf() {
 let lastPancha360Diag = null;
 let pancha360Seq = 0;
 
-function autoEnrichTop360WithPancha(mh) {
+function autoEnrichTop360WithPancha(mh, cobertura = {}) {
   if (!mh) return;
   const mySeq = ++pancha360Seq;
   const corrList = $('coCorrelationsList');
@@ -843,17 +1784,29 @@ function autoEnrichTop360WithPancha(mh) {
         return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
       }).join(' | ');
 
+      const esp = cobertura.hasOil && !cobertura.hasVib ? 'lubricantes' : 'vibraciones';
+      const notaCobertura = Array.isArray(cobertura.faltantes) && cobertura.faltantes.length
+        ? `Nota: Datos insuficientes para cruce completo; falta ${cobertura.faltantes.join(', ')}.`
+        : '';
+
+      const hitosTxt = getEquipoHitos(mh).map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ');
+      const { from, to } = getActiveDateFilter();
+      const rangoTxt = (from || to) ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.` : '';
+
       const res = await analizarConPancha(
         {
           equipo: mh,
-          tecnica: 'Correlación 360° Vibraciones y Lubricantes',
+          tecnica: esp === 'lubricantes' ? 'Lubricación / Análisis de Aceite' : 'Correlación 360° Vibraciones y Lubricantes',
           descripcion: [
             `Análisis correlacionado 360° del equipo ${mh}.`,
+            notaCobertura,
+            rangoTxt,
+            hitosTxt ? `Hitos / cambios realizados en equipo: ${hitosTxt}` : '',
             resumen360,
             seriesResumen ? `Últimas series: ${seriesResumen}` : ''
           ].filter(Boolean).join('\n\n')
         },
-        { especialista: 'vibraciones' }
+        { especialista: esp }
       );
 
       if (mySeq !== pancha360Seq || mh !== currentMh) return;
@@ -938,12 +1891,18 @@ function bindPancha360() {
         return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
       }).join(' | ');
 
+      const hitosTxt = getEquipoHitos(currentMh).map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ');
+      const { from, to } = getActiveDateFilter();
+      const rangoTxt = (from || to) ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.` : '';
+
       const res = await analizarConPancha(
         {
           equipo: currentMh,
           tecnica: 'Correlación 360° Vibraciones y Lubricantes',
           descripcion: [
             `Análisis correlacionado 360° del equipo ${currentMh}.`,
+            rangoTxt,
+            hitosTxt ? `Hitos / cambios realizados en equipo: ${hitosTxt}` : '',
             resumen360,
             seriesResumen ? `Últimas series: ${seriesResumen}` : ''
           ].filter(Boolean).join('\n\n')
