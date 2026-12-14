@@ -18,8 +18,8 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-14a';
-import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-14a';
+} from './pancha-router.js?v=2026-12-14v';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-14j';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

@@ -9,6 +9,7 @@ import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -716,8 +717,10 @@ function buildTribologyReport(comp, sampleIdx) {
     }
   });
 
-  // Diagnóstico equilibrado (no alarmista): Crítico solo si hay metal de desgaste/agua sobre límite o >= 2 variables críticas simultáneas
-  const autoState = (primaryCritCount > 0 || critCount >= 2) ? 'critico' : ((critCount > 0 || warnCount > 0) ? 'alerta' : 'normal');
+  // Diagnóstico flexible (no alarmista): Crítico solo si hay desgaste primario severo (>=2 metales/agua críticos, o 1 primario + >=3 críticos) o >=5 variables críticas simultáneas
+  const autoState = (primaryCritCount >= 2 || (primaryCritCount >= 1 && critCount >= 3) || critCount >= 5)
+    ? 'critico'
+    : ((critCount > 0 || warnCount > 0) ? 'alerta' : 'normal');
   const fechaTxt = formatDisplayDate(sample.fecha);
   const compTxt = comp.label || activeCompId;
 
@@ -912,6 +915,9 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   if (recEl) {
     recEl.value = (!forceRegen && sample.diagRecommendation) ? sample.diagRecommendation : rep.recommendationText;
   }
+
+  // Disparo automático no bloqueante de Pancha (Lubricantes) para la muestra activa
+  autoRunPanchaAceite(comp, sampleIdx, forceRegen);
 }
 
 // ============================================================================
@@ -2217,8 +2223,135 @@ async function exportOilPdf() {
   });
 }
 
+const panchaAutoCache = new Map();
+let panchaAutoSeq = 0;
+
+async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = {}) {
+  const mh = String(currentMh || ($('oilEquipoInput') && $('oilEquipoInput').value) || '').trim().toUpperCase();
+  const sample = comp && Array.isArray(comp.samples) ? comp.samples[sampleIdx] : null;
+  const analysisEl = $('oilDiagAnalysis');
+  const recEl = $('oilDiagRecommendation');
+  const statusEl = $('oilDiagPanchaStatus');
+  const btn = $('oilDiagPanchaBtn');
+  if (!mh || !comp || !sample) return;
+
+  const cacheKey = `${mh}::${comp.id || ''}::${sample.fecha || sampleIdx}`;
+  if (!force && panchaAutoCache.has(cacheKey)) {
+    const cached = panchaAutoCache.get(cacheKey);
+    if (cached && cached.ok && cached.data) {
+      if (statusEl) statusEl.classList.add('hidden');
+      const d = cached.data;
+      const analisisTxt = [
+        `Severidad sugerida: ${d.severidadSugerida}`,
+        d.causasProbables && d.causasProbables.length ? `Causas probables:\n- ${d.causasProbables.join('\n- ')}` : '',
+        d.puntosVerificar && d.puntosVerificar.length ? `Puntos a verificar:\n- ${d.puntosVerificar.join('\n- ')}` : ''
+      ].filter(Boolean).join('\n\n');
+      if (analysisEl) analysisEl.value = analisisTxt;
+      if (recEl && d.recomendacion) recEl.value = d.recomendacion;
+    }
+    return;
+  }
+
+  const mySeq = ++panchaAutoSeq;
+  const diagListEl = $('oilFindingsList');
+  const resumenHallazgos = diagListEl ? String(diagListEl.innerText || '').trim().slice(0, 1400) : '';
+  const compLabel = comp.label || comp.nombre || comp.id || '';
+  const varNameMap = {};
+  if (Array.isArray(comp.variables)) {
+    comp.variables.forEach((v) => {
+      if (!v || !v.key) return;
+      varNameMap[v.key] = v.sublabel ? `${v.name} (${v.sublabel})` : (v.name || v.key);
+    });
+  }
+  const namedValues = {};
+  if (sample.values && typeof sample.values === 'object') {
+    Object.entries(sample.values).forEach(([k, v]) => {
+      if (v !== '' && v !== null && v !== undefined) namedValues[varNameMap[k] || k] = v;
+    });
+  }
+  const rawSample = JSON.stringify({ fecha: sample.fecha || '', valores: namedValues }).slice(0, 1800);
+
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.textContent = 'Pancha analizando muestra...';
+    statusEl.classList.remove('hidden');
+  }
+
+  try {
+    const res = await analizarConPancha(
+      {
+        equipo: mh,
+        componente: compLabel,
+        tecnica: 'Lubricación / Análisis de Aceite',
+        descripcion: [
+          `Diagnóstico automático de tribología para ${mh}${compLabel ? ` — ${compLabel}` : ''} (muestra ${sample.fecha || ''}).`,
+          resumenHallazgos ? `Resumen de hallazgos y variaciones:\n${resumenHallazgos}` : ''
+        ].filter(Boolean).join('\n\n'),
+        mediciones: rawSample ? { muestra_activa: rawSample } : null
+      },
+      { especialista: 'lubricantes' }
+    );
+
+    if (mySeq !== panchaAutoSeq) return;
+
+    if (!res || !res.ok || !res.data) {
+      if (statusEl) {
+        statusEl.textContent = getMensajeFalloTotal();
+        statusEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    panchaAutoCache.set(cacheKey, res);
+    if (statusEl) statusEl.classList.add('hidden');
+
+    const d = res.data;
+    const analisisTxt = [
+      `Severidad sugerida: ${d.severidadSugerida}`,
+      d.causasProbables && d.causasProbables.length ? `Causas probables:\n- ${d.causasProbables.join('\n- ')}` : '',
+      d.puntosVerificar && d.puntosVerificar.length ? `Puntos a verificar:\n- ${d.puntosVerificar.join('\n- ')}` : ''
+    ].filter(Boolean).join('\n\n');
+
+    if (analysisEl) {
+      analysisEl.value = analisisTxt;
+      analysisEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (recEl && d.recomendacion) {
+      recEl.value = d.recomendacion;
+      recEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  } catch (e) {
+    if (mySeq === panchaAutoSeq && statusEl) {
+      statusEl.textContent = getMensajeFalloTotal();
+      statusEl.classList.remove('hidden');
+    }
+  } finally {
+    if (mySeq === panchaAutoSeq && btn) btn.disabled = false;
+  }
+}
+
+function autoRunPanchaAceite(comp, sampleIdx, force = false) {
+  runPanchaForActiveOilSample(comp, sampleIdx, { force }).catch(() => {});
+}
+
+function bindPanchaAceite() {
+  const btn = $('oilDiagPanchaBtn');
+  if (!btn || btn.dataset.panchaBound) return;
+  btn.dataset.panchaBound = '1';
+
+  btn.addEventListener('click', () => {
+    const comp = componentsMap[activeCompId];
+    if (!comp || activeSampleIdx < 0) return;
+    runPanchaForActiveOilSample(comp, activeSampleIdx, { force: true });
+  });
+}
+
 if (window.MonconAuth && window.MonconAuth.user) {
   initModule();
+  bindPanchaAceite();
 } else {
-  document.addEventListener('moncon-auth-ready', initModule, { once: true });
+  document.addEventListener('moncon-auth-ready', () => {
+    initModule();
+    bindPanchaAceite();
+  }, { once: true });
 }

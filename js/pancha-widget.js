@@ -10,7 +10,8 @@
 
 import { db, ref, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14f';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
 
 const FAB_ID = 'panchaFloatingRoot';
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -123,6 +124,57 @@ function buscarEquiposMh(query) {
  * Extrae automáticamente la ficha, hallazgos, mediciones TAG y análisis de aceite
  * del equipo MH desde Firebase para que el analista no tenga que digitar datos.
  */
+function compactarJson(obj, maxChars = 1800) {
+  try {
+    const s = JSON.stringify(obj);
+    if (s.length <= maxChars) return obj;
+    return s.slice(0, maxChars) + '... (truncado)';
+  } catch (e) {
+    return null;
+  }
+}
+
+function resumirAceiteEquipo(rawAceite) {
+  if (!rawAceite || typeof rawAceite !== 'object') return null;
+  const comps = Object.values(rawAceite).filter((c) => c && typeof c === 'object');
+  if (!comps.length) return null;
+
+  return comps.slice(0, 4).map((c) => {
+    const varNameMap = {};
+    if (Array.isArray(c.variables)) {
+      c.variables.forEach((v) => {
+        if (!v || !v.key) return;
+        const lbl = v.sublabel ? `${v.name} (${v.sublabel})` : (v.name || v.key);
+        varNameMap[v.key] = String(lbl).trim();
+      });
+    }
+
+    const samples = Array.isArray(c.samples)
+      ? c.samples.filter(Boolean).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
+      : [];
+    const ultimas = samples.slice(0, 2).map((s) => {
+      const vals = {};
+      if (s.values && typeof s.values === 'object') {
+        Object.entries(s.values).forEach(([k, v]) => {
+          if (v !== '' && v !== null && v !== undefined) {
+            vals[varNameMap[k] || k] = v;
+          }
+        });
+      }
+      return {
+        fecha: s.fecha || '',
+        muestra: s.muestraNro || '',
+        condicion: s.diagOverride || '',
+        valores: vals
+      };
+    });
+    return {
+      componente: c.label || c.idComponente || c.id || '',
+      ultimas_muestras: ultimas
+    };
+  });
+}
+
 async function cargarContextoEquipoFirebase(mhCode) {
   const mh = String(mhCode || '').trim().toUpperCase();
   const resumen = {
@@ -177,16 +229,6 @@ async function cargarContextoEquipoFirebase(mhCode) {
     }
   }
 
-function compactarJson(obj, maxChars = 2200) {
-  try {
-    const s = JSON.stringify(obj);
-    if (s.length <= maxChars) return obj;
-    return s.slice(0, maxChars) + '... (truncado)';
-  } catch (e) {
-    return null;
-  }
-}
-
   if (medSnap && medSnap.exists()) {
     const rawMed = medSnap.val();
     const listaMed = Array.isArray(rawMed)
@@ -203,15 +245,24 @@ function compactarJson(obj, maxChars = 2200) {
 
   if (aceiteSnap && aceiteSnap.exists()) {
     const rawAceite = aceiteSnap.val();
-    resumen.mediciones.analisis_aceite = compactarJson(rawAceite, 2200);
-    partes.push('Cuenta con historial de análisis de aceite/lubricante en sistema.');
+    const resumenAceite = resumirAceiteEquipo(rawAceite);
+    resumen.mediciones.analisis_aceite = compactarJson(resumenAceite || rawAceite, 2200);
+    if (Array.isArray(resumenAceite) && resumenAceite.length) {
+      const txtComps = resumenAceite.map((c) => {
+        const u = c.ultimas_muestras && c.ultimas_muestras[0];
+        return `${c.componente}${u && u.fecha ? ` (${u.fecha})` : ''}`;
+      }).join(', ');
+      partes.push(`Análisis de aceite registrados: ${txtComps}.`);
+    } else {
+      partes.push('Cuenta con historial de análisis de aceite/lubricante en sistema.');
+    }
   }
 
   resumen.descripcionHistorial = partes.join(' ');
   return resumen;
 }
 
-function renderResult(box, res) {
+function renderResult(box, res, equipoCode = '') {
   if (!box) return;
   if (!res || !res.ok || !res.data) {
     box.innerHTML = `<div class="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] p-3 text-xs text-[var(--status-warn)] font-semibold">${escapeHtml(getMensajeFalloTotal())}</div>`;
@@ -253,8 +304,37 @@ function renderResult(box, res) {
         <div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5 text-[var(--mp-text)]">
           <span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}
         </div>` : ''}
+      <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--mp-border-soft)]">
+        <button type="button" data-pancha-copy-sap="1" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--mp-accent-border)] text-[11px] font-bold text-[var(--mp-text)]">
+          <i class="fa-solid fa-copy mr-1 text-[var(--mp-accent)]"></i>Borrador SAP/OM
+        </button>
+        <div class="flex items-center gap-1">
+          <button type="button" data-pancha-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[11px] font-semibold">👍 Útil</button>
+          <button type="button" data-pancha-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[11px] font-semibold">✏️ Ajustar</button>
+        </div>
+      </div>
     </div>
   `;
+
+  const copyBtn = box.querySelector('[data-pancha-copy-sap]');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      const text = generarBorradorSapOm(equipoCode || 'EQUIPO', d);
+      try {
+        await navigator.clipboard.writeText(text);
+        if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Borrador SAP / Informe OM copiado.', 'success');
+      } catch (e) {}
+    });
+  }
+  box.querySelectorAll('[data-pancha-fb]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const voto = b.getAttribute('data-pancha-fb');
+      registrarFeedbackPancha(equipoCode || 'GENERAL', d.especialista, voto);
+      if (window.MonconUI && window.MonconUI.toast) {
+        window.MonconUI.toast(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
+      }
+    });
+  });
 }
 
 export function mountPanchaFloatingWidget() {
@@ -295,15 +375,6 @@ export function mountPanchaFloatingWidget() {
       </div>
 
       <div class="p-3.5 space-y-3 max-h-[72vh] overflow-y-auto">
-        <div class="grid grid-cols-2 gap-1.5" role="tablist" aria-label="Especialista Pancha">
-          <button type="button" data-pancha-tab="vibraciones" class="px-2.5 py-2 rounded-xl text-xs font-bold border transition bg-[var(--mp-accent)] text-white border-[var(--mp-accent)]">
-            <i class="fa-solid fa-wave-square mr-1.5"></i>Vibraciones
-          </button>
-          <button type="button" data-pancha-tab="lubricantes" class="px-2.5 py-2 rounded-xl text-xs font-bold border transition bg-[var(--mp-surface-2)] text-[var(--mp-text-muted)] border-[var(--mp-border)] hover:border-[var(--mp-accent-border)]">
-            <i class="fa-solid fa-oil-can mr-1.5"></i>Lubricantes
-          </button>
-        </div>
-
         <form id="panchaQuickForm" class="space-y-2.5">
           <div class="relative">
             <input id="panchaMhInput" type="text" autocomplete="off" placeholder="Buscar equipo (ej. 09 → MH2709)" class="w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)]" />
@@ -341,26 +412,51 @@ export function mountPanchaFloatingWidget() {
   const autoPromptText = document.getElementById('panchaAutoPromptText');
   const autoAccept = document.getElementById('panchaAutoAccept');
   const autoDismiss = document.getElementById('panchaAutoDismiss');
-  const tabs = root.querySelectorAll('[data-pancha-tab]');
-
-  function setSpecialist(esp) {
-    activeSpecialist = esp === 'lubricantes' ? 'lubricantes' : 'vibraciones';
-    tabs.forEach((btn) => {
-      const isSelected = btn.getAttribute('data-pancha-tab') === activeSpecialist;
-      btn.className = isSelected
-        ? 'px-2.5 py-2 rounded-xl text-xs font-bold border transition bg-[var(--mp-accent)] text-white border-[var(--mp-accent)]'
-        : 'px-2.5 py-2 rounded-xl text-xs font-bold border transition bg-[var(--mp-surface-2)] text-[var(--mp-text-muted)] border-[var(--mp-border)] hover:border-[var(--mp-accent-border)]';
-    });
-  }
-
-  setSpecialist(activeSpecialist);
 
   function hideSuggestions() {
     mhSuggestions.classList.add('hidden');
     mhSuggestions.innerHTML = '';
   }
 
-  async function ejecutarAnalisis() {
+  async function lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, enfoque = '') {
+    isBusy = true;
+    submitBtn.disabled = true;
+    resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Consultando asistente...</div>`;
+
+    try {
+      const descripcionCombinada = [
+        ctx && ctx.descripcionHistorial ? ctx.descripcionHistorial : '',
+        notaExtra ? `Complemento del analista: ${notaExtra}` : ''
+      ].filter(Boolean).join('\n') || `Análisis predictivo solicitado para ${rawMh}.`;
+
+      const tecnicaLabel = enfoque === 'lubricantes'
+        ? 'Lubricación / Análisis de Aceite'
+        : (enfoque === 'termografia'
+            ? 'Termografía / Eléctrico'
+            : (enfoque === 'vibraciones' ? 'Vibraciones' : 'Diagnóstico Predictivo Integral'));
+
+      const res = await analizarConPancha(
+        {
+          equipo: rawMh || (ctx && ctx.equipo) || '',
+          area: (ctx && ctx.area) || '',
+          tipoEquipo: (ctx && ctx.tipoEquipo) || '',
+          criticidad: (ctx && ctx.criticidad) || '',
+          tecnica: tecnicaLabel,
+          descripcion: descripcionCombinada,
+          mediciones: (ctx && ctx.mediciones) || null
+        },
+        enfoque ? { especialista: enfoque } : {}
+      );
+      renderResult(resultBox, res, rawMh || (ctx && ctx.equipo) || '');
+    } catch (e) {
+      renderResult(resultBox, { ok: false, userMessage: getMensajeFalloTotal() });
+    } finally {
+      isBusy = false;
+      submitBtn.disabled = false;
+    }
+  }
+
+  async function ejecutarAnalisis(enfoqueForzado = '') {
     if (isBusy) return;
     const rawMh = (mhInput.value || '').trim().toUpperCase();
     const notaExtra = (descInput.value || '').trim();
@@ -374,33 +470,50 @@ export function mountPanchaFloatingWidget() {
     isBusy = true;
     submitBtn.disabled = true;
     hideSuggestions();
-    resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Leyendo historial del equipo y consultando asistente...</div>`;
+    resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Revisando datos disponibles del equipo...</div>`;
 
     try {
       const ctx = MH_REGEX.test(rawMh) ? await cargarContextoEquipoFirebase(rawMh) : null;
-      const descripcionCombinada = [
-        ctx && ctx.descripcionHistorial ? ctx.descripcionHistorial : '',
-        notaExtra ? `Complemento del analista: ${notaExtra}` : ''
-      ].filter(Boolean).join('\n') || `Análisis predictivo solicitado para ${rawMh}.`;
+      const tieneVib = Boolean(ctx && ctx.mediciones && ctx.mediciones.vibraciones_recientes);
+      const tieneAceite = Boolean(ctx && ctx.mediciones && ctx.mediciones.analisis_aceite);
+      const esAreaElectrica = Boolean(ctx && /\b(SSEE|LITR|LIDB|SEPT|LINEA ELECTRICA)\b/i.test(ctx.area || ''));
 
-      const res = await analizarConPancha(
-        {
-          equipo: rawMh || (ctx && ctx.equipo) || '',
-          area: (ctx && ctx.area) || '',
-          tipoEquipo: (ctx && ctx.tipoEquipo) || '',
-          criticidad: (ctx && ctx.criticidad) || '',
-          tecnica: activeSpecialist === 'lubricantes' ? 'Lubricación / Aceite' : 'Vibraciones',
-          descripcion: descripcionCombinada,
-          mediciones: (ctx && ctx.mediciones) || null
-        },
-        { especialista: activeSpecialist }
-      );
-      renderResult(resultBox, res);
+      // Si hay datos de Vibraciones Y de Aceite y el analista aún no eligió enfoque, Pancha pregunta
+      if (!enfoqueForzado && tieneVib && tieneAceite) {
+        isBusy = false;
+        submitBtn.disabled = false;
+        resultBox.innerHTML = `
+          <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-accent-border)] p-3 space-y-2.5 text-xs text-[var(--mp-text)]">
+            <p class="leading-snug">Encontré historial de <strong>Vibraciones</strong> y <strong>Aceite</strong> para <strong>${escapeHtml(rawMh)}</strong>. ¿En qué prefieres que me enfoque?</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-pancha-focus="vibraciones" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-accent)] text-white text-[11px] font-bold hover:opacity-90">Vibraciones</button>
+              <button type="button" data-pancha-focus="lubricantes" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-accent)] text-white text-[11px] font-bold hover:opacity-90">Aceite</button>
+              <button type="button" data-pancha-focus="auto" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[var(--mp-text)] text-[11px] font-bold hover:border-[var(--mp-accent-border)]">Revisar todo</button>
+            </div>
+          </div>
+        `;
+        resultBox.querySelectorAll('[data-pancha-focus]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const pick = b.getAttribute('data-pancha-focus');
+            lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, pick === 'auto' ? '' : pick);
+          });
+        });
+        return;
+      }
+
+      // Selección automática según los datos reales encontrados
+      let enfoqueAuto = enfoqueForzado;
+      if (!enfoqueAuto) {
+        if (tieneAceite && !tieneVib) enfoqueAuto = 'lubricantes';
+        else if (tieneVib && !tieneAceite) enfoqueAuto = 'vibraciones';
+        else if (esAreaElectrica) enfoqueAuto = 'termografia';
+      }
+
+      await lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, enfoqueAuto);
     } catch (e) {
-      renderResult(resultBox, { ok: false, userMessage: getMensajeFalloTotal() });
-    } finally {
       isBusy = false;
       submitBtn.disabled = false;
+      renderResult(resultBox, { ok: false, userMessage: getMensajeFalloTotal() });
     }
   }
 
@@ -432,16 +545,22 @@ export function mountPanchaFloatingWidget() {
     });
   }
 
+function paginaTieneIaIntegrada() {
+  const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+  return /analisis-aceite|mediciones-tag|centro-operaciones|espectros-ia/i.test(path);
+}
+
   function ofrecerAnalisisEquipo(mhCode) {
     const clean = String(mhCode || '').trim().toUpperCase();
     if (!MH_REGEX.test(clean)) return;
-    if (clean === currentDetectedMh || dismissedPrompts.has(clean)) return;
     currentDetectedMh = clean;
 
     if (!panel.classList.contains('hidden')) {
       if (!mhInput.value.trim()) mhInput.value = clean;
       return;
     }
+
+    if (paginaTieneIaIntegrada() || dismissedPrompts.has(clean)) return;
 
     autoPromptText.innerHTML = `Veo que estás analizando <strong>${escapeHtml(clean)}</strong>. ¿Necesitas ayuda con el análisis?`;
     autoPrompt.classList.remove('hidden');
@@ -481,10 +600,6 @@ export function mountPanchaFloatingWidget() {
     }
   }
 
-  tabs.forEach((btn) => {
-    btn.addEventListener('click', () => setSpecialist(btn.getAttribute('data-pancha-tab')));
-  });
-
   mhInput.addEventListener('focus', () => {
     ensureMhCatalogLoaded().then(updateSuggestions);
   });
@@ -518,7 +633,6 @@ export function mountPanchaFloatingWidget() {
   autoAccept.addEventListener('click', () => {
     autoPrompt.classList.add('hidden');
     panel.classList.remove('hidden');
-    setSpecialist(detectarEspecialistaPorPagina());
     if (currentDetectedMh) {
       mhInput.value = currentDetectedMh;
       ejecutarAnalisis();

@@ -7,12 +7,12 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14u';
 import {
   resolverEspecialista,
   construirPromptUsuario,
   parsearYValidarRespuesta
-} from './pancha-especialistas.js?v=2026-12-14a';
+} from './pancha-especialistas.js?v=2026-12-14v';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';
@@ -22,8 +22,10 @@ const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecci
 const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
 
 const CONFIG_CACHE_TTL_MS = 60000;
+const ROUTE_COOLDOWN_MS = 180000;
 let cachedCascade = null;
 let cachedAt = 0;
+const routeCooldownUntil = new Map();
 
 function sanitizeId(id) {
   return String(id || '').replace(SANITIZE_RE, '-');
@@ -105,11 +107,16 @@ async function obtenerCascadaRutas(forceRefresh = false) {
     byId.set(item.id, { ...prev, ...item });
   });
 
+  // Si OpenRouter respaldo no trae clave explícita, hereda la clave guardada en openrouter_llama_free
+  const openRouterKey = (byId.get('openrouter_llama_free') && byId.get('openrouter_llama_free').apiKey) || '';
+
   const merged = Array.from(byId.values())
     .filter((r) => r && r.habilitado !== false && r.endpoint)
     .map((r) => {
       const clave = String(r.apiKey || r.clave || '').trim();
-      const apiKeyFinal = clave || (r.tipo === 'gemini' ? sharedGeminiKey : '');
+      const apiKeyFinal = clave
+        || (r.tipo === 'gemini' ? sharedGeminiKey : '')
+        || (String(r.endpoint || '').includes('openrouter.ai') ? openRouterKey : '');
       const requiereClave = Boolean(r.requiereClave);
       // Rutas sin clave siempre tienen prioridad (nivel 1) sobre rutas con clave (nivel 2+)
       const nivel = Number.isFinite(Number(r.nivel))
@@ -141,6 +148,11 @@ async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt) {
   if (ruta.apiKey) {
     headers.Authorization = `Bearer ${ruta.apiKey}`;
   }
+  const isOpenRouter = String(ruta.endpoint || '').includes('openrouter.ai');
+  if (isOpenRouter) {
+    headers['HTTP-Referer'] = (typeof window !== 'undefined' && window.location && window.location.origin) || 'https://moncon-suite-mlc.web.app';
+    headers['X-Title'] = 'Pancha CPF';
+  }
   if (ruta.extraHeaders && typeof ruta.extraHeaders === 'object') {
     Object.assign(headers, ruta.extraHeaders);
   }
@@ -148,49 +160,52 @@ async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt) {
   const body = {
     model: ruta.modelo || 'openai',
     temperature: especialista.temperatura ?? 0.2,
-    max_tokens: especialista.maxTokens || 700,
+    max_tokens: Math.max(2200, especialista.maxTokens || 700),
     messages: [
       { role: 'system', content: especialista.systemPrompt },
       { role: 'user', content: userPrompt }
     ]
   };
+  if (isOpenRouter && ruta.sinRazonamiento) {
+    body.reasoning = { effort: 'low', exclude: true };
+  }
 
   const res = await fetchWithTimeout(ruta.endpoint, {
     method: 'POST',
     headers,
     body: JSON.stringify(body)
-  }, ruta.timeoutMs);
+  }, isOpenRouter ? Math.max(25000, ruta.timeoutMs) : ruta.timeoutMs);
 
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
 
   const data = await res.json();
-  const content = data &&
-    data.choices &&
-    data.choices[0] &&
-    data.choices[0].message &&
-    data.choices[0].message.content;
+  const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+  let content = msg && msg.content ? String(msg.content).trim() : '';
+
+  // Solo rescatar reasoning si contiene explícitamente el JSON de diagnóstico (nunca el prompt de entrada)
+  if (!content && msg && (msg.reasoning || msg.reasoning_content)) {
+    const rTxt = String(msg.reasoning || msg.reasoning_content);
+    const jsonMatches = rTxt.match(/\{[\s\S]*?"(?:causas_probables|causasProbables)"[\s\S]*?"recomendacion"[\s\S]*?\}/g);
+    if (jsonMatches && jsonMatches.length) {
+      content = jsonMatches[jsonMatches.length - 1];
+    }
+  }
 
   if (!content) throw new Error('EMPTY_CONTENT');
-  return String(content);
+  return content;
 }
 
 async function invocarRutaGemini(ruta, especialista, userPrompt) {
   const url = `${ruta.endpoint}?key=${encodeURIComponent(ruta.apiKey)}`;
   const body = {
-    systemInstruction: {
-      parts: [{ text: especialista.systemPrompt }]
-    },
     contents: [
       {
-        role: 'user',
-        parts: [{ text: userPrompt }]
+        parts: [{ text: `${especialista.systemPrompt}\n\n${userPrompt}` }]
       }
     ],
     generationConfig: {
       temperature: especialista.temperatura ?? 0.2,
-      maxOutputTokens: Math.max(2048, especialista.maxTokens || 700),
-      responseMimeType: 'application/json',
-      thinkingConfig: { thinkingBudget: 0 }
+      responseMimeType: 'application/json'
     }
   };
 
@@ -246,7 +261,10 @@ export async function analizarConPancha(payload = {}, options = {}) {
   const userPrompt = construirPromptUsuario(especialista, payload);
   const rutas = await obtenerCascadaRutas(Boolean(options.forceRefreshConfig));
 
+  const nowMs = Date.now();
   for (const ruta of rutas) {
+    const cooldownExp = routeCooldownUntil.get(ruta.id) || 0;
+    if (cooldownExp > nowMs) continue;
     try {
       const rawText = await ejecutarRuta(ruta, especialista, userPrompt);
       const resultado = parsearYValidarRespuesta(rawText, especialista);
@@ -256,7 +274,12 @@ export async function analizarConPancha(payload = {}, options = {}) {
         data: resultado
       };
     } catch (e) {
-      // Failover silencioso: pasa a la siguiente ruta sin notificar ni exponer detalles
+      // Enfriar rutas caídas (sin servicio local, 402 o 404) para no reintentarlas en cada clic
+      const msg = String((e && e.message) || '');
+      const isLocal = String(ruta.endpoint || '').includes('127.0.0.1');
+      if (isLocal || msg === 'HTTP_402' || msg === 'HTTP_404' || msg === 'HTTP_401') {
+        routeCooldownUntil.set(ruta.id, Date.now() + ROUTE_COOLDOWN_MS);
+      }
       continue;
     }
   }

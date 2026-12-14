@@ -7,6 +7,8 @@
 import { db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -452,6 +454,9 @@ function evaluateAndRender360(data) {
   $('coActionsList').innerHTML = actions.map((a) => `<li>${a}</li>`).join('');
   $('coRecsContainer').classList.remove('hidden');
 
+  // Enriquecimiento automático no bloqueante con Pancha en el bloque superior 360°
+  autoEnrichTop360WithPancha(mh);
+
   // Tablas consolidadas de Hallazgos y SAP
   $('coHallazgosTable').innerHTML = hallazgos.length
     ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600"><th class="py-1.5 px-2">Fecha</th><th class="py-1.5 px-2">Criticidad</th><th class="py-1.5 px-2">Estado</th><th class="py-1.5 px-2">Descripción</th></tr></thead><tbody class="divide-y divide-slate-100">${hallazgos.slice(0, 8).map((h) => `<tr><td class="py-1.5 px-2 whitespace-nowrap">${escapeHtml(h.fecha || '—')}</td><td class="py-1.5 px-2 font-bold">${escapeHtml(h.criticidad || h.severidad || '—')}</td><td class="py-1.5 px-2">${escapeHtml(h.estado || '—')}</td><td class="py-1.5 px-2">${escapeHtml(h.descripcion || h.sintoma || h.detalle || '—')}</td></tr>`).join('')}</tbody></table>`
@@ -818,8 +823,201 @@ async function exportCoPdf() {
   }
 }
 
+let lastPancha360Diag = null;
+let pancha360Seq = 0;
+
+function autoEnrichTop360WithPancha(mh) {
+  if (!mh) return;
+  const mySeq = ++pancha360Seq;
+  const corrList = $('coCorrelationsList');
+  const actList = $('coActionsList');
+  const box = $('coPanchaResult');
+  const copyBtn = $('coPanchaCopySapBtn');
+
+  setTimeout(async () => {
+    if (mySeq !== pancha360Seq || mh !== currentMh || !currentData) return;
+    try {
+      const resumen360 = String(currentData.summaryText || '').slice(0, 1800);
+      const seriesResumen = availableSeries.slice(0, 8).map((s) => {
+        const last = s.points && s.points.length ? s.points[s.points.length - 1] : null;
+        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
+      }).join(' | ');
+
+      const res = await analizarConPancha(
+        {
+          equipo: mh,
+          tecnica: 'Correlación 360° Vibraciones y Lubricantes',
+          descripcion: [
+            `Análisis correlacionado 360° del equipo ${mh}.`,
+            resumen360,
+            seriesResumen ? `Últimas series: ${seriesResumen}` : ''
+          ].filter(Boolean).join('\n\n')
+        },
+        { especialista: 'vibraciones' }
+      );
+
+      if (mySeq !== pancha360Seq || mh !== currentMh) return;
+
+      if (!res || !res.ok || !res.data) {
+        if (box) box.innerHTML = `<div class="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] p-3 text-xs text-[var(--status-warn)] font-semibold">${escapeHtml(getMensajeFalloTotal())}</div>`;
+        return;
+      }
+
+      const d = res.data;
+      lastPancha360Diag = d;
+      if (copyBtn) copyBtn.classList.remove('hidden');
+
+      const causas = Array.isArray(d.causasProbables) ? d.causasProbables : [];
+      const puntos = Array.isArray(d.puntosVerificar) ? d.puntosVerificar : [];
+
+      // Enriquecer bloque superior (Correlación Detectada + Recomendaciones Accionables)
+      if (corrList && causas.length) {
+        const iaCorrHtml = `<li class="text-cyan-700 font-medium"><strong>Pancha (${escapeHtml(d.severidadSugerida)}):</strong> ${escapeHtml(causas.join(' · '))}</li>`;
+        corrList.insertAdjacentHTML('beforeend', iaCorrHtml);
+      }
+      if (actList && (d.recomendacion || puntos.length)) {
+        const iaRecHtml = [
+          d.recomendacion ? `<li class="text-cyan-700 font-medium"><strong>Pancha:</strong> ${escapeHtml(d.recomendacion)}</li>` : '',
+          puntos.length ? `<li class="text-slate-600"><strong>Verificar:</strong> ${escapeHtml(puntos.slice(0, 3).join(' · '))}</li>` : ''
+        ].filter(Boolean).join('');
+        if (iaRecHtml) actList.insertAdjacentHTML('beforeend', iaRecHtml);
+      }
+
+      if (box) {
+        box.innerHTML = `
+          <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3.5 space-y-2.5 text-xs text-[var(--mp-text)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-[var(--mp-accent-bg)] border border-[var(--mp-accent-border)] text-[var(--mp-accent)] font-bold">Severidad sugerida: ${escapeHtml(d.severidadSugerida)}</span>
+                <span class="text-[11px] text-[var(--mp-text-muted)] font-semibold">${escapeHtml(mh)} · Correlación 360°</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-co-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-ok-border)] text-[11px] font-semibold">👍 Útil</button>
+                <button type="button" data-co-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-warn-border)] text-[11px] font-semibold">✏️ Ajustar</button>
+              </div>
+            </div>
+            ${causas.length ? `<div><div class="font-bold mb-1">Causas probables</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
+            ${puntos.length ? `<div><div class="font-bold mb-1">Puntos a verificar</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${puntos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>` : ''}
+            ${d.recomendacion ? `<div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5"><span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}</div>` : ''}
+          </div>
+        `;
+        box.querySelectorAll('[data-co-fb]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const voto = b.getAttribute('data-co-fb');
+            registrarFeedbackPancha(mh, 'correlacion_360', voto);
+            notify(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
+          });
+        });
+      }
+    } catch (e) {}
+  }, 150);
+}
+
+function bindPancha360() {
+  const runBtn = $('coPanchaRunBtn');
+  const copyBtn = $('coPanchaCopySapBtn');
+  const box = $('coPanchaResult');
+  if (!runBtn || runBtn.dataset.panchaBound) return;
+  runBtn.dataset.panchaBound = '1';
+
+  runBtn.addEventListener('click', async () => {
+    if (!currentMh || !currentData) {
+      notify('Consulta un equipo MH primero para ejecutar la correlación 360°.', 'warning');
+      return;
+    }
+
+    runBtn.disabled = true;
+    const orig = runBtn.innerHTML;
+    runBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Correlacionando 360°...';
+    if (box) box.innerHTML = '<div class="text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Consultando asistente...</div>';
+
+    try {
+      const resumen360 = String(currentData.summaryText || '').slice(0, 1800);
+      const seriesResumen = availableSeries.slice(0, 8).map((s) => {
+        const last = s.points && s.points.length ? s.points[s.points.length - 1] : null;
+        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
+      }).join(' | ');
+
+      const res = await analizarConPancha(
+        {
+          equipo: currentMh,
+          tecnica: 'Correlación 360° Vibraciones y Lubricantes',
+          descripcion: [
+            `Análisis correlacionado 360° del equipo ${currentMh}.`,
+            resumen360,
+            seriesResumen ? `Últimas series: ${seriesResumen}` : ''
+          ].filter(Boolean).join('\n\n')
+        },
+        { especialista: 'vibraciones' }
+      );
+
+      if (!res || !res.ok || !res.data) {
+        lastPancha360Diag = null;
+        if (copyBtn) copyBtn.classList.add('hidden');
+        if (box) box.innerHTML = `<div class="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] p-3 text-xs text-[var(--status-warn)] font-semibold">${escapeHtml(getMensajeFalloTotal())}</div>`;
+        return;
+      }
+
+      const d = res.data;
+      lastPancha360Diag = d;
+      if (copyBtn) copyBtn.classList.remove('hidden');
+
+      const causas = Array.isArray(d.causasProbables) ? d.causasProbables : [];
+      const puntos = Array.isArray(d.puntosVerificar) ? d.puntosVerificar : [];
+      if (box) {
+        box.innerHTML = `
+          <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3.5 space-y-2.5 text-xs text-[var(--mp-text)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-[var(--mp-accent-bg)] border border-[var(--mp-accent-border)] text-[var(--mp-accent)] font-bold">Severidad sugerida: ${escapeHtml(d.severidadSugerida)}</span>
+                <span class="text-[11px] text-[var(--mp-text-muted)] font-semibold">${escapeHtml(currentMh)} · Correlación 360°</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-co-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-ok-border)] text-[11px] font-semibold">👍 Útil</button>
+                <button type="button" data-co-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-warn-border)] text-[11px] font-semibold">✏️ Ajustar</button>
+              </div>
+            </div>
+            ${causas.length ? `<div><div class="font-bold mb-1">Causas probables</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
+            ${puntos.length ? `<div><div class="font-bold mb-1">Puntos a verificar</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${puntos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>` : ''}
+            ${d.recomendacion ? `<div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5"><span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}</div>` : ''}
+          </div>
+        `;
+        box.querySelectorAll('[data-co-fb]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const voto = b.getAttribute('data-co-fb');
+            registrarFeedbackPancha(currentMh, 'correlacion_360', voto);
+            notify(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
+          });
+        });
+      }
+    } catch (e) {
+      if (box) box.innerHTML = `<div class="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] p-3 text-xs text-[var(--status-warn)] font-semibold">${escapeHtml(getMensajeFalloTotal())}</div>`;
+    } finally {
+      runBtn.disabled = false;
+      runBtn.innerHTML = orig;
+    }
+  });
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      if (!lastPancha360Diag || !currentMh) return;
+      const text = generarBorradorSapOm(currentMh, lastPancha360Diag);
+      try {
+        await navigator.clipboard.writeText(text);
+        notify('Borrador de Aviso SAP / Informe OM copiado al portapapeles.', 'success');
+      } catch (e) {
+        notify('No se pudo copiar al portapapeles.', 'warning');
+      }
+    });
+  }
+}
+
 if (window.MonconAuth && window.MonconAuth.user) {
   initModule();
+  bindPancha360();
 } else {
-  document.addEventListener('moncon-auth-ready', initModule, { once: true });
+  document.addEventListener('moncon-auth-ready', () => {
+    initModule();
+    bindPancha360();
+  }, { once: true });
 }

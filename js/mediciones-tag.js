@@ -8,6 +8,7 @@ import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1684,8 +1685,79 @@ async function exportTagPdf() {
   }
 }
 
+function bindPanchaVibraciones() {
+  const btn = $('mtPanchaBtn');
+  const statusEl = $('mtPanchaStatus');
+  if (!btn || btn.dataset.panchaBound) return;
+  btn.dataset.panchaBound = '1';
+
+  btn.addEventListener('click', async () => {
+    const mh = String(currentMh || ($('mtEquipoInput') && $('mtEquipoInput').value) || '').trim().toUpperCase();
+    const analysisEl = $('mtDiagAnalysis');
+    const recEl = $('mtDiagRecommendation');
+    if (!mh) {
+      if (statusEl) {
+        statusEl.textContent = 'Selecciona un equipo MH primero.';
+        statusEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    btn.disabled = true;
+    const origHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Analizando...';
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.classList.add('hidden');
+    }
+
+    try {
+      const compactMed = activeRecord ? JSON.stringify(activeRecord).slice(0, 2200) : '';
+      const res = await analizarConPancha(
+        {
+          equipo: mh,
+          tecnica: 'Vibraciones',
+          descripcion: `Análisis de mediciones de vibraciones, temperatura y CF+ del equipo ${mh}${activeRecord && activeRecord.fecha ? ` (fecha ${activeRecord.fecha})` : ''}.`,
+          mediciones: compactMed ? { medicion_activa: compactMed } : null
+        },
+        { especialista: 'vibraciones' }
+      );
+
+      if (!res || !res.ok || !res.data) {
+        if (statusEl) {
+          statusEl.textContent = getMensajeFalloTotal();
+          statusEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const d = res.data;
+      const analisisTxt = [
+        `Severidad sugerida: ${d.severidadSugerida}`,
+        d.causasProbables && d.causasProbables.length ? `Causas probables:\n- ${d.causasProbables.join('\n- ')}` : '',
+        d.puntosVerificar && d.puntosVerificar.length ? `Puntos a verificar:\n- ${d.puntosVerificar.join('\n- ')}` : ''
+      ].filter(Boolean).join('\n\n');
+
+      if (analysisEl) analysisEl.value = analisisTxt;
+      if (recEl && d.recomendacion) recEl.value = d.recomendacion;
+    } catch (e) {
+      if (statusEl) {
+        statusEl.textContent = getMensajeFalloTotal();
+        statusEl.classList.remove('hidden');
+      }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  });
+}
+
 if (window.MonconAuth && window.MonconAuth.user) {
   initModule();
+  bindPanchaVibraciones();
 } else {
-  document.addEventListener('moncon-auth-ready', initModule, { once: true });
+  document.addEventListener('moncon-auth-ready', () => {
+    initModule();
+    bindPanchaVibraciones();
+  }, { once: true });
 }
