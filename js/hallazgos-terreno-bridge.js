@@ -18,7 +18,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-14v';
+} from './pancha-router.js?v=2026-12-14ad';
 import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-14j';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';

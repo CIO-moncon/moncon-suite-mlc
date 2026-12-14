@@ -7,7 +7,7 @@
 
 import { db, ref, get, set } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14g';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 
 const PATH_PANCHA_CFG = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseConfig) || 'configuracion_ia/pancha';
 const PATH_GEMINI_KEY = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseGeminiKey) || 'configuracion_ia/gemini_api_key';

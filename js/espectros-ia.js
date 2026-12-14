@@ -11,8 +11,9 @@
 
 import { db, auth, ref, onValue, set, update, get } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ab';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_GEMINI_KEY = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.rutasDerivadas && CONFIG_PLANTA.firebase.rutasDerivadas.geminiApiKey) || 'configuracion_ia/gemini_api_key';
@@ -177,13 +178,8 @@ function setSyncBadge(state, text) {
 function updateApiKeyBadge() {
   const badge = document.getElementById('apiKeyStatusBadge');
   if (!badge) return;
-  if (currentApiKey) {
-    const src = apiKeySource === 'firebase' ? 'Firebase RTDB' : 'Respaldo local';
-    const prefix = currentApiKey.slice(0, 6);
-    badge.innerHTML = `<i class="fa-solid fa-key text-emerald-600"></i><span class="text-emerald-700">Gemini API Key activa (${escapeHtml(src)} · <span class="mono">${escapeHtml(prefix)}…</span>)</span>`;
-  } else {
-    badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-500"></i><span class="text-amber-700">API Key pendiente de configurar</span>';
-  }
+  badge.classList.add('hidden');
+  badge.innerHTML = '';
 }
 
 function updateRpmFrequencyDisplay() {
@@ -365,7 +361,16 @@ function loadImageFile(file, sourceLabel = 'archivo') {
         name: file.name || `espectro-${todayLocalISO()}.png`
       };
       renderImagePreview();
-      notify(`Pantallazo cargado (${img.naturalWidth}×${img.naturalHeight} px) desde ${sourceLabel}.`, 'success');
+      const mhInputEl = document.getElementById('mhInput');
+      if (mhInputEl && !mhInputEl.value.trim()) {
+        const mFile = String(file.name || '').toUpperCase().match(/\b(MH\d{3,6}[A-Z]?)\b/);
+        if (mFile && mFile[1]) {
+          mhInputEl.value = mFile[1];
+          onMhChanged();
+        }
+      }
+      notify(`Pantallazo cargado (${img.naturalWidth}×${img.naturalHeight} px) desde ${sourceLabel}. Analizando con Pancha…`, 'success');
+      runSpectralAnalysis({ autoTriggered: true });
     };
     img.onerror = () => notify('No se pudo decodificar la imagen.', 'error');
     img.src = dataUrl;
@@ -510,36 +515,40 @@ function buildVibrationExpertPrompt(ctx) {
   const freq1x = ctx.rpm > 0 ? (ctx.rpm / 60).toFixed(2) : 'N/A';
   return `Eres un Ingeniero Especialista en Análisis de Vibraciones Mecánicas (ISO 18436-2 Categoría III / IV) trabajando en minería pesada (Mina Los Colorados, CMP, Chile).
 
-Analiza el pantallazo adjunto de espectro FFT y/o forma de onda con el siguiente contexto del activo:
-- Equipo (MH): ${ctx.mh || 'No especificado'}
-- Área / Descripción: ${ctx.area || 'Planta'} — ${ctx.descripcion || 'Equipo rotativo industrial'}
-- Componente evaluado: ${ctx.componente || 'No especificado'}
+Analiza la imagen adjunta (espectro FFT, forma de onda o gráfico de tendencia vibratoria RMS).
+Primero lee cuidadosamente cualquier título, subtítulo, eje, leyenda o ruta visible en la imagen (por ejemplo "Area 82 > MH3324 > Descanso > Lado Cardan") para identificar de dónde provienen los datos (código MH, área, componente y plataforma como Dynamox, SKF, Fluke).
+
+Contexto ingresado (puede estar incompleto si el analista acaba de subir la imagen):
+- Equipo (MH): ${ctx.mh || 'Detectar desde la imagen si es visible'}
+- Área / Descripción: ${ctx.area || 'Detectar desde la imagen'} — ${ctx.descripcion || 'Equipo rotativo industrial'}
+- Componente evaluado: ${ctx.componente || 'Detectar desde la imagen'}
 - Dirección de medición: ${ctx.direccion || 'Horizontal'}
 - Velocidad nominal: ${ctx.rpm || 'No especificada'} RPM (Frecuencia fundamental 1X = ${freq1x} Hz)
 - Colector / Plataforma: ${ctx.colector || 'Dynamox / SKF / Fluke'}
 - Observaciones de terreno: ${ctx.notas || 'Ninguna'}
 
-Evalúa rigurosamente bajo norma ISO 20816-3:
-1. Armónicos sincrónicos (1X, 2X, 3X, múltiples armónicos) para desbalanceo, desalineamiento angular/paralelo, eje doblado o soltura mecánica (estructural / rotativa, subarmónicos 0.5X).
-2. Frecuencias no sincrónicas de rodamientos (BPFO, BPFI, BSF, FTF), bandas laterales o energía en alta frecuencia / envolvente (gE).
-3. Frecuencias de engrane (GMF) y sus bandas laterales si aplica a reductor/caja de engranajes.
-4. Fallas eléctricas (2FL = 100 Hz en red 50 Hz Chile, bandas laterales de frecuencia de paso de polos Fp, frecuencia de paso de barras RBPF).
-5. Ruido de piso, impactos en forma de onda, cavitación o roce.
+Evalúa bajo norma ISO 20816-3 con criterio flexible y proporcional:
+1. Armónicos sincrónicos (1X, 2X, 3X), subarmónicos o tendencia RMS global en mm/s (incluyendo umbrales A1/A2 visibles en el gráfico).
+2. Frecuencias de rodamientos (BPFO, BPFI, BSF, FTF), bandas laterales o envolvente (gE).
+3. Frecuencias de engrane (GMF), fallas eléctricas o cavitación/roce si aplican.
 
 Responde EXCLUSIVAMENTE en formato JSON válido en español (Chile), sin texto adicional fuera del JSON, con esta estructura exacta:
 {
-  "fallaDetectada": "Nombre técnico conciso de la falla o patrón dominante (ej. Desalineamiento angular severo / Desgaste incipiente pista externa rodamiento / Condición Normal)",
+  "mhDetectado": "Código MH leído en la imagen (ej. MH3324) o cadena vacía si no aparece",
+  "componenteDetectado": "Componente/punto leído en la imagen (ej. Descanso Lado Cardán) o cadena vacía",
+  "colectorDetectado": "Dynamox | SKF | Fluke | Otro",
+  "fallaDetectada": "Nombre técnico conciso de la falla o patrón dominante",
   "severidad": "NORMAL | ALERTA | CRITICO",
   "confianza": "Ej. Alta (85%)",
-  "resumenEjecutivo": "Síntesis clara en 2 a 3 líneas de lo observado en el espectro y su impacto en la confiabilidad del equipo.",
+  "resumenEjecutivo": "Síntesis clara en 2 a 3 líneas de lo observado en el gráfico/espectro y su impacto en la confiabilidad del equipo.",
   "picosObservados": [
     {
-      "frecuencia": "Ej. 24.7 Hz (1X)",
+      "frecuencia": "Ej. 24.7 Hz (1X) o Tendencia RMS Global",
       "amplitudEstimada": "Ej. 6.2 mm/s RMS",
-      "interpretacion": "Explicación breve del origen de este pico"
+      "interpretacion": "Explicación breve del origen de este pico o tendencia"
     }
   ],
-  "interpretacionTecnica": "Explicación técnica detallada de los picos, relaciones armónicas, bandas laterales y evaluación según ISO 20816-3.",
+  "interpretacionTecnica": "Explicación técnica detallada de los valores, ejes/tendencia o picos observados y evaluación según ISO 20816-3.",
   "recomendacionSap": "Recomendación operativa concreta y accionable para generar aviso/OM en SAP (acción, prioridad y ventana sugerida).",
   "verificacionesTerreno": [
     "Verificación complementaria 1",
@@ -568,14 +577,39 @@ function parseGeminiJsonResponse(rawText) {
   }
 }
 
-async function runSpectralAnalysis() {
-  if (isAnalyzing) return;
-
-  if (!currentApiKey) {
-    notify('Primero configura tu API Key de Google AI Studio.', 'warning', 'API Key requerida');
-    openModal('apiKeyModal');
-    return;
+function prepararImagenParaVision(imgObj) {
+  if (!imgObj || !imgObj.dataUrl) return imgObj;
+  try {
+    const maxW = 1200;
+    if ((imgObj.width || 0) <= maxW && (imgObj.sizeBytes || 0) <= 220000) {
+      return imgObj;
+    }
+    const imgEl = document.getElementById('spectrumPreviewImg');
+    if (!imgEl || !imgEl.naturalWidth) return imgObj;
+    const scale = Math.min(1, maxW / imgEl.naturalWidth);
+    const w = Math.round(imgEl.naturalWidth * scale);
+    const h = Math.round(imgEl.naturalHeight * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx2d = canvas.getContext('2d');
+    ctx2d.fillStyle = '#FFFFFF';
+    ctx2d.fillRect(0, 0, w, h);
+    ctx2d.drawImage(imgEl, 0, 0, w, h);
+    const compressedUrl = canvas.toDataURL('image/jpeg', 0.86);
+    const commaIdx = compressedUrl.indexOf(',');
+    return {
+      dataUrl: compressedUrl,
+      base64: commaIdx >= 0 ? compressedUrl.slice(commaIdx + 1) : imgObj.base64,
+      mimeType: 'image/jpeg'
+    };
+  } catch (e) {
+    return imgObj;
   }
+}
+
+async function runSpectralAnalysis({ autoTriggered = false } = {}) {
+  if (isAnalyzing) return;
 
   if (!currentImage || !currentImage.base64) {
     notify('Pega (Ctrl + V) o sube un pantallazo del espectro antes de analizar.', 'warning');
@@ -583,24 +617,19 @@ async function runSpectralAnalysis() {
   }
 
   const mh = String(document.getElementById('mhInput')?.value || '').trim().toUpperCase();
-  const componente = String(document.getElementById('componenteInput')?.value || '').trim();
+  const componenteRaw = String(document.getElementById('componenteInput')?.value || '').trim();
   const direccion = String(document.getElementById('direccionSelect')?.value || 'Horizontal').trim();
-  const rpm = Number(document.getElementById('rpmInput')?.value || 0);
+  const rpmRaw = Number(document.getElementById('rpmInput')?.value || 0);
   const colector = String(document.getElementById('colectorSelect')?.value || 'Dynamox').trim();
   const notas = String(document.getElementById('notasAnalistaInput')?.value || '').trim();
 
   if (mh && !MH_REGEX.test(mh)) {
-    notify('El código MH no cumple la regla (MH + 3 a 6 dígitos + letra opcional).', 'warning');
+    if (!autoTriggered) notify('El código MH no cumple la regla (MH + 3 a 6 dígitos + letra opcional).', 'warning');
     return;
   }
-  if (!componente) {
-    notify('Indica el componente evaluado (ej. Motor, Reductor, Polea).', 'warning');
-    return;
-  }
-  if (!Number.isFinite(rpm) || rpm <= 0) {
-    notify('Ingresa las RPM nominales del equipo para calcular los armónicos.', 'warning');
-    return;
-  }
+
+  const componente = componenteRaw || 'Componente en espectro';
+  const rpm = Number.isFinite(rpmRaw) && rpmRaw > 0 ? rpmRaw : 0;
 
   const asset = activosMap[mh] || {};
   const ctx = {
@@ -617,45 +646,68 @@ async function runSpectralAnalysis() {
   isAnalyzing = true;
   const btn = document.getElementById('btnAnalyzeSpectrum');
   const btnLabel = document.getElementById('btnAnalyzeLabel');
+  const statusEl = document.getElementById('panchaSpectrumStatus');
   if (btn) btn.disabled = true;
-  if (btnLabel) btnLabel.textContent = 'Analizando espectro con Gemini 2.5 Flash…';
+  if (btnLabel) btnLabel.textContent = 'Pancha analizando imagen…';
+  if (statusEl) {
+    statusEl.textContent = 'Pancha está revisando la imagen cargada...';
+    statusEl.className = 'text-xs font-semibold text-[var(--mp-accent)] text-center';
+  }
 
   try {
-    const url = `${GEMINI_ENDPOINT_BASE}?key=${encodeURIComponent(currentApiKey)}`;
-    const body = {
-      contents: [{
-        parts: [
-          { text: buildVibrationExpertPrompt(ctx) },
-          {
-            inline_data: {
-              mime_type: currentImage.mimeType,
-              data: currentImage.base64
-            }
-          }
-        ]
-      }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json'
-      }
-    };
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+    const visionImg = prepararImagenParaVision(currentImage);
+    const res = await analizarEspectroConPancha({
+      prompt: buildVibrationExpertPrompt(ctx),
+      imageDataUrl: visionImg.dataUrl,
+      imageBase64: visionImg.base64,
+      imageMimeType: visionImg.mimeType
     });
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const apiErr = data?.error?.message || `Error HTTP ${response.status}`;
-      throw new Error(apiErr);
+    if (!res || !res.ok || !res.data) {
+      if (statusEl) {
+        statusEl.textContent = getMensajeFalloTotal();
+        statusEl.className = 'text-xs font-semibold text-[var(--status-warn)] text-center';
+      }
+      notify(getMensajeFalloTotal(), 'warning');
+      return;
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error('Gemini no devolvió contenido en la respuesta.');
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.className = 'hidden';
+    }
 
-    const parsed = parseGeminiJsonResponse(text);
+    const parsed = res.data;
+
+    // Autocompletar contexto técnico detectado desde el encabezado/ruta de la imagen
+    const mhInputEl = document.getElementById('mhInput');
+    const compInputEl = document.getElementById('componenteInput');
+    const colSelectEl = document.getElementById('colectorSelect');
+    const detMhRaw = String(parsed.mhDetectado || '').trim().toUpperCase();
+    const detMhMatch = detMhRaw.match(/\b(MH\d{3,6}[A-Z]?)\b/);
+    const detMh = detMhMatch ? detMhMatch[1] : '';
+    if (detMh && mhInputEl && !mhInputEl.value.trim()) {
+      mhInputEl.value = detMh;
+      onMhChanged();
+      ctx.mh = detMh;
+      const detectedAsset = activosMap[detMh] || {};
+      ctx.area = detectedAsset.area || (CONFIG_PLANTA.areaPorEquipo && CONFIG_PLANTA.areaPorEquipo[detMh]) || ctx.area;
+      ctx.descripcion = detectedAsset.descripcion || ctx.descripcion;
+    }
+    const detComp = String(parsed.componenteDetectado || '').trim();
+    if (detComp && compInputEl && !compInputEl.value.trim()) {
+      compInputEl.value = detComp;
+      ctx.componente = detComp;
+    }
+    const detCol = String(parsed.colectorDetectado || '').trim();
+    if (detCol && colSelectEl) {
+      const opt = Array.from(colSelectEl.options || []).find((o) => o.value.toLowerCase().includes(detCol.toLowerCase()) || o.text.toLowerCase().includes(detCol.toLowerCase()));
+      if (opt) {
+        colSelectEl.value = opt.value;
+        ctx.colector = opt.value;
+      }
+    }
+
     currentAnalysis = {
       ...ctx,
       fallaDetectada: String(parsed.fallaDetectada || 'Patrón espectral analizado').trim(),
@@ -674,15 +726,21 @@ async function runSpectralAnalysis() {
     };
 
     renderAnalysisResult(currentAnalysis);
-    notify('Diagnóstico espectral completado por Gemini IA.', 'success');
+    const resSec = document.getElementById('resultSection');
+    if (resSec) resSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    notify('Diagnóstico espectral completado por Pancha.', 'success');
     logAudit('analizar_espectro_ia', currentAnalysis.mh, `${currentAnalysis.componente} · ${currentAnalysis.severidad} · ${currentAnalysis.fallaDetectada}`);
   } catch (err) {
-    console.error('Error en análisis Gemini:', err);
-    notify(`Error al analizar el espectro: ${err.message}`, 'error', 'Gemini Vision API');
+    const statusEl = document.getElementById('panchaSpectrumStatus');
+    if (statusEl) {
+      statusEl.textContent = getMensajeFalloTotal();
+      statusEl.className = 'text-xs font-semibold text-[var(--status-warn)] text-center';
+    }
+    notify(getMensajeFalloTotal(), 'warning');
   } finally {
     isAnalyzing = false;
     if (btn) btn.disabled = false;
-    if (btnLabel) btnLabel.textContent = 'Analizar Espectro con Gemini IA';
+    if (btnLabel) btnLabel.textContent = 'Reanalizar Espectro con Pancha';
   }
 }
 

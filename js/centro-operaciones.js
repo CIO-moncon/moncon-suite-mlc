@@ -7,7 +7,7 @@
 import { db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;

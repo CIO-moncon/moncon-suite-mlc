@@ -832,6 +832,19 @@ export const CONFIG_PLANTA = {
         habilitado: true,
         endpoint: 'https://api.groq.com/openai/v1/chat/completions',
         modelo: 'llama-3.3-70b-versatile',
+        soportaVision: false,
+        timeoutMs: 14000
+      },
+      {
+        id: 'groq_vision',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 23,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+        modelo: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        soportaVision: true,
         timeoutMs: 14000
       },
       {
@@ -844,7 +857,8 @@ export const CONFIG_PLANTA = {
         endpoint: 'https://openrouter.ai/api/v1/chat/completions',
         modelo: 'openrouter/free',
         sinRazonamiento: true,
-        timeoutMs: 25000
+        soportaVision: true,
+        timeoutMs: 35000
       },
       {
         id: 'openrouter_free_respaldo',
@@ -856,7 +870,21 @@ export const CONFIG_PLANTA = {
         endpoint: 'https://openrouter.ai/api/v1/chat/completions',
         modelo: 'openrouter/free',
         sinRazonamiento: false,
-        timeoutMs: 25000
+        soportaVision: true,
+        timeoutMs: 35000
+      },
+      {
+        id: 'openrouter_free_vision_3',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 28,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        modelo: 'openrouter/free',
+        sinRazonamiento: false,
+        soportaVision: true,
+        timeoutMs: 35000
       },
       {
         id: 'cerebras_llama70b',

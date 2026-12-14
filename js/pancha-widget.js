@@ -10,7 +10,7 @@
 
 import { db, ref, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14v';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
 
 const FAB_ID = 'panchaFloatingRoot';

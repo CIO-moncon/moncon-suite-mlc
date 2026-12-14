@@ -53,10 +53,7 @@
       <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
     </a>
     <div class="flex flex-wrap items-center gap-3">
-      <div id="apiKeyStatusBadge" class="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
-        <i class="fa-solid fa-key text-amber-500"></i>
-        <span>Verificando API Key Gemini…</span>
-      </div>
+      <div id="apiKeyStatusBadge" class="hidden"></div>
       <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
         <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
         <span>Conectando con Firebase…</span>
@@ -71,19 +68,14 @@
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">DIAGNÓSTICO ESPECTRAL IA · FFT &amp; VIBRACIONES</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-violet-400/20 text-violet-200 border border-violet-400/35">
-            <i class="fa-solid fa-sparkles mr-1"></i>Gemini 2.5 Flash Vision
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-cyan-400/20 text-cyan-100 border border-cyan-400/35">
+            <i class="fa-solid fa-robot mr-1"></i>Pancha · Visión Espectral CPF
           </span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Análisis asistido por IA de espectros FFT y formas de onda (Dynamox, SKF, Fluke) bajo norma ISO 20816</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <button id="btnOpenApiKeyModal" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Configurar o probar la API Key de Google AI Studio en Firebase">
-          <i class="fa-solid fa-key text-amber-300"></i>
-          <span>Configurar API Key Gemini</span>
-        </button>
-
         <button id="btnExportPdfTop" type="button" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar Ficha Espectral PDF corporativa">
           <i class="fa-regular fa-file-pdf"></i>
           <span>Exportar Ficha Espectral PDF</span>
@@ -256,8 +248,9 @@
         <div class="pt-3 border-t border-slate-200 space-y-2">
           <button id="btnAnalyzeSpectrum" type="button" class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-brain"></i>
-            <span id="btnAnalyzeLabel">Analizar Espectro con Gemini IA</span>
+            <span id="btnAnalyzeLabel">Analizar Espectro con Pancha</span>
           </button>
+          <p id="panchaSpectrumStatus" class="hidden"></p>
           <p class="text-[10px] text-center text-slate-500">
             Evalúa armónicos <span class="mono">1X/2X/3X</span>, rodamientos (<span class="mono">BPFO/BPFI/BSF/FTF</span>), <span class="mono">GMF</span>, soltura, desbalanceo, desalineamiento y fallas eléctricas bajo ISO 20816.
           </p>
@@ -445,6 +438,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/espectros-ia.js?v=2026-12-06i"></script>
+  <script type="module" src="./js/espectros-ia.js?v=2026-12-14ad"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14u';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ab';
 import {
   resolverEspecialista,
   construirPromptUsuario,
@@ -22,10 +22,83 @@ const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecci
 const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
 
 const CONFIG_CACHE_TTL_MS = 60000;
+const VISION_MODELS_TTL_MS = 600000;
 const ROUTE_COOLDOWN_MS = 180000;
 let cachedCascade = null;
 let cachedAt = 0;
+let cachedOpenRouterVisionModels = null;
+let cachedOpenRouterVisionAt = 0;
 const routeCooldownUntil = new Map();
+
+function extractLastJsonWithKey(text, keyRegex) {
+  const str = String(text || '');
+  let best = '';
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] !== '{') continue;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let j = i; j < str.length; j++) {
+      const ch = str[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const candidate = str.slice(i, j + 1);
+          if (keyRegex.test(candidate)) best = candidate;
+          i = j;
+          break;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+async function descubrirModelosVisionOpenRouter() {
+  const now = Date.now();
+  if (cachedOpenRouterVisionModels && now - cachedOpenRouterVisionAt < VISION_MODELS_TTL_MS) {
+    return cachedOpenRouterVisionModels;
+  }
+  try {
+    const res = await fetchWithTimeout('https://openrouter.ai/api/v1/models', { method: 'GET' }, 5000);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list = Array.isArray(json && json.data) ? json.data : [];
+    const freeVision = list
+      .filter((m) => {
+        if (!m || !m.id) return false;
+        const id = String(m.id);
+        const isFree = id.endsWith(':free')
+          || (m.pricing && String(m.pricing.prompt) === '0' && String(m.pricing.completion) === '0');
+        const mods = (m.architecture && Array.isArray(m.architecture.input_modalities))
+          ? m.architecture.input_modalities
+          : [];
+        const isExcluded = /lyric|music|song|poem|roleplay|rp|audio|tts|speech|omni/i.test(id);
+        return isFree && mods.includes('image') && id !== 'openrouter/free' && !isExcluded;
+      })
+      .map((m) => m.id)
+      // Preferir modelos instruct confiables (gemma, qwen, llama, mistral, nvidia) primero
+      .sort((a, b) => {
+        const score = (id) => (/gemma|qwen|llama|mistral|pixtral|nvidia/i.test(id) ? 0 : 1) + (/thinking|reasoning/i.test(id) ? 2 : 0);
+        return score(a) - score(b);
+      })
+      .slice(0, 6);
+
+    cachedOpenRouterVisionModels = freeVision;
+    cachedOpenRouterVisionAt = now;
+    return freeVision;
+  } catch (e) {
+    return [];
+  }
+}
 
 function sanitizeId(id) {
   return String(id || '').replace(SANITIZE_RE, '-');
@@ -107,8 +180,9 @@ async function obtenerCascadaRutas(forceRefresh = false) {
     byId.set(item.id, { ...prev, ...item });
   });
 
-  // Si OpenRouter respaldo no trae clave explícita, hereda la clave guardada en openrouter_llama_free
+  // Si OpenRouter respaldo o Groq visión no traen clave explícita, heredan la clave de su proveedor
   const openRouterKey = (byId.get('openrouter_llama_free') && byId.get('openrouter_llama_free').apiKey) || '';
+  const groqKey = (byId.get('groq_llama70b') && byId.get('groq_llama70b').apiKey) || '';
 
   const merged = Array.from(byId.values())
     .filter((r) => r && r.habilitado !== false && r.endpoint)
@@ -116,7 +190,8 @@ async function obtenerCascadaRutas(forceRefresh = false) {
       const clave = String(r.apiKey || r.clave || '').trim();
       const apiKeyFinal = clave
         || (r.tipo === 'gemini' ? sharedGeminiKey : '')
-        || (String(r.endpoint || '').includes('openrouter.ai') ? openRouterKey : '');
+        || (String(r.endpoint || '').includes('openrouter.ai') ? openRouterKey : '')
+        || (String(r.endpoint || '').includes('api.groq.com') ? groqKey : '');
       const requiereClave = Boolean(r.requiereClave);
       // Rutas sin clave siempre tienen prioridad (nivel 1) sobre rutas con clave (nivel 2+)
       const nivel = Number.isFinite(Number(r.nivel))
@@ -143,7 +218,7 @@ async function obtenerCascadaRutas(forceRefresh = false) {
 // ----------------------------------------------------------------------------
 // Adaptadores de Proveedor (sin exponer detalles técnicos hacia la UI)
 // ----------------------------------------------------------------------------
-async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt) {
+async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt, media = null) {
   const headers = { 'Content-Type': 'application/json' };
   if (ruta.apiKey) {
     headers.Authorization = `Bearer ${ruta.apiKey}`;
@@ -157,13 +232,20 @@ async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt) {
     Object.assign(headers, ruta.extraHeaders);
   }
 
+  const userContent = media && media.imageDataUrl
+    ? [
+        { type: 'text', text: userPrompt },
+        { type: 'image_url', image_url: { url: media.imageDataUrl } }
+      ]
+    : userPrompt;
+
   const body = {
     model: ruta.modelo || 'openai',
     temperature: especialista.temperatura ?? 0.2,
-    max_tokens: Math.max(2200, especialista.maxTokens || 700),
+    max_tokens: Math.max(media ? 3200 : 2200, especialista.maxTokens || 700),
     messages: [
-      { role: 'system', content: especialista.systemPrompt },
-      { role: 'user', content: userPrompt }
+      ...(especialista.systemPrompt ? [{ role: 'system', content: especialista.systemPrompt }] : []),
+      { role: 'user', content: userContent }
     ]
   };
   if (isOpenRouter && ruta.sinRazonamiento) {
@@ -174,35 +256,47 @@ async function invocarRutaOpenAICompatible(ruta, especialista, userPrompt) {
     method: 'POST',
     headers,
     body: JSON.stringify(body)
-  }, isOpenRouter ? Math.max(25000, ruta.timeoutMs) : ruta.timeoutMs);
+  }, isOpenRouter ? Math.max(35000, ruta.timeoutMs) : ruta.timeoutMs);
 
   if (!res.ok) throw new Error(`HTTP_${res.status}`);
 
   const data = await res.json();
+  if (data && data.error) {
+    throw new Error('PROVIDER_ERROR');
+  }
   const msg = data && data.choices && data.choices[0] && data.choices[0].message;
-  let content = msg && msg.content ? String(msg.content).trim() : '';
+  let content = '';
+  if (msg && Array.isArray(msg.content)) {
+    content = msg.content.map((p) => (p && (p.text || p.content)) || '').join('\n').trim();
+  } else if (msg && msg.content) {
+    content = String(msg.content).trim();
+  }
 
-  // Solo rescatar reasoning si contiene explícitamente el JSON de diagnóstico (nunca el prompt de entrada)
+  // Solo rescatar reasoning si contiene explícitamente el JSON completo de diagnóstico
   if (!content && msg && (msg.reasoning || msg.reasoning_content)) {
     const rTxt = String(msg.reasoning || msg.reasoning_content);
-    const jsonMatches = rTxt.match(/\{[\s\S]*?"(?:causas_probables|causasProbables)"[\s\S]*?"recomendacion"[\s\S]*?\}/g);
-    if (jsonMatches && jsonMatches.length) {
-      content = jsonMatches[jsonMatches.length - 1];
-    }
+    const rescued = extractLastJsonWithKey(rTxt, /"(?:causas_probables|causasProbables|fallaDetectada|resumenEjecutivo)"/);
+    if (rescued) content = rescued;
   }
 
   if (!content) throw new Error('EMPTY_CONTENT');
   return content;
 }
 
-async function invocarRutaGemini(ruta, especialista, userPrompt) {
+async function invocarRutaGemini(ruta, especialista, userPrompt, media = null) {
   const url = `${ruta.endpoint}?key=${encodeURIComponent(ruta.apiKey)}`;
-  const body = {
-    contents: [
-      {
-        parts: [{ text: `${especialista.systemPrompt}\n\n${userPrompt}` }]
+  const promptText = especialista.systemPrompt ? `${especialista.systemPrompt}\n\n${userPrompt}` : userPrompt;
+  const partsPayload = [{ text: promptText }];
+  if (media && media.imageBase64) {
+    partsPayload.push({
+      inline_data: {
+        mime_type: media.imageMimeType || 'image/png',
+        data: media.imageBase64
       }
-    ],
+    });
+  }
+  const body = {
+    contents: [{ parts: partsPayload }],
     generationConfig: {
       temperature: especialista.temperatura ?? 0.2,
       responseMimeType: 'application/json'
@@ -232,15 +326,15 @@ async function invocarRutaGemini(ruta, especialista, userPrompt) {
   return text;
 }
 
-async function ejecutarRuta(ruta, especialista, userPrompt) {
+async function ejecutarRuta(ruta, especialista, userPrompt, media = null) {
   if (ruta.requiereClave && !ruta.apiKey) {
     throw new Error('SKIP_NO_KEY');
   }
   if (ruta.tipo === 'gemini') {
-    return invocarRutaGemini(ruta, especialista, userPrompt);
+    return invocarRutaGemini(ruta, especialista, userPrompt, media);
   }
   // openai_compatible y pollinations_openai comparten formato OpenAI Chat Completions
-  return invocarRutaOpenAICompatible(ruta, especialista, userPrompt);
+  return invocarRutaOpenAICompatible(ruta, especialista, userPrompt, media);
 }
 
 // ----------------------------------------------------------------------------
@@ -328,6 +422,96 @@ export async function enriquecerHallazgoAsync(findingId, findingPayload, options
   }
 
   return { ...res, pancha: panchaNode };
+}
+
+/**
+ * Analiza un espectro vibratorio con imagen usando la cascada multimodal de Pancha.
+ * Failover silencioso entre rutas con visión y retorno limpio ante fallo total.
+ */
+export async function analizarEspectroConPancha({ prompt, imageDataUrl, imageBase64, imageMimeType } = {}) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, userMessage: MENSAJE_FALLO_TOTAL };
+  }
+  if (!prompt || !imageDataUrl) {
+    return { ok: false, userMessage: MENSAJE_FALLO_TOTAL };
+  }
+
+  const rutas = await obtenerCascadaRutas(false);
+  let visionRutas = rutas.filter((r) => r.soportaVision === true || r.tipo === 'gemini' || String(r.endpoint || '').includes('openrouter.ai'));
+
+  // Descubrir en vivo los modelos gratuitos con visión activos en OpenRouter
+  const openRouterRef = visionRutas.find((r) => String(r.endpoint || '').includes('openrouter.ai') && r.apiKey);
+  if (openRouterRef) {
+    const liveModels = await descubrirModelosVisionOpenRouter();
+    if (liveModels.length) {
+      const liveRoutes = liveModels.map((modelId, idx) => ({
+        ...openRouterRef,
+        id: `openrouter_live_vl_${idx}`,
+        modelo: modelId,
+        sinRazonamiento: false,
+        prioridad: 21 + idx
+      }));
+      // Insertar los modelos con visión en vivo justo antes de openrouter/free genérico
+      const nonOr = visionRutas.filter((r) => !String(r.endpoint || '').includes('openrouter.ai'));
+      const genericOr = visionRutas.filter((r) => String(r.endpoint || '').includes('openrouter.ai'));
+      visionRutas = [...nonOr.filter((r) => r.tipo !== 'gemini'), ...liveRoutes, ...genericOr, ...nonOr.filter((r) => r.tipo === 'gemini')];
+    }
+  }
+
+  const media = { imageDataUrl, imageBase64, imageMimeType: imageMimeType || 'image/png' };
+  const espEspectral = { systemPrompt: '', temperatura: 0.2, maxTokens: 3200 };
+
+  const nowMs = Date.now();
+  for (const ruta of visionRutas) {
+    const cooldownExp = routeCooldownUntil.get(ruta.id) || 0;
+    if (cooldownExp > nowMs) continue;
+    try {
+      const rawText = await ejecutarRuta(ruta, espEspectral, prompt, media);
+      let cleaned = String(rawText || '').trim();
+      const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) cleaned = fenced[1].trim();
+      const extracted = extractLastJsonWithKey(cleaned, /"(?:fallaDetectada|resumenEjecutivo|interpretacionTecnica)"/);
+      const s = extracted ? 0 : cleaned.indexOf('{');
+      const e = extracted ? extracted.length - 1 : cleaned.lastIndexOf('}');
+      const jsonStr = extracted || (s !== -1 && e > s ? cleaned.slice(s, e + 1) : '');
+      if (!jsonStr) throw new Error('NO_STRUCTURED_JSON');
+
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed !== 'object' || parsed.equipo_mh) {
+        throw new Error('INVALID_SPECTRUM_OBJECT');
+      }
+
+      const falla = String(parsed.fallaDetectada || parsed.falla || parsed.diagnostico || '').trim();
+      const resumen = String(parsed.resumenEjecutivo || parsed.resumen || '').trim();
+      const interp = String(parsed.interpretacionTecnica || resumen || '').trim();
+      const rec = String(parsed.recomendacionSap || '').trim();
+      const combined = `${falla} ${resumen} ${interp}`;
+      const parecePoemaOCancion = /\[\[[A-Z0-9]+\]\]|\[:\]|\[Verse|\[Chorus/i.test(combined);
+
+      if ((!falla && !interp) || (!resumen && !rec) || parecePoemaOCancion) {
+        throw new Error('INCOMPLETE_OR_INVALID_SPECTRUM_CONTENT');
+      }
+
+      return {
+        ok: true,
+        data: {
+          ...parsed,
+          fallaDetectada: falla || 'Análisis vibratorio completado',
+          resumenEjecutivo: resumen || interp,
+          interpretacionTecnica: interp || resumen
+        }
+      };
+    } catch (e) {
+      const msg = String((e && e.message) || '');
+      const isLocal = String(ruta.endpoint || '').includes('127.0.0.1');
+      if (isLocal || msg === 'HTTP_402' || msg === 'HTTP_404' || msg === 'HTTP_401') {
+        routeCooldownUntil.set(ruta.id, Date.now() + ROUTE_COOLDOWN_MS);
+      }
+      continue;
+    }
+  }
+
+  return { ok: false, userMessage: MENSAJE_FALLO_TOTAL };
 }
 
 export function getMensajeFalloTotal() {
