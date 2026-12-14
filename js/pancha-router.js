@@ -6,8 +6,8 @@
 // 4) Si todos fallan, retorna únicamente: "Problemas con el asistente".
 // ============================================================================
 
-import { db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
+import { auth, db, ref, get, update } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14g';
 import {
   resolverEspecialista,
   construirPromptUsuario,
@@ -65,13 +65,17 @@ async function obtenerCascadaRutas(forceRefresh = false) {
   let sharedGeminiKey = leerGeminiKeyLocal();
 
   try {
-    const [panchaSnap, geminiSnap] = await Promise.all([
+    const uid = (auth && auth.currentUser && auth.currentUser.uid) || '';
+    const [panchaSnap, geminiSnap, userGeminiSnap] = await Promise.all([
       get(ref(db, PATH_PANCHA_CFG)).catch(() => null),
-      get(ref(db, PATH_GEMINI_KEY)).catch(() => null)
+      get(ref(db, PATH_GEMINI_KEY)).catch(() => null),
+      uid ? get(ref(db, `usuarios/${uid}/gemini_api_key`)).catch(() => null) : Promise.resolve(null)
     ]);
 
     if (geminiSnap && geminiSnap.exists() && typeof geminiSnap.val() === 'string') {
       sharedGeminiKey = geminiSnap.val().trim() || sharedGeminiKey;
+    } else if (userGeminiSnap && userGeminiSnap.exists() && typeof userGeminiSnap.val() === 'string') {
+      sharedGeminiKey = userGeminiSnap.val().trim() || sharedGeminiKey;
     }
 
     if (panchaSnap && panchaSnap.exists()) {
@@ -184,8 +188,9 @@ async function invocarRutaGemini(ruta, especialista, userPrompt) {
     ],
     generationConfig: {
       temperature: especialista.temperatura ?? 0.2,
-      maxOutputTokens: especialista.maxTokens || 700,
-      responseMimeType: 'application/json'
+      maxOutputTokens: Math.max(2048, especialista.maxTokens || 700),
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 }
     }
   };
 

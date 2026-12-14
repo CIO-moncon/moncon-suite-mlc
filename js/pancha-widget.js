@@ -10,7 +10,7 @@
 
 import { db, ref, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14a';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14f';
 
 const FAB_ID = 'panchaFloatingRoot';
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -177,6 +177,16 @@ async function cargarContextoEquipoFirebase(mhCode) {
     }
   }
 
+function compactarJson(obj, maxChars = 2200) {
+  try {
+    const s = JSON.stringify(obj);
+    if (s.length <= maxChars) return obj;
+    return s.slice(0, maxChars) + '... (truncado)';
+  } catch (e) {
+    return null;
+  }
+}
+
   if (medSnap && medSnap.exists()) {
     const rawMed = medSnap.val();
     const listaMed = Array.isArray(rawMed)
@@ -186,14 +196,14 @@ async function cargarContextoEquipoFirebase(mhCode) {
       .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
       .slice(0, 2);
     if (ultimas.length) {
-      resumen.mediciones.vibraciones_recientes = ultimas;
+      resumen.mediciones.vibraciones_recientes = compactarJson(ultimas, 1800);
       partes.push(`Mediciones TAG registradas: ${listaMed.length} (última fecha: ${ultimas[0].fecha || 'N/D'}).`);
     }
   }
 
   if (aceiteSnap && aceiteSnap.exists()) {
     const rawAceite = aceiteSnap.val();
-    resumen.mediciones.analisis_aceite = rawAceite;
+    resumen.mediciones.analisis_aceite = compactarJson(rawAceite, 2200);
     partes.push('Cuenta con historial de análisis de aceite/lubricante en sistema.');
   }
 

@@ -777,7 +777,7 @@ export const CONFIG_PLANTA = {
     subtitulo: 'Asistente de Diagnóstico CPF',
     mensajeFalloTotal: 'Problemas con el asistente',
     timeoutPorRutaMs: 14000,
-    timeoutLocalMs: 2500,
+    timeoutLocalMs: 1200,
     rutaFirebaseConfig: 'configuracion_ia/pancha',
     rutaFirebaseGeminiKey: 'configuracion_ia/gemini_api_key',
     severidadesValidas: ['NORMAL', 'ALERTA', 'CRITICO', 'DETENIDO'],
@@ -786,8 +786,9 @@ export const CONFIG_PLANTA = {
       vibraciones: ['vibracion', 'vibración', 'vibraciones', 'espectro', 'espectral', 'dynamox', 'rodamiento', 'desbalanceo', 'desalineamiento', 'soltura', 'mm/s', 'rms']
     },
     cascadaPorDefecto: [
+      // --- Nivel 1: Rutas gratuitas sin API key (locales + open-source públicas) ---
       {
-        id: 'local_ollama',
+        id: 'local_ollama_qwen',
         tipo: 'openai_compatible',
         nivel: 1,
         prioridad: 10,
@@ -795,35 +796,81 @@ export const CONFIG_PLANTA = {
         habilitado: true,
         endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
         modelo: 'qwen2.5:7b-instruct',
-        timeoutMs: 2500
+        timeoutMs: 1200
       },
       {
-        id: 'public_free_text',
+        id: 'local_ollama_llama',
+        tipo: 'openai_compatible',
+        nivel: 1,
+        prioridad: 12,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
+        modelo: 'llama3.1:8b',
+        timeoutMs: 1200
+      },
+      {
+        id: 'local_lmstudio',
+        tipo: 'openai_compatible',
+        nivel: 1,
+        prioridad: 14,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'http://127.0.0.1:1234/v1/chat/completions',
+        modelo: 'local-model',
+        timeoutMs: 1200
+      },
+      {
+        id: 'public_os_mistral',
         tipo: 'pollinations_openai',
         nivel: 1,
         prioridad: 20,
         requiereClave: false,
         habilitado: true,
         endpoint: 'https://text.pollinations.ai/openai',
+        modelo: 'mistral',
+        timeoutMs: 14000
+      },
+      {
+        id: 'public_os_llama',
+        tipo: 'pollinations_openai',
+        nivel: 1,
+        prioridad: 22,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'https://text.pollinations.ai/openai',
+        modelo: 'llama',
+        timeoutMs: 14000
+      },
+      {
+        id: 'public_os_qwen',
+        tipo: 'pollinations_openai',
+        nivel: 1,
+        prioridad: 24,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'https://text.pollinations.ai/openai',
+        modelo: 'qwen-coder',
+        timeoutMs: 14000
+      },
+      {
+        id: 'public_free_text',
+        tipo: 'pollinations_openai',
+        nivel: 1,
+        prioridad: 26,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'https://text.pollinations.ai/openai',
         modelo: 'openai',
         timeoutMs: 14000
       },
+
+      // --- Nivel 2: Proveedores gratuitos open-source configurables ---
       {
-        id: 'gemini_free',
-        tipo: 'gemini',
-        nivel: 2,
-        prioridad: 30,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        modelo: 'gemini-2.5-flash',
-        timeoutMs: 14000
-      },
-      {
-        id: 'groq_free',
+        id: 'groq_llama70b',
         tipo: 'openai_compatible',
         nivel: 2,
-        prioridad: 40,
+        prioridad: 30,
         requiereClave: true,
         habilitado: true,
         endpoint: 'https://api.groq.com/openai/v1/chat/completions',
@@ -831,14 +878,102 @@ export const CONFIG_PLANTA = {
         timeoutMs: 14000
       },
       {
-        id: 'openrouter_free',
+        id: 'groq_qwen',
         tipo: 'openai_compatible',
         nivel: 2,
-        prioridad: 50,
+        prioridad: 32,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+        modelo: 'qwen-qwq-32b',
+        timeoutMs: 14000
+      },
+      {
+        id: 'cerebras_llama70b',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 34,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://api.cerebras.ai/v1/chat/completions',
+        modelo: 'llama-3.3-70b',
+        timeoutMs: 14000
+      },
+      {
+        id: 'sambanova_llama70b',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 36,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://api.sambanova.ai/v1/chat/completions',
+        modelo: 'Meta-Llama-3.3-70B-Instruct',
+        timeoutMs: 14000
+      },
+      {
+        id: 'openrouter_llama_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 40,
         requiereClave: true,
         habilitado: true,
         endpoint: 'https://openrouter.ai/api/v1/chat/completions',
         modelo: 'meta-llama/llama-3.3-70b-instruct:free',
+        timeoutMs: 14000
+      },
+      {
+        id: 'openrouter_qwen_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 42,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        modelo: 'qwen/qwen-2.5-72b-instruct:free',
+        timeoutMs: 14000
+      },
+      {
+        id: 'openrouter_deepseek_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 44,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        modelo: 'deepseek/deepseek-chat-v3-0324:free',
+        timeoutMs: 14000
+      },
+      {
+        id: 'openrouter_mistral_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 46,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        modelo: 'mistralai/mistral-small-3.1-24b-instruct:free',
+        timeoutMs: 14000
+      },
+      {
+        id: 'huggingface_qwen',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 48,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://router.huggingface.co/v1/chat/completions',
+        modelo: 'Qwen/Qwen2.5-72B-Instruct',
+        timeoutMs: 14000
+      },
+      {
+        id: 'gemini_free',
+        tipo: 'gemini',
+        nivel: 2,
+        prioridad: 50,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        modelo: 'gemini-2.5-flash',
         timeoutMs: 14000
       }
     ]

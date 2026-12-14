@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-14f';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-14h';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',
@@ -14,12 +14,12 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-14a',
+  './js/config-planta.js?v=2026-12-14g',
   './js/pancha-especialistas.js?v=2026-12-14a',
-  './js/pancha-router.js?v=2026-12-14a',
-  './js/pancha-widget.js?v=2026-12-14e',
+  './js/pancha-router.js?v=2026-12-14f',
+  './js/pancha-widget.js?v=2026-12-14f',
   './js/auth.js?v=2026-12-09o',
-  './js/ui.js?v=2026-12-14e',
+  './js/ui.js?v=2026-12-14f',
   './js/audit.js?v=2026-04-06a',
   './js/terreno-db.js?v=2026-12-09a',
   './js/terreno-media.js?v=2026-12-09a',
@@ -46,6 +46,9 @@ const BYPASS_HOSTS = [
   'generativelanguage.googleapis.com',
   'text.pollinations.ai',
   'api.groq.com',
+  'api.cerebras.ai',
+  'api.sambanova.ai',
+  'router.huggingface.co',
   'openrouter.ai',
   '127.0.0.1'
 ];
