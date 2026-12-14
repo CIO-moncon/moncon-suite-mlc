@@ -22,6 +22,27 @@ let currentData = null;
 let availableSeries = []; // [{ id, label, unit, source, points: [{ fecha, val }] }]
 let crossChart = null;
 let rulChart = null;
+let radarChart = null;
+let varsBarChart = null;
+let activeVarsFilter = 'all';
+let latestRulSummary = null;
+let lastAllVarRows = [];
+
+function canvasToWhitePngDataUrl(canvas) {
+  if (!canvas || !canvas.width || !canvas.height) return '';
+  try {
+    const tmp = document.createElement('canvas');
+    tmp.width = canvas.width;
+    tmp.height = canvas.height;
+    const ctx = tmp.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, tmp.width, tmp.height);
+    ctx.drawImage(canvas, 0, 0);
+    return tmp.toDataURL('image/png');
+  } catch (e) {
+    return canvas.toDataURL ? canvas.toDataURL('image/png') : '';
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -280,6 +301,23 @@ const CROSS_SLOTS = [
   { id: 'coSeriesE', color: '#059669', bg: 'rgba(5, 150, 105, 0.08)' }
 ];
 
+function pickAutoCrossIds(ranked) {
+  const topVibs = ranked.filter((x) => x.series.source === 'vib' && !x.isMetaOrAdd);
+  const topOils = ranked.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd);
+  const picks = [];
+  if (topVibs.length && topOils.length) {
+    if (topOils[0].ratio >= topVibs[0].ratio) {
+      picks.push(...topOils.slice(0, 3).map((x) => x.series.id), ...topVibs.slice(0, 2).map((x) => x.series.id));
+    } else {
+      picks.push(...topVibs.slice(0, 2).map((x) => x.series.id), ...topOils.slice(0, 3).map((x) => x.series.id));
+    }
+  } else {
+    ranked.filter((x) => !x.isMetaOrAdd).slice(0, 5).forEach((x) => picks.push(x.series.id));
+    if (!picks.length && ranked[0]) picks.push(ranked[0].series.id);
+  }
+  return picks.slice(0, 5);
+}
+
 function populateCrossSelectors() {
   const selects = CROSS_SLOTS.map((sl) => $(sl.id)).filter(Boolean);
   selects.forEach((sel, idx) => {
@@ -302,40 +340,42 @@ function populateCrossSelectors() {
     });
   });
 
-  // Preseleccionar inteligentemente hasta 5 variables más frescas/alteradas (mezclando Vibración + Aceite)
-  const topVib = ranked.find((x) => x.series.id === 'VIB::__GLOBAL_MAX__') || ranked.find((x) => x.series.source === 'vib');
-  const topOils = ranked.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd);
-
-  const picks = [];
-  if (topVib && topOils.length) {
-    if (topOils[0].ratio >= topVib.ratio) {
-      picks.push(topOils[0].series.id, topVib.series.id, ...topOils.slice(1, 4).map((x) => x.series.id));
-    } else {
-      picks.push(topVib.series.id, ...topOils.slice(0, 4).map((x) => x.series.id));
-    }
-  } else {
-    ranked.filter((x) => !x.isMetaOrAdd).slice(0, 5).forEach((x) => picks.push(x.series.id));
-    if (!picks.length && ranked[0]) picks.push(ranked[0].series.id);
-  }
-
+  const picks = pickAutoCrossIds(ranked);
   selects.forEach((sel, idx) => {
     sel.value = picks[idx] || '';
   });
 }
 
-function loadTop5OilInCrossChart() {
+function applyCrossPreset(filterFn, emptyMsg) {
   const selects = CROSS_SLOTS.map((sl) => $(sl.id)).filter(Boolean);
-  const rankedOils = enrichAndSortSeries(availableSeries, 1)
-    .filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd)
-    .slice(0, 5);
-  if (!rankedOils.length) {
-    notify('Este equipo no tiene variables de aceite disponibles.', 'warning');
+  const ranked = enrichAndSortSeries(availableSeries, 1);
+  const picks = filterFn ? filterFn(ranked) : pickAutoCrossIds(ranked);
+  if (!picks.length) {
+    if (emptyMsg) notify(emptyMsg, 'warning');
     return;
   }
   selects.forEach((sel, idx) => {
-    sel.value = rankedOils[idx] ? rankedOils[idx].series.id : '';
+    sel.value = picks[idx] || '';
   });
   renderCrossChart();
+}
+
+function loadTop5OilInCrossChart() {
+  applyCrossPreset(
+    (ranked) => ranked.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd).slice(0, 5).map((x) => x.series.id),
+    'Este equipo no tiene variables de aceite disponibles.'
+  );
+}
+
+function loadTop5VibInCrossChart() {
+  applyCrossPreset(
+    (ranked) => ranked.filter((x) => x.series.source === 'vib' && !x.isMetaOrAdd).slice(0, 5).map((x) => x.series.id),
+    'Este equipo no tiene variables de vibración/temperatura disponibles.'
+  );
+}
+
+function loadAutoCrossInCrossChart() {
+  applyCrossPreset(pickAutoCrossIds, 'Sin variables suficientes para cruzar.');
 }
 
 const HITOS_STORAGE_KEY = 'moncon_360_hitos_v1';
@@ -360,10 +400,55 @@ function saveEquipoHitos(mh, list) {
 }
 
 function getActiveDateFilter() {
-  const from = ($('coGlobalFrom') && $('coGlobalFrom').value) || ($('coRulFrom') && $('coRulFrom').value) || '';
-  const to = ($('coGlobalTo') && $('coGlobalTo').value) || ($('coRulTo') && $('coRulTo').value) || '';
-  const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || ($('coRulPreset') && $('coRulPreset').value) || 'all';
+  const from = ($('coGlobalFrom') && $('coGlobalFrom').value) || '';
+  const to = ($('coGlobalTo') && $('coGlobalTo').value) || '';
+  const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || 'all';
   return { from, to, preset };
+}
+
+function updateRangeDataSpanAndPills() {
+  const { from, to, preset } = getActiveDateFilter();
+  const spanEl = $('coRangeDataSpan');
+  if (spanEl) {
+    const dates = new Set();
+    availableSeries.forEach((s) => (s.points || []).forEach((p) => {
+      const iso = normalizeFechaIso(p && p.fecha);
+      if (iso) dates.add(iso);
+    }));
+    const sortedDates = Array.from(dates).sort();
+    spanEl.textContent = sortedDates.length
+      ? `Histórico: ${sortedDates[0]} → ${sortedDates[sortedDates.length - 1]} (${sortedDates.length} fechas)`
+      : 'Histórico: Sin fechas';
+  }
+
+  const pillsBox = $('coRangePills');
+  if (pillsBox) {
+    const activePreset = (from || to) ? '' : preset;
+    pillsBox.querySelectorAll('[data-range-preset]').forEach((btn) => {
+      const p = btn.getAttribute('data-range-preset');
+      const isOn = p === activePreset;
+      btn.className = isOn
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-600 text-white border border-cyan-600 transition'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition';
+    });
+  }
+
+  const rulPill = $('coRulActiveRangePill');
+  if (rulPill) {
+    const labels = {
+      all: 'Todo el historial',
+      '1m': 'Últimos 30 días',
+      '3m': 'Últimos 3 meses',
+      '6m': 'Últimos 6 meses',
+      '12m': 'Último año',
+      last6: 'Últimas 6 med.',
+      last12: 'Últimas 12 med.'
+    };
+    const txt = (from || to)
+      ? `${from || 'inicio'} → ${to || 'hoy'}`
+      : (labels[preset] || 'Todo el historial');
+    rulPill.textContent = `Ventana: ${txt} ↑`;
+  }
 }
 
 function filterSeriesPointsByGlobalRange(points) {
@@ -385,7 +470,10 @@ function filterSeriesPointsByGlobalRange(points) {
   if (!from && !to) {
     if (preset === 'last6') out = out.slice(-6);
     else if (preset === 'last12') out = out.slice(-12);
-    else if (preset === '3m' && out.length) {
+    else if (preset === '1m' && out.length) {
+      const cut = out[out.length - 1].ms - 31 * 86400000;
+      out = out.filter((p) => p.ms >= cut);
+    } else if (preset === '3m' && out.length) {
       const cut = out[out.length - 1].ms - 92 * 86400000;
       out = out.filter((p) => p.ms >= cut);
     } else if (preset === '6m' && out.length) {
@@ -455,6 +543,324 @@ function renderCrossChart() {
       }
     }
   });
+}
+
+function pearsonCorr(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let dx = 0;
+  let dy = 0;
+  for (let i = 0; i < n; i++) {
+    const a = xs[i] - mx;
+    const b = ys[i] - my;
+    num += a * b;
+    dx += a * a;
+    dy += b * b;
+  }
+  const den = Math.sqrt(dx * dy);
+  return den > 0 ? num / den : null;
+}
+
+function computeCrossCorrelations(seriesList) {
+  const ranked = enrichAndSortSeries(seriesList, 3).filter((x) => !x.isMetaOrAdd);
+  const vibs = ranked.filter((x) => x.series.source === 'vib').slice(0, 4);
+  const oils = ranked.filter((x) => x.series.source === 'oil').slice(0, 6);
+  const findings = [];
+  const maxGapMs = 20 * 86400000;
+
+  const pairCheck = (s1, s2) => {
+    const p1 = filterSeriesPointsByGlobalRange(s1.points);
+    const p2 = filterSeriesPointsByGlobalRange(s2.points);
+    if (p1.length < 3 || p2.length < 3) return null;
+    const xs = [];
+    const ys = [];
+    p1.forEach((a) => {
+      let best = null;
+      let bestDist = Infinity;
+      p2.forEach((b) => {
+        const d = Math.abs(a.ms - b.ms);
+        if (d <= maxGapMs && d < bestDist) { bestDist = d; best = b; }
+      });
+      if (best) { xs.push(a.val); ys.push(best.val); }
+    });
+    if (xs.length < 3) return null;
+    const r = pearsonCorr(xs, ys);
+    if (r === null || Math.abs(r) < 0.68) return null;
+    return { s1, s2, r, n: xs.length };
+  };
+
+  vibs.forEach((v) => {
+    oils.forEach((o) => {
+      const hit = pairCheck(v.series, o.series);
+      if (hit) findings.push(hit);
+    });
+  });
+
+  // También cruzar Silicio vs Fierro (desgaste abrasivo) si existen ambos en aceite
+  const fe = oils.find((o) => /fierro|\(fe\)/i.test(o.series.label));
+  const si = oils.find((o) => /silicio|\(si\)/i.test(o.series.label));
+  if (fe && si) {
+    const hit = pairCheck(si.series, fe.series);
+    if (hit) findings.push(hit);
+  }
+
+  return findings.sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 3);
+}
+
+function renderAllVarsTableOnly() {
+  const container = $('coAllVarsTable');
+  const sumEl = $('coAllVarsSummary');
+  if (!container) return;
+
+  const rows = lastAllVarRows || [];
+  if (!rows.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">Sin variables registradas en la ventana seleccionada.</p>';
+    if (sumEl) sumEl.textContent = 'Sin variables en rango.';
+    return;
+  }
+
+  const critCount = rows.filter((r) => r.pct >= 100).length;
+  const warnCount = rows.filter((r) => r.pct >= 70 && r.pct < 100).length;
+  if (sumEl) {
+    sumEl.textContent = `Total analizado: ${rows.length} variables · ${critCount} crítica(s) (≥100%) · ${warnCount} en alerta (70–99%).`;
+  }
+
+  const pillsBox = $('coVarsFilterPills');
+  if (pillsBox) {
+    pillsBox.querySelectorAll('[data-var-filter]').forEach((btn) => {
+      const f = btn.getAttribute('data-var-filter');
+      const isOn = f === activeVarsFilter;
+      btn.className = isOn
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-600 text-white border border-indigo-600 transition'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-indigo-500 transition';
+    });
+  }
+
+  const filtered = rows.filter((r) => {
+    if (activeVarsFilter === 'alert') return r.pct >= 70;
+    if (activeVarsFilter === 'vib') return r.source === 'vib';
+    if (activeVarsFilter === 'oil') return r.source === 'oil';
+    return true;
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">Ninguna variable coincide con el filtro elegido.</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="mp-table mp-table--compact w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <th class="py-1.5 px-2">Técnica</th>
+          <th class="py-1.5 px-2">Variable / Punto</th>
+          <th class="py-1.5 px-2 text-right">Último</th>
+          <th class="py-1.5 px-2 text-right">Tendencia</th>
+          <th class="py-1.5 px-2 text-right">Límite</th>
+          <th class="py-1.5 px-2 text-right">% Uso</th>
+          <th class="py-1.5 px-2 text-right">RUL Est.</th>
+          <th class="py-1.5 px-2">Fecha</th>
+          <th class="py-1.5 px-2">Estado</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        ${filtered.map((r) => {
+          const badgeCls = r.pct >= 100
+            ? 'bg-rose-100 text-rose-800'
+            : (r.pct >= 70 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+          const trendColor = r.deltaPct > 8 ? 'text-rose-600' : (r.deltaPct < -8 ? 'text-emerald-600' : 'text-slate-500');
+          const trendTxt = r.prevVal === null ? '—' : `${r.deltaPct > 0 ? '↗ +' : (r.deltaPct < 0 ? '↘ ' : '→ ')}${r.deltaPct.toFixed(0)}%`;
+          return `
+            <tr>
+              <td class="py-1.5 px-2 whitespace-nowrap font-bold ${r.source === 'vib' ? 'text-sky-700' : 'text-purple-700'}">${r.source === 'vib' ? 'VIB / °C' : 'ACEITE'}</td>
+              <td class="py-1.5 px-2 font-semibold text-slate-800">${escapeHtml(r.cleanLabel)}</td>
+              <td class="py-1.5 px-2 text-right mono font-bold">${r.lastVal} ${escapeHtml(r.unit)}</td>
+              <td class="py-1.5 px-2 text-right mono font-semibold ${trendColor}">${trendTxt}</td>
+              <td class="py-1.5 px-2 text-right mono text-slate-500">${r.lim}</td>
+              <td class="py-1.5 px-2 text-right mono font-extrabold">${r.pct}%</td>
+              <td class="py-1.5 px-2 text-right mono">${escapeHtml(r.rulTxt)}</td>
+              <td class="py-1.5 px-2 whitespace-nowrap text-slate-500">${escapeHtml(r.lastFecha)}</td>
+              <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${r.estado}</span></td>
+            </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
+  const { vibRecords = [], oilComponents = {}, activeHall = [], critHall = [], pendingSap = [], cycleDays = 30 } = metricsCtx;
+  const rows = [];
+
+  availableSeries.forEach((ser) => {
+    const pts = filterSeriesPointsByGlobalRange(ser.points);
+    if (!pts.length) return;
+    const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(ser.label || '');
+    const lim = getDefaultLimitForSeries(ser);
+    const last = pts[pts.length - 1];
+    const prev = pts.length >= 2 ? pts[pts.length - 2] : null;
+    const prevVal = prev ? prev.val : null;
+    const deltaPct = prevVal !== null && prevVal !== 0 ? ((last.val - prevVal) / Math.abs(prevVal)) * 100 : 0;
+    const ratio = lim > 0 && !isMetaOrAdd ? (last.val / lim) : 0;
+    const pct = Math.round(ratio * 100);
+
+    let rulTxt = '—';
+    if (pts.length >= 2 && !isMetaOrAdd) {
+      if (last.val >= lim) rulTxt = '0d (Superado)';
+      else {
+        const dtDays = (last.ms - pts[0].ms) / 86400000;
+        const slope = dtDays > 0 ? (last.val - pts[0].val) / dtDays : 0;
+        if (slope > 0.01) {
+          const est = Math.max(1, Math.round((lim - last.val) / slope));
+          rulTxt = est > 999 ? '>999d' : `${est}d`;
+        } else {
+          rulTxt = 'Estable';
+        }
+      }
+    }
+
+    const estado = isMetaOrAdd ? 'INFO' : (pct >= 100 ? 'CRÍTICO' : (pct >= 70 ? 'ALERTA' : 'NORMAL'));
+    rows.push({
+      id: ser.id,
+      source: ser.source,
+      label: ser.label,
+      cleanLabel: String(ser.label || '').replace(/^\[(VIB|TEMP|CF\+|ACEITE[^\]]*)\]\s*/i, ''),
+      unit: ser.unit || '',
+      lastVal: last.val,
+      prevVal,
+      deltaPct,
+      lim,
+      pct,
+      ratio,
+      rulTxt,
+      lastFecha: last.fechaIso,
+      isMetaOrAdd,
+      estado,
+      count: pts.length
+    });
+  });
+
+  rows.sort((a, b) => {
+    if (a.isMetaOrAdd !== b.isMetaOrAdd) return a.isMetaOrAdd ? 1 : -1;
+    if (b.pct !== a.pct) return b.pct - a.pct;
+    return b.lastFecha.localeCompare(a.lastFecha);
+  });
+
+  lastAllVarRows = rows;
+  renderAllVarsTableOnly();
+
+  // 1) Top 10 Variables Bar Chart
+  const topVars = rows.filter((r) => !r.isMetaOrAdd && !/^VIB::__GLOBAL_/.test(r.id)).slice(0, 10);
+  const finalTopVars = topVars.length ? topVars : rows.filter((r) => !r.isMetaOrAdd).slice(0, 10);
+  if ($('coVarsBarCount')) {
+    $('coVarsBarCount').textContent = finalTopVars.length ? `Top ${finalTopVars.length} de ${rows.filter((r) => !r.isMetaOrAdd).length}` : 'Sin datos';
+  }
+  const barCanvas = $('coVarsBarChart');
+  if (barCanvas && window.Chart) {
+    if (varsBarChart) { varsBarChart.destroy(); varsBarChart = null; }
+    if (finalTopVars.length) {
+      varsBarChart = new Chart(barCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: finalTopVars.map((r) => `${r.source === 'vib' ? 'VIB' : 'OIL'} · ${r.cleanLabel.slice(0, 26)}`),
+          datasets: [{
+            label: '% del Límite Crítico',
+            data: finalTopVars.map((r) => Math.min(200, r.pct)),
+            backgroundColor: finalTopVars.map((r) => (r.pct >= 100 ? 'rgba(225,29,72,0.82)' : (r.pct >= 70 ? 'rgba(217,119,6,0.82)' : 'rgba(5,150,105,0.78)'))),
+            borderColor: finalTopVars.map((r) => (r.pct >= 100 ? '#be123c' : (r.pct >= 70 ? '#b45309' : '#047857'))),
+            borderWidth: 1,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const row = finalTopVars[ctx.dataIndex];
+                  return row ? `${row.pct}% (${row.lastVal} ${row.unit} / Lím ${row.lim})` : '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, suggestedMax: 110, title: { display: true, text: '% del Límite Crítico (100% = umbral falla)', font: { size: 10 } } },
+            y: { ticks: { font: { size: 10 }, color: '#334155' } }
+          }
+        }
+      });
+    }
+  }
+
+  // 2) Radar de Severidad 360° (6 Dimensiones)
+  const maxPctMatching = (fn) => {
+    const sub = rows.filter((r) => !r.isMetaOrAdd && fn(r));
+    return sub.length ? Math.min(130, Math.max(...sub.map((r) => r.pct))) : 0;
+  };
+  const dimVib = maxPctMatching((r) => r.source === 'vib' && r.unit === 'mm/s');
+  const dimTempCf = maxPctMatching((r) => r.source === 'vib' && (r.unit === '°C' || r.unit === 'CF+'));
+  const dimWear = maxPctMatching((r) => r.source === 'oil' && /fierro|\(fe\)|ferrocheck|\bpq\b|cobre|\(cu\)|aluminio|\(al\)|cromo|\(cr\)|plomo|\(pb\)/i.test(r.label));
+  const dimContam = maxPctMatching((r) => r.source === 'oil' && /silicio|\(si\)|agua|>\s*(4|6|14)|iso|visc/i.test(r.label));
+  const dimHall = critHall.length ? 110 : (activeHall.length ? 75 : 15);
+  const dimSap = pendingSap.length ? Math.min(115, 55 + pendingSap.length * 20) : (cycleDays < 30 ? 65 : 20);
+
+  const dims = [dimVib, dimTempCf, dimWear, dimContam, dimHall, dimSap];
+  const maxDim = Math.max(...dims);
+  if ($('coRadarSummary')) {
+    $('coRadarSummary').textContent = (vibRecords.length || Object.keys(oilComponents).length || activeHall.length)
+      ? `Pico dimensión: ${maxDim}%`
+      : 'Sin datos';
+  }
+  const radarCanvas = $('coRadarChart');
+  if (radarCanvas && window.Chart) {
+    if (radarChart) { radarChart.destroy(); radarChart = null; }
+    radarChart = new Chart(radarCanvas.getContext('2d'), {
+      type: 'radar',
+      data: {
+        labels: ['Vibraciones (mm/s)', 'Temp. / CF+', 'Desgaste Aceite', 'Contam. Aceite', 'Hallazgos', 'SAP / Ciclo'],
+        datasets: [
+          {
+            label: 'Severidad Actual (% Límite)',
+            data: dims,
+            backgroundColor: maxDim >= 100 ? 'rgba(225,29,72,0.22)' : (maxDim >= 70 ? 'rgba(217,119,6,0.22)' : 'rgba(2,132,199,0.22)'),
+            borderColor: maxDim >= 100 ? '#e11d48' : (maxDim >= 70 ? '#d97706' : '#0284c7'),
+            borderWidth: 2.2,
+            pointRadius: 3.5
+          },
+          {
+            label: 'Umbral Límite (100%)',
+            data: [100, 100, 100, 100, 100, 100],
+            backgroundColor: 'transparent',
+            borderColor: 'rgba(239,68,68,0.65)',
+            borderDash: [4, 4],
+            borderWidth: 1.5,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+        scales: {
+          r: {
+            beginAtZero: true,
+            suggestedMax: 120,
+            ticks: { stepSize: 30, font: { size: 9 } },
+            pointLabels: { font: { size: 10, weight: 'bold' }, color: '#334155' }
+          }
+        }
+      }
+    });
+  }
 }
 
 // ============================================================================
@@ -541,7 +947,7 @@ function evaluateAndRender360(data) {
     !lastVib ? 'bg-slate-100 text-slate-600' : (vibCrit ? 'bg-rose-100 text-rose-800' : (vibWarn ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'))
   );
 
-  // 5. Análisis de Aceite (revisar última muestra de cada componente)
+  // 5. Análisis de Aceite (revisar TODAS las variables de cada componente contra su límite real o catálogo)
   const oilComps = Object.values(oilComponents || {});
   let oilCrit = false;
   let oilWarn = false;
@@ -552,35 +958,24 @@ function evaluateAndRender360(data) {
   let lastOilDate = '';
   oilComps.forEach((comp) => {
     if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
+    const compShort = comp.id || comp.sheetName || '';
     const s = comp.samples[comp.samples.length - 1];
     if (s.fecha && s.fecha > lastOilDate) lastOilDate = s.fecha;
     (comp.variables || []).forEach((v) => {
       const n = parseNum(s.values && s.values[v.key]);
       if (n === null) return;
-      const name = v.name.toLowerCase();
-      if (name.includes('fierro') && n >= 70) {
-        if (n >= 100) oilCrit = true; else oilWarn = true;
-        oilFeHigh = true;
-        oilSummaryParts.push(`Fe=${n}ppm`);
-      }
-      if (name.includes('ferrocheck') && n >= 200) {
-        if (n >= 500) oilCrit = true; else oilWarn = true;
-        oilFeHigh = true;
-        oilSummaryParts.push(`Ferro=${n}`);
-      }
-      if (name.includes('silicio') && n >= 25) {
-        if (n >= 35) oilCrit = true; else oilWarn = true;
-        oilSiHigh = true;
-        oilSummaryParts.push(`Si=${n}ppm`);
-      }
-      if (name.includes('agua') && n >= 200) {
-        if (n >= 500) oilCrit = true; else oilWarn = true;
-        oilWaterHigh = true;
-        oilSummaryParts.push(`Agua=${n}ppm`);
-      }
-      if (name === '>6' && n >= 21) {
-        oilCrit = true;
-        oilSummaryParts.push(`ISO>6=${n}`);
+      const name = String(v.name || '').toLowerCase();
+      if (/\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(name)) return;
+      const realLim = parseNum(v.limit);
+      const lim = realLim && realLim > 0 ? realLim : getDefaultLimitForSeries({ source: 'oil', label: v.name, limit: realLim });
+      const ratio = lim > 0 ? n / lim : 0;
+      if (ratio >= 0.7 || (name.includes('agua') && n >= 200)) {
+        if (ratio >= 1 || (name.includes('agua') && n >= 500)) oilCrit = true;
+        else oilWarn = true;
+        if (name.includes('fierro') || name.includes('ferrocheck')) oilFeHigh = true;
+        if (name.includes('silicio')) oilSiHigh = true;
+        if (name.includes('agua')) oilWaterHigh = true;
+        oilSummaryParts.push(`${compShort ? compShort + ' ' : ''}${v.name}=${n}`);
       }
     });
   });
@@ -841,6 +1236,7 @@ function evaluateAndRender360(data) {
 
     // Dictamen RUF cruzado automático (Vibraciones × Tribología × Hitos)
     const rufEl = $('coRufText');
+    let computedRufText = '';
     if (rufEl) {
       const hitos = getEquipoHitos(mh);
       const hitoNota = hitos.length ? ` · Hitos registrados: ${hitos.slice(-2).map((h) => `${h.fecha || 's/f'} (${h.nota})`).join(', ')}.` : '';
@@ -854,21 +1250,32 @@ function evaluateAndRender360(data) {
       const oilDegrading = Boolean(oilRul && (oilRul.superado || (!oilRul.estable && oilRul.dias !== null)));
 
       if (!winnerRul) {
-        rufEl.textContent = `Selecciona una variable con al menos 2 registros en el rango de fechas para calcular RUF y RUL.${hitoNota}`;
+        computedRufText = `Selecciona una variable con al menos 2 registros en el rango de fechas para calcular RUF y RUL.${hitoNota}`;
       } else if (vibDegrading && oilDegrading) {
-        rufEl.textContent = `CONVERGENCIA CRÍTICA VIBRACIÓN × TRIBOLOGÍA: Ambas técnicas muestran degradación activa (${vibRul.series.label} y ${oilRul.series.label}). Falla avanzada en curso (desgaste + respuesta dinámica) — priorizar intervención conjunta.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
+        computedRufText = `CONVERGENCIA CRÍTICA VIBRACIÓN × TRIBOLOGÍA: Ambas técnicas muestran degradación activa (${vibRul.series.label} y ${oilRul.series.label}). Falla avanzada en curso (desgaste + respuesta dinámica) — priorizar intervención conjunta.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
       } else if (oilDegrading && vibRul && !vibDegrading) {
-        rufEl.textContent = `ALERTA TEMPRANA TRIBOLÓGICA: ${oilRul.series.label} proyecta agotamiento (${oilRul.superado ? 'límite superado' : `${rulEffDays(oilRul)} días`}) mientras la vibración global sigue estable (${vibRul.lastVal} mm/s). Desgaste/contaminación en etapa temprana antes de manifestarse en vibración.${hitoNota}`;
+        computedRufText = `ALERTA TEMPRANA TRIBOLÓGICA: ${oilRul.series.label} proyecta agotamiento (${oilRul.superado ? 'límite superado' : `${rulEffDays(oilRul)} días`}) mientras la vibración global sigue estable (${vibRul.lastVal} mm/s). Desgaste/contaminación en etapa temprana antes de manifestarse en vibración.${hitoNota}`;
       } else if (vibDegrading && oilRul && !oilDegrading) {
-        rufEl.textContent = `MODO DE FALLA DINÁMICO/MECÁNICO: ${vibRul.series.label} degrada (${vibRul.superado ? 'límite superado' : `${rulEffDays(vibRul)} días`}) con lubricante estable (${oilRul.series.label}: ${oilRul.lastVal} ${oilRul.series.unit}). Evaluar desbalanceo, desalineamiento, soltura o falla eléctrica.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
+        computedRufText = `MODO DE FALLA DINÁMICO/MECÁNICO: ${vibRul.series.label} degrada (${vibRul.superado ? 'límite superado' : `${rulEffDays(vibRul)} días`}) con lubricante estable (${oilRul.series.label}: ${oilRul.lastVal} ${oilRul.series.unit}). Evaluar desbalanceo, desalineamiento, soltura o falla eléctrica.${vibModeTxt ? ' ' + vibModeTxt : ''}${hitoNota}`;
       } else if (winnerRul.superado) {
-        rufEl.textContent = `${winnerRul.series.label} supera el límite (${winnerRul.lastVal} ≥ ${winnerRul.threshold}). ${vibModeTxt || (oilFeHigh ? 'Desgaste ferroso activo en lubricante.' : 'Requiere verificación en terreno o intervención.')}${hitoNota}`;
+        computedRufText = `${winnerRul.series.label} supera el límite (${winnerRul.lastVal} ≥ ${winnerRul.threshold}). ${vibModeTxt || (oilFeHigh ? 'Desgaste ferroso activo en lubricante.' : 'Requiere verificación en terreno o intervención.')}${hitoNota}`;
       } else if (winnerRul.estable) {
-        rufEl.textContent = `${winnerRul.series.label} presenta tendencia ${winnerRul.slope < 0 ? 'descendente (en recuperación)' : 'estable'} dentro del rango analizado. ${vibModeTxt || 'Continuar monitoreo preventivo.'}${hitoNota}`;
+        computedRufText = `${winnerRul.series.label} presenta tendencia ${winnerRul.slope < 0 ? 'descendente (en recuperación)' : 'estable'} dentro del rango analizado. ${vibModeTxt || 'Continuar monitoreo preventivo.'}${hitoNota}`;
       } else {
-        rufEl.textContent = `Degradación proyectada en ${winnerRul.series.label} a +${winnerRul.slope.toFixed(2)} ${winnerRul.series.unit}/día (R² ${(winnerRul.r2 * 100).toFixed(0)}%). Ventana estimada: ${winnerDays} días. ${vibModeTxt}${hitoNota}`;
+        computedRufText = `Degradación proyectada en ${winnerRul.series.label} a +${winnerRul.slope.toFixed(2)} ${winnerRul.series.unit}/día (R² ${(winnerRul.r2 * 100).toFixed(0)}%). Ventana estimada: ${winnerDays} días. ${vibModeTxt}${hitoNota}`;
       }
+      rufEl.textContent = computedRufText;
     }
+
+    latestRulSummary = {
+      vibVal: ($('coRulVibVal') && $('coRulVibVal').textContent) || 'S/D',
+      vibSub: ($('coRulVibSub') && $('coRulVibSub').textContent) || '',
+      oilVal: ($('coRulOilVal') && $('coRulOilVal').textContent) || 'S/D',
+      oilSub: ($('coRulOilSub') && $('coRulOilSub').textContent) || '',
+      minVal: ($('coRulMinVal') && $('coRulMinVal').textContent) || 'S/D',
+      minSub: ($('coRulMinSub') && $('coRulMinSub').textContent) || '',
+      rufText: computedRufText || (($('coRufText') && $('coRufText').textContent) || '')
+    };
 
     if ($('kpiRulVal') && $('kpiRulSub')) {
       const kpiTarget = winnerRul;
@@ -1130,6 +1537,15 @@ function evaluateAndRender360(data) {
   populateRulSeriesSelector();
   try { renderIntegratedRufRul(false); } catch (e) { console.warn('RUL render:', e); }
 
+  const refreshAllVisualsForRange = () => {
+    updateRangeDataSpanAndPills();
+    renderCrossChart();
+    try { renderIntegratedRufRul(false); } catch (e) {}
+    if (currentData && currentData.latestMetrics) {
+      try { renderAnalyticsChartsAndMatrix(currentData.latestMetrics); } catch (e) {}
+    }
+  };
+
   const renderHitosPills = () => {
     const box = $('coChangeList');
     if (!box) return;
@@ -1152,9 +1568,7 @@ function evaluateAndRender360(data) {
       b.addEventListener('click', () => {
         const d = b.getAttribute('data-hito-from') || '';
         if ($('coGlobalFrom')) $('coGlobalFrom').value = d;
-        if ($('coRulFrom')) $('coRulFrom').value = d;
-        renderCrossChart();
-        try { renderIntegratedRufRul(false); } catch (e) {}
+        refreshAllVisualsForRange();
       });
     });
     box.querySelectorAll('[data-hito-del]').forEach((b) => {
@@ -1185,31 +1599,25 @@ function evaluateAndRender360(data) {
     });
   }
 
-  const syncRangeAndRefresh = (source) => {
-    const gFrom = $('coGlobalFrom');
-    const gTo = $('coGlobalTo');
-    const gPre = $('coGlobalPreset');
-    const rFrom = $('coRulFrom');
-    const rTo = $('coRulTo');
-    const rPre = $('coRulPreset');
-    if (source === 'global') {
-      if (rFrom && gFrom) rFrom.value = gFrom.value;
-      if (rTo && gTo) rTo.value = gTo.value;
-      if (rPre && gPre && rPre.querySelector(`option[value="${gPre.value}"]`)) rPre.value = gPre.value;
-    } else if (source === 'rul') {
-      if (gFrom && rFrom) gFrom.value = rFrom.value;
-      if (gTo && rTo) gTo.value = rTo.value;
-      if (gPre && rPre && gPre.querySelector(`option[value="${rPre.value}"]`)) gPre.value = rPre.value;
-    }
-    renderCrossChart();
-    try { renderIntegratedRufRul(false); } catch (e) {}
-  };
+  const pillsContainer = $('coRangePills');
+  if (pillsContainer && !pillsContainer.dataset.globalBound) {
+    pillsContainer.dataset.globalBound = '1';
+    pillsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-range-preset]');
+      if (!btn) return;
+      const presetVal = btn.getAttribute('data-range-preset') || 'all';
+      if ($('coGlobalPreset')) $('coGlobalPreset').value = presetVal;
+      if ($('coGlobalFrom')) $('coGlobalFrom').value = '';
+      if ($('coGlobalTo')) $('coGlobalTo').value = '';
+      refreshAllVisualsForRange();
+    });
+  }
 
-  ['coGlobalPreset', 'coGlobalFrom', 'coGlobalTo'].forEach((id) => {
+  ['coGlobalFrom', 'coGlobalTo'].forEach((id) => {
     const el = $(id);
     if (el && !el.dataset.globalBound) {
       el.dataset.globalBound = '1';
-      el.addEventListener('change', () => syncRangeAndRefresh('global'));
+      el.addEventListener('change', refreshAllVisualsForRange);
     }
   });
   if ($('coGlobalClear') && !$('coGlobalClear').dataset.globalBound) {
@@ -1218,7 +1626,7 @@ function evaluateAndRender360(data) {
       if ($('coGlobalFrom')) $('coGlobalFrom').value = '';
       if ($('coGlobalTo')) $('coGlobalTo').value = '';
       if ($('coGlobalPreset')) $('coGlobalPreset').value = 'all';
-      syncRangeAndRefresh('global');
+      refreshAllVisualsForRange();
     });
   }
 
@@ -1237,22 +1645,6 @@ function evaluateAndRender360(data) {
       el.addEventListener('change', () => { try { renderIntegratedRufRul(false); } catch (e) {} });
     }
   });
-  ['coRulPreset', 'coRulFrom', 'coRulTo'].forEach((id) => {
-    const el = $(id);
-    if (el && !el.dataset.rulBound) {
-      el.dataset.rulBound = '1';
-      el.addEventListener('change', () => syncRangeAndRefresh('rul'));
-    }
-  });
-  if ($('coRulClearDates') && !$('coRulClearDates').dataset.rulBound) {
-    $('coRulClearDates').dataset.rulBound = '1';
-    $('coRulClearDates').addEventListener('click', () => {
-      if ($('coRulFrom')) $('coRulFrom').value = '';
-      if ($('coRulTo')) $('coRulTo').value = '';
-      if ($('coRulPreset')) $('coRulPreset').value = 'all';
-      syncRangeAndRefresh('rul');
-    });
-  }
 
   // ==========================================================================
   // Motor de Correlación Cruzada y Puntaje de Salud (0 - 100)
@@ -1312,6 +1704,22 @@ function evaluateAndRender360(data) {
     if (activeHall.length && pendingSap.length) {
       correlations.push(`<strong class="text-rose-700">Riesgo de Backlog:</strong> Existen ${activeHall.length} hallazgo(s) abierto(s) y ${pendingSap.length} orden(es) SAP pendiente(s)/reprogramada(s).`);
       actions.push('Priorizar ejecución de OM pendiente en reunión de programación semanal.');
+    }
+
+    // Correlaciones estadísticas reales (Pearson r) entre series Vib × Aceite
+    try {
+      const statCorrs = computeCrossCorrelations(availableSeries);
+      statCorrs.forEach((sc) => {
+        const dirTxt = sc.r > 0 ? 'co-evolución directa' : 'relación inversa';
+        correlations.push(`<strong class="text-sky-700">Correlación Estadística (r=${sc.r.toFixed(2)}, ${sc.n} pares):</strong> ${escapeHtml(sc.s1.label)} vs ${escapeHtml(sc.s2.label)} muestran ${dirTxt}.`);
+      });
+    } catch (e) {}
+
+    // Detección de variables individuales puntuales fuera de límite (para que ninguna se escape)
+    const rankedNow = enrichAndSortSeries(availableSeries, 1).filter((x) => !x.isMetaOrAdd && x.ratio >= 1);
+    if (rankedNow.length) {
+      const extraList = rankedNow.slice(0, 5).map((x) => `${x.series.label} (${x.last.val}/${x.lim})`).join(', ');
+      correlations.push(`<strong class="text-rose-700">Variables sobre umbral crítico (${rankedNow.length}):</strong> ${escapeHtml(extraList)}.`);
     }
 
     if (!correlations.length) {
@@ -1404,6 +1812,12 @@ function evaluateAndRender360(data) {
     ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600"><th class="py-1.5 px-2">Semana</th><th class="py-1.5 px-2">N° Orden</th><th class="py-1.5 px-2">Estado</th><th class="py-1.5 px-2">Trabajo</th></tr></thead><tbody class="divide-y divide-slate-100">${sapOrders.slice(0, 8).map((o) => `<tr><td class="py-1.5 px-2 whitespace-nowrap">${escapeHtml(o.semanaPlanificada || '—')}</td><td class="py-1.5 px-2 font-bold text-blue-700">${escapeHtml(o.numeroOrden || '—')}</td><td class="py-1.5 px-2 font-bold">${escapeHtml(o.estadoSAP || '—')}</td><td class="py-1.5 px-2">${escapeHtml(o.descripcionTrabajo || '—')}</td></tr>`).join('')}</tbody></table>`
     : '<p class="text-xs text-slate-400 py-4 text-center">Sin órdenes SAP asociadas a este equipo.</p>';
 
+  currentData.latestMetrics = { vibRecords, oilComponents, activeHall, critHall, pendingSap, cycleDays };
+  updateRangeDataSpanAndPills();
+  try { renderAnalyticsChartsAndMatrix(currentData.latestMetrics); } catch (e) { console.warn('Analytics render:', e); }
+
+  if ($('coBadActorsSection')) $('coBadActorsSection').classList.add('no-print');
+
   // Guardar resumen de texto plano para WhatsApp
   currentData.summaryText = [
     `*RESUMEN 360° EQUIPO ${mh}* (${(asset && asset.area) || 'MLC'})`,
@@ -1413,6 +1827,7 @@ function evaluateAndRender360(data) {
     `• SAP pendientes: ${pendingSap.length} / ${sapOrders.length}`,
     `• Vibraciones/Temp: ${$('kpiVibVal').textContent}`,
     `• Análisis Aceite: ${$('kpiOilVal').textContent}`,
+    `• RUL Estimado: ${$('kpiRulVal') ? $('kpiRulVal').textContent : '—'}`,
     `*Recomendaciones:*`,
     ...actions.map((a) => `- ${a.replace(/<[^>]+>/g, '')}`)
   ].join('\n');
@@ -1636,7 +2051,19 @@ function initModule() {
     const el = $(sl.id);
     if (el) el.addEventListener('change', renderCrossChart);
   });
+  if ($('coBtnAutoCross')) $('coBtnAutoCross').addEventListener('click', loadAutoCrossInCrossChart);
   if ($('coBtnTop5Oil')) $('coBtnTop5Oil').addEventListener('click', loadTop5OilInCrossChart);
+  if ($('coBtnTop5Vib')) $('coBtnTop5Vib').addEventListener('click', loadTop5VibInCrossChart);
+
+  if ($('coVarsFilterPills')) {
+    $('coVarsFilterPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-var-filter]');
+      if (!btn) return;
+      activeVarsFilter = btn.getAttribute('data-var-filter') || 'all';
+      renderAllVarsTableOnly();
+    });
+  }
+
 async function exportCoPdf() {
   if (!currentData || !currentMh) {
     notify('Consulta un equipo MH antes de generar el PDF.', 'warning');
@@ -1651,9 +2078,19 @@ async function exportCoPdf() {
   const stamp = `${dd}-${mm}-${yy}`;
   const identidad = CONFIG_PLANTA.identidad || {};
 
-  const badgeText = ($('coVerdictBadge') && $('coVerdictBadge').textContent.trim()) || 'NORMAL';
-  const statusTone = /cr[ií]tico/i.test(badgeText) ? 'critical' : /alerta|atenci/i.test(badgeText) ? 'warning' : 'normal';
+  const badgeText = ($('coDecisionBadge') && $('coDecisionBadge').textContent.trim()) || 'NORMAL';
+  const scoreVal = ($('coHealthScore') && $('coHealthScore').textContent.trim()) || '—';
+  const statusLabel = scoreVal && scoreVal !== 'S/D' && scoreVal !== '—' ? `SALUD ${scoreVal}/100 · ${badgeText}` : badgeText;
+  const statusTone = /cr[ií]tico|a2/i.test(badgeText)
+    ? 'critical'
+    : /alerta|atenci|a1|acotado|insuficiente|sin datos/i.test(badgeText)
+      ? 'warning'
+      : 'normal';
   const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
+
+  const rangePillTxt = ($('coRulActiveRangePill') && $('coRulActiveRangePill').textContent.replace('↑', '').trim()) || 'Todo el historial';
+  const hitos = getEquipoHitos(mh);
+  const hitosSummary = hitos.length ? hitos.map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ') : 'Sin hitos registrados';
 
   const correlations = Array.from(document.querySelectorAll('#coCorrelationsList li')).map((li) => li.textContent.trim()).filter(Boolean);
   const actions = Array.from(document.querySelectorAll('#coActionsList li')).map((li) => li.textContent.trim()).filter(Boolean);
@@ -1661,55 +2098,176 @@ async function exportCoPdf() {
   const sections = [];
   if (correlations.length || actions.length) {
     sections.push({
-      heading: 'Diagnóstico Correlacionado y Acciones',
+      heading: 'Diagnóstico Correlacionado 360° y Acciones',
       tone: statusTone,
       paragraphs: [
-        ...correlations.map((c) => `Correlación: ${c}`),
-        ...actions.map((a) => `Acción: ${a}`)
+        ...correlations.map((c) => `Hallazgo / Correlación: ${c}`),
+        ...actions.map((a) => `Acción Recomendada: ${a}`)
       ]
     });
   }
 
+  if (lastPancha360Diag) {
+    const pCausas = Array.isArray(lastPancha360Diag.causasProbables) ? lastPancha360Diag.causasProbables : [];
+    const pPuntos = Array.isArray(lastPancha360Diag.puntosVerificar) ? lastPancha360Diag.puntosVerificar : [];
+    sections.push({
+      heading: 'Análisis IA Asistido · Pancha 360°',
+      tone: /cr[ií]t|deten/i.test(String(lastPancha360Diag.severidadSugerida || '')) ? 'critical' : 'info',
+      paragraphs: [
+        `Severidad Sugerida IA: ${lastPancha360Diag.severidadSugerida || '—'}`,
+        pCausas.length ? `Causas Probables: ${pCausas.join(' · ')}` : '',
+        pPuntos.length ? `Puntos a Verificar: ${pPuntos.join(' · ')}` : '',
+        lastPancha360Diag.recomendacion ? `Recomendación IA: ${lastPancha360Diag.recomendacion}` : ''
+      ].filter(Boolean)
+    });
+  }
+
+  if (latestRulSummary) {
+    sections.push({
+      heading: 'Proyección RUF / RUL Predictivo (Vibración × Aceite)',
+      tone: /0 d|superado/i.test(latestRulSummary.minVal) ? 'critical' : 'info',
+      paragraphs: [
+        `RUL Vibración: ${latestRulSummary.vibVal} (${latestRulSummary.vibSub})`,
+        `RUL Tribología (Aceite): ${latestRulSummary.oilVal} (${latestRulSummary.oilSub})`,
+        `Ventana Crítica (Menor RUL): ${latestRulSummary.minVal} — ${latestRulSummary.minSub}`,
+        `Dictamen RUF: ${latestRulSummary.rufText}`
+      ]
+    });
+  }
+
+  if (rulChart && rulChart.canvas) {
+    const dataUrl = canvasToWhitePngDataUrl(rulChart.canvas);
+    if (dataUrl) {
+      sections.push({
+        heading: 'Curva Predictiva RUF / RUL',
+        image: {
+          dataUrl,
+          width: rulChart.canvas.width,
+          height: rulChart.canvas.height,
+          caption: `Proyección de vida útil remanente para ${mh} (${rangePillTxt})`
+        }
+      });
+    }
+  }
+
+  if (radarChart && radarChart.canvas) {
+    const dataUrl = canvasToWhitePngDataUrl(radarChart.canvas);
+    if (dataUrl) {
+      sections.push({
+        heading: 'Perfil de Severidad 360° (6 Dimensiones)',
+        image: {
+          dataUrl,
+          width: radarChart.canvas.width,
+          height: radarChart.canvas.height,
+          caption: `Uso porcentual de límites en Vibraciones, Temp/CF+, Desgaste, Contaminación, Hallazgos y SAP`
+        }
+      });
+    }
+  }
+
+  if (varsBarChart && varsBarChart.canvas && lastAllVarRows.length) {
+    const dataUrl = canvasToWhitePngDataUrl(varsBarChart.canvas);
+    if (dataUrl) {
+      sections.push({
+        heading: 'Ranking Top Variables Más Exigidas (% Límite)',
+        image: {
+          dataUrl,
+          width: varsBarChart.canvas.width,
+          height: varsBarChart.canvas.height,
+          caption: `Variables con mayor exigencia relativa al umbral crítico (${mh})`
+        }
+      });
+    }
+  }
+
+  if (crossChart && crossChart.canvas) {
+    const activeNames = CROSS_SLOTS.map((sl) => {
+      const el = $(sl.id);
+      const ser = el && el.value ? availableSeries.find((s) => s.id === el.value) : null;
+      return ser ? ser.label : null;
+    }).filter(Boolean);
+    const dataUrl = canvasToWhitePngDataUrl(crossChart.canvas);
+    if (dataUrl) {
+      sections.push({
+        heading: 'Tendencia Cruzada Multitécnica (Hasta 5 Variables)',
+        image: {
+          dataUrl,
+          width: crossChart.canvas.width,
+          height: crossChart.canvas.height,
+          caption: activeNames.length ? `Series: ${activeNames.join(' | ')}` : `Comparativo histórico para ${mh}`
+        }
+      });
+    }
+  }
+
+  if (lastAllVarRows.length) {
+    const topRows = lastAllVarRows.slice(0, 28);
+    const highlight = {};
+    topRows.forEach((r, idx) => {
+      if (r.pct >= 100) highlight[idx] = 'critical';
+      else if (r.pct >= 70) highlight[idx] = 'warning';
+    });
+    sections.push({
+      heading: 'Matriz de Variables Monitoreadas (Vibraciones & Aceite)',
+      note: `Mostrando las ${topRows.length} variables más relevantes de ${lastAllVarRows.length} totales (${rangePillTxt}).`,
+      table: {
+        headers: ['Técnica', 'Variable', 'Último', 'Límite', '% Uso', 'RUL / Fecha', 'Estado'],
+        rows: topRows.map((r) => [
+          r.source === 'vib' ? 'VIB/°C' : 'ACEITE',
+          r.cleanLabel,
+          `${r.lastVal} ${r.unit}`.trim(),
+          String(r.lim),
+          `${r.pct}%`,
+          `${r.rulTxt} (${r.lastFecha})`,
+          r.estado
+        ]),
+        widths: [0.7, 1.9, 0.85, 0.6, 0.65, 1.25, 0.75],
+        highlight
+      }
+    });
+  }
+
   if (hallazgos.length) {
+    const hRows = hallazgos.slice(0, 20);
+    const hHi = {};
+    hRows.forEach((h, i) => {
+      if (/crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || ''))) hHi[i] = 'critical';
+      else if (!/cerrad|normaliz|resuelt/i.test(String(h.estado || ''))) hHi[i] = 'warning';
+    });
     sections.push({
       heading: 'Hallazgos del Equipo',
       table: {
         headers: ['Fecha', 'Criticidad', 'Estado', 'Descripción'],
-        rows: hallazgos.slice(0, 15).map((h) => [
+        rows: hRows.map((h) => [
           h.fecha || '—',
           h.criticidad || h.severidad || '—',
           h.estado || '—',
           h.descripcion || h.sintoma || h.detalle || '—'
         ]),
-        widths: [1, 1.1, 1, 2.9]
+        widths: [1, 1.1, 1, 2.9],
+        highlight: hHi
       }
     });
   }
 
   if (sapOrders.length) {
+    const sRows = sapOrders.slice(0, 20);
+    const sHi = {};
+    sRows.forEach((o, i) => {
+      if (o.estadoSAP === 'PENDIENTE' || o.reprogramado) sHi[i] = 'warning';
+    });
     sections.push({
       heading: 'Órdenes SAP Asociadas',
       table: {
         headers: ['Semana', 'N° Orden', 'Estado', 'Trabajo'],
-        rows: sapOrders.slice(0, 15).map((o) => [
+        rows: sRows.map((o) => [
           o.semanaPlanificada || '—',
           o.numeroOrden || '—',
           o.estadoSAP || '—',
           o.descripcionTrabajo || '—'
         ]),
-        widths: [1, 1.1, 1, 2.9]
-      }
-    });
-  }
-
-  if (crossChart && crossChart.canvas) {
-    sections.push({
-      heading: 'Tendencia Cruzada Multitécnica',
-      image: {
-        dataUrl: crossChart.canvas.toDataURL('image/png'),
-        width: crossChart.canvas.width,
-        height: crossChart.canvas.height,
-        caption: `Comparativo histórico de variables para ${mh}`
+        widths: [1, 1.1, 1, 2.9],
+        highlight: sHi
       }
     });
   }
@@ -1717,21 +2275,23 @@ async function exportCoPdf() {
   try {
     await generateCorporatePdf({
       title: `Centro de Operaciones 360° · ${mh}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Vista Integral'}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier Integral PdM × Tribología × SAP'}`,
       fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
       reference: `CO360-${mh}-${dd}${mm}${yy}`,
-      status: { text: badgeText, tone: statusTone },
+      status: { text: statusLabel, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: mh },
         { label: 'Área Planta', value: (asset && asset.area) || '—' },
         { label: 'Fecha Emisión', value: stamp },
-        { label: 'Descripción', value: (asset && (asset.descripcion || asset.nombre)) || '—', wide: true }
+        { label: 'Descripción', value: (asset && (asset.descripcion || asset.nombre)) || '—' },
+        { label: 'Ventana Analizada', value: rangePillTxt },
+        { label: 'Hitos / Cambios', value: hitosSummary, wide: true }
       ],
       kpis: [
-        { label: 'Ciclo Medición', value: `${cycleDays} días`, sub: ($('kpiCicloBadge') && $('kpiCicloBadge').textContent) || '', tone: cycleDays < 30 ? 'warning' : 'normal' },
-        { label: 'Hallazgos', value: ($('kpiHallVal') && $('kpiHallVal').textContent) || '0', sub: ($('kpiHallBadge') && $('kpiHallBadge').textContent) || '', tone: statusTone },
-        { label: 'Gestión SAP', value: ($('kpiSapVal') && $('kpiSapVal').textContent) || '—', sub: ($('kpiSapBadge') && $('kpiSapBadge').textContent) || '', tone: 'info' },
-        { label: 'Vib. / Aceite', value: ($('kpiVibVal') && $('kpiVibVal').textContent) || '—', sub: ($('kpiOilVal') && $('kpiOilVal').textContent) || '', tone: 'navy' }
+        { label: 'Ciclo / Hallazgos', value: `${cycleDays}d · ${($('kpiHallVal') && $('kpiHallVal').textContent) || '0'}`, sub: `SAP: ${($('kpiSapVal') && $('kpiSapVal').textContent) || '—'}`, tone: statusTone },
+        { label: 'Vibraciones / °C', value: ($('kpiVibVal') && $('kpiVibVal').textContent) || '—', sub: ($('kpiVibSub') && $('kpiVibSub').textContent) || '', tone: 'info' },
+        { label: 'Análisis Aceite', value: ($('kpiOilVal') && $('kpiOilVal').textContent) || '—', sub: ($('kpiOilSub') && $('kpiOilSub').textContent) || '', tone: 'navy' },
+        { label: 'RUL Estimado', value: ($('kpiRulVal') && $('kpiRulVal').textContent) || 'S/D', sub: ($('kpiRulSub') && $('kpiRulSub').textContent) || '', tone: /0 d|cr[ií]tico/i.test(($('kpiRulVal') && $('kpiRulVal').textContent) || '') ? 'critical' : 'normal' }
       ],
       sections
     });
