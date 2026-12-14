@@ -60,6 +60,9 @@
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
       "gemini_api_key": {
         ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 200"
+      },
+      "pancha": {
+        ".validate": "newData.hasChildren() || !newData.exists()"
       }
     },
 

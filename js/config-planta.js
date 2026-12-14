@@ -767,6 +767,83 @@ export const CONFIG_PLANTA = {
     palabrasStandBy: ['f/s', 'fuera de servicio', 'fuera de linea', 'fuera de línea', 'detenido', 'detenida', 'reserva', 'stand by', 'standby', 'desarmado', 'desenergizado']
   },
 
+  // ---------------------------------------------------------------------------
+  // Pancha — Asistente de Diagnóstico CPF (Especialistas + Router Cascada)
+  // Prioriza rutas gratuitas sin API key y encadena proveedores gratuitos con
+  // failover silencioso. En fallo total muestra únicamente el mensaje limpio.
+  // ---------------------------------------------------------------------------
+  pancha: {
+    nombre: 'Pancha',
+    subtitulo: 'Asistente de Diagnóstico CPF',
+    mensajeFalloTotal: 'Problemas con el asistente',
+    timeoutPorRutaMs: 14000,
+    timeoutLocalMs: 2500,
+    rutaFirebaseConfig: 'configuracion_ia/pancha',
+    rutaFirebaseGeminiKey: 'configuracion_ia/gemini_api_key',
+    severidadesValidas: ['NORMAL', 'ALERTA', 'CRITICO', 'DETENIDO'],
+    mapeoEspecialista: {
+      lubricantes: ['lubricacion', 'lubricación', 'lubricante', 'aceite', 'tribologia', 'tribología', 'fuga', 'fugas', 'grasa', 'viscosidad', 'iso 4406', 'pq'],
+      vibraciones: ['vibracion', 'vibración', 'vibraciones', 'espectro', 'espectral', 'dynamox', 'rodamiento', 'desbalanceo', 'desalineamiento', 'soltura', 'mm/s', 'rms']
+    },
+    cascadaPorDefecto: [
+      {
+        id: 'local_ollama',
+        tipo: 'openai_compatible',
+        nivel: 1,
+        prioridad: 10,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
+        modelo: 'qwen2.5:7b-instruct',
+        timeoutMs: 2500
+      },
+      {
+        id: 'public_free_text',
+        tipo: 'pollinations_openai',
+        nivel: 1,
+        prioridad: 20,
+        requiereClave: false,
+        habilitado: true,
+        endpoint: 'https://text.pollinations.ai/openai',
+        modelo: 'openai',
+        timeoutMs: 14000
+      },
+      {
+        id: 'gemini_free',
+        tipo: 'gemini',
+        nivel: 2,
+        prioridad: 30,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        modelo: 'gemini-2.5-flash',
+        timeoutMs: 14000
+      },
+      {
+        id: 'groq_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 40,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+        modelo: 'llama-3.3-70b-versatile',
+        timeoutMs: 14000
+      },
+      {
+        id: 'openrouter_free',
+        tipo: 'openai_compatible',
+        nivel: 2,
+        prioridad: 50,
+        requiereClave: true,
+        habilitado: true,
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        modelo: 'meta-llama/llama-3.3-70b-instruct:free',
+        timeoutMs: 14000
+      }
+    ]
+  },
+
   // Catálogos que ya tienen dueño: se referencian, no se copian.
   fuentes: {
     maquinas: { archivo: 'js/biblioteca-contenido.js', export: 'MACHINES' },

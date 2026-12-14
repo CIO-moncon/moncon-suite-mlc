@@ -14,7 +14,12 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
+import {
+  enriquecerHallazgoAsync,
+  getMensajeFalloTotal
+} from './pancha-router.js?v=2026-12-14a';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-14a';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
@@ -22,6 +27,7 @@ const MUTE_KEY = 'moncon_terreno_notif_mute';
 
 let latestFindingsMap = {};
 let knownIds = new Set();
+let panchaInFlight = new Set();
 let initialized = false;
 let soundMuted = localStorage.getItem(MUTE_KEY) === '1';
 
@@ -224,6 +230,81 @@ async function migrateLegacyBase64Photos() {
   }
 }
 
+function renderPanchaCardHtml(finding) {
+  const p = finding && finding.pancha ? finding.pancha : null;
+  const espAuto = resolverEspecialista(finding);
+  const canRun = window.MonconAuth && (window.MonconAuth.role === 'administrador' || window.MonconAuth.role === 'analista');
+
+  let contentHtml = '';
+  if (p && p.estado === 'listo') {
+    const sev = String(p.severidadSugerida || 'ALERTA').toUpperCase();
+    const sevCls = sev === 'CRITICO' || sev === 'DETENIDO'
+      ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+      : (sev === 'NORMAL'
+          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+          : 'bg-amber-500/20 text-amber-200 border-amber-400/40');
+    const causas = Array.isArray(p.causasProbables) ? p.causasProbables : [];
+    const puntos = Array.isArray(p.puntosVerificar) ? p.puntosVerificar : [];
+
+    contentHtml = `
+      <div class="space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md border font-bold ${sevCls}">Severidad sugerida: ${escapeHtml(sev)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-semibold">${escapeHtml(p.especialistaNombre || espAuto.nombre)}</span>
+        </div>
+        ${causas.length ? `
+          <div>
+            <div class="font-bold text-slate-300 mb-1">Causas probables</div>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-200">
+              ${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+        ${puntos.length ? `
+          <div>
+            <div class="font-bold text-slate-300 mb-1">Puntos a verificar</div>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-200">
+              ${puntos.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+        ${p.recomendacion ? `
+          <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 text-slate-200">
+            <span class="font-bold text-cyan-300">Recomendación: </span>${escapeHtml(p.recomendacion)}
+          </div>` : ''}
+      </div>
+    `;
+  } else if (p && p.estado === 'error') {
+    contentHtml = `<p class="text-xs text-amber-200 font-medium">${escapeHtml(getMensajeFalloTotal())}</p>`;
+  } else {
+    contentHtml = `<p class="text-xs text-slate-400">Apoyo diagnóstico disponible (${escapeHtml(espAuto.etiquetaCorta)}).</p>`;
+  }
+
+  const actionsHtml = canRun && finding && finding.id
+    ? `
+      <div class="flex items-center gap-1.5">
+        <button type="button" data-pancha-run="vibraciones" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">
+          <i class="fa-solid fa-wave-square mr-1"></i>Vibraciones
+        </button>
+        <button type="button" data-pancha-run="lubricantes" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">
+          <i class="fa-solid fa-oil-can mr-1"></i>Lubricantes
+        </button>
+      </div>
+    `
+    : '';
+
+  return `
+    <div id="tmPanchaCard" class="rounded-xl bg-slate-950 border border-cyan-500/30 p-3.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-robot"></i>
+          <span>Pancha · Asistente de Diagnóstico CPF</span>
+        </div>
+        ${actionsHtml}
+      </div>
+      <div id="tmPanchaContent">${contentHtml}</div>
+    </div>
+  `;
+}
+
 export function openTerrenoMediaModal(finding) {
   mountUiElements();
   const modal = document.getElementById('terrenoMediaModal');
@@ -243,6 +324,9 @@ export function openTerrenoMediaModal(finding) {
   if (finding.descripcion) {
     html += `<div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-sm text-slate-200">${escapeHtml(finding.descripcion)}</div>`;
   }
+
+  // Asistencia Pancha (apoyo diagnóstico no bloqueante)
+  html += renderPanchaCardHtml(finding);
 
   // Control Valor MONCON: Falla Evitada (visible para analistas y administradores)
   const canEditMoncon = window.MonconAuth && (window.MonconAuth.role === 'administrador' || window.MonconAuth.role === 'analista');
@@ -333,6 +417,18 @@ export function openTerrenoMediaModal(finding) {
     });
   }
 
+  // Botones manuales de Pancha (Lubricantes / Vibraciones)
+  body.querySelectorAll('[data-pancha-run]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const esp = btn.getAttribute('data-pancha-run') || '';
+      const box = document.getElementById('tmPanchaContent');
+      if (box) box.innerHTML = `<p class="text-xs text-cyan-300"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Consultando asistente...</p>`;
+      const res = await enriquecerHallazgoAsync(finding.id, finding, { especialista: esp });
+      const updatedFinding = { ...finding, pancha: res.pancha };
+      openTerrenoMediaModal(updatedFinding);
+    });
+  });
+
   modal.classList.remove('hidden');
 }
 
@@ -381,6 +477,14 @@ function startRealtimeBridge() {
           );
         }
         showBrowserNotification(f);
+
+        const canEnrich = window.MonconAuth && (window.MonconAuth.role === 'administrador' || window.MonconAuth.role === 'analista');
+        if (canEnrich && !f.pancha && !panchaInFlight.has(id)) {
+          panchaInFlight.add(id);
+          enriquecerHallazgoAsync(id, f)
+            .catch(() => {})
+            .finally(() => panchaInFlight.delete(id));
+        }
       }
     });
   });
