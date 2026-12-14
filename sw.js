@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-14ad';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-14ae';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',
@@ -19,7 +19,7 @@ const APP_SHELL_URLS = [
   './js/pancha-router.js?v=2026-12-14ad',
   './js/pancha-widget.js?v=2026-12-14w',
   './js/auth.js?v=2026-12-09o',
-  './js/ui.js?v=2026-12-14w',
+  './js/ui.js?v=2026-12-14ae',
   './js/audit.js?v=2026-04-06a',
   './js/terreno-db.js?v=2026-12-09a',
   './js/terreno-media.js?v=2026-12-09a',

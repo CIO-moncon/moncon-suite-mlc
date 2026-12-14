@@ -1229,3 +1229,69 @@ window.MonconUI = {
   document.addEventListener('pointerenter', (e) => prefetchLink(e.target), true);
   document.addEventListener('touchstart', (e) => prefetchLink(e.target), { passive: true, capture: true });
 })();
+
+// ============================================================================
+// AUTO-CRECIMIENTO GLOBAL DE TEXTAREAS (escritura manual o rellenado por IA)
+// ============================================================================
+(function initAutoGrowTextareas() {
+  if (typeof document === 'undefined' || typeof HTMLTextAreaElement === 'undefined') return;
+
+  function resizeOne(el) {
+    if (!el || el.tagName !== 'TEXTAREA' || el.dataset.noAutogrow === '1') return;
+    if (el.offsetParent === null && el.getBoundingClientRect().height === 0) return;
+
+    const maxH = el.id === 'panchaDescInput' ? 160 : 680;
+    const minH = Number(el.dataset.minHeight) || el.getBoundingClientRect().height || 64;
+    if (!el.dataset.minHeight && minH >= 40) {
+      el.dataset.minHeight = String(Math.round(minH));
+    }
+    const baseMin = Number(el.dataset.minHeight) || 64;
+
+    el.style.height = 'auto';
+    const next = Math.min(maxH, Math.max(baseMin, el.scrollHeight + 4));
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight + 4 > maxH ? 'auto' : 'hidden';
+  }
+
+  function resizeAll() {
+    document.querySelectorAll('textarea').forEach(resizeOne);
+  }
+
+  // Detectar asignación programática .value = "..." (ej. Pancha / regenerar)
+  try {
+    const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    if (desc && desc.set && desc.get && !HTMLTextAreaElement.prototype.__monconAutoGrowPatched) {
+      Object.defineProperty(HTMLTextAreaElement.prototype, 'value', {
+        configurable: true,
+        enumerable: desc.enumerable,
+        get() {
+          return desc.get.call(this);
+        },
+        set(val) {
+          desc.set.call(this, val);
+          requestAnimationFrame(() => resizeOne(this));
+        }
+      });
+      HTMLTextAreaElement.prototype.__monconAutoGrowPatched = true;
+    }
+  } catch (e) {}
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+  }, true);
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+  }, true);
+
+  document.addEventListener('focus', (e) => {
+    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+  }, true);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(resizeAll, 120));
+  } else {
+    setTimeout(resizeAll, 120);
+  }
+  document.addEventListener('moncon-auth-ready', () => setTimeout(resizeAll, 250));
+})();

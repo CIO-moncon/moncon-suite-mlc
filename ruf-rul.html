@@ -57,7 +57,7 @@
     })();
     </script>
     <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14w"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-14ae"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
 <body class="mp-module min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900 pb-12">
@@ -195,6 +195,16 @@
                     </div>
                 </div>
 
+            </div>
+
+            <div id="asset-real-context" class="hidden mt-3 rounded-xl border border-cyan-200 bg-cyan-50/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="font-bold text-slate-700"><i class="fa-solid fa-industry text-cyan-600 mr-1"></i>Área: <span id="ctx-real-area" class="mono text-slate-900">—</span></span>
+                    <span class="font-bold text-slate-700"><i class="fa-solid fa-rotate text-blue-600 mr-1"></i>Ciclo: <span id="ctx-real-cycle" class="mono text-slate-900">—</span></span>
+                    <span class="font-bold text-slate-700"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>Hallazgos activos: <span id="ctx-real-findings" class="mono text-slate-900">0</span></span>
+                    <span class="font-bold text-slate-700"><i class="fa-solid fa-clipboard-list text-purple-600 mr-1"></i>SAP: <span id="ctx-real-sap" class="mono text-slate-900">Sin órdenes</span></span>
+                </div>
+                <span id="ctx-real-source" class="text-[11px] font-semibold text-cyan-800">Datos sincronizados desde planta</span>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-4 pt-4 border-t border-slate-200 items-center">
@@ -520,10 +530,16 @@
 
                 <div class="lg:col-span-5 rounded-lg bg-slate-50 border border-slate-200 p-4 flex flex-col justify-between space-y-4">
                     <div>
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                             <span class="text-[11px] font-mono uppercase tracking-wider text-blue-700 font-semibold">Dictamen Técnico RUF Integrado</span>
-                            <span id="ruf-confidence-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">DATO VALIDADO</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btn-ruf-pancha" onclick="runPanchaRulAnalysis()" class="px-2.5 py-1 rounded-lg bg-[var(--mp-accent)] hover:opacity-90 text-white text-[11px] font-bold transition">
+                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Analizar con Pancha
+                                </button>
+                                <span id="ruf-confidence-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">DATO VALIDADO</span>
+                            </div>
                         </div>
+                        <div id="ruf-pancha-status" class="hidden text-xs font-semibold text-[var(--status-warn)] mb-1.5"></div>
                         <h3 id="ruf-primary-cause" class="text-base font-bold text-slate-900 leading-snug">
                             Fatiga Superficial / Desgaste Activo en Rodamientos o Engranajes Acelerado por Desalineamiento
                         </h3>
@@ -554,8 +570,9 @@
 
     <script type="module">
         import { db, ref, onValue, set, remove, get } from './js/firebase-config.js';
-        import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-09l';
+        import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-14ab';
         import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-11a';
+        import { analizarConPancha, getMensajeFalloTotal } from './js/pancha-router.js?v=2026-12-14ad';
 
         (function () {
             try {
@@ -2253,32 +2270,80 @@ ${oilReportLines}
         // ====================================================================
         const NODE_TAG_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.medicionesTag) || 'moncon_mediciones_tag_v1';
         const NODE_OIL_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.analisisAceite) || 'moncon_analisis_aceite_v1';
+        const NODE_SAP_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.controlSap) || 'moncon_control_sap_v1';
+        const NODE_HALLAZGOS_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
+        const NODE_CICLOS_CFG_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosConfig) || 'moncon_ciclos_config_v3';
         const MH_RE_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 
         let cachedVibRecords = [];
         let cachedOilComps = {};
+        let cachedActiveFindings = [];
+        let cachedSapOrders = [];
+        let cachedCycleDays = 30;
+        let cachedRealArea = '';
         let activosMap = {};
 
         function initActivosCatalog() {
             const colActivos = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
             onValue(ref(db, colActivos), (snap) => {
                 activosMap = snap.val() || {};
+                // Si el equipo actual ya está en catálogo y el campo descripción aún tiene texto demo, actualizarlo
+                const curTag = (document.getElementById('asset-tag') && document.getElementById('asset-tag').value || '').trim().toUpperCase();
+                if (curTag && activosMap[curTag] && !window.__rufAutoLoadedInitial) {
+                    const params = new URLSearchParams(window.location.search);
+                    const urlMh = (params.get('mh') || params.get('equipo') || '').trim().toUpperCase();
+                    if (urlMh && MH_RE_HIST.test(urlMh)) {
+                        window.__rufAutoLoadedInitial = true;
+                        selectAssetFromSuggest(urlMh);
+                    }
+                }
             });
+        }
+
+        function applyAreaAndAssetDefaults(mh) {
+            const act = activosMap[mh] || {};
+            const areaReal = typeof CONFIG_PLANTA.resolverAreaRealEquipo === 'function'
+                ? CONFIG_PLANTA.resolverAreaRealEquipo(mh, act.area || act.areaReal || '', activosMap)
+                : (act.area || 'PLANTA');
+            cachedRealArea = areaReal;
+
+            const descEl = document.getElementById('asset-desc');
+            const descReal = act.descripcion || act.nombre || '';
+            if (descEl && descReal) {
+                descEl.value = areaReal ? `${descReal} (${areaReal})` : descReal;
+            }
+
+            // Ajustar Grupo ISO según tipo de equipo si hay descripción
+            const isoSel = document.getElementById('iso-group');
+            if (isoSel && descReal) {
+                const isLarge = /chancador|molino|hpgr|harnero|excitatriz|principal|ventilador\s*tiro/i.test(descReal);
+                isoSel.value = isLarge ? 'group1' : 'group2';
+                updateIsoThresholds(false);
+            }
+
+            // Aplicar umbrales del área desde CONFIG_PLANTA si existen
+            if (typeof CONFIG_PLANTA.obtenerReglasArea === 'function') {
+                const reglas = CONFIG_PLANTA.obtenerReglasArea(areaReal);
+                const oilThr = reglas && reglas.parametrosUmbral && reglas.parametrosUmbral.aceite;
+                if (oilThr && oilThr.critico) {
+                    const feInput = document.getElementById('thr-fe_ppm');
+                    if (feInput && !feInput.dataset.customCompLimit) {
+                        feInput.value = Number(oilThr.critico);
+                    }
+                }
+            }
         }
 
         function selectAssetFromSuggest(mh) {
             const clean = String(mh || '').trim().toUpperCase();
             if (!clean) return;
             const tagEl = document.getElementById('asset-tag');
-            const descEl = document.getElementById('asset-desc');
             const box = document.getElementById('asset-tag-suggest');
             if (tagEl) tagEl.value = clean;
-            const act = activosMap[clean];
-            if (descEl && act && (act.descripcion || act.nombre)) {
-                descEl.value = act.descripcion || act.nombre;
-            }
+            applyAreaAndAssetDefaults(clean);
             if (box) box.classList.add('hidden');
             schedulePersist();
+            document.dispatchEvent(new CustomEvent('moncon-equipo-activo', { detail: { equipo: clean } }));
             if (MH_RE_HIST.test(clean)) fetchEquipmentHistoricos();
         }
 
@@ -2365,10 +2430,67 @@ ${oilReportLines}
             const btn = document.getElementById('btn-fetch-historicos');
             if (btn) btn.disabled = true;
             try {
-                const [vibSnap, oilSnap] = await Promise.all([
+                OIL_KEYS.forEach((k) => {
+                    const thrEl = document.getElementById(`thr-${k}`);
+                    if (thrEl) {
+                        delete thrEl.dataset.customCompLimit;
+                        thrEl.value = OIL_METRICS[k].defaultThreshold;
+                    }
+                });
+                applyAreaAndAssetDefaults(mh);
+                const [vibSnap, oilSnap, sapSnap, halSnap, cicloSnap] = await Promise.all([
                     get(ref(db, `${NODE_TAG_HIST}/${mh}`)).catch(() => null),
-                    get(ref(db, `${NODE_OIL_HIST}/${mh}`)).catch(() => null)
+                    get(ref(db, `${NODE_OIL_HIST}/${mh}`)).catch(() => null),
+                    get(ref(db, NODE_SAP_HIST)).catch(() => null),
+                    get(ref(db, NODE_HALLAZGOS_HIST)).catch(() => null),
+                    get(ref(db, `${NODE_CICLOS_CFG_HIST}/${mh}`)).catch(() => null)
                 ]);
+
+                // Extraer SAP, Hallazgos y Ciclo reales del equipo
+                const sapRaw = (sapSnap && sapSnap.val()) || {};
+                cachedSapOrders = asArray(sapRaw).filter((o) => String((o && (o.tagEquipo || o.equipo)) || '').toUpperCase() === mh);
+                const pendingSap = cachedSapOrders.filter((o) => o.estadoSAP === 'PENDIENTE' || o.reprogramado);
+                const mainSap = pendingSap[0] || cachedSapOrders[0] || null;
+                const sapNoticeEl = document.getElementById('sap-notice');
+                const sapPrioEl = document.getElementById('sap-priority');
+                if (sapNoticeEl) sapNoticeEl.value = mainSap ? String(mainSap.numeroOrden || '') : '';
+                if (sapPrioEl && mainSap && mainSap.prioridad) {
+                    const pr = String(mainSap.prioridad).toUpperCase();
+                    if (pr.includes('A1')) sapPrioEl.value = 'A1 - Emergencia';
+                    else if (pr.includes('B1')) sapPrioEl.value = 'B1 - Programado';
+                    else sapPrioEl.value = 'A2 - Urgente';
+                }
+
+                const halRaw = (halSnap && halSnap.val()) || {};
+                cachedActiveFindings = asArray(halRaw).filter((h) => h && String(h.equipo || '').toUpperCase() === mh && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
+
+                const cicloObj = (cicloSnap && cicloSnap.val()) || {};
+                cachedCycleDays = Number(cicloObj.cycleDays) || 30;
+
+                // Actualizar strip de Contexto Real
+                const ctxStrip = document.getElementById('asset-real-context');
+                if (ctxStrip) {
+                    document.getElementById('ctx-real-area').textContent = cachedRealArea || 'PLANTA';
+                    document.getElementById('ctx-real-cycle').textContent = `${cachedCycleDays} días`;
+                    document.getElementById('ctx-real-findings').textContent = `${cachedActiveFindings.length}`;
+                    document.getElementById('ctx-real-sap').textContent = mainSap
+                        ? `${mainSap.numeroOrden || 'Orden'} (${mainSap.estadoSAP || 'ACTIVA'})`
+                        : 'Sin órdenes registradas';
+                    ctxStrip.classList.remove('hidden');
+                }
+
+                // Autoseleccionar síntomas RUF si hay hallazgos reales activos
+                const halText = cachedActiveFindings.map((h) => `${h.descripcion || ''} ${h.sintoma || ''} ${h.tecnica || ''}`).join(' ').toLowerCase();
+                if (cachedActiveFindings.length) {
+                    const chkUnb = document.getElementById('chk-unbalance');
+                    const chkMis = document.getElementById('chk-misalignment');
+                    const chkLoo = document.getElementById('chk-looseness');
+                    const chkBrg = document.getElementById('chk-bearing-temp');
+                    if (chkUnb) chkUnb.checked = /desbalance|1x/i.test(halText);
+                    if (chkMis) chkMis.checked = /desaline|acople|axial/i.test(halText);
+                    if (chkLoo) chkLoo.checked = /soltura|holgura|perno|anclaje/i.test(halText);
+                    if (chkBrg) chkBrg.checked = /rodamiento|pista|aceite|desgaste|fe|part[ií]cula|temperatura/i.test(halText);
+                }
 
                 const vibRaw = (vibSnap && vibSnap.val()) || {};
                 cachedVibRecords = asArray(vibRaw)
@@ -2378,7 +2500,7 @@ ${oilReportLines}
                 cachedOilComps = (oilSnap && oilSnap.val()) || {};
                 const oilCompIds = Object.keys(cachedOilComps);
 
-                // Poblar selector de puntos de vibración/temperatura
+                // Poblar selector de puntos de vibración/temperatura (soporta sections y points)
                 const vibSel = document.getElementById('sync-vib-point');
                 vibSel.innerHTML = '<option value="__max__">Máximo global del equipo (todas las secciones)</option>';
                 const seenPts = new Set();
@@ -2400,6 +2522,17 @@ ${oilReportLines}
                                 vibSel.appendChild(opt);
                             });
                         });
+                    });
+                    asArray(rec.points).forEach((pt) => {
+                        const idTxt = `${pt.componente || ''} ${pt.punto || ''}`.trim();
+                        if (!idTxt) return;
+                        const ptKey = `${idTxt}::`;
+                        if (seenPts.has(ptKey)) return;
+                        seenPts.add(ptKey);
+                        const opt = document.createElement('option');
+                        opt.value = ptKey;
+                        opt.textContent = idTxt;
+                        vibSel.appendChild(opt);
                     });
                 });
 
@@ -2429,7 +2562,7 @@ ${oilReportLines}
                 document.getElementById('sync-hist-panel').classList.remove('hidden');
 
                 if (!cachedVibRecords.length && !oilCompIds.length) {
-                    showToast(`No se encontraron históricos guardados en Firebase para ${mh}.`, 'warning');
+                    showToast(`Sin históricos de vibración/aceite en Firebase para ${mh}. Se cargaron ficha, ciclo, hallazgos y SAP.`, 'info');
                 } else {
                     applyHistoricosToRul();
                 }
@@ -2454,7 +2587,7 @@ ${oilReportLines}
                 return byDate[d];
             };
 
-            // 1. Extraer Vibraciones y Temperatura del punto elegido (o máximo global)
+            // 1. Extraer Vibraciones y Temperatura del punto elegido (soporta sections y points)
             cachedVibRecords.forEach((rec) => {
                 const d = String(rec.fecha || '');
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
@@ -2476,6 +2609,15 @@ ${oilReportLines}
                         });
                     });
                 });
+                asArray(rec.points).forEach((pt) => {
+                    const idTxt = `${pt.componente || ''} ${pt.punto || ''}`.trim();
+                    const curKey = `${idTxt}::`;
+                    if (ptKey !== '__max__' && curKey !== ptKey) return;
+                    const nv = parseHistNum(pt.vib);
+                    const nt = parseHistNum(pt.temp);
+                    if (nv !== null && (bestVib === null || nv > bestVib)) bestVib = nv;
+                    if (nt !== null && (bestTemp === null || nt > bestTemp)) bestTemp = nt;
+                });
                 if (bestVib !== null || bestTemp !== null) {
                     const rowObj = ensureDateRow(d);
                     if (bestVib !== null) rowObj.vel = bestVib;
@@ -2483,13 +2625,21 @@ ${oilReportLines}
                 }
             });
 
-            // 2. Extraer elementos de Aceite del componente elegido
+            // 2. Extraer elementos de Aceite + aplicar umbrales reales del componente
             if (oilCompId && cachedOilComps[oilCompId]) {
                 const comp = cachedOilComps[oilCompId];
                 const keyMap = {};
                 asArray(comp.variables).forEach((v) => {
                     const rk = mapOilVarToRulKey(v);
-                    if (rk) keyMap[v.key] = rk;
+                    if (rk) {
+                        keyMap[v.key] = rk;
+                        const limVal = parseHistNum(v.limit);
+                        const thrEl = document.getElementById(`thr-${rk}`);
+                        if (thrEl && limVal !== null && limVal > 0) {
+                            thrEl.value = limVal;
+                            thrEl.dataset.customCompLimit = '1';
+                        }
+                    }
                 });
                 asArray(comp.samples).forEach((s) => {
                     const sf = s && s.fecha ? String(s.fecha) : '';
@@ -2502,21 +2652,41 @@ ${oilReportLines}
                 });
             }
 
-            let merged = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+            const allSorted = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+            let merged = [...allSorted];
             if (win === '2026') {
-                merged = merged.filter((r) => r.date >= '2026-01-01' && r.date <= '2026-12-31');
-            } else if (win === '12m' && merged.length) {
-                const lastD = new Date(`${merged[merged.length - 1].date}T00:00:00`);
+                merged = allSorted.filter((r) => r.date >= '2026-01-01' && r.date <= '2026-12-31');
+            } else if (win === '12m' && allSorted.length) {
+                const lastD = new Date(`${allSorted[allSorted.length - 1].date}T00:00:00`);
                 lastD.setFullYear(lastD.getFullYear() - 1);
                 const cutoff = isoDate(lastD);
-                merged = merged.filter((r) => r.date >= cutoff);
+                merged = allSorted.filter((r) => r.date >= cutoff);
             } else if (win === 'last10') {
-                merged = merged.slice(-10);
+                merged = allSorted.slice(-10);
+            }
+
+            // Si el filtro por año queda vacío pero hay datos históricos reales, cambiar automáticamente a Todo el historial
+            if (!merged.length && allSorted.length) {
+                merged = allSorted;
+                const winSel = document.getElementById('sync-window');
+                if (winSel) winSel.value = 'all';
             }
 
             if (!merged.length) {
-                showToast('No hay lecturas en el rango seleccionado. Prueba cambiar el rango a "Todo el historial".', 'warning');
+                showToast('No hay lecturas numéricas válidas en los históricos de este equipo.', 'warning');
                 return;
+            }
+
+            // Marcar automáticamente los elementos de aceite que tienen datos reales en este equipo
+            const hasOilKey = {};
+            OIL_KEYS.forEach((k) => { hasOilKey[k] = merged.some((r) => r[k] !== null && r[k] !== undefined); });
+            if (Object.values(hasOilKey).some(Boolean)) {
+                document.querySelectorAll('.oil-el').forEach((chk) => {
+                    if (hasOilKey[chk.value] !== undefined) {
+                        chk.checked = hasOilKey[chk.value];
+                    }
+                });
+                onOilElementsChange();
             }
 
             // Calcular horas acumuladas desde la primera lectura
@@ -2531,6 +2701,88 @@ ${oilReportLines}
             recalculateAll();
             schedulePersist();
             showToast(`Cargadas ${merged.length} lecturas reales desde históricos (Vibraciones + Aceite).`, 'success');
+            runPanchaRulAnalysis({ autoTriggered: true });
+        }
+
+        let panchaRulSeq = 0;
+        async function runPanchaRulAnalysis({ autoTriggered = false } = {}) {
+            const mh = (document.getElementById('asset-tag')?.value || '').trim().toUpperCase();
+            const btn = document.getElementById('btn-ruf-pancha');
+            const statusEl = document.getElementById('ruf-pancha-status');
+            if (!mh || !MH_RE_HIST.test(mh)) return;
+
+            const mySeq = ++panchaRulSeq;
+            if (btn) btn.disabled = true;
+            if (statusEl) {
+                statusEl.textContent = 'Pancha analizando RUF / RUL con datos del equipo...';
+                statusEl.className = 'text-xs font-semibold text-[var(--mp-accent)] mb-1.5';
+            }
+
+            try {
+                const ultimas = measurements.slice(-5);
+                const resumenDatos = {
+                    equipo: mh,
+                    area: cachedRealArea || 'PLANTA',
+                    cicloDias: cachedCycleDays,
+                    hallazgosActivos: cachedActiveFindings.slice(0, 4).map((h) => ({ fecha: h.fecha, criticidad: h.criticidad, desc: h.descripcion })),
+                    ordenesSap: cachedSapOrders.slice(0, 3).map((o) => ({ orden: o.numeroOrden, estado: o.estadoSAP, trabajo: o.descripcionTrabajo })),
+                    ultimasLecturas: ultimas
+                };
+
+                const hasVib = ultimas.some((r) => r.vel !== null && r.vel !== undefined);
+                const hasOil = ultimas.some((r) => OIL_KEYS.some((k) => r[k] !== null && r[k] !== undefined));
+
+                const res = await analizarConPancha(
+                    {
+                        equipo: mh,
+                        area: cachedRealArea,
+                        tecnica: hasVib && !hasOil ? 'Vibraciones' : (hasOil && !hasVib ? 'Lubricación / Análisis de Aceite' : 'Vibraciones y Lubricantes (RUF/RUL)'),
+                        descripcion: `Análisis integrado RUF/RUL para ${mh} (${document.getElementById('asset-desc')?.value || ''}). Evalúa tendencia real de mediciones, correlación aceite/vibración y vida útil remanente.`,
+                        mediciones: resumenDatos
+                    },
+                    hasOil && !hasVib ? { especialista: 'lubricantes' } : { especialista: 'vibraciones' }
+                );
+
+                if (mySeq !== panchaRulSeq) return;
+                if (!res || !res.ok || !res.data) {
+                    if (!autoTriggered && statusEl) {
+                        statusEl.textContent = getMensajeFalloTotal();
+                        statusEl.className = 'text-xs font-semibold text-[var(--status-warn)] mb-1.5';
+                    } else if (statusEl) {
+                        statusEl.className = 'hidden';
+                    }
+                    return;
+                }
+
+                if (statusEl) statusEl.className = 'hidden';
+                const d = res.data;
+                const causeEl = document.getElementById('ruf-primary-cause');
+                const modeEl = document.getElementById('ruf-failure-mode');
+                const planEl = document.getElementById('ruf-action-plan');
+                const badgeEl = document.getElementById('ruf-confidence-badge');
+
+                if (badgeEl) badgeEl.textContent = `PANCHA · ${d.severidadSugerida}`;
+                if (causeEl && d.causasProbables && d.causasProbables.length) {
+                    causeEl.textContent = d.causasProbables[0];
+                }
+                if (modeEl && d.causasProbables && d.causasProbables.length) {
+                    modeEl.innerHTML = `<strong class="text-blue-700">Causas y Puntos Clave (Pancha):</strong> ${escapeHtml(d.causasProbables.join(' · '))}`;
+                }
+                if (planEl) {
+                    const pasos = [
+                        d.recomendacion ? `1. ${escapeHtml(d.recomendacion)}` : '',
+                        ...(d.puntosVerificar || []).slice(0, 3).map((p, idx) => `${idx + 2}. Verificar: ${escapeHtml(p)}`)
+                    ].filter(Boolean);
+                    if (pasos.length) planEl.innerHTML = pasos.join('<br>');
+                }
+            } catch (e) {
+                if (!autoTriggered && statusEl) {
+                    statusEl.textContent = getMensajeFalloTotal();
+                    statusEl.className = 'text-xs font-semibold text-[var(--status-warn)] mb-1.5';
+                }
+            } finally {
+                if (mySeq === panchaRulSeq && btn) btn.disabled = false;
+            }
         }
 
         function init() {
@@ -2585,6 +2837,7 @@ ${oilReportLines}
             deleteSelectedAnalysis,
             fetchEquipmentHistoricos,
             applyHistoricosToRul,
+            runPanchaRulAnalysis,
             onAssetTagSearch,
             onAssetTagKeydown
         });
