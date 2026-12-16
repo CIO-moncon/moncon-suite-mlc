@@ -5,7 +5,8 @@
 // ============================================================================
 
 import { db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ah';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
@@ -294,11 +295,11 @@ function formatSeriesOptionText(item) {
 }
 
 const CROSS_SLOTS = [
-  { id: 'coSeriesA', color: '#0284c7', bg: 'rgba(2, 132, 199, 0.10)' },
-  { id: 'coSeriesB', color: '#e11d48', bg: 'rgba(225, 29, 72, 0.08)' },
-  { id: 'coSeriesC', color: '#9333ea', bg: 'rgba(147, 51, 234, 0.08)' },
-  { id: 'coSeriesD', color: '#d97706', bg: 'rgba(217, 119, 6, 0.08)' },
-  { id: 'coSeriesE', color: '#059669', bg: 'rgba(5, 150, 105, 0.08)' }
+  { id: 'coSeriesA', color: '#1D6FA5', bg: 'rgba(29, 111, 165, 0.10)' },
+  { id: 'coSeriesB', color: '#6D28D9', bg: 'rgba(109, 40, 217, 0.08)' },
+  { id: 'coSeriesC', color: '#0F766E', bg: 'rgba(15, 118, 110, 0.08)' },
+  { id: 'coSeriesD', color: '#4338CA', bg: 'rgba(67, 56, 202, 0.08)' },
+  { id: 'coSeriesE', color: '#475569', bg: 'rgba(71, 85, 105, 0.08)' }
 ];
 
 function pickAutoCrossIds(ranked) {
@@ -515,17 +516,21 @@ function renderCrossChart() {
   const hasMixedSources = activeItems.some((it) => it.series.source === 'vib')
     && activeItems.some((it) => it.series.source === 'oil');
 
-  const datasets = activeItems.map((it, idx) => ({
-    label: it.series.label,
-    data: mapPoints(it.pts),
-    borderColor: it.slot.color,
-    backgroundColor: it.slot.bg,
-    yAxisID: hasMixedSources ? (it.series.source === 'vib' ? 'y' : 'y1') : 'y',
-    tension: 0.25,
-    spanGaps: true,
-    pointRadius: 3.5,
-    borderWidth: idx === 0 ? 2.5 : 2
-  }));
+  const ct = getChartTheme();
+  const datasets = activeItems.map((it, idx) => {
+    const col = ct.series[idx % ct.series.length] || it.slot.color;
+    return {
+      label: it.series.label,
+      data: mapPoints(it.pts),
+      borderColor: col,
+      backgroundColor: it.slot.bg,
+      yAxisID: hasMixedSources ? (it.series.source === 'vib' ? 'y' : 'y1') : 'y',
+      tension: 0.25,
+      spanGaps: true,
+      pointRadius: ct.isTv ? 4.5 : 3.5,
+      borderWidth: (idx === 0 ? 2.6 : 2.1) * (ct.isTv ? 1.25 : 1)
+    };
+  });
 
   crossChart = new Chart(canvas, {
     type: 'line',
@@ -533,13 +538,14 @@ function renderCrossChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      animation: ct.animation(labels.length),
       interaction: { mode: 'index', intersect: false },
-      devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-      plugins: { legend: { labels: { color: '#334155', font: { size: 11 } } } },
+      devicePixelRatio: ct.dpr,
+      plugins: { legend: { labels: { color: ct.text, font: { size: Math.round(11 * ct.scale) } } } },
       scales: {
-        x: { ticks: { color: '#475569', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(148,163,184,0.18)' } },
-        y: { type: 'linear', position: 'left', beginAtZero: true, ticks: { color: '#0369a1', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.18)' } },
-        y1: { type: 'linear', position: 'right', display: hasMixedSources, beginAtZero: true, ticks: { color: '#be123c', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+        x: { ticks: { color: ct.text, font: { size: Math.round(10 * ct.scale) }, maxRotation: 45 }, grid: { color: ct.grid } },
+        y: { type: 'linear', position: 'left', beginAtZero: true, ticks: { color: ct.series[0], font: { size: Math.round(10 * ct.scale) } }, grid: { color: ct.grid } },
+        y1: { type: 'linear', position: 'right', display: hasMixedSources, beginAtZero: true, ticks: { color: ct.series[1], font: { size: Math.round(10 * ct.scale) } }, grid: { drawOnChartArea: false } }
       }
     }
   });
@@ -1416,16 +1422,18 @@ function evaluateAndRender360(data) {
           }
         ];
 
+        const ctRul1 = getChartTheme();
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
           data: { labels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+            animation: ctRul1.animation(labels.length),
+            devicePixelRatio: ctRul1.dpr,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+              legend: { position: 'top', labels: { color: ctRul1.text, boxWidth: 10, font: { size: Math.round(11 * ctRul1.scale) } } },
               tooltip: {
                 callbacks: {
                   label: (ctx) => {
@@ -1441,9 +1449,12 @@ function evaluateAndRender360(data) {
               }
             },
             scales: {
+              x: { ticks: { color: ctRul1.text, font: { size: Math.round(10 * ctRul1.scale) } }, grid: { color: ctRul1.grid } },
               y: {
                 beginAtZero: true,
-                title: { display: true, text: '% respecto al Límite Crítico (100% = Colapso)' }
+                ticks: { color: ctRul1.text, font: { size: Math.round(10 * ctRul1.scale) } },
+                grid: { color: ctRul1.grid },
+                title: { display: true, color: ctRul1.text, text: '% respecto al Límite Crítico (100% = Colapso)' }
               }
             }
           }
@@ -1519,15 +1530,20 @@ function evaluateAndRender360(data) {
           fill: false
         });
 
+        const ctRul2 = getChartTheme();
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
           data: { labels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } },
-            scales: { y: { beginAtZero: true } }
+            animation: ctRul2.animation(labels.length),
+            devicePixelRatio: ctRul2.dpr,
+            plugins: { legend: { position: 'top', labels: { color: ctRul2.text, boxWidth: 10, font: { size: Math.round(11 * ctRul2.scale) } } } },
+            scales: {
+              x: { ticks: { color: ctRul2.text, font: { size: Math.round(10 * ctRul2.scale) } }, grid: { color: ctRul2.grid } },
+              y: { beginAtZero: true, ticks: { color: ctRul2.text, font: { size: Math.round(10 * ctRul2.scale) } }, grid: { color: ctRul2.grid } }
+            }
           }
         });
       }

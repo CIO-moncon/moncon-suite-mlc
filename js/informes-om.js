@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 

@@ -11,7 +11,7 @@
 
 import { db, auth, ref, onValue, set, update, get } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ab';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 

@@ -14,7 +14,7 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal

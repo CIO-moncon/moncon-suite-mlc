@@ -21,7 +21,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-09l';
+} from './config-planta.js?v=2026-12-16g';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,

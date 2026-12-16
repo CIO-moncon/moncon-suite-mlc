@@ -14,7 +14,7 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-14ah',
+  './js/config-planta.js?v=2026-12-16g',
   './js/pancha-especialistas.js?v=2026-12-14v',
   './js/pancha-router.js?v=2026-12-14ad',
   './js/pancha-widget.js?v=2026-12-14w',

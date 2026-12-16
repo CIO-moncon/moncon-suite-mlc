@@ -40,33 +40,51 @@
   --mp-text-muted:       #94a3b8;
 
   /* Acento primario / IA (Cian eléctrico) */
-  --mp-accent:           #06b6d4;
-  --mp-accent-bg:        rgba(6, 182, 212, 0.14);
-  --mp-accent-border:    rgba(6, 182, 212, 0.36);
+  --mp-accent:           #5EA0D4;
+  --mp-accent-bg:        rgba(94, 160, 212, 0.14);
+  --mp-accent-border:    rgba(94, 160, 212, 0.40);
 
   /* Semáforo ISO estricto */
-  --status-info:    #06b6d4;
-  --status-ok:      #10b981;
-  --status-warn:    #f59e0b;
-  --status-crit:    #ef4444;
-  --status-neutral: #64748b;
+  --status-info:    #5EA0D4;
+  --status-ok:      #34D399;
+  --status-warn:    #FB923C;
+  --status-crit:    #F87171;
+  --status-neutral: #94A3B8;
 
   /* Derivados translúcidos del semáforo */
-  --status-info-bg:       rgba(6, 182, 212, 0.14);
-  --status-ok-bg:         rgba(16, 185, 129, 0.14);
-  --status-warn-bg:       rgba(245, 158, 11, 0.14);
-  --status-crit-bg:       rgba(239, 68, 68, 0.14);
-  --status-neutral-bg:    rgba(100, 116, 139, 0.16);
-  --status-info-border:   rgba(6, 182, 212, 0.36);
-  --status-ok-border:     rgba(16, 185, 129, 0.36);
-  --status-warn-border:   rgba(245, 158, 11, 0.36);
-  --status-crit-border:   rgba(239, 68, 68, 0.36);
-  --status-neutral-border:rgba(100, 116, 139, 0.36);
+  --status-info-bg:       rgba(94, 160, 212, 0.14);
+  --status-ok-bg:         rgba(52, 211, 153, 0.13);
+  --status-warn-bg:       rgba(251, 146, 60, 0.16);
+  --status-crit-bg:       rgba(248, 113, 113, 0.15);
+  --status-neutral-bg:    rgba(148, 163, 184, 0.13);
+  --status-info-border:   rgba(94, 160, 212, 0.42);
+  --status-ok-border:     rgba(52, 211, 153, 0.42);
+  --status-warn-border:   rgba(251, 146, 60, 0.50);
+  --status-crit-border:   rgba(248, 113, 113, 0.50);
+  --status-neutral-border:rgba(148, 163, 184, 0.40);
+  /* Cuarto nivel: PRECAUCION (amarillo, zona B ISO / hallazgo MEDIA) y rellenos solidos */
+  --status-caution:        #FDE047;
+  --status-caution-bg:     rgba(253, 224, 71, 0.13);
+  --status-caution-border: rgba(253, 224, 71, 0.45);
+  --status-ok-solid:       #22C55E;  --status-ok-on:       #052E16;
+  --status-caution-solid:  #FDE047;  --status-caution-on:  #422006;
+  --status-warn-solid:     #FB923C;  --status-warn-on:     #431407;
+  --status-crit-solid:     #DC2626;  --status-crit-on:     #FFFFFF;
+
+  /* Paleta categórica fría para series de gráficos en modo oscuro (Sala) */
+  --chart-s1: #38BDF8;
+  --chart-s2: #A78BFA;
+  --chart-s3: #2DD4BF;
+  --chart-s4: #818CF8;
+  --chart-s5: #60A5FA;
+  --chart-s6: #94A3B8;
+  --chart-text: #E2E8F0;
+  --chart-grid: rgba(148, 163, 184, 0.16);
 
   /* Elevación y forma */
   --mp-shadow:       0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 32px -20px rgba(0, 0, 0, 0.85);
-  --mp-shadow-hover: 0 2px 8px rgba(6, 182, 212, 0.14), 0 20px 40px -20px rgba(0, 0, 0, 0.92);
-  --mp-row-hover:    rgba(6, 182, 212, 0.08);
+  --mp-shadow-hover: 0 2px 8px rgba(94, 160, 212, 0.14), 0 20px 40px -20px rgba(0, 0, 0, 0.92);
+  --mp-row-hover:    rgba(94, 160, 212, 0.08);
 
   --mp-radius:    1rem;
   --mp-radius-sm: 0.625rem;
@@ -96,33 +114,51 @@
   --mp-text-muted:       #475569;
 
   /* Acento primario / IA */
-  --mp-accent:           #0891B2;
-  --mp-accent-bg:        rgba(8, 145, 178, 0.10);
-  --mp-accent-border:    rgba(8, 145, 178, 0.35);
+  --mp-accent:           #1D6FA5;
+  --mp-accent-bg:        rgba(29, 111, 165, 0.10);
+  --mp-accent-border:    rgba(29, 111, 165, 0.35);
 
   /* Semáforo ISO de alto contraste en terreno */
-  --status-info:    #0891B2;
-  --status-ok:      #059669;
-  --status-warn:    #D97706;
-  --status-crit:    #DC2626;
-  --status-neutral: #64748B;
+  --status-info:    #1D6FA5;
+  --status-ok:      #047857;
+  --status-warn:    #C2410C;
+  --status-crit:    #B91C1C;
+  --status-neutral: #475569;
 
   /* Derivados del semáforo */
-  --status-info-bg:       rgba(8, 145, 178, 0.10);
-  --status-ok-bg:         rgba(5, 150, 105, 0.10);
-  --status-warn-bg:       rgba(217, 119, 6, 0.10);
-  --status-crit-bg:       rgba(220, 38, 38, 0.10);
-  --status-neutral-bg:    rgba(100, 116, 139, 0.12);
-  --status-info-border:   rgba(8, 145, 178, 0.35);
-  --status-ok-border:     rgba(5, 150, 105, 0.35);
-  --status-warn-border:   rgba(217, 119, 6, 0.35);
-  --status-crit-border:   rgba(220, 38, 38, 0.35);
-  --status-neutral-border:rgba(100, 116, 139, 0.35);
+  --status-info-bg:       rgba(29, 111, 165, 0.10);
+  --status-ok-bg:         rgba(4, 120, 87, 0.10);
+  --status-warn-bg:       rgba(234, 88, 12, 0.11);
+  --status-crit-bg:       rgba(185, 28, 28, 0.10);
+  --status-neutral-bg:    rgba(71, 85, 105, 0.10);
+  --status-info-border:   rgba(29, 111, 165, 0.38);
+  --status-ok-border:     rgba(4, 120, 87, 0.40);
+  --status-warn-border:   rgba(194, 65, 12, 0.45);
+  --status-crit-border:   rgba(185, 28, 28, 0.45);
+  --status-neutral-border:rgba(71, 85, 105, 0.40);
+  /* Cuarto nivel: PRECAUCION (amarillo, zona B ISO / hallazgo MEDIA) y rellenos solidos */
+  --status-caution:        #A16207;
+  --status-caution-bg:     rgba(202, 138, 4, 0.12);
+  --status-caution-border: rgba(161, 98, 7, 0.45);
+  --status-ok-solid:       #15803D;  --status-ok-on:       #FFFFFF;
+  --status-caution-solid:  #FACC15;  --status-caution-on:  #422006;
+  --status-warn-solid:     #F97316;  --status-warn-on:     #431407;
+  --status-crit-solid:     #DC2626;  --status-crit-on:     #FFFFFF;
+
+  /* Paleta categórica fría para series de gráficos en modo claro */
+  --chart-s1: #1D6FA5;
+  --chart-s2: #6D28D9;
+  --chart-s3: #0F766E;
+  --chart-s4: #4338CA;
+  --chart-s5: #0369A1;
+  --chart-s6: #475569;
+  --chart-text: #1E293B;
+  --chart-grid: rgba(100, 116, 139, 0.18);
 
   /* Elevación y forma */
   --mp-shadow:       0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
   --mp-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.08), 0 18px 36px -18px rgba(15, 23, 42, 0.28);
-  --mp-row-hover:    rgba(8, 145, 178, 0.06);
+  --mp-row-hover:    rgba(29, 111, 165, 0.06);
 
   --mp-header-bg:     rgba(11, 37, 69, 0.96);
   --mp-header-border: rgba(255, 255, 255, 0.12);
@@ -281,6 +317,12 @@ html .mp-card[data-severity="advertencia"] {
   border-top-color: var(--status-warn);
 }
 
+html .mp-card--caution,
+html .mp-card[data-severity="caution"],
+html .mp-card[data-severity="precaucion"] {
+  border-top-color: var(--status-caution);
+}
+
 html .mp-card--crit,
 html .mp-card[data-severity="crit"],
 html .mp-card[data-severity="critica"],
@@ -310,13 +352,45 @@ html .mp-card[data-severity="sin_datos"] {
 
 .mp-chip--info    { color: var(--status-info);    background: var(--status-info-bg);    border: 1px solid var(--status-info-border); }
 .mp-chip--ok      { color: var(--status-ok);      background: var(--status-ok-bg);      border: 1px solid var(--status-ok-border); }
-.mp-chip--warn    { color: var(--status-warn);    background: var(--status-warn-bg);    border: 1px solid var(--status-warn-border); }
-.mp-chip--crit    { color: var(--status-crit);    background: var(--status-crit-bg);    border: 1px solid var(--status-crit-border); }
+.mp-chip--caution { color: var(--status-caution); background: var(--status-caution-bg); border: 1px solid var(--status-caution-border); }
+/* En modo claro los chips de precaución también usan relleno amarillo sólido para no confundirse con naranja ni rojo. */
+[data-theme="light"] .mp-chip--caution { color: var(--status-caution-on); background: var(--status-caution-solid); border: 1px solid var(--status-caution-solid); }
+/* Jerarquía de atención: normal y precaución discretos (tinte), alerta y crítico con relleno pleno. */
+.mp-chip--warn    { color: var(--status-warn-on); background: var(--status-warn-solid); border: 1px solid var(--status-warn-solid); }
+.mp-chip--crit    { color: var(--status-crit-on); background: var(--status-crit-solid); border: 1px solid var(--status-crit-solid); font-weight: 800; position: relative; }
 .mp-chip--neutral { color: var(--status-neutral); background: var(--status-neutral-bg); border: 1px solid var(--status-neutral-border); }
+
+/* Forma además del color (no depender solo del tono): ✔ normal, ◆ precaución, ▲ alerta, ● crítico.
+   Solo cuando el chip no trae ya un ícono propio. */
+.mp-chip--ok:not(:has(> i))::before      { content: "\2714\FE0E"; font-size: 0.85em; }
+.mp-chip--caution:not(:has(> i))::before { content: "\25C6"; font-size: 0.8em; }
+.mp-chip--warn:not(:has(> i))::before    { content: "\25B2"; font-size: 0.8em; }
+.mp-chip--crit:not(:has(> i))::before    { content: "\25CF"; font-size: 0.85em; }
+
+/* Crítico es el único con pulso suave (anillo, solo opacity/transform: barato en GPU). */
+.mp-chip--crit::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--status-crit-solid);
+  opacity: 0;
+  pointer-events: none;
+  animation: mp-crit-pulse 2.6s ease-out infinite;
+}
+@keyframes mp-crit-pulse {
+  0%   { opacity: 0.65; transform: scale(1); }
+  70%  { opacity: 0;    transform: scale(1.14); }
+  100% { opacity: 0;    transform: scale(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-chip--crit::after { animation: none; }
+}
 
 .mp-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; flex: 0 0 auto; }
 .mp-dot--info    { background: var(--status-info);    box-shadow: 0 0 0 3px var(--status-info-bg); }
 .mp-dot--ok      { background: var(--status-ok);      box-shadow: 0 0 0 3px var(--status-ok-bg); }
+.mp-dot--caution { background: var(--status-caution); box-shadow: 0 0 0 3px var(--status-caution-bg); }
 .mp-dot--warn    { background: var(--status-warn);    box-shadow: 0 0 0 3px var(--status-warn-bg); }
 .mp-dot--crit    { background: var(--status-crit);    box-shadow: 0 0 0 3px var(--status-crit-bg); }
 .mp-dot--neutral { background: var(--status-neutral); box-shadow: 0 0 0 3px var(--status-neutral-bg); }
@@ -427,6 +501,8 @@ html .mp-card[data-severity="sin_datos"] {
 .mp-table tr[data-severity="normal"] td:first-child { box-shadow: inset 3px 0 0 var(--status-ok); }
 .mp-table tr[data-severity="warn"] td:first-child,
 .mp-table tr[data-severity="advertencia"] td:first-child { box-shadow: inset 3px 0 0 var(--status-warn); }
+.mp-table tr[data-severity="caution"] td:first-child,
+.mp-table tr[data-severity="precaucion"] td:first-child { box-shadow: inset 3px 0 0 var(--status-caution); }
 .mp-table tr[data-severity="crit"] td:first-child,
 .mp-table tr[data-severity="critica"] td:first-child,
 .mp-table tr[data-severity="critical"] td:first-child { box-shadow: inset 3px 0 0 var(--status-crit); }
@@ -459,6 +535,7 @@ html .mp-card[data-severity="sin_datos"] {
 
 .mp-metric--info { color: var(--status-info); }
 .mp-metric--ok   { color: var(--status-ok); }
+.mp-metric--caution { color: var(--status-caution); }
 .mp-metric--warn { color: var(--status-warn); }
 .mp-metric--crit { color: var(--status-crit); }
 
@@ -545,14 +622,17 @@ html:not([data-theme="light"]) body [class*="bg-teal-50"]:not(header *) {
   background-color: var(--status-ok-bg);
 }
 
-html:not([data-theme="light"]) body [class*="bg-amber-50"]:not(header *),
 html:not([data-theme="light"]) body [class*="bg-yellow-50"]:not(header *) {
+  background-color: var(--status-caution-bg);
+}
+
+html:not([data-theme="light"]) body [class*="bg-amber-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-orange-50"]:not(header *) {
   background-color: var(--status-warn-bg);
 }
 
 html:not([data-theme="light"]) body [class*="bg-rose-50"]:not(header *),
-html:not([data-theme="light"]) body [class*="bg-red-50"]:not(header *),
-html:not([data-theme="light"]) body [class*="bg-orange-50"]:not(header *) {
+html:not([data-theme="light"]) body [class*="bg-red-50"]:not(header *) {
   background-color: var(--status-crit-bg);
 }
 
@@ -910,23 +990,26 @@ body.mp-module input[type="date"] {
 /* Fondo del módulo en Sala de Control: mismos radiales, tonos del tema. */
 html:not([data-theme="light"]) body.mp-module {
   background-image:
-    radial-gradient(at 0% 0%, rgba(6, 182, 212, 0.06) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.04) 0px, transparent 50%);
+    radial-gradient(at 0% 0%, rgba(94, 160, 212, 0.06) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(94, 160, 212, 0.04) 0px, transparent 50%);
 }
 
-/* Semáforo: rose/orange -> crítico, amber -> advertencia,
-   emerald/green -> OK, sky/blue/purple -> información. */
+/* Semáforo 4 niveles: rose/red -> crítico (rojo), orange/amber -> alerta (naranja),
+   yellow -> precaución (amarillo), emerald/green -> normal (verde), sky/blue/purple -> info. */
 body.mp-module .text-rose-700,
 body.mp-module .text-rose-600,
 body.mp-module .text-rose-800,
-body.mp-module .text-orange-700,
 body.mp-module [class*="hover:text-rose-"]:hover { color: var(--status-crit); }
 
+body.mp-module .text-orange-700,
+body.mp-module .text-orange-600,
 body.mp-module .text-amber-700,
 body.mp-module .text-amber-600,
 body.mp-module .text-amber-800,
-body.mp-module .text-yellow-700,
 body.mp-module [class*="hover:text-amber-"]:hover { color: var(--status-warn); }
+
+body.mp-module .text-yellow-700,
+body.mp-module .text-yellow-600 { color: var(--status-caution); }
 
 body.mp-module .text-emerald-700,
 body.mp-module .text-emerald-600,
@@ -947,12 +1030,16 @@ body.mp-module [class*="hover:text-blue-"]:hover { color: var(--status-info); }
 
 body.mp-module .bg-rose-50,
 body.mp-module .bg-rose-100,
-body.mp-module .bg-orange-100,
 body.mp-module [class*="hover:bg-rose-"]:hover { background-color: var(--status-crit-bg); }
 
+body.mp-module .bg-orange-50,
+body.mp-module .bg-orange-100,
 body.mp-module .bg-amber-50,
 body.mp-module .bg-amber-100,
 body.mp-module [class*="hover:bg-amber-"]:hover { background-color: var(--status-warn-bg); }
+
+body.mp-module .bg-yellow-50,
+body.mp-module .bg-yellow-100 { background-color: var(--status-caution-bg); }
 
 body.mp-module .bg-emerald-50,
 body.mp-module .bg-emerald-100,
@@ -978,14 +1065,18 @@ body.mp-module .border-rose-200,
 body.mp-module .border-rose-300,
 body.mp-module .border-rose-500,
 body.mp-module .border-rose-400,
-body.mp-module .border-orange-200,
 body.mp-module [class*="hover:border-rose-"]:hover { border-color: var(--status-crit-border); }
 
+body.mp-module .border-orange-200,
+body.mp-module .border-orange-300,
 body.mp-module .border-amber-200,
 body.mp-module .border-amber-300,
 body.mp-module .border-amber-400,
 body.mp-module .border-amber-500,
 body.mp-module [class*="hover:border-amber-"]:hover { border-color: var(--status-warn-border); }
+
+body.mp-module .border-yellow-200,
+body.mp-module .border-yellow-300 { border-color: var(--status-caution-border); }
 
 body.mp-module .border-emerald-200,
 body.mp-module .border-emerald-500,
@@ -1160,6 +1251,73 @@ tbody tr {
    ============================================================================ */
 @view-transition {
   navigation: auto;
+}
+
+/* ============================================================================
+   9B. MODO TV / PANTALLA GRANDE (Sala de Control >= 1920px)
+   Escala tipográfica centralizada, alto contraste y sin backdrop-filter para fluidez.
+   ============================================================================ */
+html.tv-mode {
+  font-size: 19px;
+  --mp-text-muted: #CBD5E1;
+  --mp-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --mp-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+html.tv-mode[data-theme="light"] {
+  --mp-text-muted: #334155;
+  --mp-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --mp-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+html.tv-mode body {
+  background-color: var(--mp-bg);
+  background-image: none;
+  color: var(--mp-text);
+}
+
+html.tv-mode .glass-card,
+html.tv-mode .glass-header,
+html.tv-mode .mp-card,
+html.tv-mode [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Mínimo 16px para etiquetas pequeñas en TV (legibles a 3-4 m) */
+html.tv-mode .text-\[8px\],
+html.tv-mode .text-\[9px\],
+html.tv-mode .text-\[10px\],
+html.tv-mode .text-\[11px\],
+html.tv-mode .text-\[12px\],
+html.tv-mode .text-xs {
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+}
+
+html.tv-mode .mp-chip {
+  font-size: 15px;
+  padding: 0.25rem 0.65rem;
+}
+
+html.tv-mode .mp-metric {
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+}
+
+html.tv-mode table th {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--mp-surface-2);
+}
+
+html.tv-mode table td {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+html.tv-mode .chart-box {
+  height: min(72vh, 820px) !important;
 }
 
 /* ============================================================================

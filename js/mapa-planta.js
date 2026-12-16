@@ -14,7 +14,8 @@
 // ============================================================================
 
 import { db, ref, onValue, update } from './firebase-config.js';
-import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-16g';
+import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -1529,16 +1530,16 @@ function renderAreaRankingTable(areaRows) {
 function renderCharts(areaRows, vertStats) {
   if (typeof Chart === 'undefined') return;
 
-  const dark = isDarkTheme();
+  const ct = getChartTheme();
   const scale = uiScale();
-  const dpr = Math.max(2, window.devicePixelRatio || 1);
-  const textCol = dark ? '#E5E7EB' : '#334155';
-  const gridCol = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+  const dpr = ct.dpr;
+  const textCol = ct.text;
+  const gridCol = ct.grid;
 
-  const cCrit = dark ? CRIT_META.CRITICO.colorDark : CRIT_META.CRITICO.color;
-  const cAlert = dark ? CRIT_META.ALERTA.colorDark : CRIT_META.ALERTA.color;
-  const cNorm = dark ? CRIT_META.NORMAL.colorDark : CRIT_META.NORMAL.color;
-  const cDet = dark ? CRIT_META.DETENIDO.colorDark : CRIT_META.DETENIDO.color;
+  const cCrit = ct.crit;
+  const cAlert = ct.warn;
+  const cNorm = ct.ok;
+  const cDet = ct.neutral;
 
   // 1. Gráfico de Barras Apiladas: Ranking de Áreas
   const ctxArea = document.getElementById('chartAreaRanking');
@@ -1559,6 +1560,7 @@ function renderCharts(areaRows, vertStats) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: ct.animation(topAreas.length),
         devicePixelRatio: dpr,
         plugins: {
           legend: {
@@ -1606,6 +1608,7 @@ function renderCharts(areaRows, vertStats) {
         indexAxis: 'y',
         responsive: true,
         maintainAspectRatio: false,
+        animation: ct.animation(lvls.length),
         devicePixelRatio: dpr,
         plugins: {
           legend: {

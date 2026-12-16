@@ -573,7 +573,7 @@ export const CONFIG_PLANTA = {
       prioridad: 2,
       orden: 1,
       css: 'status-warn',
-      icono: '🟡',
+      icono: '🟠',
       descripcion: 'Requiere seguimiento y planificación.'
     },
     CRITICO: {
@@ -588,7 +588,7 @@ export const CONFIG_PLANTA = {
       etiqueta: 'DETENIDO',
       prioridad: 0,
       orden: 3,
-      css: 'status-info',
+      css: 'status-neutral',
       icono: '⚪',
       descripcion: 'Fuera de línea, en reserva o sin ejecución; no genera urgencia.'
     }
@@ -612,20 +612,20 @@ export const CONFIG_PLANTA = {
     hallazgos: {
       CRITICA: { etiqueta: '🔴 Crítica / Emergencia', prioridad: 3, orden: 0, css: 'status-crit', diasSeguimiento: 3 },
       ALTA: { etiqueta: '🟠 Alta (Alarma)', prioridad: 2, orden: 1, css: 'status-warn', diasSeguimiento: 7 },
-      MEDIA: { etiqueta: '🟡 Media (Observación)', prioridad: 1, orden: 2, css: 'status-info', diasSeguimiento: 15 }
+      MEDIA: { etiqueta: '🟡 Media (Observación)', prioridad: 1, orden: 2, css: 'status-caution', diasSeguimiento: 15 }
     },
     ciclos: {
       VENCIDO: { etiqueta: '🔴 Vencidos (< 0 días)', prioridad: 3, orden: 0, css: 'status-crit' },
-      PROXIMO: { etiqueta: '🟡 Próximos (0 a 7 días)', prioridad: 2, orden: 1, css: 'status-warn' },
+      PROXIMO: { etiqueta: '🟡 Próximos (0 a 7 días)', prioridad: 2, orden: 1, css: 'status-caution' },
       PROX_Y_VENC: { etiqueta: '⚠️ Próximos + Vencidos (≤ 7d)', prioridad: 2, orden: 1, css: 'status-warn' },
       SEGUIMIENTO: { etiqueta: '🟣 En Seguimiento (Ciclo ≠ 30D)', prioridad: 1, orden: 2, css: 'status-info' },
       ALDIA: { etiqueta: '🟢 Al día (> 7 días)', prioridad: 1, orden: 3, css: 'status-ok' },
       SIN_MEDICION: { etiqueta: '🔵 Sin ejecución registrada', prioridad: 0, orden: 4, css: 'status-info' },
-      FUERA_DE_LINEA: { etiqueta: '⚪ Stand By / F/S (Plomo)', prioridad: 0, orden: 5, css: 'status-info' }
+      FUERA_DE_LINEA: { etiqueta: '⚪ Stand By / F/S (Plomo)', prioridad: 0, orden: 5, css: 'status-neutral' }
     },
     rufRul: {
       A: { etiqueta: 'ZONA A • BUENO', prioridad: 1, orden: 3, css: 'status-ok' },
-      B: { etiqueta: 'ZONA B • ACEPTABLE', prioridad: 1, orden: 2, css: 'status-ok' },
+      B: { etiqueta: 'ZONA B • PRECAUCIÓN', prioridad: 1, orden: 2, css: 'status-caution' },
       C: { etiqueta: 'ZONA C • ALERTA / RESTRINGIDA', prioridad: 2, orden: 1, css: 'status-warn' },
       D: { etiqueta: 'ZONA D • PELIGRO INMINENTE', prioridad: 3, orden: 0, css: 'status-crit' }
     }

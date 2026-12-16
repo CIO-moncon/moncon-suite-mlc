@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, get, set } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
 
 const PATH_PANCHA_CFG = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseConfig) || 'configuracion_ia/pancha';

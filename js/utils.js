@@ -1,0 +1,77 @@
+// ============================================================================
+// UTILIDADES COMPARTIDAS MONCON (Seguridad XSS, Fechas Locales y Gráficos)
+// ============================================================================
+
+export function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function todaySantiagoISO(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date);
+  } catch (_e) {
+    const dt = date instanceof Date ? date : new Date(date);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
+
+export function formatDateDDMMYYYY(raw) {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[3]}-${iso[2]}-${iso[1]}`;
+  const short = s.match(/^(\d{2})-(\d{2})-(\d{2})$/);
+  if (short) return `${short[1]}-${short[2]}-20${short[3]}`;
+  return s;
+}
+
+export function getChartTheme() {
+  const isTv = typeof document !== 'undefined' && document.documentElement.classList.contains('tv-mode');
+  const scale = isTv ? 1.45 : 1;
+  const css = (name, fallback) => {
+    try {
+      const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    } catch (_e) {
+      return fallback;
+    }
+  };
+  const series = [
+    css('--chart-s1', '#1D6FA5'),
+    css('--chart-s2', '#6D28D9'),
+    css('--chart-s3', '#0F766E'),
+    css('--chart-s4', '#4338CA'),
+    css('--chart-s5', '#0369A1'),
+    css('--chart-s6', '#475569')
+  ];
+  return {
+    isTv,
+    scale,
+    dpr: Math.max(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1),
+    series,
+    text: css('--chart-text', '#1E293B'),
+    grid: css('--chart-grid', 'rgba(100, 116, 139, 0.18)'),
+    ok: css('--status-ok', '#047857'),
+    caution: css('--status-caution-solid', '#FACC15'),
+    warn: css('--status-warn-solid', '#F97316'),
+    crit: css('--status-crit-solid', '#DC2626'),
+    neutral: css('--status-neutral', '#475569'),
+    animation(pointCount = 0) {
+      if (isTv || pointCount > 80) return false;
+      return { duration: 220 };
+    }
+  };
+}
