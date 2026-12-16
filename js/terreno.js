@@ -5,7 +5,8 @@
 // ============================================================================
 
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { escapeHtml } from './utils.js?v=2026-12-16d';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
 import {
   saveReportWithMedia,
   listReports,
@@ -181,8 +182,8 @@ function renderRouteEquipos() {
     card.className = 'terreno-card rounded-2xl border border-slate-700/70 p-3 flex items-center justify-between gap-2';
     card.innerHTML = `
       <div class="min-w-0">
-        <div class="font-bold text-sm text-white">${mh}</div>
-        <div class="text-[11px] text-slate-300 truncate">${tipo || 'Equipo MH'}</div>
+        <div class="font-bold text-sm text-white">${escapeHtml(mh)}</div>
+        <div class="text-[11px] text-slate-300 truncate">${escapeHtml(tipo || 'Equipo MH')}</div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" data-route-ok class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
@@ -337,10 +338,10 @@ function renderEquipoSuggestions(rawQuery) {
     btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-blue-600/25 active:bg-blue-600/40 flex items-center justify-between gap-2';
     btn.innerHTML = `
       <div class="min-w-0">
-        <div class="text-sm font-bold text-white">${mh}</div>
-        <div class="text-[11px] text-slate-300 truncate">${tipo || 'Sin descripción'}</div>
+        <div class="text-sm font-bold text-white">${escapeHtml(mh)}</div>
+        <div class="text-[11px] text-slate-300 truncate">${escapeHtml(tipo || 'Sin descripción')}</div>
       </div>
-      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">${area || 'Área'}</span>
+      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">${escapeHtml(area || 'Área')}</span>
     `;
     btn.addEventListener('click', () => selectActivo(mh));
     resultsEl.appendChild(btn);
@@ -550,14 +551,14 @@ async function renderQueue() {
       <div class="flex items-start justify-between gap-2">
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-bold text-sm text-white">${rep.equipo}</span>
-            <span class="text-[11px] text-slate-400">${rep.area}</span>
+            <span class="font-bold text-sm text-white">${escapeHtml(rep.equipo)}</span>
+            <span class="text-[11px] text-slate-400">${escapeHtml(rep.area)}</span>
           </div>
-          <p class="text-[11px] text-slate-400">${rep.fecha} ${rep.hora || ''} · ${rep.criticidad} · ${rep.mediaCount || 0} adj.</p>
+          <p class="text-[11px] text-slate-400">${escapeHtml(rep.fecha)} ${escapeHtml(rep.hora || '')} · ${escapeHtml(rep.criticidad)} · ${rep.mediaCount || 0} adj.</p>
         </div>
         ${statusBadgeHtml(rep)}
       </div>
-      <p class="text-xs text-slate-200 line-clamp-2">${rep.descripcion || ''}</p>
+      <p class="text-xs text-slate-200 line-clamp-2">${escapeHtml(rep.descripcion || '')}</p>
       ${progressBar}
       ${errBox}
       <div class="flex items-center justify-end gap-2 pt-1">${retryBtn}${delBtn}</div>

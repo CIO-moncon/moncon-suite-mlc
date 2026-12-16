@@ -13,7 +13,7 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
 import {
   getPendingReports,
   recoverStuckSyncingReports,

@@ -5,12 +5,64 @@
 // ============================================================================
 
 import { db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ah';
+import { CONFIG_PLANTA, resolverLimitesVibracionEquipo } from './config-planta.js?v=2026-12-16d';
+import { escapeHtml, todaySantiagoISO, formatDateDDMMYYYY } from './utils.js?v=2026-12-16d';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-16e';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-16d';
 
-const COL = CONFIG_PLANTA.firebase.colecciones;
+  function calcLinearRulCore(pts, threshold) {
+    if (!Array.isArray(pts) || pts.length < 4) return null;
+
+    const t0 = pts[0].ms;
+    const xs = pts.map((p) => (p.ms - t0) / 86400000);
+    const ys = pts.map((p) => p.val);
+    const n = xs.length;
+    const sumX = xs.reduce((a, b) => a + b, 0);
+    const sumY = ys.reduce((a, b) => a + b, 0);
+    const sumXY = xs.reduce((a, x, i) => a + x * ys[i], 0);
+    const sumXX = xs.reduce((a, x) => a + x * x, 0);
+    const den = n * sumXX - sumX * sumX;
+    const lastVal = ys[n - 1];
+    const lastX = xs[n - 1];
+
+    const slope = den !== 0 ? (n * sumXY - sumX * sumY) / den : 0;
+    const intercept = (sumY - slope * sumX) / n;
+    const meanY = sumY / n;
+    const ssTot = ys.reduce((acc, y) => acc + Math.pow(y - meanY, 2), 0);
+    const ssRes = ys.reduce((acc, y, i) => acc + Math.pow(y - (slope * xs[i] + intercept), 2), 0);
+    const r2 = ssTot > 0 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
+    const pocoConfiable = r2 < 0.5;
+    const minSlope = Math.max(1e-6, (Number(threshold) || 1) * 0.001);
+
+    let expDias = null;
+    let expA = null;
+    let expB = null;
+    if (ys.every((y) => y > 0) && den !== 0) {
+      const lnYs = ys.map((y) => Math.log(y));
+      const sumLnY = lnYs.reduce((a, b) => a + b, 0);
+      const sumXLnY = xs.reduce((a, x, i) => a + x * lnYs[i], 0);
+      expB = (n * sumXLnY - sumX * sumLnY) / den;
+      expA = Math.exp((sumLnY - expB * sumX) / n);
+      if (expB > 0.002 && threshold > lastVal) {
+        const xTarget = Math.log(threshold / expA) / expB;
+        if (Number.isFinite(xTarget) && xTarget > lastX) {
+          expDias = Math.max(1, Math.round(xTarget - lastX));
+        }
+      }
+    }
+
+    if (lastVal >= threshold) {
+      return { dias: 0, expDias: 0, superado: true, estable: false, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
+    }
+    if (!den || slope <= minSlope) {
+      return { dias: null, expDias, superado: false, estable: true, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
+    }
+    const dias = Math.max(1, Math.round((threshold - lastVal) / slope));
+    return { dias, expDias, superado: false, estable: false, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
+  }
+
+  const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 
 let activosMap = {};
@@ -48,14 +100,6 @@ const $ = (id) => document.getElementById(id);
 
 function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function parseNum(v) {
@@ -529,7 +573,7 @@ function renderCrossChart() {
 
   crossChart = new Chart(canvas, {
     type: 'line',
-    data: { labels, datasets },
+    data: { labels: labels.map(formatDateDDMMYYYY), datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -707,16 +751,18 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     const pct = Math.round(ratio * 100);
 
     let rulTxt = '—';
-    if (pts.length >= 2 && !isMetaOrAdd) {
-      if (last.val >= lim) rulTxt = '0d (Superado)';
-      else {
-        const dtDays = (last.ms - pts[0].ms) / 86400000;
-        const slope = dtDays > 0 ? (last.val - pts[0].val) / dtDays : 0;
-        if (slope > 0.01) {
-          const est = Math.max(1, Math.round((lim - last.val) / slope));
-          rulTxt = est > 999 ? '>999d' : `${est}d`;
-        } else {
-          rulTxt = 'Estable';
+    if (!isMetaOrAdd) {
+      if (pts.length < 4) {
+        rulTxt = 'Insuficiente (<4 pts)';
+      } else {
+        const reg = calcLinearRulCore(pts, lim);
+        if (!reg) rulTxt = '—';
+        else if (reg.superado) rulTxt = '0d (Superado)';
+        else if (reg.estable) rulTxt = 'Estable';
+        else {
+          const base = reg.dias > 999 ? '>999d' : `${reg.dias}d`;
+          const r2Pct = Math.round((reg.r2 || 0) * 100);
+          rulTxt = reg.pocoConfiable ? `${base} (R² ${r2Pct}% · Poco confiable)` : `${base} (R² ${r2Pct}%)`;
         }
       }
     }
@@ -993,13 +1039,8 @@ function evaluateAndRender360(data) {
   if (!hasVib) faltantes.push('Vibraciones');
   if (!hasOil) faltantes.push('Análisis de Aceite');
 
-  // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
-  const filterPointsByRulRange = (points) => filterSeriesPointsByGlobalRange(points);
-
-  const calcSeriesRul = (seriesObj, threshold) => {
-    if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
-    const pts = filterPointsByRulRange(seriesObj.points);
-    if (pts.length < 2) return null;
+  function calcLinearRulCore(pts, threshold) {
+    if (!Array.isArray(pts) || pts.length < 4) return null;
 
     const t0 = pts[0].ms;
     const xs = pts.map((p) => (p.ms - t0) / 86400000);
@@ -1013,22 +1054,19 @@ function evaluateAndRender360(data) {
     const lastVal = ys[n - 1];
     const lastX = xs[n - 1];
 
-    // R² lineal
-    let r2 = 0;
-    const slope = den ? (n * sumXY - sumX * sumY) / den : 0;
+    const slope = den !== 0 ? (n * sumXY - sumX * sumY) / den : 0;
     const intercept = (sumY - slope * sumX) / n;
-    if (den) {
-      const meanY = sumY / n;
-      const ssTot = ys.reduce((acc, y) => acc + Math.pow(y - meanY, 2), 0);
-      const ssRes = ys.reduce((acc, y, i) => acc + Math.pow(y - (intercept + slope * xs[i]), 2), 0);
-      r2 = ssTot > 0 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
-    }
+    const meanY = sumY / n;
+    const ssTot = ys.reduce((acc, y) => acc + Math.pow(y - meanY, 2), 0);
+    const ssRes = ys.reduce((acc, y, i) => acc + Math.pow(y - (slope * xs[i] + intercept), 2), 0);
+    const r2 = ssTot > 0 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
+    const pocoConfiable = r2 < 0.5;
+    const minSlope = Math.max(1e-6, (Number(threshold) || 1) * 0.001);
 
-    // Ajuste exponencial y = a * e^(b*x) si todos y > 0
     let expDias = null;
     let expA = null;
     let expB = null;
-    if (ys.every((y) => y > 0) && den) {
+    if (ys.every((y) => y > 0) && den !== 0) {
       const lnYs = ys.map((y) => Math.log(y));
       const sumLnY = lnYs.reduce((a, b) => a + b, 0);
       const sumXLnY = xs.reduce((a, x, i) => a + x * lnYs[i], 0);
@@ -1043,14 +1081,27 @@ function evaluateAndRender360(data) {
     }
 
     if (lastVal >= threshold) {
-      return { dias: 0, expDias: 0, superado: true, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+      return { dias: 0, expDias: 0, superado: true, estable: false, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
     }
-    if (!den || slope <= 0.01) {
-      return { dias: null, expDias, superado: false, estable: true, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+    if (!den || slope <= minSlope) {
+      return { dias: null, expDias, superado: false, estable: true, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
     }
     const dias = Math.max(1, Math.round((threshold - lastVal) / slope));
-    return { dias, expDias, superado: false, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+    return { dias, expDias, superado: false, estable: false, slope, r2, pocoConfiable, expA, expB, lastVal, lastX, threshold, pts };
+  }
+
+  // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
+  const filterPointsByRulRange = (points) => filterSeriesPointsByGlobalRange(points);
+
+  const calcSeriesRul = (seriesObj, threshold) => {
+    if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
+    const pts = filterPointsByRulRange(seriesObj.points);
+    const core = calcLinearRulCore(pts, threshold);
+    if (!core) return null;
+    return { ...core, series: seriesObj };
   };
+
+    // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
 
   // Poblar selectores de variable RUL (Principal + Cruce Aceite/Vibración)
   const populateRulSeriesSelector = () => {
@@ -1123,19 +1174,28 @@ function evaluateAndRender360(data) {
   };
 
   const renderIntegratedRufRul = (syncLimitMode = false) => {
-    const isoCfg = CONFIG_PLANTA.modelosPredictivos && CONFIG_PLANTA.modelosPredictivos.limitesIso
-      ? CONFIG_PLANTA.modelosPredictivos.limitesIso
+    const eqIso = resolverLimitesVibracionEquipo(mh, typeof area !== 'undefined' ? area : '');
+    const isoCfg = CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.limitesIso
+      ? CONFIG_PLANTA.operativo.limitesIso
       : {
           group1: { rigid: { ab: 2.3, bc: 4.5, cd: 7.1 }, flexible: { ab: 3.5, bc: 7.1, cd: 11.0 } },
           group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } }
         };
-    const grp = ($('coIsoGroup') && $('coIsoGroup').value) || 'group1';
-    const sup = ($('coIsoSupport') && $('coIsoSupport').value) || 'rigid';
-    const lim = (isoCfg[grp] && isoCfg[grp][sup]) || { ab: 2.3, bc: 4.5, cd: 7.1 };
-    const colapsoVal = Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+    const grp = ($('coIsoGroup') && $('coIsoGroup').value) || eqIso.grupo || 'group1';
+    const sup = ($('coIsoSupport') && $('coIsoSupport').value) || eqIso.montaje || 'rigid';
+    const lim = eqIso.norma === 'ISO 20816-9'
+      ? eqIso
+      : ((isoCfg[grp] && isoCfg[grp][sup]) || { ab: eqIso.ab, bc: eqIso.bc, cd: eqIso.cd });
+    const collapseInput = $('coCollapseLimit');
+    const colapsoVal = (collapseInput && Number(collapseInput.value) > 0 && Number(collapseInput.value) !== 11.0)
+      ? Number(collapseInput.value)
+      : lim.cd;
+    if (collapseInput && (!collapseInput.value || Number(collapseInput.value) === 11.0)) {
+      collapseInput.value = lim.cd;
+    }
 
     if ($('coRulIsoZones')) {
-      $('coRulIsoZones').textContent = `A/B: ${lim.ab} · B/C: ${lim.bc} · C/D: ${lim.cd} mm/s`;
+      $('coRulIsoZones').textContent = `${eqIso.norma} · A/B: ${lim.ab} · B/C: ${lim.bc} · C/D: ${lim.cd} mm/s`;
     }
 
     const rankedAll = enrichAndSortSeries(availableSeries, 2);
@@ -1168,9 +1228,10 @@ function evaluateAndRender360(data) {
       if (isCrossActive) {
         $('coRulDataCount').textContent = `Cruce activo (% límite): ${activeRul.pts.length} pts (${activeRul.series.source === 'vib' ? 'Vib' : 'Aceite'}) × ${crossRul.pts.length} pts (${crossRul.series.source === 'vib' ? 'Vib' : 'Aceite'})`;
       } else if (activeRul) {
-        $('coRulDataCount').textContent = `${activeRul.pts.length} puntos en rango · R²=${(activeRul.r2 * 100).toFixed(0)}%`;
+        const r2Txt = `${(activeRul.r2 * 100).toFixed(0)}%${activeRul.pocoConfiable ? ' · Poco confiable' : ''}`;
+        $('coRulDataCount').textContent = `${activeRul.pts.length} puntos en rango · R²=${r2Txt}`;
       } else {
-        $('coRulDataCount').textContent = 'Sin ≥ 2 puntos en el rango elegido';
+        $('coRulDataCount').textContent = 'Sin ≥ 4 puntos en el rango elegido';
       }
     }
 
@@ -1184,15 +1245,16 @@ function evaluateAndRender360(data) {
         subEl.textContent = `${r.lastVal} >= límite ${r.threshold} (${r.series.label})`;
       } else if (r.estable) {
         valEl.textContent = 'Estable';
-        subEl.textContent = `${r.lastVal} ${r.series.unit} (${r.slope < 0 ? 'a la baja' : 'sin alza'} en rango)`;
+        subEl.textContent = `${r.lastVal} ${r.series.unit} (${r.slope < 0 ? 'a la baja' : 'sin alza'} · R²=${(r.r2 * 100).toFixed(0)}%)`;
       } else {
         const expTxt = r.expDias ? ` · Exp: ${r.expDias}d` : '';
-        valEl.textContent = `${r.dias} días${expTxt}`;
-        subEl.textContent = `+${r.slope.toFixed(2)} ${r.series.unit}/día → límite ${r.threshold}`;
+        const warnTxt = r.pocoConfiable ? ' · Poco confiable' : '';
+        valEl.textContent = `${r.dias} días${expTxt}${warnTxt}`;
+        subEl.textContent = `+${r.slope.toFixed(2)} ${r.series.unit}/día → límite ${r.threshold} · R²=${(r.r2 * 100).toFixed(0)}%`;
       }
     };
 
-    fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s');
+    fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 4 mediciones mm/s');
     fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
 
     const chartTarget = activeRul || crossRul || vibRul || oilRul;
@@ -1418,7 +1480,7 @@ function evaluateAndRender360(data) {
 
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
-          data: { labels, datasets },
+          data: { labels: labels.map(formatDateDDMMYYYY), datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -1521,7 +1583,7 @@ function evaluateAndRender360(data) {
 
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
-          data: { labels, datasets },
+          data: { labels: labels.map(formatDateDDMMYYYY), datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -1795,12 +1857,12 @@ function evaluateAndRender360(data) {
   $('coActionsList').innerHTML = actions.map((a) => `<li>${a}</li>`).join('');
   $('coRecsContainer').classList.remove('hidden');
 
-  // Enriquecimiento automático no bloqueante con Pancha solo si existen datos para analizar
+  // Enriquecimiento automático no bloqueante con PanchItA solo si existen datos para analizar
   if (hasVib || hasOil) {
     autoEnrichTop360WithPancha(mh, { hasVib, hasOil, faltantes });
   } else {
     const pBox = $('coPanchaResult');
-    if (pBox) pBox.innerHTML = '<span class="text-slate-500">Sin datos de Vibraciones ni Aceite para analizar con Pancha.</span>';
+    if (pBox) pBox.innerHTML = '<span class="text-slate-500">Sin datos de Vibraciones ni Aceite para analizar con PanchItA.</span>';
   }
 
   // Tablas consolidadas de Hallazgos y SAP
@@ -2111,7 +2173,7 @@ async function exportCoPdf() {
     const pCausas = Array.isArray(lastPancha360Diag.causasProbables) ? lastPancha360Diag.causasProbables : [];
     const pPuntos = Array.isArray(lastPancha360Diag.puntosVerificar) ? lastPancha360Diag.puntosVerificar : [];
     sections.push({
-      heading: 'Análisis IA Asistido · Pancha 360°',
+      heading: 'Análisis IA Asistido · PanchItA 360°',
       tone: /cr[ií]t|deten/i.test(String(lastPancha360Diag.severidadSugerida || '')) ? 'critical' : 'info',
       paragraphs: [
         `Severidad Sugerida IA: ${lastPancha360Diag.severidadSugerida || '—'}`,
@@ -2385,12 +2447,12 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
 
       // Enriquecer bloque superior (Correlación Detectada + Recomendaciones Accionables)
       if (corrList && causas.length) {
-        const iaCorrHtml = `<li class="text-cyan-700 font-medium"><strong>Pancha (${escapeHtml(d.severidadSugerida)}):</strong> ${escapeHtml(causas.join(' · '))}</li>`;
+        const iaCorrHtml = `<li class="text-cyan-700 font-medium"><strong>PanchItA (${escapeHtml(d.severidadSugerida)}):</strong> ${escapeHtml(causas.join(' · '))}</li>`;
         corrList.insertAdjacentHTML('beforeend', iaCorrHtml);
       }
       if (actList && (d.recomendacion || puntos.length)) {
         const iaRecHtml = [
-          d.recomendacion ? `<li class="text-cyan-700 font-medium"><strong>Pancha:</strong> ${escapeHtml(d.recomendacion)}</li>` : '',
+          d.recomendacion ? `<li class="text-cyan-700 font-medium"><strong>PanchItA:</strong> ${escapeHtml(d.recomendacion)}</li>` : '',
           puntos.length ? `<li class="text-slate-600"><strong>Verificar:</strong> ${escapeHtml(puntos.slice(0, 3).join(' · '))}</li>` : ''
         ].filter(Boolean).join('');
         if (iaRecHtml) actList.insertAdjacentHTML('beforeend', iaRecHtml);

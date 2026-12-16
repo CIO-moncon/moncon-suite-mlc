@@ -6,10 +6,10 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-16e';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -1636,14 +1636,27 @@ async function exportOilPdf() {
 
   let critCount = 0;
   let warnCount = 0;
+  const last4 = comp.samples.slice(Math.max(0, activeSampleIdx - 3), activeSampleIdx + 1);
+  const sampleHeaders = last4.map((smp, idx) =>
+    idx === last4.length - 1 ? `Actual (${smp.fecha || '—'})` : `Ant. (${smp.fecha || '—'})`
+  );
   const rows = [];
   const highlight = {};
+
+  // Bloque superior: Datos de la muestra (últimas 4 muestras)
+  const metaRows = [
+    ['Datos · N° de muestra', ...last4.map((smp) => smp.muestraNro || '—'), '—', '—'],
+    ['Datos · Fecha muestreo', ...last4.map((smp) => smp.fecha || '—'), '—', '—'],
+    ['Datos · Horas equipo', ...last4.map((smp) => smp.horasEquipo || '—'), '—', '—'],
+    ['Datos · Horas comp.', ...last4.map((smp) => smp.horasComp || '—'), '—', '—'],
+    ['Datos · Horas aceite', ...last4.map((smp) => smp.horasAceite || '—'), '—', '—'],
+    ['Datos · N° Aviso SAP', ...last4.map((smp) => smp.avisoSap || '—'), '—', '—']
+  ];
+  metaRows.forEach((r) => rows.push(r));
 
   comp.variables.forEach((v) => {
     const raw = s.values && s.values[v.key];
     const n = parseNum(raw);
-    const displayVal = raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw).trim() : '—';
-    const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
     const lim = getVarLimit(v);
     const ev = n !== null ? evalVariable(v, raw) : { level: 0 };
     if (ev.level === 3) critCount++;
@@ -1654,9 +1667,13 @@ async function exportOilPdf() {
     else if (ev.level === 2) highlight[rows.length] = 'warning';
 
     const varLabel = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
+    const paramLabel = `${v.group || 'General'} · ${varLabel}`;
     const limText = lim ? `${lim.warn} / ${lim.crit}` : '—';
-    const prevText = prev.val !== null ? `${prev.val} (${prev.fecha || 'ant.'})` : '—';
-    rows.push([v.group || 'General', varLabel, displayVal, prevText, limText, stateLabel]);
+    const sampleVals = last4.map((smp) => {
+      const val = smp.values && smp.values[v.key];
+      return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '—';
+    });
+    rows.push([paramLabel, ...sampleVals, limText, stateLabel]);
   });
 
   const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
@@ -1692,11 +1709,11 @@ async function exportOilPdf() {
         .map((ev) => `${formatDisplayDate(ev.fecha)} · ${(EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo}${ev.nota ? ` — ${ev.nota}` : ''}`)
     }] : []),
     {
-      heading: 'Resultados de Laboratorio vs. Muestra Anterior',
+      heading: `Resultados de Laboratorio · Últimas ${last4.length} Muestras`,
       table: {
-        headers: ['Grupo', 'Variable', 'Actual', 'Anterior', 'Lím. Alerta/Crít.', 'Estado'],
+        headers: ['Parámetro', ...sampleHeaders, 'Lím. Alerta/Crít.', 'Estado'],
         rows,
-        widths: [1.1, 2.2, 0.9, 1.3, 1.1, 0.9],
+        widths: [2.2, ...last4.map(() => 0.85), 0.95, 0.8],
         highlight
       }
     }
@@ -1710,7 +1727,7 @@ async function exportOilPdf() {
         dataUrl: trendChart.canvas.toDataURL('image/png'),
         width: trendChart.canvas.width,
         height: trendChart.canvas.height,
-        caption: `Evolución histórica: ${varName}`
+        caption: `Evolución histórica: ${String(varName).replace(/[^\x20-\x7E\u00C0-\u024F]/g, '').trim()}`
       }
     });
   }

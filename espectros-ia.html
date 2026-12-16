@@ -41,10 +41,10 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-16a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-16a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
-  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-16b"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
 
@@ -69,7 +69,7 @@
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">DIAGNÓSTICO ESPECTRAL IA · FFT &amp; VIBRACIONES</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-cyan-400/20 text-cyan-100 border border-cyan-400/35">
-            <i class="fa-solid fa-robot mr-1"></i>Pancha · Visión Espectral CPF
+            <i class="fa-solid fa-robot mr-1"></i>Panch<span class="text-cyan-500 font-black">I</span>t<span class="text-cyan-500 font-black">A</span> · Visión Espectral CPF
           </span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Análisis asistido por IA de espectros FFT y formas de onda (Dynamox, SKF, Fluke) bajo norma ISO 20816</p>
@@ -248,7 +248,7 @@
         <div class="pt-3 border-t border-slate-200 space-y-2">
           <button id="btnAnalyzeSpectrum" type="button" class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-brain"></i>
-            <span id="btnAnalyzeLabel">Analizar Espectro con Pancha</span>
+            <span id="btnAnalyzeLabel">Analizar Espectro con Panch<span class="text-cyan-500 font-black">I</span>t<span class="text-cyan-500 font-black">A</span></span>
           </button>
           <p id="panchaSpectrumStatus" class="hidden"></p>
           <p class="text-[10px] text-center text-slate-500">
@@ -377,54 +377,24 @@
 
   </main>
 
-  <!-- MODAL: CONFIGURAR API KEY GEMINI -->
+  <!-- MODAL INFORMATIVO: CLAVES EN SECRET MANAGER -->
   <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="apiKeyModalTitle" class="glass-card rounded-2xl w-full max-w-lg p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Google AI Studio · Gemini 2.5 Flash</p>
-          <h2 id="apiKeyModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Configurar API Key Gemini</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Seguridad Cloud Functions</p>
+          <h2 id="apiKeyModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Claves protegidas en Secret Manager</h2>
         </div>
         <button type="button" data-close-modal="apiKeyModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-
-      <form id="apiKeyForm" class="mt-4 space-y-4" autocomplete="off">
-        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-900">
-          <p class="font-bold"><i class="fa-solid fa-shield-halved mr-1.5"></i>Almacenamiento centralizado en Firebase</p>
-          <p class="text-[11px] text-sky-800 mt-1">
-            La clave se guarda en <code class="mono">configuracion_ia/gemini_api_key</code> en Firebase Realtime Database (con respaldo local) y acepta cualquier formato emitido por Google AI Studio (<code class="mono">AQ.…</code> o <code class="mono">AIza…</code>).
-          </p>
-        </div>
-
-        <div>
-          <label for="geminiApiKeyInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">API Key de Google AI Studio *</label>
-          <div class="relative flex items-center gap-2">
-            <input id="geminiApiKeyInput" type="password" required placeholder="Pega tu clave (AQ.… o AIza…)" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <button id="btnToggleApiKeyVis" type="button" class="px-3 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Mostrar u ocultar clave">
-              <i class="fa-regular fa-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <div id="apiKeyTestResult" class="hidden rounded-lg p-3 text-xs font-semibold"></div>
-
-        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <button id="btnTestApiKey" type="button" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition inline-flex items-center gap-1.5">
-            <i class="fa-solid fa-plug-circle-bolt"></i>
-            <span>Probar conexión en vivo</span>
-          </button>
-
-          <div class="flex items-center gap-2">
-            <button type="button" data-close-modal="apiKeyModal" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
-            <button id="btnSaveApiKey" type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition inline-flex items-center gap-1.5">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Guardar en Firebase</span>
-            </button>
-          </div>
-        </div>
-      </form>
+      <div class="mt-4 rounded-xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-900">
+        <p class="font-bold"><i class="fa-solid fa-shield-halved mr-1.5"></i>Proxy seguro en servidor</p>
+        <p class="text-[11px] text-sky-800 mt-1">
+          Las credenciales de IA ya no se leen ni almacenan en el navegador ni en Realtime Database. Todas las consultas se ejecutan mediante la Cloud Function <code class="mono">panchaIaProxy</code> usando Google Cloud Secret Manager.
+        </p>
+      </div>
     </div>
   </div>
 
@@ -438,6 +408,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/espectros-ia.js?v=2026-12-14ad"></script>
+  <script type="module" src="./js/espectros-ia.js?v=2026-12-16a"></script>
 </body>
 </html>
