@@ -11,14 +11,14 @@
 //      lecturas desde Dynamox.
 // ============================================================================
 
-import { db, ref, get, set, update } from './firebase-config.js';
+import { db, ref, get, update, runTransaction } from './firebase-config.js';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-09l';
+} from './config-planta.js?v=2026-12-16d';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -635,7 +635,10 @@ export async function sincronizarEventoCicloPorArea({
       origen: fuente
     };
     const merged = fusionarRegistroEnHistorialCiclos(currentRecords, nuevoRec);
-    await set(ref(db, PATH_CICLOS_RECORDS), merged);
+    await runTransaction(ref(db, PATH_CICLOS_RECORDS), (remote) => {
+      const base = Array.isArray(remote) ? remote : (remote && typeof remote === 'object' ? Object.values(remote) : merged);
+      return fusionarRegistroEnHistorialCiclos(base, nuevoRec);
+    });
   }
 
   // 4. Sincronizar el área canónica en activos_criticos/{MH} si existía con alias antiguo
@@ -818,8 +821,16 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
 
   if (Object.keys(cfgPatch).length > 0) {
     await update(ref(db, PATH_CICLOS_CONFIG), cfgPatch);
-    if (recordsExist) {
-      await set(ref(db, PATH_CICLOS_RECORDS), workingRecords);
+    if (recordsExist && workingRecords.length > 0) {
+      await runTransaction(ref(db, PATH_CICLOS_RECORDS), (remote) => {
+        let base = Array.isArray(remote) ? remote : (remote && typeof remote === 'object' ? Object.values(remote) : []);
+        for (const rec of workingRecords) {
+          if (rec && rec.origen === 'dynamox') {
+            base = fusionarRegistroEnHistorialCiclos(base, rec);
+          }
+        }
+        return base;
+      });
     }
   }
 

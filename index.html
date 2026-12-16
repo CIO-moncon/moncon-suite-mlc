@@ -3,6 +3,7 @@
 <head>
   <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googleapis.com https://*.cloudfunctions.net https://api.open-meteo.com http://127.0.0.1:* ws://127.0.0.1:*;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Suite Operativa MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
@@ -74,8 +75,8 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-16a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-16a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -629,13 +630,13 @@
   </footer>
 
   <script type="module">
-    import { db, ref, onValue } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-09l';
+    import { db, ref, onValue, query, limitToLast } from './js/firebase-config.js';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-16d';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-06g';
+    } from './js/ciclos-sync.js?v=2026-12-16b';
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
@@ -1183,7 +1184,7 @@
         scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
       }, (err) => markError(nodeHistorial, err));
 
-      onValue(ref(db, nodeHallazgos), (snap) => {
+      onValue(query(ref(db, nodeHallazgos), limitToLast(60)), (snap) => {
         markOk(nodeHallazgos);
         state.hallazgosRaw = snap.val() || {};
         scheduleKpiRender(renderPlantHealthKpis);

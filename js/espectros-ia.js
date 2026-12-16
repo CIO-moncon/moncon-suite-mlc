@@ -2,33 +2,25 @@
 // DIAGNÓSTICO ESPECTRAL IA — FFT & VIBRACIONES (MONCON Suite)
 // ----------------------------------------------------------------------------
 // Conectado a:
-//   - Firebase RTDB: configuracion_ia/gemini_api_key (respaldo localStorage)
+//   - Cloud Function HTTPS Callable: panchaIaProxy (Secret Manager)
 //   - Firebase RTDB: activos_criticos/{MH} (lectura, bitácora y criticidad)
-//   - Gemini Vision API: gemini-2.5-flash:generateContent
 //   - Exportación PDF corporativa: js/pdf-report.js
 //   - Transferencia a Informes OM: informes-om.html
 // ============================================================================
 
-import { db, auth, ref, onValue, set, update, get } from './firebase-config.js';
+import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ab';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
+import { analizarEspectroConPancha, getMensajeFalloTotal, purgeLocalAiKeys } from './pancha-router.js?v=2026-12-16e';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
-const PATH_GEMINI_KEY = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.rutasDerivadas && CONFIG_PLANTA.firebase.rutasDerivadas.geminiApiKey) || 'configuracion_ia/gemini_api_key';
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 
-const GEMINI_ENDPOINT_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-const LOCAL_API_KEY_STORAGE = 'moncon_gemini_api_key';
-const LOCAL_API_KEY_STORAGE_ALT = 'gemini_api_key'; // clave genérica (compatibilidad)
-const FIREBASE_TIMEOUT_MS = 8000;
 const TRANSFER_OM_STORAGE_KEY = 'moncon_espectro_ia_transfer_v1';
 
-// Estado en memoria
+// Estado en memoria (sin claves de IA en cliente)
 let activosMap = {};
-let currentApiKey = '';
-let apiKeySource = 'none'; // 'firebase' | 'local' | 'none'
 let currentImage = null;   // { dataUrl, base64, mimeType, width, height, sizeBytes, name }
 let currentAnalysis = null;
 let isAnalyzing = false;
@@ -121,49 +113,6 @@ function severityMeta(sev) {
   return { key: 'NORMAL', label: 'NORMAL', chip: 'mp-chip mp-chip--ok', border: 'border-l-emerald-500', pdfTone: 'normal' };
 }
 
-function isValidApiKeyFormat(key) {
-  const trimmed = String(key || '').trim();
-  // Claves de Google AI Studio: "AQ.…" (nuevo formato) o "AIza…" (clásico).
-  return trimmed.length >= 20 && trimmed.length <= 200 && !/\s/.test(trimmed) && /^(AQ\.|AIza)/.test(trimmed);
-}
-
-function readLocalApiKey() {
-  try {
-    const primary = String(localStorage.getItem(LOCAL_API_KEY_STORAGE) || '').trim();
-    if (primary) return primary;
-    return String(localStorage.getItem(LOCAL_API_KEY_STORAGE_ALT) || '').trim();
-  } catch (e) {
-    return '';
-  }
-}
-
-function writeLocalApiKey(key) {
-  try {
-    if (key) {
-      localStorage.setItem(LOCAL_API_KEY_STORAGE, key);
-      localStorage.setItem(LOCAL_API_KEY_STORAGE_ALT, key);
-    } else {
-      localStorage.removeItem(LOCAL_API_KEY_STORAGE);
-      localStorage.removeItem(LOCAL_API_KEY_STORAGE_ALT);
-    }
-  } catch (e) {}
-}
-
-// Evita que una lectura/escritura RTDB colgada (sin red, reglas, nodo inexistente) trabe la UI.
-function withTimeout(promise, ms, label) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Tiempo de espera agotado (${label})`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-function extractKeyValue(val) {
-  if (typeof val === 'string') return val.trim();
-  if (val && typeof val === 'object' && typeof val.key === 'string') return val.key.trim();
-  return '';
-}
-
 function setSyncBadge(state, text) {
   const badge = document.getElementById('syncStatusBadge');
   if (!badge) return;
@@ -173,13 +122,6 @@ function setSyncBadge(state, text) {
     error: '<i class="fa-solid fa-circle-exclamation text-rose-600"></i>'
   };
   badge.innerHTML = `${icons[state] || icons.loading}<span>${escapeHtml(text)}</span>`;
-}
-
-function updateApiKeyBadge() {
-  const badge = document.getElementById('apiKeyStatusBadge');
-  if (!badge) return;
-  badge.classList.add('hidden');
-  badge.innerHTML = '';
 }
 
 function updateRpmFrequencyDisplay() {
@@ -193,145 +135,6 @@ function updateRpmFrequencyDisplay() {
   } else {
     badge.textContent = '1X = — Hz';
   }
-}
-
-// ============================================================================
-// GESTIÓN DE API KEY GEMINI (FIREBASE + LOCALSTORAGE + TEST EN VIVO)
-// ============================================================================
-
-// Carga inmediata desde localStorage (no depende de Firebase).
-function loadLocalApiKeyNow() {
-  if (currentApiKey) return;
-  const localKey = readLocalApiKey();
-  if (isValidApiKeyFormat(localKey)) {
-    currentApiKey = localKey;
-    apiKeySource = 'local';
-  }
-  updateApiKeyBadge();
-}
-
-async function loadGeminiApiKey() {
-  // 1) Nodo compartido configuracion_ia/gemini_api_key. 2) Respaldo usuarios/{uid}/gemini_api_key.
-  const uid = auth.currentUser && auth.currentUser.uid;
-  const candidates = [PATH_GEMINI_KEY];
-  if (uid) candidates.push(`usuarios/${uid}/gemini_api_key`);
-
-  for (const path of candidates) {
-    try {
-      const snap = await withTimeout(get(ref(db, path)), FIREBASE_TIMEOUT_MS, path);
-      const remoteKey = extractKeyValue(snap.val());
-      if (isValidApiKeyFormat(remoteKey)) {
-        currentApiKey = remoteKey;
-        apiKeySource = 'firebase';
-        writeLocalApiKey(remoteKey);
-        updateApiKeyBadge();
-        return;
-      }
-    } catch (err) {
-      console.warn(`No se pudo leer ${path} desde Firebase:`, err && err.message ? err.message : err);
-    }
-  }
-
-  // Respaldo en localStorage (se mantiene si el usuario ya la guardó en esta sesión)
-  if (currentApiKey && apiKeySource !== 'none') {
-    updateApiKeyBadge();
-    return;
-  }
-  const localKey = readLocalApiKey();
-  if (isValidApiKeyFormat(localKey)) {
-    currentApiKey = localKey;
-    apiKeySource = 'local';
-  } else {
-    currentApiKey = '';
-    apiKeySource = 'none';
-  }
-  updateApiKeyBadge();
-}
-
-async function testGeminiConnection(apiKey) {
-  const cleanKey = String(apiKey || '').trim();
-  if (!isValidApiKeyFormat(cleanKey)) {
-    return { ok: false, message: 'Formato de API Key inválido. Verifica que no tenga espacios y esté completa.' };
-  }
-
-  const url = `${GEMINI_ENDPOINT_BASE}?key=${encodeURIComponent(cleanKey)}`;
-  const t0 = performance.now();
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'Responde únicamente con la palabra OK.' }] }],
-        generationConfig: { maxOutputTokens: 16, temperature: 0 }
-      })
-    });
-    const elapsed = Math.round(performance.now() - t0);
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const apiMsg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${response.status}`;
-      // 400/401/403 = Google rechazó la clave; 429/5xx = clave probablemente válida pero servicio saturado.
-      const rejected = response.status === 400 || response.status === 401 || response.status === 403;
-      return { ok: false, rejected, message: `Error de conexión (${response.status}): ${apiMsg}` };
-    }
-
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'OK';
-    return { ok: true, message: `Conexión exitosa con gemini-2.5-flash (${elapsed} ms). Respuesta: "${reply.trim()}"` };
-  } catch (err) {
-    return { ok: false, rejected: false, message: `Error de red al conectar con Google AI Studio: ${err.message}` };
-  }
-}
-
-// Guarda siempre en localStorage; luego intenta Firebase (raíz compartida → usuarios/{uid}).
-async function saveGeminiApiKey(apiKey, { pushToFirebase = true } = {}) {
-  const cleanKey = String(apiKey || '').trim();
-  if (!isValidApiKeyFormat(cleanKey)) {
-    notify('Ingresa una API Key válida de Google AI Studio (debe comenzar con AQ. o AIza).', 'warning');
-    return false;
-  }
-
-  writeLocalApiKey(cleanKey);
-  currentApiKey = cleanKey;
-  apiKeySource = 'local';
-  updateApiKeyBadge();
-
-  const user = auth.currentUser;
-  if (!pushToFirebase || !user) {
-    notify(user
-      ? 'API Key guardada solo en este navegador (no se publicó en Firebase porque Google la rechazó).'
-      : 'API Key guardada en este navegador. Firebase aún no confirma la sesión; se usará el respaldo local.', 'info');
-    return true;
-  }
-
-  const errors = [];
-  if (canWrite()) {
-    try {
-      await withTimeout(set(ref(db, PATH_GEMINI_KEY), cleanKey), FIREBASE_TIMEOUT_MS, PATH_GEMINI_KEY);
-      apiKeySource = 'firebase';
-      updateApiKeyBadge();
-      logAudit('configurar_api_key_gemini', PATH_GEMINI_KEY, 'API Key Gemini actualizada en Firebase RTDB');
-      notify(`API Key guardada en Firebase RTDB (${PATH_GEMINI_KEY}) y respaldo local.`, 'success');
-      return true;
-    } catch (err) {
-      errors.push(`${PATH_GEMINI_KEY}: ${err.message}`);
-    }
-  }
-
-  const userPath = `usuarios/${user.uid}/gemini_api_key`;
-  try {
-    await withTimeout(set(ref(db, userPath), cleanKey), FIREBASE_TIMEOUT_MS, userPath);
-    apiKeySource = 'firebase';
-    updateApiKeyBadge();
-    logAudit('configurar_api_key_gemini', userPath, 'API Key Gemini guardada en perfil de usuario');
-    notify(`API Key guardada en tu perfil (${userPath}) y respaldo local.`, 'success');
-    return true;
-  } catch (err) {
-    errors.push(`${userPath}: ${err.message}`);
-  }
-
-  console.warn('No se pudo guardar la API Key en Firebase:', errors);
-  notify('API Key guardada en este navegador (localStorage). Las reglas de Firebase no permitieron publicarla para el equipo.', 'warning');
-  return true;
 }
 
 // ============================================================================
@@ -369,7 +172,7 @@ function loadImageFile(file, sourceLabel = 'archivo') {
           onMhChanged();
         }
       }
-      notify(`Pantallazo cargado (${img.naturalWidth}×${img.naturalHeight} px) desde ${sourceLabel}. Analizando con Pancha…`, 'success');
+      notify(`Pantallazo cargado (${img.naturalWidth}×${img.naturalHeight} px) desde ${sourceLabel}. Analizando con PanchItA…`, 'success');
       runSpectralAnalysis({ autoTriggered: true });
     };
     img.onerror = () => notify('No se pudo decodificar la imagen.', 'error');
@@ -648,9 +451,9 @@ async function runSpectralAnalysis({ autoTriggered = false } = {}) {
   const btnLabel = document.getElementById('btnAnalyzeLabel');
   const statusEl = document.getElementById('panchaSpectrumStatus');
   if (btn) btn.disabled = true;
-  if (btnLabel) btnLabel.textContent = 'Pancha analizando imagen…';
+  if (btnLabel) btnLabel.textContent = 'PanchItA analizando imagen…';
   if (statusEl) {
-    statusEl.textContent = 'Pancha está revisando la imagen cargada...';
+    statusEl.textContent = 'PanchItA está revisando la imagen cargada...';
     statusEl.className = 'text-xs font-semibold text-[var(--mp-accent)] text-center';
   }
 
@@ -728,7 +531,7 @@ async function runSpectralAnalysis({ autoTriggered = false } = {}) {
     renderAnalysisResult(currentAnalysis);
     const resSec = document.getElementById('resultSection');
     if (resSec) resSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    notify('Diagnóstico espectral completado por Pancha.', 'success');
+    notify('Diagnóstico espectral completado por PanchItA.', 'success');
     logAudit('analizar_espectro_ia', currentAnalysis.mh, `${currentAnalysis.componente} · ${currentAnalysis.severidad} · ${currentAnalysis.fallaDetectada}`);
   } catch (err) {
     const statusEl = document.getElementById('panchaSpectrumStatus');
@@ -740,7 +543,7 @@ async function runSpectralAnalysis({ autoTriggered = false } = {}) {
   } finally {
     isAnalyzing = false;
     if (btn) btn.disabled = false;
-    if (btnLabel) btnLabel.textContent = 'Reanalizar Espectro con Pancha';
+    if (btnLabel) btnLabel.textContent = 'Reanalizar Espectro con PanchItA';
   }
 }
 
@@ -1020,12 +823,6 @@ function openModal(id) {
   const el = document.getElementById(id);
   if (!el) return;
   el.classList.remove('hidden');
-  if (id === 'apiKeyModal') {
-    const input = document.getElementById('geminiApiKeyInput');
-    const testBox = document.getElementById('apiKeyTestResult');
-    if (input) input.value = currentApiKey || '';
-    if (testBox) testBox.classList.add('hidden');
-  }
 }
 
 function closeModal(id) {
@@ -1043,71 +840,6 @@ function bindEvents() {
       closeModal('apiKeyModal');
       closeModal('imageZoomModal');
     }
-  });
-
-  // Modal API Key
-  document.getElementById('btnOpenApiKeyModal')?.addEventListener('click', () => openModal('apiKeyModal'));
-
-  document.getElementById('btnToggleApiKeyVis')?.addEventListener('click', () => {
-    const input = document.getElementById('geminiApiKeyInput');
-    if (!input) return;
-    input.type = input.type === 'password' ? 'text' : 'password';
-  });
-
-  document.getElementById('btnTestApiKey')?.addEventListener('click', async () => {
-    const input = document.getElementById('geminiApiKeyInput');
-    const resultBox = document.getElementById('apiKeyTestResult');
-    const btn = document.getElementById('btnTestApiKey');
-    if (!input || !resultBox) return;
-
-    const key = input.value.trim();
-    resultBox.className = 'rounded-lg p-3 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
-    resultBox.textContent = 'Probando conexión en vivo con gemini-2.5-flash…';
-    if (btn) btn.disabled = true;
-
-    const res = await testGeminiConnection(key);
-    if (btn) btn.disabled = false;
-
-    resultBox.className = res.ok
-      ? 'rounded-lg p-3 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200'
-      : 'rounded-lg p-3 text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200';
-    resultBox.textContent = res.message;
-  });
-
-  document.getElementById('apiKeyForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = document.getElementById('geminiApiKeyInput');
-    const resultBox = document.getElementById('apiKeyTestResult');
-    const saveBtn = document.getElementById('btnSaveApiKey');
-    if (!input) return;
-    const key = input.value.trim();
-
-    if (!isValidApiKeyFormat(key)) {
-      if (resultBox) {
-        resultBox.className = 'rounded-lg p-3 text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200';
-        resultBox.textContent = 'Formato inválido: la clave debe comenzar con AQ. o AIza, sin espacios.';
-      }
-      return;
-    }
-
-    if (saveBtn) saveBtn.disabled = true;
-    if (resultBox) {
-      resultBox.className = 'rounded-lg p-3 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
-      resultBox.textContent = 'Validando clave contra gemini-2.5-flash…';
-    }
-
-    const res = await testGeminiConnection(key);
-    if (resultBox) {
-      resultBox.className = res.ok
-        ? 'rounded-lg p-3 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200'
-        : 'rounded-lg p-3 text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
-      resultBox.textContent = res.ok ? res.message : `${res.message} — Se guardará igualmente en este navegador.`;
-    }
-
-    // localStorage siempre; Firebase solo si Google no rechazó explícitamente la clave.
-    const ok = await saveGeminiApiKey(key, { pushToFirebase: !res.rejected });
-    if (saveBtn) saveBtn.disabled = false;
-    if (ok && res.ok) closeModal('apiKeyModal');
   });
 
   // Carga de archivos / cámara
@@ -1232,15 +964,8 @@ async function startFirebaseSync() {
   if (!user) {
     firebaseStarted = false; // permite reintentar en el próximo moncon-auth-ready
     setSyncBadge('error', 'Sesión Firebase no confirmada');
-    loadLocalApiKeyNow();
     return;
   }
-
-  // La API Key se carga en paralelo y nunca bloquea la carga de activos.
-  loadGeminiApiKey().catch((err) => {
-    console.warn('Fallo cargando API Key Gemini:', err);
-    loadLocalApiKeyNow();
-  });
 
   onValue(ref(db, PATH_ACTIVOS), (snap) => {
     const raw = snap.val() || {};
@@ -1283,9 +1008,9 @@ let uiBooted = false;
 function bootUi() {
   if (uiBooted) return;
   uiBooted = true;
+  purgeLocalAiKeys();
   initModule();
   bindEvents();
-  loadLocalApiKeyNow();
 }
 
 if (document.readyState === 'loading') {

@@ -14,12 +14,12 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-14ad';
-import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-14j';
+} from './pancha-router.js?v=2026-12-16e';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-16d';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

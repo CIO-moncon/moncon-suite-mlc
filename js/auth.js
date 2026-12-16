@@ -50,9 +50,26 @@ let signupFlow = false;
 
 const SESSION_CACHE_KEY = 'moncon_session_cache_v1';
 const OFFLINE_AUTH_KEY = 'moncon_offline_auth_v1';
+const OFFLINE_AUTH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
+const LEGACY_AI_STORAGE_KEYS = [
+  'moncon_gemini_api_key',
+  'gemini_api_key',
+  'moncon_pancha_keys',
+  'pancha_api_key'
+];
+const CORPORATE_EMAIL_RE = /^[^@\s]+@ndtcpf\.cl$/i;
 let readyUid = null;
 let readyRole = null;
 let offlineRevalidateBound = false;
+
+function purgeLocalAiSecrets() {
+  try {
+    LEGACY_AI_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+  } catch (e) {}
+  try {
+    LEGACY_AI_STORAGE_KEYS.forEach((k) => sessionStorage.removeItem(k));
+  } catch (e) {}
+}
 
 function saveSessionCache(user, profile, role) {
   const payload = JSON.stringify({
@@ -72,7 +89,12 @@ function readSessionCache() {
     const raw = sessionStorage.getItem(SESSION_CACHE_KEY) || localStorage.getItem(OFFLINE_AUTH_KEY);
     if (!raw) return null;
     const cache = JSON.parse(raw);
-    return cache && cache.uid && cache.profile && cache.role ? cache : null;
+    if (!cache || !cache.uid || !cache.profile || !cache.role) return null;
+    if (!cache.savedAt || (Date.now() - Number(cache.savedAt)) > OFFLINE_AUTH_TTL_MS) {
+      clearSessionCache();
+      return null;
+    }
+    return cache;
   } catch (e) {
     return null;
   }
@@ -84,6 +106,10 @@ function readOfflineAuthCache(uid) {
     if (!raw) return null;
     const cache = JSON.parse(raw);
     if (!cache || !cache.uid || !cache.profile || !cache.role) return null;
+    if (!cache.savedAt || (Date.now() - Number(cache.savedAt)) > OFFLINE_AUTH_TTL_MS) {
+      try { localStorage.removeItem(OFFLINE_AUTH_KEY); } catch (_e) {}
+      return null;
+    }
     if (uid && cache.uid !== uid) return null;
     return cache;
   } catch (e) {
@@ -94,6 +120,7 @@ function readOfflineAuthCache(uid) {
 function clearSessionCache() {
   try { sessionStorage.removeItem(SESSION_CACHE_KEY); } catch (e) {}
   try { localStorage.removeItem(OFFLINE_AUTH_KEY); } catch (e) {}
+  purgeLocalAiSecrets();
 }
 
 function isLoginPage() {
@@ -633,21 +660,21 @@ function mountSignupGate() {
 
     try {
       await updateProfile(credential.user, { displayName: nombre });
-      const request = {
-        nombre,
-        email,
-        estado: 'pendiente',
-        emailVerified: false,
-        creadoEn: Date.now()
-      };
-      await set(ref(db, `solicitudes/${credential.user.uid}`), request);
       try {
         await sendEmailVerification(credential.user);
       } catch (mailErr) {
         console.warn('No se pudo enviar la verificación de correo:', mailErr);
       }
+      // La solicitud en RTDB se registra recién cuando el token tiene email_verified === true
+      // (las reglas de database.rules.json exigen correo @ndtcpf.cl verificado y prohíben emailVerified desde cliente).
+      const draftRequest = {
+        nombre,
+        email,
+        estado: 'verificacion_pendiente',
+        localOnly: true
+      };
       signupFlow = false;
-      mountPendingGate(credential.user, request);
+      mountPendingGate(credential.user, draftRequest);
     } catch (err) {
       signupFlow = false;
       console.error('Error registrando solicitud:', err);
@@ -708,16 +735,19 @@ function mountPendingGate(user, request) {
   const rejected = estado === 'rechazado';
   const approved = estado === 'aprobado';
   const verified = !!user.emailVerified;
+  const needsVerifyFirst = !verified || estado === 'verificacion_pendiente';
 
   const title = rejected
     ? 'Solicitud rechazada'
-    : (approved ? 'Solicitud aprobada' : 'Solicitud en revisión');
+    : (approved ? 'Solicitud aprobada' : (needsVerifyFirst ? 'Verifica tu correo corporativo' : 'Solicitud en revisión'));
 
   const message = rejected
     ? 'Tu solicitud de acceso fue rechazada. Contacta al administrador para más información.'
     : (approved
       ? 'Tu solicitud fue aprobada. Pulsa “Actualizar estado” para cargar tu perfil y acceder.'
-      : 'Tu cuenta fue creada. Un administrador debe aprobarla y asignarte un rol antes de habilitar el acceso.');
+      : (needsVerifyFirst
+        ? 'Abre el enlace de verificación enviado a tu correo @ndtcpf.cl y luego pulsa “Actualizar estado” para registrar tu solicitud.'
+        : 'Tu correo @ndtcpf.cl está verificado. Un administrador debe aprobar tu solicitud y asignarte un rol antes de habilitar el acceso.'));
 
   const statusBadge = rejected
     ? '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Rechazada</span>'
@@ -821,22 +851,35 @@ function mountPendingGate(user, request) {
       try {
         await user.reload();
 
-        if (user.emailVerified && !request.emailVerified) {
-          try {
-            await set(ref(db, `solicitudes/${user.uid}/emailVerified`), true);
-            request.emailVerified = true;
-          } catch (err) {
-            console.warn('No se pudo actualizar emailVerified:', err);
-          }
+        if (!user.emailVerified) {
+          showInfo('Tu correo aún no figura como verificado. Abre el enlace enviado a tu bandeja @ndtcpf.cl y vuelve a pulsar “Actualizar estado”.');
+          refresh.disabled = false;
+          refresh.innerHTML = original;
+          return;
         }
 
+        // Refresca el ID token para que auth.token.email_verified === true en las reglas de RTDB
+        await user.getIdToken(true);
+
         const snap = await get(ref(db, `solicitudes/${user.uid}`));
-        const latest = snap.val();
+        let latest = snap.val();
 
         if (!latest) {
-          pendingLoginMessage = 'Tu solicitud ya no existe. Contacta al administrador.';
-          await signOut(auth);
-          return;
+          if (request && request.localOnly) {
+            const newRequest = {
+              nombre: String(user.displayName || request.nombre || (user.email || '').split('@')[0] || 'Usuario').trim(),
+              email: String(user.email || '').trim().toLowerCase(),
+              estado: 'pendiente',
+              creadoEn: Date.now()
+            };
+            await set(ref(db, `solicitudes/${user.uid}`), newRequest);
+            latest = newRequest;
+          } else {
+            pendingLoginMessage = 'Tu solicitud ya no existe. Contacta al administrador.';
+            clearSessionCache();
+            await signOut(auth);
+            return;
+          }
         }
 
         if (latest.estado === 'aprobado') {
@@ -898,6 +941,7 @@ function addAccessUi() {
       : confirm('¿Cerrar la sesión en este navegador?');
     if (!ok) return;
     try {
+      clearSessionCache();
       await signOut(auth);
       window.location.replace('./index.html');
     } catch (err) {
@@ -1001,12 +1045,32 @@ function buildApi() {
     },
     applyGuards: applyRoleGuards,
     logout() {
+      clearSessionCache();
       return signOut(auth);
     }
   };
 }
 
 async function loadAccess(user) {
+  const cleanEmail = String((user && user.email) || '').trim().toLowerCase();
+  if (!CORPORATE_EMAIL_RE.test(cleanEmail)) {
+    pendingLoginMessage = 'Solo se permite el acceso con cuentas corporativas terminadas en @ndtcpf.cl.';
+    clearSessionCache();
+    await signOut(auth);
+    return;
+  }
+
+  if (!user.emailVerified) {
+    clearSessionCache();
+    mountPendingGate(user, {
+      nombre: String(user.displayName || cleanEmail.split('@')[0] || 'Usuario').trim(),
+      email: cleanEmail,
+      estado: 'verificacion_pendiente',
+      localOnly: true
+    });
+    return;
+  }
+
   const [profileSnap, roleSnap] = await Promise.all([
     get(ref(db, `usuarios/${user.uid}`)),
     get(ref(db, `roles/${user.uid}`))
@@ -1017,23 +1081,28 @@ async function loadAccess(user) {
 
   if (!profile || !role) {
     const requestSnap = await get(ref(db, `solicitudes/${user.uid}`));
-    const request = requestSnap.val();
-    if (request) {
-      // Mantiene sincronizado el estado de verificación aunque la persona haya
-      // verificado el correo y recargado la página sin pulsar "Actualizar estado".
-      if (user.emailVerified && !request.emailVerified) {
-        request.emailVerified = true;
-        try {
-          await set(ref(db, `solicitudes/${user.uid}/emailVerified`), true);
-        } catch (err) {
-          console.warn('No se pudo sincronizar emailVerified:', err);
-        }
+    let request = requestSnap.val();
+    if (!request) {
+      const autoRequest = {
+        nombre: String(user.displayName || cleanEmail.split('@')[0] || 'Usuario').trim(),
+        email: cleanEmail,
+        estado: 'pendiente',
+        creadoEn: Date.now()
+      };
+      try {
+        await set(ref(db, `solicitudes/${user.uid}`), autoRequest);
+        request = autoRequest;
+      } catch (reqErr) {
+        console.warn('No se pudo registrar solicitud automática:', reqErr);
       }
+    }
+    if (request) {
       clearSessionCache();
       mountPendingGate(user, request);
       return;
     }
     pendingLoginMessage = 'Tu cuenta no tiene perfil o rol asignado. Contacta al administrador.';
+    clearSessionCache();
     await signOut(auth);
     return;
   }
@@ -1111,6 +1180,7 @@ function handleNoUser() {
 
 function initAuth() {
   try { localStorage.removeItem('moncon_auth_v2'); } catch (e) {}
+  purgeLocalAiSecrets();
 
   // Con sesión validada previamente en esta pestaña, la página abre de inmediato
   // y la verificación con Firebase se hace en segundo plano.
@@ -1175,6 +1245,7 @@ export async function login(email, password) {
 }
 
 export function logout() {
+  clearSessionCache();
   return signOut(auth);
 }
 

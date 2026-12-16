@@ -480,8 +480,8 @@ export async function generateCorporatePdf(options) {
     if (image.caption) {
       font('normal', 7);
       ink(C.muted);
-      txt(image.caption, M, y - 2);
-      y += captionH - 2;
+      txt(image.caption, M, y + 3);
+      y += captionH + 2;
     }
   }
 

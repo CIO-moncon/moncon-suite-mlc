@@ -141,13 +141,13 @@ export const CONFIG_PLANTA = {
       tipoComponentePorDefecto: 'vibracion',
       actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.MON.CORREA Y ALIM. EF_28D',
       parametrosUmbral: {
-        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.5 },
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
         termografia: { unidad: '°C', alerta: 70, critico: 85 },
         inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
       },
       componentesSugeridos: [
-        { nombre: 'Motor / Ventilador Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
-        { nombre: 'Reductor / Polea de Cola', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Motor / Ventilador Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralcritico: 7.1 },
+        { nombre: 'Reductor / Polea de Cola', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralcritico: 7.1 },
         { nombre: 'Termografía Motor Alimentador', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
       ]
     },
@@ -184,14 +184,14 @@ export const CONFIG_PLANTA = {
       tipoComponentePorDefecto: 'vibracion',
       actividadCicloDefault: 'MON.ANALIS.VIBR/TERMOGRAF.HPGR Y CORREAS EF_28D',
       parametrosUmbral: {
-        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.5 },
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
         termografia: { unidad: '°C', alerta: 75, critico: 90 },
         aceite: { unidad: 'ppm', alerta: 80, critico: 120 },
         inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
       },
       componentesSugeridos: [
-        { nombre: 'Descanso Rodillo Fijo / Móvil HPGR', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
-        { nombre: 'Reductor Planetario Eje Alta', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Descanso Rodillo Fijo / Móvil HPGR', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralcritico: 7.1 },
+        { nombre: 'Reductor Planetario Eje Alta', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralcritico: 7.1 },
         { nombre: 'Temperatura Descansos / Reductor', tipo: 'termografia', unidad: '°C', umbralAlerta: 75, umbralCritico: 90 },
         { nombre: 'Aceite Reductor (Fe ppm)', tipo: 'aceite', unidad: 'ppm', umbralAlerta: 80, umbralCritico: 120 }
       ]
@@ -750,7 +750,14 @@ export const CONFIG_PLANTA = {
     umbralColapsoVelocidad: 25.0,
     limitesIso: {
       group1: { rigid: { ab: 2.3, bc: 4.5, cd: 7.1 }, flexible: { ab: 3.5, bc: 7.1, cd: 11.0 } },
-      group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } }
+      group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } },
+      iso20816_9: {
+        planetary_hpgr: { ab: 2.8, bc: 4.5, cd: 7.1, etiqueta: 'ISO 20816-9 (Reductor Planetario HPGR)' }
+      }
+    },
+    perfilVibracionPorEquipo: {
+      // Reductores planetarios HPGR (AREA 52) bajo norma ISO 20816-9
+      MH2501: { norma: 'ISO 20816-9', grupo: 'group1', montaje: 'rigid', perfil: 'planetary_hpgr' }
     },
     metricasAceite: {
       fe_ppm: { etiqueta: 'Fe', nombre: 'Hierro', unidad: 'ppm', umbral: 120 },
@@ -772,9 +779,12 @@ export const CONFIG_PLANTA = {
   // failover silencioso. En fallo total muestra únicamente el mensaje limpio.
   // ---------------------------------------------------------------------------
   pancha: {
-    nombre: 'Pancha',
-    subtitulo: 'Asistente de Diagnóstico CPF',
+    nombre: 'PanchItA',
+    subtitulo: 'Asistente de Diagnóstico IA · CPF',
     mensajeFalloTotal: 'Problemas con el asistente',
+    // URL del Cloudflare Worker gratuito (100.000 req/día sin tarjeta).
+    // Ejemplo tras desplegar: 'https://moncon-pancha-proxy.tu-subdominio.workers.dev'
+    workerUrl: 'https://moncon-pancha-proxy.moncon-mlc.workers.dev',
     timeoutPorRutaMs: 14000,
     timeoutLocalMs: 1200,
     rutaFirebaseConfig: 'configuracion_ia/pancha',
@@ -1144,12 +1154,38 @@ export function obtenerCatalogoAreas(activosCriticosMap = null, areasAdicionales
   return Array.from(map.values()).sort((x, y) => compararCodigosArea(x.codigo, y.codigo));
 }
 
+export function resolverLimitesVibracionEquipo(equipo, area = '') {
+  const op = CONFIG_PLANTA.operativo || {};
+  const iso = op.limitesIso || {
+    group1: { rigid: { ab: 2.3, bc: 4.5, cd: 7.1 }, flexible: { ab: 3.5, bc: 7.1, cd: 11.0 } },
+    group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } },
+    iso20816_9: { planetary_hpgr: { ab: 2.8, bc: 4.5, cd: 7.1 } }
+  };
+  const mh = String(equipo || '').trim().toUpperCase();
+  const perfiles = op.perfilVibracionPorEquipo || {};
+  const custom = perfiles[mh] || null;
+  const norma = (custom && custom.norma) || 'ISO 20816-3';
+  const grupo = (custom && custom.grupo) || 'group1';
+  const montaje = (custom && custom.montaje) || 'rigid';
+
+  if (norma === 'ISO 20816-9') {
+    const pKey = (custom && custom.perfil) || 'planetary_hpgr';
+    const z9 = (iso.iso20816_9 && iso.iso20816_9[pKey]) || { ab: 2.8, bc: 4.5, cd: 7.1 };
+    return { norma, grupo, montaje, ab: z9.ab, bc: z9.bc, cd: z9.cd };
+  }
+
+  const gObj = iso[grupo] || iso.group1;
+  const z3 = (gObj && gObj[montaje]) || gObj.rigid || { ab: 2.3, bc: 4.5, cd: 7.1 };
+  return { norma, grupo, montaje, ab: z3.ab, bc: z3.bc, cd: z3.cd, area: area || '' };
+}
+
 // Exponer utilidades también dentro de CONFIG_PLANTA para acceso unificado
 Object.assign(CONFIG_PLANTA, {
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
-  obtenerCatalogoAreas
+  obtenerCatalogoAreas,
+  resolverLimitesVibracionEquipo
 });
 
 if (typeof window !== 'undefined') {

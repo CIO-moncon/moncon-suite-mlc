@@ -2,24 +2,27 @@
 // REGISTRO DE AUDITORÍA MONCON (solo anexar)
 // ----------------------------------------------------------------------------
 // - window.MonconAudit.log(modulo, accion, entidad, detalle)
-// - Cada entrada se crea en moncon_auditoria_v1 con el uid del usuario activo.
+// - Cada entrada se crea en moncon_auditoria_v1 con serverTimestamp() y el uid
+//   real de auth.currentUser.uid (validado por reglas RTDB).
 // - Las reglas impiden editar o borrar entradas: el registro es inmutable.
 // ============================================================================
 
-import { db, ref, push } from './firebase-config.js';
+import { auth, db, ref, push, serverTimestamp } from './firebase-config.js';
 
 const AUDIT_NODE = 'moncon_auditoria_v1';
 
 async function log(modulo, accion, entidad, detalle) {
   const session = window.MonconAuth;
-  const uid = session && session.user ? session.user.uid : '';
+  const uid = (auth && auth.currentUser && auth.currentUser.uid)
+    || (session && session.user && session.user.uid)
+    || '';
   if (!uid) return false;
 
   const entry = {
-    fecha: Date.now(),
+    fecha: serverTimestamp(),
     usuario: uid,
-    nombre: String((session.profile && session.profile.nombre) || ''),
-    rol: String(session.role || ''),
+    nombre: String((session && session.profile && session.profile.nombre) || ''),
+    rol: String((session && session.role) || ''),
     modulo: String(modulo || ''),
     accion: String(accion || ''),
     entidad: String(entidad || '').slice(0, 160),

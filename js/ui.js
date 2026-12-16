@@ -8,8 +8,8 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-14ah';
-import './pancha-widget.js?v=2026-12-14w';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16d';
+import './pancha-widget.js?v=2026-12-16f';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 

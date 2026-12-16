@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-14ah';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-16d';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',
@@ -14,13 +14,14 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-14ah',
-  './js/pancha-especialistas.js?v=2026-12-14v',
-  './js/pancha-router.js?v=2026-12-14ad',
-  './js/pancha-widget.js?v=2026-12-14w',
-  './js/auth.js?v=2026-12-09o',
-  './js/ui.js?v=2026-12-14ah',
-  './js/audit.js?v=2026-04-06a',
+  './js/utils.js?v=2026-12-16d',
+  './js/config-planta.js?v=2026-12-16d',
+  './js/pancha-especialistas.js?v=2026-12-16d',
+  './js/pancha-router.js?v=2026-12-16e',
+  './js/pancha-widget.js?v=2026-12-16f',
+  './js/auth.js?v=2026-12-16a',
+  './js/ui.js?v=2026-12-16a',
+  './js/audit.js?v=2026-12-16b',
   './js/terreno-db.js?v=2026-12-09a',
   './js/terreno-media.js?v=2026-12-09a',
   './js/terreno-sync.js?v=2026-12-09a',
@@ -76,6 +77,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+  if (url.origin === self.location.origin && !url.href.startsWith(self.registration.scope)) {
+    return;
+  }
 
   // Nunca interceptar tráfico de APIs de Firebase en vivo
   if (BYPASS_HOSTS.some((h) => url.hostname.endsWith(h))) {

@@ -23,8 +23,8 @@
     })();
   </script>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-16a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-16a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -331,9 +331,9 @@
       <div>
         <div class="font-bold text-slate-900">${escapeHtml(r.nombre || 'Sin nombre')}</div>
         <div class="text-[11px] text-slate-500">${escapeHtml(r.email || '—')} · ${fmtTs(r.creadoEn)}</div>
-        <div class="text-[10px] mt-0.5 ${r.emailVerified ? 'text-emerald-700' : 'text-amber-700'}">
-          <i class="fa-solid ${r.emailVerified ? 'fa-circle-check' : 'fa-triangle-exclamation'} mr-1"></i>
-          ${r.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificación'}
+        <div class="text-[10px] mt-0.5 ${r.emailVerified === false ? 'text-amber-700' : 'text-emerald-700'}">
+          <i class="fa-solid ${r.emailVerified === false ? 'fa-triangle-exclamation' : 'fa-circle-check'} mr-1"></i>
+          ${r.emailVerified === false ? 'Correo pendiente de verificación (registro previo)' : 'Correo @ndtcpf.cl verificado'}
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -631,6 +631,6 @@ function editUser(uid) {
 
     Object.assign(window, { editUser, clearUserForm, deleteUser, sendUserReset, approveRequest, rejectRequest });
   </script>
-  <script type="module" src="./js/pancha-admin.js?v=2026-12-14u"></script>
+  <script type="module" src="./js/pancha-admin.js?v=2026-12-16a"></script>
 </body>
 </html>
