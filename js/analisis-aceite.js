@@ -6,10 +6,10 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17d';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -923,13 +923,79 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
 // ============================================================================
 // Renderizado de Tablas por Grupo (Desgaste, Contaminación, Aditivos, etc.)
 // ============================================================================
+function getLast4SamplesWindow(comp, targetIdx) {
+  if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return [];
+  const safeTarget = (targetIdx >= 0 && targetIdx < comp.samples.length) ? targetIdx : (comp.samples.length - 1);
+  const preset = $('oilWindowPreset') ? $('oilWindowPreset').value : '6m';
+  let indices = [];
+
+  if (preset === 'exact') {
+    const exact = Array.from(selectedExactIndices)
+      .filter((idx) => idx >= 0 && idx < comp.samples.length)
+      .sort((a, b) => a - b);
+    indices = exact.length ? exact.slice(-4) : [safeTarget];
+  } else {
+    // Siempre tomar las últimas 4 muestras reales del historial del componente hasta targetIdx
+    const start = Math.max(0, safeTarget - 3);
+    for (let i = start; i <= safeTarget; i++) indices.push(i);
+  }
+
+  return indices.map((idx, posInWin) => ({
+    idx,
+    sample: comp.samples[idx],
+    isActual: posInWin === indices.length - 1
+  })).filter((x) => Boolean(x.sample));
+}
+
 function renderVariableTables() {
   const container = $('oilGroupsContainer');
   const comp = componentsMap[activeCompId];
   if (!container || !comp || activeSampleIdx < 0) return;
 
   const sample = comp.samples[activeSampleIdx];
+  const last4 = getLast4SamplesWindow(comp, activeSampleIdx);
   container.innerHTML = '';
+
+  // Tarjeta superior: Datos · Últimas 4 Muestras (mismo formato del PDF oficial)
+  if (last4.length) {
+    const datosSec = document.createElement('section');
+    datosSec.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
+    const metaRows = [
+      { label: 'Datos · N° de muestra', fn: (s) => s.muestraNro || '—' },
+      { label: 'Datos · Fecha muestreo', fn: (s) => s.fecha ? formatDisplayDate(s.fecha) : '—' },
+      { label: 'Datos · Horas equipo', fn: (s) => s.horasEquipo || 'SINREG' },
+      { label: 'Datos · Horas comp.', fn: (s) => s.horasComp || 'SINREG' },
+      { label: 'Datos · Horas aceite', fn: (s) => s.horasAceite || 'SINREG' },
+      { label: 'Datos · N° Aviso SAP', fn: (s) => s.avisoSap || '—' }
+    ];
+    datosSec.innerHTML = `
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">
+          <i class="fa-solid fa-table-columns text-sky-600 mr-1.5"></i>Resultados de Laboratorio · Últimas ${last4.length} Muestras
+        </h2>
+        <span class="text-[11px] text-slate-400 font-semibold">Comparativo cronológico</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
+              <th class="py-2 px-2.5">Parámetro</th>
+              ${last4.map((w) => `<th class="py-2 px-2 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="text-[10px] font-semibold mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            ${metaRows.map((mr) => `
+              <tr class="hover:bg-slate-50/80">
+                <td class="py-1.5 px-2.5 font-semibold text-slate-700">${mr.label}</td>
+                ${last4.map((w) => `<td class="py-1.5 px-2 text-center mono text-[11px] ${w.isActual ? 'font-bold text-slate-900' : 'text-slate-600'}">${escapeHtml(mr.fn(w.sample))}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    container.appendChild(datosSec);
+  }
 
   // Agrupar variables manteniendo el orden exacto del Excel
   const groups = [];
@@ -954,7 +1020,18 @@ function renderVariableTables() {
       const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
       const ev = evalVariable(v, curRaw);
       const lim = getVarLimit(v);
-      const limText = v.limit ? v.limit : (lim ? `${lim.crit} (ref)` : '—');
+      const limText = v.limit ? v.limit : (lim ? `${lim.warn} / ${lim.crit}` : '—');
+
+      const sampleCells = last4.map((w) => {
+        const val = (w.sample.values && w.sample.values[v.key]) ?? '';
+        if (w.isActual) {
+          return `<td class="py-1.5 px-2 text-center">
+            <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—"
+              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
+          </td>`;
+        }
+        return `<td class="py-1.5 px-2 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
+      }).join('');
 
       return `
         <tr class="hover:bg-slate-50/80">
@@ -962,29 +1039,16 @@ function renderVariableTables() {
             ${escapeHtml(v.name)}
             ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
-          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px]">${escapeHtml(limText)}</td>
-          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px]">
-            ${prev.val !== null ? `<div>${prev.val}</div>${prev.fecha ? `<div class="text-[9px] text-slate-400">${escapeHtml(formatDisplayDate(prev.fecha))}</div>` : ''}` : '—'}
-          </td>
-          <td class="py-1.5 px-2 text-center">
-            <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(curRaw)}" placeholder="—"
-              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
-          </td>
+          ${sampleCells}
+          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
           <td class="py-1.5 px-2 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
-          <td class="py-1.5 px-2 text-center">
+          <td class="py-1.5 px-2 text-center whitespace-nowrap">
             <span class="inline-block px-2 py-0.5 rounded-full text-[10px] border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
           </td>
         </tr>
       `;
     }).join('');
 
-    const filteredIdx = getFilteredSampleIndices(comp);
-    const posFiltered = filteredIdx.indexOf(activeSampleIdx);
-    const prevSampleRef = posFiltered > 0 ? comp.samples[filteredIdx[posFiltered - 1]] : (activeSampleIdx > 0 ? comp.samples[activeSampleIdx - 1] : null);
-    const prevHeaderLabel = prevSampleRef && prevSampleRef.fecha
-      ? `Anterior (${formatDisplayDate(prevSampleRef.fecha)}${prevSampleRef.muestraNro ? ` · #${prevSampleRef.muestraNro}` : ''})`
-      : 'Muestra Anterior';
-    const curHeaderLabel = `Actual (${formatDisplayDate(sample.fecha)}${sample.muestraNro ? ` · #${sample.muestraNro}` : ''})`;
     sec.innerHTML = `
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-extrabold text-slate-900">
@@ -996,12 +1060,11 @@ function renderVariableTables() {
         <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
             <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
-              <th class="py-2 px-2.5">Variable</th>
-              <th class="py-2 px-2 text-center">Límite</th>
-              <th class="py-2 px-2 text-center">${escapeHtml(prevHeaderLabel)}</th>
-              <th class="py-2 px-2 text-center">${escapeHtml(curHeaderLabel)}</th>
-              <th class="py-2 px-2 text-center">Variación (▲ / ▼)</th>
-              <th class="py-2 px-2 text-center">Estado</th>
+              <th class="py-2 px-2.5">Parámetro</th>
+              ${last4.map((w) => `<th class="py-2 px-2 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="text-[10px] font-semibold mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
+              <th class="py-2 px-2 text-center whitespace-nowrap">Lím. Alerta/Crít.</th>
+              <th class="py-2 px-2 text-center whitespace-nowrap">Var.</th>
+              <th class="py-2 px-2 text-center whitespace-nowrap">Estado</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
@@ -1638,12 +1701,21 @@ async function exportOilPdf() {
   let warnCount = 0;
   const rows = [];
   const highlight = {};
+  const last4 = getLast4SamplesWindow(comp, activeSampleIdx);
+
+  const metaPdfRows = [
+    ['Datos · N° de muestra', ...last4.map((w) => w.sample.muestraNro || '-'), '-', '-'],
+    ['Datos · Fecha muestreo', ...last4.map((w) => w.sample.fecha || '-'), '-', '-'],
+    ['Datos · Horas equipo', ...last4.map((w) => w.sample.horasEquipo || 'SINREG'), '-', '-'],
+    ['Datos · Horas comp.', ...last4.map((w) => w.sample.horasComp || 'SINREG'), '-', '-'],
+    ['Datos · Horas aceite', ...last4.map((w) => w.sample.horasAceite || 'SINREG'), '-', '-'],
+    ['Datos · N° Aviso SAP', ...last4.map((w) => w.sample.avisoSap || '-'), '-', '-']
+  ];
+  metaPdfRows.forEach((r) => rows.push(r));
 
   comp.variables.forEach((v) => {
     const raw = s.values && s.values[v.key];
     const n = parseNum(raw);
-    const displayVal = raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw).trim() : '—';
-    const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
     const lim = getVarLimit(v);
     const ev = n !== null ? evalVariable(v, raw) : { level: 0 };
     if (ev.level === 3) critCount++;
@@ -1653,10 +1725,13 @@ async function exportOilPdf() {
     if (ev.level === 3) highlight[rows.length] = 'critical';
     else if (ev.level === 2) highlight[rows.length] = 'warning';
 
-    const varLabel = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
-    const limText = lim ? `${lim.warn} / ${lim.crit}` : '—';
-    const prevText = prev.val !== null ? `${prev.val} (${prev.fecha || 'ant.'})` : '—';
-    rows.push([v.group || 'General', varLabel, displayVal, prevText, limText, stateLabel]);
+    const varLabel = `${v.group || 'General'} · ${v.sublabel ? `${v.name} (${v.sublabel})` : v.name}`;
+    const limText = lim ? `${lim.warn} / ${lim.crit}` : '-';
+    const vals4 = last4.map((w) => {
+      const val = w.sample.values && w.sample.values[v.key];
+      return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '-';
+    });
+    rows.push([varLabel, ...vals4, limText, stateLabel]);
   });
 
   const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
@@ -1692,18 +1767,24 @@ async function exportOilPdf() {
         .map((ev) => `${formatDisplayDate(ev.fecha)} · ${(EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo}${ev.nota ? ` — ${ev.nota}` : ''}`)
     }] : []),
     {
-      heading: 'Resultados de Laboratorio vs. Muestra Anterior',
+      heading: `Resultados de Laboratorio · Últimas ${last4.length} Muestras`,
       table: {
-        headers: ['Grupo', 'Variable', 'Actual', 'Anterior', 'Lím. Alerta/Crít.', 'Estado'],
+        headers: [
+          'PARÁMETRO',
+          ...last4.map((w) => `${w.isActual ? 'ACTUAL' : 'ANT.'} (${w.sample.fecha || '-'})`),
+          'LÍM. ALERTA/CRÍT.',
+          'ESTADO'
+        ],
         rows,
-        widths: [1.1, 2.2, 0.9, 1.3, 1.1, 0.9],
+        widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
         highlight
       }
     }
   ];
 
   if (trendChart && trendChart.canvas) {
-    const varName = $('oilChartVar') && $('oilChartVar').selectedOptions[0] ? $('oilChartVar').selectedOptions[0].textContent : 'Variable';
+    const rawVarName = $('oilChartVar') && $('oilChartVar').selectedOptions[0] ? $('oilChartVar').selectedOptions[0].textContent : 'Variable';
+    const varName = String(rawVarName || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Tendencia histórica';
     sections.push({
       heading: 'Tendencia Histórica',
       image: {
