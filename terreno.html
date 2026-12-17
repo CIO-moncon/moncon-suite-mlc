@@ -90,71 +90,160 @@
       min-height: 44px;
     }
     /* Adaptación de alto contraste bajo luz solar ([data-theme="light"]) */
+    html[data-theme="light"] {
+      background-color: #f1f5f9;
+    }
     html[data-theme="light"] body.terreno-bg {
-      color: var(--mp-text, #0F172A);
+      color: #0f172a;
+    }
+    html[data-theme="light"] body.terreno-bg header {
+      background: #ffffff !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    html[data-theme="light"] body.terreno-bg header h1 {
+      color: #0f172a !important;
+    }
+    html[data-theme="light"] body.terreno-bg header #tUserLabel {
+      color: #475569 !important;
+    }
+    html[data-theme="light"] body.terreno-bg header #tNetBadge {
+      background-color: #ecfdf5 !important;
+      color: #047857 !important;
+      border-color: #6ee7b7 !important;
+    }
+    html[data-theme="light"] body.terreno-bg header #tLogoutBtn,
+    html[data-theme="light"] body.terreno-bg header #tPortalBackBtn {
+      background-color: #f8fafc !important;
+      color: #1e293b !important;
+      border-color: #cbd5e1 !important;
+    }
+    html[data-theme="light"] body.terreno-bg header #tLogoutBtn:hover {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+      border-color: #fca5a5 !important;
+    }
+    html[data-theme="light"] body.terreno-bg header #themeToggle {
+      background-color: #f1f5f9 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    html[data-theme="light"] body.terreno-bg .terreno-card {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    html[data-theme="light"] body.terreno-bg input.bg-slate-950,
+    html[data-theme="light"] body.terreno-bg select.bg-slate-950,
+    html[data-theme="light"] body.terreno-bg textarea.bg-slate-950 {
+      background-color: #ffffff !important;
+      border-color: #94a3b8 !important;
+      color: #0f172a !important;
+    }
+    html[data-theme="light"] body.terreno-bg input::placeholder,
+    html[data-theme="light"] body.terreno-bg textarea::placeholder {
+      color: #64748b !important;
+    }
+    html[data-theme="light"] body.terreno-bg .bg-slate-900:not(header) {
+      background-color: #e2e8f0 !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
     }
     html[data-theme="light"] body.terreno-bg .bg-blue-600 {
-      color: #FFFFFF !important;
+      background-color: #2c5a75 !important;
+      border-color: #2c5a75 !important;
+      color: #ffffff !important;
     }
     html[data-theme="light"] body.terreno-bg .bg-slate-800,
     html[data-theme="light"] body.terreno-bg .bg-slate-800\/70,
     html[data-theme="light"] body.terreno-bg .bg-slate-950\/80 {
-      background-color: var(--mp-surface-2, #F8FAFC) !important;
-      color: var(--mp-text, #0F172A) !important;
-      border-color: var(--mp-border, #CBD5E1) !important;
+      background-color: #f1f5f9 !important;
+      color: #1e293b !important;
+      border-color: #cbd5e1 !important;
     }
+    html[data-theme="light"] body.terreno-bg main .text-white:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.mic-recording),
     html[data-theme="light"] body.terreno-bg main .text-slate-100,
     html[data-theme="light"] body.terreno-bg main .text-slate-200,
     html[data-theme="light"] body.terreno-bg main .text-slate-300 {
-      color: var(--mp-text, #0F172A) !important;
+      color: #0f172a !important;
     }
     html[data-theme="light"] body.terreno-bg main .text-slate-400 {
-      color: var(--mp-text-muted, #475569) !important;
+      color: #475569 !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"] {
-      color: var(--status-warn, #D97706) !important;
-      background-color: var(--status-warn-bg) !important;
-      border-color: var(--status-warn-border) !important;
+      color: #92400e !important;
+      background-color: #fef3c7 !important;
+      border-color: #f59e0b !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"][data-active="true"] {
+      color: #ffffff !important;
+      background-color: #b45309 !important;
+      border-color: #92400e !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="CRITICO"] {
-      color: var(--status-crit, #DC2626) !important;
-      background-color: var(--status-crit-bg) !important;
-      border-color: var(--status-crit-border) !important;
+      color: #991b1b !important;
+      background-color: #fee2e2 !important;
+      border-color: #ef4444 !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="CRITICO"][data-active="true"] {
+      color: #ffffff !important;
+      background-color: #b91c1c !important;
+      border-color: #991b1b !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="NORMAL"] {
-      color: var(--status-ok, #059669) !important;
-      background-color: var(--status-ok-bg) !important;
-      border-color: var(--status-ok-border) !important;
+      color: #065f46 !important;
+      background-color: #d1fae5 !important;
+      border-color: #10b981 !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="NORMAL"][data-active="true"] {
+      color: #ffffff !important;
+      background-color: #047857 !important;
+      border-color: #065f46 !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"] {
-      color: var(--status-neutral, #64748B) !important;
-      background-color: var(--status-neutral-bg) !important;
-      border-color: var(--status-neutral-border) !important;
+      color: #334155 !important;
+      background-color: #e2e8f0 !important;
+      border-color: #94a3b8 !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"][data-active="true"] {
+      color: #ffffff !important;
+      background-color: #475569 !important;
+      border-color: #334155 !important;
     }
     html[data-theme="light"] body.terreno-bg #tTipBox {
-      background-color: var(--status-info-bg) !important;
-      border-color: var(--status-info-border) !important;
-      color: var(--mp-text, #0F172A) !important;
+      background-color: #eff6ff !important;
+      border-color: #93c5fd !important;
+      color: #1e3a8a !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tTipBox i {
+      color: #b45309 !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tQueueBanner {
+      background-color: #fef3c7 !important;
+      border-color: #f59e0b !important;
     }
     html[data-theme="light"] body.terreno-bg #tOpenMapBtn,
     html[data-theme="light"] body.terreno-bg main .text-sky-300,
     html[data-theme="light"] body.terreno-bg main .text-blue-300,
     html[data-theme="light"] body.terreno-bg main .text-blue-200 {
-      color: #0369A1 !important;
+      color: #0369a1 !important;
     }
-    html[data-theme="light"] body.terreno-bg main .text-purple-200 {
-      color: #6D28D9 !important;
+    html[data-theme="light"] body.terreno-bg main .text-purple-200,
+    html[data-theme="light"] body.terreno-bg main .text-purple-300 {
+      color: #6d28d9 !important;
     }
     html[data-theme="light"] body.terreno-bg main .text-amber-200,
     html[data-theme="light"] body.terreno-bg main .text-amber-300 {
-      color: #B45309 !important;
+      color: #92400e !important;
     }
     html[data-theme="light"] body.terreno-bg main .text-emerald-300,
     html[data-theme="light"] body.terreno-bg main .text-emerald-400 {
       color: #047857 !important;
     }
+    html[data-theme="light"] body.terreno-bg main .text-rose-300,
     html[data-theme="light"] body.terreno-bg main .text-rose-400 {
-      color: #DC2626 !important;
+      color: #b91c1c !important;
     }
     .chip-btn { transition: all .15s ease; }
     .chip-btn:active { transform: scale(0.96); }
@@ -179,6 +268,10 @@
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3">
     <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
+        <a id="tPortalBackBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold shrink-0" title="Volver al Portal MONCON">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span class="hidden sm:inline">Portal</span>
+        </a>
         <img src="./assets/logo-cpf.png" alt="CPF" class="h-8 w-8 rounded-lg object-contain bg-white p-1 border border-slate-200 shadow-sm" />
         <div class="min-w-0">
           <h1 class="text-sm font-bold leading-tight truncate text-white">CPF Terreno</h1>
