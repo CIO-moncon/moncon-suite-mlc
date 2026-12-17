@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 
@@ -344,7 +344,7 @@ export function mountPanchaFloatingWidget() {
 
   const root = document.createElement('div');
   root.id = FAB_ID;
-  root.className = 'fixed bottom-16 right-5 z-50 flex flex-col items-end gap-2.5 print:hidden';
+  root.className = 'fixed bottom-4 right-5 z-50 flex flex-col items-end gap-2.5 print:hidden';
 
   root.innerHTML = `
     <div id="panchaAutoPrompt" class="hidden max-w-[19rem] rounded-2xl bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] text-[var(--mp-text)] shadow-xl p-3 space-y-2">
@@ -365,8 +365,8 @@ export function mountPanchaFloatingWidget() {
             ${PANCHA_AVATAR_SVG}
           </span>
           <div class="min-w-0">
-            <div class="text-sm font-bold text-[var(--mp-text)] leading-tight truncate">Pancha</div>
-            <div class="text-[11px] text-[var(--mp-accent)] leading-tight truncate font-medium">Asistente de Diagnóstico CPF</div>
+            <div class="text-sm font-bold text-[var(--mp-text)] leading-tight truncate">Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></div>
+            <div class="text-[11px] text-[var(--mp-accent-text)] leading-tight truncate font-medium">Asistente de Diagnóstico CPF</div>
           </div>
         </div>
         <button id="panchaCloseBtn" type="button" class="w-7 h-7 rounded-lg bg-[var(--mp-surface)] hover:bg-[var(--mp-accent-bg)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] flex items-center justify-center transition" title="Cerrar">
@@ -383,7 +383,7 @@ export function mountPanchaFloatingWidget() {
           <textarea id="panchaDescInput" rows="2" placeholder="Complemento opcional (si quieres agregar una nota extra)..." class="w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)] resize-none"></textarea>
           <button id="panchaSubmitBtn" type="submit" class="w-full py-2.5 px-3 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>Analizar equipo con Pancha</span>
+            <span>Analizar equipo con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
           </button>
         </form>
 
@@ -391,9 +391,9 @@ export function mountPanchaFloatingWidget() {
       </div>
     </div>
 
-    <button id="panchaFabBtn" type="button" class="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--mp-surface)] hover:bg-[var(--mp-surface-2)] text-[var(--mp-text)] font-bold text-xs shadow-xl border-2 border-[var(--mp-accent)] transition-all" title="Abrir Pancha · Asistente de Diagnóstico CPF" aria-label="Abrir Pancha">
+    <button id="panchaFabBtn" type="button" class="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--mp-surface)] hover:bg-[var(--mp-surface-2)] text-[var(--mp-text)] font-bold text-xs shadow-xl border-2 border-[var(--mp-accent)] transition-all" title="Abrir PanchItA · Asistente de Diagnóstico CPF" aria-label="Abrir PanchItA">
       ${PANCHA_AVATAR_SVG}
-      <span class="pr-1">Pancha</span>
+      <span class="pr-1">Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
     </button>
   `;
 

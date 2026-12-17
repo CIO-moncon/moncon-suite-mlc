@@ -1569,3 +1569,14 @@ html.moncon-readonly [data-moncon-write="1"] {
   cursor: not-allowed !important;
   filter: grayscale(0.45);
 }
+
+
+/* --- Marca visual PanchItA (destacando I y A en color de acento/info) ------ */
+.panchita-ia {
+  color: var(--status-info);
+  font-weight: 900;
+}
+.mp-btn--primary .panchita-ia,
+button[class*="bg-[var(--mp-accent)]"] .panchita-ia {
+  color: #fde047;
+}

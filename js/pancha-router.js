@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import {
   resolverEspecialista,
   construirPromptUsuario,

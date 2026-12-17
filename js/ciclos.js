@@ -21,7 +21,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-17o';
+} from './config-planta.js?v=2026-12-17x';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,
@@ -30,7 +30,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-17p';
+} from './ciclos-sync.js?v=2026-12-17x';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
@@ -45,7 +45,7 @@ const NODE_DYNAMOX = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';
 const NODE_CONTROL_SAP = COL.controlSap || 'moncon_control_sap_v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
-const DEFAULT_CYCLE_FALLBACK = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 30;
+const DEFAULT_CYCLE_FALLBACK = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 28;
 const CYCLE_MIN = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.rangoCicloDias && CONFIG_PLANTA.operativo.rangoCicloDias.min) || 1;
 const CYCLE_MAX = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.rangoCicloDias && CONFIG_PLANTA.operativo.rangoCicloDias.max) || 365;
 
@@ -921,7 +921,7 @@ function renderCiclosAnalytics(allEquipments) {
   if (elBacklog) elBacklog.textContent = `${weeks} sem`;
   if (elBacklogSub) elBacklogSub.textContent = `${vencidos.length} vencidos activos ÷ ${cap} eq./sem`;
 
-  const segList = active.filter((e) => e.cycleDays < 30 || e.findingCount > 0 || Boolean(e.findingId));
+  const segList = active.filter((e) => e.cycleDays < DEFAULT_CYCLE_FALLBACK || e.findingCount > 0 || Boolean(e.findingId));
   const segOk = segList.filter((e) => e.status !== 'VENCIDO').length;
   const elSeg = document.getElementById('kpiSegCompliance');
   const elSegSub = document.getElementById('kpiSegSub');
@@ -1753,7 +1753,7 @@ async function resetAllCyclesTo30() {
   }
   const ok = await window.MonconUI.confirm({
     title: 'Restablecer ciclos objetivo',
-    message: 'Todos los equipos volverán al ciclo objetivo estándar de su Área Real (30D en proceso planta / 90D en líneas eléctricas).',
+    message: 'Todos los equipos volverán al ciclo objetivo estándar de su Área Real (28D en proceso planta / 90D en líneas eléctricas).',
     confirmText: 'Restablecer',
     tone: 'danger',
     icon: 'fa-rotate-left'
@@ -1998,7 +1998,7 @@ function getProyeccionPmsItems(allEquipments) {
     if (q && !`${item.equipo} ${item.area} ${item.note || ''} ${item.lastEjecAct || ''}`.toLowerCase().includes(q)) return;
 
     const exactMatch = item.projectedPms === targetPms;
-    const isShortCycle = item.cycleDays < 30;
+    const isShortCycle = item.cycleDays < DEFAULT_CYCLE_FALLBACK;
     const isOverdue = item.status === 'VENCIDO';
 
     let motivo = null;

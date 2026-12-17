@@ -20,7 +20,7 @@
     ::-webkit-scrollbar-thumb { border-radius: 4px; }
     input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -33,7 +33,7 @@
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -57,7 +57,7 @@
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span id="pmsBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Consolidado PMS49</span>
         </div>
-        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Ciclo Estándar 30D + Seguimientos Personalizados</p>
+        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Ciclo Estándar 28D + Seguimientos Personalizados</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -136,7 +136,7 @@
           <i class="fa-solid fa-crosshairs"></i>
         </div>
         <div id="kpiSeguimiento" class="mp-tabular text-2xl font-extrabold text-purple-700 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-500 mt-1">Ciclo modificado ≠ 30D</div>
+        <div class="text-[11px] text-slate-500 mt-1">Ciclo modificado ≠ 28D</div>
       </div>
 
       <div onclick="setQuickStatus('ALDIA')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
@@ -197,7 +197,7 @@
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-purple-700"><i class="fa-solid fa-shield-halved mr-1.5"></i>Cumplimiento en Seguimiento / Hallazgos</div>
             <div id="kpiSegCompliance" class="text-xl font-extrabold text-purple-700 mono mt-0.5">—</div>
-            <div id="kpiSegSub" class="text-[11px] text-slate-500">Equipos con ciclo &lt; 30d o hallazgo activo</div>
+            <div id="kpiSegSub" class="text-[11px] text-slate-500">Equipos con ciclo &lt; 28d o hallazgo activo</div>
           </div>
           <i class="fa-solid fa-bullseye text-2xl text-purple-300"></i>
         </div>
@@ -236,7 +236,7 @@
         <div class="flex items-center gap-2">
           <button id="tabConsolidadoBtn" onclick="switchTab('consolidado')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2">
             <i class="fa-solid fa-gauge-high"></i>
-            <span>Consolidado por Equipo (Ciclos 30D / Seguimiento)</span>
+            <span>Consolidado por Equipo (Ciclos 28D / Seguimiento)</span>
           </button>
           <button id="tabHistorialBtn" onclick="switchTab('historial')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-list-check"></i>
@@ -282,7 +282,7 @@
             <option value="PROX_Y_VENC">⚠️ Próximos + Vencidos (≤ 7d)</option>
             <option value="PROXIMO">🟡 Próximos a vencer (0 a 7 días)</option>
             <option value="VENCIDO">🔴 Vencidos (&lt; 0 días)</option>
-            <option value="SEGUIMIENTO">🟣 En Seguimiento (Ciclo ≠ 30D)</option>
+            <option value="SEGUIMIENTO">🟣 En Seguimiento (Ciclo ≠ 28D)</option>
             <option value="ALDIA">🟢 Al día (&gt; 7 días)</option>
             <option value="FUERA_DE_LINEA">⚪ Stand By / F/S (Plomo)</option>
             <option value="SIN_MEDICION">🔵 Sin ejecución registrada</option>
@@ -313,7 +313,7 @@
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="text-xs text-slate-500">
           Mostrando <span id="visibleCount" class="font-bold text-slate-900 mono">0</span> equipos consolidados ·
-          <span class="text-slate-500">Edita directamente la columna <strong class="text-purple-700">Ciclo (Días)</strong> para poner un equipo en seguimiento (ej. 7, 14, 15 días) o volver a 30D.</span>
+          <span class="text-slate-500">Edita directamente la columna <strong class="text-purple-700">Ciclo (Días)</strong> para poner un equipo en seguimiento (ej. 7, 14, 15 días) o volver a 28D.</span>
           <span class="text-sky-700 font-semibold">La Proyección PMS muestra la próxima medición según el ciclo.</span>
         </div>
         <div id="uploadBanner" class="hidden text-xs text-emerald-700 font-medium flex items-center gap-1.5">
@@ -463,7 +463,7 @@
             <button type="button" onclick="setModalDays(14)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">14D (Quincenal)</button>
             <button type="button" onclick="setModalDays(15)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">15D (Seguimiento)</button>
             <button type="button" onclick="setModalDays(21)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">21D</button>
-            <button type="button" onclick="setModalDays(30)" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">30D (Estándar)</button>
+            <button type="button" onclick="setModalDays(28)" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">28D (Estándar)</button>
           </div>
           <input type="number" id="editCycleDays" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 mono focus:outline-none focus:border-purple-300" />
         </div>
@@ -560,7 +560,7 @@
         <h3 class="text-base font-bold text-slate-900">Ajuste Masivo de Días de Ciclo</h3>
         <button onclick="closeModal('batchModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="text-xs text-slate-500">Aplica un ciclo personalizado a varios equipos a la vez (separados por coma o espacio) o restablece todos a 30 días.</p>
+      <p class="text-xs text-slate-500">Aplica un ciclo personalizado a varios equipos a la vez (separados por coma o espacio) o restablece todos a 28 días.</p>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Equipos (ej: MH2702, MH3321, MH3323, MH2706)</label>
         <textarea id="batchEquipos" rows="3" placeholder="MH2702, MH3321, MH3323..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 mono uppercase focus:outline-none focus:border-purple-300"></textarea>
@@ -576,7 +576,7 @@
         </div>
       </div>
       <div class="flex items-center justify-between pt-2 border-t border-slate-200">
-        <button onclick="resetAllCyclesTo30()" class="text-xs text-rose-700 hover:underline">Restaurar todos a 30D</button>
+        <button onclick="resetAllCyclesTo30()" class="text-xs text-rose-700 hover:underline">Restaurar todos a 28D</button>
         <div class="flex gap-2">
           <button onclick="closeModal('batchModal')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
           <button onclick="applyBatchCycles()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-purple-500 text-white">Aplicar</button>
@@ -635,6 +635,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ciclos.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/ciclos.js?v=2026-12-17x"></script>
 </body>
 </html>

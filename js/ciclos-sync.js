@@ -18,7 +18,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-17o';
+} from './config-planta.js?v=2026-12-17x';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -570,7 +570,7 @@ export async function sincronizarEventoCicloPorArea({
 
   const nextCfg = {
     ...prevCfg,
-    cycleDays: Number(prevCfg.cycleDays) || Number(reglasArea.cicloObjetivoDias) || 30,
+    cycleDays: Number(prevCfg.cycleDays) || Number(reglasArea.cicloObjetivoDias) || 28,
     areaReal,
     ultimoCiclo: {
       estado: realizado ? 'MEDIDO' : 'NO_MEDIDO',
@@ -698,7 +698,7 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
     const areaReal = resolverAreaRealEquipo(eq, sampleArea, activosLookup);
     const reglasArea = obtenerReglasArea(areaReal);
     const prevCfg = (currentConfig[eq] && typeof currentConfig[eq] === 'object') ? currentConfig[eq] : {};
-    const cycleDays = Number(prevCfg.cycleDays) || Number(reglasArea.cicloObjetivoDias) || 30;
+    const cycleDays = Number(prevCfg.cycleDays) || Number(reglasArea.cicloObjetivoDias) || 28;
 
     const activeSensors = sensors.filter((s) => String(s.estadoConexion || '').toUpperCase() !== 'FUERA_DE_SERVICIO');
     let latestDate = '';

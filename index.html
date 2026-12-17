@@ -63,7 +63,7 @@
       border-color: rgba(248, 113, 113, 0.68);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -76,7 +76,7 @@
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -362,7 +362,7 @@
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
               <i class="fa-solid fa-robot text-[var(--mp-accent-text)]"></i>
-              <span>Propuestas de Pancha</span>
+              <span>Propuestas de Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
             </h3>
             <span id="panchaPropuestasCount" class="mp-chip mp-chip--neutral">0 pendientes</span>
           </div>
@@ -700,12 +700,12 @@
 
   <script type="module">
     import { db, ref, onValue } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-17o';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-17x';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-17p';
+    } from './js/ciclos-sync.js?v=2026-12-17x';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

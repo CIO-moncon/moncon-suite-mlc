@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17o';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17x';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
@@ -199,6 +199,8 @@ let initialMonthApplied = false;
 let activeExcelImport = null;
 let adherenceChartInstance = null;
 let deviationsChartInstance = null;
+let consolidadoChartInstance = null;
+let consolidadoGroupBy = 'semana'; // 'semana' | 'area'
 
 // ============================================================================
 // UTILIDADES DE SEMANA PMS, FECHAS, NORMALIZACIÓN Y PERMISOS
@@ -514,8 +516,18 @@ function syncRulesFormUI() {
 /**
  * Motor de Auto-Clasificación SAP (PMS_PROGRAMADO vs EMERGENTE)
  */
-function autoClassifySapOrder({ claseOrden, planMantenimiento, prioridad, descripcionTrabajo, fechaCreacion, semanaPlanificada }) {
+function autoClassifySapOrder({ numeroOrden, claseOrden, planMantenimiento, prioridad, descripcionTrabajo, fechaCreacion, semanaPlanificada }) {
   const rules = classificationRules || DEFAULT_CLASSIFICATION_RULES;
+  const omClean = String(numeroOrden == null ? '' : numeroOrden).trim().replace(/^0+(?=\d)/, '');
+
+  // 0. Regla directa por prefijo de N° Orden SAP (OM): 2* -> Emergente, 3* -> Programada
+  if (omClean.startsWith('2')) {
+    return { tipoOrden: 'EMERGENTE', motivoAuto: 'Prefijo OM 2* (Emergente)' };
+  }
+  if (omClean.startsWith('3')) {
+    return { tipoOrden: 'PMS_PROGRAMADO', motivoAuto: 'Prefijo OM 3* (Programada)' };
+  }
+
   const clase = normalizeUpperPlain(claseOrden);
   const plan = String(planMantenimiento == null ? '' : planMantenimiento).trim();
   const prio = normalizeUpperPlain(prioridad);
@@ -766,6 +778,7 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
       clasificacionAuto = existing.clasificacionAuto || 'Reclasificado manual';
     } else {
       const classified = autoClassifySapOrder({
+        numeroOrden,
         claseOrden,
         planMantenimiento,
         prioridad,
@@ -1301,6 +1314,10 @@ function computeKpis(periodOrders) {
   const emergentesAll = periodOrders.filter((o) => o.tipoOrden === 'EMERGENTE');
   const emergentesExec = emergentesAll.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
 
+  const consolidadoExec = pmsExec.length + emergentesExec.length;
+  const consolidadoPct = pmsAll.length > 0 ? Math.round((consolidadoExec / pmsAll.length) * 1000) / 10 : null;
+  const quiebrePct = consolidadoExec > 0 ? Math.round((emergentesExec.length / consolidadoExec) * 1000) / 10 : 0;
+
   const reprogPend = periodOrders.filter((o) => o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
   const markedReprog = periodOrders.filter((o) => o.reprogramado);
 
@@ -1308,6 +1325,9 @@ function computeKpis(periodOrders) {
     pmsTotal: pmsAll.length,
     pmsExec: pmsExec.length,
     adherenciaPct,
+    consolidadoExec,
+    consolidadoPct,
+    quiebrePct,
     notifiedTotal: notifiedAll.length,
     withAttachment: withAttachment.length,
     withoutAttachment: withoutAttachment.length,
@@ -1362,6 +1382,9 @@ function updateKpiCards() {
   setText('kpiAdherencia', k.pmsTotal > 0 ? `${k.adherenciaPct.toFixed(1)}%` : '—');
   setText('kpiAdherenciaSub', `${k.pmsExec} / ${k.pmsTotal} PMS ejecutados · Meta ${metaKpi}%`);
 
+  setText('kpiConsolidado', k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : (k.consolidadoExec > 0 ? `${k.consolidadoExec} OM` : '—'));
+  setText('kpiConsolidadoSub', `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. vs ${k.pmsTotal} prog.${k.consolidadoExec > 0 ? ` (${k.quiebrePct.toFixed(0)}% quiebre)` : ''}`);
+
   setText('kpiAdjuntos', k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—');
   setText('kpiAdjuntosSub', `${k.withAttachment} con informe · ${k.withoutAttachment} sin adjunto`);
 
@@ -1396,6 +1419,150 @@ function renderCharts() {
 
   renderAdherenceChart(textColor, gridColor, scale, dpr);
   renderDeviationsChart(textColor, gridColor, scale, dpr);
+  renderConsolidadoChart(textColor, gridColor, scale, dpr);
+}
+
+function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
+  const canvas = document.getElementById('consolidadoChart');
+  if (!canvas || !window.Chart) return;
+
+  const dark = isDarkTheme();
+  const areaVal = document.getElementById('areaFilter')?.value || 'ALL';
+  const buckets = new Map();
+
+  if (consolidadoGroupBy === 'area') {
+    const period = getPeriodOrders();
+    period.forEach((o) => {
+      const key = o.area || 'SIN ÁREA';
+      if (!buckets.has(key)) buckets.set(key, { prog: 0, progExec: 0, emergExec: 0 });
+      const b = buckets.get(key);
+      const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
+      if (o.tipoOrden === 'PMS_PROGRAMADO') {
+        b.prog += 1;
+        if (isExec) b.progExec += 1;
+      } else if (o.tipoOrden === 'EMERGENTE' && isExec) {
+        b.emergExec += 1;
+      }
+    });
+  } else {
+    const source = areaVal === 'ALL' ? ordersList : ordersList.filter((o) => o.area === areaVal);
+    source.forEach((o) => {
+      const key = o.semanaPlanificada || 'SIN SEM';
+      if (!buckets.has(key)) buckets.set(key, { prog: 0, progExec: 0, emergExec: 0 });
+      const b = buckets.get(key);
+      const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
+      if (o.tipoOrden === 'PMS_PROGRAMADO') {
+        b.prog += 1;
+        if (isExec) b.progExec += 1;
+      } else if (o.tipoOrden === 'EMERGENTE' && isExec) {
+        b.emergExec += 1;
+      }
+    });
+  }
+
+  let keys = Array.from(buckets.keys());
+  if (consolidadoGroupBy === 'semana') {
+    keys = keys.sort((a, b) => weekSortValue(a) - weekSortValue(b) || a.localeCompare(b)).slice(-8);
+  } else {
+    keys = keys.sort((a, b) => ((buckets.get(b).prog + buckets.get(b).emergExec) - (buckets.get(a).prog + buckets.get(a).emergExec)));
+  }
+
+  const labels = keys.length ? keys : ['Sin datos'];
+  const progArr = keys.length ? keys.map((k) => buckets.get(k).prog) : [0];
+  const progExecArr = keys.length ? keys.map((k) => buckets.get(k).progExec) : [0];
+  const emergExecArr = keys.length ? keys.map((k) => buckets.get(k).emergExec) : [0];
+
+  const totProg = progArr.reduce((a, b) => a + b, 0);
+  const totExec = progExecArr.reduce((a, b) => a + b, 0) + emergExecArr.reduce((a, b) => a + b, 0);
+  const pctBadge = totProg > 0 ? `${((totExec / totProg) * 100).toFixed(1)}% vs prog.` : `${totExec} ejecutadas`;
+  setText('consolidadoSummaryBadge', `${totExec} / ${totProg} OM (${pctBadge})`);
+
+  if (consolidadoChartInstance) consolidadoChartInstance.destroy();
+  consolidadoChartInstance = new window.Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Realizado Programa (OM 3*)',
+          data: progExecArr,
+          backgroundColor: dark ? '#3b6e8f' : '#2c5a75',
+          borderRadius: 4,
+          stack: 'ejecutado',
+          order: 2
+        },
+        {
+          type: 'bar',
+          label: 'Emergentes Realizadas (OM 2*)',
+          data: emergExecArr,
+          backgroundColor: dark ? '#fb923c' : '#f59e0b',
+          borderRadius: 4,
+          stack: 'ejecutado',
+          order: 2
+        },
+        {
+          type: 'line',
+          label: 'Total Programado (OM 3*)',
+          data: progArr,
+          borderColor: dark ? '#e5e7eb' : '#0f172a',
+          backgroundColor: dark ? '#e5e7eb' : '#0f172a',
+          borderWidth: 2.2 * scale,
+          borderDash: [6, 4],
+          pointRadius: 4 * scale,
+          pointHoverRadius: 6 * scale,
+          tension: 0.15,
+          fill: false,
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: dpr,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { color: textColor, font: { size: 11 * scale, weight: '600' }, boxWidth: 12 * scale }
+        },
+        tooltip: {
+          callbacks: {
+            afterBody(items) {
+              if (!items || !items.length) return '';
+              const i = items[0].dataIndex;
+              const p = progArr[i] || 0;
+              const pe = progExecArr[i] || 0;
+              const ee = emergExecArr[i] || 0;
+              const tot = pe + ee;
+              const adh = p > 0 ? `${((pe / p) * 100).toFixed(1)}%` : '—';
+              const cap = p > 0 ? `${((tot / p) * 100).toFixed(1)}%` : '—';
+              const brecha = pe - p;
+              return [
+                `────────────────────`,
+                `Consolidado (Prog+Emerg): ${tot} OM (${cap} vs prog.)`,
+                `Adherencia pura programa: ${adh} (brecha ${brecha})`
+              ];
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { color: textColor, font: { size: 11 * scale } },
+          grid: { display: false }
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { color: textColor, precision: 0, font: { size: 11 * scale } },
+          grid: { color: gridColor }
+        }
+      }
+    }
+  });
 }
 
 function buildAdherenceSeries(sourceOrders, limit = 12) {
@@ -2545,6 +2712,12 @@ async function exportOperationalSapPdf() {
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
+          label: 'Consolidado vs Prog.',
+          value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
+          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
+          tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
+        },
+        {
           label: 'Adjuntos Técnicos',
           value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
           sub: `${k.withAttachment} con adj. · ${k.withoutAttachment} sin adj.`,
@@ -2841,6 +3014,12 @@ async function exportExecutiveSapPdf() {
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
+          label: 'Consolidado vs Prog.',
+          value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
+          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
+          tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
+        },
+        {
           label: 'Adjuntos Técnicos',
           value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
           sub: `${k.withAttachment} OK · ${k.withoutAttachment} faltan`,
@@ -2956,6 +3135,19 @@ function bindEvents() {
       if (file) handleExcelFile(file);
     });
   }
+
+  document.getElementById('btnConsolidadoPorSemana')?.addEventListener('click', () => {
+    consolidadoGroupBy = 'semana';
+    document.getElementById('btnConsolidadoPorSemana')?.classList.add('mp-btn--primary');
+    document.getElementById('btnConsolidadoPorArea')?.classList.remove('mp-btn--primary');
+    renderCharts();
+  });
+  document.getElementById('btnConsolidadoPorArea')?.addEventListener('click', () => {
+    consolidadoGroupBy = 'area';
+    document.getElementById('btnConsolidadoPorArea')?.classList.add('mp-btn--primary');
+    document.getElementById('btnConsolidadoPorSemana')?.classList.remove('mp-btn--primary');
+    renderCharts();
+  });
 
   document.getElementById('tabBtnSapOrdenes')?.addEventListener('click', () => switchSapMainTab('ordenes'));
   document.getElementById('tabBtnCruceCiclosSap')?.addEventListener('click', () => switchSapMainTab('cruce'));

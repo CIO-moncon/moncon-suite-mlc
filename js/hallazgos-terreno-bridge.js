@@ -14,7 +14,7 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
@@ -107,10 +107,10 @@ function mountUiElements() {
   document.body.appendChild(modal);
   document.getElementById('tmCloseBtn').addEventListener('click', () => modal.classList.add('hidden'));
 
-  // Controles discretos de alertas en tiempo real (esquina inferior derecha)
+  // Controles discretos de alertas en tiempo real (separados de PanchItA)
   const dock = document.createElement('div');
   dock.id = 'terrenoNotifDock';
-  dock.className = 'fixed bottom-4 right-4 z-40 flex items-center gap-2';
+  dock.className = 'fixed bottom-[4.75rem] right-5 sm:bottom-4 sm:right-44 z-40 flex items-center gap-2 print:hidden';
   dock.innerHTML = `
     <button id="tmMigrateBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 shadow-lg" title="Migrar fotos Base64 antiguas a Firebase Storage para acelerar la carga">
       <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i><span id="tmMigrateLabel">Optimizar fotos</span>

@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update } from './firebase-config.js';
-import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17o';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17x';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 

@@ -90,7 +90,7 @@ export const CONFIG_PLANTA = {
   // ---------------------------------------------------------------------------
   reglaAreaPorDefecto: {
     proceso: 'Operación General de Planta',
-    cicloObjetivoDias: 30,
+    cicloObjetivoDias: 28,
     requiereDynamox: true,
     modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
     tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -113,7 +113,7 @@ export const CONFIG_PLANTA = {
   reglasPorArea: {
     'AREA 49': {
       proceso: 'Transporte de Mineral y Correas 49',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -133,7 +133,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 50': {
       proceso: 'Acopio, Alimentadores Vibratorios y Colectores de Polvo',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -153,7 +153,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 51': {
       proceso: 'Chancado Primario y Transporte Primario',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
@@ -176,7 +176,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 52': {
       proceso: 'Chancado Terciario (HPGR), Alimentadores y Correas',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
@@ -198,7 +198,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 53': {
       proceso: 'Separación Magnética Primaria y Transporte',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -218,7 +218,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 54': {
       proceso: 'Harneros de Clasificación y Correas',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
@@ -239,7 +239,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 55': {
       proceso: 'Apilamiento, Rechazo y Correas de Descarga',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -259,7 +259,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 61': {
       proceso: 'Planta de Beneficio, Tambores Magnéticos y Correas',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -279,7 +279,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 82': {
       proceso: 'Chancado Secundario, Harneros Excitatrices y Tambores Magnéticos',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
@@ -301,7 +301,7 @@ export const CONFIG_PLANTA = {
     },
     'AREA 84': {
       proceso: 'Carguío, Despacho de Concentrado y Correas',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: true,
       modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
@@ -321,7 +321,7 @@ export const CONFIG_PLANTA = {
     },
     SSEE: {
       proceso: 'Subestaciones Eléctricas de Potencia',
-      cicloObjetivoDias: 30,
+      cicloObjetivoDias: 28,
       requiereDynamox: false,
       modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
       tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
@@ -618,7 +618,7 @@ export const CONFIG_PLANTA = {
       VENCIDO: { etiqueta: '🔴 Vencidos (< 0 días)', prioridad: 3, orden: 0, css: 'status-crit' },
       PROXIMO: { etiqueta: '🟡 Próximos (0 a 7 días)', prioridad: 2, orden: 1, css: 'status-caution' },
       PROX_Y_VENC: { etiqueta: '⚠️ Próximos + Vencidos (≤ 7d)', prioridad: 2, orden: 1, css: 'status-warn' },
-      SEGUIMIENTO: { etiqueta: '🟣 En Seguimiento (Ciclo ≠ 30D)', prioridad: 1, orden: 2, css: 'status-info' },
+      SEGUIMIENTO: { etiqueta: '🟣 En Seguimiento (Ciclo ≠ 28D)', prioridad: 1, orden: 2, css: 'status-info' },
       ALDIA: { etiqueta: '🟢 Al día (> 7 días)', prioridad: 1, orden: 3, css: 'status-ok' },
       SIN_MEDICION: { etiqueta: '🔵 Sin ejecución registrada', prioridad: 0, orden: 4, css: 'status-info' },
       FUERA_DE_LINEA: { etiqueta: '⚪ Stand By / F/S (Plomo)', prioridad: 0, orden: 5, css: 'status-neutral' }
@@ -722,7 +722,7 @@ export const CONFIG_PLANTA = {
   // Constantes operativas compartidas
   // ---------------------------------------------------------------------------
   operativo: {
-    cicloEstandarDias: 30,
+    cicloEstandarDias: 28,
     umbralProximoDias: 7,
     presetsCicloDias: [7, 14, 15, 21, 30],
     rangoCicloDias: { min: 1, max: 365 },

@@ -40,7 +40,7 @@
       transform: scale(1.005);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -53,7 +53,7 @@
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -190,15 +190,24 @@
       </div>
     </section>
 
-    <!-- 5 TARJETAS KPI SUPERIORES -->
-    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
+    <!-- 6 TARJETAS KPI SUPERIORES -->
+    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
       <div id="kpiCardAdherencia" class="glass-card rounded-xl p-4 border-l-4 border-l-emerald-500 transition">
         <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
           <span>% ADHERENCIA PROGRAMA</span>
           <i id="kpiAdherenciaIcon" class="fa-solid fa-bullseye text-emerald-600"></i>
         </div>
-        <div id="kpiAdherencia" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0%</div>
+        <div id="kpiAdherencia" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">—</div>
         <div id="kpiAdherenciaSub" class="text-[11px] text-slate-500 mt-1">0 / 0 PMS ejecutados · Meta 90%</div>
+      </div>
+
+      <div id="kpiCardConsolidado" class="glass-card rounded-xl p-4 border-l-4 border-l-indigo-500 transition" title="Suma de Programadas Realizadas (OM 3*) + Emergentes Realizadas (OM 2*) comparado contra el Total Programado">
+        <div class="flex items-center justify-between text-xs font-semibold text-indigo-700">
+          <span>CONSOLIDADO VS PROG.</span>
+          <i class="fa-solid fa-layer-group text-indigo-600"></i>
+        </div>
+        <div id="kpiConsolidado" class="mp-tabular text-2xl font-extrabold text-indigo-700 mt-1.5 mono">—</div>
+        <div id="kpiConsolidadoSub" class="text-[11px] text-slate-500 mt-1">0 Prog. + 0 Emerg. vs 0 prog.</div>
       </div>
 
       <div id="kpiCardAdjuntos" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-blue-400 transition border-l-4 border-l-blue-600">
@@ -267,6 +276,26 @@
         </div>
         <div class="chart-box flex-1">
           <canvas id="deviationsChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Gráfico Consolidado: Realizado Programa + Emergentes vs Programado -->
+      <div class="glass-card rounded-xl p-4 lg:col-span-12 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-200">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+              <i class="fa-solid fa-chart-column text-indigo-600 mr-1.5"></i>Consolidado de Ejecución · Realizado Programa (OM 3*) + Emergentes (OM 2*) vs. Programado
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">La barra apilada muestra el trabajo total ejecutado (Programado + Emergente) comparado contra la línea del programa semanal</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="consolidadoSummaryBadge" class="text-[11px] font-bold text-slate-500 mono mr-1">—</span>
+            <button id="btnConsolidadoPorSemana" type="button" class="mp-btn mp-btn--primary py-1 px-2.5 text-[11px]">Por Semana</button>
+            <button id="btnConsolidadoPorArea" type="button" class="mp-btn py-1 px-2.5 text-[11px]">Por Área</button>
+          </div>
+        </div>
+        <div class="chart-box flex-1">
+          <canvas id="consolidadoChart"></canvas>
         </div>
       </div>
     </section>
@@ -843,6 +872,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/control-sap.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/control-sap.js?v=2026-12-17w"></script>
 </body>
 </html>
