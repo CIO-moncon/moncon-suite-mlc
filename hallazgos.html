@@ -55,12 +55,12 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <button onclick="openNewFindingModal()" data-roles="administrador,analista" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
+        <button onclick="openNewFindingModal()" data-roles="administrador,analista" data-write-action="1" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-plus"></i>
           <span>Nuevo Hallazgo</span>
         </button>
 
-        <label data-roles="administrador,analista" class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
+        <label data-roles="administrador,analista" data-write-action="1" class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
           <i class="fa-solid fa-file-import text-blue-200"></i>
           <span class="hidden sm:inline">Importar Excel / JSON</span>
           <input type="file" id="importFileInput" accept=".xlsx,.xls,.json" class="hidden" />
@@ -72,7 +72,7 @@
         </button>
 
         
-        <button onclick="openGerenciaModal()" data-roles="administrador,analista" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
+        <button onclick="openGerenciaModal()" data-roles="administrador,analista" data-write-action="1" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span class="hidden md:inline">Minuta Gerencia (IA OCR)</span>
         </button>
@@ -520,21 +520,25 @@
           <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
-        <!-- FOTO REFERENCIAL -->
+        <!-- EVIDENCIA MULTIMEDIA (MÚLTIPLES FOTOS Y VIDEOS COMPRIMIDOS) -->
         <div class="sm:col-span-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span class="block text-xs font-semibold text-slate-700"><i class="fa-solid fa-image text-blue-700 mr-1.5"></i>Foto Referencial (Terreno / Termograma / Espectro)</span>
-              <span class="text-[11px] text-slate-500">Se comprime automáticamente para guardar directo en tu navegador y respaldo.</span>
+              <span class="block text-xs font-semibold text-slate-700"><i class="fa-solid fa-photo-film text-blue-700 mr-1.5"></i>Fotos y Videos de Evidencia (Terreno / Termograma / Espectro)</span>
+              <span id="fMediaCountLabel" class="text-[11px] text-slate-500">0 / 6 archivos · Fotos comprimidas automáticamente (máx. 960 px) · Videos máx. 15 MB / 45 s.</span>
             </div>
-            <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300">
-              <span>Seleccionar Imagen</span>
-              <input type="file" id="fPhotoInput" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
+            <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-upload text-[11px]"></i>
+              <span>Agregar Fotos / Videos</span>
+              <input type="file" id="fPhotoInput" accept="image/*,video/*" multiple class="hidden" onchange="handlePhotoSelected(event)" />
             </label>
           </div>
-          <div id="fPhotoPreviewBox" class="hidden mt-3 flex items-center gap-3">
-            <img id="fPhotoPreviewImg" src="" alt="Vista previa" class="h-24 w-36 object-cover rounded-lg border border-slate-300" />
-            <button type="button" onclick="clearCurrentPhoto()" class="text-xs text-rose-700 hover:underline">Quitar foto</button>
+          <div id="fPhotoPreviewBox" class="hidden mt-3 space-y-2">
+            <img id="fPhotoPreviewImg" src="" alt="Vista previa" class="hidden" />
+            <div id="fMediaPreviewList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+            <div class="flex justify-end">
+              <button type="button" onclick="clearCurrentPhoto()" class="text-xs text-rose-700 hover:underline">Quitar todos los archivos</button>
+            </div>
           </div>
         </div>
       </div>
@@ -725,7 +729,7 @@
   <!-- Aviso flotante de sincronización -->
   <div id="appToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] hidden max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center"></div>
 
-<script type="module" src="./js/hallazgos.js?v=2026-12-17p"></script>
+<script type="module" src="./js/hallazgos.js?v=2026-12-17zd"></script>
   <script type="module" src="./js/hallazgos-terreno-bridge.js?v=2026-12-17y"></script>
 </body>
 </html>

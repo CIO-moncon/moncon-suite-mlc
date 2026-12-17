@@ -7,7 +7,7 @@
 // (Modo Sala/Terreno + Modo TV) y exportación de Informe Semanal SAP (PDF).
 // ============================================================================
 
-import { db, ref, onValue, update, remove } from './firebase-config.js';
+import { db, ref, onValue, update, remove, get } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17x';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -17,8 +17,10 @@ import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
 const ACTIVOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
+const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 let ciclosRecordsRaw = [];
 let activosCriticosRaw = {};
+let hallazgosRawList = [];
 let activeSapMainTab = 'ordenes';
 let lastCruceResult = null;
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
@@ -2193,6 +2195,16 @@ function subscribeToFirebase() {
     activosCriticosRaw = snap.val() || {};
     renderCruceCiclosSap();
   }, () => {});
+
+  // Lectura liviana de Hallazgos (moncon_hallazgos_v4) para cruce diario en Reporte WhatsApp
+  onValue(ref(db, HALLAZGOS_PATH), (snap) => {
+    const rawH = snap.val() || {};
+    hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
+    const modal = document.getElementById('whatsappModal');
+    if (modal && !modal.classList.contains('hidden')) updateWhatsappPreview();
+  }, (err) => {
+    console.warn('Error leyendo hallazgos en Control SAP:', err);
+  });
 }
 
 async function patchOrderField(key, patch, auditAction, auditDetail) {
@@ -2204,8 +2216,15 @@ async function patchOrderField(key, patch, auditAction, auditDetail) {
   if (!order) return;
 
   try {
+    const extraDates = {};
+    if (patch && patch.estadoSAP === 'CTEC') {
+      extraDates.fechaCierre = formatDateLocal(new Date());
+    } else if (patch && patch.estadoSAP === 'NOTI') {
+      extraDates.fechaNotificacion = formatDateLocal(new Date());
+    }
     await update(ref(db, `${COLLECTION_PATH}/${key}`), {
       ...patch,
+      ...extraDates,
       updatedAt: Date.now(),
       updatedBy: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || ''
     });
@@ -3235,6 +3254,18 @@ function bindEvents() {
   document.getElementById('btnConfirmCloseWeek')?.addEventListener('click', confirmCloseWeek);
 
   // Botones header
+function getOrderClosureDateYMD(o) {
+  if (!o) return '';
+  if (o.fechaCierre && /^\d{4}-\d{2}-\d{2}$/.test(String(o.fechaCierre))) {
+    return String(o.fechaCierre);
+  }
+  if (o.updatedAt) {
+    const dt = new Date(o.updatedAt);
+    if (!Number.isNaN(dt.getTime())) return formatDateLocal(dt);
+  }
+  return getOrderDateYMD(o);
+}
+
 function buildWhatsappDailyMessage(dateYmd) {
   const ymd = dateYmd || formatDateLocal(new Date());
   const dateCl = formatDateCL(ymd);
@@ -3242,65 +3273,205 @@ function buildWhatsappDailyMessage(dateYmd) {
   const period = getPeriodOrders();
   const k = computeKpis(period);
 
-  const dayOrders = ordersList.filter((o) => getOrderDateYMD(o) === ymd);
-  const dayExec = dayOrders.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
-  const dayEmerg = dayOrders.filter((o) => o.tipoOrden === 'EMERGENTE');
-  const dayPend = dayOrders.filter((o) => o.estadoSAP === 'PENDIENTE');
+  // Órdenes de la jornada: programadas hoy O cerradas/notificadas hoy (aunque fueran programadas antes)
+  const dayOrders = ordersList
+    .filter((o) => {
+      if (getOrderDateYMD(o) === ymd) return true;
+      if (o.estadoSAP === 'CTEC' && getOrderClosureDateYMD(o) === ymd) return true;
+      if (o.estadoSAP === 'NOTI') {
+        const fNoti = (o.fechaNotificacion && /^\d{4}-\d{2}-\d{2}$/.test(String(o.fechaNotificacion)))
+          ? String(o.fechaNotificacion)
+          : (o.updatedAt ? formatDateLocal(new Date(o.updatedAt)) : '');
+        if (fNoti === ymd) return true;
+      }
+      return false;
+    })
+    .sort((a, b) => (a.area || '').localeCompare(b.area || '', 'es') || (a.tagEquipo || '').localeCompare(b.tagEquipo || ''));
+
+  // Grupo 1: Cumplen con notificación (NOTI/CTEC) y anexo adjunto OK
+  const completas = dayOrders.filter((o) => (o.estadoSAP === 'CTEC' || o.estadoSAP === 'NOTI') && o.tieneAdjunto);
+
+  // Grupo 2: Pendientes de notificación y/o carga de anexo
+  const pendientes = dayOrders.filter((o) => !((o.estadoSAP === 'CTEC' || o.estadoSAP === 'NOTI') && o.tieneAdjunto));
+
+  const formatTipoTag = (o) => (o.tipoOrden === 'EMERGENTE' ? ' ⚡EMERG' : '');
+
+  const formatPendienteDetalle = (o) => {
+    const mot = o.motivoDesviacion ? ` · ${o.motivoDesviacion}` : '';
+    if (o.estadoSAP === 'PENDIENTE' && !o.tieneAdjunto) return `Pendiente de notificación y anexo${mot}`;
+    if (o.estadoSAP === 'PENDIENTE' && o.tieneAdjunto) return `Pendiente de notificación en SAP${mot}`;
+    return `${o.estadoSAP} · Falta anexo adjunto${mot}`;
+  };
+
+  const consolidadoTxt = k.consolidadoPct !== null
+    ? `*${k.consolidadoPct.toFixed(1)}%* (${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. vs ${k.pmsTotal} prog.)`
+    : `*${k.consolidadoExec} OM*`;
 
   const lines = [
-    `*REPORTE DIARIO GESTIÓN SAP · MONCON*`,
+    `*RESUMEN DIARIO DE GESTIÓN SAP · MONCON*`,
     `📅 Fecha: *${dateCl}* (${pms})`,
     `🏭 Planta: ${(CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || 'Mina Los Colorados'}`,
-    ``,
-    `*📊 AVANCE ACUMULADO DEL PERÍODO*`,
-    `• Adherencia PMS: *${k.pmsTotal > 0 ? k.adherenciaPct.toFixed(1) + '%' : '—'}* (${k.pmsExec}/${k.pmsTotal})`,
-    `• Adjuntos Técnicos: *${k.notifiedTotal > 0 ? k.adjuntosPct.toFixed(1) + '%' : '—'}* (${k.withAttachment} OK · ${k.withoutAttachment} pendientes)`,
-    `• Cierres CTEC: *${k.ctecCount}* · Emergentes: *${k.emergCount}* · Reprog.: *${k.reprogCount}*`,
-    ``,
-    `*✅ REALIZADO HOY (${dayExec.length})*`
+    ``
   ];
 
-  if (!dayExec.length) {
-    lines.push(`• Sin órdenes notificadas/cerradas con fecha ${dateCl}.`);
+  if (!dayOrders.length) {
+    lines.push(`Estimada jefatura, a la fecha (${dateCl}) no se registran actividades asociadas a esta jornada en Control SAP.`);
   } else {
-    dayExec.forEach((o) => {
-      const adj = o.tieneAdjunto ? '📎OK' : '⚠️Sin Adj.';
-      const tag = o.tipoOrden === 'EMERGENTE' ? ' ⚡EMERG' : '';
-      lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [${o.estadoSAP} ${adj}${tag}]`);
-    });
+    lines.push(`Estimada jefatura, se informa el detalle de las *${dayOrders.length} actividades* correspondientes al día de hoy (*${dateCl}*):`);
+
+    if (completas.length) {
+      lines.push(
+        ``,
+        `*✅ NOTIFICADAS CON ANEXO ADJUNTO (${completas.length} de ${dayOrders.length})*`,
+        `Según las actividades realizadas el día de hoy, los siguientes ${completas.length === 1 ? 'equipo se encuentra' : `${completas.length} equipos se encuentran`} debidamente notificados y con su anexo técnico adjunto en SAP:`
+      );
+      completas.forEach((o) => {
+        lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [${o.estadoSAP} · 📎Anexo OK${formatTipoTag(o)}]`);
+      });
+    }
+
+    if (pendientes.length) {
+      const faltaNotifCount = pendientes.filter((o) => o.estadoSAP === 'PENDIENTE').length;
+      const faltaAnexoCount = pendientes.filter((o) => (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto).length;
+      let motivoBloque = 'notificación y/o carga de anexo en SAP';
+      if (faltaNotifCount > 0 && faltaAnexoCount === 0) motivoBloque = 'notificación en SAP';
+      else if (faltaNotifCount === 0 && faltaAnexoCount > 0) motivoBloque = 'carga de anexo técnico en SAP';
+
+      lines.push(
+        ``,
+        `*⏳ PENDIENTES DE REGULARIZACIÓN (${pendientes.length} de ${dayOrders.length})*`,
+        `Por otra parte, ${pendientes.length === 1 ? 'el siguiente equipo queda pendiente' : `los siguientes ${pendientes.length} equipos quedan pendientes`} de ${motivoBloque}. El día de mañana se subirá y pondrá todo al día sin falta:`
+      );
+      pendientes.forEach((o) => {
+        lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [⚠️ ${formatPendienteDetalle(o)}${formatTipoTag(o)}]`);
+      });
+    }
   }
 
-  if (dayEmerg.length) {
-    lines.push(``, `*⚡ EMERGENTES DEL DÍA (${dayEmerg.length})*`);
-    dayEmerg.forEach((o) => {
-      lines.push(`• ${o.area} · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || '—'} [${o.estadoSAP}]`);
+  const normalizeAnyDateYMD = (val) => {
+    if (val == null || val === '') return '';
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      const dt = new Date(val);
+      return Number.isNaN(dt.getTime()) ? '' : formatDateLocal(dt);
+    }
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    const mCl = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+    if (mCl) {
+      const y = mCl[3].length === 2 ? `20${mCl[3]}` : mCl[3];
+      return `${y}-${mCl[2].padStart(2, '0')}-${mCl[1].padStart(2, '0')}`;
+    }
+    return '';
+  };
+
+  const getHallazgoDates = (h) => {
+    if (!h || typeof h !== 'object') return [];
+    const dates = new Set();
+    [h.fechaDeteccion, h.fecha, h.creadoEn, h.createdAt, h.updatedAt, h.timestamp].forEach((v) => {
+      const d = normalizeAnyDateYMD(v);
+      if (d) dates.add(d);
     });
+    const segs = Array.isArray(h.seguimientos) ? h.seguimientos : Object.values(h.seguimientos || {});
+    segs.forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      const d = normalizeAnyDateYMD(s.fecha || s.createdAt || s.creadoEn);
+      if (d) dates.add(d);
+    });
+    return Array.from(dates);
+  };
+
+  const hallScope = document.getElementById('waHallazgosScope')?.value || 'DAY';
+
+  // Cruce con Hallazgos (actividades fuera de ruta / inspecciones)
+  const dayHallazgos = (hallazgosRawList || [])
+    .filter((h) => {
+      if (!h || typeof h !== 'object') return false;
+      const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
+      if (hallScope === 'ACTIVE') {
+        return st !== 'RESUELTO' && st !== 'CERRADO' && st !== 'DESCARTADO';
+      }
+      const dates = getHallazgoDates(h);
+      if (hallScope === 'WEEK') {
+        return dates.some((d) => currentPmsCode(new Date(`${d}T00:00:00`)) === pms);
+      }
+      // DAY: creados hoy o con seguimiento registrado hoy
+      return dates.includes(ymd);
+    })
+    .sort((a, b) => String(a.area || '').localeCompare(String(b.area || ''), 'es') || String(a.equipo || '').localeCompare(String(b.equipo || '')));
+
+  if (dayHallazgos.length) {
+    const scopeTitle = hallScope === 'ACTIVE'
+      ? 'ACTIVIDADES FUERA DE RUTA Y HALLAZGOS ACTIVOS'
+      : (hallScope === 'WEEK'
+        ? `ACTIVIDADES FUERA DE RUTA Y HALLAZGOS (${pms})`
+        : 'ACTIVIDADES FUERA DE RUTA Y HALLAZGOS DEL DÍA');
+    lines.push(
+      ``,
+      `*🔎 ${scopeTitle} (${dayHallazgos.length})*`,
+      `Adicionalmente, en actividades fuera de ruta / inspecciones se registran los siguientes hallazgos:`
+    );
+    dayHallazgos.forEach((h) => {
+      const eq = String(h.equipo || h.mh || 'Equipo').trim().toUpperCase();
+      const areaH = String(h.area || 'Planta').trim();
+      const sev = String(h.severidad || h.criticidad || '').trim().toUpperCase();
+      const sevTag = sev ? ` [${sev}]` : '';
+      const comp = String(h.componente || '').trim();
+      const rawDesc = String(h.descripcion || h.hallazgo || h.detalle || h.titulo || 'Hallazgo registrado en terreno').replace(/\s+/g, ' ').trim();
+      const resumenBreve = rawDesc.length > 110 ? `${rawDesc.slice(0, 107).trim()}…` : rawDesc;
+      const aviso = String(h.aviso || h.numeroAviso || h.avisoSap || '').trim();
+      const avisoTxt = aviso ? ` · *Aviso SAP: ${aviso}*` : '';
+      lines.push(`• *${areaH}* · ${eq}${comp ? ` (${comp})` : ''}${sevTag}: ${resumenBreve}${avisoTxt}`);
+    });
+  } else {
+    lines.push(
+      ``,
+      `*🔎 ACTIVIDADES FUERA DE RUTA Y HALLAZGOS DEL DÍA*`,
+      `• Sin hallazgos registrados con fecha ${dateCl}.`
+    );
   }
 
-  if (dayPend.length) {
-    lines.push(``, `*⏳ PENDIENTES DEL DÍA (${dayPend.length})*`);
-    dayPend.forEach((o) => {
-      const mot = o.motivoDesviacion ? ` — ${o.motivoDesviacion}` : '';
-      lines.push(`• ${o.area} · ${o.tagEquipo} (OM ${o.numeroOrden})${mot}`);
-    });
-  }
+  lines.push(
+    ``,
+    `*📊 AVANCE ACUMULADO DEL PERÍODO*`,
+    `• Adherencia Programa (OM 3*): *${k.pmsTotal > 0 ? k.adherenciaPct.toFixed(1) + '%' : '—'}* (${k.pmsExec}/${k.pmsTotal})`,
+    `• Consolidado Ejecutado vs Prog.: ${consolidadoTxt}`,
+    `• Adjuntos Técnicos: *${k.notifiedTotal > 0 ? k.adjuntosPct.toFixed(1) + '%' : '—'}* (${k.withAttachment} OK · ${k.withoutAttachment} pend.)`,
+    `• Cierres CTEC: *${k.ctecTotal}* · Emergentes: *${k.emergentesTotal}* · Reprog.: *${k.reprogTotal}*`
+  );
 
-  return { text: lines.join('\n'), count: dayExec.length, totalDay: dayOrders.length };
+  return {
+    text: lines.join('\n'),
+    count: completas.length,
+    pendientesCount: pendientes.length,
+    hallazgosCount: dayHallazgos.length,
+    totalDay: dayOrders.length
+  };
 }
 
 function updateWhatsappPreview() {
   const input = document.getElementById('waDateInput');
   const ymd = (input && input.value) || formatDateLocal(new Date());
-  const { text, count, totalDay } = buildWhatsappDailyMessage(ymd);
+  const { text, count, pendientesCount, hallazgosCount, totalDay } = buildWhatsappDailyMessage(ymd);
   const ta = document.getElementById('waPreviewText');
   if (ta) ta.value = text;
   const badge = document.getElementById('waCountBadge');
-  if (badge) badge.textContent = `${count} realizadas de ${totalDay} órdenes con fecha ${formatDateCL(ymd)}`;
+  if (badge) {
+    badge.textContent = `${totalDay} OM del día (${count} OK · ${pendientesCount} pend.) · ${hallazgosCount} hallazgo(s)`;
+  }
 }
 
-function openWhatsappModal() {
+async function openWhatsappModal() {
   const input = document.getElementById('waDateInput');
   if (input && !input.value) input.value = formatDateLocal(new Date());
+  if (!hallazgosRawList.length) {
+    try {
+      const snap = await get(ref(db, HALLAZGOS_PATH));
+      const rawH = snap.val() || {};
+      hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
+    } catch (err) {
+      console.warn('No se pudo precargar hallazgos para WhatsApp:', err);
+    }
+  }
   updateWhatsappPreview();
   document.getElementById('whatsappModal')?.classList.remove('hidden');
 }
@@ -3308,6 +3479,7 @@ function openWhatsappModal() {
   document.getElementById('btnNuevaOrden')?.addEventListener('click', () => openOrderModal(null));
   document.getElementById('btnWhatsappReport')?.addEventListener('click', openWhatsappModal);
   document.getElementById('waDateInput')?.addEventListener('change', updateWhatsappPreview);
+  document.getElementById('waHallazgosScope')?.addEventListener('change', updateWhatsappPreview);
   document.getElementById('btnCopyWhatsapp')?.addEventListener('click', async () => {
     const txt = document.getElementById('waPreviewText')?.value || '';
     if (!txt) return;

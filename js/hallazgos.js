@@ -6,7 +6,7 @@
     const type = /error|no se pudo|solo se|debe|ingresa|pega |formato|por favor/i.test(text) ? 'error' : 'success';
     window.MonconUI.toast(text, { type });
   }
-import { db, ref, onValue, set, update, get } from './firebase-config.js';
+import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-10g';
 
@@ -239,6 +239,18 @@ let editingId = null;
 let resolvingId = null;
 let followupId = null;
 let currentPhotoBase64 = '';
+let currentMediaItems = [];
+const MAX_FINDING_MEDIA = 6;
+const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+const MAX_VIDEO_SECONDS = 45;
+
+function requireEditMode(actionLabel = 'modificar hallazgos') {
+  if (window.MonconUI && typeof window.MonconUI.isEditMode === 'function' && !window.MonconUI.isEditMode()) {
+    window.MonconUI.toast(`Modo solo lectura activo. Activa "Modo edición" en la barra superior para ${actionLabel}.`, { type: 'warning' });
+    return false;
+  }
+  return true;
+}
 let currentTab = 'activos';
 let quickFilterMode = 'ALL';
 
@@ -645,9 +657,29 @@ function openFindingDetail(id) {
       `).join('')
     : '<p class="text-[11px] text-slate-500">Sin seguimientos registrados aún.</p>';
 
-  const photoHtml = f.foto
-    ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
-    : `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin foto referencial</div>`;
+  const mediaAdjuntos = Array.isArray(f.adjuntos) ? f.adjuntos.filter((a) => a && (a.url || a.thumbUrl)) : [];
+  let photoHtml = '';
+  if (mediaAdjuntos.length) {
+    photoHtml = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${mediaAdjuntos.map((a) => (
+          a.tipo === 'video'
+            ? `<div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-950">
+                 <video controls preload="metadata" ${a.thumbUrl ? `poster="${escapeHtml(a.thumbUrl)}"` : ''} class="w-full max-h-56 object-contain">
+                   <source src="${escapeHtml(a.url)}" type="${escapeHtml(a.mimeType || 'video/mp4')}" />
+                 </video>
+               </div>`
+            : `<a href="${escapeHtml(a.url || a.thumbUrl)}" target="_blank" rel="noopener" class="block">
+                 <img src="${escapeHtml(a.url || a.thumbUrl)}" loading="lazy" decoding="async" class="w-full h-44 object-cover rounded-xl border border-slate-200 hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />
+               </a>`
+        )).join('')}
+      </div>
+    `;
+  } else if (f.foto) {
+    photoHtml = `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`;
+  } else {
+    photoHtml = `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin fotos ni videos adjuntos</div>`;
+  }
 
   const actions = f.estado === 'ACTIVO'
     ? `
@@ -1266,8 +1298,10 @@ function openAreaDetail(area) {
 // CREAR, EDITAR Y RESOLVER HALLAZGOS
 // ============================================================================
 function openNewFindingModal() {
+  if (!requireEditMode('crear un nuevo hallazgo')) return;
   editingId = null;
   currentPhotoBase64 = '';
+  currentMediaItems = [];
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
   document.getElementById('findingModalTitle').innerHTML = '<i class="fa-solid fa-camera text-blue-700"></i><span>Registrar Nuevo Hallazgo</span>';
@@ -1290,6 +1324,7 @@ function openNewFindingModal() {
 }
 
 function openEditFindingModal(id) {
+  if (!requireEditMode('editar hallazgos')) return;
   const item = findings.find(f => f.id === id);
   if (!item) return;
   if (window.MonconUI && typeof window.MonconUI.marcarEdicion === 'function') {
@@ -1297,6 +1332,27 @@ function openEditFindingModal(id) {
   }
   editingId = id;
   currentPhotoBase64 = item.foto || '';
+  currentMediaItems = Array.isArray(item.adjuntos)
+    ? item.adjuntos.map((a, idx) => ({
+        id: a.id || `existing_${idx}_${Date.now()}`,
+        tipo: a.tipo === 'video' ? 'video' : 'image',
+        existingUrl: a.url || '',
+        thumbDataUrl: a.thumbUrl || (a.tipo !== 'video' ? a.url : ''),
+        previewUrl: a.thumbUrl || a.url || '',
+        mimeType: a.mimeType || (a.tipo === 'video' ? 'video/mp4' : 'image/jpeg'),
+        sizeBytes: a.sizeBytes || 0,
+        name: a.name || (a.tipo === 'video' ? 'Video' : 'Foto')
+      }))
+    : (item.foto ? [{
+        id: `legacy_${Date.now()}`,
+        tipo: 'image',
+        existingUrl: item.foto,
+        thumbDataUrl: item.foto,
+        previewUrl: item.foto,
+        mimeType: 'image/jpeg',
+        sizeBytes: 0,
+        name: 'Foto actual'
+      }] : []);
 
   document.getElementById('findingModalTitle').innerHTML = `<i class="fa-solid fa-pen text-blue-700"></i><span>Editar Hallazgo · ${escapeHtml(item.equipo)}</span>`;
   document.getElementById('fEquipo').value = item.equipo;
@@ -1313,12 +1369,7 @@ function openEditFindingModal(id) {
   document.getElementById('fDescripcion').value = item.descripcion;
   document.getElementById('fAccion').value = item.accion || '';
 
-  if (currentPhotoBase64) {
-    document.getElementById('fPhotoPreviewImg').src = currentPhotoBase64;
-    document.getElementById('fPhotoPreviewBox').classList.remove('hidden');
-  } else {
-    clearCurrentPhoto();
-  }
+  renderMediaPreviewList();
 
   document.getElementById('findingModal').classList.remove('hidden');
 }
@@ -1339,46 +1390,241 @@ function recalcNextFollowup() {
   document.getElementById('fProximoSeg').value = addDaysISO(baseStr, days);
 }
 
-function handlePhotoSelected(event) {
-  const file = event.target.files[0];
-  if (!file) return;
+function formatMediaBytes(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
+function compressImageToMediumQuality(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = function() {
-      // Comprimir imagen a máx 800px y ~150 KB para cuidar el nodo de Firebase.
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      // Redimensionar a máx 960px y comprimir agresivamente para no saturar Storage ni RTDB
+      const maxSide = 960;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
       const canvas = document.createElement('canvas');
-      const maxW = 800;
-      const scale = img.width > maxW ? maxW / img.width : 1;
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      let quality = 0.72;
+      let quality = 0.62;
       let dataUrl = canvas.toDataURL('image/jpeg', quality);
-      while (dataUrl.length > 150000 && quality > 0.35) {
-        quality -= 0.08;
+      while (dataUrl.length > 140000 && quality > 0.42) {
+        quality -= 0.06;
         dataUrl = canvas.toDataURL('image/jpeg', quality);
       }
 
-      currentPhotoBase64 = dataUrl;
-      document.getElementById('fPhotoPreviewImg').src = currentPhotoBase64;
-      document.getElementById('fPhotoPreviewBox').classList.remove('hidden');
+      // Miniatura liviana (320px) para portada/tarjeta
+      const thumbScale = Math.min(1, 320 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = Math.max(1, Math.round(img.naturalWidth * thumbScale));
+      thumbCanvas.height = Math.max(1, Math.round(img.naturalHeight * thumbScale));
+      thumbCanvas.getContext('2d').drawImage(img, 0, 0, thumbCanvas.width, thumbCanvas.height);
+      const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.58);
+
+      canvas.toBlob((blob) => {
+        resolve({
+          id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          tipo: 'image',
+          blob: blob || null,
+          dataUrl,
+          thumbDataUrl,
+          previewUrl: thumbDataUrl,
+          mimeType: 'image/jpeg',
+          sizeBytes: blob ? blob.size : Math.round(dataUrl.length * 0.75),
+          name: file.name || 'foto.jpg'
+        });
+      }, 'image/jpeg', quality);
     };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`No se pudo leer la imagen ${file.name}`));
+    };
+    img.src = url;
+  });
+}
+
+function processVideoWithPoster(file) {
+  return new Promise((resolve, reject) => {
+    if (file.size > MAX_VIDEO_BYTES) {
+      reject(new Error(`El video "${file.name}" pesa ${formatMediaBytes(file.size)} y supera el máximo de 15 MB para no saturar el sistema.`));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    video.onloadedmetadata = () => {
+      if (Number.isFinite(video.duration) && video.duration > MAX_VIDEO_SECONDS) {
+        URL.revokeObjectURL(url);
+        reject(new Error(`El video "${file.name}" dura ${Math.round(video.duration)} s (máximo ${MAX_VIDEO_SECONDS} s).`));
+        return;
+      }
+      video.currentTime = Math.min(0.4, Math.max(0, (video.duration || 0) * 0.1));
+    };
+    video.onseeked = () => {
+      let thumbDataUrl = '';
+      try {
+        const w = video.videoWidth || 320;
+        const h = video.videoHeight || 180;
+        const scale = Math.min(1, 320 / Math.max(w, h));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        thumbDataUrl = c.toDataURL('image/jpeg', 0.58);
+      } catch (_) {}
+      URL.revokeObjectURL(url);
+      resolve({
+        id: `vid_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        tipo: 'video',
+        blob: file,
+        thumbDataUrl,
+        previewUrl: thumbDataUrl,
+        mimeType: file.type || 'video/mp4',
+        sizeBytes: file.size,
+        name: file.name || 'video.mp4'
+      });
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`Formato de video no compatible (${file.name}).`));
+    };
+    video.src = url;
+  });
+}
+
+function renderMediaPreviewList() {
+  const box = document.getElementById('fPhotoPreviewBox');
+  const listEl = document.getElementById('fMediaPreviewList');
+  const countEl = document.getElementById('fMediaCountLabel');
+  if (countEl) {
+    countEl.textContent = `${currentMediaItems.length} / ${MAX_FINDING_MEDIA} archivos · Fotos comprimidas automáticamente (máx. 960 px) · Videos máx. 15 MB / ${MAX_VIDEO_SECONDS} s.`;
+  }
+  if (!box || !listEl) return;
+
+  if (!currentMediaItems.length) {
+    box.classList.add('hidden');
+    listEl.innerHTML = '';
+    currentPhotoBase64 = '';
+    return;
+  }
+
+  box.classList.remove('hidden');
+  const firstCover = currentMediaItems.find((m) => m.thumbDataUrl || m.dataUrl || m.existingUrl);
+  currentPhotoBase64 = firstCover ? (firstCover.thumbDataUrl || firstCover.dataUrl || firstCover.existingUrl) : '';
+
+  listEl.innerHTML = currentMediaItems.map((m, idx) => `
+    <div class="relative rounded-lg overflow-hidden border border-slate-300 bg-slate-900/90 h-24">
+      ${m.previewUrl
+        ? `<img src="${escapeHtml(m.previewUrl)}" alt="Evidencia ${idx + 1}" class="w-full h-full object-cover" />`
+        : '<div class="w-full h-full flex items-center justify-center text-slate-300 text-xs"><i class="fa-solid fa-film text-lg"></i></div>'}
+      <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-white text-[9px] font-bold mono">
+        ${m.tipo === 'video' ? 'VIDEO' : 'FOTO'}${m.sizeBytes ? ` · ${formatMediaBytes(m.sizeBytes)}` : ''}
+      </span>
+      <button type="button" onclick="removeMediaItem(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow" title="Quitar archivo">×</button>
+    </div>
+  `).join('');
+}
+
+function removeMediaItem(index) {
+  currentMediaItems.splice(index, 1);
+  renderMediaPreviewList();
+}
+
+async function handlePhotoSelected(event) {
+  const files = Array.from((event.target && event.target.files) || []);
+  if (!files.length) return;
+
+  for (const file of files) {
+    if (currentMediaItems.length >= MAX_FINDING_MEDIA) {
+      notifyUser(`Máximo ${MAX_FINDING_MEDIA} archivos (fotos/videos) por hallazgo para no saturar.`);
+      break;
+    }
+    try {
+      if (file.type && file.type.startsWith('video/')) {
+        const vid = await processVideoWithPoster(file);
+        currentMediaItems.push(vid);
+      } else if (file.type && file.type.startsWith('image/')) {
+        const img = await compressImageToMediumQuality(file);
+        currentMediaItems.push(img);
+      } else {
+        notifyUser(`Tipo de archivo no soportado: ${file.name}`);
+      }
+    } catch (err) {
+      notifyUser(err.message || `Error procesando ${file.name}`);
+    }
+  }
+  event.target.value = '';
+  renderMediaPreviewList();
 }
 
 function clearCurrentPhoto() {
   currentPhotoBase64 = '';
-  document.getElementById('fPhotoInput').value = '';
-  document.getElementById('fPhotoPreviewBox').classList.add('hidden');
+  currentMediaItems = [];
+  const inp = document.getElementById('fPhotoInput');
+  if (inp) inp.value = '';
+  renderMediaPreviewList();
+}
+
+async function uploadPendingMediaToStorage(equipo, findingId) {
+  const adjuntos = [];
+  for (const m of currentMediaItems) {
+    if (m.existingUrl) {
+      adjuntos.push({
+        id: m.id,
+        tipo: m.tipo,
+        url: m.existingUrl,
+        thumbUrl: m.thumbDataUrl || '',
+        mimeType: m.mimeType,
+        sizeBytes: m.sizeBytes || 0,
+        name: m.name || ''
+      });
+      continue;
+    }
+    if (!m.blob) {
+      if (m.dataUrl) {
+        adjuntos.push({ id: m.id, tipo: 'image', url: m.dataUrl, thumbUrl: m.thumbDataUrl || m.dataUrl, mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '' });
+      }
+      continue;
+    }
+    try {
+      const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
+      const path = `hallazgos_media/${equipo}/${findingId}/${m.id}.${ext}`;
+      const sRef = storageRef(storage, path);
+      await new Promise((resolve, reject) => {
+        const task = uploadBytesResumable(sRef, m.blob, { contentType: m.mimeType });
+        task.on('state_changed', null, reject, resolve);
+      });
+      const url = await getDownloadURL(sRef);
+      adjuntos.push({
+        id: m.id,
+        tipo: m.tipo,
+        url,
+        thumbUrl: m.thumbDataUrl || (m.tipo === 'image' ? url : ''),
+        mimeType: m.mimeType,
+        sizeBytes: m.sizeBytes || 0,
+        name: m.name || ''
+      });
+    } catch (err) {
+      console.warn('Error subiendo archivo a Storage:', err);
+      if (m.tipo === 'image' && m.dataUrl) {
+        adjuntos.push({ id: m.id, tipo: 'image', url: m.dataUrl, thumbUrl: m.thumbDataUrl || m.dataUrl, mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '' });
+      } else {
+        notifyUser(`No se pudo subir el video "${m.name}" a Storage: ${err.message}`);
+      }
+    }
+  }
+  return adjuntos;
 }
 
 async function saveFinding() {
+  if (!requireEditMode('guardar hallazgos')) return;
   const equipo = document.getElementById('fEquipo').value.trim().toUpperCase();
   const area = document.getElementById('fArea').value.trim().toUpperCase() || 'PLANTA';
   const componente = document.getElementById('fComponente').value.trim() || 'General';
@@ -1402,6 +1648,12 @@ async function saveFinding() {
     return;
   }
 
+  const targetId = editingId || ('H-' + Date.now());
+  const adjuntos = currentMediaItems.length
+    ? await uploadPendingMediaToStorage(equipo, targetId)
+    : [];
+  const coverPhoto = (adjuntos[0] && (adjuntos[0].thumbUrl || adjuntos[0].url)) || currentPhotoBase64 || '';
+
   let equiposAfectados = [equipo];
 
   if (editingId) {
@@ -1412,16 +1664,18 @@ async function saveFinding() {
         ...findings[idx],
         equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
         fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
-        foto: currentPhotoBase64
+        foto: coverPhoto,
+        adjuntos
       };
       equiposAfectados = [oldEquipo, equipo];
     }
   } else {
     findings.unshift({
-      id: 'H-' + Date.now(),
+      id: targetId,
       equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
       fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
-      foto: currentPhotoBase64,
+      foto: coverPhoto,
+      adjuntos,
       estado: 'ACTIVO',
       fechaResuelto: '',
       notaCierre: '',
@@ -2370,6 +2624,7 @@ function escapeHtml(str) {
 }
 
 Object.assign(window, {
+  removeMediaItem,
   openNewFindingModal,
   downloadExcelTemplate,
   openGerenciaModal,

@@ -843,7 +843,7 @@
       <div class="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
           <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Informe Diario a Jefatura</p>
-          <h2 id="whatsappModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1.5"></i>Reporte WhatsApp · Avance del Día</h2>
+          <h2 id="whatsappModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1.5"></i>Reporte WhatsApp · Actividades Cerradas del Día</h2>
         </div>
         <button type="button" data-close-modal="whatsappModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
           <i class="fa-solid fa-xmark"></i>
@@ -854,6 +854,14 @@
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
           <span>Fecha del reporte:</span>
           <input id="waDateInput" type="date" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-none focus:border-emerald-500" />
+        </label>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+          <span>Hallazgos:</span>
+          <select id="waHallazgosScope" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500">
+            <option value="DAY">Del día (creados o con seguimiento hoy)</option>
+            <option value="WEEK">De la semana PMS</option>
+            <option value="ACTIVE">Todos los activos</option>
+          </select>
         </label>
         <span id="waCountBadge" class="text-xs font-semibold text-slate-500"></span>
       </div>
@@ -872,6 +880,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/control-sap.js?v=2026-12-17w"></script>
+  <script type="module" src="./js/control-sap.js?v=2026-12-17zd"></script>
 </body>
 </html>
