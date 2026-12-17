@@ -3481,12 +3481,33 @@ async function openWhatsappModal() {
   document.getElementById('waDateInput')?.addEventListener('change', updateWhatsappPreview);
   document.getElementById('waHallazgosScope')?.addEventListener('change', updateWhatsappPreview);
   document.getElementById('btnCopyWhatsapp')?.addEventListener('click', async () => {
-    const txt = document.getElementById('waPreviewText')?.value || '';
+    const ta = document.getElementById('waPreviewText');
+    const txt = (ta && ta.value) || '';
     if (!txt) return;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(txt);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+        copied = true;
+      }
+    } catch (_) {}
+    if (!copied && ta) {
+      try {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, txt.length);
+        copied = document.execCommand('copy');
+      } catch (_) {}
+    }
+    if (copied) {
+      const btn = document.getElementById('btnCopyWhatsapp');
+      if (btn) {
+        const prevHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i><span>¡Copiado!</span>';
+        setTimeout(() => { btn.innerHTML = prevHtml; }, 2000);
+      }
       toast('Reporte WhatsApp copiado al portapapeles.', 'success');
-    } catch (e) {
+    } else {
       toast('No se pudo copiar automáticamente; selecciona el texto y presiona Ctrl+C.', 'warning');
     }
   });
