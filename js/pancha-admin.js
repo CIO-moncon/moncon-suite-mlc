@@ -1,28 +1,31 @@
 // ============================================================================
-// Pancha — Panel de Administración de Proveedores Gratuitos / Open-Source
-// Montado en usuarios.html (solo visible para rol 'administrador').
-// Permite configurar claves gratuitas opcionales en configuracion_ia/pancha
-// para maximizar disponibilidad con failover silencioso.
+// Pancha — Panel de Administración (Usuarios > Pancha)
+// - Cero API keys en navegador o Firebase: solo configura URL del Worker
+//   (moncon-pancha-proxy) y Ollama local opcional.
+// - "Probar Pancha" prueba cada ruta por separado y muestra estado
+//   (OK, 401, 402, 404, 429, timeout o CORS), modelo y tiempo en ms.
 // ============================================================================
 
-import { db, ref, get, set } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
+import { db, ref, set } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-17o';
 
 const PATH_PANCHA_CFG = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseConfig) || 'configuracion_ia/pancha';
-const PATH_GEMINI_KEY = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseGeminiKey) || 'configuracion_ia/gemini_api_key';
-
-const ADMIN_GROUPS = [
-  { key: 'groq', label: 'Groq Free (Llama 3.3 70B / Qwen)', ids: ['groq_llama70b', 'groq_qwen'], placeholder: 'gsk_... (opcional, gratis en console.groq.com)' },
-  { key: 'cerebras', label: 'Cerebras Free (Llama 3.3 70B)', ids: ['cerebras_llama70b'], placeholder: 'csk-... (opcional, gratis en cloud.cerebras.ai)' },
-  { key: 'sambanova', label: 'SambaNova Free (Llama 3.3 70B)', ids: ['sambanova_llama70b'], placeholder: 'API key opcional (cloud.sambanova.ai)' },
-  { key: 'openrouter', label: 'OpenRouter Free (Llama / Qwen / DeepSeek / Mistral)', ids: ['openrouter_llama_free', 'openrouter_qwen_free', 'openrouter_deepseek_free', 'openrouter_mistral_free'], placeholder: 'sk-or-v1-... (opcional, gratis en openrouter.ai)' },
-  { key: 'huggingface', label: 'HuggingFace Router Free (Qwen 2.5 72B)', ids: ['huggingface_qwen'], placeholder: 'hf_... (opcional, gratis en huggingface.co)' },
-  { key: 'gemini', label: 'Gemini 2.5 Flash Free (Respaldo compartido)', ids: ['gemini_free'], placeholder: 'AIza... (compartida con Espectros IA)' }
-];
 
 function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function badgeClaseEstado(estado) {
+  const s = String(estado || '').toUpperCase();
+  if (s === 'OK') return 'mp-chip mp-chip--ok';
+  if (s === 'DESHABILITADO') return 'mp-chip mp-chip--muted';
+  if (s === '429' || s === 'TIMEOUT') return 'mp-chip mp-chip--warn';
+  return 'mp-chip mp-chip--crit';
 }
 
 async function mountPanchaAdminPanel() {
@@ -38,10 +41,11 @@ async function mountPanchaAdminPanel() {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-sm font-extrabold text-[var(--mp-text)]">
-          <i class="fa-solid fa-robot text-[var(--mp-accent)] mr-1.5"></i>Pancha · Cascada de Proveedores IA Gratuitos / Open-Source
+          <i class="fa-solid fa-robot text-[var(--mp-accent)] mr-1.5"></i>Pancha · Proxy Open-Source y Diagnóstico de Rutas
         </h2>
         <p class="text-xs text-[var(--mp-text-muted)]">
-          Nivel 1 (rutas gratuitas sin clave + locales) se intenta siempre primero. Agrega aquí claves gratuitas de respaldo para garantizar disponibilidad continua con failover silencioso.
+          Cascada 100 % open source: Ollama local (opcional) → Groq (gpt-oss / Qwen) → Cloudflare Workers AI → OpenRouter (:free).
+          Las API keys viven solo como secrets del Worker <code class="mono">moncon-pancha-proxy</code>.
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -49,7 +53,7 @@ async function mountPanchaAdminPanel() {
           <i class="fa-solid fa-vial mr-1.5 text-[var(--mp-accent)]"></i>Probar Pancha
         </button>
         <button id="panchaAdminSaveBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition">
-          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Cascada
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Configuración
         </button>
       </div>
     </div>
@@ -57,42 +61,69 @@ async function mountPanchaAdminPanel() {
     <div id="panchaAdminStatus" class="hidden text-xs font-semibold px-3 py-2 rounded-xl border"></div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      ${ADMIN_GROUPS.map((g) => `
-        <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-1.5">
-          <label for="panchaKey_${g.key}" class="block text-xs font-bold text-[var(--mp-text)]">${g.label}</label>
-          <input id="panchaKey_${g.key}" type="password" autocomplete="off" placeholder="${g.placeholder}"
-            class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)]" />
-        </div>
-      `).join('')}
+      <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-1.5 md:col-span-2">
+        <label for="panchaWorkerUrl" class="block text-xs font-bold text-[var(--mp-text)]">
+          URL del Cloudflare Worker (<code class="mono">moncon-pancha-proxy</code>)
+        </label>
+        <input id="panchaWorkerUrl" type="url" autocomplete="off"
+          placeholder="https://moncon-pancha-proxy.<tu-subdominio>.workers.dev"
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+      </div>
+
+      <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-[var(--mp-text)] cursor-pointer">
+          <input id="panchaOllamaEnabled" type="checkbox" class="rounded border-[var(--mp-border)]" />
+          <span>Habilitar Ollama local (opcional)</span>
+        </label>
+        <input id="panchaOllamaEndpoint" type="url" autocomplete="off"
+          placeholder="http://127.0.0.1:11434/v1/chat/completions"
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+      </div>
+
+      <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
+        <label for="panchaOllamaModel" class="block text-xs font-bold text-[var(--mp-text)]">Modelo Ollama local</label>
+        <input id="panchaOllamaModel" type="text" autocomplete="off"
+          placeholder="qwen2.5:7b-instruct"
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+        <p class="text-[11px] text-[var(--mp-text-muted)]">Requiere <code class="mono">OLLAMA_ORIGINS=https://cio-moncon.github.io</code>.</p>
+      </div>
+    </div>
+
+    <div id="panchaDiagTableWrap" class="hidden overflow-x-auto rounded-xl border border-[var(--mp-border)]">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead class="bg-[var(--mp-surface-2)] text-[var(--mp-text-muted)] uppercase text-[10px]">
+          <tr>
+            <th class="px-3 py-2 font-bold">Ruta</th>
+            <th class="px-3 py-2 font-bold">Modelo</th>
+            <th class="px-3 py-2 font-bold">Estado</th>
+            <th class="px-3 py-2 font-bold text-right">Tiempo</th>
+            <th class="px-3 py-2 font-bold">Detalle</th>
+          </tr>
+        </thead>
+        <tbody id="panchaDiagTableBody" class="divide-y divide-[var(--mp-border)]"></tbody>
+      </table>
     </div>
   `;
 
   main.appendChild(sec);
 
-  // Cargar claves actuales
-  try {
-    const [pSnap, gSnap] = await Promise.all([
-      get(ref(db, PATH_PANCHA_CFG)).catch(() => null),
-      get(ref(db, PATH_GEMINI_KEY)).catch(() => null)
-    ]);
-    const provs = (pSnap && pSnap.exists() && pSnap.val().proveedores) || {};
-    ADMIN_GROUPS.forEach((g) => {
-      const inp = document.getElementById(`panchaKey_${g.key}`);
-      if (!inp) return;
-      if (g.key === 'gemini' && gSnap && gSnap.exists()) {
-        inp.value = String(gSnap.val() || '');
-        return;
-      }
-      const firstId = g.ids[0];
-      if (provs[firstId] && provs[firstId].apiKey) {
-        inp.value = String(provs[firstId].apiKey);
-      }
-    });
-  } catch (e) {}
-
+  const workerUrlInput = document.getElementById('panchaWorkerUrl');
+  const ollamaEnabledInput = document.getElementById('panchaOllamaEnabled');
+  const ollamaEndpointInput = document.getElementById('panchaOllamaEndpoint');
+  const ollamaModelInput = document.getElementById('panchaOllamaModel');
   const statusEl = document.getElementById('panchaAdminStatus');
   const saveBtn = document.getElementById('panchaAdminSaveBtn');
   const testBtn = document.getElementById('panchaAdminTestBtn');
+  const diagWrap = document.getElementById('panchaDiagTableWrap');
+  const diagBody = document.getElementById('panchaDiagTableBody');
+
+  try {
+    const cfg = await obtenerConfigPancha(true);
+    if (workerUrlInput) workerUrlInput.value = cfg.workerUrl || '';
+    if (ollamaEnabledInput) ollamaEnabledInput.checked = Boolean(cfg.ollamaLocal.habilitado);
+    if (ollamaEndpointInput) ollamaEndpointInput.value = cfg.ollamaLocal.endpoint || 'http://127.0.0.1:11434/v1/chat/completions';
+    if (ollamaModelInput) ollamaModelInput.value = cfg.ollamaLocal.modelo || 'qwen2.5:7b-instruct';
+  } catch (_) {}
 
   function showStatus(msg, ok = true) {
     if (!statusEl) return;
@@ -105,31 +136,29 @@ async function mountPanchaAdminPanel() {
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
     try {
-      const proveedoresPayload = {};
-      let geminiKey = '';
-      ADMIN_GROUPS.forEach((g) => {
-        const val = (document.getElementById(`panchaKey_${g.key}`)?.value || '').trim();
-        if (g.key === 'gemini') {
-          geminiKey = val;
-        }
-        g.ids.forEach((id) => {
-          proveedoresPayload[id] = { apiKey: val, habilitado: true };
-        });
+      const workerUrl = String(workerUrlInput?.value || '').trim().replace(/\/+$/, '');
+      if (workerUrl && !/^https?:\/\/.+/i.test(workerUrl)) {
+        showStatus('La URL del Worker debe comenzar con https:// (o http://127.0.0.1 en local).', false);
+        return;
+      }
+      await set(ref(db, PATH_PANCHA_CFG), {
+        workerUrl,
+        ollamaLocal: {
+          habilitado: Boolean(ollamaEnabledInput?.checked),
+          endpoint: String(ollamaEndpointInput?.value || 'http://127.0.0.1:11434/v1/chat/completions').trim(),
+          modelo: String(ollamaModelInput?.value || 'qwen2.5:7b-instruct').trim(),
+          timeoutMs: 2500
+        },
+        actualizadoEn: Date.now()
       });
-
-      await set(ref(db, `${PATH_PANCHA_CFG}/proveedores`), proveedoresPayload);
-      if (geminiKey && geminiKey.length >= 20) {
-        await set(ref(db, PATH_GEMINI_KEY), geminiKey).catch(() => {});
-        try { localStorage.setItem('moncon_gemini_api_key', geminiKey); } catch (e) {}
-      }
-
+      await obtenerConfigPancha(true);
       if (window.MonconAudit && typeof window.MonconAudit.log === 'function') {
-        window.MonconAudit.log('pancha_ia', 'configurar_cascada', PATH_PANCHA_CFG, 'Cascada de proveedores IA actualizada');
+        window.MonconAudit.log('pancha_ia', 'configurar_proxy', PATH_PANCHA_CFG, 'Configuración pública de proxy Pancha actualizada (sin claves)');
       }
-      showStatus('Cascada de proveedores guardada correctamente en Firebase.', true);
-      notify('Cascada de Pancha actualizada.', 'success');
-    } catch (err) {
-      showStatus('No se pudo guardar en Firebase. Verifica que las reglas firebase-rules.json estén publicadas.', false);
+      showStatus('Configuración guardada en Firebase (sin API keys).', true);
+      notify('Configuración de Pancha actualizada.', 'success');
+    } catch (_) {
+      showStatus('No se pudo guardar en Firebase. Verifica permisos y reglas.', false);
     } finally {
       saveBtn.disabled = false;
     }
@@ -137,23 +166,25 @@ async function mountPanchaAdminPanel() {
 
   testBtn.addEventListener('click', async () => {
     testBtn.disabled = true;
-    showStatus('Probando conectividad de Pancha...', true);
+    showStatus('Probando cada ruta de Pancha por separado…', true);
+    if (diagWrap) diagWrap.classList.add('hidden');
     try {
-      const res = await analizarConPancha(
-        {
-          equipo: 'MH2709',
-          tecnica: 'Vibraciones',
-          descripcion: 'Prueba rápida de conectividad: vibración estable 2.1 mm/s RMS.'
-        },
-        { especialista: 'vibraciones', forceRefreshConfig: true }
-      );
-      if (res && res.ok) {
-        showStatus(`Pancha operativa (severidad de prueba: ${res.data.severidadSugerida}).`, true);
-      } else {
-        showStatus(getMensajeFalloTotal(), false);
+      const res = await diagnosticarPancha({ includeVision: true });
+      if (diagBody && diagWrap) {
+        diagBody.innerHTML = res.rutas.map((r) => `
+          <tr>
+            <td class="px-3 py-2 font-semibold text-[var(--mp-text)]">${escapeHtml(r.id)}<span class="block text-[10px] text-[var(--mp-text-muted)]">${escapeHtml(r.proveedor)}${r.soportaVision ? ' · Visión' : ''}</span></td>
+            <td class="px-3 py-2 mono text-[11px] text-[var(--mp-text)]">${escapeHtml(r.modelo)}</td>
+            <td class="px-3 py-2"><span class="${badgeClaseEstado(r.estado)}">${escapeHtml(r.estado)}</span></td>
+            <td class="px-3 py-2 text-right mono text-[11px] text-[var(--mp-text)]">${r.latenciaMs ? `${r.latenciaMs} ms` : '—'}</td>
+            <td class="px-3 py-2 text-[11px] text-[var(--mp-text-muted)]">${escapeHtml(r.detalle || '')}</td>
+          </tr>
+        `).join('');
+        diagWrap.classList.remove('hidden');
       }
+      showStatus(res.ok ? `Diagnóstico completado: ${res.operativas} de ${res.total} rutas operativas.` : `Ninguna ruta respondió OK (0/${res.total}). Revisa la tabla y la consola.`, res.ok);
     } catch (e) {
-      showStatus(getMensajeFalloTotal(), false);
+      showStatus(`Error al diagnosticar: ${e && e.message ? e.message : 'desconocido'}`, false);
     } finally {
       testBtn.disabled = false;
     }

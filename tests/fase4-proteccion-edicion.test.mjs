@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+test('FASE 4: Informes OM tiene checkbox Adjunto OK en Control SAP desmarcado por defecto', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'informes-om.html'), 'utf8');
+  const m = html.match(/<input[^>]*id="autoSyncSapCheck"[^>]*>/i);
+  assert.ok(m, 'Debe existir el checkbox autoSyncSapCheck');
+  assert.ok(!/\bchecked\b/i.test(m[0]), 'autoSyncSapCheck no debe venir marcado por defecto');
+});
+
+test('FASE 4: ui.js implementa Modo solo lectura por defecto y bloqueo de botones de escritura', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8');
+  assert.ok(ui.includes("EDIT_MODE_STORAGE_KEY = 'moncon_edit_mode_v1'"), 'Clave sessionStorage de modo edición');
+  assert.ok(ui.includes('moncon-readonly'), 'Clase global moncon-readonly');
+  assert.ok(ui.includes('isEditMode'), 'API MonconUI.isEditMode expuesta');
+  assert.ok(ui.includes('setEditMode'), 'API MonconUI.setEditMode expuesta');
+  assert.ok(ui.includes('data-moncon-write'), 'Marcado de botones de escritura');
+});
+
+test('FASE 4: confirmaciones con conteo de registros en cierre semanal SAP e importacion Excel de Ciclos', () => {
+  const sapJs = fs.readFileSync(path.join(ROOT, 'js', 'control-sap.js'), 'utf8');
+  assert.ok(sapJs.includes('Confirmar cierre semanal'), 'Cierre semanal SAP pide confirmación');
+  assert.ok(sapJs.includes('selectedItems.length'), 'Cierre semanal muestra cuántos registros cambian');
+
+  const ciclosJs = fs.readFileSync(path.join(ROOT, 'js', 'ciclos.js'), 'utf8');
+  assert.ok(ciclosJs.includes('Confirmar importación de Excel (MERGE)'), 'Importación Excel Ciclos pide confirmación');
+  assert.ok(ciclosJs.includes('addedOrUpdated'), 'Importación Excel muestra cuántos registros se fusionan');
+});

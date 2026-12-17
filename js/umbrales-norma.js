@@ -1,0 +1,136 @@
+// ============================================================================
+// umbrales-norma.js — Evaluación técnica de severidad según normas (MONCON)
+// ----------------------------------------------------------------------------
+// - Vibración: ISO 20816-3 (por grupo y soporte) e ISO 20816-9 (reductores/HPGR)
+// - Aceite: ISO 4406 (limpieza) + ASTM D7720 (límites estadísticos por historial)
+// - Termografía: ISO 18434-1 + criterios ΔT NETA
+// - Semáforo único de 4 niveles + Sin dato:
+//   NORMAL (✔️), PRECAUCION (◆), ALERTA (▲), CRITICO (●), SIN_DATO (■)
+// ============================================================================
+
+export const NIVELES_SEMAFORO = {
+  NORMAL:     { codigo: 'NORMAL',     forma: '✔️', etiqueta: 'Normal',     chipClass: 'mp-chip--ok',      dataSeverity: 'normal',     peso: 1 },
+  PRECAUCION: { codigo: 'PRECAUCION', forma: '◆',  etiqueta: 'Precaución', chipClass: 'mp-chip--caution', dataSeverity: 'precaucion', peso: 2 },
+  ALERTA:     { codigo: 'ALERTA',     forma: '▲',  etiqueta: 'Alerta',     chipClass: 'mp-chip--warn',    dataSeverity: 'alerta',     peso: 3 },
+  CRITICO:    { codigo: 'CRITICO',    forma: '●',  etiqueta: 'Crítico',    chipClass: 'mp-chip--crit',    dataSeverity: 'critico',    peso: 4 },
+  SIN_DATO:   { codigo: 'SIN_DATO',   forma: '■',  etiqueta: 'Sin dato',   chipClass: 'mp-chip--nodata',  dataSeverity: 'sin-dato',   peso: 0 }
+};
+
+export const LIMITES_ISO_20816 = {
+  grupo2: {
+    rigido:   { ab: 1.4, bc: 2.8, cd: 4.5, norma: 'ISO 20816-3 (Grupo 2 · Soporte Rígido)' },
+    flexible: { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (Grupo 2 · Soporte Flexible)' }
+  },
+  grupo1: {
+    rigido:   { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (Grupo 1 · Soporte Rígido)' },
+    flexible: { ab: 3.5, bc: 7.1, cd: 11.0, norma: 'ISO 20816-3 (Grupo 1 · Soporte Flexible)' }
+  },
+  reductor: {
+    rigido:   { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (Reductor / Caja de Engranajes)' },
+    flexible: { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (Reductor / HPGR)' }
+  }
+};
+
+export function resolverLimitesVibracionEquipo(fichaEquipo = {}) {
+  const txt = `${fichaEquipo.tipo || ''} ${fichaEquipo.tipoEquipo || ''} ${fichaEquipo.descripcion || ''} ${fichaEquipo.nombre || ''}`.toLowerCase();
+  const isReductor = /reductor|planetario|hpgr|engranaj|caja\s+de\s+eng/.test(txt);
+  if (isReductor) return { ...LIMITES_ISO_20816.reductor.rigido, grupo: 'reductor', soporte: 'rigido' };
+
+  const grupoRaw = String(fichaEquipo.grupoIso || fichaEquipo.isoGrupo || '').toLowerCase();
+  const soporteRaw = String(fichaEquipo.soporteIso || fichaEquipo.isoSoporte || '').toLowerCase();
+
+  let grupo = grupoRaw.includes('1') ? 'grupo1' : (grupoRaw.includes('2') ? 'grupo2' : '');
+  if (!grupo) {
+    grupo = /chancad|molino|hpgr|correa\s+principal|harnero\s+prim/.test(txt) ? 'grupo1' : 'grupo2';
+  }
+  const soporte = soporteRaw.includes('flex') ? 'flexible' : 'rigido';
+  return { ...LIMITES_ISO_20816[grupo][soporte], grupo, soporte };
+}
+
+export function evaluarVibracionIso(valorMmS, fichaEquipo = {}) {
+  const lim = resolverLimitesVibracionEquipo(fichaEquipo);
+  const val = Number(valorMmS);
+  if (!Number.isFinite(val) || val < 0) {
+    return { nivel: 'SIN_DATO', zona: '—', valor: null, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: 'Sin medición de vibración' };
+  }
+  if (val > lim.cd) {
+    return { nivel: 'CRITICO', zona: 'Zona D', valor: val, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: `${val.toFixed(2)} mm/s > ${lim.cd} mm/s (Zona D)` };
+  }
+  if (val > lim.bc) {
+    return { nivel: 'ALERTA', zona: 'Zona C', valor: val, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: `${val.toFixed(2)} mm/s > ${lim.bc} mm/s (Zona C)` };
+  }
+  if (val > lim.ab) {
+    return { nivel: 'PRECAUCION', zona: 'Zona B', valor: val, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: `${val.toFixed(2)} mm/s > ${lim.ab} mm/s (Zona B)` };
+  }
+  return { nivel: 'NORMAL', zona: 'Zona A', valor: val, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: `${val.toFixed(2)} mm/s ≤ ${lim.ab} mm/s (Zona A)` };
+}
+
+export function parseCodigoIso4406(raw) {
+  const m = String(raw || '').trim().match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+export function evaluarAceiteNorma({ codigoIso = '', objetivoIso = '18/16/13', valorParametro = null, historialValores = [] } = {}) {
+  const actual = parseCodigoIso4406(codigoIso);
+  const objetivo = parseCodigoIso4406(objetivoIso) || [18, 16, 13];
+  let nivelIso = 'SIN_DATO';
+  let detalleIso = '';
+
+  if (actual) {
+    const maxDelta = Math.max(actual[0] - objetivo[0], actual[1] - objetivo[1], actual[2] - objetivo[2]);
+    if (maxDelta >= 3) { nivelIso = 'CRITICO'; detalleIso = `ISO 4406 ${actual.join('/')} (+${maxDelta} sobre objetivo ${objetivo.join('/')})`; }
+    else if (maxDelta === 2) { nivelIso = 'ALERTA'; detalleIso = `ISO 4406 ${actual.join('/')} (+2 sobre objetivo ${objetivo.join('/')})`; }
+    else if (maxDelta === 1) { nivelIso = 'PRECAUCION'; detalleIso = `ISO 4406 ${actual.join('/')} (+1 sobre objetivo ${objetivo.join('/')})`; }
+    else { nivelIso = 'NORMAL'; detalleIso = `ISO 4406 ${actual.join('/')} dentro de objetivo ${objetivo.join('/')}`; }
+  }
+
+  let nivelAstm = 'SIN_DATO';
+  let detalleAstm = '';
+  const nums = (historialValores || []).map(Number).filter(Number.isFinite);
+  const valNum = Number(valorParametro);
+  if (Number.isFinite(valNum) && nums.length >= 4) {
+    const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
+    const variance = nums.reduce((a, b) => a + (b - mean) ** 2, 0) / nums.length;
+    const sd = Math.sqrt(variance) || 0.0001;
+    const z = (valNum - mean) / sd;
+    if (z > 3) { nivelAstm = 'CRITICO'; detalleAstm = `ASTM D7720: ${valNum} (> media + 3σ)`; }
+    else if (z > 2) { nivelAstm = 'ALERTA'; detalleAstm = `ASTM D7720: ${valNum} (> media + 2σ)`; }
+    else if (z > 1) { nivelAstm = 'PRECAUCION'; detalleAstm = `ASTM D7720: ${valNum} (> media + 1σ)`; }
+    else { nivelAstm = 'NORMAL'; detalleAstm = `ASTM D7720: ${valNum} en banda normal`; }
+  }
+
+  const peor = NIVELES_SEMAFORO[nivelIso].peso >= NIVELES_SEMAFORO[nivelAstm].peso ? nivelIso : nivelAstm;
+  return {
+    nivel: peor,
+    norma: actual && nivelAstm !== 'SIN_DATO' ? 'ISO 4406 + ASTM D7720' : (actual ? 'ISO 4406' : 'ASTM D7720'),
+    detalle: [detalleIso, detalleAstm].filter(Boolean).join(' · ') || 'Sin muestra de aceite evaluable'
+  };
+}
+
+export function evaluarTermografiaNeta(deltaT) {
+  const dt = Number(deltaT);
+  if (!Number.isFinite(dt)) {
+    return { nivel: 'SIN_DATO', valor: null, unidad: '°C', norma: 'ISO 18434-1 / NETA ΔT', detalle: 'Sin medición termográfica' };
+  }
+  if (dt > 40) return { nivel: 'CRITICO', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 1', detalle: `ΔT ${dt.toFixed(1)} °C (> 40 °C · Acción inmediata)` };
+  if (dt > 20) return { nivel: 'ALERTA', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 2', detalle: `ΔT ${dt.toFixed(1)} °C (21–40 °C · Reparar pronto)` };
+  if (dt >= 10) return { nivel: 'PRECAUCION', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 3', detalle: `ΔT ${dt.toFixed(1)} °C (10–20 °C · Monitorear)` };
+  return { nivel: 'NORMAL', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Normal', detalle: `ΔT ${dt.toFixed(1)} °C (< 10 °C)` };
+}
+
+export function normalizarSeveridadHallazgo(raw) {
+  const s = String(raw || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (s === 'CRITICO' || s === 'CRITICA' || s === 'A2') return 'CRITICO';
+  if (s === 'ALERTA' || s === 'ALTA' || s === 'A1') return 'ALERTA';
+  if (s === 'PRECAUCION' || s === 'MEDIA' || s === 'MEDIO' || s === 'MODERADA') return 'PRECAUCION';
+  if (s === 'NORMAL' || s === 'BAJA' || s === 'OK') return 'NORMAL';
+  return 'SIN_DATO';
+}
+
+export function renderChipSemaforo(nivel, { texto = '', noReconocida = false } = {}) {
+  const meta = NIVELES_SEMAFORO[nivel] || NIVELES_SEMAFORO.SIN_DATO;
+  const unackCls = nivel === 'CRITICO' && noReconocida ? ' mp-alarm--unack' : '';
+  const label = texto || meta.etiqueta;
+  return `<span class="mp-chip ${meta.chipClass}${unackCls}" data-severity="${meta.dataSeverity}">${label}</span>`;
+}

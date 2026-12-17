@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update } from './firebase-config.js';
-import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17o';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 
@@ -102,6 +102,12 @@ const CRIT_META = {
 let rawActivos = {};
 let rawHistorial = {};
 let rawHallazgos = {};
+const mapaLoadedSources = { activos: false, historial: false, hallazgos: false };
+let mapaLoadFallbackDone = false;
+
+function areMapaKpisReady() {
+  return (mapaLoadedSources.activos && mapaLoadedSources.historial && mapaLoadedSources.hallazgos) || mapaLoadFallbackDone;
+}
 let dynamoxByMh = {};
 let assetsList = [];
 let assetsByMh = {};
@@ -1428,6 +1434,37 @@ function computeVerticalStats() {
 }
 
 function renderKpisAndStats() {
+  const healthEl = document.getElementById('kpiHealthPct');
+  const healthCard = document.getElementById('kpiHealthCard');
+  const healthChip = document.getElementById('kpiHealthChip');
+  const healthSub = document.getElementById('kpiHealthSub');
+
+  if (!areMapaKpisReady()) {
+    const geoEl = document.getElementById('kpiGeolocated');
+    const geoSub = document.getElementById('kpiGeolocatedSub');
+    const critEl = document.getElementById('kpiCritical');
+    const critSub = document.getElementById('kpiCriticalSub');
+    const alertEl = document.getElementById('kpiAlert');
+    const alertSub = document.getElementById('kpiAlertSub');
+    if (geoEl) geoEl.textContent = '—';
+    if (geoSub) geoSub.textContent = 'Cargando activos críticos…';
+    if (critEl) critEl.textContent = '—';
+    if (critSub) critSub.textContent = 'Cargando fuentes de criticidad…';
+    if (alertEl) alertEl.textContent = '—';
+    if (alertSub) alertSub.textContent = 'Cargando fuentes de criticidad…';
+    if (healthEl) {
+      healthEl.textContent = '—';
+      healthEl.className = 'mp-metric';
+    }
+    if (healthCard) healthCard.className = 'mp-card';
+    if (healthChip) {
+      healthChip.className = 'mp-chip mp-chip--neutral';
+      healthChip.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Cargando…';
+    }
+    if (healthSub) healthSub.textContent = 'Esperando activos, informes y hallazgos…';
+    return;
+  }
+
   const total = assetsList.length;
   const geoloc = assetsList.filter((a) => a.geolocalizado).length;
   const crit = assetsList.filter((a) => a.criticidad === 'CRITICO').length;
@@ -1438,19 +1475,14 @@ function renderKpisAndStats() {
   const covPct = total > 0 ? Math.round((geoloc / total) * 100) : 0;
 
   document.getElementById('kpiGeolocated').textContent = `${geoloc} / ${total}`;
-  document.getElementById('kpiGeolocatedSub').textContent = `${covPct}% con coordenadas asignadas en RTDB`;
+  document.getElementById('kpiGeolocatedSub').textContent = `${covPct}% de ${total} activos críticos con coordenadas`;
   document.getElementById('kpiCritical').textContent = String(crit);
-  document.getElementById('kpiCriticalSub').textContent = total > 0 ? `${Math.round((crit / total) * 100)}% del parque monitoreado` : 'Sin activos cargados';
+  document.getElementById('kpiCriticalSub').textContent = total > 0 ? `${Math.round((crit / total) * 100)}% de ${total} activos críticos` : 'Sin activos críticos cargados';
   document.getElementById('kpiAlert').textContent = String(alert);
-  document.getElementById('kpiAlertSub').textContent = total > 0 ? `${Math.round((alert / total) * 100)}% requiere seguimiento preventivo` : 'Sin activos cargados';
-
-  const healthEl = document.getElementById('kpiHealthPct');
-  const healthCard = document.getElementById('kpiHealthCard');
-  const healthChip = document.getElementById('kpiHealthChip');
-  const healthSub = document.getElementById('kpiHealthSub');
+  document.getElementById('kpiAlertSub').textContent = total > 0 ? `${Math.round((alert / total) * 100)}% de ${total} activos críticos en seguimiento` : 'Sin activos críticos cargados';
 
   healthEl.textContent = `${healthPct}%`;
-  healthSub.textContent = `${normal} de ${evaluables} activos evaluados en estado normal`;
+  healthSub.textContent = `${normal} de ${evaluables} activos críticos evaluados en estado normal`;
 
   if (crit > 0 || healthPct < 60) {
     healthCard.className = 'mp-card mp-card--crit';
@@ -1837,14 +1869,23 @@ function startFirebaseSubscriptions() {
   if (firebaseStarted) return;
   firebaseStarted = true;
 
+  renderKpisAndStats();
+  setTimeout(() => {
+    if (!areMapaKpisReady()) {
+      mapaLoadFallbackDone = true;
+      renderKpisAndStats();
+    }
+  }, 3500);
+
   const badge = document.getElementById('syncStatusBadge');
 
   onValue(ref(db, PATH_ACTIVOS), (snap) => {
+    mapaLoadedSources.activos = true;
     rawActivos = snap.val() || {};
     refreshAllViews();
 
     if (badge) {
-      badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500"></i><span>Sincronizado · ${assetsList.length} activos_criticos</span>`;
+      badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500"></i><span>Sincronizado · ${assetsList.length} activos críticos</span>`;
     }
 
     // Si viene ?mh= en la URL, enfocar automáticamente la primera vez
@@ -1854,22 +1895,34 @@ function startFirebaseSubscriptions() {
       if (assetsByMh[clean]) selectMh(clean, { panToPin: true });
     }
   }, (err) => {
+    mapaLoadedSources.activos = true;
     if (badge) {
       badge.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-600"></i><span>Error leyendo activos_criticos</span>';
     }
     notify(`Error al conectar con activos_criticos: ${err.message}`, 'error');
+    renderKpisAndStats();
   });
 
   // Lectura complementaria (no destructiva) para respaldo de criticidad y expediente
   onValue(ref(db, PATH_HISTORIAL), (snap) => {
+    mapaLoadedSources.historial = true;
     rawHistorial = snap.val() || {};
     if (Object.keys(rawActivos).length) refreshAllViews();
-  }, () => {});
+    else renderKpisAndStats();
+  }, () => {
+    mapaLoadedSources.historial = true;
+    renderKpisAndStats();
+  });
 
   onValue(ref(db, PATH_HALLAZGOS), (snap) => {
+    mapaLoadedSources.hallazgos = true;
     rawHallazgos = snap.val() || {};
     if (Object.keys(rawActivos).length) refreshAllViews();
-  }, () => {});
+    else renderKpisAndStats();
+  }, () => {
+    mapaLoadedSources.hallazgos = true;
+    renderKpisAndStats();
+  });
 
   onValue(ref(db, PATH_DYNAMOX), (snap) => {
     dynamoxByMh = buildDynamoxIndex(snap.val() || {});

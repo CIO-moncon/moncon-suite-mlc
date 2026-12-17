@@ -1,0 +1,25 @@
+name = "moncon-pancha-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[triggers]
+# Resumen proactivo matinal gratuito (08:00 America/Santiago en horario verano = 11:00 UTC)
+crons = ["0 11 * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "dashboard-vulnerabilidades-mlc"
+FIREBASE_DB_URL = "https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com"
+ALLOWED_ORIGIN = "https://cio-moncon.github.io"
+RATE_LIMIT_PER_MINUTE = "12"
+RATE_LIMIT_PER_DAY = "120"
+COOLDOWN_429_MS = "300000"
+MODELS_CACHE_TTL_MS = "900000"
+ROUTE_TIMEOUT_MS = "22000"
+DEV_MODE = "false"
+
+# Secrets obligatorios (cargar solo con wrangler secret put, NUNCA aquí):
+#   wrangler secret put GROQ_API_KEY
+#   wrangler secret put OPENROUTER_API_KEY

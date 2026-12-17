@@ -8,12 +8,19 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17o';
+import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
+const ACTIVOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
+let ciclosRecordsRaw = [];
+let activosCriticosRaw = {};
+let activeSapMainTab = 'ordenes';
+let lastCruceResult = null;
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
 const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
@@ -198,18 +205,12 @@ let deviationsChartInstance = null;
 // ============================================================================
 
 function pmsWeekInfo(date = new Date()) {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const year = d.getUTCFullYear();
-  const yearStart = Date.UTC(year, 0, 1);
-  const week = Math.ceil((((d.getTime() - yearStart) / 86400000) + 1) / 7);
-  return { week: String(week).padStart(2, '0'), year };
+  const info = calcularSemanaPms(date);
+  return { week: info.week, year: info.year };
 }
 
 function currentPmsCode(date = new Date()) {
-  const info = pmsWeekInfo(date);
-  return `PMS${info.week}-${info.year}`;
+  return semanaPmsActiva(date);
 }
 
 function formatDateLocal(dt) {
@@ -230,14 +231,10 @@ function formatDateCL(raw) {
 }
 
 function pmsWeekStartDate(pmsCode) {
-  const m = String(pmsCode || '').match(/PMS(\d{2})-(\d{4})/);
-  if (!m) return null;
-  const week = Number(m[1]);
-  const year = Number(m[2]);
-  if (week < 1 || week > 53) return null;
-  const dt = new Date(year, 0, 1 + (week - 1) * 7);
-  if (dt.getFullYear() > year) return new Date(year, 11, 31);
-  return dt;
+  const iso = inicioSemanaPmsISO(pmsCode);
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 function getOrderDateYMD(order) {
@@ -1815,6 +1812,159 @@ function renderAll() {
   updateKpiCards();
   renderCharts();
   renderTable();
+  renderCruceCiclosSap();
+}
+
+function getCruceTargetWeek() {
+  const wk = document.getElementById('weekFilter')?.value;
+  if (wk && wk !== 'ALL') return wk;
+  return currentPmsCode();
+}
+
+function switchSapMainTab(tabName) {
+  activeSapMainTab = tabName === 'cruce' ? 'cruce' : 'ordenes';
+  const btnOrd = document.getElementById('tabBtnSapOrdenes');
+  const btnCruce = document.getElementById('tabBtnCruceCiclosSap');
+  const panelOrd = document.getElementById('panelSapOrdenes');
+  const panelCruce = document.getElementById('panelCruceCiclosSap');
+
+  const activeCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-sm transition';
+  const inactiveCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition';
+
+  if (btnOrd) btnOrd.className = activeSapMainTab === 'ordenes' ? activeCls : inactiveCls;
+  if (btnCruce) btnCruce.className = activeSapMainTab === 'cruce' ? activeCls : inactiveCls;
+  if (panelOrd) panelOrd.classList.toggle('hidden', activeSapMainTab !== 'ordenes');
+  if (panelCruce) panelCruce.classList.toggle('hidden', activeSapMainTab !== 'cruce');
+  if (activeSapMainTab === 'cruce') renderCruceCiclosSap();
+}
+
+function renderCruceCiclosSap() {
+  const tbody = document.getElementById('cruceTableBody');
+  if (!tbody) return;
+
+  const targetWeek = getCruceTargetWeek();
+  const result = cruzarCiclosSap(ciclosRecordsRaw, ordersList, targetWeek, {
+    activosCriticos: activosCriticosRaw,
+    cicloDiasDefecto: 28
+  });
+  lastCruceResult = result;
+
+  setText('cruceHeaderWeek', result.semana);
+  setText('cruceTabCountBadge', String(result.conteos.total));
+  setText('cruceCntTotal', String(result.conteos.total));
+  setText('cruceCntOk', String(result.conteos.OK));
+  setText('cruceCntFaltaNoti', String(result.conteos.FALTA_NOTI));
+  setText('cruceCntFaltaCtec', String(result.conteos.FALTA_CTEC_ANEXO));
+  setText('cruceCntRevisar', String(result.conteos.REVISAR_RESPALDO));
+  setText('cruceCntNoMedido', String(result.conteos.NO_MEDIDO));
+  setText('cruceCntFuera28', String(result.conteos.fuera28d));
+
+  // Poblar filtro de áreas preservando selección actual
+  const areaSel = document.getElementById('cruceAreaFilter');
+  if (areaSel) {
+    const prev = areaSel.value || 'ALL';
+    const areas = Array.from(new Set(result.items.map((i) => i.area).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
+    areaSel.innerHTML = '<option value="ALL">Área: Todas</option>' + areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+    areaSel.value = areas.includes(prev) ? prev : 'ALL';
+  }
+
+  const q = String(document.getElementById('cruceSearchInput')?.value || '').trim().toLowerCase();
+  const estFilter = document.getElementById('cruceEstadoFilter')?.value || 'ALL';
+  const areaFilter = document.getElementById('cruceAreaFilter')?.value || 'ALL';
+
+  const rows = result.items.filter((item) => {
+    if (estFilter !== 'ALL' && item.estadoCruce !== estFilter) return false;
+    if (areaFilter !== 'ALL' && item.area !== areaFilter) return false;
+    if (q) {
+      const hay = `${item.mh} ${item.area} ${item.omsCiclo.join(' ')} ${item.omsSap.join(' ')} ${item.observacionPlanilla} ${item.detalleEstado}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No hay equipos para cruzar en <strong>${escapeHtml(result.semana)}</strong> con los filtros actuales.</td></tr>`;
+    return;
+  }
+
+  const badgeByEstado = {
+    OK: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    FALTA_NOTI: 'bg-amber-50 text-amber-800 border-amber-200',
+    FALTA_CTEC_ANEXO: 'bg-sky-50 text-sky-800 border-sky-200',
+    REVISAR_RESPALDO: 'bg-rose-50 text-rose-700 border-rose-200',
+    NO_MEDIDO: 'bg-slate-100 text-slate-700 border-slate-300'
+  };
+
+  tbody.innerHTML = rows.map((item) => {
+    const estCls = badgeByEstado[item.estadoCruce] || 'bg-slate-100 text-slate-700 border-slate-200';
+    const cicloBadge = item.estadoCiclo === 'DENTRO_28D'
+      ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Dentro 28 d</span>`
+      : (item.estadoCiclo === 'FUERA_28D'
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Fuera 28 d</span>`
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Sin medición</span>`);
+    const diasTxt = item.diasDesdeUltimaMedicion !== null
+      ? `${item.ultimaMedicionISO} (${item.diasDesdeUltimaMedicion} d)`
+      : '—';
+    const omsTxt = [
+      item.omsCiclo.length ? `Ciclos: ${item.omsCiclo.join(', ')}` : '',
+      item.omsSap.length ? `SAP: ${item.omsSap.join(', ')}` : ''
+    ].filter(Boolean).join(' · ') || '—';
+    const sapTxt = item.tieneOrdenSap
+      ? `${item.estadoSapDominante}${item.tieneAdjunto ? ' · Adj OK' : ' · Sin adj.'}`
+      : 'Sin OM SAP';
+    const obsTxt = [
+      item.observacionPlanilla ? escapeHtml(item.observacionPlanilla) : '',
+      item.tieneReprog ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">REPROG SAP</span>' : ''
+    ].filter(Boolean).join(' ') || '<span class="text-slate-400">—</span>';
+
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2 px-3 font-extrabold text-slate-900 mono whitespace-nowrap">${escapeHtml(item.mh)}</td>
+        <td class="py-2 px-3 text-slate-700 whitespace-nowrap">${escapeHtml(item.area)}</td>
+        <td class="py-2 px-3 whitespace-nowrap">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${estCls}" title="${escapeHtml(item.detalleEstado)}">${escapeHtml(item.etiquetaEstado)}</span>
+        </td>
+        <td class="py-2 px-3 text-center whitespace-nowrap">${cicloBadge}</td>
+        <td class="py-2 px-3 text-center mono text-[11px] text-slate-700 whitespace-nowrap">${escapeHtml(diasTxt)}</td>
+        <td class="py-2 px-3 mono text-[11px] text-slate-700">${escapeHtml(omsTxt)}</td>
+        <td class="py-2 px-3 text-center text-[11px] font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(sapTxt)}</td>
+        <td class="py-2 px-3 text-[11px] text-slate-700">${obsTxt}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function exportCruceCiclosSapExcel() {
+  if (!lastCruceResult || !lastCruceResult.items.length) {
+    toast('No hay datos de cruce para exportar en la semana seleccionada.', 'warning');
+    return;
+  }
+  try {
+    const XLSX = await ensureXLSX();
+    const rows = lastCruceResult.items.map((i) => ({
+      Semana: i.semana,
+      Equipo_MH: i.mh,
+      Area: i.area,
+      Estado_Cruce: i.etiquetaEstado,
+      Detalle: i.detalleEstado,
+      Ciclo_28d: i.estadoCiclo === 'DENTRO_28D' ? 'Dentro 28 días' : (i.estadoCiclo === 'FUERA_28D' ? 'Fuera 28 días' : 'Sin medición'),
+      Ultima_Medicion_Planilla: i.ultimaMedicionISO || '',
+      Dias_Desde_Ultima: i.diasDesdeUltimaMedicion ?? '',
+      OMs_Ciclos: i.omsCiclo.join(', '),
+      OMs_SAP: i.omsSap.join(', '),
+      Estado_SAP: i.estadoSapDominante,
+      Adjunto_SAP: i.tieneAdjunto ? 'SI' : 'NO',
+      Reprog_SAP: i.tieneReprog ? 'SI' : 'NO',
+      Observacion_Planilla: i.observacionPlanilla || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Cruce_Ciclos_SAP');
+    XLSX.writeFile(wb, `Cruce_Ciclos_SAP_${lastCruceResult.semana}.xlsx`);
+    toast(`Exportado Cruce_Ciclos_SAP_${lastCruceResult.semana}.xlsx`, 'success');
+  } catch (err) {
+    toast(`Error exportando Excel de cruce: ${err.message}`, 'error');
+  }
 }
 
 function setText(id, val) {
@@ -1856,18 +2006,25 @@ function subscribeToFirebase() {
     const omSet = new Set();
     const wkMhSet = new Set();
     const items = Array.isArray(rawC) ? rawC : Object.values(rawC);
+    ciclosRecordsRaw = items;
     items.forEach((rec) => {
       if (!rec || typeof rec !== 'object') return;
       const om = String(rec.om || rec.orden || rec.numeroOrden || '').trim().toUpperCase().replace(/^0+/, '');
       if (om) omSet.add(om);
-      const mh = extractTag(rec.equipo || rec.tag || rec.tagEquipo || '');
-      const wk = normalizeWeekCode(rec.semana || rec.pms || '');
+      const mh = extractTag(rec.e || rec.equipo || rec.tag || rec.tagEquipo || '');
+      const wk = normalizeWeekCode(rec.s || rec.semana || rec.pms || '');
       if (wk && mh) wkMhSet.add(`${wk}|${mh}`);
     });
     ciclosByOm = omSet;
     ciclosByWeekMh = wkMhSet;
     ciclosLoaded = true;
     if (ordersList.length) renderTable();
+    renderCruceCiclosSap();
+  }, () => {});
+
+  onValue(ref(db, ACTIVOS_PATH), (snap) => {
+    activosCriticosRaw = snap.val() || {};
+    renderCruceCiclosSap();
   }, () => {});
 }
 
@@ -2147,6 +2304,16 @@ async function confirmCloseWeek() {
   }
 
   const pInfo = getActivePeriodInfo();
+  if (window.MonconUI && typeof window.MonconUI.confirm === 'function') {
+    const okClose = await window.MonconUI.confirm({
+      title: `Confirmar cierre semanal (${pInfo.label})`,
+      message: `Se marcarán como REPROG ${selectedItems.length} orden(es) PMS pendiente(s) en Firebase. ¿Deseas aplicar este cierre?`,
+      confirmText: `Cerrar (${selectedItems.length})`,
+      tone: 'warning',
+      icon: 'fa-calendar-check'
+    });
+    if (!okClose) return;
+  }
   const userName = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '';
   const nowTs = Date.now();
   const batch = {};
@@ -2789,6 +2956,13 @@ function bindEvents() {
       if (file) handleExcelFile(file);
     });
   }
+
+  document.getElementById('tabBtnSapOrdenes')?.addEventListener('click', () => switchSapMainTab('ordenes'));
+  document.getElementById('tabBtnCruceCiclosSap')?.addEventListener('click', () => switchSapMainTab('cruce'));
+  document.getElementById('cruceSearchInput')?.addEventListener('input', () => renderCruceCiclosSap());
+  document.getElementById('cruceEstadoFilter')?.addEventListener('change', () => renderCruceCiclosSap());
+  document.getElementById('cruceAreaFilter')?.addEventListener('change', () => renderCruceCiclosSap());
+  document.getElementById('btnExportCruceExcel')?.addEventListener('click', () => exportCruceCiclosSapExcel());
 
   document.getElementById('btnDownloadSampleXlsx')?.addEventListener('click', (e) => {
     e.stopPropagation();

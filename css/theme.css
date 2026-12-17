@@ -29,38 +29,39 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Superficies y tipografía (Level 0 -> Level 1 -> Level 2) */
-  --mp-bg:               #090d16;
-  --mp-surface:          #111827;   /* Level 1: tarjetas y paneles */
-  --mp-surface-2:        #1e293b;   /* Level 2: modales, elevado, headers de tabla */
-  --mp-surface-elevated: #1e293b;
-  --mp-border:           rgba(255, 255, 255, 0.08);
-  --mp-border-soft:      rgba(255, 255, 255, 0.06);
-  --mp-text:             #f8fafc;
-  --mp-text-muted:       #94a3b8;
+  /* Superficies y tipografía (ISA-101 Modo Sala de Control) */
+  --mp-bg:               #111827;
+  --mp-surface:          #1b2433;   /* Level 1: tarjetas y paneles */
+  --mp-surface-2:        #243044;   /* Level 2: modales, elevado, headers de tabla */
+  --mp-surface-elevated: #243044;
+  --mp-border:           #2a3444;
+  --mp-border-soft:      rgba(154, 164, 178, 0.14);
+  --mp-text:             #e5e7eb;
+  --mp-text-muted:       #9aa4b2;
 
-  /* Acento primario / IA (Cian eléctrico) */
-  --mp-accent:           #5EA0D4;
-  --mp-accent-bg:        rgba(94, 160, 212, 0.14);
-  --mp-accent-border:    rgba(94, 160, 212, 0.40);
+  /* Acento primario / IA (Azul petróleo apagado — nunca marca un estado) */
+  --mp-accent:           #3b6e8f;
+  --mp-accent-text:      #9cc3dc;
+  --mp-accent-bg:        rgba(59, 110, 143, 0.20);
+  --mp-accent-border:    rgba(156, 195, 220, 0.42);
 
-  /* Semáforo ISO estricto */
-  --status-info:    #5EA0D4;
+  /* Semáforo ISO estricto (rojo puro #EF4444 diferenciado del naranja #FB923C) */
+  --status-info:    #38BDF8;
   --status-ok:      #34D399;
   --status-warn:    #FB923C;
-  --status-crit:    #F87171;
+  --status-crit:    #EF4444;
   --status-neutral: #94A3B8;
 
   /* Derivados translúcidos del semáforo */
-  --status-info-bg:       rgba(94, 160, 212, 0.14);
-  --status-ok-bg:         rgba(52, 211, 153, 0.13);
+  --status-info-bg:       rgba(56, 189, 248, 0.14);
+  --status-ok-bg:         rgba(52, 211, 153, 0.12);
   --status-warn-bg:       rgba(251, 146, 60, 0.16);
-  --status-crit-bg:       rgba(248, 113, 113, 0.15);
-  --status-neutral-bg:    rgba(148, 163, 184, 0.13);
-  --status-info-border:   rgba(94, 160, 212, 0.42);
-  --status-ok-border:     rgba(52, 211, 153, 0.42);
-  --status-warn-border:   rgba(251, 146, 60, 0.50);
-  --status-crit-border:   rgba(248, 113, 113, 0.50);
+  --status-crit-bg:       rgba(239, 68, 68, 0.16);
+  --status-neutral-bg:    rgba(148, 163, 184, 0.14);
+  --status-info-border:   rgba(56, 189, 248, 0.42);
+  --status-ok-border:     rgba(52, 211, 153, 0.38);
+  --status-warn-border:   rgba(251, 146, 60, 0.52);
+  --status-crit-border:   rgba(239, 68, 68, 0.56);
   --status-neutral-border:rgba(148, 163, 184, 0.40);
   /* Cuarto nivel: PRECAUCION (amarillo, zona B ISO / hallazgo MEDIA) y rellenos solidos */
   --status-caution:        #FDE047;
@@ -90,10 +91,10 @@
   --mp-radius-sm: 0.625rem;
   --mp-gap:       1rem;
 
-  --mp-header-bg:     rgba(9, 13, 22, 0.94);
-  --mp-header-border: rgba(255, 255, 255, 0.08);
-  --mp-hero-bg:       linear-gradient(135deg, #090d16 0%, #0f172a 55%, #111827 100%);
-  --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.9);
+  --mp-header-bg:     #111827;
+  --mp-header-border: #2a3444;
+  --mp-hero-bg:       linear-gradient(135deg, #111827 0%, #1b2433 60%, #1f2b3d 100%);
+  --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.85);
 
   --mp-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -104,22 +105,23 @@
   color-scheme: light;
 
   /* Superficies y tipografía */
-  --mp-bg:               #F1F5F9;
-  --mp-surface:          #FFFFFF;
-  --mp-surface-2:        #F8FAFC;
-  --mp-surface-elevated: #FFFFFF;
-  --mp-border:           #CBD5E1;
-  --mp-border-soft:      #E2E8F0;
-  --mp-text:             #0F172A;
+  --mp-bg:               #f1f5f9;
+  --mp-surface:          #ffffff;
+  --mp-surface-2:        #f8fafc;
+  --mp-surface-elevated: #ffffff;
+  --mp-border:           #d5dce5;
+  --mp-border-soft:      #e2e8f0;
+  --mp-text:             #0f172a;
   --mp-text-muted:       #475569;
 
-  /* Acento primario / IA */
-  --mp-accent:           #1D6FA5;
-  --mp-accent-bg:        rgba(29, 111, 165, 0.10);
-  --mp-accent-border:    rgba(29, 111, 165, 0.35);
+  /* Acento primario / IA (Azul petróleo apagado — separado de --status-info) */
+  --mp-accent:           #2c5a75;
+  --mp-accent-text:      #2c5a75;
+  --mp-accent-bg:        rgba(44, 90, 117, 0.10);
+  --mp-accent-border:    rgba(44, 90, 117, 0.38);
 
   /* Semáforo ISO de alto contraste en terreno */
-  --status-info:    #1D6FA5;
+  --status-info:    #0369A1;
   --status-ok:      #047857;
   --status-warn:    #C2410C;
   --status-crit:    #B91C1C;
@@ -160,8 +162,8 @@
   --mp-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.08), 0 18px 36px -18px rgba(15, 23, 42, 0.28);
   --mp-row-hover:    rgba(29, 111, 165, 0.06);
 
-  --mp-header-bg:     rgba(11, 37, 69, 0.96);
-  --mp-header-border: rgba(255, 255, 255, 0.12);
+  --mp-header-bg:     #0B2545;
+  --mp-header-border: #1e3a5f;
   --mp-hero-bg:       linear-gradient(135deg, #0B2545 0%, #123B6D 100%);
   --mp-hero-shadow:   0 24px 60px -24px rgba(11, 37, 69, 0.65);
 }
@@ -359,16 +361,24 @@ html .mp-card[data-severity="sin_datos"] {
 .mp-chip--warn    { color: var(--status-warn-on); background: var(--status-warn-solid); border: 1px solid var(--status-warn-solid); }
 .mp-chip--crit    { color: var(--status-crit-on); background: var(--status-crit-solid); border: 1px solid var(--status-crit-solid); font-weight: 800; position: relative; }
 .mp-chip--neutral { color: var(--status-neutral); background: var(--status-neutral-bg); border: 1px solid var(--status-neutral-border); }
+.mp-chip--nodata  { color: var(--status-neutral); background: repeating-linear-gradient(-45deg, var(--status-neutral-bg), var(--status-neutral-bg) 4px, transparent 4px, transparent 8px); border: 1px solid var(--status-neutral-border); }
 
-/* Forma además del color (no depender solo del tono): ✔ normal, ◆ precaución, ▲ alerta, ● crítico.
+/* Forma además del color (no depender solo del tono): ✔ normal, ◆ precaución, ▲ alerta, ● crítico, ■ sin dato/detenido.
    Solo cuando el chip no trae ya un ícono propio. */
 .mp-chip--ok:not(:has(> i))::before      { content: "\2714\FE0E"; font-size: 0.85em; }
 .mp-chip--caution:not(:has(> i))::before { content: "\25C6"; font-size: 0.8em; }
 .mp-chip--warn:not(:has(> i))::before    { content: "\25B2"; font-size: 0.8em; }
 .mp-chip--crit:not(:has(> i))::before    { content: "\25CF"; font-size: 0.85em; }
+.mp-chip--nodata:not(:has(> i))::before  { content: "\25A0"; font-size: 0.78em; }
 
-/* Crítico es el único con pulso suave (anillo, solo opacity/transform: barato en GPU). */
-.mp-chip--crit::after {
+/* Modo claro: precaución usa amarillo sólido con texto oscuro también en métricas, tarjetas y filas */
+[data-theme="light"] .mp-metric--caution { color: var(--status-caution-on); background: var(--status-caution-solid); padding: 0.05rem 0.35rem; border-radius: 0.375rem; display: inline-block; }
+[data-theme="light"] .mp-card--caution   { border-top-color: var(--status-caution-solid); }
+[data-theme="light"] .mp-row--caution    { background: rgba(250, 204, 21, 0.22); }
+
+/* ISA-18.2 / IEC 62682: solo las alarmas críticas SIN RECONOCER (.mp-alarm--unack) parpadean suave.
+   Al reconocerla queda fija; alerta y precaución nunca parpadean. */
+.mp-chip--crit.mp-alarm--unack::after {
   content: "";
   position: absolute;
   inset: -2px;
@@ -384,7 +394,7 @@ html .mp-card[data-severity="sin_datos"] {
   100% { opacity: 0;    transform: scale(1.14); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mp-chip--crit::after { animation: none; }
+  .mp-chip--crit.mp-alarm--unack::after { animation: none; }
 }
 
 .mp-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; flex: 0 0 auto; }
@@ -415,7 +425,7 @@ html .mp-card[data-severity="sin_datos"] {
 .mp-btn--primary {
   background: var(--mp-accent);
   border-color: var(--mp-accent);
-  color: #090d16;
+  color: #ffffff;
   font-weight: 700;
 }
 .mp-btn--primary:hover { filter: brightness(1.08); }
@@ -568,6 +578,8 @@ html .glass-card:not(.mp-card):hover { box-shadow: var(--mp-shadow-hover); }
 html .glass-header {
   background: var(--mp-header-bg);
   border-bottom: 1px solid var(--mp-header-border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html .mp-hero {
@@ -1389,4 +1401,171 @@ html.tv-mode .chart-box {
     contain-intrinsic-size: auto !important;
     break-inside: avoid;
   }
+}
+
+
+/* =============================================================================
+   FASE 3 · COMPONENTES HMI ISA-101 / ISA-18.2 / WCAG 2.2 AA
+   ============================================================================= */
+
+/* --- Mapa de Calor (Área × 8 semanas PMS) ---------------------------------- */
+.mp-heatmap-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius-sm);
+  background: var(--mp-surface);
+}
+.mp-heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.35rem;
+  min-width: 680px;
+}
+.mp-heatmap-table th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--mp-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.35rem 0.45rem;
+  white-space: nowrap;
+}
+.mp-heatmap-table .mp-hm-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--mp-surface);
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--mp-text);
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+  border-right: 1px solid var(--mp-border);
+}
+.mp-hm-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.45rem;
+  font-family: var(--mp-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid var(--mp-border);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.mp-hm-cell:hover { transform: translateY(-1px); border-color: var(--mp-accent-text); }
+/* ISA-101: celdas normales casi neutras para que lo anormal salte a la vista */
+.mp-hm-cell--ok      { background: var(--mp-surface-2); color: var(--mp-text-muted); border-color: var(--mp-border); }
+.mp-hm-cell--caution { background: var(--status-caution-solid); color: var(--status-caution-on); border-color: var(--status-caution-solid); }
+.mp-hm-cell--warn    { background: var(--status-warn-solid); color: var(--status-warn-on); border-color: var(--status-warn-solid); }
+.mp-hm-cell--crit    { background: var(--status-crit-solid); color: var(--status-crit-on); border-color: var(--status-crit-solid); font-weight: 800; }
+.mp-hm-cell--nodata  {
+  background: repeating-linear-gradient(-45deg, var(--status-neutral-bg), var(--status-neutral-bg) 5px, transparent 5px, transparent 10px);
+  color: var(--status-neutral);
+  border-style: dashed;
+}
+
+/* --- Barra de días sin medir (un solo tono, nunca semáforo de condición) --- */
+.mp-days-bar {
+  width: 100%;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--mp-surface-2);
+  border: 1px solid var(--mp-border);
+  overflow: hidden;
+}
+.mp-days-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mp-accent);
+  transition: width 0.25s ease;
+}
+[data-theme="dark"] .mp-days-bar__fill { background: var(--mp-accent-text); }
+
+/* --- Esqueleto de carga neutro (sin ceros ni colores de estado) ------------ */
+.mp-skeleton {
+  display: inline-block;
+  border-radius: 0.375rem;
+  background: linear-gradient(90deg, var(--mp-surface-2) 25%, var(--mp-border) 50%, var(--mp-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: mp-skel-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes mp-skel-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-skeleton { animation: none; }
+}
+
+/* --- Dock flotante unificado (TV / Pantalla completa / Pancha) ------------- */
+.mp-fab-dock {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.mp-fab-dock__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border-radius: 0.85rem;
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-border);
+  box-shadow: var(--mp-shadow-hover);
+}
+.mp-fab-dock__menu.hidden { display: none; }
+.mp-fab-dock__toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: var(--mp-accent);
+  color: #ffffff;
+  border: 1px solid var(--mp-accent-border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  box-shadow: var(--mp-shadow-hover);
+  cursor: pointer;
+}
+/* Toasts siempre arriba-centro/derecha sin tapar el dock inferior derecho */
+#monconToastContainer {
+  bottom: auto !important;
+  top: 4.5rem !important;
+  right: 1rem !important;
+}
+
+/* --- WCAG 2.2 AA: objetivos táctiles >= 44px en móvil y modo Terreno ------- */
+@media (max-width: 767px) {
+  .mp-btn,
+  .mp-nav-toggle,
+  header nav a,
+  header button {
+    min-height: 44px;
+  }
+  .mp-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+
+/* --- FASE 4: Protección contra clics accidentales (Modo solo lectura) ------ */
+html.moncon-readonly [data-moncon-write="1"] {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.45);
 }

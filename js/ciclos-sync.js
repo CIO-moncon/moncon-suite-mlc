@@ -18,7 +18,8 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-16g';
+} from './config-planta.js?v=2026-12-17o';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -62,29 +63,14 @@ export function formatearFechaNegocio(dateStr) {
   return `${d}-${m}-${y.slice(-2)}`;
 }
 
-// Semana calendario PMS: semana 1 = 1 al 7 de enero (nunca ISO week)
+// Semana PMS unificada (America/Santiago, regla ISO-8601/SAP incluyendo semana 53)
 export function obtenerInfoSemanaPms(dateOrIso = new Date()) {
-  let dt;
-  if (dateOrIso instanceof Date) {
-    dt = dateOrIso;
-  } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateOrIso || '').trim())) {
-    dt = new Date(`${String(dateOrIso).trim()}T00:00:00`);
-  } else {
-    dt = new Date();
-  }
-  if (Number.isNaN(dt.getTime())) dt = new Date();
-
-  const year = dt.getFullYear();
-  const start = Date.UTC(year, 0, 1);
-  const current = Date.UTC(year, dt.getMonth(), dt.getDate());
-  const dayOfYear = Math.round((current - start) / 86400000) + 1;
-  const weekNum = Math.floor((dayOfYear - 1) / 7) + 1;
-  const week = String(weekNum).padStart(2, '0');
   const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.pms) || 'PMS';
+  const info = calcularSemanaPms(dateOrIso);
   return {
-    week,
-    year,
-    code: `${pref}${week}-${year}`
+    week: info.week,
+    year: info.year,
+    code: `${pref}${info.week}-${info.year}`
   };
 }
 

@@ -7,10 +7,12 @@
 //   - moncon_control_sap_v1/{om}  (sincronización automática Adjunto OK)
 // ============================================================================
 
-import { db, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { db, auth, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -2001,13 +2003,97 @@ function bindEvents() {
 // SUSCRIPCIÓN FIREBASE (SOLO DESPUÉS DE moncon-auth-ready)
 // ============================================================================
 
-function startFirebaseSync() {
+const FIREBASE_LOAD_TIMEOUT_MS = 10000;
+let activeUnsubscribers = [];
+let firebaseTimeoutHandle = null;
+let activosLoaded = false;
+let historialLoaded = false;
+let moduleBooted = false;
+
+function waitForFirebaseUser(timeoutMs = 6000) {
+  if (auth && auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (user) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { unsub(); } catch (_) {}
+      resolve(user || null);
+    };
+    const timer = setTimeout(() => finish(auth && auth.currentUser), timeoutMs);
+    const unsub = onAuthStateChanged(auth, (user) => { if (user) finish(user); });
+  });
+}
+
+function clearFirebaseErrorBanner() {
+  const el = document.getElementById('informesOmFirebaseError');
+  if (el) el.remove();
+}
+
+function showFirebaseErrorBanner(message) {
+  const badge = document.getElementById('syncStatusBadge');
+  if (badge) badge.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-600"></i><span>Error de conexión con Firebase</span>';
+  let banner = document.getElementById('informesOmFirebaseError');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'informesOmFirebaseError';
+    banner.className = 'mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-3';
+    const main = document.querySelector('main');
+    if (main) main.prepend(banner);
+  }
+  banner.innerHTML = `
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-triangle-exclamation text-rose-600"></i>
+      <span><strong>No se pudieron cargar los datos desde Firebase:</strong> ${escapeHtml(message)}</span>
+    </div>
+    <button type="button" id="btnRetryInformesFirebase" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition">
+      <i class="fa-solid fa-rotate-right mr-1"></i>Reintentar
+    </button>
+  `;
+  document.getElementById('btnRetryInformesFirebase')?.addEventListener('click', retryFirebaseSync);
+}
+
+function detachFirebaseListeners() {
+  if (firebaseTimeoutHandle) { clearTimeout(firebaseTimeoutHandle); firebaseTimeoutHandle = null; }
+  activeUnsubscribers.forEach((u) => { try { if (typeof u === 'function') u(); } catch (_) {} });
+  activeUnsubscribers = [];
+  firebaseSubscribed = false;
+}
+
+function retryFirebaseSync() {
+  detachFirebaseListeners();
+  clearFirebaseErrorBanner();
+  const badge = document.getElementById('syncStatusBadge');
+  if (badge) badge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i><span>Reintentando conexión con Firebase…</span>';
+  startFirebaseSync();
+}
+
+async function startFirebaseSync() {
   if (firebaseSubscribed) return;
   firebaseSubscribed = true;
+  activosLoaded = false;
+  historialLoaded = false;
 
   const badge = document.getElementById('syncStatusBadge');
+  if (badge) badge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i><span>Conectando con Firebase…</span>';
 
-  onValue(ref(db, PATH_ACTIVOS), (snap) => {
+  firebaseTimeoutHandle = setTimeout(() => {
+    if (!activosLoaded || !historialLoaded) {
+      showFirebaseErrorBanner('Firebase no respondió en 10 segundos. Verifica tu conexión o sesión y pulsa Reintentar.');
+    }
+  }, FIREBASE_LOAD_TIMEOUT_MS);
+
+  const user = await waitForFirebaseUser(6000);
+  if (!user) {
+    detachFirebaseListeners();
+    showFirebaseErrorBanner('Sesión de Firebase Auth no confirmada. Recarga o pulsa Reintentar.');
+    return;
+  }
+
+  const unsubActivos = onValue(ref(db, PATH_ACTIVOS), (snap) => {
+    activosLoaded = true;
+    if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
     const raw = snap.val() || {};
     const next = {};
     Object.entries(raw).forEach(([mhKey, val]) => {
@@ -2016,84 +2102,69 @@ function startFirebaseSync() {
       next[mh] = normalizeAsset(mh, val || {});
     });
     activosMap = next;
-
-    if (badge) {
-      badge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600"></i><span>Sincronizado con Firebase RTDB</span>';
-    }
-
-    // Si hay un equipo activo, refrescar su estructura preservando lecturas en curso
+    if (badge) badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i><span>Sincronizado · ${Object.keys(next).length} activos críticos</span>`;
     if (currentMh) {
       selectEquipment(currentMh, { preserveReadings: true });
     } else {
-      // Auto-seleccionar equipo si vino por ?mh=MH2401 en la URL
       const paramMh = new URLSearchParams(location.search).get('mh');
-      if (paramMh && MH_REGEX.test(paramMh.trim().toUpperCase())) {
-        selectEquipment(paramMh.trim().toUpperCase());
-      } else {
-        populateMhCatalogUI();
-      }
+      if (paramMh && MH_REGEX.test(paramMh.trim().toUpperCase())) selectEquipment(paramMh.trim().toUpperCase());
+      else populateMhCatalogUI();
     }
   }, (err) => {
-    if (badge) {
-      badge.innerHTML = '<i class="fa-solid fa-circle-exclamation text-rose-600"></i><span>Error leyendo activos_criticos</span>';
-    }
+    clearTimeout(firebaseTimeoutHandle);
+    showFirebaseErrorBanner(`Error leyendo ${PATH_ACTIVOS}: ${err.message}`);
     notify(`Error al conectar con activos_criticos: ${err.message}`, 'error');
   });
 
-  onValue(ref(db, PATH_HISTORIAL), (snap) => {
+  const unsubHistorial = onValue(ref(db, PATH_HISTORIAL), (snap) => {
+    historialLoaded = true;
+    if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
     historialMap = snap.val() || {};
     renderComponentsTable();
     renderKpis();
     renderHistoryTable();
+  }, (err) => {
+    clearTimeout(firebaseTimeoutHandle);
+    showFirebaseErrorBanner(`Error leyendo ${PATH_HISTORIAL}: ${err.message}`);
   });
 
-  onValue(ref(db, PATH_CONTROL_SAP), (snap) => {
+  const unsubSap = onValue(ref(db, PATH_CONTROL_SAP), (snap) => {
     sapOrdersMap = snap.val() || {};
     populateOmSuggestionsForMh(currentMh);
-  });
-}
+  }, () => {});
 
-// ============================================================================
-// ARRANQUE DEL MÓDULO
-// ============================================================================
+  activeUnsubscribers = [unsubActivos, unsubHistorial, unsubSap];
+}
 
 function applySpectralIaTransferIfPresent() {
   const params = new URLSearchParams(location.search);
   if (params.get('from') !== 'espectros-ia') return;
   let raw = null;
-  try {
-    raw = localStorage.getItem('moncon_espectro_ia_transfer_v1');
-    if (raw) localStorage.removeItem('moncon_espectro_ia_transfer_v1');
-  } catch (e) {}
+  try { raw = localStorage.getItem('moncon_espectro_ia_transfer_v1'); if (raw) localStorage.removeItem('moncon_espectro_ia_transfer_v1'); } catch (e) {}
   if (!raw) return;
   try {
     const data = JSON.parse(raw);
     const resumenEl = document.getElementById('resumenEjecutivoInput');
-    if (resumenEl && data.resumenCompleto) {
-      resumenEl.value = resumenEl.value
-        ? `${resumenEl.value.trim()}\n\n${data.resumenCompleto}`
-        : data.resumenCompleto;
-    }
+    if (resumenEl && data.resumenCompleto) resumenEl.value = resumenEl.value ? `${resumenEl.value.trim()}\n\n${data.resumenCompleto}` : data.resumenCompleto;
     notify(`Diagnóstico Espectral IA transferido${data.mh ? ` para ${data.mh}` : ''} y precargado en Conclusiones.`, 'success', 'Espectros IA');
   } catch (e) {}
 }
 
 function initModule() {
-  populateAreaSelects();
-  const fechaEl = document.getElementById('fechaInspeccionInput');
-  if (fechaEl && !fechaEl.value) fechaEl.value = todayLocalISO();
-  const analistaEl = document.getElementById('analistaInput');
-  if (analistaEl && !analistaEl.value) analistaEl.value = currentUserName();
-  const plantaBadge = document.getElementById('plantaBadge');
-  if (plantaBadge && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) {
-    plantaBadge.textContent = CONFIG_PLANTA.identidad.planta;
+  if (!moduleBooted) {
+    moduleBooted = true;
+    populateAreaSelects();
+    const fechaEl = document.getElementById('fechaInspeccionInput');
+    if (fechaEl && !fechaEl.value) fechaEl.value = hoySantiagoISO();
+    const analistaEl = document.getElementById('analistaInput');
+    if (analistaEl && !analistaEl.value) analistaEl.value = currentUserName();
+    const plantaBadge = document.getElementById('plantaBadge');
+    if (plantaBadge && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) plantaBadge.textContent = CONFIG_PLANTA.identidad.planta;
+    applySpectralIaTransferIfPresent();
+    bindEvents();
   }
-
-  applySpectralIaTransferIfPresent();
-  bindEvents();
   startFirebaseSync();
 }
 
-document.addEventListener('moncon-auth-ready', () => {
-  initModule();
-});
+document.addEventListener('moncon-auth-ready', () => { initModule(); });
+if (window.MonconAuth && window.MonconAuth.user) { initModule(); }

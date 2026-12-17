@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 import {
   saveReportWithMedia,
   listReports,
@@ -176,7 +176,7 @@ function renderRouteEquipos() {
   listEl.innerHTML = '';
   mhs.forEach((mh) => {
     const act = activosMap[mh] || {};
-    const tipo = getEquipoTipo(act);
+    const tipo = getEquipoTipo(act, mh);
     const card = document.createElement('div');
     card.className = 'terreno-card rounded-2xl border border-slate-700/70 p-3 flex items-center justify-between gap-2';
     card.innerHTML = `
@@ -280,15 +280,29 @@ function normalizeAreaCode(rawArea) {
   return '';
 }
 
-function getEquipoTipo(act) {
+function getEquipoTipo(act, mhCode = '') {
   if (!act || typeof act !== 'object') return '';
-  return act.tipo || act.tipoEquipo || act.equipoTipo || act.descripcion || act.nombre || '';
+  const GENERIC = new Set(['ACTIVO', 'EQUIPO', 'SIN DATO', 'N/A', 'NA', '-', '—']);
+  const mhUpper = String(mhCode || act.codigo || act.mh || '').trim().toUpperCase();
+  const candidates = [act.tipoEquipo, act.equipoTipo, act.descripcion, act.nombre, act.tipo];
+  for (const raw of candidates) {
+    let txt = String(raw || '').trim();
+    if (!txt) continue;
+    if (GENERIC.has(txt.toUpperCase())) continue;
+    if (mhUpper) {
+      const esc = mhUpper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      txt = txt.replace(new RegExp(`^${esc}\\s*[-–—:|/]*\\s*`, 'i'), '').trim();
+    }
+    if (!txt || txt.toUpperCase() === mhUpper || GENERIC.has(txt.toUpperCase())) continue;
+    return txt;
+  }
+  return '';
 }
 
 function selectActivo(mh) {
   const act = activosMap[mh] || {};
   $('tEquipo').value = mh;
-  const tipo = getEquipoTipo(act);
+  const tipo = getEquipoTipo(act, mh);
   if ($('tTipoEquipo') && tipo) $('tTipoEquipo').value = tipo;
   const areaNorm = normalizeAreaCode(act.area || act.areaReal || act.ubicacion || '');
   if ($('tArea') && areaNorm) $('tArea').value = areaNorm;

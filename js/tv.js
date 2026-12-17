@@ -212,27 +212,56 @@ function toggle() {
 function mountToggle() {
   if (document.getElementById('tvToggle')) return;
 
-  const wrap = document.createElement('div');
-  wrap.id = 'tvControls';
-  wrap.className = 'fixed bottom-4 left-4 z-[9000] flex flex-wrap items-center gap-2';
+  const dock = document.createElement('div');
+  dock.id = 'tvControls';
+  dock.className = 'mp-fab-dock print:hidden';
+
+  const menu = document.createElement('div');
+  menu.id = 'mpFabDockMenu';
+  menu.className = 'mp-fab-dock__menu hidden';
 
   const btn = document.createElement('button');
   btn.id = 'tvToggle';
   btn.type = 'button';
-  btn.className = 'inline-flex items-center gap-2 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-semibold px-3 py-1.5 shadow-lg border border-white/10 backdrop-blur transition opacity-60 hover:opacity-100';
+  btn.className = 'mp-btn w-full justify-start text-xs';
   btn.addEventListener('click', toggle);
 
   const full = document.createElement('button');
   full.id = 'tvFullscreen';
   full.type = 'button';
   full.title = 'Entrar a pantalla completa';
-  full.className = 'inline-flex items-center gap-2 rounded-full bg-blue-600/90 hover:bg-blue-600 text-white text-[11px] font-semibold px-3 py-1.5 shadow-lg border border-white/10 backdrop-blur transition';
+  full.className = 'mp-btn mp-btn--primary w-full justify-start text-xs';
   full.innerHTML = '<i class="fa-solid fa-expand"></i><span>Pantalla completa</span>';
   full.style.display = 'none';
   full.addEventListener('click', enterFullscreen);
 
-  wrap.append(btn, full);
-  document.body.appendChild(wrap);
+  const panchaShortcut = document.createElement('button');
+  panchaShortcut.id = 'dockPanchaBtn';
+  panchaShortcut.type = 'button';
+  panchaShortcut.className = 'mp-btn w-full justify-start text-xs';
+  panchaShortcut.innerHTML = '<i class="fa-solid fa-robot"></i><span>Asistente Pancha</span>';
+  panchaShortcut.addEventListener('click', () => {
+    menu.classList.add('hidden');
+    const pBtn = document.getElementById('panchaFabBtn');
+    if (pBtn) pBtn.click();
+  });
+
+  menu.append(btn, full, panchaShortcut);
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.id = 'mpFabDockToggle';
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'mp-fab-dock__toggle';
+  toggleBtn.setAttribute('aria-expanded', 'false');
+  toggleBtn.title = 'Mostrar u ocultar controles rápidos (Modo TV, Pantalla completa, Pancha)';
+  toggleBtn.innerHTML = '<i class="fa-solid fa-sliders"></i><span class="hidden sm:inline">Controles</span>';
+  toggleBtn.addEventListener('click', () => {
+    const isHidden = menu.classList.toggle('hidden');
+    toggleBtn.setAttribute('aria-expanded', String(!isHidden));
+  });
+
+  dock.append(menu, toggleBtn);
+  document.body.appendChild(dock);
   updateButton();
 }
 

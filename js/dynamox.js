@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
@@ -1597,6 +1597,41 @@ function renderBatteryCell(level) {
   `;
 }
 
+const DYNAMOX_PAGE_SIZE = 50;
+let dynamoxCurrentPage = 1;
+
+function ensureDynamoxPaginationBar(tbody, totalRows, totalPages) {
+  const tableWrap = tbody.closest('.mp-table-wrap') || tbody.closest('table')?.parentElement;
+  if (!tableWrap) return;
+  let bar = document.getElementById('dynamoxPaginationBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'dynamoxPaginationBar';
+    bar.className = 'flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-[var(--mp-border)] bg-[var(--mp-surface-2)] text-xs';
+    tableWrap.insertAdjacentElement('afterend', bar);
+  }
+  if (totalRows <= DYNAMOX_PAGE_SIZE) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  const start = (dynamoxCurrentPage - 1) * DYNAMOX_PAGE_SIZE + 1;
+  const end = Math.min(totalRows, dynamoxCurrentPage * DYNAMOX_PAGE_SIZE);
+  bar.innerHTML = `
+    <span class="text-[var(--mp-text-muted)] mono">Mostrando <strong>${start}–${end}</strong> de <strong>${totalRows}</strong> sensores Dynamox (página ${dynamoxCurrentPage} de ${totalPages})</span>
+    <div class="inline-flex items-center gap-1.5">
+      <button type="button" id="dynPrevPage" class="mp-btn py-1 px-2.5 text-xs" ${dynamoxCurrentPage <= 1 ? 'disabled' : ''}>← Anterior</button>
+      <button type="button" id="dynNextPage" class="mp-btn py-1 px-2.5 text-xs" ${dynamoxCurrentPage >= totalPages ? 'disabled' : ''}>Siguiente →</button>
+    </div>
+  `;
+  bar.querySelector('#dynPrevPage')?.addEventListener('click', () => {
+    if (dynamoxCurrentPage > 1) { dynamoxCurrentPage -= 1; renderTable(); }
+  });
+  bar.querySelector('#dynNextPage')?.addEventListener('click', () => {
+    if (dynamoxCurrentPage < totalPages) { dynamoxCurrentPage += 1; renderTable(); }
+  });
+}
+
 function renderTable() {
   const tbody = document.getElementById('sensorsTableBody');
   if (!tbody) return;
@@ -1608,6 +1643,7 @@ function renderTable() {
   const editable = canEdit();
 
   if (!filtered.length) {
+    ensureDynamoxPaginationBar(tbody, 0, 1);
     const emptyMsg = sensorsList.length === 0
       ? 'No hay sensores Dynamox registrados todavía. Arrastra un <strong>Reporte Excel Dynamox</strong> arriba o usa <strong>Descargar Excel Ejemplo</strong> para probar hoy mismo.'
       : 'No se encontraron sensores que coincidan con los filtros seleccionados.';
@@ -1622,7 +1658,12 @@ function renderTable() {
     return;
   }
 
-  tbody.innerHTML = filtered.map((s) => {
+  const totalPages = Math.max(1, Math.ceil(filtered.length / DYNAMOX_PAGE_SIZE));
+  if (dynamoxCurrentPage > totalPages) dynamoxCurrentPage = totalPages;
+  const pageSlice = filtered.slice((dynamoxCurrentPage - 1) * DYNAMOX_PAGE_SIZE, dynamoxCurrentPage * DYNAMOX_PAGE_SIZE);
+  ensureDynamoxPaginationBar(tbody, filtered.length, totalPages);
+
+  tbody.innerHTML = pageSlice.map((s) => {
     const conn = CONEXION_META[s.estadoConexion] || CONEXION_META.SIN_GATEWAY;
     const daysText = s.diasTranscurridos === null ? 'Sin registro' : `${s.diasTranscurridos} día${s.diasTranscurridos === 1 ? '' : 's'}`;
     const gwLine = s.estadoConexion === 'EN_LINEA'
@@ -1686,6 +1727,7 @@ function renderTable() {
         <td class="py-2.5 px-3 text-center whitespace-nowrap">
           <div class="font-semibold text-slate-900 mono">${escapeHtml(formatDateDisplay(s.fechaUltimaDescarga))}</div>
           <div class="text-[11px] text-slate-500">${escapeHtml(daysText)}</div>
+          ${s.diasTranscurridos !== null ? `<div class="mp-days-bar mt-1" title="${escapeHtml(daysText)} desde última descarga (escala de 28 días)"><div class="mp-days-bar__fill" style="width:${Math.min(100, Math.round((Math.max(0, s.diasTranscurridos) / 28) * 100))}%"></div></div>` : ''}
         </td>
         <td class="py-2.5 px-3 text-center whitespace-nowrap">
           ${renderBatteryCell(s.nivelBateria)}

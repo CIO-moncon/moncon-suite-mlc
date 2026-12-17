@@ -4,7 +4,7 @@
 // validación estricta de esquema de salida diferenciados por disciplina.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const SEVERIDADES_VALIDAS = new Set(PANCHA_CFG.severidadesValidas || ['NORMAL', 'ALERTA', 'CRITICO', 'DETENIDO']);

@@ -30,7 +30,7 @@
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-thumb { border-radius: 4px; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-16h" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -41,9 +41,9 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-16g"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -377,57 +377,6 @@
 
   </main>
 
-  <!-- MODAL: CONFIGURAR API KEY GEMINI -->
-  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div role="dialog" aria-modal="true" aria-labelledby="apiKeyModalTitle" class="glass-card rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
-        <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Google AI Studio · Gemini 2.5 Flash</p>
-          <h2 id="apiKeyModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Configurar API Key Gemini</h2>
-        </div>
-        <button type="button" data-close-modal="apiKeyModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <form id="apiKeyForm" class="mt-4 space-y-4" autocomplete="off">
-        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-900">
-          <p class="font-bold"><i class="fa-solid fa-shield-halved mr-1.5"></i>Almacenamiento centralizado en Firebase</p>
-          <p class="text-[11px] text-sky-800 mt-1">
-            La clave se guarda en <code class="mono">configuracion_ia/gemini_api_key</code> en Firebase Realtime Database (con respaldo local) y acepta cualquier formato emitido por Google AI Studio (<code class="mono">AQ.…</code> o <code class="mono">AIza…</code>).
-          </p>
-        </div>
-
-        <div>
-          <label for="geminiApiKeyInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">API Key de Google AI Studio *</label>
-          <div class="relative flex items-center gap-2">
-            <input id="geminiApiKeyInput" type="password" required placeholder="Pega tu clave (AQ.… o AIza…)" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <button id="btnToggleApiKeyVis" type="button" class="px-3 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Mostrar u ocultar clave">
-              <i class="fa-regular fa-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <div id="apiKeyTestResult" class="hidden rounded-lg p-3 text-xs font-semibold"></div>
-
-        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <button id="btnTestApiKey" type="button" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 transition inline-flex items-center gap-1.5">
-            <i class="fa-solid fa-plug-circle-bolt"></i>
-            <span>Probar conexión en vivo</span>
-          </button>
-
-          <div class="flex items-center gap-2">
-            <button type="button" data-close-modal="apiKeyModal" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
-            <button id="btnSaveApiKey" type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 transition inline-flex items-center gap-1.5">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Guardar en Firebase</span>
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- MODAL: ZOOM DE IMAGEN -->
   <div id="imageZoomModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative max-w-[95vw] max-h-[92vh] flex flex-col items-end gap-2">
@@ -438,6 +387,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/espectros-ia.js?v=2026-12-14ad"></script>
+  <script type="module" src="./js/espectros-ia.js?v=2026-12-17o"></script>
 </body>
 </html>

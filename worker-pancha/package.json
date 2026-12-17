@@ -1,0 +1,16 @@
+{
+  "name": "moncon-pancha-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proxy Cloudflare Workers Free 100% open source para Pancha (MONCON Suite)",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev --var DEV_MODE:true",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/pancha-worker.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.100.0"
+  }
+}

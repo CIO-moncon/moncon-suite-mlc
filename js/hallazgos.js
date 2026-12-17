@@ -942,21 +942,23 @@ function buildTechniqueSummary(list = findings) {
 function trendChartMarkup(trend, barMaxPx = 96) {
   const maxVal = Math.max(1, ...trend.map(m => Math.max(m.detectados, m.resueltos)));
   return `
-    <div class="flex items-end justify-between gap-2">
-      ${trend.map(m => {
-        const hD = Math.round((m.detectados / maxVal) * barMaxPx);
-        const hR = Math.round((m.resueltos / maxVal) * barMaxPx);
-        return `
-          <div class="flex-1 flex flex-col items-center justify-end gap-1">
-            <div class="flex items-end justify-center gap-1" style="height:${barMaxPx}px">
-              <div class="w-2.5 sm:w-3 bg-sky-500 rounded-t" style="height:${hD}px" title="${m.detectados} detectados"></div>
-              <div class="w-2.5 sm:w-3 bg-emerald-500 rounded-t" style="height:${hR}px" title="${m.resueltos} resueltos"></div>
+    <div class="overflow-x-auto pb-1">
+      <div class="flex items-end justify-between gap-2 min-w-max">
+        ${trend.map(m => {
+          const hD = Math.round((m.detectados / maxVal) * barMaxPx);
+          const hR = Math.round((m.resueltos / maxVal) * barMaxPx);
+          return `
+            <div class="flex-1 min-w-[46px] shrink-0 flex flex-col items-center justify-end gap-1">
+              <div class="flex items-end justify-center gap-1" style="height:${barMaxPx}px">
+                <div class="w-2.5 sm:w-3 bg-sky-500 rounded-t" style="height:${hD}px" title="${m.detectados} detectados"></div>
+                <div class="w-2.5 sm:w-3 bg-emerald-500 rounded-t" style="height:${hR}px" title="${m.resueltos} resueltos"></div>
+              </div>
+              <span class="text-[10px] font-bold text-slate-600 mono whitespace-nowrap leading-tight">${m.detectados}/${m.resueltos}</span>
+              <span class="text-[10px] font-semibold text-slate-500 whitespace-nowrap leading-tight">${escapeHtml(m.label)}</span>
             </div>
-            <span class="text-[10px] font-bold text-slate-600 mono">${m.detectados}/${m.resueltos}</span>
-            <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(m.label)}</span>
-          </div>
-        `;
-      }).join('')}
+          `;
+        }).join('')}
+      </div>
     </div>
   `;
 }

@@ -63,7 +63,7 @@
       border-color: rgba(248, 113, 113, 0.68);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-16h" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -74,9 +74,9 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-16g"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -298,6 +298,76 @@
                 <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Órdenes emergentes atendidas</div>
               </a>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NIVEL 1 ISA-101: MAPA DE CALOR (ÁREA × 8 SEMANAS PMS) + ALARMAS ISA-18.2 + PROPUESTAS PANCHA -->
+    <section id="portalIsa101Section" class="space-y-4">
+      <div class="mp-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+              <i class="fa-solid fa-table-cells text-[var(--mp-accent-text)]"></i>
+              <span>Mapa de Calor · Área × Últimas 8 Semanas PMS</span>
+            </h2>
+            <p class="text-xs text-[var(--mp-text-muted)] mt-0.5">
+              Celdas normales en tono neutro para que las anomalías salten a la vista (ANSI/ISA-101.01). Pasa el cursor para ver el peor equipo y su norma ISO.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtro por técnica">
+            <button type="button" data-hm-tech="TODAS" class="mp-btn mp-btn--primary py-1.5 px-2.5 text-xs">Todas</button>
+            <button type="button" data-hm-tech="VIBRACION" class="mp-btn py-1.5 px-2.5 text-xs">Vibración</button>
+            <button type="button" data-hm-tech="ACEITE" class="mp-btn py-1.5 px-2.5 text-xs">Aceite</button>
+            <button type="button" data-hm-tech="TERMOGRAFIA" class="mp-btn py-1.5 px-2.5 text-xs">Termografía</button>
+          </div>
+        </div>
+
+        <div id="portalHeatmapContainer" class="min-h-[160px]">
+          <div class="mp-skeleton w-full h-36"></div>
+        </div>
+
+        <!-- Leyenda normativa del semáforo único -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--mp-border)] text-[11px] text-[var(--mp-text-muted)]">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mp-chip mp-chip--ok" data-severity="normal">Normal (Zona A)</span>
+            <span class="mp-chip mp-chip--caution" data-severity="precaucion">Precaución (Zona B / MEDIA)</span>
+            <span class="mp-chip mp-chip--warn" data-severity="alerta">Alerta (Zona C / ALTA)</span>
+            <span class="mp-chip mp-chip--crit" data-severity="critico">Crítico (Zona D / A2)</span>
+            <span class="mp-chip mp-chip--nodata" data-severity="sin-dato">Sin dato / Detenido</span>
+          </div>
+          <span class="text-[10px]">ISO 20816-3/9 · ISO 4406 / ASTM D7720 · ISO 18434-1 / NETA ΔT</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Lista de Alarmas ISA-18.2 / IEC 62682 -->
+        <div class="mp-card lg:col-span-2 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-[var(--mp-text)]">Alarmas Activas por Prioridad (ISA-18.2)</h3>
+              <p class="text-[11px] text-[var(--mp-text-muted)]">Agrupadas por equipo MH (anti-avalancha). Solo las críticas sin reconocer parpadean.</p>
+            </div>
+            <span id="portalAlarmsBadge" class="mp-chip mp-chip--neutral">Cargando…</span>
+          </div>
+          <div id="portalAlarmsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+            <div class="mp-skeleton w-full h-14"></div>
+            <div class="mp-skeleton w-full h-14"></div>
+          </div>
+        </div>
+
+        <!-- Tarjeta Propuestas de Pancha (lista para FASE 5) -->
+        <div class="mp-card space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+              <i class="fa-solid fa-robot text-[var(--mp-accent-text)]"></i>
+              <span>Propuestas de Pancha</span>
+            </h3>
+            <span id="panchaPropuestasCount" class="mp-chip mp-chip--neutral">0 pendientes</span>
+          </div>
+          <div id="portalPanchaPropuestas" class="text-xs text-[var(--mp-text-muted)] space-y-2">
+            <p>Las propuestas preparadas por los agentes de Pancha aparecerán aquí para tu aprobación con un clic (Nivel 2–3, trazabilidad completa).</p>
           </div>
         </div>
       </div>
@@ -630,12 +700,13 @@
 
   <script type="module">
     import { db, ref, onValue } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-16g';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-17o';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-06g';
+    } from './js/ciclos-sync.js?v=2026-12-17p';
+    import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
@@ -962,31 +1033,29 @@
           : 'Pendientes de cierre en terreno'
       );
 
-      // 3. Equipos MH / Avance Ciclo (ciclos.html)
-      const extraDynamoxTags = Object.values(state.dynamoxRaw || {})
-        .filter((s) => s && typeof s === 'object' && esCodigoMhValido(s.tagEquipo))
-        .map((s) => ({ tagEquipo: String(s.tagEquipo).trim().toUpperCase(), area: s.area || '' }));
-
-      const cicloIndex = construirIndiceCiclosPorEquipo({
-        recordsRaw: state.ciclosRecordsRaw,
-        configRaw: state.ciclosConfigRaw,
-        activosRaw: state.activosRaw,
-        extraEquipments: extraDynamoxTags
+      // 3. Equipos MH / Avance Ciclo (unificado desde cruzarCiclosSap + planilla interna)
+      const pmsActual = obtenerInfoSemanaPms(new Date()).code;
+      const cruceRes = cruzarCiclosSap(state.ciclosRecordsRaw, state.sapRaw, pmsActual, {
+        activosCriticos: state.activosRaw,
+        configCiclos: state.ciclosConfigRaw,
+        cicloDiasDefecto: 28
       });
+      const cum = cruceRes.resumenCumplimiento;
+      const totalConsolidado = cum.totalEquipos;
 
-      const totalConsolidado = cicloIndex.list.length;
-      const totalEquiposDisplay = totalConsolidado > 0 ? totalConsolidado : EQUIPOS_BASE_FAENA;
-      const medidosCiclo = cicloIndex.list.filter((x) => x.estadoCicloActual === 'MEDIDO_EN_CICLO').length;
-      const pendientesCiclo = cicloIndex.list.filter((x) => x.estadoCicloActual === 'PENDIENTE_EN_CICLO').length;
-      const pctCiclo = totalConsolidado > 0 ? Math.round((medidosCiclo / totalConsolidado) * 100) : 0;
-
-      setText('kpiEquiposCiclo', totalEquiposDisplay.toLocaleString('es-CL'));
-      setText(
-        'kpiEquiposCicloSub',
-        totalConsolidado > 0
-          ? `${pctCiclo}% cumplimiento ciclo (${medidosCiclo}/${totalConsolidado} · ${pendientesCiclo} pend.)`
-          : `${EQUIPOS_BASE_FAENA} equipos base · Sin registros en ciclo`
-      );
+      if (totalConsolidado > 0) {
+        setText('kpiEquiposCiclo', totalConsolidado.toLocaleString('es-CL'));
+        const sapOkSuffix = cruceRes.conteos.total > 0
+          ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
+          : '';
+        setText(
+          'kpiEquiposCicloSub',
+          `${cum.porcentajeCumplimiento}% en ciclo 28 d (${cum.dentroCiclo28d}/${totalConsolidado} en ruta · ${cum.fueraCiclo28d} fuera)${sapOkSuffix}`
+        );
+      } else {
+        setText('kpiEquiposCiclo', '—');
+        setText('kpiEquiposCicloSub', 'Cargando registros de ciclo…');
+      }
     }
 
     function renderDynamoxKpi() {
@@ -1048,8 +1117,10 @@
       setText(
         'sapKpiPeriodLabel',
         orders.length > 0
-          ? `Semana activa: ${targetWeek}${targetWeek === currentPms ? ' (en curso)' : ''}`
-          : `Semana en curso: ${currentPms}`
+          ? (targetWeek === currentPms
+              ? `Semana activa: ${currentPms} (en curso)`
+              : `Semana activa: ${currentPms} · Última carga SAP: ${targetWeek}`)
+          : `Semana activa: ${currentPms}`
       );
 
       // 5. Adherencia PMS Semanal
@@ -1060,7 +1131,7 @@
       const adhEl = document.getElementById('kpiSapAdherencia');
       const adhIcon = document.getElementById('kpiSapAdherenciaIcon');
       if (adhEl) {
-        adhEl.textContent = adherenciaPct !== null ? `${adherenciaPct.toFixed(1)}%` : '0%';
+        adhEl.textContent = adherenciaPct !== null ? `${adherenciaPct.toFixed(1)}%` : '—';
         adhEl.className = 'mt-2 text-2xl sm:text-[1.7rem] font-extrabold mono tabular-nums mp-tabular ' + (
           adherenciaPct === null
             ? 'text-white'
@@ -1204,31 +1275,6 @@
 
       onValue(ref(db, nodeCiclosRec), (snap) => {
         markOk(nodeCiclosRec);
-        try {
-          const raw = snap.val();
-          const list = Array.isArray(raw) ? raw : Object.values(raw || {});
-          let bestCode = '';
-          let bestSort = -1;
-          for (let i = 0; i < list.length; i++) {
-            const rec = list[i];
-            if (!rec) continue;
-            const rawSem = rec.s || rec.semana || rec.pms || rec.semanaPms || rec.semanaPlanificada || '';
-            if (!rawSem) continue;
-            const yearFromFp = (rec.fp && /^\d{4}/.test(String(rec.fp))) ? String(rec.fp).slice(0, 4) : '';
-            const norm = /^\d{1,2}$/.test(String(rawSem).trim()) && yearFromFp
-              ? `PMS${String(Number(rawSem)).padStart(2, '0')}-${yearFromFp}`
-              : normalizeSapWeek(rawSem);
-            const sv = weekSortValue(norm);
-            if (sv > bestSort) {
-              bestSort = sv;
-              bestCode = norm;
-            }
-          }
-          if (bestCode) {
-            const wb = document.getElementById('welcomeWeekBadge');
-            if (wb) wb.innerHTML = `<i class="fa-solid fa-calendar-week text-[10px]"></i> ${bestCode}`;
-          }
-        } catch (e) {}
         const val = snap.val();
         state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
         scheduleKpiRender(renderPlantHealthKpis);
@@ -1249,7 +1295,7 @@
       onValue(ref(db, nodeControlSap), (snap) => {
         markOk(nodeControlSap);
         state.sapRaw = snap.val() || {};
-        scheduleKpiRender(renderSapAndOmKpis);
+        scheduleKpiRender(renderSapAndOmKpis, renderPlantHealthKpis);
       }, (err) => markError(nodeControlSap, err));
 
       if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
@@ -1451,6 +1497,8 @@
       }
     })();
   </script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-09n"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-17r"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-17r"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-17t"></script>
 </body>
 </html>

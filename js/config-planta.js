@@ -659,7 +659,6 @@ export const CONFIG_PLANTA = {
     },
     rutasDerivadas: {
       rufRulFallback: 'moncon_ciclos_config_v3/_ruf_rul',
-      geminiApiKey: 'configuracion_ia/gemini_api_key',
       configuracionEquipo: (equipo) => `moncon_ciclos_config_v3/${equipo}`,
       perfilUsuario: (uid) => `usuarios/${uid}`,
       rolUsuario: (uid) => `roles/${uid}`,
@@ -767,18 +766,25 @@ export const CONFIG_PLANTA = {
   },
 
   // ---------------------------------------------------------------------------
-  // Pancha — Asistente de Diagnóstico CPF (Especialistas + Router Cascada)
-  // Prioriza rutas gratuitas sin API key y encadena proveedores gratuitos con
-  // failover silencioso. En fallo total muestra únicamente el mensaje limpio.
+  // Pancha — Asistente de Diagnóstico CPF (100 % Open Source vía Worker Proxy)
+  // Cero API keys en cliente/Firebase. Las claves viven solo como secrets en
+  // Cloudflare Worker (moncon-pancha-proxy).
   // ---------------------------------------------------------------------------
   pancha: {
     nombre: 'Pancha',
     subtitulo: 'Asistente de Diagnóstico CPF',
     mensajeFalloTotal: 'Problemas con el asistente',
-    timeoutPorRutaMs: 14000,
-    timeoutLocalMs: 1200,
+    timeoutPorRutaMs: 22000,
+    timeoutLocalMs: 2500,
     rutaFirebaseConfig: 'configuracion_ia/pancha',
-    rutaFirebaseGeminiKey: 'configuracion_ia/gemini_api_key',
+    workerName: 'moncon-pancha-proxy',
+    workerUrl: '',
+    ollamaLocal: {
+      habilitado: false,
+      endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
+      modelo: 'qwen2.5:7b-instruct',
+      timeoutMs: 2500
+    },
     severidadesValidas: ['NORMAL', 'ALERTA', 'CRITICO', 'DETENIDO'],
     mapeoEspecialista: {
       lubricantes: ['lubricacion', 'lubricación', 'lubricante', 'aceite', 'tribologia', 'tribología', 'fuga', 'fugas', 'grasa', 'viscosidad', 'iso 4406', 'pq'],
@@ -786,138 +792,14 @@ export const CONFIG_PLANTA = {
       termografia: ['termografia', 'termografía', 'termico', 'térmico', 'temperatura', 'punto caliente', 'electrico', 'eléctrico', 'ssee', 'litr', 'lidb', 'sept', 'linea electrica', 'aislador', 'tablero', 'motor electrico']
     },
     cascadaPorDefecto: [
-      // --- Nivel 1: Modelos locales gratuitos sin API key (si están corriendo) ---
-      {
-        id: 'local_ollama_qwen',
-        tipo: 'openai_compatible',
-        nivel: 1,
-        prioridad: 10,
-        requiereClave: false,
-        habilitado: true,
-        endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
-        modelo: 'qwen2.5:7b-instruct',
-        timeoutMs: 800
-      },
-      {
-        id: 'local_lmstudio',
-        tipo: 'openai_compatible',
-        nivel: 1,
-        prioridad: 12,
-        requiereClave: false,
-        habilitado: true,
-        endpoint: 'http://127.0.0.1:1234/v1/chat/completions',
-        modelo: 'local-model',
-        timeoutMs: 800
-      },
-
-      // --- Nivel 2: Proveedores gratuitos open-source (compatibles con CORS navegador) ---
-      {
-        id: 'groq_llama70b',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 20,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-        modelo: 'llama-3.1-8b-instant',
-        timeoutMs: 14000
-      },
-      {
-        id: 'groq_qwen',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 22,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-        modelo: 'llama-3.3-70b-versatile',
-        soportaVision: false,
-        timeoutMs: 14000
-      },
-      {
-        id: 'groq_vision',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 23,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-        modelo: 'meta-llama/llama-4-scout-17b-16e-instruct',
-        soportaVision: true,
-        timeoutMs: 14000
-      },
-      {
-        id: 'openrouter_llama_free',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 25,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-        modelo: 'openrouter/free',
-        sinRazonamiento: true,
-        soportaVision: true,
-        timeoutMs: 35000
-      },
-      {
-        id: 'openrouter_free_respaldo',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 27,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-        modelo: 'openrouter/free',
-        sinRazonamiento: false,
-        soportaVision: true,
-        timeoutMs: 35000
-      },
-      {
-        id: 'openrouter_free_vision_3',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 28,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-        modelo: 'openrouter/free',
-        sinRazonamiento: false,
-        soportaVision: true,
-        timeoutMs: 35000
-      },
-      {
-        id: 'cerebras_llama70b',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 30,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://api.cerebras.ai/v1/chat/completions',
-        modelo: 'llama3.1-8b',
-        timeoutMs: 14000
-      },
-      {
-        id: 'huggingface_qwen',
-        tipo: 'openai_compatible',
-        nivel: 2,
-        prioridad: 35,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://router.huggingface.co/v1/chat/completions',
-        modelo: 'Qwen/Qwen2.5-72B-Instruct',
-        timeoutMs: 14000
-      },
-      {
-        id: 'gemini_free',
-        tipo: 'gemini',
-        nivel: 2,
-        prioridad: 50,
-        requiereClave: true,
-        habilitado: true,
-        endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        modelo: 'gemini-2.5-flash',
-        timeoutMs: 14000
-      }
+      { id: 'local_ollama', proveedor: 'ollama_local', nivel: 1, prioridad: 10, habilitado: false, soportaVision: false, endpoint: 'http://127.0.0.1:11434/v1/chat/completions', modelo: 'qwen2.5:7b-instruct', timeoutMs: 2500 },
+      { id: 'groq_gpt_oss_120b', proveedor: 'groq', nivel: 2, prioridad: 20, habilitado: true, soportaVision: false, modelo: 'openai/gpt-oss-120b' },
+      { id: 'groq_gpt_oss_20b', proveedor: 'groq', nivel: 2, prioridad: 22, habilitado: true, soportaVision: false, modelo: 'openai/gpt-oss-20b' },
+      { id: 'groq_qwen38_27b', proveedor: 'groq', nivel: 2, prioridad: 24, habilitado: true, soportaVision: false, modelo: 'qwen/qwen3.8-27b' },
+      { id: 'cf_workers_ai_gpt_oss_20b', proveedor: 'workers_ai', nivel: 3, prioridad: 30, habilitado: true, soportaVision: false, modelo: '@cf/openai/gpt-oss-20b' },
+      { id: 'openrouter_gemma4_31b', proveedor: 'openrouter', nivel: 4, prioridad: 40, habilitado: true, soportaVision: true, modelo: 'google/gemma-4-31b-it:free' },
+      { id: 'openrouter_nemotron35_vl', proveedor: 'openrouter', nivel: 4, prioridad: 42, habilitado: true, soportaVision: true, modelo: 'nvidia/nemotron-3.5-super-vl:free' },
+      { id: 'openrouter_gemma4_26b', proveedor: 'openrouter', nivel: 4, prioridad: 44, habilitado: true, soportaVision: true, modelo: 'google/gemma-4-26b-a4b-it:free' }
     ]
   },
 

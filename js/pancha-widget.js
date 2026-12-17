@@ -9,9 +9,9 @@
 // ============================================================================
 
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 
 const FAB_ID = 'panchaFloatingRoot';
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -560,7 +560,15 @@ function paginaTieneIaIntegrada() {
       return;
     }
 
-    if (paginaTieneIaIntegrada() || dismissedPrompts.has(clean)) return;
+    const storageKey = `moncon_pancha_prompted_${clean}`;
+    let alreadyShown = false;
+    try { alreadyShown = sessionStorage.getItem(storageKey) === '1'; } catch (e) {}
+
+    if (paginaTieneIaIntegrada() || dismissedPrompts.has(clean) || alreadyShown) return;
+
+    // Mostrar una sola vez por equipo en la sesión (evita repetirse al cerrar modales)
+    dismissedPrompts.add(clean);
+    try { sessionStorage.setItem(storageKey, '1'); } catch (e) {}
 
     autoPromptText.innerHTML = `Veo que estás analizando <strong>${escapeHtml(clean)}</strong>. ¿Necesitas ayuda con el análisis?`;
     autoPrompt.classList.remove('hidden');

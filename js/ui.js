@@ -8,8 +8,8 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
-import './pancha-widget.js?v=2026-12-14w';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
+import './pancha-widget.js?v=2026-12-17r';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -510,6 +510,131 @@ function mountThemeToggle() {
   btn.addEventListener('click', () => { toggleTheme(); });
   slot.appendChild(btn);
   updateThemeToggle();
+  mountEditModeToggle();
+}
+
+// ============================================================================
+// PROTECCIÓN CONTRA CLICS ACCIDENTALES: MODO SOLO LECTURA POR DEFECTO (FASE 4)
+// ============================================================================
+const EDIT_MODE_STORAGE_KEY = 'moncon_edit_mode_v1';
+const WRITE_BTN_TEXT_RE = /\b(guardar|eliminar|borrar|cerrar\s+semana|resolver|restablecer\s+clave|cargar\s+excel|importar\s+excel|guardar\s+cascada|guardar\s+criticidad|emitir\s+informe|restaurar|aprobar|rechazar)\b/i;
+
+function canUseEditMode() {
+  const role = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
+  return role === 'administrador' || role === 'analista';
+}
+
+function isEditMode() {
+  if (!canUseEditMode()) return false;
+  try { return sessionStorage.getItem(EDIT_MODE_STORAGE_KEY) === '1'; } catch (_) { return false; }
+}
+
+function tagWriteControls(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  const nodes = root.querySelectorAll('button, input[type="submit"], [data-write-action="1"]');
+  nodes.forEach((el) => {
+    if (el.id === 'editModeToggle' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
+    if (el.closest('#authGate') || el.closest('#monconConfirmBackdrop')) return;
+    if (el.getAttribute('data-write-action') === '1') {
+      el.setAttribute('data-moncon-write', '1');
+      return;
+    }
+    const act = String(el.getAttribute('data-action') || '').toLowerCase();
+    if (act === 'delete' || act === 'edit' || act === 'download-today') {
+      el.setAttribute('data-moncon-write', '1');
+      return;
+    }
+    const txt = String(el.textContent || el.value || '').trim();
+    if (txt && WRITE_BTN_TEXT_RE.test(txt)) {
+      el.setAttribute('data-moncon-write', '1');
+    }
+  });
+}
+
+function updateEditModeToggle() {
+  const btn = document.getElementById('editModeToggle');
+  const active = isEditMode();
+  document.documentElement.classList.toggle('moncon-readonly', !active);
+  document.documentElement.dataset.editMode = active ? '1' : '0';
+  if (!btn) return;
+  if (!canUseEditMode()) {
+    btn.classList.add('hidden');
+    return;
+  }
+  btn.classList.remove('hidden');
+  btn.setAttribute('aria-pressed', String(active));
+  btn.title = active
+    ? 'Modo edición ACTIVO — haz clic para volver a Solo lectura'
+    : 'Modo solo lectura (protección contra clics accidentales) — haz clic para habilitar edición';
+  btn.innerHTML = active
+    ? '<i class="fa-solid fa-pen-to-square text-amber-300"></i><span>Modo edición</span>'
+    : '<i class="fa-solid fa-lock text-slate-300"></i><span>Solo lectura</span>';
+  btn.className = active
+    ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-bold text-amber-200 transition shadow-sm cursor-pointer select-none'
+    : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-sm cursor-pointer select-none';
+}
+
+function setEditMode(on) {
+  if (on && !canUseEditMode()) {
+    toast('Tu perfil es de solo lectura.', { type: 'warning' });
+    return false;
+  }
+  try { sessionStorage.setItem(EDIT_MODE_STORAGE_KEY, on ? '1' : '0'); } catch (_) {}
+  tagWriteControls(document);
+  updateEditModeToggle();
+  document.dispatchEvent(new CustomEvent('moncon-edit-mode-change', { detail: { editMode: isEditMode() } }));
+  toast(isEditMode() ? 'Modo edición activado para esta pestaña.' : 'Modo solo lectura activado.', { type: isEditMode() ? 'warning' : 'info' });
+  return isEditMode();
+}
+
+function toggleEditMode() {
+  return setEditMode(!isEditMode());
+}
+
+function mountEditModeToggle() {
+  const slot = document.getElementById('themeToggleSlot');
+  if (!slot) return;
+  if (!document.getElementById('editModeToggle')) {
+    const btn = document.createElement('button');
+    btn.id = 'editModeToggle';
+    btn.type = 'button';
+    btn.addEventListener('click', () => toggleEditMode());
+    slot.prepend(btn);
+  }
+  tagWriteControls(document);
+  updateEditModeToggle();
+}
+
+document.addEventListener('moncon-auth-ready', () => {
+  tagWriteControls(document);
+  updateEditModeToggle();
+});
+
+document.addEventListener('click', (ev) => {
+  if (!document.documentElement.classList.contains('moncon-readonly')) return;
+  const target = ev.target && ev.target.closest ? ev.target.closest('[data-moncon-write="1"]') : null;
+  if (!target) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  toast('Modo solo lectura activo. Activa "Modo edición" en la barra superior para modificar datos.', { type: 'warning' });
+}, true);
+
+if (typeof MutationObserver !== 'undefined') {
+  let writeTagTimer = null;
+  const writeObs = new MutationObserver(() => {
+    if (writeTagTimer) return;
+    writeTagTimer = setTimeout(() => {
+      writeTagTimer = null;
+      tagWriteControls(document);
+    }, 250);
+  });
+  if (document.body) {
+    writeObs.observe(document.body, { childList: true, subtree: true });
+  } else {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (document.body) writeObs.observe(document.body, { childList: true, subtree: true });
+    }, { once: true });
+  }
 }
 
 // ============================================================================
@@ -1054,6 +1179,9 @@ window.MonconUI = {
   getTheme: currentTheme,
   setTheme,
   toggleTheme,
+  isEditMode,
+  setEditMode,
+  toggleEditMode,
   renderShell,
   markActiveNav,
   marcarEdicion,

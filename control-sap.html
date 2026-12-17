@@ -40,7 +40,7 @@
       transform: scale(1.005);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-16h" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-17s" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -51,9 +51,9 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-14ah"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-16g"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-17r"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -433,8 +433,21 @@
       </div>
     </section>
 
+    <!-- SELECTOR DE PESTAÑAS: ÓRDENES SAP vs CRUCE CICLOS / SAP -->
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+      <button id="tabBtnSapOrdenes" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-sm transition">
+        <i class="fa-solid fa-table-list"></i>
+        <span>Órdenes SAP</span>
+      </button>
+      <button id="tabBtnCruceCiclosSap" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">
+        <i class="fa-solid fa-code-compare"></i>
+        <span>Cruce Ciclos / SAP</span>
+        <span id="cruceTabCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700 mono">—</span>
+      </button>
+    </div>
+
     <!-- TABLA OPERATIVA DE ÓRDENES SAP -->
-    <section class="glass-card rounded-xl overflow-hidden">
+    <section id="panelSapOrdenes" class="glass-card rounded-xl overflow-hidden">
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>Mostrando <strong id="visibleCount" class="text-slate-900 mono">0</strong> de <strong id="periodCount" class="text-slate-900 mono">0</strong> órdenes en el periodo (<span id="totalGlobalCount" class="mono">0</span> histórico)</span>
@@ -464,6 +477,105 @@
             <tr>
               <td colspan="10" class="py-12 text-center text-slate-500">
                 <i class="fa-solid fa-circle-notch fa-spin mr-2 text-sky-600"></i>Cargando órdenes SAP desde Firebase…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: CRUCE CICLOS / SAP (SOLO LECTURA) -->
+    <section id="panelCruceCiclosSap" class="glass-card rounded-xl overflow-hidden hidden">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-code-compare text-sky-700"></i>
+            <span>Cruce Ciclos (Planilla Interna) ↔ Control SAP</span>
+            <span id="cruceHeaderWeek" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 mono">—</span>
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Solo lectura. La regla de 28 días y las observaciones de no medición provienen exclusivamente de la planilla interna de Ciclos.
+          </p>
+        </div>
+        <button id="btnExportCruceExcel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>Exportar Cruce Excel</span>
+        </button>
+      </div>
+
+      <!-- Conteos resumen -->
+      <div id="cruceSummaryCounts" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-3 border-b border-slate-200 bg-white/70 text-xs">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Equipos semana</div>
+          <div id="cruceCntTotal" class="text-lg font-extrabold text-slate-900 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2">
+          <div class="text-[10px] font-bold uppercase text-emerald-700">OK (CTEC+Anexo)</div>
+          <div id="cruceCntOk" class="text-lg font-extrabold text-emerald-700 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-amber-200 bg-amber-50/70 p-2">
+          <div class="text-[10px] font-bold uppercase text-amber-800">Falta NOTI</div>
+          <div id="cruceCntFaltaNoti" class="text-lg font-extrabold text-amber-800 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-sky-200 bg-sky-50/70 p-2">
+          <div class="text-[10px] font-bold uppercase text-sky-800">Falta CTEC/Anexo</div>
+          <div id="cruceCntFaltaCtec" class="text-lg font-extrabold text-sky-800 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-rose-200 bg-rose-50/70 p-2">
+          <div class="text-[10px] font-bold uppercase text-rose-700">Revisar respaldo</div>
+          <div id="cruceCntRevisar" class="text-lg font-extrabold text-rose-700 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-slate-300 bg-slate-100 p-2">
+          <div class="text-[10px] font-bold uppercase text-slate-600">No medido</div>
+          <div id="cruceCntNoMedido" class="text-lg font-extrabold text-slate-700 mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-lg border border-orange-200 bg-orange-50/70 p-2">
+          <div class="text-[10px] font-bold uppercase text-orange-800">Fuera 28 días</div>
+          <div id="cruceCntFuera28" class="text-lg font-extrabold text-orange-800 mono mt-0.5">—</div>
+        </div>
+      </div>
+
+      <!-- Filtros del cruce -->
+      <div class="p-3 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/60">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input type="text" id="cruceSearchInput" placeholder="Buscar MH, OM u observación..." class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <select id="cruceEstadoFilter" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Estado Cruce: Todos</option>
+            <option value="REVISAR_RESPALDO">Revisar respaldo (NOTI sin medición)</option>
+            <option value="FALTA_NOTI">Falta NOTI en SAP</option>
+            <option value="FALTA_CTEC_ANEXO">Falta CTEC o adjunto</option>
+            <option value="NO_MEDIDO">No medido en planilla</option>
+            <option value="OK">OK · Medido y CTEC</option>
+          </select>
+        </div>
+        <div>
+          <select id="cruceAreaFilter" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Área: Todas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mp-table-wrap overflow-x-auto max-h-[620px]">
+        <table class="mp-table mp-table--compact w-full text-left border-collapse">
+          <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3">Equipo MH</th>
+              <th class="py-2.5 px-3">Área</th>
+              <th class="py-2.5 px-3">Estado Cruce</th>
+              <th class="py-2.5 px-3 text-center">Ciclo 28 d (Planilla)</th>
+              <th class="py-2.5 px-3 text-center">Últ. Medición</th>
+              <th class="py-2.5 px-3">OMs (Ciclos / SAP)</th>
+              <th class="py-2.5 px-3 text-center">SAP / Adjunto</th>
+              <th class="py-2.5 px-3">Observación Planilla / REPROG</th>
+            </tr>
+          </thead>
+          <tbody id="cruceTableBody" class="divide-y divide-slate-200 text-xs">
+            <tr>
+              <td colspan="8" class="py-10 text-center text-slate-500">
+                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-sky-600"></i>Calculando cruce Ciclos ↔ SAP…
               </td>
             </tr>
           </tbody>
@@ -731,6 +843,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/control-sap.js?v=2026-12-10d"></script>
+  <script type="module" src="./js/control-sap.js?v=2026-12-17s"></script>
 </body>
 </html>

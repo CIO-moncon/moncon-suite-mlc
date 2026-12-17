@@ -5,11 +5,11 @@
 // ============================================================================
 
 import { db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-14j';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -814,17 +814,27 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const dimTempCf = maxPctMatching((r) => r.source === 'vib' && (r.unit === '°C' || r.unit === 'CF+'));
   const dimWear = maxPctMatching((r) => r.source === 'oil' && /fierro|\(fe\)|ferrocheck|\bpq\b|cobre|\(cu\)|aluminio|\(al\)|cromo|\(cr\)|plomo|\(pb\)/i.test(r.label));
   const dimContam = maxPctMatching((r) => r.source === 'oil' && /silicio|\(si\)|agua|>\s*(4|6|14)|iso|visc/i.test(r.label));
-  const dimHall = critHall.length ? 110 : (activeHall.length ? 75 : 15);
+  const assetCritRadar = String(((activosMap[mh] || {}).criticidad || (activosMap[mh] || {}).estado || '')).trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const dimHall = (critHall.length || assetCritRadar === 'CRITICO')
+    ? 110
+    : ((activeHall.length || assetCritRadar === 'ALERTA') ? 75 : 15);
   const dimSap = pendingSap.length ? Math.min(115, 55 + pendingSap.length * 20) : (cycleDays < 30 ? 65 : 20);
 
   const dims = [dimVib, dimTempCf, dimWear, dimContam, dimHall, dimSap];
   const maxDim = Math.max(...dims);
-  if ($('coRadarSummary')) {
-    $('coRadarSummary').textContent = (vibRecords.length || Object.keys(oilComponents).length || activeHall.length)
-      ? `Pico dimensión: ${maxDim}%`
-      : 'Sin datos';
-  }
+  const hasAnyRadarData = Boolean(
+    vibRecords.length || Object.keys(oilComponents).length || activeHall.length || pendingSap.length || assetCritRadar === 'ALERTA' || assetCritRadar === 'CRITICO'
+  );
   const radarCanvas = $('coRadarChart');
+  if ($('coRadarSummary')) {
+    if (!hasAnyRadarData) {
+      $('coRadarSummary').textContent = 'Sin datos';
+    } else if (!radarCanvas || !window.Chart) {
+      $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}% (gráfico no disponible)`;
+    } else {
+      $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}%`;
+    }
+  }
   if (radarCanvas && window.Chart) {
     if (radarChart) { radarChart.destroy(); radarChart = null; }
     radarChart = new Chart(radarCanvas.getContext('2d'), {
@@ -1669,10 +1679,22 @@ function evaluateAndRender360(data) {
   let score = 100;
   const correlations = [];
   const actions = [];
+  const assetCritNorm = String(((activosMap[mh] || {}).criticidad || (activosMap[mh] || {}).estado || ''))
+    .trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hasPlantCrit = critHall.length > 0 || assetCritNorm === 'CRITICO';
+  const hasPlantAlert = hasPlantCrit || activeHall.length > 0 || assetCritNorm === 'ALERTA';
 
-  if (!hasVib && !hasOil) {
+  if (!hasVib && !hasOil && !hasPlantAlert) {
     correlations.push('<strong class="text-slate-700">Sin datos para analizar:</strong> El equipo no registra mediciones de Vibraciones ni muestras de Análisis de Aceite.');
     actions.push('Cargar mediciones en <strong>Mediciones TAG</strong> o muestras en <strong>Análisis de Aceite</strong> para habilitar el diagnóstico 360°.');
+  } else if (!hasVib && !hasOil && hasPlantAlert) {
+    score = hasPlantCrit ? 45 : 70;
+    correlations.push(
+      `<strong class="${hasPlantCrit ? 'text-rose-700' : 'text-amber-700'}">Condición ${hasPlantCrit ? 'CRÍTICA' : 'ALERTA'} registrada en planta:</strong> ` +
+      `Estado en catálogo: <strong>${escapeHtml(assetCritNorm || 'ACTIVO')}</strong> · Hallazgos abiertos: <strong>${activeHall.length}</strong>. ` +
+      'Aún no existen series de Mediciones TAG ni Análisis de Aceite cargadas para graficar tendencias.'
+    );
+    actions.push('Revisar los hallazgos abiertos o informes OM del equipo y cargar mediciones de Vibraciones/Aceite para seguimiento de tendencia.');
   } else {
     if (critHall.length) score -= 30;
     else if (activeHall.length) score -= 15;
@@ -1751,7 +1773,7 @@ function evaluateAndRender360(data) {
   const subEl = $('coDecisionSub');
   const badgeEl = $('coDecisionBadge');
 
-  if (!hasVib && !hasOil) {
+  if (!hasVib && !hasOil && !hasPlantAlert) {
     scoreEl.textContent = 'S/D';
     banner.className = 'rounded-xl border border-slate-300 bg-slate-100 p-4 flex flex-wrap items-center justify-between gap-4';
     scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-slate-500 text-white flex flex-col items-center justify-center font-extrabold text-base shrink-0';
@@ -1761,6 +1783,27 @@ function evaluateAndRender360(data) {
     subEl.textContent = 'No hay mediciones de Vibraciones ni de Análisis de Aceite registradas para este equipo.';
     badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
     badgeEl.textContent = 'SIN DATOS';
+  } else if (!hasVib && !hasOil && hasPlantAlert) {
+    scoreEl.textContent = String(score);
+    if (hasPlantCrit) {
+      banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-rose-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-rose-900 mt-0.5';
+      titleEl.textContent = `${mh} — CRÍTICO EN PLANTA (Sin series TAG/Aceite)`;
+      subEl.className = 'text-xs text-rose-700 mt-0.5';
+      subEl.textContent = `Condición crítica activa en Mapa/Hallazgos (${activeHall.length} hallazgo(s)); sin mediciones TAG ni aceite para graficar.`;
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
+      badgeEl.textContent = 'CRÍTICO · PLANTA';
+    } else {
+      banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-4';
+      scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
+      titleEl.className = 'text-base font-extrabold text-amber-900 mt-0.5';
+      titleEl.textContent = `${mh} — ALERTA EN PLANTA (Sin series TAG/Aceite)`;
+      subEl.className = 'text-xs text-amber-800 mt-0.5';
+      subEl.textContent = `Condición de alerta activa en Mapa/Hallazgos (${activeHall.length} hallazgo(s)); sin mediciones TAG ni aceite para graficar.`;
+      badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
+      badgeEl.textContent = 'ALERTA · PLANTA';
+    }
   } else {
     scoreEl.textContent = String(score);
     const sufijoInsuf = faltantes.length ? ` (Datos insuficientes: falta ${faltantes[0]})` : '';

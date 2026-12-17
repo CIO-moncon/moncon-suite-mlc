@@ -94,6 +94,8 @@ function readOfflineAuthCache(uid) {
 function clearSessionCache() {
   try { sessionStorage.removeItem(SESSION_CACHE_KEY); } catch (e) {}
   try { localStorage.removeItem(OFFLINE_AUTH_KEY); } catch (e) {}
+  ['moncon_gemini_api_key', 'gemini_api_key', 'moncon_groq_api_key', 'moncon_openrouter_api_key', 'moncon_hf_api_key', 'moncon_cerebras_api_key']
+    .forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
 }
 
 function isLoginPage() {
@@ -946,7 +948,7 @@ function applyRoleGuards() {
       .map(s => s.trim())
       .filter(Boolean);
 
-    const allowed = isAdmin || (!!role && roles.includes(role));
+    const allowed = !!role && roles.includes(role);
     const isControl = el.matches('input, select, textarea');
 
     if (isControl) {

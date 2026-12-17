@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, onValue } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -283,16 +283,19 @@ function renderMonconProAnalytics() {
   }
 
   // 2. Valor MONCON: Fallas Evitadas
+  const normToken = (v) => String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const CLOSED_STATES = new Set(['RESUELTO', 'CERRADO', 'ATENDIDO', 'EJECUTADO', 'NORMALIZADO']);
+  const RELEVANT_CRIT = new Set(['CRITICO', 'CRITICA', 'ALERTA', 'ALTA', 'MEDIA', 'A1', 'A2']);
   const avoided = allH.filter((h) => {
-    const st = String(h.estado || h.condicion || '').toUpperCase();
-    const crit = String(h.criticidad || '').toUpperCase();
-    return h.fallaEvitada === true || ((st === 'RESUELTO' || st === 'CERRADO') && (crit === 'CRITICO' || crit === 'ALERTA'));
+    const st = normToken(h.estado || h.condicion);
+    const crit = normToken(h.criticidad || h.severidad || h.prioridad);
+    return h.fallaEvitada === true || (CLOSED_STATES.has(st) && RELEVANT_CRIT.has(crit));
   });
   const totalHours = avoided.reduce((acc, h) => {
     const explicit = Number(h.horasEvitadas);
     if (Number.isFinite(explicit) && explicit > 0) return acc + explicit;
-    const crit = String(h.criticidad || '').toUpperCase();
-    return acc + (crit === 'CRITICO' ? 8 : 4);
+    const crit = normToken(h.criticidad || h.severidad || h.prioridad);
+    return acc + (crit === 'CRITICO' || crit === 'CRITICA' || crit === 'A2' ? 8 : 4);
   }, 0);
 
   const avCount = document.getElementById('proAvoidedCount');

@@ -5,10 +5,10 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-16g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17o';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-14ad';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -925,20 +925,55 @@ function loadRecordIntoForm(rec) {
   renderChart();
 }
 
+function agruparHistorialMediciones(list) {
+  const groups = new Map();
+  (list || []).forEach((r) => {
+    if (!r || !r.id) return;
+    const fecha = String(r.fecha || '').trim();
+    const programa = String(r.programa || '').trim().toUpperCase();
+    const om = String(r.om || '').trim();
+    const numericCount = countNumericValues(r);
+    // Filtrar filas completamente vacías (sin fecha/PMS/OM ni valores numéricos)
+    if (!fecha && !programa && !om && numericCount === 0) return;
+
+    const key = `${fecha}|${programa}|${om}`;
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        rep: r,
+        repCount: numericCount,
+        totalItems: 1
+      });
+    } else {
+      existing.totalItems += 1;
+      const isCurrentActive = Boolean(activeRecord && r.id === activeRecord.id);
+      if (isCurrentActive || numericCount > existing.repCount) {
+        existing.rep = r;
+        existing.repCount = numericCount;
+      }
+    }
+  });
+  return Array.from(groups.values());
+}
+
 function refreshHistorySelect() {
   const sel = $('mtHistorySelect');
   sel.innerHTML = '';
-  if (!historyList.length) {
+  const grouped = agruparHistorialMediciones(historyList);
+  if (!grouped.length) {
     sel.innerHTML = '<option value="">Sin mediciones previas (nueva)</option>';
     return;
   }
-  historyList.forEach((r) => {
+  grouped.forEach(({ rep: r, totalItems }) => {
     const opt = document.createElement('option');
     opt.value = r.id;
-    opt.textContent = `${r.fecha || 'Sin fecha'} · PMS ${r.programa || '—'} · OM ${r.om || '—'}${r.evento ? ' · ' + r.evento : ''}`;
+    const suffix = totalItems > 1 ? ` (${totalItems} puntos)` : '';
+    opt.textContent = `${r.fecha || 'Sin fecha'} · PMS ${r.programa || '—'} · OM ${r.om || '—'}${r.evento ? ' · ' + r.evento : ''}${suffix}`;
     sel.appendChild(opt);
   });
-  if (activeRecord) sel.value = activeRecord.id;
+  if (activeRecord && Array.from(sel.options).some((o) => o.value === activeRecord.id)) {
+    sel.value = activeRecord.id;
+  }
 }
 
 function countNumericValues(rec) {

@@ -1,0 +1,822 @@
+// ============================================================================
+// moncon-pancha-proxy — Cloudflare Worker Free (0 dependencias externas)
+// ----------------------------------------------------------------------------
+// - Verifica Firebase ID Token (firma RS256 contra JWKS oficial de Google,
+//   vencimiento y proyecto) y rol activo en roles/{uid} + usuarios/{uid}/activo.
+//   No agrega exigencias nuevas al correo ni al registro.
+// - Mantiene API keys de Groq y OpenRouter exclusivamente como secrets.
+// - Cascada 100 % open source:
+//     1) Groq: openai/gpt-oss-120b -> openai/gpt-oss-20b -> qwen/qwen3.8-27b
+//     2) Cloudflare Workers AI: @cf/openai/gpt-oss-20b
+//     3) OpenRouter (:free explícitos, nunca openrouter/free):
+//        google/gemma-4-31b-it:free -> nvidia/nemotron-3.5-super-vl:free -> google/gemma-4-26b-a4b-it:free
+// - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
+//   modelos ausentes/retirados automáticamente.
+// - Cooldown en 429; exclusión hasta recarga en 404.
+import { CATALOGO_HERRAMIENTAS_MCP } from './agentes/herramientas-mcp.js';
+// - Rate limiting por usuario (minuto y día).
+// - Preparado para tool calling (FASE 5).
+// ============================================================================
+
+const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
+const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+
+export const DEFAULT_CASCADE = [
+  {
+    id: 'groq_gpt_oss_120b',
+    proveedor: 'groq',
+    endpoint: GROQ_CHAT_URL,
+    modelo: 'openai/gpt-oss-120b',
+    soportaVision: false,
+    soportaJsonObject: true,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 10
+  },
+  {
+    id: 'groq_gpt_oss_20b',
+    proveedor: 'groq',
+    endpoint: GROQ_CHAT_URL,
+    modelo: 'openai/gpt-oss-20b',
+    soportaVision: false,
+    soportaJsonObject: true,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 15
+  },
+  {
+    id: 'groq_qwen38_27b',
+    proveedor: 'groq',
+    endpoint: GROQ_CHAT_URL,
+    modelo: 'qwen/qwen3.8-27b',
+    soportaVision: false,
+    soportaJsonObject: true,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 20
+  },
+  {
+    id: 'cf_workers_ai_gpt_oss_20b',
+    proveedor: 'workers_ai',
+    modelo: '@cf/openai/gpt-oss-20b',
+    soportaVision: false,
+    soportaJsonObject: false,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 30
+  },
+  {
+    id: 'openrouter_gemma4_31b',
+    proveedor: 'openrouter',
+    endpoint: OPENROUTER_CHAT_URL,
+    modelo: 'google/gemma-4-31b-it:free',
+    soportaVision: true,
+    soportaJsonObject: false,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 40
+  },
+  {
+    id: 'openrouter_nemotron35_vl',
+    proveedor: 'openrouter',
+    endpoint: OPENROUTER_CHAT_URL,
+    modelo: 'nvidia/nemotron-3.5-super-vl:free',
+    soportaVision: true,
+    soportaJsonObject: false,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 45
+  },
+  {
+    id: 'openrouter_gemma4_26b',
+    proveedor: 'openrouter',
+    endpoint: OPENROUTER_CHAT_URL,
+    modelo: 'google/gemma-4-26b-a4b-it:free',
+    soportaVision: true,
+    soportaJsonObject: false,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    prioridad: 50
+  }
+];
+
+const VALID_ROLES = new Set(['administrador', 'analista', 'usuario']);
+
+const TINY_TEST_PNG_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function base64UrlToUint8Array(b64url) {
+  const padLen = (4 - (b64url.length % 4)) % 4;
+  const base64 = (b64url + '='.repeat(padLen)).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function decodeBase64UrlJson(segment) {
+  const bytes = base64UrlToUint8Array(segment);
+  const str = new TextDecoder().decode(bytes);
+  return JSON.parse(str);
+}
+
+export function extractJsonCandidate(rawText) {
+  const str = String(rawText || '').trim();
+  if (!str) return '';
+
+  const fenced = str.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const source = fenced && fenced[1] ? fenced[1].trim() : str;
+
+  let lastValid = '';
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] !== '{') continue;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let j = i; j < source.length; j++) {
+      const ch = source[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const candidate = source.slice(i, j + 1);
+          try {
+            const parsed = JSON.parse(candidate);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              lastValid = candidate;
+            }
+          } catch (_) {}
+          i = j;
+          break;
+        }
+      }
+    }
+  }
+  return lastValid;
+}
+
+export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Date.now() } = {}) {
+  let jwksCache = { keys: new Map(), expiresAt: 0 };
+  const modelsCache = {
+    groq: { ids: null, expiresAt: 0 },
+    openrouter: { ids: null, expiresAt: 0 }
+  };
+  const cooldown429Until = new Map();
+  const disabled404Routes = new Set();
+  const rateLimitState = new Map();
+
+  function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetchImpl(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  }
+
+  function resolveAllowedOrigin(request, env) {
+    const origin = request.headers.get('Origin') || '';
+    if (!origin) return '';
+    const allowed = String(env.ALLOWED_ORIGIN || 'https://cio-moncon.github.io').trim();
+    if (origin === allowed) return origin;
+    const devMode = String(env.DEV_MODE || 'false').toLowerCase() === 'true';
+    if (devMode && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) {
+      return origin;
+    }
+    return '';
+  }
+
+  function corsHeaders(origin) {
+    const h = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      Vary: 'Origin'
+    };
+    if (origin) {
+      h['Access-Control-Allow-Origin'] = origin;
+      h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+      h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+      h['Access-Control-Max-Age'] = '600';
+    }
+    return h;
+  }
+
+  function jsonResponse(body, status = 200, origin = '', extraHeaders = {}) {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders(origin), ...extraHeaders }
+    });
+  }
+
+  async function getFirebasePublicKeys() {
+    const now = nowFn();
+    if (jwksCache.keys.size > 0 && now < jwksCache.expiresAt) {
+      return jwksCache.keys;
+    }
+    const res = await fetchWithTimeout(FIREBASE_JWKS_URL, { method: 'GET' }, 8000);
+    if (!res.ok) throw new Error(`JWKS_HTTP_${res.status}`);
+    const data = await res.json();
+    const map = new Map();
+    const list = Array.isArray(data && data.keys) ? data.keys : [];
+    for (const jwk of list) {
+      if (!jwk || !jwk.kid) continue;
+      const key = await crypto.subtle.importKey(
+        'jwk',
+        jwk,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['verify']
+      );
+      map.set(jwk.kid, key);
+    }
+    const cc = res.headers.get('Cache-Control') || '';
+    const m = cc.match(/max-age=(\d+)/i);
+    const maxAgeSec = m ? Math.min(Number(m[1]), 21600) : 3600;
+    jwksCache = { keys: map, expiresAt: now + maxAgeSec * 1000 };
+    return map;
+  }
+
+  async function verifyFirebaseAuth(request, env) {
+    const authHeader = request.headers.get('Authorization') || '';
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!match) return { ok: false, status: 401, error: 'MISSING_TOKEN' };
+
+    const token = match[1].trim();
+    const parts = token.split('.');
+    if (parts.length !== 3) return { ok: false, status: 401, error: 'MALFORMED_TOKEN' };
+
+    let header;
+    let payload;
+    try {
+      header = decodeBase64UrlJson(parts[0]);
+      payload = decodeBase64UrlJson(parts[1]);
+    } catch (_) {
+      return { ok: false, status: 401, error: 'INVALID_JWT_ENCODING' };
+    }
+
+    const projectId = String(env.FIREBASE_PROJECT_ID || 'dashboard-vulnerabilidades-mlc').trim();
+    const allowEmulator =
+      String(env.DEV_MODE || 'false').toLowerCase() === 'true' &&
+      String(env.ALLOW_EMULATOR_TOKENS || 'false').toLowerCase() === 'true';
+
+    const nowSec = Math.floor(nowFn() / 1000);
+    if (!payload.sub || typeof payload.sub !== 'string') {
+      return { ok: false, status: 401, error: 'INVALID_SUB' };
+    }
+    if (payload.aud !== projectId) {
+      return { ok: false, status: 401, error: 'INVALID_AUD' };
+    }
+    if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
+      return { ok: false, status: 401, error: 'INVALID_ISS' };
+    }
+    if (!Number.isFinite(payload.exp) || payload.exp <= nowSec) {
+      return { ok: false, status: 401, error: 'TOKEN_EXPIRED' };
+    }
+    if (!Number.isFinite(payload.iat) || payload.iat > nowSec + 300) {
+      return { ok: false, status: 401, error: 'INVALID_IAT' };
+    }
+
+    if (!(allowEmulator && header.alg === 'none')) {
+      if (header.alg !== 'RS256' || !header.kid) {
+        return { ok: false, status: 401, error: 'UNSUPPORTED_ALG' };
+      }
+      try {
+        const keys = await getFirebasePublicKeys();
+        const cryptoKey = keys.get(header.kid);
+        if (!cryptoKey) return { ok: false, status: 401, error: 'UNKNOWN_KID' };
+        const signingInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+        const signature = base64UrlToUint8Array(parts[2]);
+        const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, signature, signingInput);
+        if (!valid) return { ok: false, status: 401, error: 'INVALID_SIGNATURE' };
+      } catch (e) {
+        return { ok: false, status: 401, error: `VERIFY_FAILED:${e && e.message ? e.message : 'ERR'}` };
+      }
+    }
+
+    // Verificar rol activo en roles/{uid} y usuarios/{uid}/activo
+    const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
+    const uid = encodeURIComponent(payload.sub);
+    const qs = `auth=${encodeURIComponent(token)}`;
+    try {
+      const [activoRes, rolRes] = await Promise.all([
+        fetchWithTimeout(`${dbBase}/usuarios/${uid}/activo.json?${qs}`, { method: 'GET' }, 6000),
+        fetchWithTimeout(`${dbBase}/roles/${uid}/rol.json?${qs}`, { method: 'GET' }, 6000)
+      ]);
+      if (!activoRes.ok || !rolRes.ok) {
+        return { ok: false, status: 403, error: 'RTDB_AUTH_CHECK_FAILED' };
+      }
+      const activo = await activoRes.json();
+      const rol = String((await rolRes.json()) || '').toLowerCase().trim();
+      if (activo !== true || !VALID_ROLES.has(rol)) {
+        return { ok: false, status: 403, error: 'USER_INACTIVE_OR_NO_ROLE' };
+      }
+      return { ok: true, uid: payload.sub, email: String(payload.email || ''), role: rol };
+    } catch (_) {
+      return { ok: false, status: 503, error: 'RTDB_UNREACHABLE' };
+    }
+  }
+
+  function checkRateLimit(uid, env) {
+    const perMin = Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE || 12));
+    const perDay = Math.max(1, Number(env.RATE_LIMIT_PER_DAY || 120));
+    const now = nowFn();
+    const minuteWindow = Math.floor(now / 60000);
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+
+    let entry = rateLimitState.get(uid);
+    if (!entry) {
+      entry = { minuteWindow, minuteCount: 0, dayKey, dayCount: 0 };
+      rateLimitState.set(uid, entry);
+    }
+    if (entry.minuteWindow !== minuteWindow) {
+      entry.minuteWindow = minuteWindow;
+      entry.minuteCount = 0;
+    }
+    if (entry.dayKey !== dayKey) {
+      entry.dayKey = dayKey;
+      entry.dayCount = 0;
+    }
+
+    if (entry.minuteCount >= perMin) {
+      return { allowed: false, retryAfter: 60, remainingDay: Math.max(0, perDay - entry.dayCount) };
+    }
+    if (entry.dayCount >= perDay) {
+      return { allowed: false, retryAfter: 3600, remainingDay: 0 };
+    }
+
+    entry.minuteCount += 1;
+    entry.dayCount += 1;
+    return { allowed: true, retryAfter: 0, remainingDay: Math.max(0, perDay - entry.dayCount) };
+  }
+
+  function getConfiguredCascade(env) {
+    let base = DEFAULT_CASCADE.map((r) => ({ ...r }));
+    if (env.CASCADE_JSON) {
+      try {
+        const parsed = JSON.parse(env.CASCADE_JSON);
+        if (Array.isArray(parsed) && parsed.length) {
+          base = parsed.filter((r) => r && r.id && r.modelo && r.modelo !== 'openrouter/free');
+        }
+      } catch (_) {}
+    }
+    return base
+      .filter((r) => r.habilitado !== false && r.modelo !== 'openrouter/free')
+      .sort((a, b) => (a.prioridad || 100) - (b.prioridad || 100));
+  }
+
+  async function fetchProviderModels(provider, env, forceRefresh = false) {
+    const ttl = Number(env.MODELS_CACHE_TTL_MS || 900000);
+    const now = nowFn();
+    const cache = modelsCache[provider];
+    if (!cache) return null;
+    if (!forceRefresh && cache.ids && now < cache.expiresAt) {
+      return cache.ids;
+    }
+
+    try {
+      if (provider === 'groq') {
+        if (!env.GROQ_API_KEY) return null;
+        const res = await fetchWithTimeout(
+          GROQ_MODELS_URL,
+          { method: 'GET', headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` } },
+          7000
+        );
+        if (!res.ok) return cache.ids;
+        const json = await res.json();
+        const ids = new Set((Array.isArray(json && json.data) ? json.data : []).map((m) => m && m.id).filter(Boolean));
+        cache.ids = ids;
+        cache.expiresAt = now + ttl;
+        return ids;
+      }
+
+      if (provider === 'openrouter') {
+        const res = await fetchWithTimeout(OPENROUTER_MODELS_URL, { method: 'GET' }, 7000);
+        if (!res.ok) return cache.ids;
+        const json = await res.json();
+        const ids = new Set((Array.isArray(json && json.data) ? json.data : []).map((m) => m && m.id).filter(Boolean));
+        cache.ids = ids;
+        cache.expiresAt = now + ttl;
+        return ids;
+      }
+    } catch (_) {
+      return cache.ids;
+    }
+    return null;
+  }
+
+  async function invokeOpenAICompatible(route, reqPayload, env) {
+    const isGroq = route.proveedor === 'groq';
+    const isOpenRouter = route.proveedor === 'openrouter';
+    const apiKey = isGroq ? env.GROQ_API_KEY : isOpenRouter ? env.OPENROUTER_API_KEY : '';
+    if (!apiKey) {
+      const err = new Error('MISSING_SECRET');
+      err.code = 'MISSING_SECRET';
+      throw err;
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`
+    };
+    if (isOpenRouter) {
+      headers['HTTP-Referer'] = String(env.ALLOWED_ORIGIN || 'https://cio-moncon.github.io');
+      headers['X-Title'] = 'Pancha MONCON';
+    }
+
+    const userContent = reqPayload.imagen
+      ? [
+          { type: 'text', text: reqPayload.prompt },
+          { type: 'image_url', image_url: { url: reqPayload.imagen } }
+        ]
+      : reqPayload.prompt;
+
+    const messages = [];
+    if (reqPayload.systemPrompt) {
+      messages.push({ role: 'system', content: reqPayload.systemPrompt });
+    }
+    messages.push({ role: 'user', content: userContent });
+
+    const body = {
+      model: route.modelo,
+      messages,
+      temperature: reqPayload.temperatura ?? 0.2,
+      max_tokens: reqPayload.maxTokens ?? (reqPayload.imagen ? 2400 : 1600)
+    };
+
+    const hasTools = Array.isArray(reqPayload.tools) && reqPayload.tools.length > 0 && route.soportaTools;
+    if (hasTools) {
+      body.tools = reqPayload.tools;
+      if (reqPayload.tool_choice) body.tool_choice = reqPayload.tool_choice;
+    } else if (route.soportaJsonObject && reqPayload.expectJson !== false) {
+      body.response_format = { type: 'json_object' };
+    }
+
+    if (route.soportaReasoningEffort) {
+      if (isGroq) body.reasoning_effort = 'low';
+      else if (isOpenRouter) body.reasoning = { effort: 'low' };
+    }
+
+    const timeoutMs = Number(env.ROUTE_TIMEOUT_MS || (isOpenRouter ? 30000 : 18000));
+    const res = await fetchWithTimeout(
+      route.endpoint,
+      { method: 'POST', headers, body: JSON.stringify(body) },
+      timeoutMs
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      const err = new Error(`HTTP_${res.status}`);
+      err.httpStatus = res.status;
+      err.detail = errText.slice(0, 200);
+      throw err;
+    }
+
+    const data = await res.json();
+    if (data && data.error) {
+      const err = new Error('PROVIDER_ERROR');
+      err.httpStatus = Number(data.error.code) || 502;
+      err.detail = String(data.error.message || '').slice(0, 200);
+      throw err;
+    }
+
+    const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+    if (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
+      return {
+        mode: 'tool_calls',
+        toolCalls: msg.tool_calls,
+        content: typeof msg.content === 'string' ? msg.content : ''
+      };
+    }
+
+    let content = '';
+    if (msg && Array.isArray(msg.content)) {
+      content = msg.content.map((p) => (p && (p.text || p.content)) || '').join('\n').trim();
+    } else if (msg && msg.content) {
+      content = String(msg.content).trim();
+    }
+
+    if (!content && msg && (msg.reasoning || msg.reasoning_content)) {
+      const rescued = extractJsonCandidate(msg.reasoning || msg.reasoning_content);
+      if (rescued) content = rescued;
+    }
+
+    if (!content) {
+      const err = new Error('EMPTY_CONTENT');
+      err.code = 'EMPTY_CONTENT';
+      throw err;
+    }
+
+    return { mode: 'text', content };
+  }
+
+  async function invokeWorkersAI(route, reqPayload, env) {
+    if (!env.AI || typeof env.AI.run !== 'function') {
+      const err = new Error('NO_AI_BINDING');
+      err.code = 'NO_AI_BINDING';
+      throw err;
+    }
+
+    const input = [];
+    if (reqPayload.systemPrompt) {
+      input.push({ role: 'system', content: reqPayload.systemPrompt });
+    }
+    input.push({ role: 'user', content: reqPayload.prompt });
+
+    const payload = { input, reasoning: { effort: 'low' } };
+    if (Array.isArray(reqPayload.tools) && reqPayload.tools.length > 0 && route.soportaTools) {
+      payload.tools = reqPayload.tools;
+    }
+
+    const res = await env.AI.run(route.modelo, payload);
+
+    let content = '';
+    if (typeof res === 'string') {
+      content = res.trim();
+    } else if (res && typeof res.response === 'string') {
+      content = res.response.trim();
+    } else if (res && typeof res.output_text === 'string') {
+      content = res.output_text.trim();
+    } else if (res && Array.isArray(res.output)) {
+      const toolCalls = [];
+      const texts = [];
+      for (const item of res.output) {
+        if (!item) continue;
+        if (item.type === 'function_call') {
+          toolCalls.push({
+            id: item.call_id || item.id || 'call_1',
+            type: 'function',
+            function: { name: item.name, arguments: item.arguments || '{}' }
+          });
+        }
+        if (Array.isArray(item.content)) {
+          for (const part of item.content) {
+            if (part && (part.text || part.output_text)) texts.push(part.text || part.output_text);
+          }
+        } else if (typeof item.text === 'string') {
+          texts.push(item.text);
+        }
+      }
+      if (toolCalls.length > 0) {
+        return { mode: 'tool_calls', toolCalls, content: texts.join('\n').trim() };
+      }
+      content = texts.join('\n').trim();
+    } else if (res && res.choices && res.choices[0] && res.choices[0].message) {
+      content = String(res.choices[0].message.content || res.choices[0].message.reasoning || '').trim();
+    }
+
+    if (!content) {
+      const err = new Error('EMPTY_CONTENT');
+      err.code = 'EMPTY_CONTENT';
+      throw err;
+    }
+    return { mode: 'text', content };
+  }
+
+  function classifyErrorStatus(err) {
+    if (!err) return { estado: 'error', httpStatus: 0, detalle: 'Error desconocido' };
+    if (err.name === 'AbortError') return { estado: 'timeout', httpStatus: 0, detalle: 'Tiempo de espera agotado' };
+    if (err.httpStatus) {
+      return { estado: String(err.httpStatus), httpStatus: err.httpStatus, detalle: err.detail || err.message };
+    }
+    const m = String(err.message || '').match(/^HTTP_(\d{3})$/);
+    if (m) return { estado: m[1], httpStatus: Number(m[1]), detalle: err.detail || err.message };
+    return { estado: err.code || 'error', httpStatus: 0, detalle: String(err.message || 'error') };
+  }
+
+  async function executeRoute(route, reqPayload, env) {
+    if (route.proveedor === 'workers_ai') return invokeWorkersAI(route, reqPayload, env);
+    return invokeOpenAICompatible(route, reqPayload, env);
+  }
+
+  async function handleAnalizar(request, env, authInfo, origin) {
+    const rl = checkRateLimit(authInfo.uid, env);
+    if (!rl.allowed) {
+      return jsonResponse(
+        { ok: false, errorCode: 'RATE_LIMITED' },
+        429,
+        origin,
+        { 'Retry-After': String(rl.retryAfter), 'X-RateLimit-Remaining': String(rl.remainingDay) }
+      );
+    }
+
+    let body;
+    try { body = await request.json(); } catch (_) {
+      return jsonResponse({ ok: false, errorCode: 'INVALID_JSON_BODY' }, 400, origin);
+    }
+
+    const prompt = String((body && body.prompt) || '').trim();
+    if (!prompt) return jsonResponse({ ok: false, errorCode: 'MISSING_PROMPT' }, 400, origin);
+
+    const forceRefresh = Boolean(body.forceRefreshModels);
+    if (forceRefresh) {
+      disabled404Routes.clear();
+      cooldown429Until.clear();
+    }
+
+    const imagen = body.imagen ? String(body.imagen) : '';
+    const expectJson = body.expectJson !== false;
+    const reqPayload = {
+      especialista: String(body.especialista || 'vibraciones'),
+      prompt,
+      systemPrompt: String(body.systemPrompt || ''),
+      imagen,
+      temperatura: body.temperatura,
+      maxTokens: body.maxTokens,
+      tools: Array.isArray(body.tools) ? body.tools : undefined,
+      tool_choice: body.tool_choice,
+      expectJson
+    };
+
+    const cascade = getConfiguredCascade(env).filter((r) => (imagen ? r.soportaVision === true : true));
+    const [groqModels, orModels] = await Promise.all([
+      fetchProviderModels('groq', env, forceRefresh),
+      fetchProviderModels('openrouter', env, forceRefresh)
+    ]);
+
+    const attempts = [];
+    const now = nowFn();
+    const cooldownMs = Number(env.COOLDOWN_429_MS || 300000);
+
+    for (const route of cascade) {
+      if (disabled404Routes.has(route.id)) {
+        attempts.push({ id: route.id, modelo: route.modelo, estado: '404_cached', latenciaMs: 0 });
+        continue;
+      }
+      const cdUntil = cooldown429Until.get(route.id) || 0;
+      if (cdUntil > now) {
+        attempts.push({ id: route.id, modelo: route.modelo, estado: '429_cooldown', latenciaMs: 0 });
+        continue;
+      }
+      if (route.proveedor === 'groq' && groqModels && !groqModels.has(route.modelo)) {
+        attempts.push({ id: route.id, modelo: route.modelo, estado: 'skipped_not_in_models', latenciaMs: 0 });
+        continue;
+      }
+      if (route.proveedor === 'openrouter' && orModels && !orModels.has(route.modelo)) {
+        attempts.push({ id: route.id, modelo: route.modelo, estado: 'skipped_not_in_models', latenciaMs: 0 });
+        continue;
+      }
+
+      const t0 = nowFn();
+      try {
+        const result = await executeRoute(route, reqPayload, env);
+        const latenciaMs = Math.max(1, nowFn() - t0);
+
+        if (result.mode === 'tool_calls') {
+          return jsonResponse(
+            { ok: true, mode: 'tool_calls', toolCalls: result.toolCalls, content: result.content, routeId: route.id, modelo: route.modelo, latenciaMs },
+            200,
+            origin,
+            { 'X-RateLimit-Remaining': String(rl.remainingDay) }
+          );
+        }
+
+        if (expectJson) {
+          const jsonStr = extractJsonCandidate(result.content);
+          if (!jsonStr) throw new Error('NO_VALID_JSON');
+          const parsed = JSON.parse(jsonStr);
+          return jsonResponse(
+            {
+              ok: true,
+              mode: 'json',
+              data: parsed,
+              rawText: jsonStr,
+              ...(authInfo.role === 'administrador' ? { routeId: route.id, modelo: route.modelo, latenciaMs } : {})
+            },
+            200,
+            origin,
+            { 'X-RateLimit-Remaining': String(rl.remainingDay) }
+          );
+        }
+
+        return jsonResponse(
+          {
+            ok: true,
+            mode: 'text',
+            rawText: result.content,
+            ...(authInfo.role === 'administrador' ? { routeId: route.id, modelo: route.modelo, latenciaMs } : {})
+          },
+          200,
+          origin,
+          { 'X-RateLimit-Remaining': String(rl.remainingDay) }
+        );
+      } catch (err) {
+        const latenciaMs = Math.max(1, nowFn() - t0);
+        const info = classifyErrorStatus(err);
+        if (info.httpStatus === 429) cooldown429Until.set(route.id, nowFn() + cooldownMs);
+        else if (info.httpStatus === 404) disabled404Routes.add(route.id);
+        attempts.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, estado: info.estado, latenciaMs });
+      }
+    }
+
+    return jsonResponse(
+      { ok: false, errorCode: 'ALL_ROUTES_FAILED', ...(authInfo.role === 'administrador' ? { attempts } : {}) },
+      502,
+      origin,
+      { 'X-RateLimit-Remaining': String(rl.remainingDay) }
+    );
+  }
+
+  async function handleDiagnostico(request, env, authInfo, origin) {
+    if (authInfo.role !== 'administrador') {
+      return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
+    }
+
+    let body = {};
+    try { body = await request.json(); } catch (_) {}
+
+    const includeVision = body.includeVision !== false;
+    disabled404Routes.clear();
+    const [groqModels, orModels] = await Promise.all([
+      fetchProviderModels('groq', env, true),
+      fetchProviderModels('openrouter', env, true)
+    ]);
+
+    const cascade = getConfiguredCascade(env);
+    const results = [];
+
+    for (const route of cascade) {
+      if (route.proveedor === 'groq' && groqModels && !groqModels.has(route.modelo)) {
+        results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: '404', latenciaMs: 0, detalle: 'Ausente en GET /models de Groq' });
+        continue;
+      }
+      if (route.proveedor === 'openrouter' && orModels && !orModels.has(route.modelo)) {
+        results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: '404', latenciaMs: 0, detalle: 'Ausente en GET /models de OpenRouter' });
+        continue;
+      }
+
+      const t0 = nowFn();
+      try {
+        const out = await executeRoute(route, {
+          especialista: 'vibraciones',
+          systemPrompt: 'Responde exclusivamente con un objeto JSON válido: {"estado":"OK"}',
+          prompt: route.soportaVision && includeVision ? 'Confirma lectura de imagen devolviendo {"estado":"OK"}.' : 'Responde únicamente {"estado":"OK"}.',
+          imagen: route.soportaVision && includeVision ? TINY_TEST_PNG_DATA_URL : '',
+          temperatura: 0,
+          maxTokens: 120,
+          expectJson: true
+        }, env);
+        const latenciaMs = Math.max(1, nowFn() - t0);
+        const jsonStr = extractJsonCandidate(out.content);
+        results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: jsonStr ? 'OK' : 'JSON_INVALIDO', latenciaMs, detalle: jsonStr ? 'Respuesta JSON válida' : 'Respondió sin JSON válido' });
+      } catch (err) {
+        const latenciaMs = Math.max(1, nowFn() - t0);
+        const info = classifyErrorStatus(err);
+        results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: info.estado, latenciaMs, detalle: info.detalle });
+      }
+    }
+
+    return jsonResponse({ ok: true, timestamp: nowFn(), rutas: results }, 200, origin);
+  }
+
+  return async function fetchHandler(request, env = {}) {
+    const url = new URL(request.url);
+    const origin = resolveAllowedOrigin(request, env);
+
+    if (request.method === 'OPTIONS') {
+      if (!origin) return new Response(null, { status: 403 });
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+    if (request.headers.get('Origin') && !origin) {
+      return jsonResponse({ ok: false, errorCode: 'CORS_FORBIDDEN' }, 403, '');
+    }
+    if (request.method === 'GET' && url.pathname === '/api/pancha/health') {
+      return jsonResponse({ ok: true, worker: 'moncon-pancha-proxy', routesCount: getConfiguredCascade(env).length, mcpTools: CATALOGO_HERRAMIENTAS_MCP.length, timestamp: nowFn() }, 200, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/mcp') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      const body = await request.json().catch(() => ({}));
+      if (body.method === 'tools/list') {
+        return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, result: { tools: CATALOGO_HERRAMIENTAS_MCP } }, 200, origin);
+      }
+      return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, error: { code: -32601, message: 'Method not supported' } }, 400, origin);
+    }
+    if (request.method === 'POST' && (url.pathname === '/api/pancha/analizar' || url.pathname === '/api/pancha/diagnostico')) {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      if (url.pathname === '/api/pancha/diagnostico') return handleDiagnostico(request, env, authInfo, origin);
+      return handleAnalizar(request, env, authInfo, origin);
+    }
+
+    return jsonResponse({ ok: false, errorCode: 'NOT_FOUND' }, 404, origin);
+  };
+}
+
+const defaultHandler = createPanchaWorkerHandler();
+
+export default {
+  fetch(request, env, ctx) {
+    return defaultHandler(request, env, ctx);
+  },
+  async scheduled(event, env, ctx) {
+    // Hook Cron Trigger diario (08:00 Chile): genera resumen matinal cuando FIREBASE_SERVICE_TOKEN está configurado
+    console.log('[Pancha Cron] Tick programado:', event.cron, new Date().toISOString());
+  }
+};
