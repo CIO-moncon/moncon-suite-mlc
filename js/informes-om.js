@@ -551,6 +551,10 @@ function selectEquipment(rawMh, { preserveReadings = false } = {}) {
 
   const changedAsset = currentMh !== mh;
   currentMh = mh;
+  const mhInputEl = document.getElementById('mhInput');
+  if (mhInputEl && mhInputEl.value.trim().toUpperCase() !== mh) {
+    mhInputEl.value = mh;
+  }
   if (changedAsset && !preserveReadings) {
     readingsState = {};
     if (window.MonconUI && typeof window.MonconUI.marcarEdicion === 'function') {
@@ -887,10 +891,18 @@ function renderHistoryTable() {
   const filterByMh = document.getElementById('filterHistoryByMhCheck');
   if (!tbody) return;
 
-  const onlyCurrent = filterByMh && filterByMh.checked && currentMh;
-  const list = Object.entries(historialMap || {})
-    .map(([id, r]) => ({ id, ...(r || {}) }))
-    .filter((r) => r.mh && (!onlyCurrent || String(r.mh).toUpperCase() === currentMh))
+  const allReports = Object.entries(historialMap || {})
+    .map(([id, r]) => {
+      const rec = r || {};
+      const rMh = String(rec.mh || rec.equipo || rec.codigoMh || '').trim().toUpperCase();
+      const fecha = String(rec.fechaInspeccion || rec.fecha || rec.fechaIso || '').trim();
+      return { id, ...rec, mh: rMh, fechaInspeccion: fecha };
+    })
+    .filter((r) => r.mh);
+
+  const onlyCurrent = Boolean(filterByMh && filterByMh.checked && currentMh);
+  const list = allReports
+    .filter((r) => !onlyCurrent || r.mh === currentMh)
     .sort((a, b) => {
       const fa = String(a.fechaInspeccion || '');
       const fb = String(b.fechaInspeccion || '');
@@ -901,7 +913,17 @@ function renderHistoryTable() {
   if (countBadge) countBadge.textContent = String(list.length);
 
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay informes OM registrados para este filtro.</td></tr>';
+    const hintBtn = onlyCurrent && allReports.length > 0
+      ? ` <button type="button" id="btnShowAllHistoryOm" class="ml-2 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold hover:bg-blue-100">Ver todos (${allReports.length})</button>`
+      : '';
+    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay informes OM registrados para este filtro.${hintBtn}</td></tr>`;
+    const btnAll = document.getElementById('btnShowAllHistoryOm');
+    if (btnAll && filterByMh) {
+      btnAll.addEventListener('click', () => {
+        filterByMh.checked = false;
+        renderHistoryTable();
+      });
+    }
     return;
   }
 

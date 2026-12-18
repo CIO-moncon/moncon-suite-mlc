@@ -14,7 +14,7 @@
 //   - Publica presencia de edición multiusuario vía MonconUI.marcarEdicion().
 // ============================================================================
 
-import { db, ref, onValue, set, update, get } from './firebase-config.js';
+import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -45,7 +45,7 @@ import {
   construirResumenEquipoPatch
 } from './import-incremental.js?v=2026-12-18a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
-import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-18a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -623,7 +623,21 @@ function initFirebaseSync() {
     }
   }).catch(() => {});
 
-  onValue(ref(db, NODE_RECORDS_V2), async (snapshot) => {
+  const desdeVentanaIso = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  getUltimaActualizacion('ciclos').then((ts) => {
+    if (ts > 0 && !ciclosLoadedSources.records) {
+      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      setSyncBadgeState('syncing', `Caché local (actualizado hace ${mins} min)…`);
+    }
+  }).catch(() => {});
+
+  const qCiclosVentana = query(
+    ref(db, NODE_RECORDS_V2),
+    orderByChild('fechaIso'),
+    startAt(desdeVentanaIso),
+    limitToLast(800)
+  );
+  onValue(qCiclosVentana, async (snapshot) => {
     ciclosLoadedSources.records = true;
     const dataV2 = snapshot.val();
     if (dataV2 && Object.keys(dataV2).length > 0) {

@@ -1,0 +1,526 @@
+[
+  {
+    "id": "VIB-01",
+    "tipo": "vibracion",
+    "equipo": "MH2701",
+    "mediciones": {
+      "vibracionRms": 0.8,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "zona": "A",
+      "cifra": 0.8,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-02",
+    "tipo": "vibracion",
+    "equipo": "MH2702",
+    "mediciones": {
+      "vibracionRms": 1.3,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "zona": "A",
+      "cifra": 1.3,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-03",
+    "tipo": "vibracion",
+    "equipo": "MH2703",
+    "mediciones": {
+      "vibracionRms": 1.9,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "zona": "B",
+      "cifra": 1.9,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-04",
+    "tipo": "vibracion",
+    "equipo": "MH2704",
+    "mediciones": {
+      "vibracionRms": 2.6,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "zona": "B",
+      "cifra": 2.6,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-05",
+    "tipo": "vibracion",
+    "equipo": "MH2705",
+    "mediciones": {
+      "vibracionRms": 3.1,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "zona": "C",
+      "cifra": 3.1,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-06",
+    "tipo": "vibracion",
+    "equipo": "MH2706",
+    "mediciones": {
+      "vibracionRms": 3.9,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "zona": "C",
+      "cifra": 3.9,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-07",
+    "tipo": "vibracion",
+    "equipo": "MH2707",
+    "mediciones": {
+      "vibracionRms": 4.4,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "zona": "C",
+      "cifra": 4.4,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-08",
+    "tipo": "vibracion",
+    "equipo": "MH2708",
+    "mediciones": {
+      "vibracionRms": 4.9,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "zona": "D",
+      "cifra": 4.9,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-09",
+    "tipo": "vibracion",
+    "equipo": "MH2709",
+    "mediciones": {
+      "vibracionRms": 6.5,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "zona": "D",
+      "cifra": 6.5,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "VIB-10",
+    "tipo": "vibracion",
+    "equipo": "MH2710",
+    "mediciones": {
+      "vibracionRms": 8.2,
+      "isoGrupo": 2,
+      "isoBase": "rigida",
+      "medicionesCount": 4
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "zona": "D",
+      "cifra": 8.2,
+      "norma": "ISO 20816-3"
+    }
+  },
+  {
+    "id": "OIL-01",
+    "tipo": "aceite",
+    "equipo": "MH2801",
+    "mediciones": {
+      "iso4406": "17/15/12",
+      "fePpm": 12,
+      "aguaPct": 0.02,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "iso4406": "17/15/12",
+      "cifra": 12,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-02",
+    "tipo": "aceite",
+    "equipo": "MH2802",
+    "mediciones": {
+      "iso4406": "18/16/13",
+      "fePpm": 20,
+      "aguaPct": 0.04,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "iso4406": "18/16/13",
+      "cifra": 20,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-03",
+    "tipo": "aceite",
+    "equipo": "MH2803",
+    "mediciones": {
+      "iso4406": "20/17/14",
+      "fePpm": 35,
+      "aguaPct": 0.05,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "iso4406": "20/17/14",
+      "cifra": 35,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-04",
+    "tipo": "aceite",
+    "equipo": "MH2804",
+    "mediciones": {
+      "iso4406": "19/16/13",
+      "fePpm": 62,
+      "aguaPct": 0.03,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "iso4406": "19/16/13",
+      "cifra": 62,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-05",
+    "tipo": "aceite",
+    "equipo": "MH2805",
+    "mediciones": {
+      "iso4406": "19/17/14",
+      "fePpm": 30,
+      "aguaPct": 0.22,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "iso4406": "19/17/14",
+      "cifra": 30,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-06",
+    "tipo": "aceite",
+    "equipo": "MH2806",
+    "mediciones": {
+      "iso4406": "22/19/16",
+      "fePpm": 45,
+      "aguaPct": 0.05,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "iso4406": "22/19/16",
+      "cifra": 45,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-07",
+    "tipo": "aceite",
+    "equipo": "MH2807",
+    "mediciones": {
+      "iso4406": "21/18/15",
+      "fePpm": 115,
+      "aguaPct": 0.12,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "iso4406": "21/18/15",
+      "cifra": 115,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "OIL-08",
+    "tipo": "aceite",
+    "equipo": "MH2808",
+    "mediciones": {
+      "iso4406": "23/20/17",
+      "fePpm": 140,
+      "aguaPct": 0.65,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "iso4406": "23/20/17",
+      "cifra": 140,
+      "norma": "ISO 4406 / ASTM D7720"
+    }
+  },
+  {
+    "id": "TER-01",
+    "tipo": "termografia",
+    "equipo": "MH2901",
+    "mediciones": {
+      "deltaT": 1.5,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "cifra": 1.5,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-02",
+    "tipo": "termografia",
+    "equipo": "MH2902",
+    "mediciones": {
+      "deltaT": 3.2,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "NORMAL",
+      "cifra": 3.2,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-03",
+    "tipo": "termografia",
+    "equipo": "MH2903",
+    "mediciones": {
+      "deltaT": 6.5,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "cifra": 6.5,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-04",
+    "tipo": "termografia",
+    "equipo": "MH2904",
+    "mediciones": {
+      "deltaT": 11.0,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "ALERTA",
+      "cifra": 11.0,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-05",
+    "tipo": "termografia",
+    "equipo": "MH2905",
+    "mediciones": {
+      "deltaT": 18.5,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "cifra": 18.5,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-06",
+    "tipo": "termografia",
+    "equipo": "MH2906",
+    "mediciones": {
+      "deltaT": 27.0,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "cifra": 27.0,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "TER-07",
+    "tipo": "termografia",
+    "equipo": "MH2907",
+    "mediciones": {
+      "deltaT": 44.0,
+      "medicionesCount": 3
+    },
+    "esperado": {
+      "severidad": "CRITICO",
+      "cifra": 44.0,
+      "norma": "ISO 18434-1 / NETA"
+    }
+  },
+  {
+    "id": "CIF-01",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos sensores Dynamox hay?",
+    "esperado": {
+      "cifra": "774"
+    }
+  },
+  {
+    "id": "CIF-02",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos en Dynamox?",
+    "esperado": {
+      "cifra": "180"
+    }
+  },
+  {
+    "id": "CIF-03",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos hallazgos activos hay?",
+    "esperado": {
+      "cifra": "17"
+    }
+  },
+  {
+    "id": "CIF-04",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos con hallazgo activo?",
+    "esperado": {
+      "cifra": "15"
+    }
+  },
+  {
+    "id": "CIF-05",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos críticos activos hay?",
+    "esperado": {
+      "cifra": "3"
+    }
+  },
+  {
+    "id": "CIF-06",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos en alerta?",
+    "esperado": {
+      "cifra": "5"
+    }
+  },
+  {
+    "id": "CIF-07",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos fuera de ciclo hay?",
+    "esperado": {
+      "cifra": "1"
+    }
+  },
+  {
+    "id": "CIF-08",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos fuera de ciclo en AREA 52?",
+    "esperado": {
+      "cifra": "1"
+    }
+  },
+  {
+    "id": "CIF-09",
+    "tipo": "cifra",
+    "pregunta": "¿Total de activos críticos en el universo?",
+    "esperado": {
+      "cifra": "249"
+    }
+  },
+  {
+    "id": "CIF-10",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos sensores Dynamox totales?",
+    "esperado": {
+      "cifra": "774"
+    }
+  },
+  {
+    "id": "CIF-11",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos hallazgos activos en total?",
+    "esperado": {
+      "cifra": "17"
+    }
+  },
+  {
+    "id": "CIF-12",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos críticos activos actualmente?",
+    "esperado": {
+      "cifra": "3"
+    }
+  },
+  {
+    "id": "CIF-13",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos equipos fuera de ciclo hoy?",
+    "esperado": {
+      "cifra": "1"
+    }
+  },
+  {
+    "id": "CIF-14",
+    "tipo": "cifra",
+    "pregunta": "¿Total de equipos con sensor Dynamox?",
+    "esperado": {
+      "cifra": "180"
+    }
+  },
+  {
+    "id": "CIF-15",
+    "tipo": "cifra",
+    "pregunta": "¿Cuántos hallazgos activos pendientes?",
+    "esperado": {
+      "cifra": "17"
+    }
+  }
+]

@@ -2,6 +2,9 @@
 <html lang="es">
 <head>
   <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Suite Operativa MONCON | Mina Los Colorados</title>
@@ -156,6 +159,9 @@
             </span>
             <button id="btnTurnoSummary" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer" title="Generar resumen de turno para WhatsApp o PDF">
               <i class="fa-solid fa-file-lines text-[10px]"></i> Resumen Turno
+            </button>
+            <button id="btnInformeMensual" type="button" data-roles="administrador" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/40 transition cursor-pointer" title="Generar Informe Mensual Ejecutivo (PDF)">
+              <i class="fa-solid fa-file-pdf text-[10px]"></i> Informe Mensual
             </button>
             <div class="relative group inline-block">
               <span id="welcomeWeather" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 mono tabular-nums cursor-pointer" title="Clima Mina Los Colorados (pasa el puntero para ver 5 días)">
@@ -706,6 +712,57 @@
     } from './js/ciclos-sync.js?v=2026-12-18b';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
     import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-18b';
+    import { construirResumenMensual } from './js/informe-mensual.js?v=2026-12-18a';
+    import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-11a';
+    import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './js/cache-local.js?v=2026-12-18a';
+
+    function paintPortalKpisObject(k, suffixAge = '') {
+      if (!k || typeof k !== 'object') return;
+      const age = suffixAge ? ` · ${suffixAge}` : '';
+      if (!state.loaded.activos && k.criticosActivos) {
+        setText('kpiCriticosActivos', Number(k.criticosActivos.valor || 0).toLocaleString('es-CL'));
+        setText('kpiCriticosActivosSub', `${k.criticosActivos.enAlerta || 0} en alerta · ${k.criticosActivos.etiqueta || 'activos críticos'}${age}`);
+      }
+      if (!state.loaded.hallazgos && k.hallazgosActivos) {
+        setText('kpiHallazgosActivos', Number(k.hallazgosActivos.valor || 0).toLocaleString('es-CL'));
+        setText('kpiHallazgosActivosSub', `${k.hallazgosActivos.etiqueta || 'hallazgos activos'}${age}`);
+      }
+      if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.valor > 0) {
+        setText('kpiEquiposCiclo', Number(k.equiposCiclo.valor).toLocaleString('es-CL'));
+        setText('kpiEquiposCicloSub', `${k.equiposCiclo.porcentaje || 0}% en ciclo 28 d (${k.equiposCiclo.dentroCiclo || 0}/${k.equiposCiclo.valor} ${k.equiposCiclo.etiqueta || 'en ruta de ciclo'})${age}`);
+      }
+    }
+
+    const btnMensual = document.getElementById('btnInformeMensual');
+    if (btnMensual) {
+      btnMensual.addEventListener('click', async () => {
+        try {
+          const resumen = construirResumenMensual({
+            activos: state.activosRaw || {},
+            hallazgos: state.hallazgosRaw || {},
+            ciclos: state.ciclosRecordsRaw || [],
+            sap: state.sapRaw || {}
+          });
+          await generateCorporatePdf({
+            title: 'Informe Mensual Ejecutivo de Confiabilidad',
+            subtitle: `${CONFIG_PLANTA.identidad.planta} · ${resumen.mes || ''}`,
+            kpis: [
+              { label: 'Equipos monitoreados', value: String(resumen.totalEquipos || 0) },
+              { label: 'Fallas evitadas', value: String(resumen.fallasEvitadas || 0) },
+              { label: 'Hallazgos activos', value: String(resumen.hallazgosActivos || 0) }
+            ],
+            sections: [
+              {
+                title: 'Top 10 Equipos en Riesgo',
+                rows: (resumen.topRiesgo || []).map((e) => [e.mh, e.area || '—', `${e.indiceSalud ?? '—'}/100`])
+              }
+            ]
+          });
+        } catch (err) {
+          if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(`Error generando informe mensual: ${err.message}`, 'error');
+        }
+      });
+    }
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
@@ -1301,21 +1358,18 @@
       const nodeControlSapLegacy = COL.controlSap || 'moncon_control_sap_v1';
       const nodeUsuarios = COL.usuarios || 'usuarios';
 
+      Promise.all([leerRegistrosCache('portal_kpis'), getUltimaActualizacion('portal_kpis')]).then(([cached, ts]) => {
+        if (cached && cached.kpis) {
+          const mins = ts > 0 ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : 0;
+          paintPortalKpisObject(cached.kpis, ts > 0 ? `Actualizado hace ${mins} min` : '');
+        }
+      }).catch(() => {});
+
       onValue(ref(db, nodeKpisPortal), (snap) => {
         const k = snap.val();
         if (!k || typeof k !== 'object') return;
-        if (!state.loaded.activos && k.criticosActivos) {
-          setText('kpiCriticosActivos', Number(k.criticosActivos.valor || 0).toLocaleString('es-CL'));
-          setText('kpiCriticosActivosSub', `${k.criticosActivos.enAlerta || 0} en alerta · ${k.criticosActivos.etiqueta || 'activos críticos'}`);
-        }
-        if (!state.loaded.hallazgos && k.hallazgosActivos) {
-          setText('kpiHallazgosActivos', Number(k.hallazgosActivos.valor || 0).toLocaleString('es-CL'));
-          setText('kpiHallazgosActivosSub', k.hallazgosActivos.etiqueta || 'hallazgos activos');
-        }
-        if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.valor > 0) {
-          setText('kpiEquiposCiclo', Number(k.equiposCiclo.valor).toLocaleString('es-CL'));
-          setText('kpiEquiposCicloSub', `${k.equiposCiclo.porcentaje || 0}% en ciclo 28 d (${k.equiposCiclo.dentroCiclo || 0}/${k.equiposCiclo.valor} ${k.equiposCiclo.etiqueta || 'en ruta de ciclo'})`);
-        }
+        paintPortalKpisObject(k);
+        guardarRegistrosCache('portal_kpis', { kpis: k }).catch(() => {});
       }, () => {});
 
       onValue(ref(db, nodeActivos), (snap) => {

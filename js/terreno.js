@@ -20,7 +20,10 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-09a';
+} from './terreno-sync.js?v=2026-12-18b';
+import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-18a';
+
+window.MonconTermografiaUniversal = leerTermografiaUniversal;
 
 const MH_REGEX = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 const CFG_TERRENO = CONFIG_PLANTA.terreno || {};

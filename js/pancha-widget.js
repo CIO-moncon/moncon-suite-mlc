@@ -322,6 +322,24 @@ function renderResult(box, res, equipoCode = '') {
       }
     });
   });
+  const fbRow = box.querySelector('[data-pancha-fb]') && box.querySelector('[data-pancha-fb]').parentElement;
+  if (fbRow && !fbRow.querySelector('[data-pancha-terreno]')) {
+    const span = document.createElement('span');
+    span.className = 'inline-flex items-center gap-1 ml-2 text-[10px] text-[var(--mp-text-muted)]';
+    span.innerHTML = '<span>¿Confirmado en terreno?</span>'
+      + '<button type="button" data-pancha-terreno="si" class="px-1.5 py-0.5 rounded border border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10">Sí</button>'
+      + '<button type="button" data-pancha-terreno="no" class="px-1.5 py-0.5 rounded border border-rose-500/40 text-rose-600 hover:bg-rose-500/10">No</button>';
+    fbRow.appendChild(span);
+    span.querySelectorAll('[data-pancha-terreno]').forEach((tb) => {
+      tb.addEventListener('click', () => {
+        const conf = tb.getAttribute('data-pancha-terreno') === 'si';
+        registrarFeedbackPancha(equipoCode || 'GENERAL', d.especialista, conf ? 'confirmado_terreno' : 'no_confirmado_terreno');
+        if (window.MonconUI && window.MonconUI.toast) {
+          window.MonconUI.toast(conf ? 'Confirmación en terreno registrada.' : 'Descarte en terreno registrado.', 'info');
+        }
+      });
+    });
+  }
 }
 
 export function mountPanchaFloatingWidget() {

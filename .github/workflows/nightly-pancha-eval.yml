@@ -1,0 +1,25 @@
+name: Eval Nocturno Pancha (40 casos)
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # 04:00 America/Santiago
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-pancha-eval
+  cancel-in-progress: false
+
+jobs:
+  pancha-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Ejecutar 40 casos de evaluación Pancha
+        run: node tests/pancha-eval/run.mjs

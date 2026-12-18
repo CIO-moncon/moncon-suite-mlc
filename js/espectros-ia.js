@@ -13,7 +13,10 @@ import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
+import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';
+
+window.MonconEspectrosMarcadores = generarMarcadoresEspectro;
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;

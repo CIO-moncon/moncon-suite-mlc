@@ -1,0 +1,35 @@
+name: Build y Deploy GitHub Pages (dist/)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-y-lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar dependencias de build
+        run: npm install --no-audit --no-fund
+      - name: Compilar Tailwind y Vite (dist/)
+        run: npm run build
+      - name: Verificar que worker-pancha y wrangler.toml no están en dist/
+        run: |
+          test ! -d dist/worker-pancha
+          test ! -f dist/wrangler.toml
+      - name: Subir artifact dist/ para Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist

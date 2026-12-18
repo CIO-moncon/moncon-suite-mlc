@@ -3,29 +3,32 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-18a';
+const CACHE_VERSION = 'moncon-suite-v2026-12-18b';
 const APP_SHELL_URLS = [
-  './terreno.html',
   './index.html',
+  './ciclos.html',
+  './hallazgos.html',
+  './control-sap.html',
+  './sensores-dynamox.html',
+  './informes-om.html',
+  './centro-operaciones.html',
+  './terreno.html',
+  './mapa-planta.html',
+  './analisis-aceite.html',
+  './espectros-ia.html',
+  './mediciones-tag.html',
+  './biblioteca.html',
+  './usuarios.html',
   './manifest.webmanifest',
   './css/theme.css?v=2026-12-17u',
   './assets/logo-cpf.png',
-  './assets/login-industrial.jpg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-18a',
-  './js/pancha-especialistas.js?v=2026-12-17o',
-  './js/pancha-router.js?v=2026-12-17o',
-  './js/pancha-widget.js?v=2026-12-17o',
+  './js/config-planta.js?v=2026-12-18b',
   './js/auth.js?v=2026-12-17p',
   './js/ui.js?v=2026-12-18a',
-  './js/audit.js?v=2026-12-06l',
-  './js/cache-local.js?v=2026-12-18a',
-  './js/terreno-db.js?v=2026-12-18a',
-  './js/terreno-media.js?v=2026-12-09a',
-  './js/terreno-sync.js?v=2026-12-09a',
-  './js/terreno.js?v=2026-12-18a'
+  './js/cache-local.js?v=2026-12-18a'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)

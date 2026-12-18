@@ -4,12 +4,32 @@
 // para generar diagnóstico correlacionado, recomendaciones y gráficos cruzados.
 // ============================================================================
 
-import { db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { db, ref, onValue, get, query, orderByChild, equalTo } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+
+function toggleChartEmpty90d(canvas, isEmpty, msg = 'Sin datos en los últimos 90 días') {
+  if (!canvas || !canvas.parentElement) return;
+  const parent = canvas.parentElement;
+  let badge = parent.querySelector('[data-empty-90d]');
+  if (isEmpty) {
+    canvas.classList.add('hidden');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.setAttribute('data-empty-90d', '1');
+      badge.className = 'flex items-center justify-center h-full min-h-[140px] text-xs font-semibold text-slate-400 text-center px-4';
+      parent.appendChild(badge);
+    }
+    badge.textContent = msg;
+  } else {
+    canvas.classList.remove('hidden');
+    if (badge) badge.remove();
+  }
+}
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -499,7 +519,11 @@ function renderCrossChart() {
   }).filter(Boolean);
 
   if (crossChart) crossChart.destroy();
-  if (!activeItems.length) return;
+  if (!activeItems.length) {
+    toggleChartEmpty90d(canvas, true, 'Sin datos en los últimos 90 días');
+    return;
+  }
+  toggleChartEmpty90d(canvas, false);
 
   // Unificar fechas ordenadas
   const dateSet = new Set();
@@ -766,7 +790,10 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const barCanvas = $('coVarsBarChart');
   if (barCanvas && window.Chart) {
     if (varsBarChart) { varsBarChart.destroy(); varsBarChart = null; }
-    if (finalTopVars.length) {
+    if (!finalTopVars.length) {
+      toggleChartEmpty90d(barCanvas, true, 'Sin datos en los últimos 90 días');
+    } else {
+      toggleChartEmpty90d(barCanvas, false);
       varsBarChart = new Chart(barCanvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -826,18 +853,21 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     vibRecords.length || Object.keys(oilComponents).length || activeHall.length || pendingSap.length || assetCritRadar === 'ALERTA' || assetCritRadar === 'CRITICO'
   );
   const radarCanvas = $('coRadarChart');
+  const saludScore = data && data.salud ? ` · Salud: ${data.salud.indice}/100` : '';
   if ($('coRadarSummary')) {
     if (!hasAnyRadarData) {
-      $('coRadarSummary').textContent = 'Sin datos';
-    } else if (!radarCanvas || !window.Chart) {
-      $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}% (gráfico no disponible)`;
+      $('coRadarSummary').textContent = `Sin datos en 90 días${saludScore}`;
     } else {
-      $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}%`;
+      $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}%${saludScore}`;
     }
   }
   if (radarCanvas && window.Chart) {
     if (radarChart) { radarChart.destroy(); radarChart = null; }
-    radarChart = new Chart(radarCanvas.getContext('2d'), {
+    if (!hasAnyRadarData) {
+      toggleChartEmpty90d(radarCanvas, true, 'Sin datos en los últimos 90 días');
+    } else {
+      toggleChartEmpty90d(radarCanvas, false);
+      radarChart = new Chart(radarCanvas.getContext('2d'), {
       type: 'radar',
       data: {
         labels: ['Vibraciones (mm/s)', 'Temp. / CF+', 'Desgaste Aceite', 'Contam. Aceite', 'Hallazgos', 'SAP / Ciclo'],
@@ -876,6 +906,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
         }
       }
     });
+    }
   }
 }
 
@@ -1920,22 +1951,74 @@ async function loadEquipo360(mhRaw) {
       return null;
     }
   };
+  const safeQueryEq = async (node, field, val) => {
+    try {
+      const s = await get(query(ref(db, node), orderByChild(field), equalTo(val)));
+      return s.exists() ? (s.val() || {}) : {};
+    } catch (e) {
+      return {};
+    }
+  };
 
-  const [cicloCfg, vibRaw, oilRaw] = await Promise.all([
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
-    safeGet(`${COL.analisisAceite || 'moncon_analisis_aceite_v1'}/${mh}`)
+    safeQueryEq(COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2', 'equipo', mh),
+    safeGet(`${COL.analisisAceite || 'moncon_analisis_aceite_v1'}/${mh}`),
+    safeQueryEq(COL.aceiteMuestrasV2 || 'aceite_muestras_v2', 'mh', mh),
+    safeGet(`${COL.rufRul || 'moncon_ruf_rul_v1'}/${mh}`),
+    safeQueryEq(COL.sapOrdenesV2 || 'sap_ordenes_v2', 'tagEquipo', mh)
   ]);
 
   const hallazgos = allHallazgos.filter((h) => String(h.equipo || h.tag || '').toUpperCase() === mh);
-  const sapOrders = allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
-  const vibRecords = vibRaw ? Object.values(vibRaw).filter(Boolean) : [];
-  const oilComponents = oilRaw || {};
+  const sapV2List = Object.values(sapV2Raw || {});
+  const sapOrders = sapV2List.length
+    ? sapV2List
+    : allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
+
+  const tagRecords = vibRaw ? Object.values(vibRaw).filter(Boolean) : [];
+  const dynRecords = Object.values(dynRaw || {})
+    .filter((d) => d && typeof d === 'object')
+    .map((d) => ({
+      fecha: d.fechaIso || d.fecha || '',
+      punto: d.punto || d.puntoMedicion || 'DYNAMOX',
+      rms: d.rms ?? d.velocidad ?? d.valor ?? null,
+      temp: d.temperatura ?? d.temp ?? null,
+      unidad: d.unidad || 'mm/s',
+      origen: 'dynamox'
+    }));
+  const vibRecords = [...tagRecords, ...dynRecords];
+
+  let oilComponents = oilRaw || {};
+  const oilV2List = Object.values(oilV2Raw || {}).filter(Boolean);
+  if ((!oilComponents || Object.keys(oilComponents).length === 0) && oilV2List.length > 0) {
+    oilComponents = {
+      GENERAL: {
+        id: 'GENERAL',
+        sheetName: 'Aceite v2',
+        variables: [],
+        samples: oilV2List
+      }
+    };
+  }
+
+  const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
+    ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
+    : 30;
+  const maxVib = vibRecords.reduce((m, r) => Math.max(m, Number(r.rms ?? r.velocidad ?? 0) || 0), 0);
+  const salud = calcularIndiceSaludEquipo({
+    mh,
+    vibracionRms: maxVib || null,
+    hallazgosActivos: hallazgos.filter((h) => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase())).length,
+    diasSinMedir
+  });
 
   currentData = {
     mh,
     asset: activosMap[mh] || null,
     cicloCfg,
+    rul: rulRaw || null,
+    salud,
     hallazgos,
     sapOrders,
     vibRecords,

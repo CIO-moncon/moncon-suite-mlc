@@ -20,6 +20,20 @@ import {
   construirResumenEquipoPatch
 } from './import-incremental.js?v=2026-12-18a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
+import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
+
+window.MonconAceiteOcr = {
+  parsear: parsearTextoInformeAceite,
+  async previsualizarYConfirmar(textoRaw, onConfirm) {
+    const parsed = parsearTextoInformeAceite(textoRaw);
+    const resumen = `ISO 4406: ${parsed.iso4406 || 'N/D'} · Fe: ${parsed.fe ?? 'N/D'} ppm · H2O: ${parsed.aguaPct ?? 'N/D'}%`;
+    const ok = window.MonconUI && typeof window.MonconUI.confirm === 'function'
+      ? await window.MonconUI.confirm({ title: 'Confirmar lectura OCR de aceite', message: resumen })
+      : true;
+    if (ok && typeof onConfirm === 'function') await onConfirm(parsed);
+    return { confirmed: ok, parsed };
+  }
+};
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';

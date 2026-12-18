@@ -63,7 +63,7 @@ function mountPortalWidgets() {
           <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700">
             <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>Bad Actors (Reincidentes)
           </h3>
-          <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">0 equipos</span>
+          <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">—</span>
         </div>
         <div id="proBadActorsList" class="space-y-1.5 text-xs text-slate-600">Analizando reincidencia...</div>
       </div>
@@ -78,11 +78,11 @@ function mountPortalWidgets() {
         </div>
         <div class="flex items-baseline gap-4 my-1">
           <div>
-            <div id="proAvoidedCount" class="text-2xl font-extrabold text-slate-900 tabular-nums">0</div>
+            <div id="proAvoidedCount" class="text-2xl font-extrabold text-slate-900 tabular-nums">—</div>
             <div class="text-[11px] text-slate-500">Intervenciones planificadas</div>
           </div>
           <div class="border-l border-slate-200 pl-4">
-            <div id="proAvoidedHours" class="text-2xl font-extrabold text-emerald-600 tabular-nums">0 h</div>
+            <div id="proAvoidedHours" class="text-2xl font-extrabold text-emerald-600 tabular-nums">—</div>
             <div class="text-[11px] text-slate-500">Detención estimada evitada</div>
           </div>
         </div>

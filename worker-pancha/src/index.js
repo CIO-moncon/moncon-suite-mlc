@@ -16,6 +16,7 @@
 import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
 import { ejecutarFlujoAgente } from './agentes/orquestador.js';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
+import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -608,7 +609,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     const body = {
       model: route.modelo,
       messages,
-      temperature: reqPayload.temperatura ?? 0.2,
+      temperature: Math.min(0.1, Math.max(0, Number(reqPayload.temperatura ?? 0.05))),
       max_tokens: reqPayload.maxTokens ?? (reqPayload.imagen ? 2400 : 1600)
     };
 
@@ -625,7 +626,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       else if (isOpenRouter) body.reasoning = { effort: 'low' };
     }
 
-    const timeoutMs = Number(env.ROUTE_TIMEOUT_MS || (isOpenRouter ? 30000 : 18000));
+    const timeoutMs = Number(env.ROUTE_TIMEOUT_MS || 8000);
     const res = await fetchWithTimeout(
       route.endpoint,
       { method: 'POST', headers, body: JSON.stringify(body) },
@@ -804,7 +805,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
     const attempts = [];
     const now = nowFn();
-    const cooldownMs = Number(env.COOLDOWN_429_MS || 300000);
+    const cooldownMs = Number(env.COOLDOWN_429_MS || 600000);
 
     for (const route of cascade) {
       if (disabled404Routes.has(route.id)) {
@@ -1171,6 +1172,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           equalTo: JSON.stringify(value)
         }).catch(() => null)
       };
+      const directo = await responderPreguntaCifraDirecta(body.prompt, store, ejecutarHerramientaMcp);
+      if (directo) {
+        return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
+      }
       const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
       const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
       const out = await ejecutarFlujoAgente({
@@ -1261,6 +1266,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           equalTo: JSON.stringify(value)
         }).catch(() => null)
       };
+      const directo = await responderPreguntaCifraDirecta(body.prompt, store, ejecutarHerramientaMcp);
+      if (directo) {
+        return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
+      }
       const [cfgAuto, activos, predictivos] = await Promise.all([
         store.read('configuracion_ia/pancha/autonomia'),
         store.read('activos_criticos'),
@@ -1277,6 +1286,45 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         notificarNtfy: (msg) => enviarAvisoNtfy(env, msg)
       });
       return jsonResponse(out, 200, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/stream') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      const rl = await checkRateLimit(authInfo.uid, env);
+      if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin);
+      const body = await request.json().catch(() => ({}));
+      const hechos = calcularHechosNormativos(body.mediciones || {});
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (ev, data) => controller.enqueue(encoder.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`));
+          send('hechos', { hechos, timestamp: nowFn() });
+          try {
+            const reqPayload = {
+              especialista: body.especialista || 'vibraciones',
+              equipo: body.equipo || '',
+              prompt: body.prompt || '',
+              imagen: body.imagen || '',
+              mediciones: body.mediciones || {},
+              hechosFijos: hechos
+            };
+            const res = await runCascade(env, reqPayload);
+            send('done', { ok: true, ...res, hechos });
+          } catch (err) {
+            send('error', { ok: false, error: err && err.message ? err.message : 'STREAM_ERROR' });
+          } finally {
+            controller.close();
+          }
+        }
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          ...corsHeaders(origin)
+        }
+      });
     }
     if (request.method === 'POST' && (url.pathname === '/api/pancha/analizar' || url.pathname === '/api/pancha/diagnostico')) {
       const authInfo = await verifyFirebaseAuth(request, env);
@@ -1378,20 +1426,60 @@ export class PanchaAgentDO {
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           especialista TEXT NOT NULL,
           resumen TEXT NOT NULL,
+          decision_analista TEXT DEFAULT '',
+          confirmado_terreno INTEGER DEFAULT NULL,
           creado_en INTEGER NOT NULL
-        )
+        );
+        CREATE TABLE IF NOT EXISTS diagnosis_cache (
+          mh_enfoque TEXT PRIMARY KEY,
+          payload TEXT NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
       `);
     });
   }
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.method === 'POST' && url.pathname === '/memorizar') {
-      const { especialista = 'general', resumen = '', now = Date.now() } = await request.json().catch(() => ({}));
+    if (request.method === 'GET' && url.pathname === '/cache') {
+      const key = String(url.searchParams.get('key') || '');
+      const now = Number(url.searchParams.get('now') || Date.now());
+      const rows = [...this.ctx.storage.sql.exec('SELECT payload, expires_at FROM diagnosis_cache WHERE mh_enfoque = ?', key)];
+      if (rows.length && Number(rows[0].expires_at) > now) {
+        return Response.json({ hit: true, payload: JSON.parse(rows[0].payload) });
+      }
+      return Response.json({ hit: false });
+    }
+    if (request.method === 'POST' && url.pathname === '/cache') {
+      const { key = '', payload = null, ttlMs = 600000, now = Date.now() } = await request.json().catch(() => ({}));
+      if (key && payload) {
+        this.ctx.storage.sql.exec(
+          `INSERT INTO diagnosis_cache (mh_enfoque, payload, expires_at) VALUES (?, ?, ?)
+           ON CONFLICT(mh_enfoque) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at`,
+          String(key),
+          JSON.stringify(payload),
+          Number(now) + Number(ttlMs)
+        );
+      }
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'POST' && url.pathname === '/confirmar') {
+      const { id = 0, decisionAnalista = '', confirmadoTerreno = null } = await request.json().catch(() => ({}));
       this.ctx.storage.sql.exec(
-        'INSERT INTO agent_memory (especialista, resumen, creado_en) VALUES (?, ?, ?)',
+        'UPDATE agent_memory SET decision_analista = ?, confirmado_terreno = ? WHERE id = ?',
+        String(decisionAnalista),
+        confirmadoTerreno === null ? null : (confirmadoTerreno ? 1 : 0),
+        Number(id)
+      );
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'POST' && url.pathname === '/memorizar') {
+      const { especialista = 'general', resumen = '', decisionAnalista = '', now = Date.now() } = await request.json().catch(() => ({}));
+      this.ctx.storage.sql.exec(
+        'INSERT INTO agent_memory (especialista, resumen, decision_analista, creado_en) VALUES (?, ?, ?, ?)',
         String(especialista),
         String(resumen).slice(0, 1000),
+        String(decisionAnalista).slice(0, 200),
         Number(now)
       );
       return Response.json({ ok: true });

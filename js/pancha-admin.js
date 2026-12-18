@@ -249,6 +249,37 @@ async function mountPanchaAdminPanel() {
       testBtn.disabled = false;
     }
   });
+
+  // Panel de certeza: % de aciertos por especialista y por modelo (pancha_feedback)
+  const renderCertezaPanel = async () => {
+    const snap = await get(ref(db, 'pancha_feedback')).catch(() => null);
+    const all = snap && snap.exists() ? Object.values(snap.val() || {}) : [];
+    const byEsp = {};
+    const byMod = {};
+    for (const f of all) {
+      if (!f || typeof f !== 'object') continue;
+      const ok = f.voto === 'util' || f.voto === 'confirmado_terreno' || f.confirmadoTerreno === true;
+      const esp = String(f.especialista || 'general');
+      const mod = String(f.modelo || 'cascada');
+      if (!byEsp[esp]) byEsp[esp] = { ok: 0, total: 0 };
+      if (!byMod[mod]) byMod[mod] = { ok: 0, total: 0 };
+      byEsp[esp].total += 1;
+      byMod[mod].total += 1;
+      if (ok) { byEsp[esp].ok += 1; byMod[mod].ok += 1; }
+    }
+    let box = document.getElementById('panchaCertezaPanel');
+    if (!box && testBtn && testBtn.parentElement) {
+      box = document.createElement('div');
+      box.id = 'panchaCertezaPanel';
+      box.className = 'mt-3 rounded-xl border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-3 text-xs';
+      testBtn.parentElement.appendChild(box);
+    }
+    if (box) {
+      const fmt = (m) => Object.entries(m).map(([k, v]) => `${escapeHtml(k)}: ${v.total ? Math.round((v.ok / v.total) * 100) : 0}% (${v.ok}/${v.total})`).join(' · ') || 'Sin feedback aún';
+      box.innerHTML = `<strong>Certeza reportada:</strong> Especialistas: ${fmt(byEsp)} | Modelos: ${fmt(byMod)}`;
+    }
+  };
+  renderCertezaPanel().catch(() => {});
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

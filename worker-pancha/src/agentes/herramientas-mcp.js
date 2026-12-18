@@ -6,6 +6,8 @@
 // Ninguna herramienta de nivel 0 a 2 puede escribir en nodos de producción.
 // ============================================================================
 
+import { buscarConocimientoCpm } from './conocimiento-cpm.js';
+
 export const NIVELES_AUTONOMIA = {
   LEER: 0,
   SUGERIR: 1,
@@ -103,6 +105,7 @@ export const CATALOGO_HERRAMIENTAS_MCP = [
   { name: 'contarEquipos', nivel: 0, description: 'Cuenta equipos MH por universo explícito.', inputSchema: { type: 'object', properties: { universo: { type: 'string' } } } },
   { name: 'alarmasActivas', nivel: 0, description: 'Devuelve alarmas activas agrupadas por equipo según ISA-18.2.', inputSchema: { type: 'object', properties: {} } },
   { name: 'modosFallaEquipo', nivel: 0, description: 'Consulta la tabla FMEA sensor -> modo de falla según ISO 14224 para el tipo de equipo.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, tipoEquipo: { type: 'string' } } } },
+  { name: 'buscarConocimiento', nivel: 0, description: 'Busca en la biblioteca técnica y criterios CPM indexados citando fuente y sección.', inputSchema: { type: 'object', properties: { consulta: { type: 'string' }, topK: { type: 'number' } }, required: ['consulta'] } },
   { name: 'crearBorradorHallazgo', nivel: 2, description: 'Prepara un borrador de hallazgo en pancha_propuestas (sin tocar producción).', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, criticidad: { type: 'string' }, descripcion: { type: 'string' }, norma: { type: 'string' } }, required: ['mh', 'descripcion'] } },
   { name: 'crearBorradorInforme', nivel: 2, description: 'Prepara un borrador de Informe OM en pancha_propuestas (sin tocar producción).', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, resumen: { type: 'string' }, norma: { type: 'string' } }, required: ['mh', 'resumen'] } },
   { name: 'proponerCambio', nivel: 2, description: 'Crea una propuesta con diff antes/después en pancha_propuestas para aprobación humana.', inputSchema: { type: 'object', properties: { nodoDestino: { type: 'string' }, clave: { type: 'string' }, antes: {}, despues: {}, motivo: { type: 'string' }, norma: { type: 'string' } }, required: ['nodoDestino', 'clave', 'motivo'] } }
@@ -512,6 +515,17 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
       ok: true,
       data: { mh: mh || 'PLANTA', categoria, modosFalla: tabla },
       citas: [{ modulo: 'fmea_modos_falla_v1', registro: categoria, norma: 'ISO 14224' }]
+    };
+  }
+
+  if (toolName === 'buscarConocimiento') {
+    const q = String(args.consulta || '').trim();
+    const topK = Math.max(1, Math.min(6, Number(args.topK) || 3));
+    const hits = buscarConocimientoCpm(q, topK);
+    return {
+      ok: true,
+      data: hits,
+      citas: hits.map((h) => ({ modulo: h.fuente, registro: h.seccion }))
     };
   }
 
