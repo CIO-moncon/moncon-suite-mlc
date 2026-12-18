@@ -651,9 +651,9 @@ if (typeof MutationObserver !== 'undefined') {
 // ============================================================================
 
 const PRESENCE_NODE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.presencia) || 'moncon_presencia_v1';
-const HEARTBEAT_MS = 25000;
-const INACTIVE_MS = 60000;
-const SWEEP_MS = 15000;
+const HEARTBEAT_MS = 90000;
+const INACTIVE_MS = 180000;
+const SWEEP_MS = 60000;
 const TAB_STORAGE_KEY = 'moncon_presence_tab_v1';
 
 const AVATAR_PALETTE = [

@@ -149,23 +149,19 @@ export async function syncSingleReport(reportId) {
       };
 
       let url = '';
-      let thumbUrl = m.thumbDataUrl || '';
+      let thumbUrl = '';
 
       if (useSparkFree) {
         if (hasCloudinary) {
           const resType = m.tipo === 'video' ? 'video' : 'image';
           url = await uploadToCloudinary(m.blob, m.fileName, resType, reportProgress);
-          if (!thumbUrl && m.tipo === 'image') thumbUrl = url;
-        } else if (m.tipo === 'image') {
-          // Plan Spark gratis sin servicios externos: foto comprimida directo en RTDB
-          url = await blobToDataUrl(m.blob);
-          thumbUrl = m.thumbDataUrl || url;
-          reportProgress(100);
+          if (m.tipo === 'image') thumbUrl = url;
         } else {
-          // Plan Spark gratis sin servicios externos: video corto comprimido directo en RTDB
-          url = await blobToDataUrl(m.blob);
-          thumbUrl = m.thumbDataUrl || '';
-          reportProgress(100);
+          // Prohibido guardar Base64 en la RTDB (dispara el consumo de ancho de banda).
+          // Deja el reporte en cola local para reintentar cuando Storage/Cloudinary esté disponible.
+          const err = new Error('STORAGE_NO_DISPONIBLE: Se requiere Firebase Storage o Cloudinary para subir adjuntos (no se guarda Base64 en RTDB).');
+          err.code = 'STORAGE_NO_DISPONIBLE';
+          throw err;
         }
       } else {
         const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;

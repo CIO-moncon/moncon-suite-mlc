@@ -687,8 +687,8 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  // Escucha en vivo de Informes OM para reflejar mediciones de terreno al instante
-  onValue(ref(db, NODE_HISTORIAL_OM), (snapshot) => {
+  // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo
+  onValue(query(ref(db, NODE_HISTORIAL_OM), limitToLast(400)), (snapshot) => {
     ciclosLoadedSources.historial = true;
     historialInformesMap = snapshot.val() || {};
     scheduleRenderAll();
@@ -710,8 +710,8 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  // Escucha en vivo de Control SAP (v2 incremental con respaldo a nodo legado)
-  onValue(ref(db, NODE_CONTROL_SAP_V2), async (snapshot) => {
+  // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)
+  onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(600)), async (snapshot) => {
     let val = snapshot.val();
     if (!val || Object.keys(val).length === 0) {
       const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);

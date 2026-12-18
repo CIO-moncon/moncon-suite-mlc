@@ -72,6 +72,19 @@ async function ensureMhCatalogLoaded() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return mhCatalog;
   catalogLoading = true;
   try {
+    // Prioridad 4 (ancho de banda): caché de sesión por 60 min para no re-descargar activos_criticos en cada página
+    try {
+      const cachedRaw = sessionStorage.getItem('moncon_mh_catalog_v1');
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && Array.isArray(cached.items) && (Date.now() - Number(cached.ts || 0)) < 60 * 60 * 1000) {
+          mhCatalog = cached.items;
+          catalogLoaded = true;
+          return mhCatalog;
+        }
+      }
+    } catch (e) {}
+
     const snap = await get(ref(db, 'activos_criticos'));
     if (snap && snap.exists()) {
       const raw = snap.val() || {};
@@ -88,6 +101,9 @@ async function ensureMhCatalogLoaded() {
         })
         .sort((a, b) => a.codigo.localeCompare(b.codigo));
       catalogLoaded = true;
+      try {
+        sessionStorage.setItem('moncon_mh_catalog_v1', JSON.stringify({ ts: Date.now(), items: mhCatalog }));
+      } catch (e) {}
     }
   } catch (e) {
     // Silencioso si no hay red o permisos

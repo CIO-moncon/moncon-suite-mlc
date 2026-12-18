@@ -64,6 +64,7 @@ export async function processImageFile(file) {
 
   const blob = await canvasToBlob(mainCanvas, 'image/jpeg', CFG.fotoCalidad || 0.80);
   const thumbBlob = await canvasToBlob(thumbCanvas, 'image/jpeg', 0.72);
+  // Uso exclusivo para vista previa local en Terreno (nunca persistir Base64 en RTDB)
   const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.65);
 
   const id = `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -112,6 +113,7 @@ function extractVideoMetaAndPoster(file) {
         const h = video.videoHeight || 180;
         const canvas = resizeToCanvas(video, w, h, CFG.thumbPx || 320);
         const thumbBlob = await canvasToBlob(canvas, 'image/jpeg', 0.72);
+        // Uso exclusivo para vista previa local en Terreno (nunca persistir Base64 en RTDB)
         const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.65);
         finish(resolve, { duration: video.duration || 0, thumbBlob, thumbDataUrl });
       } catch (e) {

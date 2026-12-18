@@ -370,21 +370,9 @@ function initPortalHeatmap() {
   if (!document.getElementById('portalHeatmapContainer')) return;
   bindHeatmapControls();
 
-  onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (s) => {
-    cache.activos = s.val() || {};
-    renderPortalHeatmapAndAlarms();
-  }, () => {});
-
-  onValue(ref(db, COL.hallazgos || 'moncon_hallazgos_v4'), (s) => {
-    cache.hallazgos = s.val() || {};
-    renderPortalHeatmapAndAlarms();
-  }, () => {});
-
-  onValue(ref(db, COL.historialInformes || 'historial_informes'), (s) => {
-    cache.informes = s.val() || {};
-    renderPortalHeatmapAndAlarms();
-  }, () => {});
-
+  // Prioridad 2 (ancho de banda): eliminadas escuchas duplicadas a nodos completos
+  // (activos_criticos, moncon_hallazgos_v4, historial_informes).
+  // El portal mantiene tiempo real usando solo nodos resumen livianos.
   leerRegistrosCache('portal_resumen').then((cached) => {
     if (cached && Object.keys(cached).length && (!cache.ciclos || cache.ciclos.length === 0)) {
       cache.ciclos = Object.values(cached).map((r) => ({

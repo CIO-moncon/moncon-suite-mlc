@@ -7,7 +7,7 @@
 // (Modo Sala/Terreno + Modo TV) y exportación de Informe Semanal SAP (PDF).
 // ============================================================================
 
-import { db, ref, onValue, update, remove, get } from './firebase-config.js';
+import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -2191,7 +2191,9 @@ function subscribeToFirebase() {
   firebaseSubscribed = true;
 
   const badge = document.getElementById('syncStatusBadge');
-  onValue(ref(db, NODE_SAP_V2), async (snapshot) => {
+  // Prioridad 3 (ancho de banda): ventana acotada para Control SAP v2
+  const qSapVentana = query(ref(db, NODE_SAP_V2), limitToLast(600));
+  onValue(qSapVentana, async (snapshot) => {
     let raw = snapshot.val();
     if (!raw || Object.keys(raw).length === 0) {
       const legacySnap = await get(ref(db, COLLECTION_PATH)).catch(() => null);
@@ -2214,8 +2216,9 @@ function subscribeToFirebase() {
     toast('No se pudo leer el nodo de Control SAP. Publica las reglas de moncon_control_sap_v1 en Firebase Console.', 'error');
   });
 
-  // Cruce de solo lectura contra registros de Ciclos (v2 incremental con respaldo legado)
-  onValue(ref(db, CICLOS_RECORDS_V2_PATH), async (snap) => {
+  // Cruce de solo lectura contra registros de Ciclos (ventana acotada v2 incremental)
+  const qCiclosCruce = query(ref(db, CICLOS_RECORDS_V2_PATH), limitToLast(800));
+  onValue(qCiclosCruce, async (snap) => {
     let rawC = snap.val();
     if (!rawC || Object.keys(rawC).length === 0) {
       const legacy = await get(ref(db, CICLOS_RECORDS_PATH)).catch(() => null);
@@ -2245,8 +2248,9 @@ function subscribeToFirebase() {
     renderCruceCiclosSap();
   }, () => {});
 
-  // Lectura liviana de Hallazgos (moncon_hallazgos_v4) para cruce diario en Reporte WhatsApp
-  onValue(ref(db, HALLAZGOS_PATH), (snap) => {
+  // Lectura liviana y acotada de Hallazgos (moncon_hallazgos_v4) para cruce diario en Reporte WhatsApp
+  const qHallazgosVentana = query(ref(db, HALLAZGOS_PATH), limitToLast(300));
+  onValue(qHallazgosVentana, (snap) => {
     const rawH = snap.val() || {};
     hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
     const modal = document.getElementById('whatsappModal');

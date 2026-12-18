@@ -7,7 +7,7 @@
 //   - moncon_control_sap_v1/{om}  (sincronización automática Adjunto OK)
 // ============================================================================
 
-import { db, auth, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
+import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
@@ -2156,7 +2156,8 @@ async function startFirebaseSync() {
     notify(`Error al conectar con activos_criticos: ${err.message}`, 'error');
   });
 
-  const unsubHistorial = onValue(ref(db, PATH_HISTORIAL), (snap) => {
+  // Prioridad 3 (ancho de banda): ventana acotada para historial y Control SAP
+  const unsubHistorial = onValue(query(ref(db, PATH_HISTORIAL), limitToLast(400)), (snap) => {
     historialLoaded = true;
     if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
     historialMap = snap.val() || {};
@@ -2168,7 +2169,7 @@ async function startFirebaseSync() {
     showFirebaseErrorBanner(`Error leyendo ${PATH_HISTORIAL}: ${err.message}`);
   });
 
-  const unsubSap = onValue(ref(db, PATH_CONTROL_SAP), (snap) => {
+  const unsubSap = onValue(query(ref(db, PATH_CONTROL_SAP), limitToLast(400)), (snap) => {
     sapOrdersMap = snap.val() || {};
     populateOmSuggestionsForMh(currentMh);
   }, () => {});

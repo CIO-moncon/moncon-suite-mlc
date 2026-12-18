@@ -204,29 +204,45 @@ async function migrateLegacyBase64Photos() {
   const migLbl = document.getElementById('tmMigrateLabel');
   if (migBtn) migBtn.disabled = true;
 
+  const BATCH_SIZE = 5;
+  const totalBatches = Math.ceil(legacyIds.length / BATCH_SIZE);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let done = 0;
-  for (let i = 0; i < legacyIds.length; i++) {
-    const id = legacyIds[i];
-    const f = latestFindingsMap[id];
-    if (migLbl) migLbl.textContent = `Migrando ${i + 1}/${legacyIds.length}...`;
-    try {
-      const blob = dataUrlToBlob(f.foto);
-      const sRef = storageRef(storage, `${STORAGE_ROOT}/${id}/legacy.jpg`);
-      await new Promise((resolve, reject) => {
-        const task = uploadBytesResumable(sRef, blob, { contentType: blob.type || 'image/jpeg', cacheControl: 'public, max-age=31536000' });
-        task.on('state_changed', null, reject, resolve);
-      });
-      const url = await getDownloadURL(sRef);
-      await update(ref(db, `${NODE_HALLAZGOS}/${id}`), { foto: url });
-      done++;
-    } catch (err) {
-      console.error('Error migrando foto', id, err);
+  let failed = 0;
+
+  for (let b = 0; b < totalBatches; b++) {
+    const start = b * BATCH_SIZE;
+    const chunk = legacyIds.slice(start, start + BATCH_SIZE);
+    for (let j = 0; j < chunk.length; j++) {
+      const id = chunk[j];
+      const idxGlobal = start + j + 1;
+      const f = latestFindingsMap[id];
+      if (migLbl) migLbl.textContent = `Lote ${b + 1}/${totalBatches} (${idxGlobal}/${legacyIds.length})...`;
+      try {
+        const blob = dataUrlToBlob(f.foto);
+        const sRef = storageRef(storage, `${STORAGE_ROOT}/${id}/legacy.jpg`);
+        await new Promise((resolve, reject) => {
+          const task = uploadBytesResumable(sRef, blob, { contentType: blob.type || 'image/jpeg', cacheControl: 'public, max-age=31536000' });
+          task.on('state_changed', null, reject, resolve);
+        });
+        const url = await getDownloadURL(sRef);
+        if (!url || !/^https:\/\//i.test(url)) {
+          throw new Error(`URL de Storage inválida para ${id}`);
+        }
+        await update(ref(db, `${NODE_HALLAZGOS}/${id}`), { foto: url });
+        done++;
+      } catch (err) {
+        failed++;
+        console.error('Error migrando foto (se conserva la original):', id, err);
+      }
+      await sleep(400);
     }
   }
   if (migBtn) migBtn.disabled = false;
   updateMigrateButtonVisibility();
   if (window.MonconUI && window.MonconUI.toast) {
-    window.MonconUI.toast(`Optimización completada: ${done}/${legacyIds.length} fotos movidas a Firebase Storage.`, 'success');
+    const sufijo = failed > 0 ? ` (${failed} fallaron y se conservaron)` : '';
+    window.MonconUI.toast(`Optimización completada: ${done}/${legacyIds.length} fotos movidas a Firebase Storage${sufijo}.`, failed > 0 ? 'warning' : 'success');
   }
 }
 

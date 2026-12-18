@@ -306,14 +306,19 @@ function renderMonconProAnalytics() {
 
 function startMonconPro() {
   mountPortalWidgets();
-  onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (s) => { data.activos = s.val() || {}; });
-  onValue(ref(db, COL.ciclosConfig || 'moncon_ciclos_config_v3'), (s) => { data.ciclosCfg = s.val() || {}; });
-  onValue(ref(db, COL.sensoresDynamox || 'moncon_sensores_dynamox_v1'), (s) => { data.dynamox = s.val() || {}; });
-  onValue(ref(db, COL.historialInformes || 'historial_informes'), (s) => { data.informes = s.val() || {}; });
-  onValue(ref(db, COL.hallazgos || 'moncon_hallazgos_v4'), (s) => {
-    data.hallazgos = s.val() || {};
+  // Prioridad 2 (ancho de banda): solo escuchamos nodos resumen livianos en tiempo real.
+  // Evita descargar activos_criticos, ciclos_config, dynamox, historial_informes y hallazgos completos.
+  onValue(ref(db, COL.kpisPortal || 'kpis_portal_v1'), (s) => {
+    const k = s.val() || {};
+    const avCount = document.getElementById('proAvoidedCount');
+    const avHours = document.getElementById('proAvoidedHours');
+    if (avCount && k.fallasEvitadas !== undefined) avCount.textContent = String(k.fallasEvitadas);
+    if (avHours && k.horasEvitadas !== undefined) avHours.textContent = `${k.horasEvitadas} h`;
+  }, () => {});
+  onValue(ref(db, COL.equiposResumen || 'equipos_resumen_v1'), (s) => {
+    data.resumen = s.val() || {};
     renderMonconProAnalytics();
-  });
+  }, () => {});
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

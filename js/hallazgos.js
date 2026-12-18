@@ -1652,7 +1652,9 @@ async function saveFinding() {
   const adjuntos = currentMediaItems.length
     ? await uploadPendingMediaToStorage(equipo, targetId)
     : [];
-  const coverPhoto = (adjuntos[0] && (adjuntos[0].thumbUrl || adjuntos[0].url)) || currentPhotoBase64 || '';
+  const rawCover = (adjuntos[0] && (adjuntos[0].thumbUrl || adjuntos[0].url)) || currentPhotoBase64 || '';
+  // Bloquea nuevas cadenas Base64 en moncon_hallazgos_v4: solo se persisten URLs https:// de Storage/Cloudinary
+  const coverPhoto = /^https:\/\//i.test(rawCover) ? rawCover : '';
 
   let equiposAfectados = [equipo];
 
