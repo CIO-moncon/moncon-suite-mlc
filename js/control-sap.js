@@ -8,13 +8,24 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import {
+  parsearExcelEnWorker,
+  verificarArchivoDuplicado,
+  llaveSap,
+  prepararVistaPreviaIncremental,
+  ejecutarImportacionIncremental,
+  construirResumenEquipoPatch
+} from './import-incremental.js?v=2026-12-18a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
+const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
+const NODE_SAP_HUELLAS_V2 = CONFIG_PLANTA.firebase.colecciones.sapHuellasV2 || 'sap_huellas_v2';
 const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
 const ACTIVOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
@@ -852,23 +863,22 @@ async function handleExcelFile(file) {
     toast('Tu perfil es de solo lectura. No puedes importar reportes SAP.', 'warning');
     return;
   }
-  try {
-    await ensureXLSX();
-  } catch {
-    toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
-    return;
-  }
 
   try {
-    const buffer = await file.arrayBuffer();
-    const workbook = window.XLSX.read(buffer, { type: 'array' });
-    const sheetName = workbook.SheetNames[0];
+    const parsed = await parsearExcelEnWorker(file, { cellDates: false, raw: true });
+    const duplicado = await verificarArchivoDuplicado(parsed.archivoSha256, 'sap');
+    if (duplicado) {
+      toast(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
+      return;
+    }
+
+    const sheetName = parsed.sheetNames[0];
     if (!sheetName) {
       toast('El archivo no contiene hojas válidas.', 'error');
       return;
     }
 
-    const matrix = window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+    const matrix = parsed.sheets[sheetName] || [];
     if (!matrix || matrix.length < 2) {
       toast('El archivo Excel no tiene suficientes filas para importar.', 'warning');
       return;
@@ -888,13 +898,14 @@ async function handleExcelFile(file) {
     if (matchesSavedMapping(saved, headers)) {
       const { rows, skipped } = buildUpsertRowsFromExcel(dataRows, headers, saved);
       if (rows.length > 0) {
-        await commitExcelUpsert(rows, file.name, skipped, true);
+        await commitExcelUpsert(rows, file.name, skipped, true, parsed.archivoSha256);
         return;
       }
     }
 
     activeExcelImport = {
       fileName: file.name,
+      archivoSha256: parsed.archivoSha256,
       headers,
       dataRows,
       mapping: autoDetectMapping(headers)
@@ -985,25 +996,54 @@ function renderMappingPreview() {
   }).join('');
 }
 
-async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false) {
-  const batch = {};
-  rows.forEach((r) => { batch[r.key] = r.payload; });
-
-  const nuevos = rows.filter((r) => !r.isUpdate).length;
-  const updates = rows.filter((r) => r.isUpdate).length;
-
+async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, archivoSha256 = '') {
   try {
+    const items = rows.map((r) => ({
+      llave: llaveSap(r.payload),
+      registro: r.payload
+    }));
+    const diff = await prepararVistaPreviaIncremental(items, NODE_SAP_HUELLAS_V2, NODE_SAP_V2);
+    const confirmar = await confirmarVistaPreviaIncremental({
+      moduloLabel: 'Control Gestión SAP',
+      fileName,
+      diff
+    });
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+      return;
+    }
+
+    const resumenPorEquipo = {};
+    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
+      const p = item.registro || {};
+      const mh = String(p.tagEquipo || '').trim().toUpperCase();
+      if (!mh) return;
+      resumenPorEquipo[mh] = construirResumenEquipoPatch(mh, {
+        ultimaOm: p.numeroOrden || undefined,
+        estadoSap: p.estadoSAP || undefined
+      }, resumenPorEquipo[mh] || {});
+    });
+
     const uploadedWeeks = Array.from(new Set(rows.map((r) => r.payload && r.payload.semanaPlanificada).filter(Boolean)))
       .sort((a, b) => weekSortValue(b) - weekSortValue(a));
     if (uploadedWeeks.length > 0) {
       pendingUploadedWeek = uploadedWeeks[0];
     }
-    await update(ref(db, COLLECTION_PATH), batch);
-    logAudit('importar_sap', fileName, `Upsert ${rows.length} órdenes (${updates} actualizadas, ${nuevos} nuevas, ${skipped} omitidas)`);
+
+    const res = await ejecutarImportacionIncremental({
+      modulo: 'sap',
+      nodoRegistros: NODE_SAP_V2,
+      nodoHuellas: NODE_SAP_HUELLAS_V2,
+      fileName,
+      archivoSha256: archivoSha256 || (activeExcelImport && activeExcelImport.archivoSha256) || '',
+      diff,
+      resumenPorEquipo
+    });
+
+    logAudit('importar_sap_incremental', fileName, `Incremental ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes, ${skipped} omitidas)`);
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
-    toast(`${prefix}: ${updates} actualizadas · ${nuevos} nuevas${skipped ? ` (${skipped} omitidas)` : ''}.`, 'success');
+    toast(`${prefix}: ${diff.nuevas.length} nuevas · ${diff.modificadas.length} modificadas · ${diff.sinCambios.length} sin cambios.`, 'success');
   } catch (err) {
-    console.error('Error en Upsert SAP:', err);
+    console.error('Error en Upsert SAP incremental:', err);
     toast('No se pudo guardar el reporte SAP en Firebase. Revisa las reglas publicadas.', 'error');
   }
 }
@@ -2150,8 +2190,12 @@ function subscribeToFirebase() {
   firebaseSubscribed = true;
 
   const badge = document.getElementById('syncStatusBadge');
-  onValue(ref(db, COLLECTION_PATH), (snapshot) => {
-    const raw = snapshot.val() || {};
+  onValue(ref(db, NODE_SAP_V2), async (snapshot) => {
+    let raw = snapshot.val();
+    if (!raw || Object.keys(raw).length === 0) {
+      const legacySnap = await get(ref(db, COLLECTION_PATH)).catch(() => null);
+      raw = (legacySnap && legacySnap.val()) || {};
+    }
     ordersMap = raw;
     ordersList = Object.entries(raw)
       .filter(([, val]) => val && typeof val === 'object')

@@ -266,3 +266,134 @@ test('extractJsonCandidate extrae JSON válido desde texto con razonamiento', ()
   const out = extractJsonCandidate('Pensando... {"especialista":"vibraciones","severidad_sugerida":"NORMAL"}');
   assert.equal(JSON.parse(out).severidad_sugerida, 'NORMAL');
 });
+
+test('Autonomía solo administrador y usa serverTimestamp', async () => {
+  const writes = [];
+  const fetchImpl = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/usuarios/') && u.includes('/activo.json')) return jsonRes(true, 200);
+    if (u.includes('/roles/') && u.includes('/rol.json')) {
+      return jsonRes(u.includes('uid_admin') ? 'administrador' : 'analista', 200);
+    }
+    if (u.includes('/configuracion_ia/pancha/autonomia.json')) {
+      writes.push({ method: opts.method, body: JSON.parse(opts.body) });
+      return jsonRes({ autonomiaActiva: false }, 200);
+    }
+    return jsonRes({ error: 'UNMOCKED' }, 500);
+  };
+  const handler = createPanchaWorkerHandler({ fetchImpl });
+  const env = makeEnv({ EMULATOR_AUTH_SECRET: 'owner' });
+
+  const denied = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/autonomia', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ autonomiaActiva: false })
+    }),
+    env
+  );
+  assert.equal(denied.status, 403);
+
+  const ok = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/autonomia', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_admin' })}` },
+      body: JSON.stringify({ autonomiaActiva: false })
+    }),
+    env
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].body.actualizadoEn, { '.sv': 'timestamp' });
+});
+
+test('Aprobar, rechazar y deshacer propuestas validan rol usuario=403 y analista=200', async () => {
+  const dbState = {
+    'pancha_propuestas/p1': { id: 'p1', mh: 'MH2712', tipo: 'hallazgo', estado: 'PENDIENTE' },
+    'pancha_propuestas/p2': { id: 'p2', mh: 'MH2713', tipo: 'hallazgo', estado: 'PENDIENTE' }
+  };
+  const fetchImpl = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/usuarios/') && u.includes('/activo.json')) return jsonRes(true, 200);
+    if (u.includes('/roles/') && u.includes('/rol.json')) {
+      return jsonRes(u.includes('uid_readonly') ? 'usuario' : 'analista', 200);
+    }
+    const m = u.match(/127\.0\.0\.1:9000\/(.+?)\.json/);
+    if (m) {
+      const key = m[1];
+      const method = opts.method || 'GET';
+      if (method === 'GET') return jsonRes(dbState[key] ?? null, 200);
+      const body = JSON.parse(opts.body);
+      if (method === 'PUT') dbState[key] = body;
+      if (method === 'PATCH') dbState[key] = { ...(dbState[key] || {}), ...body };
+      return jsonRes(dbState[key], 200);
+    }
+    return jsonRes({ error: 'UNMOCKED' }, 500);
+  };
+  const handler = createPanchaWorkerHandler({ fetchImpl });
+  const env = makeEnv({ EMULATOR_AUTH_SECRET: 'owner' });
+
+  const forbid = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/propuestas/aprobar', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_readonly' })}` },
+      body: JSON.stringify({ id: 'p1' })
+    }),
+    env
+  );
+  assert.equal(forbid.status, 403);
+
+  const approve = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/propuestas/aprobar', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ id: 'p1' })
+    }),
+    env
+  );
+  assert.equal(approve.status, 200);
+  const approveData = await approve.json();
+  assert.equal(dbState['pancha_propuestas/p1'].estado, 'APROBADA');
+  assert.deepEqual(dbState['pancha_propuestas/p1'].aprobadoEn, { '.sv': 'timestamp' });
+
+  const undo = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/acciones/deshacer', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ id: approveData.accionId })
+    }),
+    env
+  );
+  assert.equal(undo.status, 200);
+  assert.equal(dbState[`pancha_acciones/${approveData.accionId}`].estado, 'DESHECHA');
+  assert.equal(dbState['pancha_propuestas/p1'].estado, 'DESHECHA');
+});
+
+test('Rate limiter usa Durable Object binding cuando está presente', async () => {
+  let doCalls = 0;
+  const mockStub = {
+    async fetch() {
+      doCalls++;
+      return jsonRes({ allowed: doCalls === 1, retryAfter: doCalls === 1 ? 0 : 60, remainingDay: 119 }, 200);
+    }
+  };
+  const { fetchImpl } = createMockFetch();
+  const handler = createPanchaWorkerHandler({ fetchImpl });
+  const env = makeEnv({
+    RATE_LIMITER: {
+      idFromName: (uid) => uid,
+      get: () => mockStub
+    }
+  });
+  const req = () => new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/analizar', {
+    method: 'POST',
+    headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt()}` },
+    body: JSON.stringify({ especialista: 'vibraciones', prompt: 'test' })
+  });
+
+  const r1 = await handler(req(), env);
+  assert.equal(r1.status, 200);
+  const r2 = await handler(req(), env);
+  assert.equal(r2.status, 429);
+  assert.equal(doCalls, 2);
+});

@@ -14,14 +14,14 @@
 //   - Publica presencia de edición multiusuario vía MonconUI.marcarEdicion().
 // ============================================================================
 
-import { db, ref, onValue, set, update } from './firebase-config.js';
+import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-17x';
+} from './config-planta.js?v=2026-12-18a';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,
@@ -34,10 +34,23 @@ import {
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import {
+  parsearExcelEnWorker,
+  verificarArchivoDuplicado,
+  llaveCiclos,
+  normalizarFechaIso,
+  prepararVistaPreviaIncremental,
+  ejecutarImportacionIncremental,
+  construirResumenEquipoPatch
+} from './import-incremental.js?v=2026-12-18a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
+const NODE_RECORDS_V2 = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
+const NODE_HUELLAS_V2 = COL.ciclosHuellasV2 || 'ciclos_huellas_v2';
 const NODE_CONFIG = PATH_CICLOS_CONFIG;
 const NODE_ACTIVOS = PATH_ACTIVOS_CRITICOS;
 const NODE_HISTORIAL_OM = COL.historialInformes || 'historial_informes';
@@ -599,16 +612,34 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  onValue(ref(db, NODE_RECORDS), (snapshot) => {
+  // Hidratación rápida desde caché Dexie antes de la respuesta de red
+  leerRegistrosCache('ciclos').then((cachedMap) => {
+    const vals = Object.values(cachedMap || {});
+    if (vals.length && !ciclosLoadedSources.records) {
+      records = normalizeRecordsAreas(vals);
+      populateFilterDropdowns();
+      scheduleRenderAll();
+    }
+  }).catch(() => {});
+
+  onValue(ref(db, NODE_RECORDS_V2), async (snapshot) => {
     ciclosLoadedSources.records = true;
-    const data = snapshot.val();
-    if (data) {
-      const list = Array.isArray(data) ? data : Object.values(data);
+    const dataV2 = snapshot.val();
+    if (dataV2 && Object.keys(dataV2).length > 0) {
+      const list = Object.values(dataV2);
       records = normalizeRecordsAreas(list);
-    } else if (isDemoModeAllowed()) {
-      records = normalizeRecordsAreas(SEED_RECORDS);
+      guardarRegistrosCache('ciclos', dataV2).catch(() => {});
     } else {
-      records = [];
+      const legacySnap = await get(ref(db, NODE_RECORDS)).catch(() => null);
+      const legacyData = legacySnap && legacySnap.val();
+      if (legacyData) {
+        const list = Array.isArray(legacyData) ? legacyData : Object.values(legacyData);
+        records = normalizeRecordsAreas(list);
+      } else if (isDemoModeAllowed()) {
+        records = normalizeRecordsAreas(SEED_RECORDS);
+      } else {
+        records = [];
+      }
     }
     setSyncBadgeState('ok');
     populateFilterDropdowns();
@@ -1313,7 +1344,7 @@ function renderHistorial() {
 // CARGA DE EXCEL SEMANAL (MERGE INTELIGENTE SIN REEMPLAZAR HISTORIAL)
 // ============================================================================
 
-function handleExcelUpload(event) {
+async function handleExcelUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (!canEdit()) {
@@ -1327,136 +1358,147 @@ function handleExcelUpload(event) {
     return;
   }
 
-  const reader = new FileReader();
-  reader.onload = async function (e) {
-    try {
-      const data = new Uint8Array(e.target.result);
-      await ensureXLSX();
-      const workbook = window.XLSX.read(data, { type: 'array', cellDates: true });
-
-      const critSet = new Set();
-      if (workbook.SheetNames.includes('Equipos Criticos')) {
-        const critRows = window.XLSX.utils.sheet_to_json(workbook.Sheets['Equipos Criticos'], { header: 1 });
-        critRows.forEach((r) => {
-          const val = String(r[0] || '').trim().toUpperCase();
-          if (isValidMhCode(val)) critSet.add(val);
-        });
-      }
-
-      const targetSheets = workbook.SheetNames.filter((name) => /^\d{1,2}$/.test(name.trim()));
-      const sheetsToParse = targetSheets.length > 0 ? targetSheets : workbook.SheetNames;
-
-      // Merge estricto por semana + equipo + OM + actividad (regla AGENTS.md)
-      const existingMap = new Map();
-      getMhRecords().forEach((r) => {
-        const key = `${String(r.s || '').padStart(2, '0')}_${r.e.trim().toUpperCase()}_${r.om}_${r.ac}`;
-        existingMap.set(key, r);
-      });
-
-      let addedOrUpdated = 0;
-      let skippedNonMh = 0;
-
-      for (const sheetName of sheetsToParse) {
-        if (['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e'].includes(sheetName)) continue;
-
-        const ws = workbook.Sheets[sheetName];
-        const rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-
-        let headerIdx = -1;
-        const colIdx = {};
-
-        for (let i = 0; i < Math.min(rows.length, 25); i++) {
-          const rowStrs = rows[i].map((c) => String(c || '').trim());
-          if (rowStrs.includes('Equipo') && rowStrs.includes('OM')) {
-            headerIdx = i;
-            rowStrs.forEach((h, idx) => { colIdx[h] = idx; });
-            break;
-          }
-        }
-
-        if (headerIdx === -1) continue;
-
-        for (let i = headerIdx + 1; i < rows.length; i++) {
-          const row = rows[i];
-          const eq = String(row[colIdx['Equipo']] || '').trim().toUpperCase();
-          if (!isValidMhCode(eq)) {
-            if (eq) skippedNonMh++;
-            continue;
-          }
-
-          const om = String(row[colIdx['OM']] || '').trim();
-          const act = String(row[colIdx['Actividad']] || '').trim();
-          const area = resolverAreaRealEquipo(eq, String(row[colIdx['Area']] || '').trim(), activosCriticosMap);
-          const turno = String(row[colIdx['Turno']] || 'D').trim();
-          const tipo = String(row[colIdx['Tipo']] || 'Programada').trim();
-          const mot = String(row[colIdx['Motivo no realizado']] || '').trim();
-
-          const realRaw = row[colIdx['Realizado']];
-          const realizado = (realRaw === true || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
-
-          const fProgr = formatExcelDate(row[colIdx['Fecha Progr.']]);
-          const fEjec = formatExcelDate(row[colIdx['Fecha Ejecución']]);
-          const sem = sheetName.trim().padStart(2, '0');
-
-          const rec = {
-            s: sem,
-            fp: fProgr,
-            a: area,
-            e: eq,
-            om,
-            ac: act,
-            t: turno,
-            tp: tipo,
-            r: realizado,
-            fe: fEjec,
-            m: mot,
-            c: critSet.has(eq) ? 1 : 0
-          };
-
-          const key = `${sem}_${eq}_${om}_${act}`;
-          existingMap.set(key, rec);
-          addedOrUpdated++;
-        }
-      }
-
-      if (addedOrUpdated === 0) {
-        notifyUser(`No se encontraron registros MH válidos en "${file.name}".`, 'error');
-        event.target.value = '';
-        return;
-      }
-
-      if (window.MonconUI && typeof window.MonconUI.confirm === 'function') {
-        const okImport = await window.MonconUI.confirm({
-          title: 'Confirmar importación de Excel (MERGE)',
-          message: `Se fusionarán ${addedOrUpdated} registro(s) MH desde "${file.name}" en el historial de ciclos (${skippedNonMh} fila(s) no-MH omitidas). ¿Deseas continuar?`,
-          confirmText: `Importar (${addedOrUpdated})`,
-          tone: 'warning',
-          icon: 'fa-file-excel'
-        });
-        if (!okImport) {
-          event.target.value = '';
-          return;
-        }
-      }
-
-      records = Array.from(existingMap.values());
-      saveRecords();
-      window.MonconAudit?.log('ciclos', 'importar_excel', file.name, `Merge ${addedOrUpdated} registros MH (${skippedNonMh} no-MH omitidos)`);
-
-      const banner = document.getElementById('uploadBanner');
-      const bannerText = document.getElementById('uploadBannerText');
-      if (banner && bannerText) {
-        banner.classList.remove('hidden');
-        bannerText.textContent = `Excel "${file.name}" fusionado con el historial existente (${addedOrUpdated} registros MH agregados/actualizados${skippedNonMh ? `, ${skippedNonMh} excluidos por no ser MH` : ''}).`;
-        setTimeout(() => banner.classList.add('hidden'), 8000);
-      }
-      notifyUser(`Excel "${file.name}" fusionado: ${addedOrUpdated} registros MH procesados.`);
-    } catch (err) {
-      notifyUser('Error al leer el archivo Excel: ' + err.message, 'error');
+  try {
+    const parsed = await parsearExcelEnWorker(file, { cellDates: true, raw: false });
+    const duplicado = await verificarArchivoDuplicado(parsed.archivoSha256, 'ciclos');
+    if (duplicado) {
+      notifyUser(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
+      event.target.value = '';
+      return;
     }
-    event.target.value = '';
-  };
-  reader.readAsArrayBuffer(file);
+
+    const critSet = new Set();
+    if (parsed.sheets['Equipos Criticos']) {
+      parsed.sheets['Equipos Criticos'].forEach((r) => {
+        const val = String(r[0] || '').trim().toUpperCase();
+        if (isValidMhCode(val)) critSet.add(val);
+      });
+    }
+
+    const targetSheets = parsed.sheetNames.filter((name) => /^\d{1,2}$/.test(name.trim()));
+    const sheetsToParse = targetSheets.length > 0 ? targetSheets : parsed.sheetNames;
+
+    const items = [];
+    const resumenPorEquipo = {};
+    let skippedNonMh = 0;
+
+    for (const sheetName of sheetsToParse) {
+      if (['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e'].includes(sheetName)) continue;
+      const rows = parsed.sheets[sheetName] || [];
+
+      let headerIdx = -1;
+      const colIdx = {};
+      for (let i = 0; i < Math.min(rows.length, 25); i++) {
+        const rowStrs = rows[i].map((c) => String(c || '').trim());
+        if (rowStrs.includes('Equipo') && rowStrs.includes('OM')) {
+          headerIdx = i;
+          rowStrs.forEach((h, idx) => { colIdx[h] = idx; });
+          break;
+        }
+      }
+      if (headerIdx === -1) continue;
+
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        const eq = String(row[colIdx['Equipo']] || '').trim().toUpperCase();
+        if (!isValidMhCode(eq)) {
+          if (eq) skippedNonMh++;
+          continue;
+        }
+
+        const om = String(row[colIdx['OM']] || '').trim();
+        const act = String(row[colIdx['Actividad']] || '').trim();
+        const area = resolverAreaRealEquipo(eq, String(row[colIdx['Area']] || '').trim(), activosCriticosMap);
+        const turno = String(row[colIdx['Turno']] || 'D').trim();
+        const tipo = String(row[colIdx['Tipo']] || 'Programada').trim();
+        const mot = String(row[colIdx['Motivo no realizado']] || '').trim();
+        const realRaw = row[colIdx['Realizado']];
+        const realizado = (realRaw === true || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
+
+        const fProgr = formatExcelDate(row[colIdx['Fecha Progr.']]);
+        const fEjec = formatExcelDate(row[colIdx['Fecha Ejecución']]);
+        const sem = sheetName.trim().padStart(2, '0');
+        const fechaIso = normalizarFechaIso(fEjec || fProgr).slice(0, 10);
+
+        const rec = {
+          s: sem,
+          fp: fProgr,
+          a: area,
+          e: eq,
+          om,
+          ac: act,
+          t: turno,
+          tp: tipo,
+          r: realizado,
+          fe: fEjec,
+          fechaIso,
+          m: mot,
+          c: critSet.has(eq) ? 1 : 0
+        };
+
+        items.push({ llave: llaveCiclos(rec), registro: rec });
+
+        if (realizado === 1 && fechaIso) {
+          const prev = resumenPorEquipo[eq];
+          if (!prev || fechaIso > (prev.ultimaMedicion || '')) {
+            resumenPorEquipo[eq] = construirResumenEquipoPatch(eq, {
+              ultimaMedicion: fechaIso,
+              ultimaOm: om || undefined,
+              estadoCiclo: 'DENTRO_CICLO'
+            }, prev || {});
+          }
+        }
+      }
+    }
+
+    if (items.length === 0) {
+      notifyUser(`No se encontraron registros MH válidos en "${file.name}".`, 'error');
+      event.target.value = '';
+      return;
+    }
+
+    const diff = await prepararVistaPreviaIncremental(items, NODE_HUELLAS_V2, NODE_RECORDS_V2);
+    const confirmar = await confirmarVistaPreviaIncremental({
+      moduloLabel: 'Control de Ciclos',
+      fileName: file.name,
+      diff
+    });
+
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+      event.target.value = '';
+      return;
+    }
+
+    const affectedMhs = new Set([...diff.nuevas, ...diff.modificadas].map((x) => x.registro && x.registro.e).filter(Boolean));
+    const resumenAfectados = {};
+    affectedMhs.forEach((mh) => {
+      if (resumenPorEquipo[mh]) resumenAfectados[mh] = resumenPorEquipo[mh];
+    });
+
+    const res = await ejecutarImportacionIncremental({
+      modulo: 'ciclos',
+      nodoRegistros: NODE_RECORDS_V2,
+      nodoHuellas: NODE_HUELLAS_V2,
+      fileName: file.name,
+      archivoSha256: parsed.archivoSha256,
+      diff,
+      resumenPorEquipo: resumenAfectados
+    });
+
+    window.MonconAudit?.log('ciclos', 'importar_excel_incremental', file.name, `${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes)`);
+
+    const banner = document.getElementById('uploadBanner');
+    const bannerText = document.getElementById('uploadBannerText');
+    if (banner && bannerText) {
+      banner.classList.remove('hidden');
+      bannerText.textContent = `Excel "${file.name}": ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios${skippedNonMh ? ` (${skippedNonMh} no-MH omitidas)` : ''}.`;
+      setTimeout(() => banner.classList.add('hidden'), 8000);
+    }
+    notifyUser(`Importación incremental completada: ${diff.nuevas.length} nuevas · ${diff.modificadas.length} modificadas.`);
+  } catch (err) {
+    notifyUser('Error al leer el archivo Excel: ' + err.message, 'error');
+  }
+  event.target.value = '';
 }
 
 function formatExcelDate(val) {

@@ -8,8 +8,9 @@
 // - Incluye interruptor general de autonomía (Kill Switch) para administradores.
 // ============================================================================
 
-import { db, ref, onValue, update } from './firebase-config.js';
+import { auth, db, ref, onValue } from './firebase-config.js';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 
 const PATH_PROPUESTAS = 'pancha_propuestas';
 const PATH_ACCIONES = 'pancha_acciones';
@@ -27,6 +28,32 @@ function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+async function postWorkerPancha(path, payload) {
+  const cfg = await obtenerConfigPancha();
+  const workerUrl = String(cfg && cfg.workerUrl || '').trim().replace(/\/+$/, '');
+  if (!workerUrl) {
+    throw new Error('Falta configurar la URL del Worker de Pancha en Usuarios > Pancha.');
+  }
+  const user = auth.currentUser || (window.MonconAuth && window.MonconAuth.user);
+  if (!user || typeof user.getIdToken !== 'function') {
+    throw new Error('Sesión no válida para autorizar la acción.');
+  }
+  const token = await user.getIdToken();
+  const res = await fetch(`${workerUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.errorCode || `HTTP_${res.status}`);
+  }
+  return data;
 }
 
 function getRole() {
@@ -114,7 +141,7 @@ function renderBandeja() {
   host.querySelector('#btnPanchaKillSwitch')?.addEventListener('click', async () => {
     const next = !state.autonomiaActiva;
     try {
-      await update(ref(db, PATH_AUTONOMIA), { autonomiaActiva: next, actualizadoEn: Date.now() });
+      await postWorkerPancha('/api/pancha/autonomia', { autonomiaActiva: next });
       window.MonconUI?.toast(next ? 'Autonomía de Pancha reactivada.' : 'Autonomía de Pancha apagada al instante.', { type: next ? 'success' : 'warning' });
     } catch (err) {
       window.MonconUI?.toast(`Error actualizando autonomía: ${err.message}`, { type: 'error' });
@@ -124,9 +151,8 @@ function renderBandeja() {
   host.querySelectorAll('[data-prop-reject]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-prop-reject');
-      const user = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || 'Analista';
       try {
-        await update(ref(db, `${PATH_PROPUESTAS}/${id}`), { estado: 'RECHAZADA', rechazadoPor: user, rechazadoEn: Date.now() });
+        await postWorkerPancha('/api/pancha/propuestas/rechazar', { id });
         window.MonconUI?.toast('Propuesta rechazada.', { type: 'info' });
       } catch (err) {
         window.MonconUI?.toast(`No se pudo rechazar: ${err.message}`, { type: 'error' });
@@ -137,16 +163,31 @@ function renderBandeja() {
   host.querySelectorAll('[data-prop-approve]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-prop-approve');
-      const user = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || 'Analista';
       const ok = window.MonconUI?.confirm
         ? await window.MonconUI.confirm({ title: 'Aprobar propuesta de Pancha', message: '¿Confirmas aprobar esta propuesta? Quedará trazada en pancha_acciones con opción de Deshacer.', confirmText: 'Aprobar', tone: 'warning' })
         : true;
       if (!ok) return;
       try {
-        await update(ref(db, `${PATH_PROPUESTAS}/${id}`), { estado: 'APROBADA', aprobadoPor: user, aprobadoEn: Date.now() });
-        window.MonconUI?.toast('Propuesta aprobada y encolada para aplicación atómica.', { type: 'success' });
+        await postWorkerPancha('/api/pancha/propuestas/aprobar', { id });
+        window.MonconUI?.toast('Propuesta aprobada y trazada en el servidor.', { type: 'success' });
       } catch (err) {
         window.MonconUI?.toast(`No se pudo aprobar: ${err.message}`, { type: 'error' });
+      }
+    });
+  });
+
+  host.querySelectorAll('[data-acc-undo]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-acc-undo');
+      const ok = window.MonconUI?.confirm
+        ? await window.MonconUI.confirm({ title: 'Deshacer acción de Pancha', message: '¿Confirmas revertir esta acción aplicada?', confirmText: 'Deshacer', tone: 'warning' })
+        : true;
+      if (!ok) return;
+      try {
+        await postWorkerPancha('/api/pancha/acciones/deshacer', { id });
+        window.MonconUI?.toast('Acción deshecha correctamente.', { type: 'info' });
+      } catch (err) {
+        window.MonconUI?.toast(`No se pudo deshacer: ${err.message}`, { type: 'error' });
       }
     });
   });

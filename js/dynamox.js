@@ -8,12 +8,24 @@
 // idSensor preservando área/observaciones previas, y exporta Hoja de Ruta PDF.
 // ============================================================================
 
-import { db, ref, onValue, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { db, ref, onValue, update, remove, get } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import {
+  parsearExcelEnWorker,
+  verificarArchivoDuplicado,
+  llaveDynamox,
+  normalizarFechaIso,
+  prepararVistaPreviaIncremental,
+  ejecutarImportacionIncremental,
+  construirResumenEquipoPatch
+} from './import-incremental.js?v=2026-12-18a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
+const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
+const NODE_DYNAMOX_HUELLAS_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxHuellasV2 || 'dynamox_huellas_v2';
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
@@ -1252,49 +1264,58 @@ function renderMappingPreview() {
   }).join('');
 }
 
-async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, gateways = null, packStats = null) {
-  const batch = {};
-  rows.forEach((r) => {
-    batch[r.key] = r.payload;
-  });
-  if (packStats && typeof packStats.skippedUnsensorized === 'number') {
-    batch._meta_pack = {
-      unsensorizedCount: packStats.skippedUnsensorized,
-      updatedAt: new Date().toISOString()
-    };
-  }
-  if (Array.isArray(gateways) && gateways.length > 0) {
-    const gwMap = {};
-    gateways.forEach((g) => {
-      const gKey = sanitizeKey(g.gatewayId || g.gatewayDyid || g.gatewayName);
-      if (!gKey) return;
-      gwMap[gKey] = {
-        gatewayId: g.gatewayId || '',
-        gatewayDyid: g.gatewayDyid || '',
-        gatewayName: g.gatewayName || g.gatewayDyid || gKey,
-        connectivity: g.connectivity || '',
-        lastConnectivity: g.lastConnectivity || '',
-        lastCollection: g.lastCollection || '',
-        spotCount: Number(g.spotCount || 0)
-      };
-    });
-    batch._gateways = gwMap;
-  }
-
-  const nuevos = rows.filter((r) => !r.isUpdate).length;
-  const updates = rows.filter((r) => r.isUpdate).length;
-
+async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, gateways = null, packStats = null, archivoSha256 = '') {
   try {
-    await update(ref(db, COLLECTION_PATH), batch);
-    logAudit(
-      'importar_excel',
+    const items = rows.map((r) => {
+      const p = r.payload || {};
+      const fechaIso = normalizarFechaIso(p.lastCollection || p.fechaLectura || '');
+      const rec = { ...p, ...(fechaIso ? { fechaIso } : {}) };
+      return { llave: llaveDynamox(rec), registro: rec };
+    });
+
+    const diff = await prepararVistaPreviaIncremental(items, NODE_DYNAMOX_HUELLAS_V2, NODE_DYNAMOX_V2);
+    const confirmar = await confirmarVistaPreviaIncremental({
+      moduloLabel: 'Sensores Dynamox',
       fileName,
-      `Upsert ${rows.length} sensores (${updates} actualizados, ${nuevos} nuevos, ${skipped} omitidos)`
+      diff
+    });
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+      return;
+    }
+
+    const resumenPorEquipo = {};
+    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
+      const p = item.registro || {};
+      const mh = String(p.equipo || p.mh || '').trim().toUpperCase();
+      if (!mh) return;
+      const fechaIso = (p.fechaIso || '').slice(0, 10);
+      const prev = resumenPorEquipo[mh];
+      if (!prev || (fechaIso && fechaIso > (prev.ultimaMedicion || ''))) {
+        resumenPorEquipo[mh] = construirResumenEquipoPatch(mh, {
+          ...(fechaIso ? { ultimaMedicion: fechaIso } : {})
+        }, prev || {});
+      }
+    });
+
+    const res = await ejecutarImportacionIncremental({
+      modulo: 'dynamox',
+      nodoRegistros: NODE_DYNAMOX_V2,
+      nodoHuellas: NODE_DYNAMOX_HUELLAS_V2,
+      fileName,
+      archivoSha256,
+      diff,
+      resumenPorEquipo
+    });
+
+    logAudit(
+      'importar_excel_incremental',
+      fileName,
+      `Incremental ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes, ${skipped} omitidos)`
     );
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
-    toast(`${prefix}: ${updates} actualizados · ${nuevos} nuevos${skipped ? ` (${skipped} omitidos)` : ''}.`, 'success');
+    toast(`${prefix}: ${diff.nuevas.length} nuevos · ${diff.modificadas.length} actualizados · ${diff.sinCambios.length} sin cambios.`, 'success');
   } catch (err) {
-    console.error('Error ejecutando Upsert en Firebase:', err);
+    console.error('Error ejecutando Upsert incremental en Firebase:', err);
     const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';
     toast(`No se pudo guardar el reporte en Firebase${detail}. Revisa tus permisos o las reglas publicadas.`, 'error');
   }

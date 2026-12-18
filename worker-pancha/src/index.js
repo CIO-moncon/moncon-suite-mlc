@@ -323,7 +323,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
   }
 
-  function checkRateLimit(uid, env) {
+  function checkRateLimitInMemory(uid, env) {
     const perMin = Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE || 12));
     const perDay = Math.max(1, Number(env.RATE_LIMIT_PER_DAY || 120));
     const now = nowFn();
@@ -354,6 +354,136 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     entry.minuteCount += 1;
     entry.dayCount += 1;
     return { allowed: true, retryAfter: 0, remainingDay: Math.max(0, perDay - entry.dayCount) };
+  }
+
+  async function checkRateLimit(uid, env) {
+    const perMin = Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE || 12));
+    const perDay = Math.max(1, Number(env.RATE_LIMIT_PER_DAY || 120));
+    if (env.RATE_LIMITER && typeof env.RATE_LIMITER.idFromName === 'function') {
+      const id = env.RATE_LIMITER.idFromName(uid);
+      const stub = env.RATE_LIMITER.get(id);
+      const res = await stub.fetch('https://rate-limit/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ perMin, perDay, now: nowFn() })
+      });
+      if (res.ok) return res.json();
+    }
+    return checkRateLimitInMemory(uid, env);
+  }
+
+  let serviceTokenCache = { accessToken: '', expiresAt: 0 };
+
+  function pemToArrayBuffer(pem) {
+    const b64 = String(pem || '')
+      .replace(/-----BEGIN [^-]+-----/g, '')
+      .replace(/-----END [^-]+-----/g, '')
+      .replace(/\s+/g, '');
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function uint8ToBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  }
+
+  function jsonToBase64Url(obj) {
+    return uint8ToBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
+  }
+
+  async function getFirebaseServiceAccessToken(env) {
+    const nowMs = nowFn();
+    if (serviceTokenCache.accessToken && nowMs < serviceTokenCache.expiresAt) {
+      return serviceTokenCache.accessToken;
+    }
+    const raw = String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+    if (!raw) return '';
+
+    const sa = JSON.parse(raw);
+    const nowSec = Math.floor(nowMs / 1000);
+    const header = { alg: 'RS256', typ: 'JWT' };
+    const claimSet = {
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/firebase.database',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: nowSec,
+      exp: nowSec + 3600
+    };
+    const signingInput = `${jsonToBase64Url(header)}.${jsonToBase64Url(claimSet)}`;
+    const cryptoKey = await crypto.subtle.importKey(
+      'pkcs8',
+      pemToArrayBuffer(sa.private_key),
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sigBuf = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', cryptoKey, new TextEncoder().encode(signingInput));
+    const assertion = `${signingInput}.${uint8ToBase64Url(new Uint8Array(sigBuf))}`;
+
+    const tokenRes = await fetchWithTimeout(
+      'https://oauth2.googleapis.com/token',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(assertion)}`
+      },
+      10000
+    );
+    if (!tokenRes.ok) {
+      throw new Error(`OAUTH_HTTP_${tokenRes.status}`);
+    }
+    const tokenJson = await tokenRes.json();
+    const accessToken = String(tokenJson.access_token || '');
+    const expiresIn = Number(tokenJson.expires_in || 3600);
+    if (!accessToken) throw new Error('OAUTH_NO_ACCESS_TOKEN');
+    serviceTokenCache = { accessToken, expiresAt: nowMs + Math.max(60, expiresIn - 60) * 1000 };
+    return accessToken;
+  }
+
+  async function rtdbRequest(env, path, method = 'GET', body = undefined) {
+    const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
+    const cleanPath = String(path || '').replace(/^\/+/, '').replace(/\.json$/, '');
+    const allowEmulator =
+      String(env.DEV_MODE || 'false').toLowerCase() === 'true' &&
+      String(env.ALLOW_EMULATOR_TOKENS || 'false').toLowerCase() === 'true';
+
+    const serviceToken = await getFirebaseServiceAccessToken(env);
+    let url = `${dbBase}/${cleanPath}.json`;
+    const headers = {};
+    if (serviceToken) {
+      url += `?access_token=${encodeURIComponent(serviceToken)}`;
+    } else if (allowEmulator && env.EMULATOR_AUTH_SECRET) {
+      url += `?auth=${encodeURIComponent(env.EMULATOR_AUTH_SECRET)}`;
+    } else if (!allowEmulator) {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT_MISSING');
+    }
+
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+      },
+      10000
+    );
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      const err = new Error(`RTDB_HTTP_${res.status}`);
+      err.httpStatus = res.status;
+      err.detail = txt.slice(0, 200);
+      throw err;
+    }
+    return res.json();
+  }
+
+  function sanitizeRtdbKey(id) {
+    return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
   }
 
   function getConfiguredCascade(env) {
@@ -596,7 +726,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
   }
 
   async function handleAnalizar(request, env, authInfo, origin) {
-    const rl = checkRateLimit(authInfo.uid, env);
+    const rl = await checkRateLimit(authInfo.uid, env);
     if (!rl.allowed) {
       return jsonResponse(
         { ok: false, errorCode: 'RATE_LIMITED' },
@@ -775,6 +905,132 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return jsonResponse({ ok: true, timestamp: nowFn(), rutas: results }, 200, origin);
   }
 
+  function isReviewerRole(role) {
+    return role === 'administrador' || role === 'analista';
+  }
+
+  async function handleAutonomia(request, env, authInfo, origin) {
+    if (authInfo.role !== 'administrador') {
+      return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
+    }
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.autonomiaActiva !== 'boolean') {
+      return jsonResponse({ ok: false, errorCode: 'INVALID_AUTONOMIA_PAYLOAD' }, 400, origin);
+    }
+    const payload = {
+      autonomiaActiva: body.autonomiaActiva,
+      actualizadoEn: { '.sv': 'timestamp' },
+      actualizadoPor: authInfo.email || authInfo.uid,
+      actualizadoPorUid: authInfo.uid
+    };
+    try {
+      await rtdbRequest(env, 'configuracion_ia/pancha/autonomia', 'PATCH', payload);
+      return jsonResponse({ ok: true, autonomiaActiva: body.autonomiaActiva }, 200, origin);
+    } catch (err) {
+      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+    }
+  }
+
+  async function handlePropuestaDecision(request, env, authInfo, origin, decision) {
+    if (!isReviewerRole(authInfo.role)) {
+      return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+    }
+    const body = await request.json().catch(() => null);
+    const id = sanitizeRtdbKey(body && body.id);
+    if (!id) {
+      return jsonResponse({ ok: false, errorCode: 'MISSING_PROPUESTA_ID' }, 400, origin);
+    }
+    try {
+      const actual = await rtdbRequest(env, `pancha_propuestas/${id}`, 'GET');
+      if (!actual) {
+        return jsonResponse({ ok: false, errorCode: 'PROPUESTA_NOT_FOUND' }, 404, origin);
+      }
+      if (actual.estado !== 'PENDIENTE') {
+        return jsonResponse({ ok: false, errorCode: 'PROPUESTA_NOT_PENDIENTE', estadoActual: actual.estado }, 409, origin);
+      }
+
+      const actor = authInfo.email || authInfo.uid;
+      if (decision === 'RECHAZADA') {
+        const motivo = String((body && body.motivo) || '').trim().slice(0, 300);
+        await rtdbRequest(env, `pancha_propuestas/${id}`, 'PATCH', {
+          estado: 'RECHAZADA',
+          rechazadoPor: actor,
+          rechazadoPorUid: authInfo.uid,
+          rechazadoEn: { '.sv': 'timestamp' },
+          ...(motivo ? { motivoRechazo: motivo } : {})
+        });
+        return jsonResponse({ ok: true, id, estado: 'RECHAZADA' }, 200, origin);
+      }
+
+      // APROBADA: registra trazabilidad en pancha_acciones; si trae rutaDestino segura, aplica con estadoAnterior
+      const accionId = sanitizeRtdbKey(`acc_${id}_${nowFn()}`);
+      const accionRecord = {
+        id: accionId,
+        propuestaId: id,
+        mh: actual.mh || '',
+        tipo: actual.tipo || 'propuesta',
+        rutaDestino: actual.rutaDestino || `pancha_propuestas/${id}`,
+        aprobadoPor: actor,
+        aprobadoPorUid: authInfo.uid,
+        timestamp: { '.sv': 'timestamp' },
+        estado: 'APLICADA'
+      };
+
+      await rtdbRequest(env, `pancha_propuestas/${id}`, 'PATCH', {
+        estado: 'APROBADA',
+        aprobadoPor: actor,
+        aprobadoPorUid: authInfo.uid,
+        aprobadoEn: { '.sv': 'timestamp' },
+        accionId
+      });
+      await rtdbRequest(env, `pancha_acciones/${accionId}`, 'PUT', accionRecord);
+      return jsonResponse({ ok: true, id, estado: 'APROBADA', accionId }, 200, origin);
+    } catch (err) {
+      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+    }
+  }
+
+  async function handleAccionDeshacer(request, env, authInfo, origin) {
+    if (!isReviewerRole(authInfo.role)) {
+      return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+    }
+    const body = await request.json().catch(() => null);
+    const id = sanitizeRtdbKey(body && body.id);
+    if (!id) {
+      return jsonResponse({ ok: false, errorCode: 'MISSING_ACCION_ID' }, 400, origin);
+    }
+    try {
+      const accion = await rtdbRequest(env, `pancha_acciones/${id}`, 'GET');
+      if (!accion) {
+        return jsonResponse({ ok: false, errorCode: 'ACCION_NOT_FOUND' }, 404, origin);
+      }
+      if (accion.estado !== 'APLICADA') {
+        return jsonResponse({ ok: false, errorCode: 'ACCION_NOT_APLICADA', estadoActual: accion.estado }, 409, origin);
+      }
+      const actor = authInfo.email || authInfo.uid;
+      if (accion.rutaDestino && accion.estadoAnterior !== undefined && !String(accion.rutaDestino).startsWith('pancha_propuestas/')) {
+        await rtdbRequest(env, accion.rutaDestino, 'PUT', accion.estadoAnterior);
+      }
+      if (accion.propuestaId) {
+        await rtdbRequest(env, `pancha_propuestas/${sanitizeRtdbKey(accion.propuestaId)}`, 'PATCH', {
+          estado: 'DESHECHA',
+          deshechoPor: actor,
+          deshechoPorUid: authInfo.uid,
+          deshechoEn: { '.sv': 'timestamp' }
+        });
+      }
+      await rtdbRequest(env, `pancha_acciones/${id}`, 'PATCH', {
+        estado: 'DESHECHA',
+        deshechoPor: actor,
+        deshechoPorUid: authInfo.uid,
+        deshechoEn: { '.sv': 'timestamp' }
+      });
+      return jsonResponse({ ok: true, id, estado: 'DESHECHA' }, 200, origin);
+    } catch (err) {
+      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+    }
+  }
+
   return async function fetchHandler(request, env = {}) {
     const url = new URL(request.url);
     const origin = resolveAllowedOrigin(request, env);
@@ -798,6 +1054,26 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       }
       return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, error: { code: -32601, message: 'Method not supported' } }, 400, origin);
     }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/autonomia') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handleAutonomia(request, env, authInfo, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/propuestas/aprobar') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handlePropuestaDecision(request, env, authInfo, origin, 'APROBADA');
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/propuestas/rechazar') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handlePropuestaDecision(request, env, authInfo, origin, 'RECHAZADA');
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/acciones/deshacer') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handleAccionDeshacer(request, env, authInfo, origin);
+    }
     if (request.method === 'POST' && (url.pathname === '/api/pancha/analizar' || url.pathname === '/api/pancha/diagnostico')) {
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
@@ -807,6 +1083,85 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
     return jsonResponse({ ok: false, errorCode: 'NOT_FOUND' }, 404, origin);
   };
+}
+
+export class RateLimiterDO {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          minute_window INTEGER NOT NULL,
+          minute_count INTEGER NOT NULL,
+          day_key TEXT NOT NULL,
+          day_count INTEGER NOT NULL
+        )
+      `);
+    });
+  }
+
+  async fetch(request) {
+    if (request.method !== 'POST') {
+      return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
+    }
+    const { perMin = 12, perDay = 120, now = Date.now() } = await request.json().catch(() => ({}));
+    const minuteWindow = Math.floor(now / 60000);
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+
+    const rows = this.ctx.storage.sql.exec('SELECT minute_window, minute_count, day_key, day_count FROM rate_limits WHERE id = 1').toArray();
+    let curMinWin = minuteWindow;
+    let curMinCount = 0;
+    let curDayKey = dayKey;
+    let curDayCount = 0;
+
+    if (rows.length > 0) {
+      const r = rows[0];
+      curMinWin = Number(r.minute_window);
+      curMinCount = Number(r.minute_count);
+      curDayKey = String(r.day_key);
+      curDayCount = Number(r.day_count);
+      if (curMinWin !== minuteWindow) {
+        curMinWin = minuteWindow;
+        curMinCount = 0;
+      }
+      if (curDayKey !== dayKey) {
+        curDayKey = dayKey;
+        curDayCount = 0;
+      }
+    }
+
+    if (curMinCount >= perMin) {
+      return Response.json({ allowed: false, retryAfter: 60, remainingDay: Math.max(0, perDay - curDayCount) });
+    }
+    if (curDayCount >= perDay) {
+      return Response.json({ allowed: false, retryAfter: 3600, remainingDay: 0 });
+    }
+
+    curMinCount += 1;
+    curDayCount += 1;
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO rate_limits (id, minute_window, minute_count, day_key, day_count)
+       VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         minute_window = excluded.minute_window,
+         minute_count = excluded.minute_count,
+         day_key = excluded.day_key,
+         day_count = excluded.day_count`,
+      curMinWin,
+      curMinCount,
+      curDayKey,
+      curDayCount
+    );
+
+    return Response.json({
+      allowed: true,
+      retryAfter: 0,
+      remainingDay: Math.max(0, perDay - curDayCount)
+    });
+  }
 }
 
 const defaultHandler = createPanchaWorkerHandler();

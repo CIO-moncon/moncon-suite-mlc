@@ -5,6 +5,14 @@ compatibility_date = "2026-12-01"
 [ai]
 binding = "AI"
 
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiterDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiterDO"]
+
 [triggers]
 # Resumen proactivo matinal gratuito (08:00 America/Santiago en horario verano = 11:00 UTC)
 crons = ["0 11 * * *"]

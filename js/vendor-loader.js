@@ -14,6 +14,15 @@ const VENDORS = {
     global: 'Tesseract',
     url: 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js',
     integrity: 'sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ'
+  },
+  dexie: {
+    global: 'Dexie',
+    url: 'https://cdn.jsdelivr.net/npm/dexie@4.0.10/dist/dexie.min.js'
+  },
+  uplot: {
+    global: 'uPlot',
+    url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css'
   }
 };
 
@@ -25,6 +34,12 @@ export function loadVendor(name) {
   if (pendingLoads.has(name)) return pendingLoads.get(name);
 
   const promise = new Promise((resolve, reject) => {
+    if (cfg.cssUrl && !document.querySelector(`link[href="${cfg.cssUrl}"]`)) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = cfg.cssUrl;
+      document.head.appendChild(link);
+    }
     const script = document.createElement('script');
     script.src = cfg.url;
     if (cfg.integrity) {
@@ -46,3 +61,5 @@ export function loadVendor(name) {
 
 export const ensureXLSX = () => loadVendor('xlsx');
 export const ensureTesseract = () => loadVendor('tesseract');
+export const ensureDexie = () => loadVendor('dexie');
+export const ensureUPlot = () => loadVendor('uplot');

@@ -10,8 +10,9 @@
 //   y Supresión temporal en `moncon_alarmas_estado_v1`.
 // ============================================================================
 
-import { db, ref, onValue, update } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17x';
+import { db, ref, onValue, update, get } from './firebase-config.js';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
 import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-17q';
 import {
@@ -352,8 +353,32 @@ function initPortalHeatmap() {
     renderPortalHeatmapAndAlarms();
   }, () => {});
 
-  onValue(ref(db, COL.ciclosRecords || 'moncon_ciclos_records_v3'), (s) => {
-    cache.ciclos = s.val() || [];
+  leerRegistrosCache('portal_resumen').then((cached) => {
+    if (cached && Object.keys(cached).length && (!cache.ciclos || cache.ciclos.length === 0)) {
+      cache.ciclos = Object.values(cached).map((r) => ({
+        e: r.mh,
+        fe: r.ultimaMedicion || '',
+        om: r.ultimaOm || '',
+        r: r.estadoCiclo === 'DENTRO_CICLO' ? 1 : 0
+      }));
+      renderPortalHeatmapAndAlarms();
+    }
+  }).catch(() => {});
+
+  onValue(ref(db, COL.equiposResumen || 'equipos_resumen_v1'), async (s) => {
+    const val = s.val();
+    if (val && Object.keys(val).length > 0) {
+      cache.ciclos = Object.values(val).map((r) => ({
+        e: r.mh,
+        fe: r.ultimaMedicion || '',
+        om: r.ultimaOm || '',
+        r: r.estadoCiclo === 'DENTRO_CICLO' ? 1 : 0
+      }));
+      guardarRegistrosCache('portal_resumen', val).catch(() => {});
+    } else {
+      const legacy = await get(ref(db, COL.ciclosRecords || 'moncon_ciclos_records_v3')).catch(() => null);
+      cache.ciclos = (legacy && legacy.val()) || [];
+    }
     renderPortalHeatmapAndAlarms();
   }, () => {});
 

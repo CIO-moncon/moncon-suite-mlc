@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, update, remove, get, push, query, limitToLast, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, update, remove, get, push, query, limitToLast, onDisconnect, orderByChild, equalTo, startAt, endAt } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
@@ -18,4 +18,4 @@ const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
-export { ref, onValue, set, update, remove, get, push, query, limitToLast, onDisconnect, storageRef, uploadBytesResumable, getDownloadURL };
+export { ref, onValue, set, update, remove, get, push, query, limitToLast, onDisconnect, orderByChild, equalTo, startAt, endAt, storageRef, uploadBytesResumable, getDownloadURL };
