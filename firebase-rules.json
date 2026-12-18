@@ -136,6 +136,16 @@
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
     },
 
+    "ciclos_dinamicos_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": false
+    },
+
+    "pancha_metricas_autonomia_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": false
+    },
+
     "pancha_propuestas": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": false

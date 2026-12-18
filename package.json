@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/fase1-core.test.mjs tests/fase2-cruce-ciclos-sap.test.mjs tests/fase3-wcag-contrast.test.mjs tests/fase4-proteccion-edicion.test.mjs tests/fase5-agentes-mcp.test.mjs tests/fase6-predictivo.test.mjs tests/import-incremental.test.mjs"
+    "test": "node --test tests/fase1-core.test.mjs tests/fase2-cruce-ciclos-sap.test.mjs tests/fase3-wcag-contrast.test.mjs tests/fase4-proteccion-edicion.test.mjs tests/fase5-agentes-mcp.test.mjs tests/fase6-predictivo.test.mjs tests/fase7-autonomo.test.mjs tests/fase8-terreno-termografia.test.mjs tests/import-incremental.test.mjs"
   },
   "devDependencies": {
     "vite": "^6.2.0",

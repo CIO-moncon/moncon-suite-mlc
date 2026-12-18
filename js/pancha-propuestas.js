@@ -115,9 +115,12 @@ function renderBandeja() {
         </div>
         <div class="text-[11px] text-[var(--mp-text)]">${esc(p.motivo || p.tipo)}</div>
         ${canApprove() ? `
-          <div class="flex items-center gap-1.5 pt-1">
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
             <button type="button" data-prop-approve="${esc(p.id)}" data-write-action="1" class="mp-btn mp-btn--primary py-1 px-2 text-[11px]">Aprobar</button>
             <button type="button" data-prop-reject="${esc(p.id)}" data-write-action="1" class="mp-btn py-1 px-2 text-[11px]">Rechazar</button>
+            <button type="button" data-prop-fb="util" data-prop-tipo="${esc(p.tipo || 'general')}" data-prop-mh="${esc(p.mh || '')}" class="mp-btn py-0.5 px-2 text-[10px]">Útil</button>
+            <button type="button" data-prop-fb="no_util" data-prop-tipo="${esc(p.tipo || 'general')}" data-prop-mh="${esc(p.mh || '')}" class="mp-btn py-0.5 px-2 text-[10px]">No útil</button>
+            <button type="button" data-prop-fb="corregir" data-prop-tipo="${esc(p.tipo || 'general')}" data-prop-mh="${esc(p.mh || '')}" class="mp-btn py-0.5 px-2 text-[10px]">Corregir</button>
           </div>
         ` : ''}
       </div>
@@ -172,6 +175,25 @@ function renderBandeja() {
         window.MonconUI?.toast('Propuesta aprobada y trazada en el servidor.', { type: 'success' });
       } catch (err) {
         window.MonconUI?.toast(`No se pudo aprobar: ${err.message}`, { type: 'error' });
+      }
+    });
+  });
+
+  host.querySelectorAll('[data-prop-fb]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const voto = btn.getAttribute('data-prop-fb');
+      const tipo = btn.getAttribute('data-prop-tipo') || 'general';
+      const mh = btn.getAttribute('data-prop-mh') || '';
+      let correccion = '';
+      if (voto === 'corregir') {
+        correccion = window.prompt(`Corrección para memoria de ${mh || 'planta'}:`, '') || '';
+        if (!correccion.trim()) return;
+      }
+      try {
+        await postWorkerPancha('/api/pancha/feedback', { voto, tipo, mh, correccion });
+        window.MonconUI?.toast('Feedback registrado para aprendizaje de Panchita.', { type: 'success' });
+      } catch (err) {
+        window.MonconUI?.toast(`Error registrando feedback: ${err.message}`, { type: 'error' });
       }
     });
   });

@@ -22,8 +22,8 @@ tag = "v2"
 new_sqlite_classes = ["PanchaAgentDO"]
 
 [triggers]
-# Resumen proactivo matinal gratuito (08:00 America/Santiago en horario verano = 11:00 UTC)
-crons = ["0 11 * * *"]
+# Ciclo autónomo cada 2 horas en turno + resumen matinal
+crons = ["0 */2 * * *"]
 
 [vars]
 FIREBASE_PROJECT_ID = "dashboard-vulnerabilidades-mlc"

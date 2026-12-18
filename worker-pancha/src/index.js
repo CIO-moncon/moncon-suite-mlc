@@ -15,6 +15,7 @@
 // - Cooldown en 429; exclusión hasta recarga en 404.
 import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
 import { ejecutarFlujoAgente } from './agentes/orquestador.js';
+import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -1209,6 +1210,55 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       return handleAlarmaEstado(request, env, authInfo, origin, 'SUPRIMIR');
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/feedback') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+      const body = await request.json().catch(() => ({}));
+      const tipo = sanitizeRtdbKey(body.tipo || 'general');
+      const voto = String(body.voto || '').toLowerCase(); // 'util' | 'no_util' | 'corregir'
+      const mh = sanitizeRtdbKey(body.mh || '').toUpperCase();
+      const correccion = String(body.correccion || '').trim().slice(0, 400);
+      const metricaActual = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
+      const { metrica, evaluacion } = registrarResultadoDecision(metricaActual || {}, voto === 'util');
+      await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'PUT', metrica);
+      if (mh && correccion) {
+        const memId = sanitizeRtdbKey(`fb_${nowFn()}`);
+        await rtdbRequest(env, `pancha_memoria/${mh}/${memId}`, 'PUT', {
+          tipo: 'correccion',
+          voto,
+          correccion,
+          autor: authInfo.email || authInfo.uid,
+          cuando: { '.sv': 'timestamp' }
+        });
+      }
+      return jsonResponse({ ok: true, metrica, evaluacion }, 200, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/ciclo-autonomo') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+      const store = {
+        read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
+        write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+      };
+      const [cfgAuto, activos, predictivos] = await Promise.all([
+        store.read('configuracion_ia/pancha/autonomia'),
+        store.read('activos_criticos'),
+        store.read('resultados_predictivos_v1')
+      ]);
+      const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
+      const fechaHoyISO = new Date(nowFn() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const out = await ejecutarCicloAutonomo({
+        autonomiaActiva,
+        fechaHoyISO,
+        activos: activos || {},
+        predictivos: predictivos || {},
+        store,
+        notificarNtfy: (msg) => enviarAvisoNtfy(env, msg)
+      });
+      return jsonResponse(out, 200, origin);
     }
     if (request.method === 'POST' && (url.pathname === '/api/pancha/analizar' || url.pathname === '/api/pancha/diagnostico')) {
       const authInfo = await verifyFirebaseAuth(request, env);
