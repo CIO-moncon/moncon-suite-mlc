@@ -9,3 +9,6 @@ lifelines>=0.29.0    # MIT
 reliability>=0.8.16  # LGPL-3.0 (solo como librería)
 progpy>=1.7.0        # NASA Open Source Agreement (NOSA)
 chronos-forecasting>=1.4.0  # Apache-2.0 (Chronos-Bolt tiny en CPU)
+pyarrow>=17.0.0              # Apache-2.0 (copia nocturna a Parquet)
+tsfresh>=0.20.3              # MIT (características por punto)
+sktime>=0.34.0               # BSD-3-Clause (selección de modelo por MAE)

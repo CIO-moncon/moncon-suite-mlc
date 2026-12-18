@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mediciones por TAG — MONCON Suite</title>
@@ -18,11 +17,12 @@
     .sev-insatisfactorio { background: #fffbeb !important; color: #b45309 !important; border-color: #fcd34d !important; font-weight: 700; }
     .sev-inaceptable { background: #fff1f2 !important; color: #be123c !important; border-color: #fda4af !important; font-weight: 800; }
   </style>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-18a" />
   <script>
     (function () {
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
@@ -30,6 +30,8 @@
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>

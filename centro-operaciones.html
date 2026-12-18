@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
@@ -15,11 +14,12 @@
       font-variant-numeric: tabular-nums;
     }
   </style>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-18a" />
   <script>
     (function () {
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
@@ -27,6 +27,8 @@
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
@@ -67,7 +69,7 @@
     </div>
   </header>
 
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+  <main data-zona-datos="neutra" class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
 
     <!-- Buscador MH + Salud Integral + Motor de Decisiones -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">

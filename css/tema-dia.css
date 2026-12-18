@@ -1,0 +1,398 @@
+/* =============================================================================
+   MONCON Suite — css/tema-dia.css
+   Etapa 4: Sistema visual "Ciclo del Día" + Tarjetas de vidrio esmerilado
+   -----------------------------------------------------------------------------
+   - 6 fases calculadas con salida/puesta de sol reales de Vallenar (-28.58, -70.76)
+     en hora America/Santiago: madrugada, amanecer, manana, tarde, atardecer, noche.
+   - 4 modos seleccionables: auto | claro | oscuro | turno-noche (21:00–07:00).
+   - Colores de alarma ISA-18.2 FIJOS en todas las fases y modos.
+   - Fondos sin rojo, naranjo, amarillo ni verde saturados (cumple ISA-101).
+   - En vistas de datos densas (data-zona-datos="neutra"), el degradado solo se
+     muestra en encabezado y márgenes.
+   ============================================================================= */
+
+/* Propiedades registrables para transición suave (~60 s) entre fases */
+@property --dia-bg-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #EEF2F7;
+}
+@property --dia-bg-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #E5ECF4;
+}
+@property --dia-bg-bot {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #DCE5F0;
+}
+
+:root {
+  /* Tipografía propia MONCON (piloto con fallbacks locales; @fontsource en build Vite) */
+  --font-display: 'Fraunces', 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Identidad MONCON */
+  --moncon-acento: #0B5FA5;
+  --moncon-acento-hover: #084B83;
+
+  /* Alarmas ISA-18.2 FIJAS en todas las fases y modos (WCAG AA >= 4.5:1 con texto blanco) */
+  --isa-crit: #C62828;
+  --isa-crit-bg: rgba(198, 40, 40, 0.14);
+  --isa-crit-border: #C62828;
+  --isa-warn: #B45309;
+  --isa-warn-bg: rgba(180, 83, 9, 0.14);
+  --isa-warn-border: #B45309;
+  --isa-ok: #047857;
+  --isa-ok-bg: rgba(4, 120, 87, 0.14);
+  --isa-ok-border: #047857;
+  --isa-info: #0369A1;
+  --isa-info-bg: rgba(3, 105, 161, 0.14);
+  --isa-info-border: #0369A1;
+
+  /* Superficie de vidrio esmerilado por defecto */
+  --dia-glass-bg: rgba(255, 255, 255, 0.80);
+  --dia-glass-border: rgba(30, 41, 59, 0.18);
+  --dia-glass-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --dia-glass-radius: 18px;
+  --dia-glass-blur: 16px;
+
+  /* Texto por defecto (claro) */
+  --dia-text: #0F172A;
+  --dia-text-muted: #475569;
+  --dia-border-strong: #64748B;
+
+  /* Transición suave entre fases */
+  --dia-transition-time: 60s;
+}
+
+/* ---------- 6 FASES DEL DÍA (solo tonos neutros, azulados y pizarra suaves) ---------- */
+
+/* 1. Madrugada (00:00 → antes del alba) */
+:root[data-fase-dia="madrugada"],
+:root[data-fase-dia="madrugada"][data-tema-efectivo="dark"] {
+  --dia-bg-top: #0B1220;
+  --dia-bg-mid: #111A2C;
+  --dia-bg-bot: #172338;
+  --dia-glass-bg: rgba(17, 26, 44, 0.82);
+  --dia-glass-border: rgba(148, 163, 184, 0.32);
+  --dia-glass-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+  --dia-text: #F1F5F9;
+  --dia-text-muted: #CBD5E1;
+  --dia-border-strong: #94A3B8;
+}
+
+/* 2. Amanecer (alba → salida sol + 60 min) */
+:root[data-fase-dia="amanecer"] {
+  --dia-bg-top: #DCE6F2;
+  --dia-bg-mid: #E8EEF5;
+  --dia-bg-bot: #EFEFF4;
+  --dia-glass-bg: rgba(255, 255, 255, 0.82);
+  --dia-glass-border: rgba(51, 65, 85, 0.22);
+  --dia-glass-shadow: 0 12px 30px -14px rgba(30, 41, 59, 0.16);
+  --dia-text: #0F172A;
+  --dia-text-muted: #334155;
+  --dia-border-strong: #475569;
+}
+
+/* 3. Mañana (post amanecer → mediodía solar) */
+:root[data-fase-dia="manana"] {
+  --dia-bg-top: #E6EFF8;
+  --dia-bg-mid: #F0F5FA;
+  --dia-bg-bot: #F5F7FA;
+  --dia-glass-bg: rgba(255, 255, 255, 0.85);
+  --dia-glass-border: rgba(51, 65, 85, 0.20);
+  --dia-glass-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.14);
+  --dia-text: #0F172A;
+  --dia-text-muted: #334155;
+  --dia-border-strong: #475569;
+}
+
+/* 4. Tarde (mediodía → puesta sol - 60 min) */
+:root[data-fase-dia="tarde"] {
+  --dia-bg-top: #E4ECF5;
+  --dia-bg-mid: #ECEFF4;
+  --dia-bg-bot: #F3F4F6;
+  --dia-glass-bg: rgba(255, 255, 255, 0.84);
+  --dia-glass-border: rgba(51, 65, 85, 0.22);
+  --dia-glass-shadow: 0 12px 30px -14px rgba(15, 23, 42, 0.15);
+  --dia-text: #0F172A;
+  --dia-text-muted: #334155;
+  --dia-border-strong: #475569;
+}
+
+/* 5. Atardecer (puesta sol - 60 min → crepúsculo) */
+:root[data-fase-dia="atardecer"] {
+  --dia-bg-top: #D6DFEC;
+  --dia-bg-mid: #E2E6EE;
+  --dia-bg-bot: #E7E9EF;
+  --dia-glass-bg: rgba(255, 255, 255, 0.80);
+  --dia-glass-border: rgba(30, 41, 59, 0.26);
+  --dia-glass-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.18);
+  --dia-text: #0F172A;
+  --dia-text-muted: #334155;
+  --dia-border-strong: #475569;
+}
+
+/* 6. Noche (después del crepúsculo → 00:00) */
+:root[data-fase-dia="noche"],
+:root[data-fase-dia="noche"][data-tema-efectivo="dark"] {
+  --dia-bg-top: #0D1526;
+  --dia-bg-mid: #131E33;
+  --dia-bg-bot: #192640;
+  --dia-glass-bg: rgba(19, 30, 51, 0.82);
+  --dia-glass-border: rgba(148, 163, 184, 0.34);
+  --dia-glass-shadow: 0 16px 38px -14px rgba(0, 0, 0, 0.68);
+  --dia-text: #F8FAFC;
+  --dia-text-muted: #CBD5E1;
+  --dia-border-strong: #94A3B8;
+}
+
+/* ---------- 4 MODOS EXPLÍCITOS (sobrescriben cuando no es "auto") ---------- */
+
+:root[data-modo-tema="claro"] {
+  --dia-bg-top: #E6EFF8;
+  --dia-bg-mid: #F0F5FA;
+  --dia-bg-bot: #F5F7FA;
+  --dia-glass-bg: rgba(255, 255, 255, 0.85);
+  --dia-glass-border: rgba(51, 65, 85, 0.22);
+  --dia-text: #0F172A;
+  --dia-text-muted: #334155;
+  --dia-border-strong: #475569;
+}
+
+:root[data-modo-tema="oscuro"] {
+  --dia-bg-top: #0D1526;
+  --dia-bg-mid: #131E33;
+  --dia-bg-bot: #192640;
+  --dia-glass-bg: rgba(19, 30, 51, 0.84);
+  --dia-glass-border: rgba(148, 163, 184, 0.34);
+  --dia-text: #F8FAFC;
+  --dia-text-muted: #CBD5E1;
+  --dia-border-strong: #94A3B8;
+}
+
+:root[data-modo-tema="turno-noche"][data-turno-noche-activo="true"] {
+  --dia-bg-top: #090E18;
+  --dia-bg-mid: #0E1524;
+  --dia-bg-bot: #131D30;
+  --dia-glass-bg: rgba(14, 21, 36, 0.86);
+  --dia-glass-border: rgba(148, 163, 184, 0.30);
+  --dia-text: #E2E8F0;
+  --dia-text-muted: #B6C2D2;
+  --dia-border-strong: #7B8FA8;
+}
+
+/* ---------- Aplicación del fondo degradado suave ---------- */
+body.ciclo-dia-activo {
+  background: linear-gradient(180deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
+  color: var(--dia-text);
+  font-family: var(--font-sans);
+  transition:
+    --dia-bg-top var(--dia-transition-time) ease,
+    --dia-bg-mid var(--dia-transition-time) ease,
+    --dia-bg-bot var(--dia-transition-time) ease;
+}
+
+/* Vistas densas de datos: degradado solo en encabezado y márgenes, área de datos neutra */
+body.ciclo-dia-activo [data-zona-datos="neutra"] {
+  background: var(--mp-surface, #FFFFFF);
+  border-radius: var(--dia-glass-radius);
+  padding: 0.5rem;
+}
+html[data-theme="dark"] body.ciclo-dia-activo [data-zona-datos="neutra"] {
+  background: var(--mp-surface, #111827);
+}
+
+/* Tipografía editorial para saludo y títulos principales del piloto */
+.dia-titulo-editorial {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.dia-cifra-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Tarjeta vidrio esmerilado */
+.dia-tarjeta {
+  background: var(--dia-glass-bg);
+  -webkit-backdrop-filter: blur(var(--dia-glass-blur));
+  backdrop-filter: blur(var(--dia-glass-blur));
+  border: 1px solid var(--dia-glass-border);
+  border-radius: var(--dia-glass-radius);
+  box-shadow: var(--dia-glass-shadow);
+  color: var(--dia-text);
+  padding: 1.125rem 1.25rem;
+  animation: dia-fade-in 200ms ease-out both;
+}
+
+.dia-tarjeta__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+
+.dia-tarjeta__titulo {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dia-text-muted);
+}
+
+.dia-tarjeta__hora {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--dia-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dia-tarjeta__valor {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--dia-text);
+}
+
+.dia-tarjeta__sub {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--dia-text-muted);
+}
+
+.dia-tarjeta__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.dia-tarjeta__badge--crit { background-color: var(--isa-crit); }
+.dia-tarjeta__badge--warn { background-color: var(--isa-warn); }
+.dia-tarjeta__badge--ok   { background-color: var(--isa-ok); }
+.dia-tarjeta__badge--info { background-color: var(--isa-info); }
+
+.dia-tarjeta--crit { border-top: 3px solid var(--isa-crit); }
+.dia-tarjeta--warn { border-top: 3px solid var(--isa-warn); }
+.dia-tarjeta--ok   { border-top: 3px solid var(--isa-ok); }
+.dia-tarjeta--info { border-top: 3px solid var(--isa-info); }
+
+.dia-tarjeta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.dia-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid var(--dia-border-strong);
+  background: transparent;
+  color: var(--dia-text);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+.dia-btn:hover { background: rgba(148, 163, 184, 0.18); }
+.dia-btn--primario {
+  background: var(--moncon-acento);
+  border-color: var(--moncon-acento);
+  color: #FFFFFF;
+}
+.dia-btn--primario:hover { background: var(--moncon-acento-hover); }
+.dia-btn--aprobar {
+  background: var(--isa-ok);
+  border-color: var(--isa-ok);
+  color: #FFFFFF;
+}
+.dia-btn--descartar {
+  background: transparent;
+  border-color: var(--isa-crit);
+  color: var(--isa-crit);
+}
+.dia-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Grid de tarjetas reordenables en Inicio */
+.dia-inicio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.dia-tarjeta-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.dia-tarjeta-ctrl button {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--dia-glass-border);
+  background: transparent;
+  color: var(--dia-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.dia-tarjeta-ctrl button:hover {
+  color: var(--dia-text);
+  border-color: var(--dia-border-strong);
+}
+
+/* Selector de modo Ciclo del Día */
+.dia-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #F1F5F9;
+}
+.dia-selector select {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dia-selector select option {
+  color: #0F172A;
+  background: #FFFFFF;
+}
+
+/* Animación sutil de entrada (fade + 8px, 200ms) */
+@keyframes dia-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dia-transition-time: 0s; }
+  body.ciclo-dia-activo { transition: none; }
+  .dia-tarjeta { animation: none; }
+}

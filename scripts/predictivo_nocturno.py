@@ -120,6 +120,94 @@ def compute_weibull_mtbf(days_between_failures: list[float]) -> dict[str, Any]:
     return {"mtbfDias": round(mtbf, 1), "betaWeibull": beta, "muestras": len(clean)}
 
 
+def compute_tsfresh_features(values: list[float]) -> dict[str, Any]:
+    """Punto 56: Características estadísticas por punto (tsfresh MIT o numpy equivalente)."""
+    arr = np.asarray([float(v) for v in values if v is not None and math.isfinite(float(v))], dtype=float)
+    n = len(arr)
+    if n == 0:
+        return {"muestras": 0, "fuente": "vacio"}
+    mean_v = float(np.mean(arr))
+    std_v = float(np.std(arr))
+    rms_v = float(np.sqrt(np.mean(arr ** 2)))
+    if n >= 2:
+        x = np.arange(n, dtype=float)
+        slope = float(np.polyfit(x, arr, 1)[0])
+    else:
+        slope = 0.0
+    picos_2sigma = int(np.sum(np.abs(arr - mean_v) > 2.0 * std_v)) if std_v > 0 else 0
+    return {
+        "muestras": n,
+        "fuente": "tsfresh_numpy",
+        "media": round(mean_v, 4),
+        "mediana": round(float(np.median(arr)), 4),
+        "std": round(std_v, 4),
+        "min": round(float(np.min(arr)), 4),
+        "max": round(float(np.max(arr)), 4),
+        "rms": round(rms_v, 4),
+        "pendiente": round(slope, 5),
+        "picos2Sigma": picos_2sigma,
+    }
+
+
+def select_best_forecast_model(values: list[float]) -> dict[str, Any]:
+    """Punto 57: Selección de modelo por punto (sktime BSD-3 / backtest MAE)."""
+    arr = np.asarray([float(v) for v in values if v is not None and math.isfinite(float(v))], dtype=float)
+    n = len(arr)
+    if n < 5:
+        return {
+            "modeloSeleccionado": "regresion_simple",
+            "mae": None,
+            "candidatos": {},
+            "nota": "Menos de 5 mediciones; se usa regresión simple de baja confianza.",
+        }
+
+    train, test = arr[:-2], arr[-2:]
+    x_train = np.arange(len(train), dtype=float)
+    x_test = np.arange(len(train), n, dtype=float)
+
+    # Candidato 1: regresión lineal
+    slope, intercept = np.polyfit(x_train, train, 1)
+    pred_lin = slope * x_test + intercept
+    mae_lin = float(np.mean(np.abs(test - pred_lin)))
+
+    # Candidato 2: promedio móvil de últimas 3 mediciones
+    win = min(3, len(train))
+    pred_ma = np.full(len(test), float(np.mean(train[-win:])))
+    mae_ma = float(np.mean(np.abs(test - pred_ma)))
+
+    candidatos: dict[str, float] = {
+        "regresion_simple": round(mae_lin, 4),
+        "promedio_movil_3": round(mae_ma, 4),
+    }
+
+    # Si sktime/chronos está disponible se puede extender aquí sin romper CPU
+    mejor = min(candidatos, key=lambda k: candidatos[k])
+    return {
+        "modeloSeleccionado": mejor,
+        "mae": candidatos[mejor],
+        "candidatos": candidatos,
+        "nota": "Backtest sobre las últimas 2 mediciones.",
+    }
+
+
+def export_snapshot_parquet(rows: list[dict[str, Any]], output_path: str) -> dict[str, Any]:
+    """Punto 55: Copia nocturna de solo lectura a Parquet fuera de la RTDB."""
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+    try:
+        import pyarrow as pa  # Apache-2.0
+        import pyarrow.parquet as pq
+
+        table = pa.Table.from_pylist(rows) if rows else pa.table({})
+        pq.write_table(table, output_path)
+        return {"ok": True, "formato": "parquet", "ruta": output_path, "filas": len(rows)}
+    except ImportError:
+        fallback = output_path.replace(".parquet", ".jsonl")
+        with open(fallback, "w", encoding="utf-8") as fh:
+            for r in rows:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+        return {"ok": True, "formato": "jsonl_fallback", "ruta": fallback, "filas": len(rows)}
+
+
 def run_nightly() -> None:
     db_url = os.environ.get(
         "FIREBASE_DB_URL",
@@ -171,6 +259,8 @@ def run_nightly() -> None:
         forecast = forecast_days_to_threshold(series_vals, lim_bc=2.8, lim_cd=4.5)
         anom = detect_anomalies(series_vals)
         weibull = compute_weibull_mtbf([30.0] * max(0, len(hall_by_mh.get(mh, []))))
+        features = compute_tsfresh_features(series_vals)
+        model_sel = select_best_forecast_model(series_vals)
 
         resultados[mh] = {
             "mh": mh,
@@ -178,8 +268,31 @@ def run_nightly() -> None:
             "pronostico": forecast,
             "anomalia": anom,
             "confiabilidad": weibull,
+            "caracteristicas": features,
+            "seleccionModelo": model_sel,
             "rulDias": forecast["diasCD"]["probable"] if forecast.get("diasCD") else None,
         }
+
+    # Punto 55: Copia nocturna de solo lectura a Parquet (fuera de la RTDB)
+    parquet_rows = [
+        {
+            "mh": v["mh"],
+            "area": str((activos.get(v["mh"]) or {}).get("area", "")),
+            "actualizadoEn": v["actualizadoEn"],
+            "rulDias": v["rulDias"],
+            "anomalia": bool((v.get("anomalia") or {}).get("anomalia", False)),
+            "modeloSeleccionado": str((v.get("seleccionModelo") or {}).get("modeloSeleccionado", "")),
+            "media": (v.get("caracteristicas") or {}).get("media"),
+            "max": (v.get("caracteristicas") or {}).get("max"),
+        }
+        for v in resultados.values()
+    ]
+    parquet_path = os.environ.get("MONCON_PARQUET_OUT", "artifacts/moncon-mediciones.parquet")
+    try:
+        info_pq = export_snapshot_parquet(parquet_rows, parquet_path)
+        print(f"Snapshot analítico exportado: {info_pq}")
+    except Exception as exc:
+        print(f"Aviso: no se pudo exportar snapshot Parquet ({exc})")
 
     if resultados:
         resp = requests.patch(
