@@ -312,6 +312,43 @@ export async function diagnosticarPancha({ includeVision = true } = {}) {
   return { ok: operativas > 0, operativas, total: rutas.length, rutas };
 }
 
+export async function llamarHerramientaMcp(name, args = {}, { timeoutMs = 15000 } = {}) {
+  const cfg = await obtenerConfigPancha();
+  if (!cfg.workerUrl) throw new Error('WORKER_NOT_CONFIGURED');
+  const idToken = await getFirebaseIdToken();
+  const res = await fetchWithTimeout(`${cfg.workerUrl}/api/pancha/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: Date.now(),
+      method: 'tools/call',
+      params: { name, arguments: args }
+    })
+  }, timeoutMs);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.error) {
+    throw new Error((json.error && json.error.message) || `MCP_HTTP_${res.status}`);
+  }
+  return json.result || json;
+}
+
+export async function consultarAgentePancha({ prompt = '', modulo = '', mh = '', semanaPms = '' } = {}, { timeoutMs = 30000 } = {}) {
+  const cfg = await obtenerConfigPancha();
+  if (!cfg.workerUrl) throw new Error('WORKER_NOT_CONFIGURED');
+  const idToken = await getFirebaseIdToken();
+  const res = await fetchWithTimeout(`${cfg.workerUrl}/api/pancha/agente`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ prompt, modulo, mh, semanaPms })
+  }, timeoutMs);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.ok) {
+    throw new Error(json.errorCode || `AGENTE_HTTP_${res.status}`);
+  }
+  return json;
+}
+
 export function getMensajeFalloTotal() {
   return MENSAJE_FALLO_TOTAL;
 }

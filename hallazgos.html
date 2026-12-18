@@ -162,7 +162,7 @@
 
         <div class="flex items-center gap-2 text-xs text-slate-500">
           <span>Fecha referencia:</span>
-          <input type="date" id="todayRefInput" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 mono" />
+          <input type="date" id="todayRefInput" aria-label="Fecha de referencia" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 mono" />
         </div>
       </div>
 
@@ -174,13 +174,13 @@
         </div>
 
         <div>
-          <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Áreas</option>
           </select>
         </div>
 
         <div>
-          <select id="origenFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="origenFilter" aria-label="Filtrar por origen" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todos los Orígenes</option>
             <option value="TERRENO">Terreno / Inspección</option>
             <option value="PLATAFORMA">Plataforma de Análisis</option>
@@ -190,7 +190,7 @@
         </div>
 
         <div>
-          <select id="sevFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="sevFilter" aria-label="Filtrar por severidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Severidades</option>
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA">🟠 Alta (Alarma)</option>
@@ -199,7 +199,7 @@
         </div>
 
         <div>
-          <select id="techFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="techFilter" aria-label="Filtrar por técnica" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Técnicas</option>
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
@@ -350,7 +350,7 @@
           <i class="fa-solid fa-wand-magic-sparkles text-sky-700"></i>
           <span>Generar Minuta Ejecutiva para Jefatura (Desde Pantallazo WhatsApp)</span>
         </h3>
-        <button onclick="closeModal('gerenciaModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('gerenciaModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
 
       <p class="text-xs text-slate-500">Sube o arrastra un pantallazo de WhatsApp. La app leerá el texto mediante OCR, detectará los equipos y redactará un informe formal ordenado para enviar a la jefatura.</p>
@@ -386,7 +386,7 @@
               <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Vista Previa (Minuta Jefatura)</span>
               <span class="text-[10px] text-slate-500 mono">Mina Los Colorados</span>
             </div>
-            <textarea id="gerenciaReportOutput" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
+            <textarea id="gerenciaReportOutput" aria-label="Vista previa de la minuta para jefatura" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
           </div>
           <div class="flex gap-2">
             <button onclick="copyGerenciaReport()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5">
@@ -410,7 +410,7 @@
           <i class="fa-solid fa-camera text-blue-700"></i>
           <span>Registrar Hallazgo de Terreno</span>
         </h3>
-        <button onclick="closeModal('findingModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('findingModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -444,7 +444,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Técnica / Especialidad</label>
-          <select id="fTecnica" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fTecnica" aria-label="Técnica o especialidad" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
             <option value="Ultrasonido / END">Ultrasonido / END</option>
@@ -455,7 +455,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Origen del Hallazgo *</label>
-          <select id="fOrigen" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fOrigen" aria-label="Origen del hallazgo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="TERRENO">Terreno / Inspección en planta</option>
             <option value="PLATAFORMA">Plataforma de análisis</option>
             <option value="SAP">Aviso SAP / OM</option>
@@ -465,7 +465,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Severidad</label>
-          <select id="fSeveridad" onchange="applySeveritySuggestion()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fSeveridad" aria-label="Severidad" onchange="applySeveritySuggestion()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA" selected>🟠 Alta (Alarma)</option>
             <option value="MEDIA">🟡 Media (Observación)</option>
@@ -479,13 +479,13 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha Detección *</label>
-          <input type="date" id="fFechaDeteccion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          <input type="date" id="fFechaDeteccion" aria-label="Fecha de detección" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Frecuencia Seguimiento (Días)</label>
           <div class="flex flex-wrap gap-1.5">
-            <input type="number" id="fFreqDias" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input type="number" id="fFreqDias" aria-label="Frecuencia de seguimiento en días" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
             <button type="button" onclick="setFollowFreq(3)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">3D</button>
             <button type="button" onclick="setFollowFreq(7)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">7D</button>
             <button type="button" onclick="setFollowFreq(15)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">15D</button>
@@ -499,7 +499,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento *</label>
-          <input type="date" id="fProximoSeg" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-blue-500" />
+          <input type="date" id="fProximoSeg" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <label class="sm:col-span-3 flex items-start gap-2.5 bg-sky-50 border border-sky-200 rounded-xl p-3 cursor-pointer">
@@ -558,7 +558,7 @@
           <h3 id="findingDetailTitle" class="text-base font-bold text-slate-900"></h3>
           <p id="findingDetailSub" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button onclick="closeModal('findingDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('findingDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div id="findingDetailBody" class="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
     </div>
@@ -572,12 +572,12 @@
           <i class="fa-solid fa-circle-check text-emerald-700"></i>
           <span>Cerrar Hallazgo (Problema Resuelto)</span>
         </h3>
-        <button onclick="closeModal('resolveModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('resolveModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p id="resolveSubtitle" class="text-xs text-slate-500"></p>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Solución *</label>
-        <input type="date" id="rFechaSolucion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono" />
+        <input type="date" id="rFechaSolucion" aria-label="Fecha de solución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono" />
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Trabajo Realizado / Cierre Técnico *</label>
@@ -598,7 +598,7 @@
           <h3 id="areaDetailTitle" class="text-base font-bold text-slate-900"></h3>
           <p id="areaDetailSub" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button onclick="closeModal('areaDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('areaDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div id="areaDetailBody" class="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
     </div>
@@ -612,7 +612,7 @@
           <i class="fa-solid fa-sliders text-sky-700"></i>
           <span>Frecuencias Sugeridas</span>
         </h3>
-        <button onclick="closeModal('freqConfigModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('freqConfigModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p class="text-xs text-slate-500 leading-relaxed">
         Define cada cuántos días se propone el seguimiento según la severidad. Se aplica al crear un hallazgo y a las importaciones que no traigan frecuencia. Se guarda en este navegador.
@@ -620,17 +620,17 @@
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold text-rose-700 mb-1">🔴 Crítica</label>
-          <input type="number" id="cfgFreqCritica" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-rose-400" />
+          <input type="number" id="cfgFreqCritica" aria-label="Frecuencia para severidad crítica, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-rose-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
         <div>
           <label class="block text-xs font-semibold text-amber-700 mb-1">🟠 Alta</label>
-          <input type="number" id="cfgFreqAlta" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-amber-400" />
+          <input type="number" id="cfgFreqAlta" aria-label="Frecuencia para severidad alta, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-amber-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
         <div>
           <label class="block text-xs font-semibold text-sky-700 mb-1">🟡 Media</label>
-          <input type="number" id="cfgFreqMedia" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-400" />
+          <input type="number" id="cfgFreqMedia" aria-label="Frecuencia para severidad media, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
       </div>
@@ -654,17 +654,17 @@
           <i class="fa-solid fa-notes-medical text-sky-700"></i>
           <span>Registrar Seguimiento</span>
         </h3>
-        <button onclick="closeModal('followupModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('followupModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p id="followupSubtitle" class="text-xs text-slate-500"></p>
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Control *</label>
-          <input type="date" id="fuFecha" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
+          <input type="date" id="fuFecha" aria-label="Fecha de control" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento</label>
-          <input type="date" id="fuProxima" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-sky-500" />
+          <input type="date" id="fuProxima" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-sky-500" />
         </div>
       </div>
       <div>
@@ -684,7 +684,7 @@
     <div class="max-w-4xl w-full bg-[#F4F6F8] border border-slate-200 rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between">
         <h4 id="pvTitle" class="text-sm font-bold text-slate-900"></h4>
-        <button onclick="closeModal('photoViewerModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('photoViewerModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <img id="pvImg" src="" alt="Evidencia" class="max-h-[75vh] w-auto mx-auto rounded-xl border border-slate-200" />
       <p id="pvDesc" class="text-xs text-slate-500"></p>
@@ -699,7 +699,7 @@
           <h3 id="eqHistTitle" class="text-base font-bold text-slate-900"></h3>
           <p id="eqHistSub" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button onclick="closeModal('eqHistModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('eqHistModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div id="eqHistList" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
     </div>
@@ -713,9 +713,9 @@
           <i class="fa-brands fa-whatsapp text-emerald-700 text-lg"></i>
           <span id="waModalTitle">Reporte de Hallazgos Activos para WhatsApp</span>
         </h3>
-        <button onclick="closeModal('waModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" aria-label="Cerrar" onclick="closeModal('waModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <textarea id="waText" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-none"></textarea>
+      <textarea id="waText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-none"></textarea>
       <div class="flex justify-end gap-2">
         <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
         <button onclick="copyWaText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2">

@@ -30,7 +30,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-17x';
+} from './ciclos-sync.js?v=2026-12-18b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';

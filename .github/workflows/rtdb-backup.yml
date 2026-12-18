@@ -5,10 +5,22 @@ on:
     - cron: "0 4 * * *" # 01:00 America/Santiago (verano)
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: rtdb-backup
+  cancel-in-progress: false
+
 jobs:
   backup-rtdb:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Instalar dependencias mínimas
         run: python -m pip install --quiet google-auth requests
 
@@ -30,16 +42,33 @@ jobs:
           url = f"{os.environ['FIREBASE_DB_URL'].rstrip('/')}/.json"
           r = requests.get(url, headers={'Authorization': f'Bearer {creds.token}'}, timeout=120)
           r.raise_for_status()
-          stamp = datetime.datetime.utcnow().strftime('%Y-%m-%d')
+          stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
           out = f"rtdb-backup-{stamp}.json.gz"
           with gzip.open(out, 'wb') as f:
               f.write(r.content)
           print(f"Respaldo generado: {out} ({os.path.getsize(out)} bytes)")
           PY
 
+      # El repo es público: un artifact sin cifrar lo puede bajar cualquier
+      # usuario de GitHub. Se cifra con AES-256 (GnuPG, sin costo).
+      - name: Cifrar respaldo
+        env:
+          RTDB_BACKUP_PASSPHRASE: ${{ secrets.RTDB_BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$RTDB_BACKUP_PASSPHRASE" ]; then
+            echo "::error::Falta el secreto RTDB_BACKUP_PASSPHRASE; no se sube el respaldo sin cifrar."
+            exit 1
+          fi
+          for f in rtdb-backup-*.json.gz; do
+            gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                --passphrase "$RTDB_BACKUP_PASSPHRASE" -o "$f.gpg" "$f"
+            rm -f "$f"
+          done
+
       - name: Subir Artifact con retención de 30 días
         uses: actions/upload-artifact@v4
         with:
           name: rtdb-backup-${{ github.run_id }}
-          path: rtdb-backup-*.json.gz
+          path: rtdb-backup-*.json.gz.gpg
+          if-no-files-found: error
           retention-days: 30

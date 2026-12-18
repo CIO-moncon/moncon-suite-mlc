@@ -450,7 +450,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return accessToken;
   }
 
-  async function rtdbRequest(env, path, method = 'GET', body = undefined) {
+  async function rtdbRequest(env, path, method = 'GET', body = undefined, queryParams = null) {
     const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
     const cleanPath = String(path || '').replace(/^\/+/, '').replace(/\.json$/, '');
     const allowEmulator =
@@ -458,15 +458,21 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       String(env.ALLOW_EMULATOR_TOKENS || 'false').toLowerCase() === 'true';
 
     const serviceToken = await getFirebaseServiceAccessToken(env);
-    let url = `${dbBase}/${cleanPath}.json`;
-    const headers = {};
+    const qs = new URLSearchParams();
     if (serviceToken) {
-      url += `?access_token=${encodeURIComponent(serviceToken)}`;
+      qs.set('access_token', serviceToken);
     } else if (allowEmulator && env.EMULATOR_AUTH_SECRET) {
-      url += `?auth=${encodeURIComponent(env.EMULATOR_AUTH_SECRET)}`;
+      qs.set('auth', env.EMULATOR_AUTH_SECRET);
     } else if (!allowEmulator) {
       throw new Error('FIREBASE_SERVICE_ACCOUNT_MISSING');
     }
+    if (queryParams && typeof queryParams === 'object') {
+      for (const [k, v] of Object.entries(queryParams)) {
+        if (v !== undefined && v !== null) qs.set(k, String(v));
+      }
+    }
+    const url = `${dbBase}/${cleanPath}.json?${qs.toString()}`;
+    const headers = {};
 
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetchWithTimeout(
@@ -1125,7 +1131,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         const args = params.arguments || {};
         const store = {
           read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
-          write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+          write: (p, val) => rtdbRequest(env, p, 'PUT', val),
+          queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
+            orderBy: JSON.stringify(child),
+            equalTo: JSON.stringify(value)
+          }).catch(() => null)
         };
         const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
         const cfgMatrix = await store.read('configuracion_ia/pancha/autonomiaConfig');
@@ -1155,7 +1165,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const body = await request.json().catch(() => ({}));
       const store = {
         read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
-        write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+        write: (p, val) => rtdbRequest(env, p, 'PUT', val),
+        queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
+          orderBy: JSON.stringify(child),
+          equalTo: JSON.stringify(value)
+        }).catch(() => null)
       };
       const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
       const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
@@ -1241,7 +1255,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
       const store = {
         read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
-        write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+        write: (p, val) => rtdbRequest(env, p, 'PUT', val),
+        queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
+          orderBy: JSON.stringify(child),
+          equalTo: JSON.stringify(value)
+        }).catch(() => null)
       };
       const [cfgAuto, activos, predictivos] = await Promise.all([
         store.read('configuracion_ia/pancha/autonomia'),
@@ -1393,7 +1411,48 @@ export default {
     return defaultHandler(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
-    // Hook Cron Trigger diario (08:00 Chile): genera resumen matinal cuando FIREBASE_SERVICE_TOKEN está configurado
+    // Hook Cron Trigger diario (08:00 Chile): recalcula kpis_portal_v1 si hay credenciales
     console.log('[Pancha Cron] Tick programado:', event.cron, new Date().toISOString());
+    try {
+      const hasAuth = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (String(env.DEV_MODE || '').toLowerCase() === 'true' && env.EMULATOR_AUTH_SECRET);
+      if (!hasAuth) return;
+      const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
+      const tok = await getFirebaseServiceAccessToken(env).catch(() => null);
+      if (!tok) return;
+      const readNode = async (n) => {
+        const r = await fetch(`${dbBase}/${n}.json?access_token=${encodeURIComponent(tok)}`);
+        return r.ok ? r.json() : null;
+      };
+      const [resumen, activos, hallazgos, dynamox] = await Promise.all([
+        readNode('equipos_resumen_v1'),
+        readNode('activos_criticos'),
+        readNode('moncon_hallazgos_v4'),
+        readNode('moncon_sensores_dynamox_v1')
+      ]);
+      const mhRe = /^MH\d{3,6}[A-Z]?$/i;
+      const activosKeys = Object.entries(activos || {}).filter(([k]) => mhRe.test(k));
+      const criticos = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'CRITICO').length;
+      const alerta = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'ALERTA').length;
+      const hallAct = Object.values(hallazgos || {}).filter((h) => h && mhRe.test(String(h.equipo || '').trim()) && !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase()));
+      const hallEqs = new Set(hallAct.map((h) => String(h.equipo).trim().toUpperCase())).size;
+      const resVals = Object.values(resumen || {}).filter((r) => r && mhRe.test(String(r.mh || '').trim()));
+      const dentro = resVals.filter((r) => String(r.estadoCiclo || '').toUpperCase() === 'DENTRO_CICLO').length;
+      const dynSens = Object.values(dynamox || {}).filter((s) => s && mhRe.test(String(s.equipo || s.mh || s.codigoMh || s.asset || '').trim()));
+      const dynEqs = new Set(dynSens.map((s) => String(s.equipo || s.mh || s.codigoMh || s.asset).trim().toUpperCase())).size;
+      const payload = {
+        calculadoEn: new Date().toISOString(),
+        criticosActivos: { valor: criticos, enAlerta: alerta, universo: 'activos_criticos', universoTotal: activosKeys.length, etiqueta: `${activosKeys.length} activos críticos` },
+        hallazgosActivos: { valor: hallAct.length, equiposUnicos: hallEqs, universo: 'hallazgos_activos_registros', etiqueta: `${hallEqs} equipos con hallazgo activo` },
+        equiposCiclo: { valor: resVals.length, dentroCiclo: dentro, fueraCiclo: Math.max(0, resVals.length - dentro), porcentaje: resVals.length ? Math.round((dentro / resVals.length) * 100) : 0, universo: 'ruta_ciclo', etiqueta: `${resVals.length} en ruta de ciclo` },
+        dynamox: { sensores: dynSens.length, equipos: dynEqs, universo: 'dynamox_sensores', etiqueta: `${dynSens.length} sensores Dynamox · ${dynEqs} equipos` }
+      };
+      await fetch(`${dbBase}/kpis_portal_v1.json?access_token=${encodeURIComponent(tok)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.warn('[Pancha Cron] Error recalculando kpis_portal_v1:', err && err.message ? err.message : err);
+    }
   }
 };

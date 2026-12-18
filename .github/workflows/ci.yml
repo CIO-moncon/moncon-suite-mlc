@@ -6,18 +6,30 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# Un solo run por rama: el push nuevo cancela el anterior
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests-y-accesibilidad:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: worker-pancha/package-lock.json
 
       - name: Pruebas unitarias de la suite
         run: |
-          node --test tests/fase1-core.test.mjs tests/fase2-cruce-ciclos-sap.test.mjs tests/fase3-wcag-contrast.test.mjs tests/fase4-proteccion-edicion.test.mjs tests/fase5-agentes-mcp.test.mjs tests/fase6-predictivo.test.mjs tests/fase7-autonomo.test.mjs tests/fase8-terreno-termografia.test.mjs tests/import-incremental.test.mjs
+          # Toma todas las pruebas, también las que se agreguen después
+          node --test tests/*.test.mjs
 
       - name: Pruebas unitarias del Worker Pancha
         run: npm --prefix worker-pancha test

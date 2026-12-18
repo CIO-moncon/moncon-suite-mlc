@@ -22,7 +22,7 @@ import {
   endAt,
   limitToLast
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import {
   sanearLlaveRtdb,
   normalizarTextoLlave,
@@ -58,6 +58,8 @@ export {
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_IMPORTACIONES = COL.importaciones || 'importaciones';
 const NODE_RESUMEN = COL.equiposResumen || 'equipos_resumen_v1';
+const NODE_KPIS_PORTAL = COL.kpisPortal || 'kpis_portal_v1';
+const NODE_HEATMAP_8SEM = COL.heatmap8Sem || 'heatmap_8sem_v1';
 
 let workerSeq = 0;
 
@@ -172,6 +174,14 @@ export async function ejecutarImportacionIncremental({
       if (!mh || !patch) continue;
       entries.push([`${NODE_RESUMEN}/${sanearLlaveRtdb(mh)}`, patch]);
     }
+  }
+
+  entries.push([
+    `${NODE_KPIS_PORTAL}/ultimaImportacion`,
+    { modulo, nuevas: (diff.nuevas || []).length, modificadas: (diff.modificadas || []).length, actualizadoEn: Date.now() }
+  ]);
+  if (modulo === 'ciclos') {
+    entries.push([`${NODE_HEATMAP_8SEM}/ultimaActualizacion`, Date.now()]);
   }
 
   const lotes = partirEnLotes(entries, 500);

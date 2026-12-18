@@ -9,8 +9,8 @@
 // ============================================================================
 
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import { analizarConPancha, llamarHerramientaMcp, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 
 const FAB_ID = 'panchaFloatingRoot';
@@ -120,20 +120,6 @@ function buscarEquiposMh(query) {
   return [...exact, ...endsWith, ...contains].slice(0, 7);
 }
 
-/**
- * Extrae automáticamente la ficha, hallazgos, mediciones TAG y análisis de aceite
- * del equipo MH desde Firebase para que el analista no tenga que digitar datos.
- */
-function compactarJson(obj, maxChars = 1800) {
-  try {
-    const s = JSON.stringify(obj);
-    if (s.length <= maxChars) return obj;
-    return s.slice(0, maxChars) + '... (truncado)';
-  } catch (e) {
-    return null;
-  }
-}
-
 function resumirAceiteEquipo(rawAceite) {
   if (!rawAceite || typeof rawAceite !== 'object') return null;
   const comps = Object.values(rawAceite).filter((c) => c && typeof c === 'object');
@@ -175,6 +161,10 @@ function resumirAceiteEquipo(rawAceite) {
   });
 }
 
+/**
+ * Extrae el contexto completo del equipo MH vía herramientas MCP del Worker
+ * (/api/pancha/mcp tools/call), sin truncado manual ni descargas de nodos enteros.
+ */
 async function cargarContextoEquipoFirebase(mhCode) {
   const mh = String(mhCode || '').trim().toUpperCase();
   const resumen = {
@@ -184,79 +174,76 @@ async function cargarContextoEquipoFirebase(mhCode) {
     criticidad: '',
     condicion: '',
     descripcionHistorial: '',
-    mediciones: {}
+    mediciones: {},
+    citasMcp: []
   };
 
   if (!MH_REGEX.test(mh)) return resumen;
 
-  const nodeHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
-  const nodeMediciones = COL.medicionesTag || 'moncon_mediciones_tag_v1';
-  const nodeAceite = COL.analisisAceite || 'moncon_analisis_aceite_v1';
-
-  const [activoSnap, medSnap, aceiteSnap, hallazgosSnap] = await Promise.all([
-    get(ref(db, `activos_criticos/${mh}`)).catch(() => null),
-    get(ref(db, `${nodeMediciones}/${mh}`)).catch(() => null),
-    get(ref(db, `${nodeAceite}/${mh}`)).catch(() => null),
-    get(ref(db, nodeHallazgos)).catch(() => null)
+  const [eqRes, histRes, hallRes, aceiteRes, dynRes, sapRes] = await Promise.all([
+    llamarHerramientaMcp('leerEquipo', { mh }).catch(() => null),
+    llamarHerramientaMcp('historialMediciones', { mh, limite: 12 }).catch(() => null),
+    llamarHerramientaMcp('listarHallazgos', { mh }).catch(() => null),
+    llamarHerramientaMcp('muestraAceite', { mh }).catch(() => null),
+    llamarHerramientaMcp('estadoDynamox', { mh }).catch(() => null),
+    llamarHerramientaMcp('cruceSapEquipo', { mh }).catch(() => null)
   ]);
 
   const partes = [];
 
-  if (activoSnap && activoSnap.exists()) {
-    const a = activoSnap.val() || {};
+  if (eqRes && eqRes.ok && eqRes.data) {
+    const a = eqRes.data;
     resumen.area = String(a.area || a.areaReal || '').trim();
     resumen.tipoEquipo = String(a.nombre || a.descripcion || a.tipo || '').trim();
     resumen.criticidad = String(a.criticidad || a.estado || '').trim();
     partes.push(`Ficha activo: ${resumen.tipoEquipo || mh} (${resumen.area || 'sin área'}, estado: ${resumen.criticidad || 'N/D'}).`);
   }
 
-  if (hallazgosSnap && hallazgosSnap.exists()) {
-    const all = hallazgosSnap.val() || {};
-    const delEquipo = Object.values(all)
-      .filter((h) => h && String(h.equipo || '').toUpperCase() === mh)
+  if (hallRes && hallRes.ok && Array.isArray(hallRes.data) && hallRes.data.length) {
+    const delEquipo = hallRes.data
+      .slice()
       .sort((a, b) => (Number(b.creadoEn || b.sincronizadoEn || 0) - Number(a.creadoEn || a.sincronizadoEn || 0)))
-      .slice(0, 4);
+      .slice(0, 6);
+    resumen.mediciones.hallazgos_recientes = delEquipo.map((h) => ({
+      fecha: h.fecha || '',
+      tecnica: h.tecnica || '',
+      criticidad: h.criticidad || '',
+      estado: h.estado || 'ACTIVO',
+      componente: h.componente || '',
+      descripcion: String(h.descripcion || h.sintoma || '')
+    }));
+    partes.push(`Hallazgos (${hallRes.data.length}): ${delEquipo.map((h) => `[${h.fecha || ''} ${h.criticidad || ''}] ${h.descripcion || h.sintoma || ''}`).join(' | ')}.`);
+  }
 
-    if (delEquipo.length) {
-      resumen.mediciones.hallazgos_recientes = delEquipo.map((h) => ({
-        fecha: h.fecha || '',
-        tecnica: h.tecnica || '',
-        criticidad: h.criticidad || '',
-        componente: h.componente || '',
-        descripcion: String(h.descripcion || h.sintoma || '').slice(0, 220)
-      }));
-      partes.push(`Hallazgos recientes (${delEquipo.length}): ${delEquipo.map((h) => `[${h.fecha || ''} ${h.criticidad || ''}] ${h.descripcion || h.sintoma || ''}`).join(' | ')}.`);
+  if (histRes && histRes.ok && histRes.data) {
+    resumen.mediciones.ciclos_y_vibraciones = histRes.data.resumenNumerico || histRes.data;
+    const rn = histRes.data.resumenNumerico;
+    if (rn && (rn.totalRegistrosCiclo > 0 || Object.keys(rn.porPunto || {}).length > 0)) {
+      resumen.mediciones.vibraciones_recientes = rn;
+      partes.push(`Ciclos v2: ${rn.totalMedidos}/${rn.totalRegistrosCiclo} medidos (último: ${rn.ultimaFechaCiclo || 'N/D'}, ${rn.ultimoEstado}).`);
     }
   }
 
-  if (medSnap && medSnap.exists()) {
-    const rawMed = medSnap.val();
-    const listaMed = Array.isArray(rawMed)
-      ? rawMed.filter(Boolean)
-      : (rawMed && typeof rawMed === 'object' ? Object.values(rawMed).filter(Boolean) : []);
-    const ultimas = listaMed
-      .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
-      .slice(0, 2);
-    if (ultimas.length) {
-      resumen.mediciones.vibraciones_recientes = compactarJson(ultimas, 1800);
-      partes.push(`Mediciones TAG registradas: ${listaMed.length} (última fecha: ${ultimas[0].fecha || 'N/D'}).`);
-    }
+  if (dynRes && dynRes.ok && dynRes.data && dynRes.data.totalSensores > 0) {
+    resumen.mediciones.dynamox = dynRes.data;
+    partes.push(`Sensores Dynamox: ${dynRes.data.totalSensores}.`);
   }
 
-  if (aceiteSnap && aceiteSnap.exists()) {
-    const rawAceite = aceiteSnap.val();
-    const resumenAceite = resumirAceiteEquipo(rawAceite);
-    resumen.mediciones.analisis_aceite = compactarJson(resumenAceite || rawAceite, 2200);
+  if (sapRes && sapRes.ok && sapRes.data) {
+    resumen.mediciones.cruce_sap = sapRes.data;
+  }
+
+  if (aceiteRes && aceiteRes.ok && aceiteRes.data) {
+    const resumenAceite = resumirAceiteEquipo(aceiteRes.data);
+    resumen.mediciones.analisis_aceite = resumenAceite || aceiteRes.data;
     if (Array.isArray(resumenAceite) && resumenAceite.length) {
-      const txtComps = resumenAceite.map((c) => {
-        const u = c.ultimas_muestras && c.ultimas_muestras[0];
-        return `${c.componente}${u && u.fecha ? ` (${u.fecha})` : ''}`;
-      }).join(', ');
-      partes.push(`Análisis de aceite registrados: ${txtComps}.`);
-    } else {
-      partes.push('Cuenta con historial de análisis de aceite/lubricante en sistema.');
+      partes.push(`Análisis de aceite: ${resumenAceite.map((c) => c.componente).join(', ')}.`);
     }
   }
+
+  [eqRes, histRes, hallRes, aceiteRes, dynRes, sapRes].forEach((r) => {
+    if (r && Array.isArray(r.citas)) resumen.citasMcp.push(...r.citas);
+  });
 
   resumen.descripcionHistorial = partes.join(' ');
   return resumen;

@@ -658,6 +658,8 @@ export const CONFIG_PLANTA = {
       aceiteHuellasV2: 'aceite_huellas_v2',
       importaciones: 'importaciones',
       equiposResumen: 'equipos_resumen_v1',
+      kpisPortal: 'kpis_portal_v1',
+      heatmap8Sem: 'heatmap_8sem_v1',
       activosCriticos: 'activos_criticos',
       historialInformes: 'historial_informes',
       configuracionIa: 'configuracion_ia',

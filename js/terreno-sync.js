@@ -13,7 +13,8 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
 import {
   getPendingReports,
   recoverStuckSyncingReports,
@@ -230,6 +231,23 @@ export async function syncSingleReport(reportId) {
     };
 
     await set(ref(db, `${NODE_HALLAZGOS}/${cleanId}`), findingPayload);
+
+    // Sincronizar fila incremental en ciclos_registros_v2 + equipos_resumen_v1 + kpis_portal_v1
+    try {
+      await sincronizarEventoCicloPorArea({
+        mh: report.equipo,
+        area: report.area,
+        fecha: report.fecha,
+        realizado: true,
+        motivo: report.descripcion || '',
+        om: 'TERRENO',
+        actividad: `INSPECCIÓN TERRENO (${report.tecnica || 'GENERAL'})`,
+        fuente: 'terreno',
+        critico: String(report.criticidad || '').toUpperCase() === 'CRITICO'
+      });
+    } catch (syncErr) {
+      console.warn('[terreno-sync] No se pudo actualizar ciclo incremental:', syncErr);
+    }
 
     // Auditoría (permitida para todo usuario activo en firebase-rules.json)
     if (window.MonconAudit && typeof window.MonconAudit.log === 'function') {

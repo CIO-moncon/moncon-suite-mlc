@@ -11,11 +11,11 @@
 // ============================================================================
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18b';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
 import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-17q';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
 import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
@@ -396,19 +396,27 @@ function initPortalHeatmap() {
     }
   }).catch(() => {});
 
-  onValue(ref(db, COL.equiposResumen || 'equipos_resumen_v1'), async (s) => {
+  onValue(ref(db, COL.heatmap8Sem || 'heatmap_8sem_v1'), (s) => {
+    const hm = s.val();
+    if (hm && hm.areas && Object.keys(hm.areas).length > 0) {
+      cache.heatmap8Sem = hm;
+      renderPortalHeatmapAndAlarms();
+    }
+  }, () => {});
+
+  onValue(ref(db, COL.equiposResumen || 'equipos_resumen_v1'), (s) => {
     const val = s.val();
     if (val && Object.keys(val).length > 0) {
       cache.ciclos = Object.values(val).map((r) => ({
         e: r.mh,
+        a: r.area || '',
         fe: r.ultimaMedicion || '',
         om: r.ultimaOm || '',
         r: r.estadoCiclo === 'DENTRO_CICLO' ? 1 : 0
       }));
       guardarRegistrosCache('portal_resumen', val).catch(() => {});
     } else {
-      const legacy = await get(ref(db, COL.ciclosRecords || 'moncon_ciclos_records_v3')).catch(() => null);
-      cache.ciclos = (legacy && legacy.val()) || [];
+      cache.ciclos = cache.ciclos || [];
     }
     renderPortalHeatmapAndAlarms();
   }, () => {});

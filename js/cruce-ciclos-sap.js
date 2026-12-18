@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-17x';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-17q';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
 import {
   calcularSemanaPms,
   normalizarCodigoPms,

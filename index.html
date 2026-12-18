@@ -698,14 +698,14 @@
 
   <script type="module">
     import { db, ref, onValue, get } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-17x';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-18b';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-17x';
+    } from './js/ciclos-sync.js?v=2026-12-18b';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
-    import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-17q';
+    import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-18b';
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
@@ -1039,25 +1039,28 @@
         );
       }
 
-      // 2. Hallazgos Activos (hallazgos.html)
+      // 2. Hallazgos Activos (hallazgos.html — mismo universo que equipos-maestro.js)
       if (!state.loaded.hallazgos) {
         setText('kpiHallazgosActivos', '—');
         setText('kpiHallazgosActivosSub', 'Cargando hallazgos…');
       } else {
+        const hallRegs = contarEquipos({ hallazgos: state.hallazgosRaw }, { universo: 'hallazgos_activos_registros' });
         const hallazgosList = state.hallazgosRaw
           ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
           : [];
-        const hallazgosMh = hallazgosList.filter((x) => x && esCodigoMhValido(x.equipo));
-        const hallazgosActivos = hallazgosMh.filter((x) => String(x.estado || '').toUpperCase() === 'ACTIVO');
-        const hallazgosCrit = hallazgosActivos.filter((x) => String(x.severidad || '').toUpperCase() === 'CRITICA');
-        const hallUniverse = contarEquipos({ hallazgos: state.hallazgosRaw }, { universo: 'hallazgos_activos' });
+        const hallazgosCrit = hallazgosList.filter((x) => {
+          if (!x || !esCodigoMhValido(x.equipo)) return false;
+          const st = String(x.estado || x.condicion || 'ACTIVO').toUpperCase();
+          if (st === 'RESUELTO' || st === 'CERRADO' || st === 'MITIGADO' || st === 'DESCARTADO') return false;
+          return String(x.severidad || '').toUpperCase() === 'CRITICA';
+        });
 
-        setText('kpiHallazgosActivos', hallazgosActivos.length.toLocaleString('es-CL'));
+        setText('kpiHallazgosActivos', hallRegs.total.toLocaleString('es-CL'));
         setText(
           'kpiHallazgosActivosSub',
           hallazgosCrit.length > 0
-            ? `${hallazgosCrit.length} severidad crítica · ${hallUniverse.textoKpi}`
-            : `${hallUniverse.textoKpi} · Pendientes cierre`
+            ? `${hallazgosCrit.length} severidad crítica · ${hallRegs.equiposUnicos} equipos con hallazgo activo`
+            : `${hallRegs.equiposUnicos} equipos con hallazgo activo · Pendientes cierre`
         );
       }
 
@@ -1099,8 +1102,9 @@
         return;
       }
       const raw = state.dynamoxRaw || {};
-      const sensors = Object.values(raw).filter((s) => s && typeof s === 'object');
-      const dynUniverse = contarEquipos({ dynamox: raw }, { universo: 'dynamox' });
+      const dynSensInfo = contarEquipos({ dynamox: raw }, { universo: 'dynamox_sensores' });
+      const dynEqInfo = contarEquipos({ dynamox: raw }, { universo: 'dynamox' });
+      const sensors = Object.values(raw).filter((s) => s && typeof s === 'object' && esCodigoMhValido(s.equipo || s.mh || s.codigoMh || s.asset));
 
       let sinGwOrLate = 0;
       let sinGw = 0;
@@ -1118,11 +1122,11 @@
         if (isSinGw || isLate) sinGwOrLate += 1;
       });
 
-      setText('kpiDynamoxAlerta', sensors.length > 0 ? sinGwOrLate.toLocaleString('es-CL') : '0');
+      setText('kpiDynamoxAlerta', dynSensInfo.total > 0 ? sinGwOrLate.toLocaleString('es-CL') : '0');
       setText(
         'kpiDynamoxAlertaSub',
-        sensors.length > 0
-          ? `${sinGw} sin gateway · ${atrasados15d} con > 15d (${sensors.length} total)`
+        dynSensInfo.total > 0
+          ? `${sinGw} sin gateway · ${atrasados15d} > 15d (${dynSensInfo.textoKpi} · ${dynEqInfo.total} eq.)`
           : 'Sin sensores cargados en Dynamox'
       );
     }
@@ -1285,6 +1289,7 @@
     }
 
     function startSync() {
+      const nodeKpisPortal = COL.kpisPortal || 'kpis_portal_v1';
       const nodeActivos = COL.activosCriticos || 'activos_criticos';
       const nodeHistorial = COL.historialInformes || 'historial_informes';
       const nodeHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
@@ -1295,6 +1300,23 @@
       const nodeControlSap = COL.sapOrdenesV2 || 'sap_ordenes_v2';
       const nodeControlSapLegacy = COL.controlSap || 'moncon_control_sap_v1';
       const nodeUsuarios = COL.usuarios || 'usuarios';
+
+      onValue(ref(db, nodeKpisPortal), (snap) => {
+        const k = snap.val();
+        if (!k || typeof k !== 'object') return;
+        if (!state.loaded.activos && k.criticosActivos) {
+          setText('kpiCriticosActivos', Number(k.criticosActivos.valor || 0).toLocaleString('es-CL'));
+          setText('kpiCriticosActivosSub', `${k.criticosActivos.enAlerta || 0} en alerta · ${k.criticosActivos.etiqueta || 'activos críticos'}`);
+        }
+        if (!state.loaded.hallazgos && k.hallazgosActivos) {
+          setText('kpiHallazgosActivos', Number(k.hallazgosActivos.valor || 0).toLocaleString('es-CL'));
+          setText('kpiHallazgosActivosSub', k.hallazgosActivos.etiqueta || 'hallazgos activos');
+        }
+        if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.valor > 0) {
+          setText('kpiEquiposCiclo', Number(k.equiposCiclo.valor).toLocaleString('es-CL'));
+          setText('kpiEquiposCicloSub', `${k.equiposCiclo.porcentaje || 0}% en ciclo 28 d (${k.equiposCiclo.dentroCiclo || 0}/${k.equiposCiclo.valor} ${k.equiposCiclo.etiqueta || 'en ruta de ciclo'})`);
+        }
+      }, () => {});
 
       onValue(ref(db, nodeActivos), (snap) => {
         markOk(nodeActivos);
@@ -1567,7 +1589,7 @@
     })();
   </script>
   <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-17r"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-18b"></script>
   <script type="module" src="./js/pancha-propuestas.js?v=2026-12-18b"></script>
 </body>
 </html>

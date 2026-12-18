@@ -1513,13 +1513,14 @@ function getFilteredSensors() {
 }
 
 function updateKpis() {
-  const total = sensorsList.length;
-  const uniqueTags = new Set(sensorsList.map((s) => s.tagEquipo).filter(Boolean)).size;
-  const enLinea = sensorsList.filter((s) => s.estadoConexion === 'EN_LINEA').length;
-  const sinGateway = sensorsList.filter((s) => s.estadoConexion === 'SIN_GATEWAY').length;
-  const criticos = sensorsList.filter((s) => s.sync.code === 'ROJO').length;
-  const lowBattery = sensorsList.filter((s) => s.nivelBateria === null || s.nivelBateria <= 50).length;
-  const sinGwCriticos = sensorsList.filter((s) => s.estadoConexion === 'SIN_GATEWAY' && s.sync.code === 'ROJO').length;
+  const mhSensors = sensorsList.filter((s) => MH_TAG_RE.test(String(s.tagEquipo || s.equipo || s.mh || '').trim().toUpperCase()));
+  const total = mhSensors.length;
+  const uniqueTags = new Set(mhSensors.map((s) => s.tagEquipo).filter(Boolean)).size;
+  const enLinea = mhSensors.filter((s) => s.estadoConexion === 'EN_LINEA').length;
+  const sinGateway = mhSensors.filter((s) => s.estadoConexion === 'SIN_GATEWAY').length;
+  const criticos = mhSensors.filter((s) => s.sync.code === 'ROJO').length;
+  const lowBattery = mhSensors.filter((s) => s.nivelBateria === null || s.nivelBateria <= 50).length;
+  const sinGwCriticos = mhSensors.filter((s) => s.estadoConexion === 'SIN_GATEWAY' && s.sync.code === 'ROJO').length;
   const alDia = sensorsList.filter((s) => s.sync.code === 'VERDE').length;
   const atencion = sensorsList.filter((s) => s.sync.code === 'AMBAR').length;
   const batBaja = sensorsList.filter((s) => s.nivelBateria !== null && s.nivelBateria <= 50).length;

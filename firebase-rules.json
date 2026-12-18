@@ -52,7 +52,8 @@
 
     "historial_informes": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      ".indexOn": ["mh", "fechaInspeccion"]
     },
 
     "configuracion_ia": {
@@ -70,6 +71,7 @@
     "moncon_hallazgos_v4": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      ".indexOn": ["equipo", "estado"],
       "$findingId": {
         ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (!data.exists() || root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
         ".validate": "newData.hasChild('equipo') && newData.child('equipo').isString() && newData.child('equipo').val().toUpperCase().matches(/^MH[0-9]{3,6}[A-Z]?$/)"
@@ -103,7 +105,8 @@
 
     "moncon_sensores_dynamox_v1": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      ".indexOn": ["equipo", "tagEquipo"]
     },
 
     "moncon_control_sap_v1": {
@@ -185,7 +188,7 @@
     "ciclos_registros_v2": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
-      ".indexOn": ["e", "fe", "s", "fechaIso"]
+      ".indexOn": ["e", "equipo", "fe", "s", "fechaIso"]
     },
 
     "ciclos_huellas_v2": {
@@ -236,6 +239,16 @@
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
       ".indexOn": ["actualizadoEn", "estadoCiclo"]
+    },
+
+    "kpis_portal_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+
+    "heatmap_8sem_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
     },
 
     "moncon_presencia_v1": {

@@ -89,7 +89,12 @@ export const NODOS_SEGUROS_NIVEL_2 = new Set([
 
 export const CATALOGO_HERRAMIENTAS_MCP = [
   { name: 'leerEquipo', nivel: 0, description: 'Lee ficha de un equipo MH desde activos_criticos y su memoria previa.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } }, required: ['mh'] } },
-  { name: 'historialMediciones', nivel: 0, description: 'Obtiene mediciones recientes de ciclos y TAG para un MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } }, required: ['mh'] } },
+  { name: 'historialMediciones', nivel: 0, description: 'Obtiene resumen numérico y últimas mediciones desde ciclos_registros_v2 para un MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, limite: { type: 'number' } }, required: ['mh'] } },
+  { name: 'equiposFueraDeCiclo', nivel: 0, description: 'Lista equipos MH fuera de ciclo según su cycleDays y última medición (misma cifra que Ciclos).', inputSchema: { type: 'object', properties: { area: { type: 'string' }, fecha: { type: 'string' } } } },
+  { name: 'resumenKpiPortal', nivel: 0, description: 'Devuelve los KPIs consolidados del portal desde kpis_portal_v1 con universo y hora de cálculo.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'estadoDynamox', nivel: 0, description: 'Consulta estado y telemetría de sensores Dynamox por equipo MH o resumen global.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } } } },
+  { name: 'cruceSapEquipo', nivel: 0, description: 'Ejecuta cruce de órdenes SAP (sap_ordenes_v2) vs ciclos_registros_v2 para un equipo MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, pms: { type: 'string' } }, required: ['mh'] } },
+  { name: 'tendenciaPunto', nivel: 0, description: 'Calcula tendencia lineal (pendiente 30 d, máximo, última medición) para un punto y variable de un MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, punto: { type: 'string' }, variable: { type: 'string' } }, required: ['mh'] } },
   { name: 'cruceSemana', nivel: 0, description: 'Ejecuta cruce Ciclos vs SAP para una semana PMS.', inputSchema: { type: 'object', properties: { pms: { type: 'string' } }, required: ['pms'] } },
   { name: 'listarHallazgos', nivel: 0, description: 'Lista hallazgos filtrados por equipo, área o estado.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, estado: { type: 'string' } } } },
   { name: 'muestraAceite', nivel: 0, description: 'Lee muestras de aceite de un MH y las evalúa con ISO 4406 / ASTM D7720.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } }, required: ['mh'] } },
@@ -185,6 +190,66 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     return { data: val, fromCache: false };
   };
 
+  const queryByChild = async (node, child, value) => {
+    if (typeof store.queryByChild === 'function') {
+      return store.queryByChild(node, child, value);
+    }
+    const all = await store.read(node);
+    if (!all || typeof all !== 'object') return {};
+    const target = String(value).trim().toUpperCase();
+    const out = {};
+    for (const [k, v] of Object.entries(all)) {
+      if (v && typeof v === 'object' && String(v[child] ?? '').trim().toUpperCase() === target) {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  const calcularResumenSerie = (items = [], valField = 'valor') => {
+    const valid = items
+      .map((it) => ({
+        fecha: String(it.fecha || it.fechaIso || it.fe || it.fp || '').slice(0, 10),
+        valor: Number(it[valField]),
+        unidad: String(it.unidad || '').trim(),
+        punto: String(it.punto || it.puntoMedicion || it.ac || 'GENERAL').trim()
+      }))
+      .filter((it) => /^\d{4}-\d{2}-\d{2}$/.test(it.fecha) && Number.isFinite(it.valor))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+    if (valid.length === 0) {
+      return { n: 0, ultimoValor: null, fechaUltimo: null, minimo: null, maximo: null, pendiente30d: null, proyeccion30d: null, unidad: '' };
+    }
+    const ultimo = valid[valid.length - 1];
+    const valores = valid.map((v) => v.valor);
+    const minimo = Math.min(...valores);
+    const maximo = Math.max(...valores);
+    let pendiente30d = 0;
+    if (valid.length >= 2) {
+      const t0 = Date.parse(`${valid[0].fecha}T00:00:00Z`);
+      const xs = valid.map((v) => (Date.parse(`${v.fecha}T00:00:00Z`) - t0) / 86400000);
+      const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
+      const meanY = valores.reduce((a, b) => a + b, 0) / valores.length;
+      let num = 0;
+      let den = 0;
+      for (let i = 0; i < xs.length; i += 1) {
+        num += (xs[i] - meanX) * (valores[i] - meanY);
+        den += (xs[i] - meanX) ** 2;
+      }
+      pendiente30d = den > 0 ? Number(((num / den) * 30).toFixed(3)) : 0;
+    }
+    return {
+      n: valid.length,
+      ultimoValor: ultimo.valor,
+      fechaUltimo: ultimo.fecha,
+      minimo,
+      maximo,
+      pendiente30d,
+      proyeccion30d: Number((ultimo.valor + pendiente30d).toFixed(3)),
+      unidad: ultimo.unidad || ''
+    };
+  };
+
   if (toolName === 'leerEquipo') {
     const mh = String(args.mh || '').trim().toUpperCase();
     const { data } = await cachedRead(`equipo:${mh}`, () => store.read(`activos_criticos/${mh}`));
@@ -196,28 +261,202 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
 
   if (toolName === 'historialMediciones') {
     const mh = String(args.mh || '').trim().toUpperCase();
-    const { data: ciclos } = await cachedRead('ciclos_all', () => store.read('moncon_ciclos_records_v3'));
-    const list = (Array.isArray(ciclos) ? ciclos : Object.values(ciclos || {}))
+    const limite = Math.max(1, Math.min(50, Number(args.limite) || 12));
+    const { data: rawV2 } = await cachedRead(`ciclos_v2:${mh}`, async () => {
+      const byE = await queryByChild('ciclos_registros_v2', 'e', mh);
+      if (byE && Object.keys(byE).length > 0) return byE;
+      return queryByChild('ciclos_registros_v2', 'equipo', mh);
+    });
+    const { data: dynV2 } = await cachedRead(`dynamox_v2:${mh}`, () => queryByChild('dynamox_lecturas_v2', 'equipo', mh));
+
+    const ciclosList = Object.values(rawV2 || {})
       .filter((r) => r && String(r.e || r.equipo || '').trim().toUpperCase() === mh)
-      .slice(-12);
-    return { ok: true, data: list, citas: [{ modulo: 'moncon_ciclos_records_v3', registro: mh }] };
+      .sort((a, b) => String(a.fechaIso || a.fe || a.fp || '').localeCompare(String(b.fechaIso || b.fe || b.fp || '')));
+    const ultimasCiclos = ciclosList.slice(-limite);
+    const medidos = ciclosList.filter((r) => Number(r.r) === 1 || String(r.estado || '').toUpperCase() === 'MEDIDO');
+    const ultimoCiclo = ciclosList[ciclosList.length - 1] || null;
+
+    const dynList = Object.values(dynV2 || {}).filter((d) => d && typeof d === 'object');
+    const porPunto = {};
+    for (const d of dynList) {
+      const pto = String(d.punto || d.puntoMedicion || 'GENERAL').trim();
+      if (!porPunto[pto]) porPunto[pto] = [];
+      const val = Number(d.rms ?? d.velocidad ?? d.valor ?? d.temperatura);
+      if (Number.isFinite(val)) {
+        porPunto[pto].push({
+          fecha: d.fechaIso || d.fecha || '',
+          valor: val,
+          unidad: d.unidad || (d.temperatura !== undefined && d.rms === undefined ? '°C' : 'mm/s')
+        });
+      }
+    }
+    const resumenPorPunto = {};
+    for (const [pto, pts] of Object.entries(porPunto)) {
+      resumenPorPunto[pto] = calcularResumenSerie(pts, 'valor');
+    }
+
+    return {
+      ok: true,
+      data: {
+        mh,
+        resumenNumerico: {
+          totalRegistrosCiclo: ciclosList.length,
+          totalMedidos: medidos.length,
+          ultimaFechaCiclo: ultimoCiclo ? (ultimoCiclo.fe || ultimoCiclo.fechaIso || ultimoCiclo.fp || '') : '',
+          ultimoEstado: ultimoCiclo ? (Number(ultimoCiclo.r) === 1 ? 'MEDIDO' : 'NO_MEDIDO') : 'SIN_DATO',
+          porPunto: resumenPorPunto
+        },
+        mediciones: ultimasCiclos
+      },
+      citas: [
+        { modulo: 'ciclos_registros_v2', registro: mh },
+        ...(dynList.length ? [{ modulo: 'dynamox_lecturas_v2', registro: mh }] : [])
+      ]
+    };
+  }
+
+  if (toolName === 'equiposFueraDeCiclo') {
+    const areaFiltro = args.area ? String(args.area).trim().toUpperCase() : '';
+    const fechaRef = /^\d{4}-\d{2}-\d{2}$/.test(String(args.fecha || '').trim())
+      ? String(args.fecha).trim()
+      : new Date().toISOString().slice(0, 10);
+    const refMs = Date.parse(`${fechaRef}T00:00:00Z`);
+
+    const { data: resumenMap } = await cachedRead('equipos_resumen_all', () => store.read('equipos_resumen_v1'));
+    const { data: cfgMap } = await cachedRead('ciclos_cfg_all', () => store.read('moncon_ciclos_config_v3'));
+    const mhRe = /^MH\d{3,6}[A-Z]?$/;
+    const mhs = new Set([
+      ...Object.keys(resumenMap || {}).filter((k) => mhRe.test(k.toUpperCase())),
+      ...Object.keys(cfgMap || {}).filter((k) => mhRe.test(k.toUpperCase()))
+    ]);
+
+    const fuera = [];
+    for (const mhRaw of mhs) {
+      const mh = mhRaw.toUpperCase();
+      const res = (resumenMap && resumenMap[mh]) || {};
+      const cfg = (cfgMap && cfgMap[mh]) || {};
+      if (cfg.standby === true) continue;
+      const area = String(res.area || cfg.areaReal || cfg.area || '').trim().toUpperCase();
+      if (areaFiltro && area !== areaFiltro) continue;
+      const cycleDays = Number(cfg.cycleDays) || 28;
+      const ultima = String(res.ultimaMedicion || (cfg.ultimoCiclo && cfg.ultimoCiclo.fecha) || '').slice(0, 10);
+      const dias = /^\d{4}-\d{2}-\d{2}$/.test(ultima)
+        ? Math.floor((refMs - Date.parse(`${ultima}T00:00:00Z`)) / 86400000)
+        : null;
+      const estaFuera = dias === null || dias > cycleDays || String(res.estadoCiclo || '').toUpperCase() === 'FUERA_CICLO';
+      if (estaFuera) {
+        fuera.push({ mh, area, ultimaMedicion: ultima || null, diasTranscurridos: dias, cycleDays });
+      }
+    }
+    fuera.sort((a, b) => (b.diasTranscurridos ?? 9999) - (a.diasTranscurridos ?? 9999));
+    return {
+      ok: true,
+      data: { fechaReferencia: fechaRef, area: areaFiltro || 'TODAS', totalUniverso: mhs.size, totalFueraDeCiclo: fuera.length, equipos: fuera },
+      citas: [{ modulo: 'equipos_resumen_v1', registro: areaFiltro || 'planta' }, { modulo: 'moncon_ciclos_config_v3', registro: 'cycleDays' }]
+    };
+  }
+
+  if (toolName === 'resumenKpiPortal') {
+    const { data } = await cachedRead('kpis_portal_v1', () => store.read('kpis_portal_v1'));
+    return {
+      ok: true,
+      data: data || null,
+      citas: [{ modulo: 'kpis_portal_v1', registro: (data && data.calculadoEn) || 'actual' }]
+    };
+  }
+
+  if (toolName === 'estadoDynamox') {
+    const mh = String(args.mh || '').trim().toUpperCase();
+    if (mh) {
+      const { data: sensores } = await cachedRead(`dyn_sens:${mh}`, async () => {
+        const byEq = await queryByChild('moncon_sensores_dynamox_v1', 'equipo', mh);
+        if (byEq && Object.keys(byEq).length > 0) return byEq;
+        return queryByChild('moncon_sensores_dynamox_v1', 'tagEquipo', mh);
+      });
+      const list = Object.values(sensores || {}).filter((s) => s && typeof s === 'object');
+      return {
+        ok: true,
+        data: { mh, totalSensores: list.length, sensores: list },
+        citas: [{ modulo: 'moncon_sensores_dynamox_v1', registro: mh }]
+      };
+    }
+    const { data: kpis } = await cachedRead('kpis_portal_v1', () => store.read('kpis_portal_v1'));
+    return {
+      ok: true,
+      data: (kpis && kpis.dynamox) || { sensores: 0, equipos: 0 },
+      citas: [{ modulo: 'kpis_portal_v1', registro: 'dynamox' }]
+    };
+  }
+
+  if (toolName === 'cruceSapEquipo') {
+    const mh = String(args.mh || '').trim().toUpperCase();
+    const { data: sapV2 } = await cachedRead(`sap_v2:${mh}`, () => queryByChild('sap_ordenes_v2', 'tagEquipo', mh));
+    const { data: ciclosV2 } = await cachedRead(`ciclos_v2:${mh}`, () => queryByChild('ciclos_registros_v2', 'e', mh));
+    const ordenes = Object.values(sapV2 || {});
+    const registros = Object.values(ciclosV2 || {});
+    const cruceFn = ctx.cruzarCiclosSapFn;
+    if (typeof cruceFn === 'function') {
+      const pms = String(args.pms || '').trim().toUpperCase();
+      const res = cruceFn(registros, ordenes, pms, { fechaReferencia: args.fechaReferencia });
+      return { ok: true, data: res, citas: [{ modulo: 'sap_ordenes_v2', registro: mh }, { modulo: 'ciclos_registros_v2', registro: mh }] };
+    }
+    return {
+      ok: true,
+      data: { mh, totalOrdenesSap: ordenes.length, ordenes, totalRegistrosCiclo: registros.length, registros },
+      citas: [{ modulo: 'sap_ordenes_v2', registro: mh }, { modulo: 'ciclos_registros_v2', registro: mh }]
+    };
+  }
+
+  if (toolName === 'tendenciaPunto') {
+    const mh = String(args.mh || '').trim().toUpperCase();
+    const puntoFiltro = String(args.punto || '').trim().toUpperCase();
+    const variable = String(args.variable || 'valor').trim();
+    const { data: dynV2 } = await cachedRead(`dynamox_v2:${mh}`, () => queryByChild('dynamox_lecturas_v2', 'equipo', mh));
+    const rawList = Object.values(dynV2 || {}).filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      if (puntoFiltro) {
+        const pto = String(d.punto || d.puntoMedicion || '').trim().toUpperCase();
+        if (!pto.includes(puntoFiltro)) return false;
+      }
+      return true;
+    });
+    const campo = rawList.some((d) => d[variable] !== undefined) ? variable : (rawList.some((d) => d.rms !== undefined) ? 'rms' : 'valor');
+    const resumen = calcularResumenSerie(rawList, campo);
+    return {
+      ok: true,
+      data: { mh, punto: args.punto || 'TODOS', variable: campo, ...resumen },
+      citas: [{ modulo: 'dynamox_lecturas_v2', registro: `${mh}${args.punto ? `:${args.punto}` : ''}` }]
+    };
   }
 
   if (toolName === 'cruceSemana') {
     const pms = String(args.pms || '').trim().toUpperCase();
-    const { data: ciclos } = await cachedRead('ciclos_all', () => store.read('moncon_ciclos_records_v3'));
-    const { data: sap } = await cachedRead('sap_all', () => store.read('moncon_control_sap_v1'));
+    const { data: ciclosV2 } = await cachedRead(`ciclos_sem:${pms}`, () => queryByChild('ciclos_registros_v2', 'pms', pms));
+    const { data: sapV2 } = await cachedRead(`sap_sem:${pms}`, () => queryByChild('sap_ordenes_v2', 'semanaPlanificada', pms));
+    const ciclosList = Object.values(ciclosV2 || {});
+    const sapList = Object.values(sapV2 || {});
+    const ciclos = ciclosList.length ? ciclosList : (await cachedRead('ciclos_all', () => store.read('moncon_ciclos_records_v3'))).data;
+    const sap = sapList.length ? sapList : (await cachedRead('sap_all', () => store.read('moncon_control_sap_v1'))).data;
     const cruceFn = ctx.cruzarCiclosSapFn;
     if (typeof cruceFn !== 'function') {
       return { ok: false, error: 'Función cruzarCiclosSap no inyectada en el contexto.' };
     }
     const res = cruceFn(ciclos || [], sap || [], pms, { fechaReferencia: args.fechaReferencia });
-    return { ok: true, data: res, citas: [{ modulo: 'Control SAP / Ciclos', registro: res.semana }] };
+    return {
+      ok: true,
+      data: res,
+      citas: [
+        { modulo: ciclosList.length ? 'ciclos_registros_v2' : 'moncon_ciclos_records_v3', registro: res.semana },
+        { modulo: sapList.length ? 'sap_ordenes_v2' : 'moncon_control_sap_v1', registro: res.semana }
+      ]
+    };
   }
 
   if (toolName === 'listarHallazgos') {
     const mh = String(args.mh || '').trim().toUpperCase();
-    const { data } = await cachedRead('hallazgos_all', () => store.read('moncon_hallazgos_v4'));
+    const { data } = mh
+      ? await cachedRead(`hallazgos:${mh}`, () => queryByChild('moncon_hallazgos_v4', 'equipo', mh))
+      : await cachedRead('hallazgos_all', () => store.read('moncon_hallazgos_v4'));
     const list = Object.values(data || {}).filter((h) => {
       if (!h || typeof h !== 'object') return false;
       if (mh && String(h.equipo || '').trim().toUpperCase() !== mh) return false;

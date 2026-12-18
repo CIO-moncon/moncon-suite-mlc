@@ -11,20 +11,29 @@
 //      lecturas desde Dynamox.
 // ============================================================================
 
-import { db, ref, get, set, update } from './firebase-config.js';
+import { db, ref, get, update } from './firebase-config.js';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-17x';
+} from './config-planta.js?v=2026-12-18b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
+import {
+  llaveCiclos,
+  calcularHuellaRegistro,
+  construirResumenEquipoPatch
+} from './import-incremental-core.js?v=2026-12-18a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
 export const PATH_CICLOS_RECORDS = COL.ciclosRecords || 'moncon_ciclos_records_v3';
+export const PATH_CICLOS_REGISTROS_V2 = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
+export const PATH_CICLOS_HUELLAS_V2 = COL.ciclosHuellasV2 || 'ciclos_huellas_v2';
 export const PATH_CICLOS_CONFIG = COL.ciclosConfig || 'moncon_ciclos_config_v3';
+export const PATH_EQUIPOS_RESUMEN = COL.equiposResumen || 'equipos_resumen_v1';
+export const PATH_KPIS_PORTAL = COL.kpisPortal || 'kpis_portal_v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [
@@ -598,45 +607,66 @@ export async function sincronizarEventoCicloPorArea({
     if (motivoClean) nextCfg.note = motivoClean;
   }
 
-  await set(ref(db, `${PATH_CICLOS_CONFIG}/${eq}`), nextCfg);
+  // 3. Escribir únicamente la fila nueva/actualizada en ciclos_registros_v2
+  //    (llave + huella) y actualizar equipos_resumen_v1 y kpis_portal_v1
+  //    mediante update() multiruta atómico (sin reescribir moncon_ciclos_records_v3).
+  const nowTs = Date.now();
+  const nuevoRec = {
+    s: pmsInfo.week,
+    pms: pmsInfo.code,
+    fp: fechaIso,
+    fechaIso,
+    a: areaReal,
+    e: eq,
+    equipo: eq,
+    om: omClean,
+    ac: actClean,
+    t: 'D',
+    tp: fuente === 'informes-om' ? 'Programada' : 'Seguimiento',
+    r: realizado ? 1 : 0,
+    fe: realizado ? fechaIso : '',
+    m: realizado ? motivoClean : (motivoClean || 'No medido en terreno'),
+    c: nextCfg.critico ? 1 : 0,
+    origen: fuente
+  };
+  const llave = llaveCiclos(nuevoRec);
+  const huella = await calcularHuellaRegistro(nuevoRec);
+  const resumenPatch = construirResumenEquipoPatch(eq, {
+    area: areaReal,
+    ultimaMedicion: realizado ? fechaIso : (prevCfg.ultimoCiclo && prevCfg.ultimoCiclo.fecha) || '',
+    ultimaOm: omClean,
+    estadoCiclo: realizado ? 'DENTRO_CICLO' : 'NO_MEDIDO',
+    critico: Boolean(nextCfg.critico),
+    actualizadoEn: nowTs
+  });
 
-  // 3. Si moncon_ciclos_records_v3 ya está inicializado en RTDB, fusionar fila
-  //    del ciclo semanal para reflejar inmediatamente el avance en ciclos.html
-  const recSnap = await get(ref(db, PATH_CICLOS_RECORDS));
-  if (recSnap.exists()) {
-    const currentRecords = recSnap.val();
-    const nuevoRec = {
-      s: pmsInfo.week,
-      fp: fechaIso,
-      a: areaReal,
-      e: eq,
-      om: omClean,
-      ac: actClean,
-      t: 'D',
-      tp: fuente === 'informes-om' ? 'Programada' : 'Seguimiento',
-      r: realizado ? 1 : 0,
-      fe: realizado ? fechaIso : '',
-      m: realizado ? motivoClean : (motivoClean || 'No medido en terreno'),
-      c: nextCfg.critico ? 1 : 0,
-      origen: fuente
-    };
-    const merged = fusionarRegistroEnHistorialCiclos(currentRecords, nuevoRec);
-    await set(ref(db, PATH_CICLOS_RECORDS), merged);
-  }
+  const multiPatch = {
+    [`${PATH_CICLOS_CONFIG}/${eq}`]: nextCfg,
+    [`${PATH_CICLOS_REGISTROS_V2}/${llave}`]: { ...nuevoRec, llave, huella, actualizadoEn: nowTs },
+    [`${PATH_CICLOS_HUELLAS_V2}/${llave}`]: huella,
+    [`${PATH_EQUIPOS_RESUMEN}/${eq}`]: resumenPatch,
+    [`${PATH_KPIS_PORTAL}/ultimaActualizacionCiclo`]: {
+      mh: eq,
+      area: areaReal,
+      fecha: fechaIso,
+      pms: pmsInfo.code,
+      estado: realizado ? 'MEDIDO' : 'NO_MEDIDO',
+      fuente,
+      actualizadoEn: nowTs
+    }
+  };
 
-  // 4. Sincronizar el área canónica en activos_criticos/{MH} si existía con alias antiguo
   if (activosLookup && activosLookup[eq] && activosLookup[eq].area !== areaReal) {
-    try {
-      await update(ref(db, `${PATH_ACTIVOS_CRITICOS}/${eq}`), {
-        area: areaReal,
-        updatedAt: Date.now()
-      });
-    } catch (e) {}
+    multiPatch[`${PATH_ACTIVOS_CRITICOS}/${eq}/area`] = areaReal;
+    multiPatch[`${PATH_ACTIVOS_CRITICOS}/${eq}/updatedAt`] = nowTs;
   }
+
+  await update(ref(db), multiPatch);
 
   return {
     synced: true,
     mh: eq,
+    llave,
     area: areaReal,
     estadoCiclo: realizado ? 'MEDIDO_EN_CICLO' : 'NO_MEDIDO',
     semana: pmsInfo.week,
@@ -678,18 +708,9 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
     currentConfig = snapCfg.val() || {};
   } catch (e) {}
 
-  let recordsExist = false;
-  let workingRecords = [];
-  try {
-    const snapRec = await get(ref(db, PATH_CICLOS_RECORDS));
-    if (snapRec.exists()) {
-      recordsExist = true;
-      workingRecords = normalizarListaRecords(snapRec.val());
-    }
-  } catch (e) {}
-
   const today = hoyLocalISO();
-  const cfgPatch = {};
+  const nowTs = Date.now();
+  const multiPatch = {};
   const touchedAreas = new Set();
   let syncedCount = 0;
 
@@ -732,36 +753,49 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
           actividad: actText,
           motivo: '',
           fuente: 'dynamox',
-          updatedAt: Date.now()
+          updatedAt: nowTs
         }
       };
       delete nextEqCfg.overrideLastDate;
-      cfgPatch[eq] = nextEqCfg;
 
-      if (recordsExist) {
-        workingRecords = fusionarRegistroEnHistorialCiclos(workingRecords, {
-          s: pmsInfo.week,
-          fp: latestDate,
-          a: areaReal,
-          e: eq,
-          om: 'DYNAMOX',
-          ac: actText,
-          t: 'D',
-          tp: 'Seguimiento',
-          r: 1,
-          fe: latestDate,
-          m: '',
-          c: nextEqCfg.critico ? 1 : 0,
-          origen: 'dynamox'
-        });
-      }
+      const nuevoRec = {
+        s: pmsInfo.week,
+        pms: pmsInfo.code,
+        fp: latestDate,
+        fechaIso: latestDate,
+        a: areaReal,
+        e: eq,
+        equipo: eq,
+        om: 'DYNAMOX',
+        ac: actText,
+        t: 'D',
+        tp: 'Seguimiento',
+        r: 1,
+        fe: latestDate,
+        m: '',
+        c: nextEqCfg.critico ? 1 : 0,
+        origen: 'dynamox'
+      };
+      const llave = llaveCiclos(nuevoRec);
+      const huella = await calcularHuellaRegistro(nuevoRec);
+
+      multiPatch[`${PATH_CICLOS_CONFIG}/${eq}`] = nextEqCfg;
+      multiPatch[`${PATH_CICLOS_REGISTROS_V2}/${llave}`] = { ...nuevoRec, llave, huella, actualizadoEn: nowTs };
+      multiPatch[`${PATH_CICLOS_HUELLAS_V2}/${llave}`] = huella;
+      multiPatch[`${PATH_EQUIPOS_RESUMEN}/${eq}`] = construirResumenEquipoPatch(eq, {
+        area: areaReal,
+        ultimaMedicion: latestDate,
+        ultimaOm: 'DYNAMOX',
+        estadoCiclo: 'DENTRO_CICLO',
+        critico: Boolean(nextEqCfg.critico),
+        actualizadoEn: nowTs
+      });
       touchedAreas.add(areaReal);
       syncedCount += 1;
     } else if (activeSensors.length === 0 && sensors.length > 0) {
-      // Todos los sensores reportados para este MH están Fuera de Servicio -> No Medido con motivo explícito
       const pmsInfo = obtenerInfoSemanaPms(today);
       const motivoFs = String(sensors[0].observaciones || 'Sensor Dynamox fuera de servicio').trim();
-      cfgPatch[eq] = {
+      const nextEqCfg = {
         ...prevCfg,
         cycleDays,
         areaReal,
@@ -777,35 +811,54 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
           actividad: 'CONTROL SENSORES DYNAMOX',
           motivo: motivoFs,
           fuente: 'dynamox',
-          updatedAt: Date.now()
+          updatedAt: nowTs
         }
       };
-      if (recordsExist) {
-        workingRecords = fusionarRegistroEnHistorialCiclos(workingRecords, {
-          s: pmsInfo.week,
-          fp: today,
-          a: areaReal,
-          e: eq,
-          om: 'DYNAMOX',
-          ac: 'CONTROL SENSORES DYNAMOX',
-          t: 'D',
-          tp: 'Seguimiento',
-          r: 0,
-          fe: '',
-          m: motivoFs,
-          c: prevCfg.critico ? 1 : 0,
-          origen: 'dynamox'
-        });
-      }
+      const nuevoRec = {
+        s: pmsInfo.week,
+        pms: pmsInfo.code,
+        fp: today,
+        fechaIso: today,
+        a: areaReal,
+        e: eq,
+        equipo: eq,
+        om: 'DYNAMOX',
+        ac: 'CONTROL SENSORES DYNAMOX',
+        t: 'D',
+        tp: 'Seguimiento',
+        r: 0,
+        fe: '',
+        m: motivoFs,
+        c: prevCfg.critico ? 1 : 0,
+        origen: 'dynamox'
+      };
+      const llave = llaveCiclos(nuevoRec);
+      const huella = await calcularHuellaRegistro(nuevoRec);
+
+      multiPatch[`${PATH_CICLOS_CONFIG}/${eq}`] = nextEqCfg;
+      multiPatch[`${PATH_CICLOS_REGISTROS_V2}/${llave}`] = { ...nuevoRec, llave, huella, actualizadoEn: nowTs };
+      multiPatch[`${PATH_CICLOS_HUELLAS_V2}/${llave}`] = huella;
+      multiPatch[`${PATH_EQUIPOS_RESUMEN}/${eq}`] = construirResumenEquipoPatch(eq, {
+        area: areaReal,
+        ultimaOm: 'DYNAMOX',
+        estadoCiclo: 'NO_MEDIDO',
+        critico: Boolean(prevCfg.critico),
+        actualizadoEn: nowTs
+      });
       touchedAreas.add(areaReal);
       syncedCount += 1;
     }
   }
 
-  if (Object.keys(cfgPatch).length > 0) {
-    await update(ref(db, PATH_CICLOS_CONFIG), cfgPatch);
-    if (recordsExist) {
-      await set(ref(db, PATH_CICLOS_RECORDS), workingRecords);
+  const keys = Object.keys(multiPatch);
+  if (keys.length > 0) {
+    multiPatch[`${PATH_KPIS_PORTAL}/ultimaActualizacionDynamox`] = {
+      equiposSincronizados: syncedCount,
+      actualizadoEn: nowTs
+    };
+    const allEntries = Object.entries(multiPatch);
+    for (let i = 0; i < allEntries.length; i += 450) {
+      await update(ref(db), Object.fromEntries(allEntries.slice(i, i + 450)));
     }
   }
 

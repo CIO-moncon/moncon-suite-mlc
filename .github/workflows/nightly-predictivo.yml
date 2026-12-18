@@ -5,18 +5,30 @@ on:
     - cron: "0 6 * * *" # 03:00 America/Santiago
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-predictivo
+  cancel-in-progress: false
+
 jobs:
   nightly-predictivo:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: scripts/requirements-predictivo.txt
 
       - name: Instalar dependencias predictivas open source
-        run: python -m pip install -r scripts/requirements-predictivo.txt
+        # PyTorch solo CPU (Chronos-Bolt): evita bajar ~2 GB de librerías CUDA
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/requirements-predictivo.txt
 
       - name: Ejecutar análisis predictivo nocturno
         env:

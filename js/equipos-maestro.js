@@ -15,7 +15,8 @@ export const ETIQUETAS_UNIVERSO = {
   dynamox: 'con sensor Dynamox',
   dynamox_sensores: 'sensores Dynamox',
   espectros: 'activos críticos',
-  hallazgos_activos: 'con hallazgo activo'
+  hallazgos_activos: 'equipos con hallazgo activo',
+  hallazgos_activos_registros: 'hallazgos activos (MH)'
 };
 
 export function contarEquipos(fuentes = {}, filtro = {}) {
@@ -26,7 +27,10 @@ export function contarEquipos(fuentes = {}, filtro = {}) {
   const set = new Set();
 
   if (universo === 'activos_criticos' || universo === 'espectros') {
-    Object.entries(fuentes.activosCriticos || {}).forEach(([k, v]) => {
+    const src = (fuentes.activosCriticos && Object.keys(fuentes.activosCriticos).length)
+      ? fuentes.activosCriticos
+      : (fuentes.equiposResumen || {});
+    Object.entries(src).forEach(([k, v]) => {
       const mh = normalizarCodigoMh(k);
       if (!mh) return;
       const obj = v && typeof v === 'object' ? v : {};
@@ -49,6 +53,14 @@ export function contarEquipos(fuentes = {}, filtro = {}) {
       if (areaFiltro && normArea((fuentes.ciclosConfig[k] && fuentes.ciclosConfig[k].area) || '', mh) !== areaFiltro) return;
       set.add(mh);
     });
+    Object.entries(fuentes.equiposResumen || {}).forEach(([k, r]) => {
+      if (!r || typeof r !== 'object') return;
+      const mh = normalizarCodigoMh(r.mh || k);
+      if (!mh) return;
+      if (!r.ultimaMedicion && !r.estadoCiclo && !r.enRutaCiclo) return;
+      if (areaFiltro && normArea(r.area || '', mh) !== areaFiltro) return;
+      set.add(mh);
+    });
   } else if (universo === 'dynamox') {
     const dyn = fuentes.dynamox ? (Array.isArray(fuentes.dynamox) ? fuentes.dynamox : Object.values(fuentes.dynamox)) : [];
     dyn.forEach((s) => {
@@ -69,20 +81,132 @@ export function contarEquipos(fuentes = {}, filtro = {}) {
     });
     const etiqueta = ETIQUETAS_UNIVERSO[universo] || universo;
     return { total: list.length, universo, etiqueta, textoKpi: `${list.length} ${etiqueta}`, codigos: list.map((s) => String(s.id || s.sensorId || s.tag || '')) };
-  } else if (universo === 'hallazgos_activos') {
+  } else if (universo === 'hallazgos_activos' || universo === 'hallazgos_activos_registros') {
     const halls = fuentes.hallazgos ? (Array.isArray(fuentes.hallazgos) ? fuentes.hallazgos : Object.values(fuentes.hallazgos)) : [];
-    halls.forEach((h) => {
-      if (!h || typeof h !== 'object') return;
-      const st = String(h.estado || h.condicion || '').toUpperCase();
-      if (st === 'RESUELTO' || st === 'CERRADO' || st === 'DESCARTADO') return;
+    const activosList = halls.filter((h) => {
+      if (!h || typeof h !== 'object') return false;
+      const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
+      if (st === 'RESUELTO' || st === 'CERRADO' || st === 'MITIGADO' || st === 'DESCARTADO') return false;
       const mh = normalizarCodigoMh(h.equipo || h.mh);
-      if (!mh) return;
-      if (areaFiltro && normArea(h.area || '', mh) !== areaFiltro) return;
+      if (!mh) return false;
+      if (areaFiltro && normArea(h.area || '', mh) !== areaFiltro) return false;
       set.add(mh);
+      return true;
     });
+    if (universo === 'hallazgos_activos_registros') {
+      const etiqueta = ETIQUETAS_UNIVERSO[universo] || universo;
+      return {
+        total: activosList.length,
+        universo,
+        etiqueta,
+        textoKpi: `${activosList.length} ${etiqueta}`,
+        equiposUnicos: set.size,
+        codigos: Array.from(set).sort()
+      };
+    }
   }
 
   const codigos = Array.from(set).sort();
   const etiqueta = ETIQUETAS_UNIVERSO[universo] || universo;
   return { total: codigos.length, universo, etiqueta, textoKpi: `${codigos.length} ${etiqueta}`, codigos };
+}
+
+/**
+ * Calcula el objeto compacto `kpis_portal_v1` con universo explícito y marca de tiempo.
+ */
+export function calcularKpisPortal(fuentes = {}, { ahora = new Date() } = {}) {
+  const activosInfo = contarEquipos(fuentes, { universo: 'activos_criticos' });
+  const criticosInfo = contarEquipos(fuentes, { universo: 'activos_criticos', criticidad: 'CRITICO' });
+  const alertaInfo = contarEquipos(fuentes, { universo: 'activos_criticos', criticidad: 'ALERTA' });
+  const hallRegs = contarEquipos(fuentes, { universo: 'hallazgos_activos_registros' });
+  const hallEqs = contarEquipos(fuentes, { universo: 'hallazgos_activos' });
+  const rutaInfo = contarEquipos(fuentes, { universo: 'ruta_ciclo' });
+  const dynEqs = contarEquipos(fuentes, { universo: 'dynamox' });
+  const dynSens = contarEquipos(fuentes, { universo: 'dynamox_sensores' });
+
+  const resumenVals = Object.values(fuentes.equiposResumen || {}).filter((r) => r && typeof r === 'object' && normalizarCodigoMh(r.mh));
+  const dentroCiclo = resumenVals.filter((r) => String(r.estadoCiclo || '').toUpperCase() === 'DENTRO_CICLO').length;
+  const totalCiclo = rutaInfo.total || resumenVals.length;
+  const pctCiclo = totalCiclo > 0 ? Math.round((dentroCiclo / totalCiclo) * 100) : 0;
+
+  return {
+    calculadoEn: (ahora instanceof Date ? ahora : new Date(ahora)).toISOString(),
+    criticosActivos: {
+      valor: criticosInfo.total,
+      enAlerta: alertaInfo.total,
+      universo: 'activos_criticos',
+      universoTotal: activosInfo.total,
+      etiqueta: activosInfo.textoKpi
+    },
+    hallazgosActivos: {
+      valor: hallRegs.total,
+      equiposUnicos: hallEqs.total,
+      universo: 'hallazgos_activos_registros',
+      etiqueta: `${hallEqs.total} equipos con hallazgo activo`
+    },
+    equiposCiclo: {
+      valor: totalCiclo,
+      dentroCiclo,
+      fueraCiclo: Math.max(0, totalCiclo - dentroCiclo),
+      porcentaje: pctCiclo,
+      universo: 'ruta_ciclo',
+      etiqueta: rutaInfo.textoKpi
+    },
+    dynamox: {
+      sensores: dynSens.total,
+      equipos: dynEqs.total,
+      universo: 'dynamox_sensores',
+      etiqueta: `${dynSens.total} sensores Dynamox · ${dynEqs.total} equipos`
+    }
+  };
+}
+
+/**
+ * Calcula la matriz compacta `heatmap_8sem_v1` (Área × 8 semanas PMS).
+ */
+export function calcularHeatmap8Sem({
+  ciclosRecords = [],
+  semanasPms = [],
+  normalizarArea = (a) => String(a || 'SIN ÁREA').trim().toUpperCase() || 'SIN ÁREA',
+  ahora = new Date()
+} = {}) {
+  const recs = Array.isArray(ciclosRecords) ? ciclosRecords : Object.values(ciclosRecords || {});
+  const semanas = Array.isArray(semanasPms) ? semanasPms.map((s) => String(s).trim().toUpperCase()) : [];
+  const semSet = new Set(semanas);
+  const matriz = {};
+
+  recs.forEach((r) => {
+    if (!r || typeof r !== 'object') return;
+    const mh = normalizarCodigoMh(r.e || r.equipo || r.mh);
+    if (!mh) return;
+    const pms = String(r.pms || (r.s ? `PMS${String(r.s).padStart(2, '0')}-${String(r.fp || r.fe || '').slice(0, 4) || new Date().getFullYear()}` : '')).trim().toUpperCase();
+    if (semSet.size > 0 && !semSet.has(pms)) return;
+    const area = normalizarArea(r.a || r.area || '', mh);
+    if (!matriz[area]) matriz[area] = {};
+    if (!matriz[area][pms]) matriz[area][pms] = { medidos: new Set(), total: new Set() };
+    matriz[area][pms].total.add(mh);
+    if (Number(r.r) === 1 || r.realizado === true || String(r.estado || '').toUpperCase() === 'MEDIDO') {
+      matriz[area][pms].medidos.add(mh);
+    }
+  });
+
+  const areasOut = {};
+  Object.entries(matriz).forEach(([area, bySem]) => {
+    areasOut[area] = {};
+    Object.entries(bySem).forEach(([pms, sets]) => {
+      const total = sets.total.size;
+      const medidos = sets.medidos.size;
+      areasOut[area][pms] = {
+        medidos,
+        total,
+        pct: total > 0 ? Math.round((medidos / total) * 100) : 0
+      };
+    });
+  });
+
+  return {
+    calculadoEn: (ahora instanceof Date ? ahora : new Date(ahora)).toISOString(),
+    semanas,
+    areas: areasOut
+  };
 }

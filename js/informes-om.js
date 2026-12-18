@@ -9,7 +9,8 @@
 
 import { db, auth, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
@@ -1651,6 +1652,23 @@ async function handleSaveAndEmit({ saveToDb = true } = {}) {
     report.id = reportId;
     report.sapAdjuntoSincronizado = sapSynced;
     await set(ref(db, `${PATH_HISTORIAL}/${reportId}`), report);
+
+    // Sincronizar fila incremental en ciclos_registros_v2 + equipos_resumen_v1 + kpis_portal_v1
+    try {
+      await sincronizarEventoCicloPorArea({
+        mh: report.mh,
+        area: report.area || '',
+        fecha: report.fechaInspeccion,
+        realizado: Number(report.puntosMedidos || 0) > 0,
+        motivo: report.observacionesGenerales || '',
+        om: report.numeroOrden || 'INFORME_OM',
+        actividad: `INFORME OM ${report.numeroOrden || ''} (${report.puntosMedidos || 0}/${report.puntosTotales || 0} pts)`.trim(),
+        fuente: 'informes-om',
+        critico: String(report.criticidadGlobal || '').toUpperCase() === 'CRITICO'
+      });
+    } catch (syncErr) {
+      console.warn('[informes-om] No se pudo actualizar ciclo incremental:', syncErr);
+    }
 
     logAudit(
       'emitir_informe_om',

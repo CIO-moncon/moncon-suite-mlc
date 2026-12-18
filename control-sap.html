@@ -435,7 +435,7 @@
         </div>
 
         <div>
-          <select id="tipoFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="tipoFilter" aria-label="Filtrar por tipo de orden" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Tipo Orden: Todos</option>
             <option value="PMS_PROGRAMADO">PMS Programado</option>
             <option value="EMERGENTE">Emergente</option>
@@ -444,7 +444,7 @@
         </div>
 
         <div>
-          <select id="estadoFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="estadoFilter" aria-label="Filtrar por estado SAP" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Estado SAP: Todos</option>
             <option value="PENDIENTE">Pendiente (LIB)</option>
             <option value="NOTI">Notificada (NOTI)</option>
@@ -453,7 +453,7 @@
         </div>
 
         <div>
-          <select id="adjuntoFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="adjuntoFilter" aria-label="Filtrar por adjunto" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Adjunto: Todos</option>
             <option value="CON">Con Adjunto OK</option>
             <option value="SIN">Sin Adjunto</option>
@@ -571,7 +571,7 @@
           <input type="text" id="cruceSearchInput" placeholder="Buscar MH, OM u observación..." class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
         <div>
-          <select id="cruceEstadoFilter" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="cruceEstadoFilter" aria-label="Filtrar cruce por estado" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Estado Cruce: Todos</option>
             <option value="REVISAR_RESPALDO">Revisar respaldo (NOTI sin medición)</option>
             <option value="FALTA_NOTI">Falta NOTI en SAP</option>
@@ -581,7 +581,7 @@
           </select>
         </div>
         <div>
-          <select id="cruceAreaFilter" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="cruceAreaFilter" aria-label="Filtrar cruce por área" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Área: Todas</option>
           </select>
         </div>
@@ -811,7 +811,7 @@
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 uppercase sticky top-0">
               <tr>
                 <th class="py-2 px-2.5 text-center w-10">
-                  <input id="closeWeekSelectAll" type="checkbox" checked class="rounded border-slate-300 text-rose-600" />
+                  <input id="closeWeekSelectAll" aria-label="Seleccionar todas las órdenes pendientes" type="checkbox" checked class="rounded border-slate-300 text-rose-600" />
                 </th>
                 <th class="py-2 px-2.5">Orden SAP</th>
                 <th class="py-2 px-2.5">Semana</th>
@@ -866,7 +866,7 @@
         <span id="waCountBadge" class="text-xs font-semibold text-slate-500"></span>
       </div>
 
-      <textarea id="waPreviewText" rows="14" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 mono leading-relaxed focus:outline-none focus:border-emerald-500"></textarea>
+      <textarea id="waPreviewText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 mono leading-relaxed focus:outline-none focus:border-emerald-500"></textarea>
 
       <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
         <button type="button" data-close-modal="whatsappModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cerrar</button>

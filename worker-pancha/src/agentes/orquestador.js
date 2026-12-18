@@ -257,8 +257,8 @@ export async function deshacerAccionPancha({ accionId, ejecutadoPor, rolEjecutor
  * en `pancha_resumen_diario/{fechaISO}`.
  */
 export async function generarResumenMatinal({ fechaISO, semanaPms, store, deps = {} }) {
-  const ciclos = (await store.read('moncon_ciclos_records_v3')) || [];
-  const sap = (await store.read('moncon_control_sap_v1')) || [];
+  const ciclos = (await store.read('ciclos_registros_v2')) || (await store.read('moncon_ciclos_records_v3')) || [];
+  const sap = (await store.read('sap_ordenes_v2')) || (await store.read('moncon_control_sap_v1')) || [];
   const hallazgos = (await store.read('moncon_hallazgos_v4')) || {};
   const propuestas = (await store.read('pancha_propuestas')) || {};
 
