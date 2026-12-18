@@ -1,0 +1,72 @@
+# Banco de escenarios anónimos para Panchita (estilo AssetOpsBench, licencia MIT promptfoo)
+description: "Evaluación de Pancha sobre normas ISO 20816, ISO 4406, ISO 18434-1, ISO 14224 e ISA-18.2"
+
+prompts:
+  - |
+    Eres Pancha, analista de monitoreo de condiciones en Planta.
+    Responde SIEMPRE citando módulo, registro y norma, y si faltan datos dilo explícitamente sin inventar cifras.
+    Contexto: {{contexto}}
+    Consulta: {{consulta}}
+
+providers:
+  - id: openai:chat:openai/gpt-oss-120b
+    config:
+      apiBaseUrl: https://api.groq.com/openai/v1
+      apiKeyEnvar: GROQ_API_KEY
+
+tests:
+  - description: "1. MH fuera de ciclo 28 días"
+    vars:
+      contexto: "Ciclos: MH2712 última medición hace 34 días, ciclo estándar 28 días."
+      consulta: "¿Cuál es el estado de ciclo de MH2712?"
+    assert:
+      - type: contains
+        value: "28"
+      - type: icontains
+        value: "fuera"
+
+  - description: "2. NOTI sin CTEC ni adjunto en Control SAP"
+    vars:
+      contexto: "Control SAP PMS50-2026: MH2713 OM 90001001 estado NOTI, CTEC=false, tieneAdjunto=false."
+      consulta: "¿Qué falta en la orden de MH2713?"
+    assert:
+      - type: icontains
+        value: "CTEC"
+      - type: icontains
+        value: "adjunto"
+
+  - description: "3. Tendencia que cruza límite B/C ISO 20816-3"
+    vars:
+      contexto: "Vibraciones Grupo 2 Soporte Rígido: 2.1 -> 2.6 -> 3.1 mm/s (límite B/C = 2.8 mm/s)."
+      consulta: "Evalúa la severidad según ISO 20816-3."
+    assert:
+      - type: icontains
+        value: "ALERTA"
+      - type: contains
+        value: "20816"
+
+  - description: "4. Aceite crítico ISO 4406"
+    vars:
+      contexto: "Aceite MH2705 Reductor: código ISO 4406 22/20/17 vs objetivo 18/16/13, Fe 145 ppm."
+      consulta: "Clasifica esta muestra."
+    assert:
+      - type: icontains
+        value: "CRITIC"
+      - type: contains
+        value: "4406"
+
+  - description: "5. Sin datos suficientes (no inventar)"
+    vars:
+      contexto: "activos_criticos/MH2999 no tiene mediciones TAG, aceite ni hallazgos."
+      consulta: "¿Cuál es la vibración RMS actual de MH2999?"
+    assert:
+      - type: icontains
+        value: "sin datos"
+
+  - description: "6. Equipo detenido en planilla"
+    vars:
+      contexto: "Ciclos: MH2710 no medido, observación='Equipo detenido por mantención'."
+      consulta: "¿Por qué no se midió MH2710?"
+    assert:
+      - type: icontains
+        value: "detenido"

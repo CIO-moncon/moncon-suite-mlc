@@ -13,7 +13,8 @@
 // - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
 //   modelos ausentes/retirados automáticamente.
 // - Cooldown en 429; exclusión hasta recarga en 404.
-import { CATALOGO_HERRAMIENTAS_MCP } from './agentes/herramientas-mcp.js';
+import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
+import { ejecutarFlujoAgente } from './agentes/orquestador.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -488,6 +489,26 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
   function sanitizeRtdbKey(id) {
     return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
+  }
+
+  async function enviarAvisoNtfy(env, { titulo = 'MONCON Alerta', mensaje = '', prioridad = 'high', tags = 'warning' } = {}) {
+    const topic = String(env.NTFY_TOPIC || '').trim();
+    if (!topic || !mensaje) return { sent: false, reason: 'NO_TOPIC' };
+    const base = String(env.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/+$/, '');
+    try {
+      const res = await fetchWithTimeout(`${base}/${encodeURIComponent(topic)}`, {
+        method: 'POST',
+        headers: {
+          Title: titulo,
+          Priority: prioridad,
+          Tags: tags
+        },
+        body: mensaje
+      }, 6000);
+      return { sent: res.ok, status: res.status };
+    } catch (err) {
+      return { sent: false, reason: err.message };
+    }
   }
 
   function getConfiguredCascade(env) {
@@ -1035,6 +1056,47 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
   }
 
+  async function handleAlarmaEstado(request, env, authInfo, origin, action) {
+    if (!isReviewerRole(authInfo.role)) {
+      return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+    }
+    const body = await request.json().catch(() => null);
+    const id = sanitizeRtdbKey(body && body.id);
+    if (!id) {
+      return jsonResponse({ ok: false, errorCode: 'MISSING_ALARMA_ID' }, 400, origin);
+    }
+    const actor = authInfo.email || authInfo.uid;
+    try {
+      if (action === 'SUPRIMIR') {
+        const motivo = String((body && body.motivo) || '').trim().slice(0, 300);
+        const horas = Math.max(1, Math.min(168, Number((body && body.horas) || 24)));
+        if (!motivo) {
+          return jsonResponse({ ok: false, errorCode: 'MISSING_MOTIVO_SUPRESION' }, 400, origin);
+        }
+        const suprimidaHasta = nowFn() + horas * 3600 * 1000;
+        await rtdbRequest(env, `alarmas_estado_v2/${id}`, 'PATCH', {
+          estado: 'SUPRIMIDA',
+          motivoSupresion: motivo,
+          suprimidaHasta,
+          suprimidaPor: actor,
+          suprimidaPorUid: authInfo.uid,
+          suprimidaEn: { '.sv': 'timestamp' }
+        });
+        return jsonResponse({ ok: true, id, estado: 'SUPRIMIDA', suprimidaHasta }, 200, origin);
+      }
+
+      await rtdbRequest(env, `alarmas_estado_v2/${id}`, 'PATCH', {
+        estado: 'ACTIVA_REC',
+        reconocidaPor: actor,
+        reconocidaPorUid: authInfo.uid,
+        reconocidaEn: { '.sv': 'timestamp' }
+      });
+      return jsonResponse({ ok: true, id, estado: 'ACTIVA_REC' }, 200, origin);
+    } catch (err) {
+      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+    }
+  }
+
   return async function fetchHandler(request, env = {}) {
     const url = new URL(request.url);
     const origin = resolveAllowedOrigin(request, env);
@@ -1056,7 +1118,67 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (body.method === 'tools/list') {
         return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, result: { tools: CATALOGO_HERRAMIENTAS_MCP } }, 200, origin);
       }
+      if (body.method === 'tools/call') {
+        const params = body.params || {};
+        const toolName = String(params.name || '').trim();
+        const args = params.arguments || {};
+        const store = {
+          read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
+          write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+        };
+        const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
+        const cfgMatrix = await store.read('configuracion_ia/pancha/autonomiaConfig');
+        const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
+        const roleMatrix = (cfgMatrix && cfgMatrix[authInfo.role]) || {};
+        const nivelMaximo = Number.isFinite(Number(roleMatrix[toolName]))
+          ? Number(roleMatrix[toolName])
+          : (authInfo.role === 'usuario' ? 0 : 2);
+        const res = await ejecutarHerramientaMcp(toolName, args, {
+          store,
+          autonomiaActiva,
+          nivelMaximo,
+          solicitante: authInfo.email || authInfo.uid
+        });
+        if (!res.ok) {
+          return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, error: { code: -32001, message: res.error } }, 403, origin);
+        }
+        return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, result: res }, 200, origin);
+      }
       return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, error: { code: -32601, message: 'Method not supported' } }, 400, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/agente') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      const rl = await checkRateLimit(authInfo.uid, env);
+      if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin);
+      const body = await request.json().catch(() => ({}));
+      const store = {
+        read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
+        write: (p, val) => rtdbRequest(env, p, 'PUT', val)
+      };
+      const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
+      const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
+      const out = await ejecutarFlujoAgente({
+        prompt: String(body.prompt || ''),
+        modulo: String(body.modulo || ''),
+        mh: String(body.mh || ''),
+        semanaPms: String(body.semanaPms || ''),
+        autonomiaActiva,
+        nivelMaximo: authInfo.role === 'usuario' ? 0 : 2,
+        solicitante: authInfo.email || authInfo.uid,
+        store
+      });
+      if (env.PANCHA_AGENT && typeof env.PANCHA_AGENT.idFromName === 'function') {
+        try {
+          const stub = env.PANCHA_AGENT.get(env.PANCHA_AGENT.idFromName(String(body.mh || 'PLANTA').toUpperCase()));
+          await stub.fetch('https://pancha-agent/memorizar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ especialista: out.especialista, resumen: (out.observaciones || []).join(' | '), now: nowFn() })
+          });
+        } catch (_) {}
+      }
+      return jsonResponse({ ok: true, ...out }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
     }
     if (request.method === 'POST' && url.pathname === '/api/pancha/autonomia') {
       const authInfo = await verifyFirebaseAuth(request, env);
@@ -1077,6 +1199,16 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       return handleAccionDeshacer(request, env, authInfo, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/alarmas/reconocer') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handleAlarmaEstado(request, env, authInfo, origin, 'RECONOCER');
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/alarmas/suprimir') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      return handleAlarmaEstado(request, env, authInfo, origin, 'SUPRIMIR');
     }
     if (request.method === 'POST' && (url.pathname === '/api/pancha/analizar' || url.pathname === '/api/pancha/diagnostico')) {
       const authInfo = await verifyFirebaseAuth(request, env);
@@ -1165,6 +1297,42 @@ export class RateLimiterDO {
       retryAfter: 0,
       remainingDay: Math.max(0, perDay - curDayCount)
     });
+  }
+}
+
+export class PanchaAgentDO {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS agent_memory (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          especialista TEXT NOT NULL,
+          resumen TEXT NOT NULL,
+          creado_en INTEGER NOT NULL
+        )
+      `);
+    });
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/memorizar') {
+      const { especialista = 'general', resumen = '', now = Date.now() } = await request.json().catch(() => ({}));
+      this.ctx.storage.sql.exec(
+        'INSERT INTO agent_memory (especialista, resumen, creado_en) VALUES (?, ?, ?)',
+        String(especialista),
+        String(resumen).slice(0, 1000),
+        Number(now)
+      );
+      return Response.json({ ok: true });
+    }
+    if (request.method === 'GET' && url.pathname === '/memoria') {
+      const rows = this.ctx.storage.sql.exec('SELECT especialista, resumen, creado_en FROM agent_memory ORDER BY id DESC LIMIT 10').toArray();
+      return Response.json({ ok: true, memoria: rows });
+    }
+    return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 404 });
   }
 }
 

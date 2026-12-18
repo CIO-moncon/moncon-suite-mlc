@@ -1,0 +1,18 @@
+{
+  "name": "moncon-suite-mlc",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MONCON Suite — Monitoreo de Condiciones Mina Los Colorados",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/fase1-core.test.mjs tests/fase2-cruce-ciclos-sap.test.mjs tests/fase3-wcag-contrast.test.mjs tests/fase4-proteccion-edicion.test.mjs tests/fase5-agentes-mcp.test.mjs tests/fase6-predictivo.test.mjs tests/import-incremental.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0",
+    "vite-plugin-pwa": "^0.21.1"
+  }
+}

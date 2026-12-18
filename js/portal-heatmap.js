@@ -10,8 +10,9 @@
 //   y Supresión temporal en `moncon_alarmas_estado_v1`.
 // ============================================================================
 
-import { db, ref, onValue, update, get } from './firebase-config.js';
+import { auth, db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
 import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-17q';
@@ -23,8 +24,26 @@ import {
 } from './umbrales-norma.js?v=2026-12-17r';
 import {
   PATH_ALARMAS_ESTADO,
+  PATH_ALARMAS_ESTADO_LEGACY,
   agruparAlarmasPorEquipo
-} from './alarmas-isa18.js?v=2026-12-17r';
+} from './alarmas-isa18.js?v=2026-12-18a';
+
+async function postWorkerAlarma(path, payload) {
+  const cfg = await obtenerConfigPancha();
+  const workerUrl = String(cfg && cfg.workerUrl || '').trim().replace(/\/+$/, '');
+  if (!workerUrl) throw new Error('Configura el Worker de Pancha en Usuarios > Pancha.');
+  const user = auth.currentUser || (window.MonconAuth && window.MonconAuth.user);
+  if (!user || typeof user.getIdToken !== 'function') throw new Error('Sesión no válida.');
+  const token = await user.getIdToken();
+  const res = await fetch(`${workerUrl}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.errorCode || `HTTP_${res.status}`);
+  return data;
+}
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 let filtroTecnica = 'TODAS';
@@ -268,10 +287,13 @@ function renderPortalHeatmapAndAlarms() {
         texto: `${al.prioridad.codigo} · ${NIVELES_SEMAFORO[al.nivel].etiqueta}`,
         noReconocida: al.debeParpadear
       });
+      const suppressBtn = editable
+        ? `<button type="button" data-suppress-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]" title="Suprimir temporalmente (ISA-18.2)">Suprimir</button>`
+        : '';
       const ackInfo = al.reconocida
-        ? `<span class="text-[10px] text-[var(--mp-text-muted)]">Reconocida por ${esc(al.reconocidaPor)}</span>`
+        ? `<span class="text-[10px] text-[var(--mp-text-muted)]">Reconocida por ${esc(al.reconocidaPor)}</span>${suppressBtn}`
         : (editable
-          ? `<button type="button" data-ack-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]">Reconocer</button>`
+          ? `<button type="button" data-ack-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]">Reconocer</button>${suppressBtn}`
           : '<span class="text-[10px] text-[var(--mp-text-muted)]">Pendiente</span>');
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-lg border border-[var(--mp-border)] bg-[var(--mp-surface-2)]">
@@ -293,18 +315,27 @@ function renderPortalHeatmapAndAlarms() {
     alHost.querySelectorAll('[data-ack-alarm]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-ack-alarm');
-        const user = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre)
-          || (window.MonconAuth && window.MonconAuth.user && window.MonconAuth.user.email)
-          || 'Analista';
         try {
-          await update(ref(db, `${PATH_ALARMAS_ESTADO}/${id}`), {
-            reconocidaPor: user,
-            reconocidaEn: Date.now(),
-            estado: 'ACTIVA_REC'
-          });
-          window.MonconUI?.toast(`Alarma ${id} reconocida.`, { type: 'success' });
+          await postWorkerAlarma('/api/pancha/alarmas/reconocer', { id });
+          window.MonconUI?.toast(`Alarma ${id} reconocida en el servidor.`, { type: 'success' });
         } catch (err) {
           window.MonconUI?.toast(`No se pudo reconocer la alarma: ${err.message}`, { type: 'error' });
+        }
+      });
+    });
+
+    alHost.querySelectorAll('[data-suppress-alarm]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-suppress-alarm');
+        const motivo = window.prompt('Motivo de supresión temporal (ISA-18.2):', 'Equipo en mantención programada');
+        if (!motivo || !motivo.trim()) return;
+        const horasStr = window.prompt('Horas de supresión (1 a 168):', '24');
+        const horas = Math.max(1, Math.min(168, Number(horasStr || 24)));
+        try {
+          await postWorkerAlarma('/api/pancha/alarmas/suprimir', { id, motivo: motivo.trim(), horas });
+          window.MonconUI?.toast(`Alarma ${id} suprimida por ${horas} h.`, { type: 'info' });
+        } catch (err) {
+          window.MonconUI?.toast(`No se pudo suprimir la alarma: ${err.message}`, { type: 'error' });
         }
       });
     });
@@ -382,8 +413,13 @@ function initPortalHeatmap() {
     renderPortalHeatmapAndAlarms();
   }, () => {});
 
-  onValue(ref(db, PATH_ALARMAS_ESTADO), (s) => {
-    cache.alarmasEstado = s.val() || {};
+  onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
+    let val = s.val();
+    if (!val || Object.keys(val).length === 0) {
+      const legacy = await get(ref(db, PATH_ALARMAS_ESTADO_LEGACY)).catch(() => null);
+      val = (legacy && legacy.val()) || {};
+    }
+    cache.alarmasEstado = val;
     renderPortalHeatmapAndAlarms();
   }, () => {});
 }

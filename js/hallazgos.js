@@ -582,7 +582,7 @@ function renderActivosCards(activos, todayStr) {
       sevBadge = '<span class="px-1 py-0 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[9px] font-bold">ALTA</span>';
       borderClass = 'border-amber-200';
     } else {
-      sevBadge = '<span class="px-1 py-0 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[9px] font-bold">MEDIA</span>';
+      sevBadge = '<span class="mp-chip mp-chip--caution text-[9px]">MEDIA</span>';
     }
 
     const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
@@ -642,7 +642,7 @@ function openFindingDetail(id) {
     ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 CRÍTICA</span>'
     : (f.severidad === 'ALTA'
       ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[10px] font-bold">🟠 ALTA</span>'
-      : '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold">🟡 MEDIA</span>');
+      : '<span class="mp-chip mp-chip--caution text-[10px]">MEDIA</span>');
   const estadoBadge = f.estado === 'ACTIVO'
     ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ACTIVO</span>'
     : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">RESUELTO</span>';

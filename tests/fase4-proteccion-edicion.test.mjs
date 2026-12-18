@@ -29,6 +29,15 @@ test('FASE 4: confirmaciones con conteo de registros en cierre semanal SAP e imp
   assert.ok(sapJs.includes('selectedItems.length'), 'Cierre semanal muestra cuántos registros cambian');
 
   const ciclosJs = fs.readFileSync(path.join(ROOT, 'js', 'ciclos.js'), 'utf8');
-  assert.ok(ciclosJs.includes('Confirmar importación de Excel (MERGE)'), 'Importación Excel Ciclos pide confirmación');
-  assert.ok(ciclosJs.includes('addedOrUpdated'), 'Importación Excel muestra cuántos registros se fusionan');
+  assert.ok(ciclosJs.includes('confirmarVistaPreviaIncremental'), 'Importación Excel Ciclos muestra vista previa y pide confirmación');
+  assert.ok(ciclosJs.includes('diff.nuevas.length') && ciclosJs.includes('diff.modificadas.length'), 'Importación Excel muestra cuántos registros cambian');
+
+  const usuariosHtml = fs.readFileSync(path.join(ROOT, 'usuarios.html'), 'utf8');
+  assert.ok(usuariosHtml.includes('data-action="reset" data-write-action="1"'), 'Restablecer clave protegido por Modo edición');
+
+  const mapaHtml = fs.readFileSync(path.join(ROOT, 'mapa-planta.html'), 'utf8');
+  assert.ok(mapaHtml.includes('id="btnSaveQuickCrit" type="button" data-write-action="1"'), 'Guardar criticidad protegido por Modo edición');
+
+  const panchaAdmin = fs.readFileSync(path.join(ROOT, 'js', 'pancha-admin.js'), 'utf8');
+  assert.ok(panchaAdmin.includes('id="panchaAdminSaveBtn" type="button" data-write-action="1"'), 'Guardar Configuración Pancha protegido por Modo edición');
 });

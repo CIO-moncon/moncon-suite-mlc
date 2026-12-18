@@ -1,0 +1,28 @@
+name: MONCON Suite CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tests-y-accesibilidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pruebas unitarias de la suite
+        run: |
+          node --test tests/fase1-core.test.mjs tests/fase2-cruce-ciclos-sap.test.mjs tests/fase3-wcag-contrast.test.mjs tests/fase4-proteccion-edicion.test.mjs tests/fase5-agentes-mcp.test.mjs tests/fase6-predictivo.test.mjs tests/import-incremental.test.mjs
+
+      - name: Pruebas unitarias del Worker Pancha
+        run: npm --prefix worker-pancha test
+
+      - name: Auditoría de accesibilidad WCAG 2.2 AA (axe-core, MPL 2.0)
+        run: |
+          npm install --no-save axe-core jsdom
+          node tests/axe-check.mjs

@@ -9,7 +9,8 @@
 
 import { NIVELES_SEMAFORO } from './umbrales-norma.js?v=2026-12-17r';
 
-export const PATH_ALARMAS_ESTADO = 'moncon_alarmas_estado_v1';
+export const PATH_ALARMAS_ESTADO = 'alarmas_estado_v2';
+export const PATH_ALARMAS_ESTADO_LEGACY = 'moncon_alarmas_estado_v1';
 
 export const PRIORIDADES_ISA18 = {
   CRITICO:    { codigo: 'P1', nombre: 'Prioridad 1 · Crítica',    orden: 1 },

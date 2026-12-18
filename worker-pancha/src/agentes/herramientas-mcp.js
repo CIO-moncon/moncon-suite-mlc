@@ -30,18 +30,56 @@ export const ACCIONES_PROHIBIDAS_AUTO = new Set([
 export const NODOS_PRODUCCION_PROTEGIDOS = new Set([
   'activos_criticos',
   'moncon_ciclos_records_v3',
+  'ciclos_registros_v2',
+  'ciclos_huellas_v2',
   'moncon_ciclos_config_v3',
   'moncon_control_sap_v1',
+  'sap_ordenes_v2',
+  'sap_huellas_v2',
   'moncon_hallazgos_v4',
   'historial_informes',
   'moncon_sensores_dynamox_v1',
+  'dynamox_lecturas_v2',
+  'dynamox_huellas_v2',
   'moncon_mediciones_tag_v1',
   'moncon_analisis_aceite_v1',
+  'aceite_muestras_v2',
+  'aceite_huellas_v2',
   'moncon_alarmas_estado_v1',
+  'alarmas_estado_v2',
+  'importaciones',
+  'equipos_resumen_v1',
+  'fmea_modos_falla_v1',
   'usuarios',
   'roles',
   'configuracion_ia'
 ]);
+
+export const TABLA_FMEA_DEFAULT = {
+  reductor: {
+    axial_alta: { modoFalla: 'Desalineamiento o carga axial excesiva en engranajes/empuje', iso14224: 'FME-VIB-AX', accion: 'Verificar alineamiento y juego axial' },
+    frecuencia_engrane: { modoFalla: 'Desgaste o picadura en dientes de engrane', iso14224: 'FME-GMF', accion: 'Inspección boroscópica y análisis de partículas Fe en aceite' },
+    bpfo_bpfi: { modoFalla: 'Fatiga superficial en pista de rodamiento', iso14224: 'FME-BRG', accion: 'Programar cambio de rodamiento y revisar lubricación' },
+    fe_ppm_alto: { modoFalla: 'Desgaste adhesivo/abrasivo en engranajes o rodamientos', iso14224: 'FME-OIL-FE', accion: 'Remuestrear aceite, revisar filtración y partículas' }
+  },
+  bomba: {
+    radial_1x: { modoFalla: 'Desbalanceo hidráulico o mecánico de impulsor', iso14224: 'FME-UNB', accion: 'Revisar balanceo, incrustaciones y cavitación' },
+    axial_alta: { modoFalla: 'Desalineamiento eje bomba-motor', iso14224: 'FME-MIS', accion: 'Alinear acoplamiento con láser' },
+    temp_sello: { modoFalla: 'Falla de sello mecánico o lubricación insuficiente', iso14224: 'FME-SEAL', accion: 'Inspeccionar plan de sello y flujo de enfriamiento' }
+  },
+  ventilador: {
+    radial_1x: { modoFalla: 'Desbalanceo por acumulación de polvo o desgaste de álabes', iso14224: 'FME-UNB', accion: 'Limpieza de rodete y balanceo dinámico' },
+    soltura_2x: { modoFalla: 'Soltura estructural en base o pernos de anclaje', iso14224: 'FME-LOO', accion: 'Reapriete de pernos y revisión de chasis' }
+  },
+  motor: {
+    elec_2fl: { modoFalla: 'Excentricidad de entrehierro o barra rota en rotor', iso14224: 'FME-ELEC', accion: 'Prueba de corriente de motor (MCSA) y termografía' },
+    delta_t_conexion: { modoFalla: 'Falso contacto o sobrecarga en caja de conexiones', iso14224: 'FME-TERM', accion: 'Reapriete de bornes y limpieza de contactos (NETA)' }
+  },
+  general: {
+    radial_1x: { modoFalla: 'Desbalanceo o soltura mecánica', iso14224: 'FME-GEN-1X', accion: 'Inspección mecánica y verificación de fijaciones' },
+    alta_frecuencia: { modoFalla: 'Falla incipiente de rodamiento o falta de lubricación', iso14224: 'FME-GEN-HF', accion: 'Verificar engrase y espectro de envolvente' }
+  }
+};
 
 export const NODOS_SEGUROS_NIVEL_2 = new Set([
   'pancha_propuestas',
@@ -59,6 +97,7 @@ export const CATALOGO_HERRAMIENTAS_MCP = [
   { name: 'semanaPmsActiva', nivel: 0, description: 'Devuelve la semana PMS activa en America/Santiago (incluyendo semana 53).', inputSchema: { type: 'object', properties: {} } },
   { name: 'contarEquipos', nivel: 0, description: 'Cuenta equipos MH por universo explícito.', inputSchema: { type: 'object', properties: { universo: { type: 'string' } } } },
   { name: 'alarmasActivas', nivel: 0, description: 'Devuelve alarmas activas agrupadas por equipo según ISA-18.2.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'modosFallaEquipo', nivel: 0, description: 'Consulta la tabla FMEA sensor -> modo de falla según ISO 14224 para el tipo de equipo.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, tipoEquipo: { type: 'string' } } } },
   { name: 'crearBorradorHallazgo', nivel: 2, description: 'Prepara un borrador de hallazgo en pancha_propuestas (sin tocar producción).', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, criticidad: { type: 'string' }, descripcion: { type: 'string' }, norma: { type: 'string' } }, required: ['mh', 'descripcion'] } },
   { name: 'crearBorradorInforme', nivel: 2, description: 'Prepara un borrador de Informe OM en pancha_propuestas (sin tocar producción).', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, resumen: { type: 'string' }, norma: { type: 'string' } }, required: ['mh', 'resumen'] } },
   { name: 'proponerCambio', nivel: 2, description: 'Crea una propuesta con diff antes/después en pancha_propuestas para aprobación humana.', inputSchema: { type: 'object', properties: { nodoDestino: { type: 'string' }, clave: { type: 'string' }, antes: {}, despues: {}, motivo: { type: 'string' }, norma: { type: 'string' } }, required: ['nodoDestino', 'clave', 'motivo'] } }
@@ -216,6 +255,25 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     const { data: hall } = await cachedRead('hallazgos_all', () => store.read('moncon_hallazgos_v4'));
     const activas = Object.values(hall || {}).filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
     return { ok: true, data: activas, citas: [{ modulo: 'alarmas-isa18', registro: `${activas.length} activas`, norma: 'ANSI/ISA-18.2' }] };
+  }
+
+  if (toolName === 'modosFallaEquipo') {
+    const mh = String(args.mh || '').trim().toUpperCase();
+    const { data: act } = mh ? await cachedRead(`equipo:${mh}`, () => store.read(`activos_criticos/${mh}`)) : { data: null };
+    const { data: fmeaCustom } = await cachedRead('fmea_all', () => store.read('fmea_modos_falla_v1'));
+    const desc = `${args.tipoEquipo || ''} ${(act && (act.tipoEquipo || act.descripcion || act.nombre)) || ''}`.toLowerCase();
+    let categoria = 'general';
+    if (/reductor|hpgr|engranaj|planetario/.test(desc)) categoria = 'reductor';
+    else if (/bomba|hidrociclon|pulpa/.test(desc)) categoria = 'bomba';
+    else if (/ventilador|extractor|soplador/.test(desc)) categoria = 'ventilador';
+    else if (/motor|accionamiento/.test(desc)) categoria = 'motor';
+
+    const tabla = (fmeaCustom && fmeaCustom[categoria]) || TABLA_FMEA_DEFAULT[categoria] || TABLA_FMEA_DEFAULT.general;
+    return {
+      ok: true,
+      data: { mh: mh || 'PLANTA', categoria, modosFalla: tabla },
+      citas: [{ modulo: 'fmea_modos_falla_v1', registro: categoria, norma: 'ISO 14224' }]
+    };
   }
 
   // Nivel 2: escribe EXCLUSIVAMENTE en pancha_propuestas (jamás en producción)

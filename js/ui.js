@@ -1476,3 +1476,29 @@ window.MonconUI = {
       .catch(() => {});
   });
 })();
+
+// ============================================================================
+// Menú hamburguesa bajo 768 px para navegación principal
+// ============================================================================
+(function initMobileNavToggle() {
+  function setup() {
+    const nav = document.querySelector('header .moncon-nav, header nav');
+    if (!nav || document.getElementById('monconMobileNavBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'monconMobileNavBtn';
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Abrir menú de navegación');
+    btn.className = 'md:hidden mp-btn px-3 py-2 text-xs font-bold mb-2';
+    btn.innerHTML = '<i class="fa-solid fa-bars mr-1.5"></i>Menú';
+    nav.classList.add('hidden', 'md:flex');
+    nav.parentNode.insertBefore(btn, nav);
+    btn.addEventListener('click', () => {
+      const isHidden = nav.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+  else setup();
+  document.addEventListener('moncon-auth-ready', setup);
+})();

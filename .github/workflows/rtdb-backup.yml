@@ -1,0 +1,45 @@
+name: Respaldo Diario RTDB (30 días)
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # 01:00 America/Santiago (verano)
+  workflow_dispatch:
+
+jobs:
+  backup-rtdb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar dependencias mínimas
+        run: python -m pip install --quiet google-auth requests
+
+      - name: Exportar RTDB y comprimir
+        env:
+          FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python - << 'PY'
+          import json, os, gzip, datetime, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          sa = json.loads(os.environ['FIREBASE_SERVICE_ACCOUNT_JSON'])
+          creds = service_account.Credentials.from_service_account_info(
+              sa, scopes=['https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/firebase.database']
+          )
+          creds.refresh(Request())
+          url = f"{os.environ['FIREBASE_DB_URL'].rstrip('/')}/.json"
+          r = requests.get(url, headers={'Authorization': f'Bearer {creds.token}'}, timeout=120)
+          r.raise_for_status()
+          stamp = datetime.datetime.utcnow().strftime('%Y-%m-%d')
+          out = f"rtdb-backup-{stamp}.json.gz"
+          with gzip.open(out, 'wb') as f:
+              f.write(r.content)
+          print(f"Respaldo generado: {out} ({os.path.getsize(out)} bytes)")
+          PY
+
+      - name: Subir Artifact con retención de 30 días
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtdb-backup-${{ github.run_id }}
+          path: rtdb-backup-*.json.gz
+          retention-days: 30

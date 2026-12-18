@@ -6,7 +6,7 @@
 //   (OK, 401, 402, 404, 429, timeout o CORS), modelo y tiempo en ms.
 // ============================================================================
 
-import { db, ref, set } from './firebase-config.js';
+import { db, ref, set, get, update } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-17o';
 
@@ -52,7 +52,7 @@ async function mountPanchaAdminPanel() {
         <button id="panchaAdminTestBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] hover:border-[var(--mp-accent-border)] text-xs font-bold text-[var(--mp-text)] transition">
           <i class="fa-solid fa-vial mr-1.5 text-[var(--mp-accent)]"></i>Probar Pancha
         </button>
-        <button id="panchaAdminSaveBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition">
+        <button id="panchaAdminSaveBtn" type="button" data-write-action="1" class="px-3.5 py-1.5 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition">
           <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Configuración
         </button>
       </div>
@@ -89,6 +89,25 @@ async function mountPanchaAdminPanel() {
       </div>
     </div>
 
+    <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-[var(--mp-text)]">Niveles de autonomía por herramienta y rol (0=Leer · 1=Sugerir · 2=Preparar · 3=Aprobar · 4=Auto)</span>
+        <button id="panchaSaveMatrixBtn" type="button" data-write-action="1" class="mp-btn py-1 px-2.5 text-[11px]">Guardar Matriz</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[11px]">
+          <thead class="text-[var(--mp-text-muted)] uppercase text-[10px] border-b border-[var(--mp-border)]">
+            <tr>
+              <th class="py-1.5 pr-3">Herramienta MCP</th>
+              <th class="py-1.5 px-2">Analista</th>
+              <th class="py-1.5 px-2">Administrador</th>
+            </tr>
+          </thead>
+          <tbody id="panchaAutonomiaMatrixBody" class="divide-y divide-[var(--mp-border)]"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div id="panchaDiagTableWrap" class="hidden overflow-x-auto rounded-xl border border-[var(--mp-border)]">
       <table class="w-full text-left border-collapse text-xs">
         <thead class="bg-[var(--mp-surface-2)] text-[var(--mp-text-muted)] uppercase text-[10px]">
@@ -116,6 +135,47 @@ async function mountPanchaAdminPanel() {
   const testBtn = document.getElementById('panchaAdminTestBtn');
   const diagWrap = document.getElementById('panchaDiagTableWrap');
   const diagBody = document.getElementById('panchaDiagTableBody');
+  const matrixBody = document.getElementById('panchaAutonomiaMatrixBody');
+  const saveMatrixBtn = document.getElementById('panchaSaveMatrixBtn');
+
+  const MATRIX_TOOLS = [
+    { name: 'leerEquipo', defAnalista: 0, defAdmin: 0 },
+    { name: 'modosFallaEquipo', defAnalista: 0, defAdmin: 0 },
+    { name: 'crearBorradorHallazgo', defAnalista: 2, defAdmin: 2 },
+    { name: 'crearBorradorInforme', defAnalista: 2, defAdmin: 2 },
+    { name: 'proponerCambio', defAnalista: 2, defAdmin: 3 }
+  ];
+
+  async function renderAutonomiaMatrix() {
+    if (!matrixBody) return;
+    const snap = await get(ref(db, `${PATH_PANCHA_CFG}/autonomiaConfig`)).catch(() => null);
+    const cur = (snap && snap.exists() && snap.val()) || {};
+    matrixBody.innerHTML = MATRIX_TOOLS.map((t) => {
+      const vA = Number(cur.analista && cur.analista[t.name] != null ? cur.analista[t.name] : t.defAnalista);
+      const vD = Number(cur.administrador && cur.administrador[t.name] != null ? cur.administrador[t.name] : t.defAdmin);
+      const opts = (sel) => [0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${n === sel ? 'selected' : ''}>Nivel ${n}</option>`).join('');
+      return `
+        <tr>
+          <td class="py-1.5 pr-3 mono font-semibold">${t.name}</td>
+          <td class="py-1.5 px-2"><select data-mat-role="analista" data-mat-tool="${t.name}" class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vA)}</select></td>
+          <td class="py-1.5 px-2"><select data-mat-role="administrador" data-mat-tool="${t.name}" class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vD)}</select></td>
+        </tr>
+      `;
+    }).join('');
+  }
+  renderAutonomiaMatrix().catch(() => {});
+
+  saveMatrixBtn?.addEventListener('click', async () => {
+    const payload = { usuario: {}, analista: {}, administrador: {} };
+    MATRIX_TOOLS.forEach((t) => { payload.usuario[t.name] = 0; });
+    matrixBody?.querySelectorAll('select[data-mat-role]').forEach((sel) => {
+      const r = sel.getAttribute('data-mat-role');
+      const tool = sel.getAttribute('data-mat-tool');
+      if (r && tool) payload[r][tool] = Number(sel.value);
+    });
+    await update(ref(db, `${PATH_PANCHA_CFG}/autonomiaConfig`), payload);
+    notify('Matriz de autonomía guardada.', 'success');
+  });
 
   try {
     const cfg = await obtenerConfigPancha(true);

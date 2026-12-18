@@ -9,9 +9,17 @@ binding = "AI"
 name = "RATE_LIMITER"
 class_name = "RateLimiterDO"
 
+[[durable_objects.bindings]]
+name = "PANCHA_AGENT"
+class_name = "PanchaAgentDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RateLimiterDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["PanchaAgentDO"]
 
 [triggers]
 # Resumen proactivo matinal gratuito (08:00 America/Santiago en horario verano = 11:00 UTC)

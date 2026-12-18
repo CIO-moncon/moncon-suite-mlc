@@ -19,9 +19,11 @@ import {
 export const ESPECIALISTAS_AGENTE = {
   ciclos:       { nombre: 'Agente Ciclos y Ruta',      modeloTier: 'chico',  herramientas: ['semanaPmsActiva', 'historialMediciones', 'cruceSemana'] },
   control_sap:  { nombre: 'Agente Control SAP',        modeloTier: 'chico',  herramientas: ['semanaPmsActiva', 'cruceSemana'] },
-  vibraciones:  { nombre: 'Agente Vibraciones ISO',    modeloTier: 'grande', herramientas: ['leerEquipo', 'umbralesEquipo', 'historialMediciones', 'crearBorradorHallazgo'] },
-  lubricacion:  { nombre: 'Agente Lubricación Aceite', modeloTier: 'grande', herramientas: ['leerEquipo', 'muestraAceite', 'crearBorradorHallazgo'] },
-  termografia:  { nombre: 'Agente Termografía NETA',   modeloTier: 'chico',  herramientas: ['leerEquipo', 'listarHallazgos', 'crearBorradorHallazgo'] },
+  vibraciones:  { nombre: 'Agente Vibraciones ISO',    modeloTier: 'grande', herramientas: ['leerEquipo', 'umbralesEquipo', 'modosFallaEquipo', 'historialMediciones', 'crearBorradorHallazgo'] },
+  modos_falla:  { nombre: 'Agente Modos de Falla ISO', modeloTier: 'grande', herramientas: ['leerEquipo', 'modosFallaEquipo', 'listarHallazgos'] },
+  pronostico:   { nombre: 'Agente Pronóstico',         modeloTier: 'chico',  herramientas: ['leerEquipo', 'historialMediciones', 'umbralesEquipo'] },
+  lubricacion:  { nombre: 'Agente Lubricación Aceite', modeloTier: 'grande', herramientas: ['leerEquipo', 'muestraAceite', 'modosFallaEquipo', 'crearBorradorHallazgo'] },
+  termografia:  { nombre: 'Agente Termografía NETA',   modeloTier: 'chico',  herramientas: ['leerEquipo', 'listarHallazgos', 'modosFallaEquipo', 'crearBorradorHallazgo'] },
   hallazgos:    { nombre: 'Agente Hallazgos',          modeloTier: 'chico',  herramientas: ['listarHallazgos', 'alarmasActivas', 'crearBorradorHallazgo'] },
   informes_om:  { nombre: 'Agente Informes OM',        modeloTier: 'grande', herramientas: ['leerEquipo', 'historialMediciones', 'listarHallazgos', 'crearBorradorInforme'] }
 };
@@ -32,6 +34,8 @@ export function seleccionarEspecialista(modulo = '', prompt = '') {
   if (/ciclo|28\s*d|ruta|vencid/.test(txt)) return 'ciclos';
   if (/aceite|lubric|4406|d7720|visc|ferro/.test(txt)) return 'lubricacion';
   if (/termo|Δt|delta\s*t|neta|18434/.test(txt)) return 'termografia';
+  if (/fmea|modo\s+de\s+falla|14224|rodamiento|engrane/.test(txt)) return 'modos_falla';
+  if (/pronost|rul|weibull|mtbf|anomal/.test(txt)) return 'pronostico';
   if (/informe|om\b|borrador\s+informe/.test(txt)) return 'informes_om';
   if (/hallazgo|seguimiento|a1|a2/.test(txt)) return 'hallazgos';
   return 'vibraciones';
@@ -83,7 +87,9 @@ export async function ejecutarFlujoAgente({
     } else {
       const limRes = await ejecutarHerramientaMcp('umbralesEquipo', { mh: mhClean }, ctx);
       if (limRes.citas) citas.push(...limRes.citas);
-      observaciones.push(`Equipo ${mhClean} (${eqRes.data.area || 'sin área'}) evaluado bajo ${limRes.data.norma}.`);
+      const fmeaRes = await ejecutarHerramientaMcp('modosFallaEquipo', { mh: mhClean }, ctx);
+      if (fmeaRes.citas) citas.push(...fmeaRes.citas);
+      observaciones.push(`Equipo ${mhClean} (${eqRes.data.area || 'sin área'}) evaluado bajo ${limRes.data.norma} y tabla FMEA (${(fmeaRes.data && fmeaRes.data.categoria) || 'general'}).`);
     }
   }
 
