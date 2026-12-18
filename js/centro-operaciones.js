@@ -1679,10 +1679,17 @@ function evaluateAndRender360(data) {
   let score = 100;
   const correlations = [];
   const actions = [];
-  const assetCritNorm = String(((activosMap[mh] || {}).criticidad || (activosMap[mh] || {}).estado || ''))
+  const assetObj = activosMap[mh] || {};
+  const assetCritNorm = String((assetObj.criticidad || assetObj.estado || ''))
     .trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const hasPlantCrit = critHall.length > 0 || assetCritNorm === 'CRITICO';
-  const hasPlantAlert = hasPlantCrit || activeHall.length > 0 || assetCritNorm === 'ALERTA';
+  const comps = Array.isArray(assetObj.componentes)
+    ? assetObj.componentes
+    : (assetObj.componentes && typeof assetObj.componentes === 'object' ? Object.values(assetObj.componentes) : []);
+  const compStates = comps.map((c) => String((c && (c.criticidad || c.estado)) || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const hasCompCrit = compStates.some((s) => s === 'CRITICO' || s === 'CRITICA');
+  const hasCompAlert = compStates.some((s) => s === 'ALERTA' || s === 'PRECAUCION' || s === 'MEDIA');
+  const hasPlantCrit = critHall.length > 0 || assetCritNorm === 'CRITICO' || hasCompCrit;
+  const hasPlantAlert = hasPlantCrit || activeHall.length > 0 || assetCritNorm === 'ALERTA' || assetCritNorm === 'PRECAUCION' || hasCompAlert;
 
   if (!hasVib && !hasOil && !hasPlantAlert) {
     correlations.push('<strong class="text-slate-700">Sin datos para analizar:</strong> El equipo no registra mediciones de Vibraciones ni muestras de Análisis de Aceite.');

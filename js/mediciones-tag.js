@@ -929,12 +929,14 @@ function agruparHistorialMediciones(list) {
   const groups = new Map();
   (list || []).forEach((r) => {
     if (!r || !r.id) return;
-    const fecha = String(r.fecha || '').trim();
+    const rawFecha = String(r.fecha || '').trim();
+    const mCl = rawFecha.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    const fecha = mCl ? `${mCl[3]}-${mCl[2]}-${mCl[1]}` : rawFecha;
     const programa = String(r.programa || '').trim().toUpperCase();
     const om = String(r.om || '').trim();
     const numericCount = countNumericValues(r);
-    // Filtrar filas completamente vacías (sin fecha/PMS/OM ni valores numéricos)
-    if (!fecha && !programa && !om && numericCount === 0) return;
+    // Filtrar filas completamente vacías (sin valores numéricos ni OM)
+    if (numericCount === 0 && !om) return;
 
     const key = `${fecha}|${programa}|${om}`;
     const existing = groups.get(key);

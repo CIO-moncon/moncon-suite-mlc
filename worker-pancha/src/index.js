@@ -184,10 +184,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
   function resolveAllowedOrigin(request, env) {
     const origin = request.headers.get('Origin') || '';
     if (!origin) return '';
-    const allowed = String(env.ALLOWED_ORIGIN || 'https://cio-moncon.github.io').trim();
-    if (origin === allowed) return origin;
+    const allowedList = String(env.ALLOWED_ORIGIN || 'https://cio-moncon.github.io')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (allowedList.includes(origin)) return origin;
     const devMode = String(env.DEV_MODE || 'false').toLowerCase() === 'true';
-    if (devMode && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) {
+    const allowLocal = String(env.ALLOW_LOCAL_ORIGINS || 'false').toLowerCase() === 'true';
+    if ((devMode || allowLocal) && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) {
       return origin;
     }
     return '';

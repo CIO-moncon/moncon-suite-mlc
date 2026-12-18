@@ -27,6 +27,7 @@ const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
 const NODE_SAP_HUELLAS_V2 = CONFIG_PLANTA.firebase.colecciones.sapHuellasV2 || 'sap_huellas_v2';
 const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
+const CICLOS_RECORDS_V2_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRegistrosV2) || 'ciclos_registros_v2';
 const ACTIVOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 let ciclosRecordsRaw = [];
@@ -2213,9 +2214,13 @@ function subscribeToFirebase() {
     toast('No se pudo leer el nodo de Control SAP. Publica las reglas de moncon_control_sap_v1 en Firebase Console.', 'error');
   });
 
-  // Cruce de solo lectura contra registros de Ciclos (moncon_ciclos_records_v3)
-  onValue(ref(db, CICLOS_RECORDS_PATH), (snap) => {
-    const rawC = snap.val() || {};
+  // Cruce de solo lectura contra registros de Ciclos (v2 incremental con respaldo legado)
+  onValue(ref(db, CICLOS_RECORDS_V2_PATH), async (snap) => {
+    let rawC = snap.val();
+    if (!rawC || Object.keys(rawC).length === 0) {
+      const legacy = await get(ref(db, CICLOS_RECORDS_PATH)).catch(() => null);
+      rawC = (legacy && legacy.val()) || {};
+    }
     const omSet = new Set();
     const wkMhSet = new Set();
     const items = Array.isArray(rawC) ? rawC : Object.values(rawC);

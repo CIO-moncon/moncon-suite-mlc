@@ -6,13 +6,25 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import {
+  calcularSha256Hex,
+  verificarArchivoDuplicado,
+  llaveAceite,
+  normalizarFechaIso,
+  prepararVistaPreviaIncremental,
+  ejecutarImportacionIncremental,
+  construirResumenEquipoPatch
+} from './import-incremental.js?v=2026-12-18a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
+const NODE_OIL_V2 = COL.aceiteMuestrasV2 || 'aceite_muestras_v2';
+const NODE_OIL_HUELLAS_V2 = COL.aceiteHuellasV2 || 'aceite_huellas_v2';
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 
 // Límites de referencia por defecto cuando el Excel no trae un número en columna B ("Límites")
@@ -1520,8 +1532,15 @@ async function handleExcelImport(e) {
   }
 
   let wb;
+  let archivoSha256 = '';
   try {
     const buf = await file.arrayBuffer();
+    archivoSha256 = await calcularSha256Hex(buf);
+    const duplicado = await verificarArchivoDuplicado(archivoSha256, 'aceite');
+    if (duplicado) {
+      notify(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
+      return;
+    }
     wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
   } catch (err) {
     notify('No se pudo leer el archivo Excel: ' + (err.message || ''), 'error');
@@ -1572,11 +1591,46 @@ async function handleExcelImport(e) {
 
   if (currentMh && MH_RE.test(currentMh)) {
     try {
-      for (const c of imported) {
-        await set(ref(db, `${NODE_OIL}/${currentMh}/${c.id}`), c);
-      }
-      const totalSamples = imported.reduce((acc, c) => acc + c.samples.length, 0);
-      notify(`Excel importado (${currentMh}): ${imported.length} componente(s) y ${totalSamples} muestras históricas guardadas.`, 'success');
+      const items = [];
+      let ultimaFechaIso = '';
+      imported.forEach((c) => {
+        (c.samples || []).forEach((s) => {
+          const fechaIso = normalizarFechaIso(s.fechaIso || s.fecha || '').slice(0, 10);
+          if (fechaIso && fechaIso > ultimaFechaIso) ultimaFechaIso = fechaIso;
+          const registro = {
+            mh: currentMh,
+            compId: c.id,
+            compNombre: c.nombre || c.id,
+            idMuestra: s.idMuestra || s.sampleId || s.nroMuestra || '',
+            fechaIso,
+            muestra: s
+          };
+          items.push({ llave: llaveAceite(registro), registro });
+        });
+      });
+
+      const diff = await prepararVistaPreviaIncremental(items, NODE_OIL_HUELLAS_V2, NODE_OIL_V2);
+      const confirmar = await confirmarVistaPreviaIncremental({
+        moduloLabel: 'Análisis de Aceite',
+        fileName: file.name,
+        diff
+      });
+      if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) return;
+
+      const resumenPorEquipo = ultimaFechaIso
+        ? { [currentMh]: construirResumenEquipoPatch(currentMh, { ultimaMedicion: ultimaFechaIso }) }
+        : null;
+
+      await ejecutarImportacionIncremental({
+        modulo: 'aceite',
+        nodoRegistros: NODE_OIL_V2,
+        nodoHuellas: NODE_OIL_HUELLAS_V2,
+        fileName: file.name,
+        archivoSha256,
+        diff,
+        resumenPorEquipo
+      });
+      notify(`Excel importado (${currentMh}): ${diff.nuevas.length} nuevas · ${diff.modificadas.length} modificadas · ${diff.sinCambios.length} sin cambios.`, 'success');
     } catch (err) {
       notify(`Excel leído en pantalla (${imported.length} componentes), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json.`, 'warning');
     }

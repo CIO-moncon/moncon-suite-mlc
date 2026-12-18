@@ -1423,3 +1423,56 @@ window.MonconUI = {
   }
   document.addEventListener('moncon-auth-ready', () => setTimeout(resizeAll, 250));
 })();
+
+// ============================================================================
+// Aviso de actualización de Service Worker ("Hay una versión nueva, toca para actualizar")
+// ============================================================================
+(function initServiceWorkerUpdateBanner() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  function showUpdateBanner(waitingWorker) {
+    if (document.getElementById('monconSwUpdateBanner')) return;
+    const btn = document.createElement('button');
+    btn.id = 'monconSwUpdateBanner';
+    btn.type = 'button';
+    btn.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[10060] mp-btn mp-btn--primary px-4 py-2.5 text-xs font-bold shadow-2xl rounded-full';
+    btn.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i>Hay una versión nueva, toca para actualizar';
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      btn.textContent = 'Actualizando...';
+      if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      else window.location.reload();
+    });
+    document.body.appendChild(btn);
+  }
+
+  function watchRegistration(reg) {
+    if (!reg) return;
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      showUpdateBanner(reg.waiting);
+    }
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(nw);
+        }
+      });
+    });
+  }
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.getRegistration('./sw.js')
+      .then((reg) => reg || navigator.serviceWorker.register('./sw.js'))
+      .then(watchRegistration)
+      .catch(() => {});
+  });
+})();

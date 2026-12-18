@@ -3,28 +3,29 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-14ah';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-18a';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',
   './manifest.webmanifest',
-  './css/theme.css',
+  './css/theme.css?v=2026-12-17u',
   './assets/logo-cpf.png',
   './assets/login-industrial.jpg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-16g',
-  './js/pancha-especialistas.js?v=2026-12-14v',
-  './js/pancha-router.js?v=2026-12-14ad',
-  './js/pancha-widget.js?v=2026-12-14w',
-  './js/auth.js?v=2026-12-09o',
-  './js/ui.js?v=2026-12-14ah',
-  './js/audit.js?v=2026-04-06a',
-  './js/terreno-db.js?v=2026-12-09a',
+  './js/config-planta.js?v=2026-12-18a',
+  './js/pancha-especialistas.js?v=2026-12-17o',
+  './js/pancha-router.js?v=2026-12-17o',
+  './js/pancha-widget.js?v=2026-12-17o',
+  './js/auth.js?v=2026-12-17p',
+  './js/ui.js?v=2026-12-18a',
+  './js/audit.js?v=2026-12-06l',
+  './js/cache-local.js?v=2026-12-18a',
+  './js/terreno-db.js?v=2026-12-18a',
   './js/terreno-media.js?v=2026-12-09a',
   './js/terreno-sync.js?v=2026-12-09a',
-  './js/terreno.js?v=2026-12-09j'
+  './js/terreno.js?v=2026-12-18a'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)
@@ -57,8 +58,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
       .then((cache) => Promise.allSettled(APP_SHELL_URLS.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

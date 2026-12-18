@@ -508,8 +508,8 @@ function renderAll() {
   // Refuerzo final: la vista nunca muestra ni cuenta equipos que no sean MH.
   findings = findings.filter(f => f && isValidMhCode(f.equipo));
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
-  const activos = findings.filter(f => f.estado === 'ACTIVO');
-  const resueltos = findings.filter(f => f.estado === 'RESUELTO');
+  const activos = findings.filter(f => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(f.estado || '').toUpperCase()));
+  const resueltos = findings.filter(f => ['RESUELTO', 'CERRADO', 'MITIGADO'].includes(String(f.estado || '').toUpperCase()));
 
   const criticos = activos.filter(f => f.severidad === 'CRITICA').length;
   const segVenc = activos.filter(f => f.proximoSeg && f.proximoSeg <= todayStr).length;
@@ -980,13 +980,13 @@ function trendChartMarkup(trend, barMaxPx = 96) {
           const hD = Math.round((m.detectados / maxVal) * barMaxPx);
           const hR = Math.round((m.resueltos / maxVal) * barMaxPx);
           return `
-            <div class="flex-1 min-w-[46px] shrink-0 flex flex-col items-center justify-end gap-1">
+            <div class="flex-1 min-w-[54px] shrink-0 flex flex-col items-center justify-end gap-1.5 px-1">
               <div class="flex items-end justify-center gap-1" style="height:${barMaxPx}px">
                 <div class="w-2.5 sm:w-3 bg-sky-500 rounded-t" style="height:${hD}px" title="${m.detectados} detectados"></div>
                 <div class="w-2.5 sm:w-3 bg-emerald-500 rounded-t" style="height:${hR}px" title="${m.resueltos} resueltos"></div>
               </div>
-              <span class="text-[10px] font-bold text-slate-600 mono whitespace-nowrap leading-tight">${m.detectados}/${m.resueltos}</span>
-              <span class="text-[10px] font-semibold text-slate-500 whitespace-nowrap leading-tight">${escapeHtml(m.label)}</span>
+              <span class="block text-[10px] font-bold text-slate-600 mono whitespace-nowrap leading-none">${m.detectados} / ${m.resueltos}</span>
+              <span class="block text-[10px] font-semibold text-slate-500 whitespace-nowrap leading-none">${escapeHtml(m.label)}</span>
             </div>
           `;
         }).join('')}

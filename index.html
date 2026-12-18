@@ -75,7 +75,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-17s"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -185,7 +185,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               <!-- 1. Críticos Activos -->
-              <a href="./mapa-planta.html" class="kpi-exec-card kpi-exec-card--crit group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
+              <a id="kpiCriticosCard" href="./mapa-planta.html" class="kpi-exec-card group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
                   <span>Críticos Activos</span>
                   <span class="inline-flex items-center gap-1.5">
@@ -699,7 +699,7 @@
   </footer>
 
   <script type="module">
-    import { db, ref, onValue } from './js/firebase-config.js';
+    import { db, ref, onValue, get } from './js/firebase-config.js';
     import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-17x';
     import {
       construirIndiceCiclosPorEquipo,
@@ -707,6 +707,7 @@
       esCodigoMhValido
     } from './js/ciclos-sync.js?v=2026-12-17x';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
+    import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-17q';
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
@@ -725,7 +726,15 @@
       ciclosRecordsRaw: [],
       ciclosConfigRaw: {},
       dynamoxRaw: {},
-      sapRaw: {}
+      sapRaw: {},
+      loaded: {
+        activos: false,
+        historial: false,
+        hallazgos: false,
+        ciclos: false,
+        dynamox: false,
+        sap: false
+      }
     };
 
     function setText(id, val) {
@@ -991,76 +1000,109 @@
     }
 
     function renderPlantHealthKpis() {
-      // 1. Críticos Activos (activos_criticos cruzado con componentes, historial_informes y hallazgos)
-      const activosEntries = Object.entries(state.activosRaw || {})
-        .filter(([k, v]) => v && typeof v === 'object' && esCodigoMhValido(k));
+      // 1. Críticos Activos: esperar activos_criticos + hallazgos + historial antes de mostrar número o color
+      const critCard = document.getElementById('kpiCriticosCard');
+      if (!state.loaded.activos || !state.loaded.hallazgos) {
+        setText('kpiCriticosActivos', '—');
+        setText('kpiCriticosActivosSub', 'Cargando activos críticos…');
+        if (critCard) critCard.classList.remove('kpi-exec-card--crit');
+      } else {
+        const activosCountInfo = contarEquipos({ activosCriticos: state.activosRaw }, { universo: 'activos_criticos' });
+        const activosEntries = Object.entries(state.activosRaw || {})
+          .filter(([k, v]) => v && typeof v === 'object' && esCodigoMhValido(k));
 
-      let criticosCount = 0;
-      let alertaCount = 0;
-      activosEntries.forEach(([rawKey, val]) => {
-        const mh = String(rawKey).trim().toUpperCase();
-        const crit = resolveAssetCriticality(mh, val);
-        if (crit === 'CRITICO') criticosCount += 1;
-        else if (crit === 'ALERTA') alertaCount += 1;
-      });
+        let criticosCount = 0;
+        let alertaCount = 0;
+        activosEntries.forEach(([rawKey, val]) => {
+          const mh = String(rawKey).trim().toUpperCase();
+          const crit = resolveAssetCriticality(mh, val);
+          if (crit === 'CRITICO') criticosCount += 1;
+          else if (crit === 'ALERTA') alertaCount += 1;
+        });
 
-      // Respaldo si activos_criticos aún está vacío: equipos MH únicos con hallazgo crítico activo
-      const hallazgosList = state.hallazgosRaw
-        ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
-        : [];
-      const hallazgosMh = hallazgosList.filter((x) => x && esCodigoMhValido(x.equipo));
-      const hallazgosActivos = hallazgosMh.filter((x) => String(x.estado || '').toUpperCase() === 'ACTIVO');
-      const hallazgosCrit = hallazgosActivos.filter((x) => String(x.severidad || '').toUpperCase() === 'CRITICA');
+        const hallazgosList = state.hallazgosRaw
+          ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
+          : [];
+        const hallazgosMh = hallazgosList.filter((x) => x && esCodigoMhValido(x.equipo));
+        const hallazgosActivos = hallazgosMh.filter((x) => String(x.estado || '').toUpperCase() === 'ACTIVO');
+        const hallazgosCrit = hallazgosActivos.filter((x) => String(x.severidad || '').toUpperCase() === 'CRITICA');
 
-      if (activosEntries.length === 0 && hallazgosCrit.length > 0) {
-        criticosCount = new Set(hallazgosCrit.map((h) => String(h.equipo).trim().toUpperCase())).size;
+        if (activosEntries.length === 0 && hallazgosCrit.length > 0) {
+          criticosCount = new Set(hallazgosCrit.map((h) => String(h.equipo).trim().toUpperCase())).size;
+        }
+
+        if (critCard) critCard.classList.toggle('kpi-exec-card--crit', criticosCount > 0);
+        setText('kpiCriticosActivos', criticosCount.toLocaleString('es-CL'));
+        setText(
+          'kpiCriticosActivosSub',
+          activosEntries.length > 0
+            ? `${alertaCount} en alerta · ${activosCountInfo.textoKpi}`
+            : (hallazgosCrit.length > 0 ? `${hallazgosCrit.length} hallazgo(s) crítico(s) en terreno` : 'Sin equipos en estado crítico')
+        );
       }
 
-      setText('kpiCriticosActivos', criticosCount.toLocaleString('es-CL'));
-      setText(
-        'kpiCriticosActivosSub',
-        activosEntries.length > 0
-          ? `${alertaCount} en alerta · ${activosEntries.length} en activos_criticos`
-          : (hallazgosCrit.length > 0 ? `${hallazgosCrit.length} hallazgo(s) crítico(s) en terreno` : 'Sin equipos en estado crítico')
-      );
-
       // 2. Hallazgos Activos (hallazgos.html)
-      setText('kpiHallazgosActivos', hallazgosActivos.length.toLocaleString('es-CL'));
-      setText(
-        'kpiHallazgosActivosSub',
-        hallazgosCrit.length > 0
-          ? `${hallazgosCrit.length} severidad crítica · Pendientes cierre`
-          : 'Pendientes de cierre en terreno'
-      );
-
-      // 3. Equipos MH / Avance Ciclo (unificado desde cruzarCiclosSap + planilla interna)
-      const pmsActual = obtenerInfoSemanaPms(new Date()).code;
-      const cruceRes = cruzarCiclosSap(state.ciclosRecordsRaw, state.sapRaw, pmsActual, {
-        activosCriticos: state.activosRaw,
-        configCiclos: state.ciclosConfigRaw,
-        cicloDiasDefecto: 28
-      });
-      const cum = cruceRes.resumenCumplimiento;
-      const totalConsolidado = cum.totalEquipos;
-
-      if (totalConsolidado > 0) {
-        setText('kpiEquiposCiclo', totalConsolidado.toLocaleString('es-CL'));
-        const sapOkSuffix = cruceRes.conteos.total > 0
-          ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
-          : '';
-        setText(
-          'kpiEquiposCicloSub',
-          `${cum.porcentajeCumplimiento}% en ciclo 28 d (${cum.dentroCiclo28d}/${totalConsolidado} en ruta · ${cum.fueraCiclo28d} fuera)${sapOkSuffix}`
-        );
+      if (!state.loaded.hallazgos) {
+        setText('kpiHallazgosActivos', '—');
+        setText('kpiHallazgosActivosSub', 'Cargando hallazgos…');
       } else {
+        const hallazgosList = state.hallazgosRaw
+          ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
+          : [];
+        const hallazgosMh = hallazgosList.filter((x) => x && esCodigoMhValido(x.equipo));
+        const hallazgosActivos = hallazgosMh.filter((x) => String(x.estado || '').toUpperCase() === 'ACTIVO');
+        const hallazgosCrit = hallazgosActivos.filter((x) => String(x.severidad || '').toUpperCase() === 'CRITICA');
+        const hallUniverse = contarEquipos({ hallazgos: state.hallazgosRaw }, { universo: 'hallazgos_activos' });
+
+        setText('kpiHallazgosActivos', hallazgosActivos.length.toLocaleString('es-CL'));
+        setText(
+          'kpiHallazgosActivosSub',
+          hallazgosCrit.length > 0
+            ? `${hallazgosCrit.length} severidad crítica · ${hallUniverse.textoKpi}`
+            : `${hallUniverse.textoKpi} · Pendientes cierre`
+        );
+      }
+
+      // 3. Equipos MH / Avance Ciclo (unificado desde cruzarCiclosSap + contarEquipos)
+      if (!state.loaded.ciclos) {
         setText('kpiEquiposCiclo', '—');
         setText('kpiEquiposCicloSub', 'Cargando registros de ciclo…');
+      } else {
+        const pmsActual = obtenerInfoSemanaPms(new Date()).code;
+        const cruceRes = cruzarCiclosSap(state.ciclosRecordsRaw, state.sapRaw, pmsActual, {
+          activosCriticos: state.activosRaw,
+          configCiclos: state.ciclosConfigRaw,
+          cicloDiasDefecto: 28
+        });
+        const cum = cruceRes.resumenCumplimiento;
+        const rutaInfo = contarEquipos({ ciclosRecords: state.ciclosRecordsRaw, ciclosConfig: state.ciclosConfigRaw }, { universo: 'ruta_ciclo' });
+        const totalConsolidado = cum.totalEquipos || rutaInfo.total;
+
+        if (totalConsolidado > 0) {
+          setText('kpiEquiposCiclo', totalConsolidado.toLocaleString('es-CL'));
+          const sapOkSuffix = cruceRes.conteos.total > 0
+            ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
+            : '';
+          setText(
+            'kpiEquiposCicloSub',
+            `${cum.porcentajeCumplimiento}% en ciclo 28 d (${cum.dentroCiclo28d}/${totalConsolidado} ${rutaInfo.etiqueta} · ${cum.fueraCiclo28d} fuera)${sapOkSuffix}`
+          );
+        } else {
+          setText('kpiEquiposCiclo', '—');
+          setText('kpiEquiposCicloSub', 'Sin registros de ciclo');
+        }
       }
     }
 
     function renderDynamoxKpi() {
+      if (!state.loaded.dynamox) {
+        setText('kpiDynamoxAlerta', '—');
+        setText('kpiDynamoxAlertaSub', 'Cargando sensores Dynamox…');
+        return;
+      }
       const raw = state.dynamoxRaw || {};
       const sensors = Object.values(raw).filter((s) => s && typeof s === 'object');
+      const dynUniverse = contarEquipos({ dynamox: raw }, { universo: 'dynamox' });
 
       let sinGwOrLate = 0;
       let sinGw = 0;
@@ -1088,6 +1130,17 @@
     }
 
     function renderSapAndOmKpis() {
+      if (!state.loaded.sap) {
+        setText('kpiSapAdherencia', '—');
+        setText('kpiSapSinAdjunto', '—');
+        setText('kpiSapSinCtec', '—');
+        setText('kpiSapAdherenciaSub', 'Cargando órdenes SAP…');
+        if (!state.loaded.historial) {
+          setText('kpiOmMes', '—');
+          setText('kpiOmMesSub', 'Cargando informes OM…');
+        }
+        return;
+      }
       const raw = state.sapRaw || {};
       const orders = Object.entries(raw)
         .filter(([, v]) => v && typeof v === 'object')
@@ -1236,27 +1289,32 @@
       const nodeActivos = COL.activosCriticos || 'activos_criticos';
       const nodeHistorial = COL.historialInformes || 'historial_informes';
       const nodeHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
-      const nodeCiclosRec = COL.ciclosRecords || 'moncon_ciclos_records_v3';
+      const nodeCiclosRec = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
+      const nodeCiclosRecLegacy = COL.ciclosRecords || 'moncon_ciclos_records_v3';
       const nodeCiclosCfg = COL.ciclosConfig || 'moncon_ciclos_config_v3';
       const nodeDynamox = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';
-      const nodeControlSap = COL.controlSap || 'moncon_control_sap_v1';
+      const nodeControlSap = COL.sapOrdenesV2 || 'sap_ordenes_v2';
+      const nodeControlSapLegacy = COL.controlSap || 'moncon_control_sap_v1';
       const nodeUsuarios = COL.usuarios || 'usuarios';
 
       onValue(ref(db, nodeActivos), (snap) => {
         markOk(nodeActivos);
         state.activosRaw = snap.val() || {};
+        state.loaded.activos = true;
         scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeActivos, err));
 
       onValue(ref(db, nodeHistorial), (snap) => {
         markOk(nodeHistorial);
         state.historialRaw = snap.val() || {};
+        state.loaded.historial = true;
         scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
       }, (err) => markError(nodeHistorial, err));
 
       onValue(ref(db, nodeHallazgos), (snap) => {
         markOk(nodeHallazgos);
         state.hallazgosRaw = snap.val() || {};
+        state.loaded.hallazgos = true;
         scheduleKpiRender(renderPlantHealthKpis);
         try {
           const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
@@ -1273,10 +1331,15 @@
         } catch (e) {}
       }, (err) => markError(nodeHallazgos, err));
 
-      onValue(ref(db, nodeCiclosRec), (snap) => {
+      onValue(ref(db, nodeCiclosRec), async (snap) => {
         markOk(nodeCiclosRec);
-        const val = snap.val();
+        let val = snap.val();
+        if (!val || Object.keys(val).length === 0) {
+          const legacy = await get(ref(db, nodeCiclosRecLegacy)).catch(() => null);
+          val = legacy && legacy.val();
+        }
         state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+        state.loaded.ciclos = true;
         scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeCiclosRec, err));
 
@@ -1289,12 +1352,19 @@
       onValue(ref(db, nodeDynamox), (snap) => {
         markOk(nodeDynamox);
         state.dynamoxRaw = snap.val() || {};
+        state.loaded.dynamox = true;
         scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
       }, (err) => markError(nodeDynamox, err));
 
-      onValue(ref(db, nodeControlSap), (snap) => {
+      onValue(ref(db, nodeControlSap), async (snap) => {
         markOk(nodeControlSap);
-        state.sapRaw = snap.val() || {};
+        let val = snap.val();
+        if (!val || Object.keys(val).length === 0) {
+          const legacy = await get(ref(db, nodeControlSapLegacy)).catch(() => null);
+          val = (legacy && legacy.val()) || {};
+        }
+        state.sapRaw = val;
+        state.loaded.sap = true;
         scheduleKpiRender(renderSapAndOmKpis, renderPlantHealthKpis);
       }, (err) => markError(nodeControlSap, err));
 

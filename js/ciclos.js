@@ -56,6 +56,7 @@ const NODE_ACTIVOS = PATH_ACTIVOS_CRITICOS;
 const NODE_HISTORIAL_OM = COL.historialInformes || 'historial_informes';
 const NODE_DYNAMOX = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';
 const NODE_CONTROL_SAP = COL.controlSap || 'moncon_control_sap_v1';
+const NODE_CONTROL_SAP_V2 = COL.sapOrdenesV2 || 'sap_ordenes_v2';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const DEFAULT_CYCLE_FALLBACK = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 28;
@@ -695,9 +696,14 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  // Escucha en vivo de Control SAP para enriquecer trazabilidad de órdenes OM/PMS
-  onValue(ref(db, NODE_CONTROL_SAP), (snapshot) => {
-    controlSapMap = snapshot.val() || {};
+  // Escucha en vivo de Control SAP (v2 incremental con respaldo a nodo legado)
+  onValue(ref(db, NODE_CONTROL_SAP_V2), async (snapshot) => {
+    let val = snapshot.val();
+    if (!val || Object.keys(val).length === 0) {
+      const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);
+      val = (legacy && legacy.val()) || {};
+    }
+    controlSapMap = val;
     scheduleRenderAll();
   }, (error) => {
     console.warn('Lectura opcional de Control SAP no disponible:', error);

@@ -112,3 +112,38 @@ test('cruce: soporta semana 53 (PMS53-2026)', () => {
   assert.equal(res.porEquipo.MH3471.diasDesdeUltimaMedicion, 1);
   assert.equal(res.porEquipo.MH3471.dentroCiclo28d, true);
 });
+
+test('cruce: funciona con mapas por llave de ciclos_registros_v2 y sap_ordenes_v2', () => {
+  const ciclosV2 = {
+    'MH2712_2026-12-15_90001088_VIB': {
+      s: '50',
+      fp: '15-12-26',
+      fe: '15-12-26',
+      fechaIso: '2026-12-15',
+      a: 'Área 52',
+      e: 'MH2712',
+      om: '90001088',
+      ac: 'Vibraciones',
+      r: 1,
+      m: '',
+      huella: 'abc123'
+    }
+  };
+  const sapV2 = {
+    '90001088_0010': {
+      numeroOrden: '90001088',
+      operacion: '0010',
+      tagEquipo: 'MH2712',
+      area: 'AREA 52',
+      semanaPlanificada: 'PMS50-2026',
+      estadoSAP: 'CTEC',
+      tieneAdjunto: true,
+      huella: 'def456'
+    }
+  };
+
+  const res = cruzarCiclosSap(ciclosV2, sapV2, 'PMS50-2026', { fechaReferencia: '2026-12-18' });
+  assert.equal(res.conteos.OK, 1);
+  assert.equal(res.resumenCumplimiento.dentroCiclo28d, 1);
+  assert.equal(res.porEquipo.MH2712.estadoCruce, 'OK');
+});

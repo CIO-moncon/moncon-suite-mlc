@@ -3,6 +3,8 @@
 // Almacena cola de reportes, blobs multimedia (fotos/videos) y caché de equipos
 // ============================================================================
 
+import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
+
 const DB_NAME = 'moncon_terreno_v1';
 const DB_VERSION = 1;
 
@@ -143,6 +145,11 @@ export async function deleteReport(reporteId) {
 }
 
 export async function saveCatalogCache(key, value) {
+  try {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      await guardarRegistrosCache(`terreno_${key}`, value);
+    }
+  } catch (_) {}
   const db = await openDb();
   const tx = db.transaction(STORE_CACHE, 'readwrite');
   tx.objectStore(STORE_CACHE).put({ key, value, updatedAt: Date.now() });
@@ -150,6 +157,10 @@ export async function saveCatalogCache(key, value) {
 }
 
 export async function getCatalogCache(key) {
+  try {
+    const dexieVal = await leerRegistrosCache(`terreno_${key}`);
+    if (dexieVal && Object.keys(dexieVal).length > 0) return dexieVal;
+  } catch (_) {}
   const db = await openDb();
   const tx = db.transaction(STORE_CACHE, 'readonly');
   const rec = await reqPromise(tx.objectStore(STORE_CACHE).get(key));

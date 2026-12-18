@@ -21,6 +21,7 @@ crons = ["0 11 * * *"]
 FIREBASE_PROJECT_ID = "dashboard-vulnerabilidades-mlc"
 FIREBASE_DB_URL = "https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com"
 ALLOWED_ORIGIN = "https://cio-moncon.github.io"
+ALLOW_LOCAL_ORIGINS = "true"
 RATE_LIMIT_PER_MINUTE = "12"
 RATE_LIMIT_PER_DAY = "120"
 COOLDOWN_429_MS = "300000"
