@@ -15,8 +15,6 @@ import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
-  llaveDynamox,
-  normalizarFechaIso,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch
@@ -33,8 +31,13 @@ import {
   normalizeConexion,
   parseBattery,
   normalizeSensorRecord,
-  resumirKpisDynamox
-} from './dynamox-core.js?v=2026-12-19b';
+  resumirKpisDynamox,
+  sanitizeSensorKey,
+  extractTagAndName,
+  construirFilasDynamoxDesdeExcel,
+  construirLecturaDynamox,
+  fechaHoraDescargaIso
+} from './dynamox-core.js?v=2026-12-19c';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -181,13 +184,7 @@ function formatDateDisplay(isoStr) {
 
 
 
-function sanitizeKey(idSensor) {
-  return String(idSensor || '')
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, '-')
-    .replace(KEY_SANITIZE_RE, '-');
-}
+const sanitizeKey = sanitizeSensorKey;
 
 function normalizeToken(text) {
   return String(text == null ? '' : text)
@@ -195,27 +192,6 @@ function normalizeToken(text) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
-}
-
-function extractTagAndName(rawAsset, rawName) {
-  const asset = String(rawAsset == null ? '' : rawAsset).trim();
-  const name = String(rawName == null ? '' : rawName).trim();
-
-  // Si Asset trae un código MH embebido (ej. "MH2702 - Correa 2702")
-  const mhMatch = asset.match(/\b(MH\d{3,6}[A-Z]?)\b/i);
-  if (mhMatch) {
-    const tag = mhMatch[1].toUpperCase();
-    const rest = asset.replace(mhMatch[0], '').replace(/^[\s\-–·:\/]+|[\s\-–·:\/]+$/g, '').trim();
-    return {
-      tagEquipo: tag,
-      nombreEquipo: name || rest
-    };
-  }
-
-  return {
-    tagEquipo: asset.toUpperCase(),
-    nombreEquipo: name
-  };
 }
 
 function escapeHtml(str) {
@@ -353,97 +329,9 @@ function matchesSavedMapping(saved, headers) {
 }
 
 function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
-  const colIndex = new Map(headers.map((h, i) => [h, i]));
-  const getCell = (row, fieldKey) => {
-    const colName = mapping[fieldKey];
-    if (!colName) return '';
-    const idx = colIndex.get(colName);
-    return idx !== undefined && idx < row.length ? row[idx] : '';
-  };
-
-  const results = [];
-  let skipped = 0;
-  const userName = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '';
-
-  dataRows.forEach((row) => {
-    if (!Array.isArray(row) || row.every((c) => String(c == null ? '' : c).trim() === '')) return;
-
-    const rawId = String(getCell(row, 'idSensor') || '').trim().toUpperCase();
-    const key = sanitizeKey(rawId);
-    if (!rawId || !key) {
-      skipped += 1;
-      return;
-    }
-
-    const existing = sensorsMap[key] && typeof sensorsMap[key] === 'object' ? sensorsMap[key] : null;
-    const { tagEquipo: parsedTag, nombreEquipo: parsedName } = extractTagAndName(
-      getCell(row, 'tagEquipo'),
-      getCell(row, 'nombreEquipo')
-    );
-
-    const tagEquipo = parsedTag || (existing && existing.tagEquipo) || '';
-    if (!tagEquipo) {
-      skipped += 1;
-      return;
-    }
-
-    const nombreEquipo = parsedName || (existing && existing.nombreEquipo) || '';
-    const puntoMedicion = String(getCell(row, 'puntoMedicion') || '').trim() || (existing && existing.puntoMedicion) || '';
-    const modeloSensor = String(getCell(row, 'modeloSensor') || '').trim() || (existing && existing.modeloSensor) || 'DynaLogger TcA+';
-
-    // Regla automática de Estado por Gateway:
-    // Si gateway tiene nombre/ID -> EN_LINEA; si viene vacío/nulo -> SIN_GATEWAY.
-    // Solo si el Excel trae estado explícito F/S se respeta FUERA_DE_SERVICIO.
-    const rawGw = String(getCell(row, 'gatewayAsociado') || '').trim();
-    const rawExplicitStatus = String(getCell(row, 'estadoConexion') || '').trim();
-    const hasGateway = !isEmptyGatewayValue(rawGw);
-
-    let estadoConexion = hasGateway ? 'EN_LINEA' : 'SIN_GATEWAY';
-    if (rawExplicitStatus && isOutOfServiceText(rawExplicitStatus)) {
-      estadoConexion = 'FUERA_DE_SERVICIO';
-    }
-    const gatewayAsociado = hasGateway ? rawGw : 'N/A';
-
-    const parsedDate = parseFlexibleDate(getCell(row, 'fechaUltimaDescarga'));
-    const fechaUltimaDescarga = parsedDate || (existing && existing.fechaUltimaDescarga) || '';
-
-    const parsedBat = parseBattery(getCell(row, 'nivelBateria'));
-    const nivelBateria = parsedBat !== null ? parsedBat : (existing && existing.nivelBateria !== undefined ? existing.nivelBateria : null);
-
-    // Upsert inteligente: si ya existe, preserva área, subárea y observaciones de planta
-    const excelArea = String(getCell(row, 'area') || '').trim().toUpperCase();
-    const excelSubArea = String(getCell(row, 'subArea') || '').trim();
-    const excelObs = String(getCell(row, 'observaciones') || '').trim();
-
-    const area = (existing && existing.area)
-      ? existing.area
-      : (excelArea || AREA_BY_EQUIPMENT[tagEquipo] || CONFIG_PLANTA.areaPorDefecto || 'PLANTA');
-    const subArea = (existing && existing.subArea) ? existing.subArea : excelSubArea;
-    const observaciones = (existing && existing.observaciones) ? existing.observaciones : excelObs;
-
-    results.push({
-      key,
-      isUpdate: Boolean(existing),
-      payload: {
-        tagEquipo,
-        nombreEquipo,
-        area,
-        subArea,
-        idSensor: rawId,
-        modeloSensor,
-        puntoMedicion,
-        estadoConexion,
-        gatewayAsociado,
-        fechaUltimaDescarga,
-        nivelBateria,
-        observaciones,
-        updatedAt: Date.now(),
-        updatedBy: userName
-      }
-    });
-  });
-
-  return { rows: results, skipped };
+  // Lógica pura en dynamox-core.js (probada en tests/dynamox-llave-lecturas.test.mjs)
+  const usuario = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '';
+  return construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { sensorsMap, usuario });
 }
 
 // ============================================================================
@@ -648,7 +536,10 @@ function buildPackImportResult(parsedFiles) {
         if (r.subsetname) sp.subsetName = r.subsetname;
         if (r.componentname) sp.componentName = r.componentname;
         if (r.sensormodel) sp.sensorModel = r.sensormodel;
-        if (r.lastcollectiondate) sp.lastCollectionDate = parseFlexibleDate(r.lastcollectiondate);
+        if (r.lastcollectiondate) {
+          sp.lastCollectionDate = parseFlexibleDate(r.lastcollectiondate);
+          sp.lastCollectionDateHora = fechaHoraDescargaIso(r.lastcollectiondate);
+        }
         if (r.lastcollectionagent) sp.lastCollectionAgent = r.lastcollectionagent;
         if (r.gatewayname && !sp.gatewayNames.length) {
           sp.gatewayNames = String(r.gatewayname).split(';').map((s) => s.trim()).filter(Boolean);
@@ -760,6 +651,7 @@ function buildPackImportResult(parsedFiles) {
         estadoConexion,
         gatewayAsociado,
         fechaUltimaDescarga,
+        fechaHoraDescarga: (sp.lastCollectionDate && sp.lastCollectionDateHora) || fechaUltimaDescarga,
         nivelBateria,
         observaciones,
         actualizadoEn: nowIso,
@@ -1087,12 +979,12 @@ function renderMappingPreview() {
 
 async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, gateways = null, packStats = null, archivoSha256 = '') {
   try {
-    const items = rows.map((r) => {
-      const p = r.payload || {};
-      const fechaIso = normalizarFechaIso(p.lastCollection || p.fechaLectura || '');
-      const rec = { ...p, ...(fechaIso ? { fechaIso } : {}) };
-      return { llave: llaveDynamox(rec), registro: rec };
-    });
+    // Llave determinista por lectura: sensor + tagEquipo + fecha/hora de descarga
+    // + tipo de dato (dynamox-core.js). La llave antigua usaba campos que este
+    // Excel no trae y todas las filas caían en `_ESTADO`, pisándose entre sí.
+    const items = rows
+      .map((r) => construirLecturaDynamox(r.payload || {}))
+      .filter((item) => item.llave);
 
     const diff = await prepararVistaPreviaIncremental(items, NODE_DYNAMOX_HUELLAS_V2, NODE_DYNAMOX_V2);
     const confirmar = await confirmarVistaPreviaIncremental({

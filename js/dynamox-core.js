@@ -372,3 +372,307 @@ export function registrosVibracionDynamox(lecturas = [], sensores = []) {
   });
   return Array.from(porFecha.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
+
+// ============================================================================
+// LECTURAS dynamox_lecturas_v2: LLAVE DETERMINISTA POR LECTURA
+// ----------------------------------------------------------------------------
+// Causa raíz del bug de importación: la llave antigua (llaveDynamox en
+// import-incremental-core.js) se armaba con `dyid/spotId/serial/sensor` y
+// `fechaIso/lastCollection`, campos que el Excel de Dynamox NO trae (trae
+// idSensor, tagEquipo y fechaUltimaDescarga). Todas las filas terminaban con
+// la misma llave `_ESTADO` y se pisaban entre sí (quedaba solo la última).
+//
+// La llave nueva es: sensor + tagEquipo normalizado + fecha y hora de descarga
+// + tipo de dato + hash corto determinista (FNV-1a, no aleatorio) de esos
+// mismos componentes, para que dos textos que se sanean igual ("DY/1" y
+// "DY-1") no choquen. Reimportar el mismo Excel produce las mismas llaves.
+// Las lecturas antiguas se siguen leyendo igual: los lectores filtran por
+// campos (tagEquipo / equipo / idSensor), no por la forma de la llave.
+// ============================================================================
+
+export const TIPO_DATO_ESTADO_SENSOR = 'ESTADO_SENSOR';
+
+/** Hash corto determinista (FNV-1a 32 bits en base 36, 7 caracteres). */
+export function hashCortoDeterminista(texto) {
+  let h = 0x811c9dc5;
+  const s = String(texto == null ? '' : texto);
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36).padStart(7, '0');
+}
+
+function dosDigitos(n) {
+  return String(n).padStart(2, '0');
+}
+
+function isoLocalDesdeDate(dt, conHora) {
+  const fecha = formatDateLocal(dt);
+  if (!conHora) return fecha;
+  return `${fecha}T${dosDigitos(dt.getHours())}:${dosDigitos(dt.getMinutes())}:${dosDigitos(dt.getSeconds())}`;
+}
+
+/**
+ * Fecha y hora de descarga como `YYYY-MM-DDTHH:mm:ss` (o `YYYY-MM-DD` si la
+ * celda no trae hora; '' si no hay fecha). Acepta serial de Excel con
+ * fracción de día, Date, ISO, `dd-mm-aaaa hh:mm` y `dd/mm/aaaa hh:mm:ss`.
+ * No convierte zonas horarias: se conserva la hora tal como viene en el Excel.
+ */
+export function fechaHoraDescargaIso(raw) {
+  if (raw === null || raw === undefined || raw === '') return '';
+  if (raw instanceof Date) {
+    if (Number.isNaN(raw.getTime())) return '';
+    const conHora = raw.getHours() + raw.getMinutes() + raw.getSeconds() > 0;
+    return isoLocalDesdeDate(raw, conHora);
+  }
+  const desdeSerial = (serial) => {
+    if (!(serial > 30000 && serial < 70000)) return '';
+    const dias = Math.floor(serial);
+    const segundos = Math.round((serial - dias) * 86400);
+    const dt = new Date(1899, 11, 30);
+    dt.setDate(dt.getDate() + dias);
+    if (segundos <= 0) return formatDateLocal(dt);
+    dt.setSeconds(segundos);
+    return isoLocalDesdeDate(dt, true);
+  };
+  if (typeof raw === 'number') return Number.isFinite(raw) ? desdeSerial(raw) : '';
+  const s = String(raw).trim();
+  if (!s || s === '-' || /^n\/a$/i.test(s) || /^sin\s*fecha$/i.test(s) || /^null$/i.test(s)) return '';
+  if (/^\d{5}([.,]\d+)?$/.test(s)) return desdeSerial(Number(s.replace(',', '.')));
+
+  let fecha = '';
+  let resto = '';
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/);
+  if (m && isValidCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]))) {
+    fecha = `${m[1]}-${dosDigitos(Number(m[2]))}-${dosDigitos(Number(m[3]))}`;
+    resto = m[4];
+  } else {
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(.*)$/);
+    if (m) {
+      let dd = Number(m[1]);
+      let mm = Number(m[2]);
+      if (mm > 12 && dd <= 12) [dd, mm] = [mm, dd];
+      const yyyy = Number(m[3].length === 2 ? `20${m[3]}` : m[3]);
+      if (isValidCalendarDate(yyyy, mm, dd)) {
+        fecha = `${yyyy}-${dosDigitos(mm)}-${dosDigitos(dd)}`;
+        resto = m[4];
+      }
+    }
+  }
+  if (!fecha) {
+    const solo = parseFlexibleDate(s);
+    return solo || '';
+  }
+  const h = String(resto || '').match(/^[T\s,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?|am|pm)?/i);
+  if (!h) return fecha;
+  let hh = Number(h[1]);
+  const ampm = h[4] ? h[4].replace(/[.\s]/g, '').toLowerCase() : '';
+  if (ampm === 'pm' && hh < 12) hh += 12;
+  if (ampm === 'am' && hh === 12) hh = 0;
+  if (hh > 23) return fecha;
+  return `${fecha}T${dosDigitos(hh)}:${h[2]}:${dosDigitos(Number(h[3] || 0))}`;
+}
+
+function tokenLlave(raw) {
+  return String(raw == null ? '' : raw)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '-')
+    .replace(/[.#$\[\]\/]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Tipo de dato de la lectura: el que traiga la fila o ESTADO_SENSOR (reporte de estado del Excel). */
+export function tipoDatoLecturaDynamox(rec = {}) {
+  const raw = rec.tipoDato || rec.tipo || rec.dataType || rec.metrica || '';
+  return tokenLlave(raw).replace(/-/g, '_') || TIPO_DATO_ESTADO_SENSOR;
+}
+
+/** ID del sensor de una fila/lectura Dynamox (idSensor del Excel o dyid del Pack). */
+export function idSensorDeLectura(rec = {}) {
+  return String(rec.idSensor || rec.dyid || rec.spotDyid || rec.serial || rec.sensor || rec.spotId || '').trim().toUpperCase();
+}
+
+/** Equipo normalizado de la lectura (MH oficial) o el texto del tag saneado si no es MH. */
+export function equipoDeLectura(rec = {}) {
+  return tagEquipoDeRegistro(rec) || tokenLlave(rec.tagEquipo || rec.equipo || rec.mh || '');
+}
+
+/**
+ * Llave determinista y única por lectura. Devuelve '' si la fila no trae ID
+ * de sensor (esa fila no se puede guardar sin chocar con otras).
+ */
+export function llaveLecturaDynamox(rec = {}) {
+  const sensor = idSensorDeLectura(rec);
+  if (!sensor) return '';
+  const equipo = equipoDeLectura(rec) || 'SIN_EQUIPO';
+  const fechaHora = fechaHoraDescargaIso(
+    rec.fechaHoraDescarga || rec.fechaIso || rec.lastCollection || rec.fechaUltimaDescarga || rec.fechaLectura || ''
+  ) || 'SIN_FECHA';
+  const tipo = tipoDatoLecturaDynamox(rec);
+  const hash = hashCortoDeterminista([sensor, equipo, fechaHora, tipo].join('|'));
+  return `${tokenLlave(sensor)}_${equipo}_${fechaHora.replace(/:/g, '')}_${tipo}_${hash}`;
+}
+
+/**
+ * Convierte el payload de una fila del Excel/Pack Dynamox en la lectura que se
+ * guarda en dynamox_lecturas_v2: agrega `equipo` (MH normalizado, indexado en
+ * las reglas), `fechaHoraDescarga`, `fechaIso` y `tipoDato`, y deja fuera la
+ * marca volátil `updatedAt` para que reimportar el mismo Excel dé la misma huella.
+ */
+export function construirLecturaDynamox(payload = {}) {
+  const { updatedAt, updatedBy, actualizadoPor, ...resto } = payload || {};
+  const equipo = tagEquipoDeRegistro(resto);
+  const fechaHoraDescarga = fechaHoraDescargaIso(
+    resto.fechaHoraDescarga || resto.lastCollection || resto.fechaUltimaDescarga || resto.fechaLectura || ''
+  );
+  const registro = {
+    ...resto,
+    ...(equipo ? { equipo, tagEquipo: equipo } : {}),
+    idSensor: idSensorDeLectura(resto),
+    fechaHoraDescarga,
+    fechaIso: fechaHoraDescarga,
+    tipoDato: tipoDatoLecturaDynamox(resto),
+    importadoPor: String(updatedBy || actualizadoPor || '')
+  };
+  return { llave: llaveLecturaDynamox(registro), registro };
+}
+
+// ============================================================================
+// FILAS DEL EXCEL DE ESTADO DYNAMOX (antes dentro de js/dynamox.js)
+// ============================================================================
+
+const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
+
+export function sanitizeSensorKey(idSensor) {
+  return String(idSensor || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '-')
+    .replace(KEY_SANITIZE_RE, '-');
+}
+
+export function extractTagAndName(rawAsset, rawName) {
+  const asset = String(rawAsset == null ? '' : rawAsset).trim();
+  const name = String(rawName == null ? '' : rawName).trim();
+
+  // Si Asset trae un código MH embebido (ej. "MH2702 - Correa 2702")
+  const mhMatch = asset.match(/\b(MH\d{3,6}[A-Z]?)\b/i);
+  if (mhMatch) {
+    const tag = mhMatch[1].toUpperCase();
+    const rest = asset.replace(mhMatch[0], '').replace(/^[\s\-–·:\/]+|[\s\-–·:\/]+$/g, '').trim();
+    return {
+      tagEquipo: tag,
+      nombreEquipo: name || rest
+    };
+  }
+
+  return {
+    tagEquipo: asset.toUpperCase(),
+    nombreEquipo: name
+  };
+}
+
+/**
+ * Filas del Excel de estado Dynamox → payloads (una por fila con ID de sensor).
+ * `sensorsMap` es moncon_sensores_dynamox_v1 para preservar área y observaciones.
+ */
+export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { sensorsMap = {}, usuario = '', ahora = Date.now() } = {}) {
+  const colIndex = new Map(headers.map((h, i) => [h, i]));
+  const getCell = (row, fieldKey) => {
+    const colName = mapping[fieldKey];
+    if (!colName) return '';
+    const idx = colIndex.get(colName);
+    return idx !== undefined && idx < row.length ? row[idx] : '';
+  };
+
+  const results = [];
+  let skipped = 0;
+
+  (dataRows || []).forEach((row) => {
+    if (!Array.isArray(row) || row.every((c) => String(c == null ? '' : c).trim() === '')) return;
+
+    const rawId = String(getCell(row, 'idSensor') || '').trim().toUpperCase();
+    const key = sanitizeSensorKey(rawId);
+    if (!rawId || !key) {
+      skipped += 1;
+      return;
+    }
+
+    const existing = sensorsMap[key] && typeof sensorsMap[key] === 'object' ? sensorsMap[key] : null;
+    const { tagEquipo: parsedTag, nombreEquipo: parsedName } = extractTagAndName(
+      getCell(row, 'tagEquipo'),
+      getCell(row, 'nombreEquipo')
+    );
+
+    const tagEquipo = parsedTag || (existing && existing.tagEquipo) || '';
+    if (!tagEquipo) {
+      skipped += 1;
+      return;
+    }
+
+    const nombreEquipo = parsedName || (existing && existing.nombreEquipo) || '';
+    const puntoMedicion = String(getCell(row, 'puntoMedicion') || '').trim() || (existing && existing.puntoMedicion) || '';
+    const modeloSensor = String(getCell(row, 'modeloSensor') || '').trim() || (existing && existing.modeloSensor) || 'DynaLogger TcA+';
+
+    // Regla automática de Estado por Gateway:
+    // Si gateway tiene nombre/ID -> EN_LINEA; si viene vacío/nulo -> SIN_GATEWAY.
+    // Solo si el Excel trae estado explícito F/S se respeta FUERA_DE_SERVICIO.
+    const rawGw = String(getCell(row, 'gatewayAsociado') || '').trim();
+    const rawExplicitStatus = String(getCell(row, 'estadoConexion') || '').trim();
+    const hasGateway = !isEmptyGatewayValue(rawGw);
+
+    let estadoConexion = hasGateway ? 'EN_LINEA' : 'SIN_GATEWAY';
+    if (rawExplicitStatus && isOutOfServiceText(rawExplicitStatus)) {
+      estadoConexion = 'FUERA_DE_SERVICIO';
+    }
+    const gatewayAsociado = hasGateway ? rawGw : 'N/A';
+
+    const rawFecha = getCell(row, 'fechaUltimaDescarga');
+    const parsedDate = parseFlexibleDate(rawFecha);
+    const fechaUltimaDescarga = parsedDate || (existing && existing.fechaUltimaDescarga) || '';
+    const fechaHoraDescarga = fechaHoraDescargaIso(rawFecha) || fechaUltimaDescarga;
+
+    const parsedBat = parseBattery(getCell(row, 'nivelBateria'));
+    const nivelBateria = parsedBat !== null ? parsedBat : (existing && existing.nivelBateria !== undefined ? existing.nivelBateria : null);
+
+    // Upsert inteligente: si ya existe, preserva área, subárea y observaciones de planta
+    const excelArea = String(getCell(row, 'area') || '').trim().toUpperCase();
+    const excelSubArea = String(getCell(row, 'subArea') || '').trim();
+    const excelObs = String(getCell(row, 'observaciones') || '').trim();
+
+    const area = (existing && existing.area)
+      ? existing.area
+      : (excelArea || AREA_BY_EQUIPMENT[tagEquipo] || CONFIG_PLANTA.areaPorDefecto || 'PLANTA');
+    const subArea = (existing && existing.subArea) ? existing.subArea : excelSubArea;
+    const observaciones = (existing && existing.observaciones) ? existing.observaciones : excelObs;
+
+    results.push({
+      key,
+      isUpdate: Boolean(existing),
+      payload: {
+        tagEquipo,
+        nombreEquipo,
+        area,
+        subArea,
+        idSensor: rawId,
+        modeloSensor,
+        puntoMedicion,
+        estadoConexion,
+        gatewayAsociado,
+        fechaUltimaDescarga,
+        fechaHoraDescarga,
+        nivelBateria,
+        observaciones,
+        updatedAt: ahora,
+        updatedBy: usuario
+      }
+    });
+  });
+
+  return { rows: results, skipped };
+}

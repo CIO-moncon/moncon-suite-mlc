@@ -338,6 +338,10 @@ hojas de datos.
 - Excel: evita duplicados por `equipo + fecha de detección + descripción`.
 - JSON: acepta un arreglo o `{ "findings": [...] }` y evita duplicados por `id`.
 
+`sensores-dynamox.html` guarda cada lectura en `dynamox_lecturas_v2` con una llave determinista
+(sensor + MH + fecha y hora de descarga + tipo de dato + hash corto). Si faltan lecturas de
+antes del 19-12-26, ver [docs/reimportar-dynamox.md](docs/reimportar-dynamox.md).
+
 ## Puesta en marcha local
 
 No requiere instalación ni compilación. Por restricciones de CORS de los módulos ES, sirve la
