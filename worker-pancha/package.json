@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "wrangler dev --var DEV_MODE:true",
     "deploy": "wrangler deploy",
-    "test": "node --test test/pancha-worker.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^3.100.0"

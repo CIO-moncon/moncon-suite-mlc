@@ -7,6 +7,7 @@
 // ============================================================================
 
 import { buscarConocimientoCpm } from './conocimiento-cpm.js';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './kpis-compartidos.js';
 
 export const NIVELES_AUTONOMIA = {
   LEER: 0,
@@ -92,7 +93,7 @@ export const NODOS_SEGUROS_NIVEL_2 = new Set([
 export const CATALOGO_HERRAMIENTAS_MCP = [
   { name: 'leerEquipo', nivel: 0, description: 'Lee ficha de un equipo MH desde activos_criticos y su memoria previa.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } }, required: ['mh'] } },
   { name: 'historialMediciones', nivel: 0, description: 'Obtiene resumen numérico y últimas mediciones desde ciclos_registros_v2 para un MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, limite: { type: 'number' } }, required: ['mh'] } },
-  { name: 'equiposFueraDeCiclo', nivel: 0, description: 'Lista equipos MH fuera de ciclo según su cycleDays y última medición (misma cifra que Ciclos).', inputSchema: { type: 'object', properties: { area: { type: 'string' }, fecha: { type: 'string' } } } },
+  { name: 'equiposFueraDeCiclo', nivel: 0, description: 'Cuenta y lista equipos MH fuera de ciclo (ciclo vencido) con la misma regla y universo que Control de Ciclos: ciclo de 28 d o el del área/cycleDays, Stand By excluido, sin medición aparte.', inputSchema: { type: 'object', properties: { area: { type: 'string' }, fecha: { type: 'string' } } } },
   { name: 'resumenKpiPortal', nivel: 0, description: 'Devuelve los KPIs consolidados del portal desde kpis_portal_v1 con universo y hora de cálculo.', inputSchema: { type: 'object', properties: {} } },
   { name: 'estadoDynamox', nivel: 0, description: 'Consulta estado y telemetría de sensores Dynamox por equipo MH o resumen global.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } } } },
   { name: 'cruceSapEquipo', nivel: 0, description: 'Ejecuta cruce de órdenes SAP (sap_ordenes_v2) vs ciclos_registros_v2 para un equipo MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, pms: { type: 'string' } }, required: ['mh'] } },
@@ -319,43 +320,18 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
   }
 
   if (toolName === 'equiposFueraDeCiclo') {
-    const areaFiltro = args.area ? String(args.area).trim().toUpperCase() : '';
-    const fechaRef = /^\d{4}-\d{2}-\d{2}$/.test(String(args.fecha || '').trim())
-      ? String(args.fecha).trim()
-      : new Date().toISOString().slice(0, 10);
-    const refMs = Date.parse(`${fechaRef}T00:00:00Z`);
-
-    const { data: resumenMap } = await cachedRead('equipos_resumen_all', () => store.read('equipos_resumen_v1'));
-    const { data: cfgMap } = await cachedRead('ciclos_cfg_all', () => store.read('moncon_ciclos_config_v3'));
-    const mhRe = /^MH\d{3,6}[A-Z]?$/;
-    const mhs = new Set([
-      ...Object.keys(resumenMap || {}).filter((k) => mhRe.test(k.toUpperCase())),
-      ...Object.keys(cfgMap || {}).filter((k) => mhRe.test(k.toUpperCase()))
-    ]);
-
-    const fuera = [];
-    for (const mhRaw of mhs) {
-      const mh = mhRaw.toUpperCase();
-      const res = (resumenMap && resumenMap[mh]) || {};
-      const cfg = (cfgMap && cfgMap[mh]) || {};
-      if (cfg.standby === true) continue;
-      const area = String(res.area || cfg.areaReal || cfg.area || '').trim().toUpperCase();
-      if (areaFiltro && area !== areaFiltro) continue;
-      const cycleDays = Number(cfg.cycleDays) || 28;
-      const ultima = String(res.ultimaMedicion || (cfg.ultimoCiclo && cfg.ultimoCiclo.fecha) || '').slice(0, 10);
-      const dias = /^\d{4}-\d{2}-\d{2}$/.test(ultima)
-        ? Math.floor((refMs - Date.parse(`${ultima}T00:00:00Z`)) / 86400000)
-        : null;
-      const estaFuera = dias === null || dias > cycleDays || String(res.estadoCiclo || '').toUpperCase() === 'FUERA_CICLO';
-      if (estaFuera) {
-        fuera.push({ mh, area, ultimaMedicion: ultima || null, diasTranscurridos: dias, cycleDays });
-      }
-    }
-    fuera.sort((a, b) => (b.diasTranscurridos ?? 9999) - (a.diasTranscurridos ?? 9999));
+    // Misma regla y universo que ciclos.html (js/ciclos-indice.js): no se usa equipos_resumen_v1.
+    const ahoraMs = ctx.ahoraMs != null && Number.isFinite(Number(ctx.ahoraMs)) ? Number(ctx.ahoraMs) : Date.now();
+    const { data: fuentes } = await cachedRead(`ciclos_fuentes:${Math.floor(ahoraMs / 60000)}`, () => leerFuentesCiclos(store, { ahoraMs }));
+    const data = calcularFueraDeCiclo(fuentes, { fecha: args.fecha, area: args.area });
     return {
       ok: true,
-      data: { fechaReferencia: fechaRef, area: areaFiltro || 'TODAS', totalUniverso: mhs.size, totalFueraDeCiclo: fuera.length, equipos: fuera },
-      citas: [{ modulo: 'equipos_resumen_v1', registro: areaFiltro || 'planta' }, { modulo: 'moncon_ciclos_config_v3', registro: 'cycleDays' }]
+      data,
+      citas: [
+        { modulo: 'ciclos_registros_v2', registro: `ventana ${data.fechaReferencia}` },
+        { modulo: 'moncon_ciclos_config_v3', registro: 'cycleDays/standby' },
+        { modulo: 'activos_criticos', registro: data.area }
+      ]
     };
   }
 
@@ -381,6 +357,15 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
         ok: true,
         data: { mh, totalSensores: list.length, sensores: list },
         citas: [{ modulo: 'moncon_sensores_dynamox_v1', registro: mh }]
+      };
+    }
+    // Resumen global con la misma regla del módulo Dynamox (js/dynamox-core.js)
+    const { data: dynRaw } = await cachedRead('dyn_sens_all', () => store.read('moncon_sensores_dynamox_v1'));
+    if (dynRaw && typeof dynRaw === 'object' && Object.keys(dynRaw).length) {
+      return {
+        ok: true,
+        data: calcularDynamox(dynRaw),
+        citas: [{ modulo: 'moncon_sensores_dynamox_v1', registro: 'tagEquipo MH' }]
       };
     }
     const { data: kpis } = await cachedRead('kpis_portal_v1', () => store.read('kpis_portal_v1'));

@@ -205,9 +205,25 @@ export async function responderPreguntaCifraDirecta(prompt, store, ejecutarMcpFn
     if (res && res.ok && res.data) {
       return {
         directo: true,
-        respuesta: `Equipos fuera de ciclo (${res.data.area}): ${res.data.totalFueraDeCiclo} de ${res.data.totalUniverso} equipos (fecha ref. ${res.data.fechaReferencia}).`,
+        respuesta: `Equipos fuera de ciclo (${res.data.area}): ${res.data.totalFueraDeCiclo} de ${res.data.totalUniverso} equipos en ruta de ciclo`
+          + `${Number.isFinite(res.data.sinMedicion) ? ` · ${res.data.sinMedicion} sin medición` : ''}`
+          + `${Number.isFinite(res.data.fueraLinea) ? ` · ${res.data.fueraLinea} en Stand By` : ''}`
+          + ` (misma regla que Control de Ciclos, fecha ref. ${res.data.fechaReferencia}).`,
         citas: res.citas,
         datos: res.data
+      };
+    }
+  }
+
+  if (/dynamox|sensor/i.test(q)) {
+    const dynRes = await ejecutarMcpFn('estadoDynamox', {}, { store });
+    const d = dynRes && dynRes.ok && dynRes.data;
+    if (d && Number.isFinite(Number(d.sensores)) && d.regla === 'dynamox-core') {
+      return {
+        directo: true,
+        respuesta: `Sensores Dynamox: ${d.sensores} sensores en ${d.equipos} equipos MH (${d.sinGateway} sin gateway · ${d.criticos30d} con ≥ 30 d sin descarga), misma regla que el módulo Dynamox.`,
+        citas: dynRes.citas,
+        datos: d
       };
     }
   }

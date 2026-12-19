@@ -23,8 +23,8 @@ function createMockStore() {
       MH2701: { cycleDays: 28, areaReal: 'AREA 52' }
     },
     'ciclos_registros_v2': {
-      k1: { e: 'MH2712', fe: '2026-10-01', r: 1, pms: 'PMS40-2026' },
-      k2: { e: 'MH2701', fe: '2026-12-15', r: 1, pms: 'PMS50-2026' }
+      k1: { e: 'MH2712', fe: '2026-10-01', r: 1, pms: 'PMS40-2026', fechaIso: '2026-10-01' },
+      k2: { e: 'MH2701', fe: '2026-12-15', r: 1, pms: 'PMS50-2026', fechaIso: '2026-12-15' }
     },
     'dynamox_lecturas_v2': {
       d1: { equipo: 'MH2712', punto: 'DESC-H', fechaIso: '2026-11-01', rms: 2.1, unidad: 'mm/s' },
@@ -73,7 +73,7 @@ test('Bloque 2A: historialMediciones consulta ciclos_registros_v2 indexado y ent
 test('Bloque 2A: nuevas herramientas Nivel 0 (equiposFueraDeCiclo, resumenKpiPortal, estadoDynamox, cruceSapEquipo, tendenciaPunto)', async () => {
   const store = createMockStore();
 
-  const fuera = await ejecutarHerramientaMcp('equiposFueraDeCiclo', { area: 'AREA 52', fecha: '2026-12-18' }, { store });
+  const fuera = await ejecutarHerramientaMcp('equiposFueraDeCiclo', { area: 'AREA 52', fecha: '2026-12-18' }, { store, ahoraMs: Date.parse('2026-12-18T15:00:00Z') });
   assert.equal(fuera.ok, true);
   assert.equal(fuera.data.totalFueraDeCiclo, 1);
   assert.equal(fuera.data.equipos[0].mh, 'MH2712');

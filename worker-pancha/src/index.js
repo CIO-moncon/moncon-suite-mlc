@@ -17,6 +17,7 @@ import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/her
 import { ejecutarFlujoAgente } from './agentes/orquestador.js';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
 import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -1136,6 +1137,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
             orderBy: JSON.stringify(child),
             equalTo: JSON.stringify(value)
+          }).catch(() => null),
+          queryRange: (p, { orderBy, startAt, limitToLast } = {}) => rtdbRequest(env, p, 'GET', undefined, {
+            orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+            startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+            limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
           }).catch(() => null)
         };
         const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
@@ -1170,6 +1176,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
           orderBy: JSON.stringify(child),
           equalTo: JSON.stringify(value)
+        }).catch(() => null),
+        queryRange: (p, { orderBy, startAt, limitToLast } = {}) => rtdbRequest(env, p, 'GET', undefined, {
+          orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+          startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+          limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
         }).catch(() => null)
       };
       const directo = await responderPreguntaCifraDirecta(body.prompt, store, ejecutarHerramientaMcp);
@@ -1264,6 +1275,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
           orderBy: JSON.stringify(child),
           equalTo: JSON.stringify(value)
+        }).catch(() => null),
+        queryRange: (p, { orderBy, startAt, limitToLast } = {}) => rtdbRequest(env, p, 'GET', undefined, {
+          orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+          startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+          limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
         }).catch(() => null)
       };
       const directo = await responderPreguntaCifraDirecta(body.prompt, store, ejecutarHerramientaMcp);
@@ -1507,15 +1523,25 @@ export default {
       const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
       const tok = await getFirebaseServiceAccessToken(env).catch(() => null);
       if (!tok) return;
-      const readNode = async (n) => {
-        const r = await fetch(`${dbBase}/${n}.json?access_token=${encodeURIComponent(tok)}`);
+      const readNode = async (n, params = null) => {
+        const qs = new URLSearchParams({ access_token: tok });
+        if (params) Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null) qs.set(k, String(v)); });
+        const r = await fetch(`${dbBase}/${n}.json?${qs.toString()}`);
         return r.ok ? r.json() : null;
       };
-      const [resumen, activos, hallazgos, dynamox] = await Promise.all([
-        readNode('equipos_resumen_v1'),
+      // Solo lectura de fuentes; misma ventana y reglas que ciclos.html y sensores-dynamox.html
+      const storeLectura = {
+        read: (n) => readNode(n),
+        queryRange: (n, { orderBy, startAt, limitToLast } = {}) => readNode(n, {
+          orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+          startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+          limitToLast
+        })
+      };
+      const [activos, hallazgos, fuentesCiclos] = await Promise.all([
         readNode('activos_criticos'),
         readNode('moncon_hallazgos_v4'),
-        readNode('moncon_sensores_dynamox_v1')
+        leerFuentesCiclos(storeLectura)
       ]);
       const mhRe = /^MH\d{3,6}[A-Z]?$/i;
       const activosKeys = Object.entries(activos || {}).filter(([k]) => mhRe.test(k));
@@ -1523,16 +1549,25 @@ export default {
       const alerta = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'ALERTA').length;
       const hallAct = Object.values(hallazgos || {}).filter((h) => h && mhRe.test(String(h.equipo || '').trim()) && !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase()));
       const hallEqs = new Set(hallAct.map((h) => String(h.equipo).trim().toUpperCase())).size;
-      const resVals = Object.values(resumen || {}).filter((r) => r && mhRe.test(String(r.mh || '').trim()));
-      const dentro = resVals.filter((r) => String(r.estadoCiclo || '').toUpperCase() === 'DENTRO_CICLO').length;
-      const dynSens = Object.values(dynamox || {}).filter((s) => s && mhRe.test(String(s.equipo || s.mh || s.codigoMh || s.asset || '').trim()));
-      const dynEqs = new Set(dynSens.map((s) => String(s.equipo || s.mh || s.codigoMh || s.asset).trim().toUpperCase())).size;
+      const ciclo = calcularFueraDeCiclo(fuentesCiclos);
+      const dyn = calcularDynamox(fuentesCiclos.dynamoxRaw);
       const payload = {
         calculadoEn: new Date().toISOString(),
         criticosActivos: { valor: criticos, enAlerta: alerta, universo: 'activos_criticos', universoTotal: activosKeys.length, etiqueta: `${activosKeys.length} activos críticos` },
         hallazgosActivos: { valor: hallAct.length, equiposUnicos: hallEqs, universo: 'hallazgos_activos_registros', etiqueta: `${hallEqs} equipos con hallazgo activo` },
-        equiposCiclo: { valor: resVals.length, dentroCiclo: dentro, fueraCiclo: Math.max(0, resVals.length - dentro), porcentaje: resVals.length ? Math.round((dentro / resVals.length) * 100) : 0, universo: 'ruta_ciclo', etiqueta: `${resVals.length} en ruta de ciclo` },
-        dynamox: { sensores: dynSens.length, equipos: dynEqs, universo: 'dynamox_sensores', etiqueta: `${dynSens.length} sensores Dynamox · ${dynEqs} equipos` }
+        equiposCiclo: {
+          valor: ciclo.totalUniverso,
+          dentroCiclo: ciclo.enCiclo,
+          fueraCiclo: ciclo.totalFueraDeCiclo,
+          sinMedicion: ciclo.sinMedicion,
+          fueraLinea: ciclo.fueraLinea,
+          porcentaje: ciclo.totalUniverso ? Math.round((ciclo.enCiclo / ciclo.totalUniverso) * 100) : 0,
+          universo: 'ruta_ciclo',
+          regla: 'ciclos-indice',
+          fechaReferencia: ciclo.fechaReferencia,
+          etiqueta: `${ciclo.totalUniverso} en ruta de ciclo (universo Ciclos)`
+        },
+        dynamox: dyn
       };
       await fetch(`${dbBase}/kpis_portal_v1.json?access_token=${encodeURIComponent(tok)}`, {
         method: 'PATCH',
