@@ -1,0 +1,32 @@
+// ============================================================================
+// etapa-alta-estilo.test.mjs — Etapa ALTA del estilo Hark (fuentes, vidrio,
+// píldoras de 44 px y encabezado oscuro flotante).
+// ============================================================================
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const leer = (p) => fs.readFileSync(path.resolve(p), 'utf8');
+const paginas = fs.readdirSync('.').filter((f) => f.endsWith('.html'));
+const skin = leer('css/skin-hark.css');
+
+test('#4 Geist y Geist Mono autoalojadas con @font-face relativo y swap', () => {
+  assert.ok(!/@import\s+['"]@fontsource/.test(skin), 'skin-hark.css no debe importar paquetes npm sin build');
+  for (const [familia, archivo] of [['Geist', 'Geist-Variable.woff2'], ['Geist Mono', 'GeistMono-Variable.woff2']]) {
+    const bloque = skin.split('@font-face').find((b) => b.includes(`'${familia}'`) && b.includes(archivo));
+    assert.ok(bloque, `Falta @font-face de ${familia}`);
+    assert.match(bloque, /url\('\.\/fonts\//, `${familia} debe cargarse por ruta relativa`);
+    assert.match(bloque, /font-display:\s*swap/, `${familia} debe usar font-display: swap`);
+    const bin = fs.readFileSync(path.resolve('css/fonts', archivo));
+    assert.equal(bin.subarray(0, 4).toString('latin1'), 'wOF2', `${archivo} debe ser woff2 real`);
+  }
+  assert.ok(fs.existsSync('css/fonts/OFL-Geist.txt'), 'Falta la licencia OFL de Geist');
+});
+
+test('#4 ninguna página enlaza Inter ni JetBrains Mono de Google Fonts', () => {
+  for (const p of paginas) {
+    const html = leer(p);
+    assert.ok(!/fonts\.googleapis\.com\/css2\?family=(Inter|JetBrains)/.test(html), `${p} aún carga Inter/JetBrains`);
+  }
+});

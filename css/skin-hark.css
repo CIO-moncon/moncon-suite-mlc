@@ -6,11 +6,22 @@
  * No altera lógica, datos, login ni registro; colores ISA-18.2 permanecen fijos.
  * ============================================================================ */
 
-@import '@fontsource/geist-sans/400.css';
-@import '@fontsource/geist-sans/500.css';
-@import '@fontsource/geist-sans/600.css';
-@import '@fontsource/geist-mono/400.css';
-@import '@fontsource/geist-mono/500.css';
+/* Geist y Geist Mono autoalojadas (SIL OFL 1.1, Vercel — ver css/fonts/OFL-Geist.txt).
+ * Fuentes variables: un solo woff2 por familia cubre los pesos 100–900. */
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 /* ---------- TOKENS BASE (CLARO) ---------- */
 html[data-skin="hark"] {

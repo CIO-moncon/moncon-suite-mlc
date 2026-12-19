@@ -15,8 +15,8 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace']
+        sans: ['Geist', 'sans-serif'],
+        mono: ['Geist Mono', 'monospace']
       }
     }
   },

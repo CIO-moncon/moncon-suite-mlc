@@ -96,8 +96,8 @@
   --mp-hero-bg:       linear-gradient(135deg, #111827 0%, #1b2433 60%, #1f2b3d 100%);
   --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.85);
 
-  --mp-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mp-font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mp-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* --- Modo Terreno (alto contraste para planta / terreno.html) --------------- */
