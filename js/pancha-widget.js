@@ -1,29 +1,38 @@
 // ============================================================================
-// Pancha — Icono Flotante y Panel Rápido de Diagnóstico CPF
+// Pancha — Chat flotante de PanchItA (Asistente CPF)
+// - Chat libre: campo de texto, historial en pantalla y envío a
+//   /api/pancha/agente del Worker (herramientas MCP de solo lectura).
+// - Las cifras (fuera de ciclo, sensores Dynamox, etc.) las calcula el Worker
+//   con las mismas funciones que cada módulo (js/ciclos-indice.js,
+//   js/dynamox-core.js); el chat no inventa ni recalcula números.
+// - Accesible: historial con role="log" + aria-live, estado con role="status",
+//   foco en el campo al abrir, Escape cierra y devuelve el foco al botón.
+// - Detecta el equipo MH que el usuario está mirando y ofrece analizarlo.
 // - Se adapta a los temas claro/oscuro de css/theme.css (--mp-* / --status-*).
-// - Autocompletado inteligente de equipos MH (ej. "09" -> "MH2709").
-// - Extrae automáticamente el historial real del equipo desde Firebase
-//   (activos_criticos, hallazgos, mediciones TAG y análisis de aceite).
-// - Las notas del analista son 100% opcionales (solo complemento).
-// - Detecta automáticamente el equipo en análisis y ofrece ayuda al instante.
 // ============================================================================
 
-import { db, ref, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
-import { analizarConPancha, llamarHerramientaMcp, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
+import { consultarAgentePancha } from './pancha-router.js?v=2026-12-18b';
+import {
+  CHAT_STORAGE_KEY,
+  CHAT_MAX_CARACTERES,
+  MENSAJE_BIENVENIDA,
+  agregarMensaje,
+  leerHistorial,
+  detectarMhEnTexto,
+  moduloDesdeRuta,
+  formatearRespuestaAgente,
+  mensajeErrorChat,
+  construirPanelChatHtml
+} from './pancha-chat-core.js?v=2026-12-19a';
 
 const FAB_ID = 'panchaFloatingRoot';
-const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const MH_FIND_REGEX = /\b(MH\d{3,6}[A-Z]?)\b/i;
 
-let activeSpecialist = detectarEspecialistaPorPagina();
 let isBusy = false;
-let mhCatalog = [];
-let catalogLoaded = false;
-let catalogLoading = false;
 let currentDetectedMh = '';
+let historial = [];
 const dismissedPrompts = new Set();
 
 const PANCHA_AVATAR_SVG = `
@@ -53,309 +62,50 @@ const PANCHA_AVATAR_SVG = `
 </svg>
 `;
 
-function detectarEspecialistaPorPagina() {
+function guardarHistorial() {
+  try { sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(historial)); } catch (e) {}
+}
+
+function cargarHistorial() {
+  try { historial = leerHistorial(sessionStorage.getItem(CHAT_STORAGE_KEY)); } catch (e) { historial = []; }
+}
+
+function paginaTieneIaIntegrada() {
   const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
-  if (/analisis-aceite/i.test(path)) return 'lubricantes';
-  return 'vibraciones';
+  return /analisis-aceite|mediciones-tag|centro-operaciones|espectros-ia/i.test(path);
 }
 
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+function crearBurbuja(msg) {
+  const esUsuario = msg.autor === 'usuario';
+  const fila = document.createElement('div');
+  fila.className = esUsuario ? 'flex justify-end' : 'flex';
 
-async function ensureMhCatalogLoaded() {
-  if (catalogLoaded || catalogLoading) return mhCatalog;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return mhCatalog;
-  catalogLoading = true;
-  try {
-    // Prioridad 4 (ancho de banda): caché de sesión por 60 min para no re-descargar activos_criticos en cada página
-    try {
-      const cachedRaw = sessionStorage.getItem('moncon_mh_catalog_v1');
-      if (cachedRaw) {
-        const cached = JSON.parse(cachedRaw);
-        if (cached && Array.isArray(cached.items) && (Date.now() - Number(cached.ts || 0)) < 60 * 60 * 1000) {
-          mhCatalog = cached.items;
-          catalogLoaded = true;
-          return mhCatalog;
-        }
-      }
-    } catch (e) {}
+  const burbuja = document.createElement('div');
+  burbuja.className = esUsuario
+    ? 'max-w-[19rem] rounded-xl px-3 py-2 bg-[var(--mp-accent)] text-white'
+    : (msg.error
+        ? 'max-w-[19rem] rounded-xl px-3 py-2 bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] text-[var(--status-warn)] font-semibold'
+        : 'max-w-[19rem] rounded-xl px-3 py-2 bg-[var(--mp-surface-2)] border border-[var(--mp-border)] text-[var(--mp-text)]');
 
-    const snap = await get(ref(db, 'activos_criticos'));
-    if (snap && snap.exists()) {
-      const raw = snap.val() || {};
-      mhCatalog = Object.entries(raw)
-        .filter(([k]) => MH_REGEX.test(String(k || '').toUpperCase()))
-        .map(([k, v]) => {
-          const code = String(k).toUpperCase();
-          const obj = v && typeof v === 'object' ? v : {};
-          return {
-            codigo: code,
-            area: String(obj.area || obj.areaReal || '').trim(),
-            nombre: String(obj.nombre || obj.descripcion || obj.equipo || obj.tipo || '').trim()
-          };
-        })
-        .sort((a, b) => a.codigo.localeCompare(b.codigo));
-      catalogLoaded = true;
-      try {
-        sessionStorage.setItem('moncon_mh_catalog_v1', JSON.stringify({ ts: Date.now(), items: mhCatalog }));
-      } catch (e) {}
-    }
-  } catch (e) {
-    // Silencioso si no hay red o permisos
-  } finally {
-    catalogLoading = false;
-  }
-  return mhCatalog;
-}
+  const quien = document.createElement('span');
+  quien.className = 'sr-only';
+  quien.textContent = esUsuario ? 'Tú dijiste: ' : 'PanchItA respondió: ';
+  burbuja.appendChild(quien);
 
-function buscarEquiposMh(query) {
-  const q = String(query || '').trim().toUpperCase().replace(/\s+/g, '');
-  if (!q || !mhCatalog.length) return [];
+  const texto = document.createElement('p');
+  texto.className = 'whitespace-pre-line leading-snug';
+  texto.textContent = msg.texto;
+  burbuja.appendChild(texto);
 
-  const exact = [];
-  const endsWith = [];
-  const contains = [];
-
-  for (const item of mhCatalog) {
-    const code = item.codigo;
-    const digits = code.replace(/^MH/, '');
-    if (code === q || digits === q) {
-      exact.push(item);
-    } else if (code.endsWith(q) || digits.endsWith(q)) {
-      endsWith.push(item);
-    } else if (code.includes(q) || item.nombre.toUpperCase().includes(q) || item.area.toUpperCase().includes(q)) {
-      contains.push(item);
-    }
+  if (!esUsuario && Array.isArray(msg.fuentes) && msg.fuentes.length) {
+    const fuentes = document.createElement('p');
+    fuentes.className = 'mt-1 text-[10px] text-[var(--mp-text-muted)]';
+    fuentes.textContent = `Fuente: ${msg.fuentes.join(', ')}`;
+    burbuja.appendChild(fuentes);
   }
 
-  return [...exact, ...endsWith, ...contains].slice(0, 7);
-}
-
-function resumirAceiteEquipo(rawAceite) {
-  if (!rawAceite || typeof rawAceite !== 'object') return null;
-  const comps = Object.values(rawAceite).filter((c) => c && typeof c === 'object');
-  if (!comps.length) return null;
-
-  return comps.slice(0, 4).map((c) => {
-    const varNameMap = {};
-    if (Array.isArray(c.variables)) {
-      c.variables.forEach((v) => {
-        if (!v || !v.key) return;
-        const lbl = v.sublabel ? `${v.name} (${v.sublabel})` : (v.name || v.key);
-        varNameMap[v.key] = String(lbl).trim();
-      });
-    }
-
-    const samples = Array.isArray(c.samples)
-      ? c.samples.filter(Boolean).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))
-      : [];
-    const ultimas = samples.slice(0, 2).map((s) => {
-      const vals = {};
-      if (s.values && typeof s.values === 'object') {
-        Object.entries(s.values).forEach(([k, v]) => {
-          if (v !== '' && v !== null && v !== undefined) {
-            vals[varNameMap[k] || k] = v;
-          }
-        });
-      }
-      return {
-        fecha: s.fecha || '',
-        muestra: s.muestraNro || '',
-        condicion: s.diagOverride || '',
-        valores: vals
-      };
-    });
-    return {
-      componente: c.label || c.idComponente || c.id || '',
-      ultimas_muestras: ultimas
-    };
-  });
-}
-
-/**
- * Extrae el contexto completo del equipo MH vía herramientas MCP del Worker
- * (/api/pancha/mcp tools/call), sin truncado manual ni descargas de nodos enteros.
- */
-async function cargarContextoEquipoFirebase(mhCode) {
-  const mh = String(mhCode || '').trim().toUpperCase();
-  const resumen = {
-    equipo: mh,
-    area: '',
-    tipoEquipo: '',
-    criticidad: '',
-    condicion: '',
-    descripcionHistorial: '',
-    mediciones: {},
-    citasMcp: []
-  };
-
-  if (!MH_REGEX.test(mh)) return resumen;
-
-  const [eqRes, histRes, hallRes, aceiteRes, dynRes, sapRes] = await Promise.all([
-    llamarHerramientaMcp('leerEquipo', { mh }).catch(() => null),
-    llamarHerramientaMcp('historialMediciones', { mh, limite: 12 }).catch(() => null),
-    llamarHerramientaMcp('listarHallazgos', { mh }).catch(() => null),
-    llamarHerramientaMcp('muestraAceite', { mh }).catch(() => null),
-    llamarHerramientaMcp('estadoDynamox', { mh }).catch(() => null),
-    llamarHerramientaMcp('cruceSapEquipo', { mh }).catch(() => null)
-  ]);
-
-  const partes = [];
-
-  if (eqRes && eqRes.ok && eqRes.data) {
-    const a = eqRes.data;
-    resumen.area = String(a.area || a.areaReal || '').trim();
-    resumen.tipoEquipo = String(a.nombre || a.descripcion || a.tipo || '').trim();
-    resumen.criticidad = String(a.criticidad || a.estado || '').trim();
-    partes.push(`Ficha activo: ${resumen.tipoEquipo || mh} (${resumen.area || 'sin área'}, estado: ${resumen.criticidad || 'N/D'}).`);
-  }
-
-  if (hallRes && hallRes.ok && Array.isArray(hallRes.data) && hallRes.data.length) {
-    const delEquipo = hallRes.data
-      .slice()
-      .sort((a, b) => (Number(b.creadoEn || b.sincronizadoEn || 0) - Number(a.creadoEn || a.sincronizadoEn || 0)))
-      .slice(0, 6);
-    resumen.mediciones.hallazgos_recientes = delEquipo.map((h) => ({
-      fecha: h.fecha || '',
-      tecnica: h.tecnica || '',
-      criticidad: h.criticidad || '',
-      estado: h.estado || 'ACTIVO',
-      componente: h.componente || '',
-      descripcion: String(h.descripcion || h.sintoma || '')
-    }));
-    partes.push(`Hallazgos (${hallRes.data.length}): ${delEquipo.map((h) => `[${h.fecha || ''} ${h.criticidad || ''}] ${h.descripcion || h.sintoma || ''}`).join(' | ')}.`);
-  }
-
-  if (histRes && histRes.ok && histRes.data) {
-    resumen.mediciones.ciclos_y_vibraciones = histRes.data.resumenNumerico || histRes.data;
-    const rn = histRes.data.resumenNumerico;
-    if (rn && (rn.totalRegistrosCiclo > 0 || Object.keys(rn.porPunto || {}).length > 0)) {
-      resumen.mediciones.vibraciones_recientes = rn;
-      partes.push(`Ciclos v2: ${rn.totalMedidos}/${rn.totalRegistrosCiclo} medidos (último: ${rn.ultimaFechaCiclo || 'N/D'}, ${rn.ultimoEstado}).`);
-    }
-  }
-
-  if (dynRes && dynRes.ok && dynRes.data && dynRes.data.totalSensores > 0) {
-    resumen.mediciones.dynamox = dynRes.data;
-    partes.push(`Sensores Dynamox: ${dynRes.data.totalSensores}.`);
-  }
-
-  if (sapRes && sapRes.ok && sapRes.data) {
-    resumen.mediciones.cruce_sap = sapRes.data;
-  }
-
-  if (aceiteRes && aceiteRes.ok && aceiteRes.data) {
-    const resumenAceite = resumirAceiteEquipo(aceiteRes.data);
-    resumen.mediciones.analisis_aceite = resumenAceite || aceiteRes.data;
-    if (Array.isArray(resumenAceite) && resumenAceite.length) {
-      partes.push(`Análisis de aceite: ${resumenAceite.map((c) => c.componente).join(', ')}.`);
-    }
-  }
-
-  [eqRes, histRes, hallRes, aceiteRes, dynRes, sapRes].forEach((r) => {
-    if (r && Array.isArray(r.citas)) resumen.citasMcp.push(...r.citas);
-  });
-
-  resumen.descripcionHistorial = partes.join(' ');
-  return resumen;
-}
-
-function renderResult(box, res, equipoCode = '') {
-  if (!box) return;
-  if (!res || !res.ok || !res.data) {
-    box.innerHTML = `<div class="rounded-xl bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] p-3 text-xs text-[var(--status-warn)] font-semibold">${escapeHtml(getMensajeFalloTotal())}</div>`;
-    return;
-  }
-
-  const d = res.data;
-  const sev = String(d.severidadSugerida || 'ALERTA').toUpperCase();
-  const sevCls = sev === 'CRITICO' || sev === 'DETENIDO'
-    ? 'bg-[var(--status-crit-bg)] text-[var(--status-crit)] border-[var(--status-crit-border)]'
-    : (sev === 'NORMAL'
-        ? 'bg-[var(--status-ok-bg)] text-[var(--status-ok)] border-[var(--status-ok-border)]'
-        : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-[var(--status-warn-border)]');
-
-  const causas = Array.isArray(d.causasProbables) ? d.causasProbables : [];
-  const puntos = Array.isArray(d.puntosVerificar) ? d.puntosVerificar : [];
-
-  box.innerHTML = `
-    <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2.5 text-xs text-[var(--mp-text)]">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="px-2 py-0.5 rounded-md border font-bold ${sevCls}">Severidad: ${escapeHtml(sev)}</span>
-        <span class="px-2 py-0.5 rounded-md bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] font-semibold">${escapeHtml(d.especialistaNombre || '')}</span>
-      </div>
-      ${causas.length ? `
-        <div>
-          <div class="font-bold text-[var(--mp-text)] mb-1">Causas probables</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">
-            ${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
-          </ul>
-        </div>` : ''}
-      ${puntos.length ? `
-        <div>
-          <div class="font-bold text-[var(--mp-text)] mb-1">Puntos a verificar</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">
-            ${puntos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
-          </ul>
-        </div>` : ''}
-      ${d.recomendacion ? `
-        <div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5 text-[var(--mp-text)]">
-          <span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}
-        </div>` : ''}
-      <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--mp-border-soft)]">
-        <button type="button" data-pancha-copy-sap="1" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--mp-accent-border)] text-[11px] font-bold text-[var(--mp-text)]">
-          <i class="fa-solid fa-copy mr-1 text-[var(--mp-accent)]"></i>Borrador SAP/OM
-        </button>
-        <div class="flex items-center gap-1">
-          <button type="button" data-pancha-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[11px] font-semibold">👍 Útil</button>
-          <button type="button" data-pancha-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[11px] font-semibold">✏️ Ajustar</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const copyBtn = box.querySelector('[data-pancha-copy-sap]');
-  if (copyBtn) {
-    copyBtn.addEventListener('click', async () => {
-      const text = generarBorradorSapOm(equipoCode || 'EQUIPO', d);
-      try {
-        await navigator.clipboard.writeText(text);
-        if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Borrador SAP / Informe OM copiado.', 'success');
-      } catch (e) {}
-    });
-  }
-  box.querySelectorAll('[data-pancha-fb]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const voto = b.getAttribute('data-pancha-fb');
-      registrarFeedbackPancha(equipoCode || 'GENERAL', d.especialista, voto);
-      if (window.MonconUI && window.MonconUI.toast) {
-        window.MonconUI.toast(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
-      }
-    });
-  });
-  const fbRow = box.querySelector('[data-pancha-fb]') && box.querySelector('[data-pancha-fb]').parentElement;
-  if (fbRow && !fbRow.querySelector('[data-pancha-terreno]')) {
-    const span = document.createElement('span');
-    span.className = 'inline-flex items-center gap-1 ml-2 text-[10px] text-[var(--mp-text-muted)]';
-    span.innerHTML = '<span>¿Confirmado en terreno?</span>'
-      + '<button type="button" data-pancha-terreno="si" class="px-1.5 py-0.5 rounded border border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10">Sí</button>'
-      + '<button type="button" data-pancha-terreno="no" class="px-1.5 py-0.5 rounded border border-rose-500/40 text-rose-600 hover:bg-rose-500/10">No</button>';
-    fbRow.appendChild(span);
-    span.querySelectorAll('[data-pancha-terreno]').forEach((tb) => {
-      tb.addEventListener('click', () => {
-        const conf = tb.getAttribute('data-pancha-terreno') === 'si';
-        registrarFeedbackPancha(equipoCode || 'GENERAL', d.especialista, conf ? 'confirmado_terreno' : 'no_confirmado_terreno');
-        if (window.MonconUI && window.MonconUI.toast) {
-          window.MonconUI.toast(conf ? 'Confirmación en terreno registrada.' : 'Descarte en terreno registrado.', 'info');
-        }
-      });
-    });
-  }
+  fila.appendChild(burbuja);
+  return fila;
 }
 
 export function mountPanchaFloatingWidget() {
@@ -363,12 +113,14 @@ export function mountPanchaFloatingWidget() {
   if (document.getElementById(FAB_ID)) return;
   if (document.documentElement.classList.contains('tv-mode')) return;
 
+  cargarHistorial();
+
   const root = document.createElement('div');
   root.id = FAB_ID;
   root.className = 'fixed bottom-4 right-5 z-50 flex flex-col items-end gap-2.5 print:hidden';
 
   root.innerHTML = `
-    <div id="panchaAutoPrompt" class="hidden max-w-[19rem] rounded-2xl bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] text-[var(--mp-text)] shadow-xl p-3 space-y-2">
+    <div id="panchaAutoPrompt" class="hidden max-w-[19rem] rounded-2xl bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] text-[var(--mp-text)] shadow-xl p-3 space-y-2" role="status" aria-live="polite">
       <div class="flex items-start gap-2">
         <span class="shrink-0 mt-0.5">${PANCHA_AVATAR_SVG}</span>
         <p id="panchaAutoPromptText" class="text-xs leading-snug text-[var(--mp-text)]"></p>
@@ -379,40 +131,9 @@ export function mountPanchaFloatingWidget() {
       </div>
     </div>
 
-    <div id="panchaPanel" class="hidden w-[22rem] max-w-[calc(100vw-2.5rem)] rounded-2xl bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] text-[var(--mp-text)] shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between gap-2 px-4 py-3 bg-[var(--mp-surface-2)] border-b border-[var(--mp-border)]">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-9 h-9 rounded-xl bg-[var(--mp-accent-bg)] border border-[var(--mp-accent-border)] flex items-center justify-center shrink-0">
-            ${PANCHA_AVATAR_SVG}
-          </span>
-          <div class="min-w-0">
-            <div class="text-sm font-bold text-[var(--mp-text)] leading-tight truncate">Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></div>
-            <div class="text-[11px] text-[var(--mp-accent-text)] leading-tight truncate font-medium">Asistente de Diagnóstico CPF</div>
-          </div>
-        </div>
-        <button id="panchaCloseBtn" type="button" class="w-7 h-7 rounded-lg bg-[var(--mp-surface)] hover:bg-[var(--mp-accent-bg)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] flex items-center justify-center transition" title="Cerrar">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
+    ${construirPanelChatHtml(PANCHA_AVATAR_SVG)}
 
-      <div class="p-3.5 space-y-3 max-h-[72vh] overflow-y-auto">
-        <form id="panchaQuickForm" class="space-y-2.5">
-          <div class="relative">
-            <input id="panchaMhInput" type="text" autocomplete="off" placeholder="Buscar equipo (ej. 09 → MH2709)" class="w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)]" />
-            <div id="panchaMhSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-20 rounded-xl bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] shadow-xl overflow-hidden max-h-44 overflow-y-auto"></div>
-          </div>
-          <textarea id="panchaDescInput" rows="2" placeholder="Complemento opcional (si quieres agregar una nota extra)..." class="w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)] resize-none"></textarea>
-          <button id="panchaSubmitBtn" type="submit" class="w-full py-2.5 px-3 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition flex items-center justify-center gap-2">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>Analizar equipo con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
-          </button>
-        </form>
-
-        <div id="panchaResultBox"></div>
-      </div>
-    </div>
-
-    <button id="panchaFabBtn" type="button" class="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--mp-surface)] hover:bg-[var(--mp-surface-2)] text-[var(--mp-text)] font-bold text-xs shadow-xl border-2 border-[var(--mp-accent)] transition-all" title="Abrir PanchItA · Asistente de Diagnóstico CPF" aria-label="Abrir PanchItA">
+    <button id="panchaFabBtn" type="button" aria-expanded="false" aria-controls="panchaPanel" class="group flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--mp-surface)] hover:bg-[var(--mp-surface-2)] text-[var(--mp-text)] font-bold text-xs shadow-xl border-2 border-[var(--mp-accent)] transition-all" title="Abrir chat de PanchItA · Asistente CPF" aria-label="Abrir chat de PanchItA">
       ${PANCHA_AVATAR_SVG}
       <span class="pr-1">Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
     </button>
@@ -423,175 +144,136 @@ export function mountPanchaFloatingWidget() {
   const panel = document.getElementById('panchaPanel');
   const fabBtn = document.getElementById('panchaFabBtn');
   const closeBtn = document.getElementById('panchaCloseBtn');
-  const form = document.getElementById('panchaQuickForm');
-  const mhInput = document.getElementById('panchaMhInput');
-  const mhSuggestions = document.getElementById('panchaMhSuggestions');
-  const descInput = document.getElementById('panchaDescInput');
-  const submitBtn = document.getElementById('panchaSubmitBtn');
-  const resultBox = document.getElementById('panchaResultBox');
+  const clearBtn = document.getElementById('panchaClearBtn');
+  const form = document.getElementById('panchaChatForm');
+  const input = document.getElementById('panchaChatInput');
+  const sendBtn = document.getElementById('panchaSendBtn');
+  const log = document.getElementById('panchaChatLog');
+  const estado = document.getElementById('panchaChatEstado');
   const autoPrompt = document.getElementById('panchaAutoPrompt');
   const autoPromptText = document.getElementById('panchaAutoPromptText');
   const autoAccept = document.getElementById('panchaAutoAccept');
   const autoDismiss = document.getElementById('panchaAutoDismiss');
 
-  function hideSuggestions() {
-    mhSuggestions.classList.add('hidden');
-    mhSuggestions.innerHTML = '';
+  function scrollAlFinal() {
+    log.scrollTop = log.scrollHeight;
   }
 
-  async function lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, enfoque = '') {
-    isBusy = true;
-    submitBtn.disabled = true;
-    resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Consultando asistente...</div>`;
+  function renderHistorialCompleto() {
+    log.textContent = '';
+    if (!historial.length) {
+      log.appendChild(crearBurbuja({ autor: 'pancha', texto: MENSAJE_BIENVENIDA }));
+    }
+    historial.forEach((m) => log.appendChild(crearBurbuja(m)));
+    scrollAlFinal();
+  }
 
+  function publicar(msg) {
+    historial = agregarMensaje(historial, msg);
+    guardarHistorial();
+    // Se agrega solo la burbuja nueva para que role="log" anuncie únicamente lo nuevo
+    log.appendChild(crearBurbuja(historial[historial.length - 1]));
+    scrollAlFinal();
+  }
+
+  function setBusy(busy) {
+    isBusy = busy;
+    sendBtn.disabled = busy;
+    log.setAttribute('aria-busy', busy ? 'true' : 'false');
+    estado.textContent = busy ? 'PanchItA está consultando los datos de la suite…' : '';
+  }
+
+  function abrirPanel() {
+    autoPrompt.classList.add('hidden');
+    panel.classList.remove('hidden');
+    fabBtn.setAttribute('aria-expanded', 'true');
+    renderHistorialCompleto();
+    input.focus();
+  }
+
+  function cerrarPanel() {
+    panel.classList.add('hidden');
+    fabBtn.setAttribute('aria-expanded', 'false');
+    fabBtn.focus();
+  }
+
+  async function enviarPregunta(textoCrudo, { mh = '' } = {}) {
+    const texto = String(textoCrudo || '').trim().slice(0, CHAT_MAX_CARACTERES);
+    if (!texto || isBusy) return;
+    publicar({ autor: 'usuario', texto });
+    setBusy(true);
     try {
-      const descripcionCombinada = [
-        ctx && ctx.descripcionHistorial ? ctx.descripcionHistorial : '',
-        notaExtra ? `Complemento del analista: ${notaExtra}` : ''
-      ].filter(Boolean).join('\n') || `Análisis predictivo solicitado para ${rawMh}.`;
-
-      const tecnicaLabel = enfoque === 'lubricantes'
-        ? 'Lubricación / Análisis de Aceite'
-        : (enfoque === 'termografia'
-            ? 'Termografía / Eléctrico'
-            : (enfoque === 'vibraciones' ? 'Vibraciones' : 'Diagnóstico Predictivo Integral'));
-
-      const res = await analizarConPancha(
-        {
-          equipo: rawMh || (ctx && ctx.equipo) || '',
-          area: (ctx && ctx.area) || '',
-          tipoEquipo: (ctx && ctx.tipoEquipo) || '',
-          criticidad: (ctx && ctx.criticidad) || '',
-          tecnica: tecnicaLabel,
-          descripcion: descripcionCombinada,
-          mediciones: (ctx && ctx.mediciones) || null
-        },
-        enfoque ? { especialista: enfoque } : {}
-      );
-      renderResult(resultBox, res, rawMh || (ctx && ctx.equipo) || '');
-    } catch (e) {
-      renderResult(resultBox, { ok: false, userMessage: getMensajeFalloTotal() });
-    } finally {
-      isBusy = false;
-      submitBtn.disabled = false;
-    }
-  }
-
-  async function ejecutarAnalisis(enfoqueForzado = '') {
-    if (isBusy) return;
-    const rawMh = (mhInput.value || '').trim().toUpperCase();
-    const notaExtra = (descInput.value || '').trim();
-
-    if (!rawMh && !notaExtra) {
-      resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-text-muted)]">Selecciona un equipo MH para analizar su historial o agrega una nota opcional.</div>`;
-      mhInput.focus();
-      return;
-    }
-
-    isBusy = true;
-    submitBtn.disabled = true;
-    hideSuggestions();
-    resultBox.innerHTML = `<div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 text-xs text-[var(--mp-accent)] font-medium"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Revisando datos disponibles del equipo...</div>`;
-
-    try {
-      const ctx = MH_REGEX.test(rawMh) ? await cargarContextoEquipoFirebase(rawMh) : null;
-      const tieneVib = Boolean(ctx && ctx.mediciones && ctx.mediciones.vibraciones_recientes);
-      const tieneAceite = Boolean(ctx && ctx.mediciones && ctx.mediciones.analisis_aceite);
-      const esAreaElectrica = Boolean(ctx && /\b(SSEE|LITR|LIDB|SEPT|LINEA ELECTRICA)\b/i.test(ctx.area || ''));
-
-      // Si hay datos de Vibraciones Y de Aceite y el analista aún no eligió enfoque, Pancha pregunta
-      if (!enfoqueForzado && tieneVib && tieneAceite) {
-        isBusy = false;
-        submitBtn.disabled = false;
-        resultBox.innerHTML = `
-          <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-accent-border)] p-3 space-y-2.5 text-xs text-[var(--mp-text)]">
-            <p class="leading-snug">Encontré historial de <strong>Vibraciones</strong> y <strong>Aceite</strong> para <strong>${escapeHtml(rawMh)}</strong>. ¿En qué prefieres que me enfoque?</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-pancha-focus="vibraciones" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-accent)] text-white text-[11px] font-bold hover:opacity-90">Vibraciones</button>
-              <button type="button" data-pancha-focus="lubricantes" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-accent)] text-white text-[11px] font-bold hover:opacity-90">Aceite</button>
-              <button type="button" data-pancha-focus="auto" class="px-2.5 py-1.5 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] text-[var(--mp-text)] text-[11px] font-bold hover:border-[var(--mp-accent-border)]">Revisar todo</button>
-            </div>
-          </div>
-        `;
-        resultBox.querySelectorAll('[data-pancha-focus]').forEach((b) => {
-          b.addEventListener('click', () => {
-            const pick = b.getAttribute('data-pancha-focus');
-            lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, pick === 'auto' ? '' : pick);
-          });
-        });
-        return;
-      }
-
-      // Selección automática según los datos reales encontrados
-      let enfoqueAuto = enfoqueForzado;
-      if (!enfoqueAuto) {
-        if (tieneAceite && !tieneVib) enfoqueAuto = 'lubricantes';
-        else if (tieneVib && !tieneAceite) enfoqueAuto = 'vibraciones';
-        else if (esAreaElectrica) enfoqueAuto = 'termografia';
-      }
-
-      await lanzarAnalisisConEnfoque(rawMh, notaExtra, ctx, enfoqueAuto);
-    } catch (e) {
-      isBusy = false;
-      submitBtn.disabled = false;
-      renderResult(resultBox, { ok: false, userMessage: getMensajeFalloTotal() });
-    }
-  }
-
-  async function updateSuggestions() {
-    const val = (mhInput.value || '').trim();
-    if (!val) {
-      hideSuggestions();
-      return;
-    }
-    await ensureMhCatalogLoaded();
-    const matches = buscarEquiposMh(val);
-    if (!matches.length) {
-      hideSuggestions();
-      return;
-    }
-    mhSuggestions.innerHTML = matches.map((m) => `
-      <button type="button" data-mh-pick="${escapeHtml(m.codigo)}" class="w-full text-left px-3 py-2 text-xs hover:bg-[var(--mp-accent-bg)] border-b last:border-b-0 border-[var(--mp-border-soft)] flex items-center justify-between gap-2">
-        <span class="font-bold text-[var(--mp-accent)]">${escapeHtml(m.codigo)}</span>
-        <span class="text-[11px] text-[var(--mp-text-muted)] truncate">${escapeHtml([m.area, m.nombre].filter(Boolean).join(' · '))}</span>
-      </button>
-    `).join('');
-    mhSuggestions.classList.remove('hidden');
-
-    mhSuggestions.querySelectorAll('[data-mh-pick]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        mhInput.value = btn.getAttribute('data-mh-pick') || '';
-        hideSuggestions();
+      const json = await consultarAgentePancha({
+        prompt: texto,
+        modulo: moduloDesdeRuta(window.location && window.location.pathname),
+        mh: mh || detectarMhEnTexto(texto)
       });
-    });
+      publicar(formatearRespuestaAgente(json));
+    } catch (err) {
+      publicar({ autor: 'pancha', texto: mensajeErrorChat(err), error: true });
+    } finally {
+      setBusy(false);
+      if (!panel.classList.contains('hidden')) input.focus();
+    }
   }
 
-function paginaTieneIaIntegrada() {
-  const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
-  return /analisis-aceite|mediciones-tag|centro-operaciones|espectros-ia/i.test(path);
-}
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const val = input.value;
+    if (!String(val || '').trim()) {
+      estado.textContent = 'Escribe una pregunta antes de enviar.';
+      input.focus();
+      return;
+    }
+    input.value = '';
+    enviarPregunta(val);
+  });
+
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+  });
+
+  panel.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      cerrarPanel();
+    }
+  });
+
+  fabBtn.addEventListener('click', () => {
+    if (panel.classList.contains('hidden')) abrirPanel();
+    else cerrarPanel();
+  });
+
+  closeBtn.addEventListener('click', cerrarPanel);
+
+  clearBtn.addEventListener('click', () => {
+    historial = [];
+    guardarHistorial();
+    renderHistorialCompleto();
+    estado.textContent = 'Conversación borrada.';
+    input.focus();
+  });
 
   function ofrecerAnalisisEquipo(mhCode) {
     const clean = String(mhCode || '').trim().toUpperCase();
     if (!MH_REGEX.test(clean)) return;
     currentDetectedMh = clean;
-
-    if (!panel.classList.contains('hidden')) {
-      if (!mhInput.value.trim()) mhInput.value = clean;
-      return;
-    }
+    if (!panel.classList.contains('hidden')) return;
 
     const storageKey = `moncon_pancha_prompted_${clean}`;
     let alreadyShown = false;
     try { alreadyShown = sessionStorage.getItem(storageKey) === '1'; } catch (e) {}
-
     if (paginaTieneIaIntegrada() || dismissedPrompts.has(clean) || alreadyShown) return;
 
     // Mostrar una sola vez por equipo en la sesión (evita repetirse al cerrar modales)
     dismissedPrompts.add(clean);
     try { sessionStorage.setItem(storageKey, '1'); } catch (e) {}
 
-    autoPromptText.innerHTML = `Veo que estás analizando <strong>${escapeHtml(clean)}</strong>. ¿Necesitas ayuda con el análisis?`;
+    autoPromptText.textContent = `Veo que estás revisando ${clean}. ¿Quieres que lo analice?`;
     autoPrompt.classList.remove('hidden');
   }
 
@@ -609,7 +291,7 @@ function paginaTieneIaIntegrada() {
     // 2) Selectores o inputs de equipo MH ya seleccionados en el módulo actual
     const candidates = document.querySelectorAll('select, input[type="text"], input[type="search"]');
     for (const el of candidates) {
-      if (el.id === 'panchaMhInput') continue;
+      if (root.contains(el)) continue;
       const val = String(el.value || '').trim().toUpperCase();
       if (MH_REGEX.test(val)) {
         ofrecerAnalisisEquipo(val);
@@ -629,49 +311,22 @@ function paginaTieneIaIntegrada() {
     }
   }
 
-  mhInput.addEventListener('focus', () => {
-    ensureMhCatalogLoaded().then(updateSuggestions);
-  });
-  mhInput.addEventListener('input', updateSuggestions);
-  document.addEventListener('click', (ev) => {
-    if (!root.contains(ev.target)) hideSuggestions();
-  });
-
-  fabBtn.addEventListener('click', () => {
-    autoPrompt.classList.add('hidden');
-    panel.classList.toggle('hidden');
-    if (!panel.classList.contains('hidden')) {
-      ensureMhCatalogLoaded();
-      if (!mhInput.value.trim() && currentDetectedMh) {
-        mhInput.value = currentDetectedMh;
-      }
-      mhInput.focus();
-    }
-  });
-
-  closeBtn.addEventListener('click', () => {
-    panel.classList.add('hidden');
-    hideSuggestions();
-  });
-
   autoDismiss.addEventListener('click', () => {
     if (currentDetectedMh) dismissedPrompts.add(currentDetectedMh);
     autoPrompt.classList.add('hidden');
   });
 
   autoAccept.addEventListener('click', () => {
-    autoPrompt.classList.add('hidden');
-    panel.classList.remove('hidden');
+    abrirPanel();
     if (currentDetectedMh) {
-      mhInput.value = currentDetectedMh;
-      ejecutarAnalisis();
+      enviarPregunta(`Analiza el equipo ${currentDetectedMh}`, { mh: currentDetectedMh });
     }
   });
 
   // Escuchar cambios de equipo MH en selects/inputs de cualquier módulo
   document.addEventListener('change', (ev) => {
     const target = ev.target;
-    if (!target || target.id === 'panchaMhInput') return;
+    if (!target || root.contains(target)) return;
     const match = String(target.value || '').toUpperCase().match(MH_FIND_REGEX);
     if (match && match[1]) ofrecerAnalisisEquipo(match[1]);
   }, true);
@@ -689,11 +344,6 @@ function paginaTieneIaIntegrada() {
     detectTimer = setTimeout(detectarEquipoEnPagina, 700);
   });
   observer.observe(document.body, { childList: true, subtree: true });
-
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    ejecutarAnalisis();
-  });
 
   // Revisión inicial tras cargar la vista
   setTimeout(detectarEquipoEnPagina, 1200);

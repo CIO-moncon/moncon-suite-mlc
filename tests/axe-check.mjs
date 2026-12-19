@@ -29,4 +29,33 @@ for (const page of PAGES) {
   }
 }
 
+// Panel de chat de PanchItA (se monta tras el login, por eso se inyecta abierto en el portal)
+{
+  const { construirPanelChatHtml } = await import('../js/pancha-chat-core.js');
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const dom = new JSDOM(html, { url: 'http://127.0.0.1:8765/index.html' });
+  const doc = dom.window.document;
+  const host = doc.createElement('div');
+  host.innerHTML = construirPanelChatHtml('');
+  doc.body.appendChild(host);
+  doc.getElementById('panchaPanel').classList.remove('hidden');
+  const log = doc.getElementById('panchaChatLog');
+  ['usuario', 'pancha'].forEach((autor) => {
+    const p = doc.createElement('p');
+    p.textContent = autor === 'usuario' ? '¿Cuántos equipos están fuera de ciclo?' : 'Equipos fuera de ciclo: 1 de 8 equipos.';
+    log.appendChild(p);
+  });
+  const results = await axe.run(host, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag22aa'] },
+    rules: { 'color-contrast': { enabled: false } }
+  });
+  const critical = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+  if (critical.length > 0) {
+    console.error(`[axe-core] chat PanchItA: ${critical.length} violación(es) grave(s):`, critical.map((v) => v.id));
+    totalViolations += critical.length;
+  } else {
+    console.log('[axe-core] chat PanchItA: OK (0 violaciones críticas/serias)');
+  }
+}
+
 assert.equal(totalViolations, 0, `Se encontraron ${totalViolations} violaciones WCAG críticas/serias.`);

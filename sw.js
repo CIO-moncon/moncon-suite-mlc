@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-19d';
+const CACHE_VERSION = 'moncon-suite-v2026-12-19e';
 const APP_SHELL_URLS = [
   './index.html',
   './ciclos.html',
@@ -28,7 +28,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-18b',
   './js/auth.js?v=2026-12-17p',
-  './js/ui.js?v=2026-12-18a',
+  './js/ui.js?v=2026-12-19d',
   './js/tema-dia.js?v=2026-12-18a',
   './js/tarjetas.js?v=2026-12-18a',
   './js/cache-local.js?v=2026-12-18a'
