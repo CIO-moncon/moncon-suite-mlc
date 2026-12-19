@@ -1,0 +1,752 @@
+// ============================================================================
+// ciclos-indice.js — Índice consolidado de ciclos por equipo MH (módulo PURO)
+// ----------------------------------------------------------------------------
+// Única fuente de verdad del cálculo que muestra Control de Ciclos
+// (ciclos.html): universo de equipos, estado VENCIDO / PRÓXIMO / AL DÍA /
+// SIN MEDICIÓN / FUERA DE LÍNEA y avance por área real.
+//
+// No importa Firebase ni toca el DOM, para que lo usen por igual:
+//   - js/ciclos.js (módulo Ciclos)
+//   - index.html (KPI del portal)
+//   - worker-pancha (herramienta MCP equiposFueraDeCiclo de Pancha)
+//   - tests/ (node --test)
+// ============================================================================
+
+import {
+  CONFIG_PLANTA,
+  normalizarAreaPlanta,
+  resolverAreaRealEquipo,
+  obtenerReglasArea,
+  obtenerCatalogoAreas
+} from './config-planta.js?v=2026-12-18b';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
+
+const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
+const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [
+  'f/s', 'fuera de servicio', 'fuera de linea', 'fuera de línea',
+  'detenido', 'detenida', 'reserva', 'stand by', 'standby', 'desarmado', 'desenergizado'
+];
+
+export function esCodigoMhValido(code) {
+  return MH_REGEX.test(String(code || '').trim().toUpperCase());
+}
+
+export function formatearFechaLocalISO(dt = new Date()) {
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function hoyLocalISO() {
+  return formatearFechaLocalISO(new Date());
+}
+
+export function formatearFechaNegocio(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '—';
+  const [y, m, d] = s.split('-');
+  return `${d}-${m}-${y.slice(-2)}`;
+}
+
+// Semana PMS unificada (America/Santiago, regla ISO-8601/SAP incluyendo semana 53)
+export function obtenerInfoSemanaPms(dateOrIso = new Date()) {
+  const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.pms) || 'PMS';
+  const info = calcularSemanaPms(dateOrIso);
+  return {
+    week: info.week,
+    year: info.year,
+    code: `${pref}${info.week}-${info.year}`
+  };
+}
+
+export function esMotivoDetencion(texto) {
+  const s = String(texto || '').toLowerCase();
+  if (!s) return false;
+  return STAND_BY_WORDS.some((w) => s.includes(w));
+}
+
+export function normalizarListaRecords(recordsRaw) {
+  if (!recordsRaw) return [];
+  const list = Array.isArray(recordsRaw) ? recordsRaw : Object.values(recordsRaw);
+  return list.filter((r) => r && typeof r === 'object' && esCodigoMhCodeSafe(r.e));
+}
+
+function esCodigoMhCodeSafe(code) {
+  return MH_REGEX.test(String(code || '').trim().toUpperCase());
+}
+
+function diffDaysLocal(refIso, targetIso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(refIso || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(targetIso || ''))) {
+    return null;
+  }
+  const refDt = new Date(`${refIso}T00:00:00`);
+  const tgtDt = new Date(`${targetIso}T00:00:00`);
+  if (Number.isNaN(refDt.getTime()) || Number.isNaN(tgtDt.getTime())) return null;
+  return Math.round((refDt - tgtDt) / 86400000);
+}
+
+/**
+ * Consolida el estado de ciclo por equipo MH cruzando:
+ *   - activos_criticos/{MH} (fuente maestra de `area` real)
+ *   - moncon_ciclos_records_v3 (historial de mediciones e intentos)
+ *   - moncon_ciclos_config_v3/{MH} (ciclos personalizados, standby y último cruce)
+ *   - extraEquipments (opcional, ej. tags presentes en Dynamox)
+ */
+export function construirIndiceCiclosPorEquipo({
+  recordsRaw = [],
+  configRaw = {},
+  activosRaw = {},
+  extraEquipments = [],
+  refDateStr = hoyLocalISO()
+} = {}) {
+  const refIso = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateStr || '')) ? refDateStr : hoyLocalISO();
+  const refDate = new Date(`${refIso}T00:00:00`);
+  const records = normalizarListaRecords(recordsRaw);
+  const activos = (activosRaw && typeof activosRaw === 'object') ? activosRaw : {};
+  const rawCfg = (configRaw && typeof configRaw === 'object') ? configRaw : {};
+
+  const map = new Map();
+
+  const ensureEntry = (mhRaw, rawAreaHint = '', critHint = false) => {
+    const eq = String(mhRaw || '').trim().toUpperCase();
+    if (!esCodigoMhValido(eq)) return null;
+    if (!map.has(eq)) {
+      const areaReal = resolverAreaRealEquipo(eq, rawAreaHint, activos);
+      map.set(eq, {
+        equipo: eq,
+        area: areaReal,
+        enActivosCriticos: Boolean(activos[eq]),
+        critico: Boolean(critHint),
+        lastEjecDate: '',
+        lastEjecAct: '',
+        lastEjecSem: '',
+        lastEjecOm: '',
+        lastProgDate: '',
+        lastPendingProgDate: '',
+        lastNoMedidoDate: '',
+        lastNoMedidoMotivo: '',
+        lastMotivo: '',
+        latestRecordDate: '',
+        latestSem: '',
+        autoStandBy: false,
+        totalMediciones: 0,
+        totalPendientes: 0
+      });
+    } else if (rawAreaHint && (!activos[eq] || !activos[eq].area)) {
+      const entry = map.get(eq);
+      if (!entry.area || entry.area === CONFIG_PLANTA.areaPorDefecto) {
+        entry.area = resolverAreaRealEquipo(eq, rawAreaHint, activos);
+      }
+    }
+    return map.get(eq);
+  };
+
+  // 1. Sembrar todos los equipos de activos_criticos con su área real maestra
+  Object.entries(activos).forEach(([mhKey, val]) => {
+    if (!val || typeof val !== 'object') return;
+    const critDirecto = String(val.criticidad || '').toUpperCase() === 'CRITICO';
+    ensureEntry(mhKey, val.area || '', critDirecto);
+  });
+
+  // 2. Procesar todos los registros históricos de ciclos
+  for (const r of records) {
+    const eq = String(r.e || '').trim().toUpperCase();
+    const item = ensureEntry(eq, r.a || '', r.c === 1);
+    if (!item) continue;
+    if (r.c === 1) item.critico = true;
+
+    const recDate = r.fe || r.fp || '';
+    const recSem = String(r.s || '').padStart(2, '0');
+    const isMoreRecent = (recDate > item.latestRecordDate) || (recDate === item.latestRecordDate && recSem >= item.latestSem);
+
+    if (isMoreRecent) {
+      item.latestRecordDate = recDate;
+      if (recSem) item.latestSem = recSem;
+      if (!activos[eq] || !activos[eq].area) {
+        const normRecArea = normalizarAreaPlanta(r.a, eq);
+        if (normRecArea) item.area = normRecArea;
+      }
+      item.autoStandBy = (r.r !== 1 && esMotivoDetencion(r.m));
+    }
+
+    if (r.r === 1 && r.fe) {
+      item.totalMediciones += 1;
+      if (!item.lastEjecDate || r.fe >= item.lastEjecDate) {
+        item.lastEjecDate = r.fe;
+        item.lastEjecAct = r.ac || '';
+        item.lastEjecSem = r.s || '';
+        item.lastEjecOm = r.om || '';
+      }
+    } else if (r.r === 0) {
+      item.totalPendientes += 1;
+      const attemptDate = r.fp || r.fe || '';
+      const motivoClean = String(r.m || '').trim();
+      if (!item.lastProgDate || (attemptDate && attemptDate >= item.lastProgDate)) {
+        item.lastProgDate = attemptDate;
+        if (motivoClean) item.lastMotivo = motivoClean;
+        if (!item.lastEjecAct) item.lastEjecAct = r.ac || '';
+      }
+      if (motivoClean) {
+        if (!item.lastNoMedidoDate || (attemptDate && attemptDate >= item.lastNoMedidoDate)) {
+          item.lastNoMedidoDate = attemptDate;
+          item.lastNoMedidoMotivo = motivoClean;
+        }
+      } else if (attemptDate) {
+        if (!item.lastPendingProgDate || attemptDate >= item.lastPendingProgDate) {
+          item.lastPendingProgDate = attemptDate;
+        }
+      }
+    }
+  }
+
+  // 3. Incorporar equipos configurados en moncon_ciclos_config_v3 (ignorando _ruf_rul)
+  Object.entries(rawCfg).forEach(([mhKey, cfgVal]) => {
+    if (!esCodigoMhValido(mhKey) || !cfgVal || typeof cfgVal !== 'object') return;
+    const item = ensureEntry(mhKey, cfgVal.areaReal || '', Boolean(cfgVal.critico));
+    if (!item) return;
+
+    const uc = cfgVal.ultimoCiclo;
+    if (uc && typeof uc === 'object' && uc.fecha) {
+      if (!activos[item.equipo] && uc.area) {
+        item.area = resolverAreaRealEquipo(item.equipo, uc.area, activos);
+      }
+      if (uc.estado === 'MEDIDO' && (!item.lastEjecDate || uc.fecha >= item.lastEjecDate)) {
+        item.lastEjecDate = uc.fecha;
+        item.lastEjecAct = uc.actividad || item.lastEjecAct;
+        item.lastEjecSem = uc.semana || item.lastEjecSem;
+        item.lastEjecOm = uc.om || item.lastEjecOm;
+      } else if (uc.estado === 'NO_MEDIDO' && (!item.lastNoMedidoDate || uc.fecha >= item.lastNoMedidoDate)) {
+        item.lastNoMedidoDate = uc.fecha;
+        item.lastNoMedidoMotivo = String(uc.motivo || 'No medido en terreno').trim();
+        item.lastMotivo = item.lastNoMedidoMotivo;
+      }
+    }
+  });
+
+  // 4. Incorporar equipos adicionales (p. ej. sensores Dynamox registrados)
+  (Array.isArray(extraEquipments) ? extraEquipments : []).forEach((ext) => {
+    if (!ext) return;
+    if (typeof ext === 'string') ensureEntry(ext);
+    else if (typeof ext === 'object') ensureEntry(ext.mh || ext.tagEquipo || ext.equipo, ext.area || '');
+  });
+
+  // 5. Calcular estado consolidado y estado en el ciclo actual por equipo
+  const list = [];
+  const mapByMh = {};
+  const estadosDict = CONFIG_PLANTA.estadosCicloActual || {};
+  const umbralProximo = Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.umbralProximoDias) || 7;
+
+  for (const [eq, item] of map.entries()) {
+    const cfg = (rawCfg[eq] && typeof rawCfg[eq] === 'object') ? rawCfg[eq] : {};
+    const areaReal = resolverAreaRealEquipo(eq, item.area || cfg.areaReal || '', activos);
+    const reglasArea = obtenerReglasArea(areaReal);
+    const defaultCycle = Number(reglasArea.cicloObjetivoDias) || Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 30;
+    const cycleDays = cfg.cycleDays ? Number(cfg.cycleDays) : defaultCycle;
+
+    const effectiveLastDate = cfg.overrideLastDate || item.lastEjecDate || '';
+    const isCritico = cfg.critico !== undefined ? Boolean(cfg.critico) : Boolean(item.critico);
+    const isStandBy = cfg.standby !== undefined ? Boolean(cfg.standby) : Boolean(item.autoStandBy);
+    const isSeguimiento = !isStandBy && cycleDays !== defaultCycle;
+
+    let diasTranscurridos = null;
+    let diasRestantes = null;
+    let nextDateStr = '—';
+    let projectedDateStr = '—';
+    let projectedPms = '';
+    let status = 'SIN_MEDICION';
+
+    if (effectiveLastDate) {
+      diasTranscurridos = diffDaysLocal(refIso, effectiveLastDate);
+      if (diasTranscurridos !== null) {
+        diasRestantes = cycleDays - diasTranscurridos;
+        const lastDt = new Date(`${effectiveLastDate}T00:00:00`);
+        const nextDt = new Date(lastDt);
+        nextDt.setDate(nextDt.getDate() + cycleDays);
+        nextDateStr = formatearFechaLocalISO(nextDt);
+
+        const projected = new Date(nextDt);
+        if (projected < refDate) {
+          const deltaDays = Math.ceil((refDate - projected) / 86400000);
+          const steps = Math.max(1, Math.ceil(deltaDays / cycleDays));
+          projected.setDate(projected.getDate() + steps * cycleDays);
+        }
+        projectedDateStr = formatearFechaLocalISO(projected);
+        projectedPms = obtenerInfoSemanaPms(projectedDateStr).code;
+      }
+    }
+
+    if (isStandBy) {
+      status = 'FUERA_DE_LINEA';
+    } else if (effectiveLastDate && diasRestantes !== null) {
+      if (diasRestantes < 0) status = 'VENCIDO';
+      else if (diasRestantes <= umbralProximo) status = 'PROXIMO';
+      else status = 'ALDIA';
+    }
+
+    // Determinación exacta del Estado en el Ciclo Actual:
+    //   - NO_MEDIDO: Stand By activo o intento reciente (<= cycleDays) marcado como r=0 con motivo explícito
+    //     cuya fecha sea >= última medición ejecutada.
+    //   - MEDIDO_EN_CICLO: tiene medición válida dentro de su ventana de ciclo (diasRestantes >= 0) y no tiene
+    //     una orden pendiente sin ejecutar posterior a esa medición.
+    //   - PENDIENTE_EN_CICLO: vencido, sin medición histórica, o con orden programada pendiente posterior.
+    const noMedidoDias = item.lastNoMedidoDate ? diffDaysLocal(refIso, item.lastNoMedidoDate) : null;
+    const tieneNoMedidoVigente = Boolean(
+      item.lastNoMedidoMotivo &&
+      noMedidoDias !== null &&
+      noMedidoDias <= cycleDays &&
+      (!effectiveLastDate || item.lastNoMedidoDate >= effectiveLastDate)
+    );
+
+    let estadoCicloActual = 'PENDIENTE_EN_CICLO';
+    let motivoCiclo = '';
+
+    if (isStandBy || tieneNoMedidoVigente) {
+      estadoCicloActual = 'NO_MEDIDO';
+      motivoCiclo = tieneNoMedidoVigente
+        ? item.lastNoMedidoMotivo
+        : (cfg.note || item.lastMotivo || 'Stand By / Fuera de línea');
+    } else if (
+      effectiveLastDate &&
+      diasRestantes !== null &&
+      diasRestantes >= 0 &&
+      (!item.lastPendingProgDate || effectiveLastDate >= item.lastPendingProgDate)
+    ) {
+      estadoCicloActual = 'MEDIDO_EN_CICLO';
+    } else {
+      estadoCicloActual = 'PENDIENTE_EN_CICLO';
+    }
+
+    const metaEstadoCiclo = estadosDict[estadoCicloActual] || {
+      clave: estadoCicloActual,
+      etiqueta: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'Medido en Ciclo' : (estadoCicloActual === 'NO_MEDIDO' ? 'No Medido' : 'Pendiente en Ciclo'),
+      corta: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'Medido' : (estadoCicloActual === 'NO_MEDIDO' ? 'No Medido' : 'Pendiente'),
+      css: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'mp-chip mp-chip--ok' : (estadoCicloActual === 'NO_MEDIDO' ? 'mp-chip mp-chip--neutral' : 'mp-chip mp-chip--warn'),
+      icono: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'fa-circle-check' : (estadoCicloActual === 'NO_MEDIDO' ? 'fa-ban' : 'fa-clock'),
+      orden: 0
+    };
+
+    const consolidated = {
+      ...item,
+      area: areaReal,
+      reglasArea,
+      critico: isCritico,
+      isStandBy,
+      cycleDays,
+      defaultCycleDays: defaultCycle,
+      isSeguimiento,
+      effectiveLastDate,
+      diasTranscurridos,
+      diasRestantes,
+      nextDateStr,
+      projectedDateStr: isStandBy ? '—' : projectedDateStr,
+      projectedPms: isStandBy ? '' : projectedPms,
+      status,
+      estadoCicloActual,
+      metaEstadoCiclo,
+      motivoCiclo,
+      note: cfg.note || '',
+      ultimoCiclo: cfg.ultimoCiclo || null
+    };
+
+    list.push(consolidated);
+    mapByMh[eq] = consolidated;
+  }
+
+  const areasResumen = calcularAvanceCiclosPorArea(list, activos);
+
+  return {
+    list,
+    mapByMh,
+    areasResumen,
+    catalogoAreas: obtenerCatalogoAreas(activos, list.map((x) => x.area))
+  };
+}
+
+/**
+ * Calcula en tiempo real el porcentaje de cumplimiento y desglose del ciclo
+ * vigente para cada área real de la planta.
+ */
+export function calcularAvanceCiclosPorArea(consolidatedList = [], activosRaw = null) {
+  const catalog = obtenerCatalogoAreas(activosRaw, consolidatedList.map((x) => x.area));
+  const byArea = new Map();
+
+  catalog.forEach((cat) => {
+    byArea.set(cat.codigo, {
+      area: cat.codigo,
+      etiqueta: cat.etiqueta || cat.codigo,
+      proceso: cat.proceso,
+      reglas: cat.reglas,
+      total: 0,
+      enActivosCriticos: cat.totalActivosCriticos || 0,
+      medidos: 0,
+      pendientes: 0,
+      noMedidos: 0,
+      vencidos: 0,
+      proximos: 0,
+      pctCumplimiento: 0,
+      pctCoberturaGestionada: 0
+    });
+  });
+
+  consolidatedList.forEach((item) => {
+    const areaKey = item.area || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+    if (!byArea.has(areaKey)) {
+      const reglas = obtenerReglasArea(areaKey);
+      byArea.set(areaKey, {
+        area: areaKey,
+        etiqueta: areaKey,
+        proceso: reglas.proceso,
+        reglas,
+        total: 0,
+        enActivosCriticos: 0,
+        medidos: 0,
+        pendientes: 0,
+        noMedidos: 0,
+        vencidos: 0,
+        proximos: 0,
+        pctCumplimiento: 0,
+        pctCoberturaGestionada: 0
+      });
+    }
+    const row = byArea.get(areaKey);
+    row.total += 1;
+    if (item.estadoCicloActual === 'MEDIDO_EN_CICLO') row.medidos += 1;
+    else if (item.estadoCicloActual === 'NO_MEDIDO') row.noMedidos += 1;
+    else row.pendientes += 1;
+
+    if (item.status === 'VENCIDO') row.vencidos += 1;
+    else if (item.status === 'PROXIMO') row.proximos += 1;
+  });
+
+  return Array.from(byArea.values())
+    .filter((r) => r.total > 0 || r.enActivosCriticos > 0)
+    .map((r) => {
+      const pctCumplimiento = r.total > 0 ? Math.round((r.medidos / r.total) * 100) : 0;
+      const pctCoberturaGestionada = r.total > 0 ? Math.round(((r.medidos + r.noMedidos) / r.total) * 100) : 0;
+      return {
+        ...r,
+        pctCumplimiento,
+        pctCoberturaGestionada
+      };
+    });
+}
+
+// ============================================================================
+// FUENTES Y KPI DEL MÓDULO CICLOS (mismo cálculo en ciclos.html, portal y Pancha)
+// ============================================================================
+
+/**
+ * Ventana de lectura que usa Control de Ciclos. El portal y Pancha leen con la
+ * MISMA ventana para que el universo de equipos sea idéntico.
+ *   - ciclos_registros_v2: orderByChild('fechaIso') desde hoy-90 d, limitToLast(800)
+ *   - historial_informes: limitToLast(400) por clave
+ *   - sap_ordenes_v2: limitToLast(600) por clave (si está vacío, moncon_control_sap_v1)
+ */
+export const VENTANA_CICLOS = Object.freeze({
+  dias: 90,
+  limiteRegistros: 800,
+  limiteHistorialOm: 400,
+  limiteSap: 600
+});
+
+/** Fecha ISO (YYYY-MM-DD, UTC) desde la que Ciclos lee ciclos_registros_v2. */
+export function fechaDesdeVentanaCiclos(ahoraMs = Date.now()) {
+  return new Date(Number(ahoraMs) - VENTANA_CICLOS.dias * 86400000).toISOString().slice(0, 10);
+}
+
+/**
+ * Replica en memoria la consulta RTDB de Ciclos sobre ciclos_registros_v2
+ * (orderByChild('fechaIso'), startAt(desde), limitToLast(800)). Útil cuando el
+ * nodo se leyó completo (Worker o pruebas).
+ */
+export function aplicarVentanaRegistrosV2(rawMap, ahoraMs = Date.now()) {
+  if (!rawMap || typeof rawMap !== 'object') return {};
+  const desde = fechaDesdeVentanaCiclos(ahoraMs);
+  const entries = Object.entries(rawMap)
+    .filter(([, v]) => v && typeof v === 'object' && typeof v.fechaIso === 'string' && v.fechaIso >= desde)
+    .sort(([ka, a], [kb, b]) => (a.fechaIso < b.fechaIso ? -1 : (a.fechaIso > b.fechaIso ? 1 : (ka < kb ? -1 : (ka > kb ? 1 : 0)))));
+  return Object.fromEntries(entries.slice(-VENTANA_CICLOS.limiteRegistros));
+}
+
+/** Replica limitToLast(n) por clave de RTDB sobre un nodo leído completo. */
+export function ultimosPorClave(rawMap, n) {
+  if (!rawMap || typeof rawMap !== 'object') return {};
+  const keys = Object.keys(rawMap).sort();
+  return Object.fromEntries(keys.slice(-n).map((k) => [k, rawMap[k]]));
+}
+
+/** activos_criticos limpio: solo claves MH, con su área real resuelta (igual que ciclos.js). */
+export function limpiarActivosCiclos(raw) {
+  const clean = {};
+  Object.entries(raw || {}).forEach(([k, v]) => {
+    const mh = String(k || '').trim().toUpperCase();
+    if (esCodigoMhValido(mh) && v && typeof v === 'object') {
+      clean[mh] = { ...v, area: resolverAreaRealEquipo(mh, v.area || '', { [mh]: v }) };
+    }
+  });
+  return clean;
+}
+
+/** moncon_ciclos_config_v3 limpio: solo claves MH (las internas como _ruf_rul se ignoran). */
+export function limpiarConfigCiclos(raw) {
+  const out = {};
+  Object.keys(raw || {}).forEach((eq) => {
+    const mh = String(eq || '').trim().toUpperCase();
+    if (esCodigoMhValido(mh) && raw[eq] && typeof raw[eq] === 'object') out[mh] = raw[eq];
+  });
+  return out;
+}
+
+/** Registros de ciclo MH con equipo en mayúsculas y área real resuelta. */
+export function normalizarRegistrosCiclos(list, activosLimpios = {}) {
+  const arr = Array.isArray(list) ? list : Object.values(list || {});
+  return arr.filter((r) => r && typeof r === 'object' && esCodigoMhValido(r.e)).map((r) => {
+    const eq = String(r.e || '').trim().toUpperCase();
+    return { ...r, e: eq, a: resolverAreaRealEquipo(eq, r.a || '', activosLimpios) };
+  });
+}
+
+function semanaPmsDeFecha(fechaIso) {
+  return calcularSemanaPms(new Date(`${fechaIso}T00:00:00`)).week;
+}
+
+/**
+ * Registros virtuales derivados en vivo desde Informes OM, sensores Dynamox y
+ * órdenes SAP NOTI/CTEC, más los equipos extra (tags Dynamox).
+ */
+export function construirRegistrosDerivadosEnVivo({
+  historialInformes = {},
+  dynamoxSensores = {},
+  controlSap = {},
+  activos = {}
+} = {}) {
+  const derived = [];
+  const extraEquipments = [];
+
+  // 1. Informes Técnicos OM emitidos en historial_informes
+  Object.values(historialInformes || {}).forEach((rep) => {
+    if (!rep || typeof rep !== 'object') return;
+    const eq = String(rep.mh || '').trim().toUpperCase();
+    if (!esCodigoMhValido(eq)) return;
+
+    const fecha = String(rep.fechaInspeccion || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+
+    const area = resolverAreaRealEquipo(eq, rep.area || '', activos);
+    const sem = semanaPmsDeFecha(fecha);
+    const totalPts = Number(rep.puntosTotales) || (Array.isArray(rep.lecturas) ? rep.lecturas.length : 0);
+    const medidosPts = Number(rep.puntosMedidos) || 0;
+    const esRealizado = totalPts === 0 ? true : medidosPts > 0;
+
+    let motivoNoMed = '';
+    if (!esRealizado && Array.isArray(rep.lecturas)) {
+      const firstReason = rep.lecturas.find((l) => l && l.noMedido && l.motivoNoMedido);
+      motivoNoMed = firstReason ? String(firstReason.motivoNoMedido).trim() : 'Equipo no medido en Informe OM';
+    }
+
+    const omCode = String(rep.numeroOrden || 'INFORME-OM').trim().toUpperCase();
+    derived.push({
+      s: sem,
+      fp: fecha,
+      a: area,
+      e: eq,
+      om: omCode,
+      ac: `INFORME TÉCNICO OM ${omCode}`,
+      t: 'D',
+      tp: 'Programada',
+      r: esRealizado ? 1 : 0,
+      fe: esRealizado ? fecha : '',
+      m: esRealizado ? '' : motivoNoMed,
+      c: String(rep.criticidadGlobal || '').toUpperCase() === 'CRITICO' ? 1 : 0,
+      origen: 'informes-om'
+    });
+  });
+
+  // 2. Sensores Dynamox sincronizados en moncon_sensores_dynamox_v1
+  const sensorsByMh = new Map();
+  Object.values(dynamoxSensores || {}).forEach((s) => {
+    if (!s || typeof s !== 'object') return;
+    const rawTag = String(s.tagEquipo || s.mh || '').trim().toUpperCase();
+    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
+    const eq = mhMatch ? mhMatch[1] : rawTag;
+    if (!esCodigoMhValido(eq)) return;
+    if (!sensorsByMh.has(eq)) sensorsByMh.set(eq, []);
+    sensorsByMh.get(eq).push(s);
+    extraEquipments.push({ mh: eq, area: s.area || '' });
+  });
+
+  sensorsByMh.forEach((sensors, eq) => {
+    const area = resolverAreaRealEquipo(eq, (sensors[0] && sensors[0].area) || '', activos);
+    const activeSensors = sensors.filter((s) => String(s.estadoConexion || '').toUpperCase() !== 'FUERA_DE_SERVICIO');
+    let latestDate = '';
+    let latestSensor = null;
+    activeSensors.forEach((s) => {
+      const dt = String(s.fechaUltimaDescarga || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && (!latestDate || dt >= latestDate)) {
+        latestDate = dt;
+        latestSensor = s;
+      }
+    });
+
+    if (latestDate && latestSensor) {
+      const sem = semanaPmsDeFecha(latestDate);
+      const spot = latestSensor.puntoMedicion ? ` · ${latestSensor.puntoMedicion}` : '';
+      derived.push({
+        s: sem,
+        fp: latestDate,
+        a: area,
+        e: eq,
+        om: 'DYNAMOX',
+        ac: `LECTURA DYNAMOX (${latestSensor.idSensor || 'SENSOR'}${spot})`,
+        t: 'D',
+        tp: 'Seguimiento',
+        r: 1,
+        fe: latestDate,
+        m: '',
+        c: 0,
+        origen: 'dynamox'
+      });
+    }
+  });
+
+  // 3. Órdenes SAP notificadas / cerradas (NOTI / CTEC)
+  Object.values(controlSap || {}).forEach((o) => {
+    if (!o || typeof o !== 'object') return;
+    const rawTag = String(o.tagEquipo || '').trim().toUpperCase();
+    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
+    const eq = mhMatch ? mhMatch[1] : rawTag;
+    if (!esCodigoMhValido(eq)) return;
+
+    const estadoSap = String(o.estadoSAP || '').trim().toUpperCase();
+    const fecha = String(o.fechaProgramada || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+
+    const area = resolverAreaRealEquipo(eq, o.area || '', activos);
+    const semMatch = String(o.semanaPlanificada || '').match(/PMS(\d{2})/i);
+    const sem = semMatch ? semMatch[1] : semanaPmsDeFecha(fecha);
+    const omCode = String(o.numeroOrden || '').trim().toUpperCase();
+
+    if (estadoSap === 'NOTI' || estadoSap === 'CTEC') {
+      derived.push({
+        s: sem,
+        fp: fecha,
+        a: area,
+        e: eq,
+        om: omCode || 'SAP',
+        ac: String(o.descripcionTrabajo || `ORDEN SAP ${estadoSap}`).trim(),
+        t: 'D',
+        tp: String(o.tipoOrden || '').toUpperCase() === 'EMERGENTE' ? 'Emergente' : 'Programada',
+        r: 1,
+        fe: fecha,
+        m: '',
+        c: 0,
+        origen: 'control-sap'
+      });
+    } else if (o.motivoDesviacion) {
+      derived.push({
+        s: sem,
+        fp: fecha,
+        a: area,
+        e: eq,
+        om: omCode || 'SAP',
+        ac: String(o.descripcionTrabajo || 'ORDEN SAP PENDIENTE').trim(),
+        t: 'D',
+        tp: 'Programada',
+        r: 0,
+        fe: '',
+        m: String(o.motivoDesviacion).trim(),
+        c: 0,
+        origen: 'control-sap'
+      });
+    }
+  });
+
+  return { derived, extraEquipments };
+}
+
+/**
+ * Combina el historial persistido con los eventos derivados sin duplicar filas
+ * ya sincronizadas (misma llave semana|equipo|OM|fecha).
+ */
+export function combinarRegistrosCiclos(base = [], derived = []) {
+  if (!derived.length) return base;
+  const keyOf = (r) => `${String(r.s || '').padStart(2, '0')}|${String(r.e || '').toUpperCase()}|${String(r.om || '').trim().toUpperCase()}|${r.r === 1 ? (r.fe || r.fp || '') : (r.fp || '')}`;
+  const seenKeys = new Set(base.map(keyOf));
+  const combined = base.slice();
+  derived.forEach((d) => {
+    const k = keyOf(d);
+    if (!seenKeys.has(k)) {
+      seenKeys.add(k);
+      combined.push(d);
+    }
+  });
+  return combined;
+}
+
+/**
+ * Estado consolidado de Ciclos a partir de las fuentes crudas de RTDB, con las
+ * mismas reglas que ciclos.html (activos ∪ registros ∪ config ∪ tags Dynamox,
+ * ciclo por área real o cycleDays del equipo, Stand By fuera de línea).
+ * Las fuentes deben venir leídas con VENTANA_CICLOS.
+ */
+export function calcularEstadoCiclos({
+  activosRaw = {},
+  registrosRaw = [],
+  configRaw = {},
+  historialRaw = {},
+  dynamoxRaw = {},
+  sapRaw = {},
+  refDateStr = hoyLocalISO()
+} = {}) {
+  const activos = limpiarActivosCiclos(activosRaw);
+  const config = limpiarConfigCiclos(configRaw);
+  const base = normalizarRegistrosCiclos(registrosRaw, activos);
+  const { derived, extraEquipments } = construirRegistrosDerivadosEnVivo({
+    historialInformes: historialRaw,
+    dynamoxSensores: dynamoxRaw,
+    controlSap: sapRaw,
+    activos
+  });
+  return construirIndiceCiclosPorEquipo({
+    recordsRaw: combinarRegistrosCiclos(base, derived),
+    configRaw: config,
+    activosRaw: activos,
+    extraEquipments,
+    refDateStr
+  });
+}
+
+export const ETIQUETA_UNIVERSO_CICLOS = 'en ruta de ciclo (activos críticos ∪ registros 90 d ∪ config ∪ Dynamox)';
+
+/**
+ * Conteos que muestran las tarjetas KPI de ciclos.html. "Fuera de ciclo" es
+ * la tarjeta CICLO VENCIDO: equipos activos (no Stand By) cuya última medición
+ * supera su ciclo (28 d por defecto, 90 d en áreas con esa regla, o cycleDays
+ * del equipo). Los equipos sin ninguna medición se informan aparte.
+ */
+export function resumirKpisCiclos(list = []) {
+  const arr = Array.isArray(list) ? list : [];
+  const total = arr.length;
+  const vencidos = arr.filter((x) => x.status === 'VENCIDO').length;
+  const proximos = arr.filter((x) => x.status === 'PROXIMO').length;
+  const alDia = arr.filter((x) => x.status === 'ALDIA').length;
+  const sinMedicion = arr.filter((x) => x.status === 'SIN_MEDICION').length;
+  const fueraLinea = arr.filter((x) => x.status === 'FUERA_DE_LINEA').length;
+  const seguimiento = arr.filter((x) => x.isSeguimiento).length;
+  const enCiclo = alDia + proximos;
+  return {
+    total,
+    vencidos,
+    fueraDeCiclo: vencidos,
+    proximos,
+    alDia,
+    enCiclo,
+    sinMedicion,
+    fueraLinea,
+    seguimiento,
+    porcentajeEnCiclo: total > 0 ? Math.round((enCiclo / total) * 100) : 0,
+    universo: 'ruta_ciclo',
+    etiqueta: ETIQUETA_UNIVERSO_CICLOS
+  };
+}

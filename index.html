@@ -216,17 +216,17 @@
                 <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums">Calculando % cumplimiento ciclo…</div>
               </a>
 
-              <!-- 4. Dynamox Sin Gateway / Atrasados -->
+              <!-- 4. Sensores Dynamox (mismo universo que sensores-dynamox.html) -->
               <a href="./sensores-dynamox.html" class="kpi-exec-card group" title="Abrir Control de Sensores Dynamox">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
-                  <span>Dynamox Sin GW / &gt;15d</span>
+                  <span>Sensores Dynamox</span>
                   <span class="inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-tower-broadcast text-cyan-300"></i>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
                 <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Sin gateway o &gt; 15 días sin descarga</div>
+                <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Sensores con tag MH · sin gateway · ≥ 30 d sin descarga</div>
               </a>
             </div>
           </div>
@@ -692,13 +692,21 @@
   </footer>
 
   <script type="module">
-    import { db, ref, onValue, get } from './js/firebase-config.js';
+    import { db, ref, onValue, get, query, orderByChild, startAt, limitToLast } from './js/firebase-config.js';
     import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-18b';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-18b';
+    } from './js/ciclos-sync.js?v=2026-12-19a';
+    import {
+      VENTANA_CICLOS,
+      fechaDesdeVentanaCiclos,
+      ultimosPorClave,
+      calcularEstadoCiclos,
+      resumirKpisCiclos
+    } from './js/ciclos-indice.js?v=2026-12-19a';
+    import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-19a';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
     import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-18b';
     import { construirResumenMensual } from './js/informe-mensual.js?v=2026-12-18a';
@@ -716,9 +724,11 @@
         setText('kpiHallazgosActivos', Number(k.hallazgosActivos.valor || 0).toLocaleString('es-CL'));
         setText('kpiHallazgosActivosSub', `${k.hallazgosActivos.etiqueta || 'hallazgos activos'}${age}`);
       }
-      if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.valor > 0) {
+      // Solo se pinta el valor precalculado si viene con la misma regla que Ciclos (js/ciclos-indice.js);
+      // los valores antiguos usaban equipos_resumen_v1 y no cuadraban con el módulo.
+      if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.regla === 'ciclos-indice' && k.equiposCiclo.valor > 0) {
         setText('kpiEquiposCiclo', Number(k.equiposCiclo.valor).toLocaleString('es-CL'));
-        setText('kpiEquiposCicloSub', `${k.equiposCiclo.porcentaje || 0}% en ciclo 28 d (${k.equiposCiclo.dentroCiclo || 0}/${k.equiposCiclo.valor} ${k.equiposCiclo.etiqueta || 'en ruta de ciclo'})${age}`);
+        setText('kpiEquiposCicloSub', `${k.equiposCiclo.fueraCiclo || 0} fuera de ciclo · universo Ciclos: ${k.equiposCiclo.valor} equipos${age}`);
       }
     }
 
@@ -755,7 +765,6 @@
 
     const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
     const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
-    const EQUIPOS_BASE_FAENA = 246;
     const META_SAP_STORAGE_KEY = 'moncon_sap_meta_kpi_v1';
 
     const dot = document.getElementById('syncDot');
@@ -781,11 +790,13 @@
       ciclosConfigRaw: {},
       dynamoxRaw: {},
       sapRaw: {},
+      sapFuente: 'v2',
       loaded: {
         activos: false,
         historial: false,
         hallazgos: false,
         ciclos: false,
+        config: false,
         dynamox: false,
         sap: false
       }
@@ -966,31 +977,7 @@
       return '';
     }
 
-    function calcDaysElapsed(isoStr) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || ''))) return null;
-      const [y, m, d] = isoStr.split('-').map(Number);
-      const target = new Date(y, m - 1, d);
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const diff = Math.round((today.getTime() - target.getTime()) / 86400000);
-      return diff < 0 ? 0 : diff;
-    }
 
-    function normalizeDynamoxConexion(raw) {
-      const s = String(raw == null ? '' : raw)
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim()
-        .toUpperCase();
-      if (!s) return 'SIN_GATEWAY';
-      if (s === 'FUERA_DE_SERVICIO' || /FUERA\s*DE\s*SERVICIO|F\/S|^FS$|OUT\s*OF\s*SERVICE|DECOMMISSIONED|INACTIVO|DESINSTALADO|DETENIDO/.test(s)) {
-        return 'FUERA_DE_SERVICIO';
-      }
-      if (s === 'EN_LINEA' || /EN\s*LINEA|ONLINE|CON\s*GATEWAY|CONECTADO|ACTIVO/.test(s) || (s.includes('GATEWAY') && !s.includes('SIN'))) {
-        return 'EN_LINEA';
-      }
-      return 'SIN_GATEWAY';
-    }
 
     function normalizeSapWeek(raw) {
       const s = String(raw == null ? '' : raw).trim().toUpperCase();
@@ -1120,30 +1107,38 @@
         );
       }
 
-      // 3. Equipos MH / Avance Ciclo (unificado desde cruzarCiclosSap + contarEquipos)
-      if (!state.loaded.ciclos) {
+      // 3. Equipos MH / Avance Ciclo — MISMO cálculo que ciclos.html (js/ciclos-indice.js)
+      const ciclosListo = state.loaded.ciclos && state.loaded.config && state.loaded.activos
+        && state.loaded.historial && state.loaded.dynamox;
+      if (!ciclosListo) {
         setText('kpiEquiposCiclo', '—');
         setText('kpiEquiposCicloSub', 'Cargando registros de ciclo…');
       } else {
+        const estadoCiclos = calcularEstadoCiclos({
+          activosRaw: state.activosRaw,
+          registrosRaw: state.ciclosRecordsRaw,
+          configRaw: state.ciclosConfigRaw,
+          // Ciclos escucha limitToLast(400) de historial_informes y limitToLast(600) de sap_ordenes_v2
+          historialRaw: ultimosPorClave(state.historialRaw, VENTANA_CICLOS.limiteHistorialOm),
+          dynamoxRaw: state.dynamoxRaw,
+          sapRaw: state.sapFuente === 'v2' ? ultimosPorClave(state.sapRaw, VENTANA_CICLOS.limiteSap) : state.sapRaw
+        });
+        const kc = resumirKpisCiclos(estadoCiclos.list);
         const pmsActual = obtenerInfoSemanaPms(new Date()).code;
         const cruceRes = cruzarCiclosSap(state.ciclosRecordsRaw, state.sapRaw, pmsActual, {
           activosCriticos: state.activosRaw,
           configCiclos: state.ciclosConfigRaw,
           cicloDiasDefecto: 28
         });
-        const cum = cruceRes.resumenCumplimiento;
-        const rutaInfo = contarEquipos({ ciclosRecords: state.ciclosRecordsRaw, ciclosConfig: state.ciclosConfigRaw }, { universo: 'ruta_ciclo' });
-        const totalConsolidado = cum.totalEquipos || rutaInfo.total;
-
-        if (totalConsolidado > 0) {
-          setText('kpiEquiposCiclo', totalConsolidado.toLocaleString('es-CL'));
-          const sapOkSuffix = cruceRes.conteos.total > 0
-            ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
-            : '';
-          setText(
-            'kpiEquiposCicloSub',
-            `${cum.porcentajeCumplimiento}% en ciclo 28 d (${cum.dentroCiclo28d}/${totalConsolidado} ${rutaInfo.etiqueta} · ${cum.fueraCiclo28d} fuera)${sapOkSuffix}`
-          );
+        const sapOkSuffix = cruceRes.conteos.total > 0
+          ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
+          : '';
+        if (kc.total > 0) {
+          setText('kpiEquiposCiclo', kc.total.toLocaleString('es-CL'));
+          const subCiclo = `${kc.fueraDeCiclo} fuera de ciclo · ${kc.sinMedicion} sin medición · universo Ciclos: ${kc.total} equipos${sapOkSuffix}`;
+          setText('kpiEquiposCicloSub', subCiclo);
+          const subEl = document.getElementById('kpiEquiposCicloSub');
+          if (subEl) subEl.title = `${subCiclo}. Universo: activos críticos + registros de ciclo de los últimos ${VENTANA_CICLOS.dias} días + configuración de ciclos + equipos con sensor Dynamox (igual que Control de Ciclos). Fuera de ciclo = tarjeta "Ciclo vencido" de Ciclos.`;
         } else {
           setText('kpiEquiposCiclo', '—');
           setText('kpiEquiposCicloSub', 'Sin registros de ciclo');
@@ -1157,34 +1152,15 @@
         setText('kpiDynamoxAlertaSub', 'Cargando sensores Dynamox…');
         return;
       }
-      const raw = state.dynamoxRaw || {};
-      const dynSensInfo = contarEquipos({ dynamox: raw }, { universo: 'dynamox_sensores' });
-      const dynEqInfo = contarEquipos({ dynamox: raw }, { universo: 'dynamox' });
-      const sensors = Object.values(raw).filter((s) => s && typeof s === 'object' && esCodigoMhValido(s.equipo || s.mh || s.codigoMh || s.asset));
-
-      let sinGwOrLate = 0;
-      let sinGw = 0;
-      let atrasados15d = 0;
-
-      sensors.forEach((s) => {
-        const conn = normalizeDynamoxConexion(s.estadoConexion);
-        if (conn === 'FUERA_DE_SERVICIO') return;
-        const iso = parseFlexibleIsoDate(s.fechaUltimaDescarga);
-        const days = calcDaysElapsed(iso);
-        const isSinGw = conn === 'SIN_GATEWAY';
-        const isLate = days === null || days > 15;
-        if (isSinGw) sinGw += 1;
-        if (isLate) atrasados15d += 1;
-        if (isSinGw || isLate) sinGwOrLate += 1;
-      });
-
-      setText('kpiDynamoxAlerta', dynSensInfo.total > 0 ? sinGwOrLate.toLocaleString('es-CL') : '0');
-      setText(
-        'kpiDynamoxAlertaSub',
-        dynSensInfo.total > 0
-          ? `${sinGw} sin gateway · ${atrasados15d} > 15d (${dynSensInfo.textoKpi} · ${dynEqInfo.total} eq.)`
-          : 'Sin sensores cargados en Dynamox'
-      );
+      // MISMO cálculo que sensores-dynamox.html (js/dynamox-core.js): sensores con tagEquipo MH
+      const kd = calcularKpisDynamox(state.dynamoxRaw || {});
+      setText('kpiDynamoxAlerta', kd.total.toLocaleString('es-CL'));
+      const subDyn = kd.total > 0
+        ? `${kd.sinGateway} sin gateway · ${kd.criticos} ≥ 30 d sin descarga · ${kd.equipos} equipos MH`
+        : 'Sin sensores cargados en Dynamox';
+      setText('kpiDynamoxAlertaSub', subDyn);
+      const subEl = document.getElementById('kpiDynamoxAlertaSub');
+      if (subEl) subEl.title = `${subDyn}. Universo: sensores con tag MH en moncon_sensores_dynamox_v1 (igual que la tarjeta Total sensores del módulo Dynamox).`;
     }
 
     function renderSapAndOmKpis() {
@@ -1409,7 +1385,14 @@
         } catch (e) {}
       }, (err) => markError(nodeHallazgos, err));
 
-      onValue(ref(db, nodeCiclosRec), async (snap) => {
+      // Misma consulta que ciclos.html: ventana de 90 días por fechaIso, máximo 800 registros
+      const qCiclosVentana = query(
+        ref(db, nodeCiclosRec),
+        orderByChild('fechaIso'),
+        startAt(fechaDesdeVentanaCiclos()),
+        limitToLast(VENTANA_CICLOS.limiteRegistros)
+      );
+      onValue(qCiclosVentana, async (snap) => {
         markOk(nodeCiclosRec);
         let val = snap.val();
         if (!val || Object.keys(val).length === 0) {
@@ -1424,8 +1407,12 @@
       onValue(ref(db, nodeCiclosCfg), (snap) => {
         markOk(nodeCiclosCfg);
         state.ciclosConfigRaw = snap.val() || {};
+        state.loaded.config = true;
         scheduleKpiRender(renderPlantHealthKpis);
-      }, (err) => markError(nodeCiclosCfg, err));
+      }, (err) => {
+        state.loaded.config = true;
+        markError(nodeCiclosCfg, err);
+      });
 
       onValue(ref(db, nodeDynamox), (snap) => {
         markOk(nodeDynamox);
@@ -1437,9 +1424,11 @@
       onValue(ref(db, nodeControlSap), async (snap) => {
         markOk(nodeControlSap);
         let val = snap.val();
+        state.sapFuente = 'v2';
         if (!val || Object.keys(val).length === 0) {
           const legacy = await get(ref(db, nodeControlSapLegacy)).catch(() => null);
           val = (legacy && legacy.val()) || {};
+          state.sapFuente = 'legacy';
         }
         state.sapRaw = val;
         state.loaded.sap = true;
@@ -1586,17 +1575,17 @@
           var fecha = getTxt('welcomeDate');
           var hora = getTxt('welcomeTime');
           var clima = getTxt('welcomeWeather');
-          var criticos = getTxt('kpiCriticosVal');
-          var criticosSub = getTxt('kpiCriticosSub');
-          var hallazgos = getTxt('kpiHallazgosVal');
-          var hallazgosSub = getTxt('kpiHallazgosSub');
-          var ciclos = getTxt('kpiCiclosVal');
-          var ciclosSub = getTxt('kpiCiclosSub');
-          var dynamox = getTxt('kpiDynamoxVal');
-          var sapAdh = getTxt('kpiSapAdherenciaVal');
+          var criticos = getTxt('kpiCriticosActivos');
+          var criticosSub = getTxt('kpiCriticosActivosSub');
+          var hallazgos = getTxt('kpiHallazgosActivos');
+          var hallazgosSub = getTxt('kpiHallazgosActivosSub');
+          var ciclos = getTxt('kpiEquiposCiclo');
+          var ciclosSub = getTxt('kpiEquiposCicloSub');
+          var dynamox = getTxt('kpiDynamoxAlerta');
+          var sapAdh = getTxt('kpiSapAdherencia');
           var sapAdhSub = getTxt('kpiSapAdherenciaSub');
-          var sapReprog = getTxt('kpiSapReprogVal');
-          var sapEmerg = getTxt('kpiSapEmergentesVal');
+          var sapReprog = getTxt('kpiSapReprog');
+          var sapEmerg = getTxt('kpiSapEmergentes');
 
           var text = [
             '*RESUMEN DE TURNO — MONCON SUITE (MINA LOS COLORADOS)*',
@@ -1606,7 +1595,7 @@
             '- Críticos activos: ' + criticos + ' (' + criticosSub + ')',
             '- Hallazgos activos: ' + hallazgos + ' (' + hallazgosSub + ')',
             '- Equipos MH / Ciclos: ' + ciclos + ' (' + ciclosSub + ')',
-            '- Sensores Dynamox alerta: ' + dynamox,
+            '- Sensores Dynamox: ' + dynamox + ' (' + getTxt('kpiDynamoxAlertaSub') + ')',
             '',
             '*Gestión SAP y Respaldos OM:*',
             '- Adherencia PMS Semanal: ' + sapAdh + ' (' + sapAdhSub + ')',

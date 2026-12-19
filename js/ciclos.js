@@ -30,7 +30,17 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-18b';
+} from './ciclos-sync.js?v=2026-12-19a';
+import {
+  VENTANA_CICLOS,
+  fechaDesdeVentanaCiclos,
+  limpiarActivosCiclos,
+  limpiarConfigCiclos,
+  normalizarRegistrosCiclos,
+  construirRegistrosDerivadosEnVivo,
+  combinarRegistrosCiclos,
+  resumirKpisCiclos
+} from './ciclos-indice.js?v=2026-12-19a';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
@@ -221,14 +231,8 @@ function getMhRecords() {
 }
 
 function normalizeRecordsAreas(list) {
-  return (list || []).filter(isMhRecord).map((r) => {
-    const eq = String(r.e || '').trim().toUpperCase();
-    return {
-      ...r,
-      e: eq,
-      a: resolverAreaRealEquipo(eq, r.a || '', activosCriticosMap)
-    };
-  });
+  // Regla compartida con el portal y Pancha (js/ciclos-indice.js)
+  return normalizarRegistrosCiclos(list, activosCriticosMap);
 }
 
 /**
@@ -240,148 +244,13 @@ function normalizeRecordsAreas(list) {
  * reflejan al instante toda actividad en terreno sin sobrescribir el historial base.
  */
 function buildLiveFieldDerivedRecords() {
-  const derived = [];
-  const extraEquipments = [];
-
-  // 1. Informes Técnicos OM emitidos en historial_informes
-  Object.values(historialInformesMap || {}).forEach((rep) => {
-    if (!rep || typeof rep !== 'object') return;
-    const eq = String(rep.mh || '').trim().toUpperCase();
-    if (!isValidMhCode(eq)) return;
-
-    const fecha = String(rep.fechaInspeccion || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
-
-    const area = resolverAreaRealEquipo(eq, rep.area || '', activosCriticosMap);
-    const sem = pmsWeekInfo(new Date(fecha + 'T00:00:00')).week;
-    const totalPts = Number(rep.puntosTotales) || (Array.isArray(rep.lecturas) ? rep.lecturas.length : 0);
-    const medidosPts = Number(rep.puntosMedidos) || 0;
-    const esRealizado = totalPts === 0 ? true : medidosPts > 0;
-
-    let motivoNoMed = '';
-    if (!esRealizado && Array.isArray(rep.lecturas)) {
-      const firstReason = rep.lecturas.find((l) => l && l.noMedido && l.motivoNoMedido);
-      motivoNoMed = firstReason ? String(firstReason.motivoNoMedido).trim() : 'Equipo no medido en Informe OM';
-    }
-
-    const omCode = String(rep.numeroOrden || 'INFORME-OM').trim().toUpperCase();
-    derived.push({
-      s: sem,
-      fp: fecha,
-      a: area,
-      e: eq,
-      om: omCode,
-      ac: `INFORME TÉCNICO OM ${omCode}`,
-      t: 'D',
-      tp: 'Programada',
-      r: esRealizado ? 1 : 0,
-      fe: esRealizado ? fecha : '',
-      m: esRealizado ? '' : motivoNoMed,
-      c: String(rep.criticidadGlobal || '').toUpperCase() === 'CRITICO' ? 1 : 0,
-      origen: 'informes-om'
-    });
+  // Cálculo compartido con el portal y Pancha (js/ciclos-indice.js)
+  return construirRegistrosDerivadosEnVivo({
+    historialInformes: historialInformesMap,
+    dynamoxSensores: dynamoxSensorsMap,
+    controlSap: controlSapMap,
+    activos: activosCriticosMap
   });
-
-  // 2. Sensores Dynamox sincronizados en moncon_sensores_dynamox_v1
-  const sensorsByMh = new Map();
-  Object.values(dynamoxSensorsMap || {}).forEach((s) => {
-    if (!s || typeof s !== 'object') return;
-    const rawTag = String(s.tagEquipo || s.mh || '').trim().toUpperCase();
-    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
-    const eq = mhMatch ? mhMatch[1] : rawTag;
-    if (!isValidMhCode(eq)) return;
-    if (!sensorsByMh.has(eq)) sensorsByMh.set(eq, []);
-    sensorsByMh.get(eq).push(s);
-    extraEquipments.push({ mh: eq, area: s.area || '' });
-  });
-
-  sensorsByMh.forEach((sensors, eq) => {
-    const area = resolverAreaRealEquipo(eq, (sensors[0] && sensors[0].area) || '', activosCriticosMap);
-    const activeSensors = sensors.filter((s) => String(s.estadoConexion || '').toUpperCase() !== 'FUERA_DE_SERVICIO');
-    let latestDate = '';
-    let latestSensor = null;
-    activeSensors.forEach((s) => {
-      const dt = String(s.fechaUltimaDescarga || '').trim();
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && (!latestDate || dt >= latestDate)) {
-        latestDate = dt;
-        latestSensor = s;
-      }
-    });
-
-    if (latestDate && latestSensor) {
-      const sem = pmsWeekInfo(new Date(latestDate + 'T00:00:00')).week;
-      const spot = latestSensor.puntoMedicion ? ` · ${latestSensor.puntoMedicion}` : '';
-      derived.push({
-        s: sem,
-        fp: latestDate,
-        a: area,
-        e: eq,
-        om: 'DYNAMOX',
-        ac: `LECTURA DYNAMOX (${latestSensor.idSensor || 'SENSOR'}${spot})`,
-        t: 'D',
-        tp: 'Seguimiento',
-        r: 1,
-        fe: latestDate,
-        m: '',
-        c: 0,
-        origen: 'dynamox'
-      });
-    }
-  });
-
-  // 3. Órdenes SAP notificadas / cerradas (NOTI / CTEC) en moncon_control_sap_v1
-  Object.values(controlSapMap || {}).forEach((o) => {
-    if (!o || typeof o !== 'object') return;
-    const rawTag = String(o.tagEquipo || '').trim().toUpperCase();
-    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
-    const eq = mhMatch ? mhMatch[1] : rawTag;
-    if (!isValidMhCode(eq)) return;
-
-    const estadoSap = String(o.estadoSAP || '').trim().toUpperCase();
-    const fecha = String(o.fechaProgramada || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
-
-    const area = resolverAreaRealEquipo(eq, o.area || '', activosCriticosMap);
-    const semMatch = String(o.semanaPlanificada || '').match(/PMS(\d{2})/i);
-    const sem = semMatch ? semMatch[1] : pmsWeekInfo(new Date(fecha + 'T00:00:00')).week;
-    const omCode = String(o.numeroOrden || '').trim().toUpperCase();
-
-    if (estadoSap === 'NOTI' || estadoSap === 'CTEC') {
-      derived.push({
-        s: sem,
-        fp: fecha,
-        a: area,
-        e: eq,
-        om: omCode || 'SAP',
-        ac: String(o.descripcionTrabajo || `ORDEN SAP ${estadoSap}`).trim(),
-        t: 'D',
-        tp: String(o.tipoOrden || '').toUpperCase() === 'EMERGENTE' ? 'Emergente' : 'Programada',
-        r: 1,
-        fe: fecha,
-        m: '',
-        c: 0,
-        origen: 'control-sap'
-      });
-    } else if (o.motivoDesviacion) {
-      derived.push({
-        s: sem,
-        fp: fecha,
-        a: area,
-        e: eq,
-        om: omCode || 'SAP',
-        ac: String(o.descripcionTrabajo || 'ORDEN SAP PENDIENTE').trim(),
-        t: 'D',
-        tp: 'Programada',
-        r: 0,
-        fe: '',
-        m: String(o.motivoDesviacion).trim(),
-        c: 0,
-        origen: 'control-sap'
-      });
-    }
-  });
-
-  return { derived, extraEquipments };
 }
 
 /**
@@ -391,22 +260,7 @@ function buildLiveFieldDerivedRecords() {
 function getCombinedRecordsForIndex() {
   const base = getMhRecords();
   const { derived, extraEquipments } = buildLiveFieldDerivedRecords();
-  if (!derived.length) return { combinedRecords: base, extraEquipments };
-
-  const seenKeys = new Set(
-    base.map((r) => `${String(r.s || '').padStart(2, '0')}|${String(r.e || '').toUpperCase()}|${String(r.om || '').trim().toUpperCase()}|${r.r === 1 ? (r.fe || r.fp || '') : (r.fp || '')}`)
-  );
-
-  const combined = base.slice();
-  derived.forEach((d) => {
-    const k = `${String(d.s || '').padStart(2, '0')}|${d.e}|${String(d.om || '').trim().toUpperCase()}|${d.r === 1 ? d.fe : d.fp}`;
-    if (!seenKeys.has(k)) {
-      seenKeys.add(k);
-      combined.push(d);
-    }
-  });
-
-  return { combinedRecords: combined, extraEquipments };
+  return { combinedRecords: combinarRegistrosCiclos(base, derived), extraEquipments };
 }
 
 function getLatestLiveSourceForMh(mh, item) {
@@ -589,18 +443,7 @@ function initFirebaseSync() {
 
   onValue(ref(db, NODE_ACTIVOS), (snapshot) => {
     ciclosLoadedSources.activos = true;
-    const raw = snapshot.val() || {};
-    const clean = {};
-    Object.entries(raw).forEach(([k, v]) => {
-      const mh = String(k || '').trim().toUpperCase();
-      if (isValidMhCode(mh) && v && typeof v === 'object') {
-        clean[mh] = {
-          ...v,
-          area: resolverAreaRealEquipo(mh, v.area || '', { [mh]: v })
-        };
-      }
-    });
-    activosCriticosMap = clean;
+    activosCriticosMap = limpiarActivosCiclos(snapshot.val() || {});
     if (records.length) {
       records = normalizeRecordsAreas(records);
     }
@@ -623,7 +466,7 @@ function initFirebaseSync() {
     }
   }).catch(() => {});
 
-  const desdeVentanaIso = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  const desdeVentanaIso = fechaDesdeVentanaCiclos();
   getUltimaActualizacion('ciclos').then((ts) => {
     if (ts > 0 && !ciclosLoadedSources.records) {
       const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
@@ -635,7 +478,7 @@ function initFirebaseSync() {
     ref(db, NODE_RECORDS_V2),
     orderByChild('fechaIso'),
     startAt(desdeVentanaIso),
-    limitToLast(800)
+    limitToLast(VENTANA_CICLOS.limiteRegistros)
   );
   onValue(qCiclosVentana, async (snapshot) => {
     ciclosLoadedSources.records = true;
@@ -672,13 +515,7 @@ function initFirebaseSync() {
     ciclosLoadedSources.config = true;
     const raw = snapshot.val() || {};
     // Solo configuración de equipos MH; las claves internas (p. ej. _ruf_rul) jamás se tocan.
-    eqConfig = {};
-    Object.keys(raw).forEach((eq) => {
-      const mh = String(eq || '').trim().toUpperCase();
-      if (isValidMhCode(mh) && raw[eq] && typeof raw[eq] === 'object') {
-        eqConfig[mh] = raw[eq];
-      }
-    });
+    eqConfig = limpiarConfigCiclos(raw);
     populateFilterDropdowns();
     scheduleRenderAll();
   }, (error) => {
@@ -688,7 +525,7 @@ function initFirebaseSync() {
   });
 
   // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo
-  onValue(query(ref(db, NODE_HISTORIAL_OM), limitToLast(400)), (snapshot) => {
+  onValue(query(ref(db, NODE_HISTORIAL_OM), limitToLast(VENTANA_CICLOS.limiteHistorialOm)), (snapshot) => {
     ciclosLoadedSources.historial = true;
     historialInformesMap = snapshot.val() || {};
     scheduleRenderAll();
@@ -711,7 +548,7 @@ function initFirebaseSync() {
   });
 
   // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)
-  onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(600)), async (snapshot) => {
+  onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)), async (snapshot) => {
     let val = snapshot.val();
     if (!val || Object.keys(val).length === 0) {
       const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);
@@ -934,12 +771,8 @@ function renderAll() {
   const { list: allEquipments, areasResumen } = getConsolidatedState();
   const mhRecordsCount = getMhRecords().length;
 
-  const total = allEquipments.length;
-  const vencidos = allEquipments.filter((x) => x.status === 'VENCIDO').length;
-  const proximos = allEquipments.filter((x) => x.status === 'PROXIMO').length;
-  const seguimiento = allEquipments.filter((x) => x.isSeguimiento).length;
-  const alDia = allEquipments.filter((x) => x.status === 'ALDIA').length;
-  const fueraLinea = allEquipments.filter((x) => x.status === 'FUERA_DE_LINEA').length;
+  // Mismos conteos que muestra el portal (js/ciclos-indice.js → resumirKpisCiclos)
+  const { total, vencidos, proximos, seguimiento, alDia, fueraLinea } = resumirKpisCiclos(allEquipments);
 
   setText('kpiTotal', total);
   setText('kpiRecordsSub', `${total} en ruta de ciclo · ${mhRecordsCount.toLocaleString('es-CL')} registros MH`);
