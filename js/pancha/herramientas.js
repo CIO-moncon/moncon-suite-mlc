@@ -7,6 +7,24 @@
 // - Exporta HERRAMIENTAS_OPENAI en formato OpenAI `tools` para el Worker /agente.
 // ============================================================================
 
+import {
+  calcularArmonicosRpm,
+  detectarCambioRegimen,
+  evaluarSupresionRecurrente,
+  calcularKurtosis,
+  rankingUrgenciaRul,
+  normalizarMedicionCbm
+} from '../moncon-cbm-kit.js';
+
+export {
+  calcularArmonicosRpm,
+  detectarCambioRegimen,
+  evaluarSupresionRecurrente,
+  calcularKurtosis,
+  rankingUrgenciaRul,
+  normalizarMedicionCbm
+};
+
 function normalizarMh(raw) {
   const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
   const m = s.match(/MH\d{3,6}[A-Z]?/);
@@ -387,4 +405,18 @@ export async function resolverFechaMedicion(mh, fechaArchivo, leerRuta) {
     return { fecha: ordenesEq[ordenesEq.length - 1], origen: 'sap' };
   }
   return { fecha: '', origen: 'sin_fecha' };
+}
+
+/**
+ * Ejecuta en una sola llamada el diagnóstico CBM sobre una serie numérica:
+ * cambio de régimen, supresión anti-fatiga (ISA-18.2) y kurtosis.
+ */
+export function analizarSerieCbm(valores = [], opts = {}) {
+  const factor = Number.isFinite(Number(opts.factor)) ? Number(opts.factor) : 1.8;
+  const umbral = Number.isFinite(Number(opts.umbral)) ? Number(opts.umbral) : 4.5;
+  return {
+    cambioRegimen: detectarCambioRegimen(valores, factor),
+    supresion: evaluarSupresionRecurrente(valores, umbral),
+    kurtosis: calcularKurtosis(valores)
+  };
 }

@@ -9,6 +9,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -943,6 +944,48 @@ function renderChart() {
       }
     }
   });
+
+  renderCbmDiagBar(canvas, datasets, rules);
+}
+
+function renderCbmDiagBar(canvas, datasets, rules) {
+  const host = canvas?.parentElement?.parentElement;
+  if (!host) return;
+  let bar = $('mtCbmDiagBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'mtCbmDiagBar';
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;';
+    host.appendChild(bar);
+  }
+  const primary = (datasets || []).find((d) => d && Array.isArray(d.data) && !String(d.label || '').startsWith('Límite'));
+  const vals = (primary?.data || []).map(Number).filter(Number.isFinite);
+  if (vals.length < 4) {
+    bar.innerHTML = '';
+    return;
+  }
+  const cambio = detectarCambioRegimen(vals, 1.8);
+  const sup = evaluarSupresionRecurrente(vals, rules?.insat ?? 4.5);
+  const kurt = calcularKurtosis(vals);
+  const chip = (txt, bg, fg) => `<span style="padding:4px 10px;border-radius:999px;font-weight:500;background:${bg};color:${fg};">${txt}</span>`;
+  const parts = [];
+  if (cambio.detectado) {
+    parts.push(chip(`Cambio de régimen detectado (punto #${cambio.indice + 1}, score ${cambio.score})`, 'rgba(245,158,11,0.18)', '#b45309'));
+  } else {
+    parts.push(chip('Régimen estable', 'rgba(16,185,129,0.14)', '#047857'));
+  }
+  if (sup.tipo === 'sostenida') {
+    parts.push(chip('Alarma sostenida (ISA-18.2)', 'rgba(239,68,68,0.16)', '#b91c1c'));
+  } else if (sup.suprimir) {
+    parts.push(chip('Picos transitorios recurrentes (suprimible)', 'rgba(59,130,246,0.14)', '#1d4ed8'));
+  } else {
+    parts.push(chip('Sin picos recurrentes', 'rgba(148,163,184,0.16)', '#475569'));
+  }
+  if (kurt !== null) {
+    const isImp = kurt > 3;
+    parts.push(chip(`Kurtosis ${kurt}${isImp ? ' (posibles impactos)' : ''}`, isImp ? 'rgba(245,158,11,0.18)' : 'rgba(148,163,184,0.16)', isImp ? '#b45309' : '#475569'));
+  }
+  bar.innerHTML = parts.join('');
 }
 
 // ============================================================================
