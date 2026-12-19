@@ -210,7 +210,7 @@
     "dynamox_lecturas_v2": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
-      ".indexOn": ["equipo", "fechaIso", "dyid"]
+      ".indexOn": ["equipo", "tagEquipo", "fechaIso", "dyid"]
     },
 
     "dynamox_huellas_v2": {

@@ -261,3 +261,114 @@ export function resumirKpisDynamox(sensorsList = []) {
 export function calcularKpisDynamox(rawMap, hoy = new Date()) {
   return resumirKpisDynamox(normalizarSensoresDynamox(rawMap, hoy));
 }
+
+// ============================================================================
+// MAPEO EQUIPO MH ↔ SENSOR DYNAMOX (Centro 360°, buscador del portal)
+// ----------------------------------------------------------------------------
+// Los Excel/CSV de Dynamox traen el equipo en `tagEquipo` con formatos
+// variados: "MH2712", "MH-2712", "mh 2712", "2712" o "MH2712 - Correa".
+// Estas funciones los llevan al código oficial (MH + 3–6 dígitos + letra).
+// ============================================================================
+
+/**
+ * Normaliza un código de equipo escrito de cualquier forma al formato oficial.
+ *   normalizarCodigoEquipo('MH-2712')         → 'MH2712'
+ *   normalizarCodigoEquipo('2712')            → 'MH2712'
+ *   normalizarCodigoEquipo('MH2712 - Correa') → 'MH2712'
+ * Devuelve '' cuando no hay un código MH reconocible.
+ */
+export function normalizarCodigoEquipo(raw) {
+  const s = String(raw == null ? '' : raw)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  if (!s) return '';
+  // MH con separadores opcionales (espacio, guion, guion bajo, punto)
+  const conPrefijo = s.match(/(?:^|[^A-Z0-9])MH[\s\-_.]*(\d{3,6})([A-Z]?)(?![0-9])/);
+  if (conPrefijo) {
+    // La letra final solo cuenta si no sigue otra letra ("MH2712A" sí, "MH2712AB" no)
+    const fin = (conPrefijo.index || 0) + conPrefijo[0].length;
+    const letra = conPrefijo[2] && !/[A-Z]/.test(s.charAt(fin)) ? conPrefijo[2] : '';
+    return `MH${conPrefijo[1]}${letra}`;
+  }
+  // Solo número (con letra opcional): "2712", "2712A"
+  const soloNumero = s.match(/^(\d{3,6})([A-Z]?)$/);
+  if (soloNumero) return `MH${soloNumero[1]}${soloNumero[2]}`;
+  return '';
+}
+
+/** Formas en que un mismo MH puede venir escrito en tagEquipo (para consultas equalTo). */
+export function variantesCodigoEquipo(mhRaw) {
+  const mh = normalizarCodigoEquipo(mhRaw);
+  if (!mh) return [];
+  const num = mh.slice(2);
+  return Array.from(new Set([mh, `MH-${num}`, `MH ${num}`, `MH_${num}`, num]));
+}
+
+/** Código MH oficial de un registro Dynamox (sensor o lectura). */
+export function tagEquipoDeRegistro(rec) {
+  if (!rec || typeof rec !== 'object') return '';
+  return normalizarCodigoEquipo(rec.tagEquipo)
+    || normalizarCodigoEquipo(rec.equipo)
+    || normalizarCodigoEquipo(rec.mh)
+    || normalizarCodigoEquipo(rec.assetName || rec.nombreEquipo);
+}
+
+/** Sensores de moncon_sensores_dynamox_v1 que pertenecen al equipo (normalizados). */
+export function sensoresDynamoxDeEquipo(rawSensores, mhRaw, hoy = new Date()) {
+  const mh = normalizarCodigoEquipo(mhRaw);
+  if (!mh) return [];
+  return Object.entries(rawSensores || {})
+    .filter(([key, val]) => !String(key).startsWith('_') && val && typeof val === 'object' && tagEquipoDeRegistro(val) === mh)
+    .map(([key, val]) => ({ ...normalizeSensorRecord(key, val, hoy), tagEquipo: mh }));
+}
+
+/**
+ * Lecturas de dynamox_lecturas_v2 que pertenecen al equipo: por tagEquipo /
+ * equipo normalizado, o por el ID del sensor cuando la lectura no trae el MH.
+ */
+export function lecturasDynamoxDeEquipo(rawLecturas, mhRaw, idsSensor = []) {
+  const mh = normalizarCodigoEquipo(mhRaw);
+  if (!mh) return [];
+  const ids = new Set((idsSensor || []).map((x) => String(x || '').trim().toUpperCase()).filter(Boolean));
+  return Object.entries(rawLecturas || {})
+    .filter(([, v]) => v && typeof v === 'object')
+    .filter(([, v]) => {
+      const tag = tagEquipoDeRegistro(v);
+      if (tag) return tag === mh;
+      const sid = String(v.idSensor || v.sensor || v.serial || '').trim().toUpperCase();
+      return Boolean(sid) && ids.has(sid);
+    })
+    .map(([key, v]) => ({ key, ...v }));
+}
+
+function numeroDynamox(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.').replace(/[^0-9.\-]/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Convierte lecturas Dynamox al formato de registro que entiende el gráfico
+ * 360° ({ fecha, points: [{ componente, punto, vib, temp }] }). Solo entran
+ * lecturas con fecha y al menos un valor numérico de vibración o temperatura.
+ */
+export function registrosVibracionDynamox(lecturas = [], sensores = []) {
+  const porSensor = new Map((sensores || []).map((s) => [String(s.idSensor || '').toUpperCase(), s]));
+  const porFecha = new Map();
+  (lecturas || []).forEach((l) => {
+    if (!l || typeof l !== 'object') return;
+    const fecha = parseFlexibleDate(l.fechaIso || l.fecha || l.lastCollection || l.fechaLectura || l.fechaUltimaDescarga);
+    if (!fecha) return;
+    const vib = numeroDynamox(l.rms ?? l.velocidad ?? l.vibracion ?? l.rmsVelocidad ?? l.valor);
+    const temp = numeroDynamox(l.temperatura ?? l.temp);
+    if (vib === null && temp === null) return;
+    const sid = String(l.idSensor || l.sensor || '').trim().toUpperCase();
+    const sensor = porSensor.get(sid);
+    const punto = String(l.punto || l.puntoMedicion || (sensor && sensor.puntoMedicion) || sid || 'DYNAMOX').trim();
+    if (!porFecha.has(fecha)) porFecha.set(fecha, { fecha, origen: 'dynamox', points: [] });
+    porFecha.get(fecha).points.push({ componente: 'DYNAMOX', punto, vib, temp });
+  });
+  return Array.from(porFecha.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}

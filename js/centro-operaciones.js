@@ -11,6 +11,13 @@ import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import {
+  normalizarCodigoEquipo,
+  variantesCodigoEquipo,
+  sensoresDynamoxDeEquipo,
+  lecturasDynamoxDeEquipo,
+  registrosVibracionDynamox
+} from './dynamox-core.js?v=2026-12-19b';
 
 function toggleChartEmpty90d(canvas, isEmpty, msg = 'Sin datos en los últimos 90 días') {
   if (!canvas || !canvas.parentElement) return;
@@ -48,6 +55,7 @@ let varsBarChart = null;
 let activeVarsFilter = 'all';
 let latestRulSummary = null;
 let lastAllVarRows = [];
+let sensoresDynamoxRaw = null; // moncon_sensores_dynamox_v1 (se lee una vez por página)
 
 function canvasToWhitePngDataUrl(canvas) {
   if (!canvas || !canvas.width || !canvas.height) return '';
@@ -841,7 +849,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const dimTempCf = maxPctMatching((r) => r.source === 'vib' && (r.unit === '°C' || r.unit === 'CF+'));
   const dimWear = maxPctMatching((r) => r.source === 'oil' && /fierro|\(fe\)|ferrocheck|\bpq\b|cobre|\(cu\)|aluminio|\(al\)|cromo|\(cr\)|plomo|\(pb\)/i.test(r.label));
   const dimContam = maxPctMatching((r) => r.source === 'oil' && /silicio|\(si\)|agua|>\s*(4|6|14)|iso|visc/i.test(r.label));
-  const assetCritRadar = String(((activosMap[mh] || {}).criticidad || (activosMap[mh] || {}).estado || '')).trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const assetCritRadar = String(((activosMap[currentMh] || {}).criticidad || (activosMap[currentMh] || {}).estado || '')).trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const dimHall = (critHall.length || assetCritRadar === 'CRITICO')
     ? 110
     : ((activeHall.length || assetCritRadar === 'ALERTA') ? 75 : 15);
@@ -853,7 +861,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     vibRecords.length || Object.keys(oilComponents).length || activeHall.length || pendingSap.length || assetCritRadar === 'ALERTA' || assetCritRadar === 'CRITICO'
   );
   const radarCanvas = $('coRadarChart');
-  const saludScore = data && data.salud ? ` · Salud: ${data.salud.indice}/100` : '';
+  const saludScore = currentData && currentData.salud ? ` · Salud: ${currentData.salud.indice}/100` : '';
   if ($('coRadarSummary')) {
     if (!hasAnyRadarData) {
       $('coRadarSummary').textContent = `Sin datos en 90 días${saludScore}`;
@@ -913,6 +921,18 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
 // ============================================================================
 // Motor de Evaluación, Correlación y Recomendaciones 360°
 // ============================================================================
+// Texto para cuando el equipo tiene sensor Dynamox vinculado pero la
+// exportación no trae valores RMS/temperatura (solo estado y fecha de descarga).
+function resumenDynamoxSinValores(data) {
+  const dyn = data && data.dynamox;
+  if (!dyn || !Array.isArray(dyn.sensores) || !dyn.sensores.length || dyn.conValores > 0) return '';
+  const s = [...dyn.sensores].sort((a, b) => String(b.fechaUltimaDescarga || '').localeCompare(String(a.fechaUltimaDescarga || '')))[0];
+  const f = /^\d{4}-\d{2}-\d{2}$/.test(s.fechaUltimaDescarga || '')
+    ? `${s.fechaUltimaDescarga.slice(8, 10)}-${s.fechaUltimaDescarga.slice(5, 7)}-${s.fechaUltimaDescarga.slice(2, 4)}`
+    : 'sin fecha';
+  return `Dynamox ${s.idSensor || 'sensor'} · última descarga ${f} · sin valores RMS en la exportación`;
+}
+
 function evaluateAndRender360(data) {
   const { mh, asset, cicloCfg, hallazgos, sapOrders, vibRecords, oilComponents } = data;
 
@@ -987,7 +1007,7 @@ function evaluateAndRender360(data) {
   const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66) || (maxCf !== null && maxCf > 15);
   const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46) || (maxCf !== null && maxCf > 10));
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
-  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : 'Carga mediciones en Mediciones TAG';
+  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : (resumenDynamoxSinValores(data) || 'Carga mediciones en Mediciones TAG');
   setBadge(
     'kpiVibBadge',
     !lastVib ? 'S/D' : (vibCrit ? 'CRÍTICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
@@ -1328,7 +1348,7 @@ function evaluateAndRender360(data) {
       const kpiTarget = winnerRul;
       if (!hasVib && !hasOil) {
         $('kpiRulVal').textContent = 'S/D';
-        $('kpiRulSub').textContent = 'Sin series históricas';
+        $('kpiRulSub').textContent = resumenDynamoxSinValores(currentData) ? 'Sin series: Dynamox vinculado sin valores RMS' : 'Sin series históricas';
         setBadge('kpiRulBadge', 'S/D', 'bg-slate-100 text-slate-600');
       } else if (!kpiTarget) {
         $('kpiRulVal').textContent = '≥ 2 reg.';
@@ -1934,8 +1954,9 @@ function evaluateAndRender360(data) {
 // Carga paralela de todos los módulos para un MH
 // ============================================================================
 async function loadEquipo360(mhRaw) {
-  const mh = String(mhRaw || '').trim().toUpperCase();
-  if (!MH_RE.test(mh)) {
+  // Acepta MH2712, MH-2712, mh 2712 o 2712 (mismo mapeo que Dynamox)
+  const mh = normalizarCodigoEquipo(mhRaw);
+  if (!mh || !MH_RE.test(mh)) {
     notify('Ingresa un código MH válido (ej. MH2705).', 'warning');
     return;
   }
@@ -1960,15 +1981,28 @@ async function loadEquipo360(mhRaw) {
     }
   };
 
-  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw] = await Promise.all([
+  // Dynamox guarda el equipo en `tagEquipo` (no en `equipo`) y con formatos
+  // variados (MH2712, MH-2712, 2712): se consultan todas las variantes.
+  const NODE_DYN_V2 = COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
+  const dynQueries = [
+    safeQueryEq(NODE_DYN_V2, 'equipo', mh),
+    ...variantesCodigoEquipo(mh).map((v) => safeQueryEq(NODE_DYN_V2, 'tagEquipo', v))
+  ];
+  const sensoresPromise = sensoresDynamoxRaw
+    ? Promise.resolve(sensoresDynamoxRaw)
+    : safeGet(COL.sensoresDynamox || 'moncon_sensores_dynamox_v1');
+
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
-    safeQueryEq(COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2', 'equipo', mh),
+    Promise.all(dynQueries).then((parts) => Object.assign({}, ...parts)),
     safeGet(`${COL.analisisAceite || 'moncon_analisis_aceite_v1'}/${mh}`),
     safeQueryEq(COL.aceiteMuestrasV2 || 'aceite_muestras_v2', 'mh', mh),
     safeGet(`${COL.rufRul || 'moncon_ruf_rul_v1'}/${mh}`),
-    safeQueryEq(COL.sapOrdenesV2 || 'sap_ordenes_v2', 'tagEquipo', mh)
+    safeQueryEq(COL.sapOrdenesV2 || 'sap_ordenes_v2', 'tagEquipo', mh),
+    sensoresPromise
   ]);
+  if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
   const hallazgos = allHallazgos.filter((h) => String(h.equipo || h.tag || '').toUpperCase() === mh);
   const sapV2List = Object.values(sapV2Raw || {});
@@ -1977,16 +2011,12 @@ async function loadEquipo360(mhRaw) {
     : allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
 
   const tagRecords = vibRaw ? Object.values(vibRaw).filter(Boolean) : [];
-  const dynRecords = Object.values(dynRaw || {})
-    .filter((d) => d && typeof d === 'object')
-    .map((d) => ({
-      fecha: d.fechaIso || d.fecha || '',
-      punto: d.punto || d.puntoMedicion || 'DYNAMOX',
-      rms: d.rms ?? d.velocidad ?? d.valor ?? null,
-      temp: d.temperatura ?? d.temp ?? null,
-      unidad: d.unidad || 'mm/s',
-      origen: 'dynamox'
-    }));
+  // Mapeo MH ↔ sensor Dynamox por tagEquipo normalizado (dynamox-core).
+  // Solo las lecturas con valor numérico generan series; el formato
+  // { fecha, points: [{ vib, temp }] } es el que entiende buildCrossSeries.
+  const dynSensores = sensoresDynamoxDeEquipo(sensoresRaw || {}, mh);
+  const dynLecturas = lecturasDynamoxDeEquipo(dynRaw || {}, mh, dynSensores.map((s) => s.idSensor));
+  const dynRecords = registrosVibracionDynamox(dynLecturas, dynSensores);
   const vibRecords = [...tagRecords, ...dynRecords];
 
   let oilComponents = oilRaw || {};
@@ -2022,7 +2052,8 @@ async function loadEquipo360(mhRaw) {
     hallazgos,
     sapOrders,
     vibRecords,
-    oilComponents
+    oilComponents,
+    dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length }
   };
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
@@ -2171,8 +2202,10 @@ function initModule() {
     const q = ($('coEquipoInput').value || '').trim().toUpperCase();
     const box = $('coEquipoSuggest');
     if (q.length < 2) { box.classList.add('hidden'); return; }
+    const qMh = normalizarCodigoEquipo(q);
+    const qCompacto = q.replace(/[\s\-_.]/g, '');
     const matches = Object.keys(activosMap)
-      .filter((mh) => MH_RE.test(mh) && `${mh} ${(activosMap[mh] && activosMap[mh].descripcion) || ''}`.toUpperCase().includes(q))
+      .filter((mh) => MH_RE.test(mh) && (mh === qMh || `${mh} ${(activosMap[mh] && activosMap[mh].descripcion) || ''}`.toUpperCase().replace(/[\s\-_.]/g, '').includes(qCompacto)))
       .sort()
       .slice(0, 12);
     if (!matches.length) { box.classList.add('hidden'); return; }
@@ -2467,8 +2500,8 @@ async function exportCoPdf() {
 
   // Soportar ?mh=MH2705 en la URL
   const params = new URLSearchParams(window.location.search);
-  const initialMh = params.get('mh');
-  if (initialMh && MH_RE.test(initialMh.toUpperCase())) {
+  const initialMh = normalizarCodigoEquipo(params.get('mh'));
+  if (initialMh) {
     loadEquipo360(initialMh);
   }
 }
