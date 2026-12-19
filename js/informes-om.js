@@ -7,13 +7,22 @@
 //   - moncon_control_sap_v1/{om}  (sincronización automática Adjunto OK)
 // ============================================================================
 
-import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast } from './firebase-config.js';
+import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
+import {
+  VENTANA_HISTORIAL_OM,
+  CAMPO_ORDEN_HISTORIAL,
+  CAMPO_EQUIPO_HISTORIAL,
+  normalizarHistorialInformes,
+  areasDesdeDatos,
+  filtrarHistorial,
+  combinarHistorial
+} from './informes-om-core.js?v=2026-12-19a';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -57,7 +66,10 @@ const SEVERITY_RANK = {
 
 // Estado en memoria
 let activosMap = {};        // { MH2401: { area, descripcion, componentes: [...], bitacora: [...] } }
-let historialMap = {};      // { id: { ... } }
+let historialMap = {};      // { id: { ... } } = ventana reciente + historial completo del MH elegido
+let historialVentanaMap = {}; // últimos N informes por fechaInspeccion
+let historialEquipoMap = {};  // todos los informes del MH actual (consulta por mh)
+let historialEquipoMh = '';
 let sapOrdersMap = {};      // { orderKey: { numeroOrden, tagEquipo, tieneAdjunto, ... } }
 
 let currentMh = '';
@@ -424,15 +436,37 @@ function populateMhCatalogUI() {
     }).join('');
   }
 
-  const assetsKeys = Object.keys(activosMap).sort();
+  const allAssetsKeys = Object.keys(activosMap).sort();
+  // Filtro "Activos registrados" por área real, con opciones tomadas de los datos
+  const areaFilterSel = document.getElementById('filterAssetsAreaSelect');
+  let areaFiltro = 'ALL';
+  if (areaFilterSel) {
+    const prev = areaFilterSel.value || 'ALL';
+    const conteo = new Map();
+    allAssetsKeys.forEach((mh) => {
+      const a = activosMap[mh].area || AREA_BY_EQUIPMENT[mh] || 'Sin área';
+      conteo.set(a, (conteo.get(a) || 0) + 1);
+    });
+    const areas = Array.from(conteo.keys()).sort((x, y) => x.localeCompare(y, 'es', { numeric: true }));
+    areaFilterSel.innerHTML = ['<option value="ALL">Todas las áreas reales</option>']
+      .concat(areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)} (${conteo.get(a)})</option>`))
+      .join('');
+    areaFiltro = conteo.has(prev) ? prev : 'ALL';
+    areaFilterSel.value = areaFiltro;
+  }
+  const assetsKeys = areaFiltro === 'ALL'
+    ? allAssetsKeys
+    : allAssetsKeys.filter((mh) => (activosMap[mh].area || AREA_BY_EQUIPMENT[mh] || 'Sin área') === areaFiltro);
   const badge = document.getElementById('assetsLoadedBadge');
   if (badge) {
-    badge.textContent = `${assetsKeys.length} ${assetsKeys.length === 1 ? 'activo' : 'activos'} en RTDB`;
+    badge.textContent = `${allAssetsKeys.length} ${allAssetsKeys.length === 1 ? 'activo' : 'activos'} en RTDB`;
   }
 
   const chipsWrap = document.getElementById('quickAssetsChips');
   if (chipsWrap) {
-    if (!assetsKeys.length) {
+    if (!assetsKeys.length && allAssetsKeys.length) {
+      chipsWrap.innerHTML = '<span class="text-xs text-slate-400">No hay activos registrados en esta área.</span>';
+    } else if (!assetsKeys.length) {
       chipsWrap.innerHTML = '<span class="text-xs text-slate-400">Aún no hay equipos en activos_criticos. Escribe un código MH (ej. MH2401) para crear el primero.</span>';
     } else {
       chipsWrap.innerHTML = assetsKeys.slice(0, 24).map((mh) => {
@@ -453,7 +487,7 @@ function populateMhCatalogUI() {
   if (cloneSrc) {
     const prevVal = cloneSrc.value;
     const opts = ['<option value="">Seleccionar MH a clonar…</option>'];
-    assetsKeys.forEach((mh) => {
+    allAssetsKeys.forEach((mh) => {
       const a = activosMap[mh];
       opts.push(`<option value="${escapeHtml(mh)}">${escapeHtml(mh)} · ${escapeHtml(a.area || 'Sin área')} (${a.componentes.length} comp.)</option>`);
     });
@@ -585,7 +619,28 @@ function selectEquipment(rawMh, { preserveReadings = false } = {}) {
   }
 
   populateOmSuggestionsForMh(mh);
+  if (historialEquipoMh !== mh) cargarHistorialEquipo(mh);
   renderAll();
+}
+
+// Historial completo de un equipo (índice `mh` en historial_informes), para que
+// un MH con pocos informes no quede fuera de la ventana reciente.
+async function cargarHistorialEquipo(mh) {
+  historialEquipoMh = mh;
+  historialEquipoMap = {};
+  if (!mh || !firebaseSubscribed) return;
+  try {
+    const snap = await get(query(ref(db, PATH_HISTORIAL), orderByChild(CAMPO_EQUIPO_HISTORIAL), equalTo(mh)));
+    if (historialEquipoMh !== mh) return;
+    historialEquipoMap = (snap && snap.val()) || {};
+  } catch (err) {
+    console.warn('[informes-om] No se pudo leer el historial completo del equipo:', err);
+    historialEquipoMap = {};
+  }
+  historialMap = combinarHistorial(historialVentanaMap, historialEquipoMap);
+  renderComponentsTable();
+  renderKpis();
+  renderHistoryTable();
 }
 
 // ============================================================================
@@ -885,42 +940,45 @@ function renderBitacora() {
   `).join('');
 }
 
+function populateHistoryAreaFilter(reportes) {
+  const sel = document.getElementById('filterHistoryAreaSelect');
+  if (!sel) return;
+  const prev = sel.value || 'ALL';
+  const areas = areasDesdeDatos(reportes, activosMap);
+  sel.innerHTML = ['<option value="ALL">Todas las áreas</option>']
+    .concat(areas.map((a) => `<option value="${escapeHtml(a.codigo)}">${escapeHtml(a.etiqueta)} (${a.total})</option>`))
+    .join('');
+  sel.value = areas.some((a) => a.codigo === prev) ? prev : 'ALL';
+}
+
 function renderHistoryTable() {
   const tbody = document.getElementById('historyTableBody');
   const countBadge = document.getElementById('historyCountBadge');
   const filterByMh = document.getElementById('filterHistoryByMhCheck');
+  const areaSel = document.getElementById('filterHistoryAreaSelect');
   if (!tbody) return;
 
-  const allReports = Object.entries(historialMap || {})
-    .map(([id, r]) => {
-      const rec = r || {};
-      const rMh = String(rec.mh || rec.equipo || rec.codigoMh || '').trim().toUpperCase();
-      const fecha = String(rec.fechaInspeccion || rec.fecha || rec.fechaIso || '').trim();
-      return { id, ...rec, mh: rMh, fechaInspeccion: fecha };
-    })
-    .filter((r) => r.mh);
+  const allReports = normalizarHistorialInformes(historialMap, activosMap);
+  populateHistoryAreaFilter(allReports);
 
   const onlyCurrent = Boolean(filterByMh && filterByMh.checked && currentMh);
-  const list = allReports
-    .filter((r) => !onlyCurrent || r.mh === currentMh)
-    .sort((a, b) => {
-      const fa = String(a.fechaInspeccion || '');
-      const fb = String(b.fechaInspeccion || '');
-      if (fa !== fb) return fb.localeCompare(fa);
-      return Number(b.timestamp || 0) - Number(a.timestamp || 0);
-    });
+  const list = filtrarHistorial(allReports, {
+    mh: onlyCurrent ? currentMh : '',
+    area: (areaSel && areaSel.value) || 'ALL'
+  });
 
   if (countBadge) countBadge.textContent = String(list.length);
 
   if (!list.length) {
-    const hintBtn = onlyCurrent && allReports.length > 0
+    const hintBtn = (onlyCurrent || (areaSel && areaSel.value !== 'ALL')) && allReports.length > 0
       ? ` <button type="button" id="btnShowAllHistoryOm" class="ml-2 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-semibold hover:bg-blue-100">Ver todos (${allReports.length})</button>`
       : '';
     tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay informes OM registrados para este filtro.${hintBtn}</td></tr>`;
     const btnAll = document.getElementById('btnShowAllHistoryOm');
-    if (btnAll && filterByMh) {
+    if (btnAll) {
       btnAll.addEventListener('click', () => {
-        filterByMh.checked = false;
+        if (filterByMh) filterByMh.checked = false;
+        if (areaSel) areaSel.value = 'ALL';
         renderHistoryTable();
       });
     }
@@ -936,7 +994,7 @@ function renderHistoryTable() {
         <td class="py-2 px-3 mono font-semibold">${escapeHtml(formatDateBusiness(r.fechaInspeccion))}</td>
         <td class="py-2 px-3">
           <span class="font-extrabold mono text-slate-900">${escapeHtml(r.mh)}</span>
-          <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(r.area || '')}</span>
+          <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(r.areaReal || r.area || '')}</span>
         </td>
         <td class="py-2 px-3 mono font-bold text-blue-700">${escapeHtml(r.numeroOrden || '—')}</td>
         <td class="py-2 px-3 text-center">${renderCritBadge(r.criticidadGlobal || 'NORMAL')}</td>
@@ -2004,6 +2062,10 @@ function bindEvents() {
   // Historial de informes
   const filterHistCheck = document.getElementById('filterHistoryByMhCheck');
   if (filterHistCheck) filterHistCheck.addEventListener('change', renderHistoryTable);
+  const filterHistArea = document.getElementById('filterHistoryAreaSelect');
+  if (filterHistArea) filterHistArea.addEventListener('change', renderHistoryTable);
+  const filterAssetsArea = document.getElementById('filterAssetsAreaSelect');
+  if (filterAssetsArea) filterAssetsArea.addEventListener('change', populateMhCatalogUI);
 
   const histTbody = document.getElementById('historyTableBody');
   if (histTbody) {
@@ -2157,10 +2219,13 @@ async function startFirebaseSync() {
   });
 
   // Prioridad 3 (ancho de banda): ventana acotada para historial y Control SAP
-  const unsubHistorial = onValue(query(ref(db, PATH_HISTORIAL), limitToLast(400)), (snap) => {
+  // Ventana por FECHA (no por clave): la clave empieza con el MH, así que
+  // limitToLast por clave dejaba fuera a los equipos de número bajo.
+  const unsubHistorial = onValue(query(ref(db, PATH_HISTORIAL), orderByChild(CAMPO_ORDEN_HISTORIAL), limitToLast(VENTANA_HISTORIAL_OM)), (snap) => {
     historialLoaded = true;
     if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
-    historialMap = snap.val() || {};
+    historialVentanaMap = snap.val() || {};
+    historialMap = combinarHistorial(historialVentanaMap, historialEquipoMap);
     renderComponentsTable();
     renderKpis();
     renderHistoryTable();
@@ -2175,6 +2240,7 @@ async function startFirebaseSync() {
   }, () => {});
 
   activeUnsubscribers = [unsubActivos, unsubHistorial, unsubSap];
+  if (currentMh) cargarHistorialEquipo(currentMh);
 }
 
 function applySpectralIaTransferIfPresent() {
