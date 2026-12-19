@@ -25,27 +25,27 @@ const CW = PAGE_W - M * 2;
 const COVER_H = 50;
 const BODY_TOP = 26;
 const BODY_LIMIT = PAGE_H - 26;
-const BACKGROUND_URL = '../assets/login-industrial.jpg';
+const BACKGROUND_URL = './assets/login-industrial.jpg';
 
 // Paleta 100% fija: el PDF nunca lee getComputedStyle() ni variables CSS del
 // tema activo (Modo Sala / Modo Terreno). Fondo #FFFFFF, texto oscuro
 // #0F172A / #334155, siempre.
 const PDF_HEX = {
-  navy: '#0B2545',
-  navyLight: '#163866',
-  accent: '#2563EB',
-  sky: '#7DD3FC',
-  ink: '#0F172A',
+  navy: '#1d1d1f',
+  navyLight: '#2a2a2d',
+  accent: '#1d1d1f',
+  sky: '#a1a1a6',
+  ink: '#1d1d1f',
   text: '#334155',
-  muted: '#64748B',
+  muted: '#636366',
   line: '#E2E8F0',
-  soft: '#F8FAFC',
+  soft: '#F5F5F7',
   white: '#FFFFFF',
-  critical: '#E11D48',
-  warning: '#D97706',
-  normal: '#059669',
-  info: '#2563EB',
-  neutral: '#64748B'
+  critical: '#C62828',
+  warning: '#B45309',
+  normal: '#047857',
+  info: '#0369A1',
+  neutral: '#636366'
 };
 
 function hexToRgb(hex) {
@@ -73,8 +73,9 @@ const TINT = {
 const CHAR_MAP = {
   '→': '->', '←': '<-', '↑': '^', '↓': 'v', '▲': '^', '▼': 'v',
   '≤': '<=', '≥': '>=', '≈': '~', '—': '-', '“': '"', '”': '"',
-  '‘': "'", '’': "'", '…': '...', '–': '-', '—': '-', '•': '-', '✓': 'OK', '✔': 'OK',
-  '✗': 'X', '━': '-', '▪': '-'
+  '‘': "'", '’': "'", '…': '...', '–': '-', '•': '-', '✓': 'OK', '✔': 'OK',
+  '✗': 'X', '━': '-', '▪': '-',
+  'Δ': 'Delta ', 'µ': 'u', 'μ': 'u', '±': '+/-', 'Ω': 'ohm'
 };
 
 export function sanitizePdfText(value) {

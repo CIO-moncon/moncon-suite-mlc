@@ -141,10 +141,12 @@ function trendBadge(curVal, prevVal) {
   const c = parseNum(curVal);
   const p = parseNum(prevVal);
   if (c === null || p === null || p === 0) return '<span class="text-slate-400 text-[10px]">—</span>';
+  const diff = c - p;
+  const diffTxt = `${diff >= 0 ? '+' : ''}${Math.round(diff * 100) / 100}`;
   const pct = Math.round(((c - p) / p) * 100);
-  if (pct >= 15) return `<span class="text-rose-600 font-bold text-[10px]" title="Subió desde ${p}">▲ +${pct}%</span>`;
-  if (pct <= -15) return `<span class="text-emerald-600 font-bold text-[10px]" title="Bajó desde ${p}">▼ ${pct}%</span>`;
-  return `<span class="text-slate-500 text-[10px]" title="Estable vs ${p}">▬ ${pct >= 0 ? '+' : ''}${pct}%</span>`;
+  if (pct >= 15) return `<span class="text-rose-600 font-bold text-[10px]" title="Subió desde ${p} (Δ ${diffTxt})">▲ ${diffTxt} (+${pct}%)</span>`;
+  if (pct <= -15) return `<span class="text-emerald-600 font-bold text-[10px]" title="Bajó desde ${p} (Δ ${diffTxt})">▼ ${diffTxt} (${pct}%)</span>`;
+  return `<span class="text-slate-500 text-[10px]" title="Estable vs ${p} (Δ ${diffTxt})">▬ ${diffTxt} (${pct >= 0 ? '+' : ''}${pct}%)</span>`;
 }
 
 function renderSeverityReference() {
@@ -327,6 +329,17 @@ function evaluateVerdict() {
   (activeRecord.sections || []).forEach((sec, sIdx) => {
     const metricCols = (sec.columns || []).filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
     (sec.rows || []).forEach((row, rIdx) => {
+      let tempActivaPorGrupo = {};
+      function getTempGroupKey(r) {
+        const pt = String(r.punto || r.point || '').trim().toUpperCase();
+        const m = pt.match(/^([A-Z]+\d+)/);
+        if (m) {
+          if (m[1].startsWith('G')) return 'G';
+          return m[1];
+        }
+        return String(r.componente || '').trim().toUpperCase() || '';
+      }
+
       const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
       metricCols.forEach((col) => {
         const cur = row[col.key];
@@ -488,6 +501,17 @@ function renderTables() {
     sectionEl.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3';
 
     const rowsHtml = rows.map((row, rIdx) => {
+      let tempActivaPorGrupo = {};
+      function getTempGroupKey(r) {
+        const pt = String(r.punto || r.point || '').trim().toUpperCase();
+        const m = pt.match(/^([A-Z]+\d+)/);
+        if (m) {
+          if (m[1].startsWith('G')) return 'G';
+          return m[1];
+        }
+        return String(r.componente || '').trim().toUpperCase() || '';
+      }
+
       const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
       let maxSev = 0;
       let worstEv = { level: 0, state: 'S/M', sap: '', cls: '' };
@@ -502,7 +526,15 @@ function renderTables() {
       const sugSap = maxSev === 4 ? 'A2' : (maxSev === 3 ? 'A1' : '—');
 
       const tds = visibleCols.map((col) => {
-        const val = row[col.key] ?? '';
+        let val = row[col.key] ?? '';
+        if (col.type === 'temp') {
+          const gKey = getTempGroupKey(row);
+          if (String(val).trim() !== '' && parseNum(val) !== null) {
+            tempActivaPorGrupo[gKey] = val;
+          } else if (gKey && tempActivaPorGrupo[gKey] !== undefined) {
+            val = tempActivaPorGrupo[gKey];
+          }
+        }
         if (col.type === 'vib' || col.type === 'temp' || col.type === 'cf') {
           const ev = evalMetric(col.type, val, g);
           const prevRaw = prevRow ? prevRow[col.key] : null;
@@ -599,7 +631,18 @@ function renderTables() {
         inp.classList.remove('sev-bueno', 'sev-satisfactorio', 'sev-insatisfactorio', 'sev-inaceptable');
         if (ev.cls) inp.classList.add(ev.cls);
 
-        const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+        let tempActivaPorGrupo = {};
+      function getTempGroupKey(r) {
+        const pt = String(r.punto || r.point || '').trim().toUpperCase();
+        const m = pt.match(/^([A-Z]+\d+)/);
+        if (m) {
+          if (m[1].startsWith('G')) return 'G';
+          return m[1];
+        }
+        return String(r.componente || '').trim().toUpperCase() || '';
+      }
+
+      const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
         const slot = inp.parentElement && inp.parentElement.querySelector('[data-trend-slot]');
         if (slot) slot.innerHTML = trendBadge(val, prevRow ? prevRow[cKey] : null);
         evaluateVerdict();
@@ -779,7 +822,18 @@ function renderChart() {
       (sec.rows || []).forEach((row, rIdx) => {
         const idLabel = getRowIdentity(sec, row, rIdx);
         const targetId = idLabel.toLowerCase();
-        const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+        let tempActivaPorGrupo = {};
+      function getTempGroupKey(r) {
+        const pt = String(r.punto || r.point || '').trim().toUpperCase();
+        const m = pt.match(/^([A-Z]+\d+)/);
+        if (m) {
+          if (m[1].startsWith('G')) return 'G';
+          return m[1];
+        }
+        return String(r.componente || '').trim().toUpperCase() || '';
+      }
+
+      const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
 
         metricCols.forEach((col) => {
           const cur = parseNum(row[col.key]);

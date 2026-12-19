@@ -1,0 +1,29 @@
+name: Ronda Autónoma de Pancha (07:00 y 19:00 Chile)
+
+on:
+  schedule:
+    - cron: "0 10,22 * * *" # 07:00 y 19:00 America/Santiago (verano UTC-3)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pancha-ronda
+  cancel-in-progress: false
+
+jobs:
+  ronda-pancha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Ejecutar ronda autónoma (solo lectura -> /pancha/bandeja)
+        env:
+          FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/pancha_ronda.mjs
