@@ -43,7 +43,7 @@ html[data-skin="hark"] {
   --hark-glass-bg: rgba(255, 255, 255, 0.56);
   --hark-glass-border: rgba(255, 255, 255, 0.55);
   --hark-glass-shadow: 0 8px 40px rgba(29, 29, 31, 0.12);
-  --hark-data-bg: rgba(255, 255, 255, 0.84);
+  --hark-data-bg: rgba(255, 255, 255, 0.94);
 
   /* Alineación con variables de tema-dia.css */
   --moncon-acento: var(--hark-fill);
@@ -72,7 +72,7 @@ html[data-skin="hark"][data-tema-efectivo="dark"] {
   --hark-glass-bg: rgba(29, 29, 31, 0.55);
   --hark-glass-border: rgba(255, 255, 255, 0.08);
   --hark-glass-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
-  --hark-data-bg: rgba(29, 29, 31, 0.82);
+  --hark-data-bg: rgba(29, 29, 31, 0.94);
 
   --moncon-acento: var(--hark-fill);
   --dia-text: var(--hark-text);
@@ -216,7 +216,8 @@ html[data-skin="hark"] header.glass-header span {
   color: var(--hark-fill-text);
 }
 
-/* ---------- TARJETAS VIDRIO ---------- */
+/* ---------- TARJETAS DE DATOS: FONDO NEUTRO CASI SÓLIDO, SIN VIDRIO ----------
+ * El vidrio (blur 50px) queda reservado al encabezado y al cromo. */
 @keyframes hark-card-in {
   from {
     opacity: 0;
@@ -231,10 +232,10 @@ html[data-skin="hark"] header.glass-header span {
 html[data-skin="hark"] .dia-tarjeta,
 html[data-skin="hark"] .card,
 html[data-skin="hark"] .module-card {
-  background: var(--hark-glass-bg) !important;
-  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
-  backdrop-filter: blur(50px) saturate(1.6) !important;
-  border: 1px solid var(--hark-glass-border) !important;
+  background: var(--hark-data-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--hark-line-soft) !important;
   border-radius: 24px !important;
   box-shadow: var(--hark-glass-shadow) !important;
   color: var(--hark-text);
@@ -348,17 +349,18 @@ html[data-skin="hark"] .pancha-msg--assistant {
  * Respeta estrictamente colores de alarma ISA-18.2 (rojo, ámbar, verde).
  * ============================================================================ */
 
-/* Superficies blancas / claras convertidas en vidrio esmerilado Hark */
+/* Superficies blancas / claras: neutro casi sólido (son zonas de datos, sin vidrio) */
 html[data-skin="hark"] .bg-white,
 html[data-skin="hark"] .bg-white\/90,
 html[data-skin="hark"] .bg-white\/80,
 html[data-skin="hark"] .bg-slate-50,
 html[data-skin="hark"] .bg-slate-50\/80 {
-  background-color: var(--hark-glass-bg) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(1.5);
-  backdrop-filter: blur(40px) saturate(1.5);
-  border-color: var(--hark-glass-border) !important;
+  background-color: var(--hark-data-bg) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--hark-line-soft) !important;
 }
+
 
 /* En zonas de datos densas (tablas, gráficos, heatmap), fondo más sólido para lectura */
 html[data-skin="hark"] [data-zona-datos="neutra"] .bg-white,
@@ -373,8 +375,8 @@ html[data-skin="hark"][data-theme="dark"] .dark\:bg-slate-900,
 html[data-skin="hark"][data-theme="dark"] .dark\:bg-slate-800,
 html[data-skin="hark"][data-theme="dark"] .bg-slate-900,
 html[data-skin="hark"][data-theme="dark"] .bg-slate-800 {
-  background-color: var(--hark-glass-bg) !important;
-  border-color: var(--hark-glass-border) !important;
+  background-color: var(--hark-data-bg) !important;
+  border-color: var(--hark-line-soft) !important;
 }
 
 /* Radios y sombras suaves consistentes en todas las tarjetas y paneles */
@@ -563,12 +565,13 @@ html[data-skin="hark"] .mp-hero [data-dia-fase-label] {
   color: var(--hark-text) !important;
 }
 
-/* KPI cards estilo Hark (vidrio claro/oscuro limpio en vez de azul marino) */
+/* KPI cards estilo Hark: son zona de datos, fondo neutro casi sólido sin vidrio */
 html[data-skin="hark"] .mp-hero .kpi-exec-card {
-  background: var(--hark-glass-bg) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(1.5) !important;
-  backdrop-filter: blur(28px) saturate(1.5) !important;
-  border: 1px solid var(--hark-glass-border) !important;
+  background: var(--hark-data-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--hark-line-soft) !important;
+
   border-radius: 20px !important;
   box-shadow: 0 10px 30px rgba(29, 29, 31, 0.08) !important;
   color: var(--hark-text) !important;

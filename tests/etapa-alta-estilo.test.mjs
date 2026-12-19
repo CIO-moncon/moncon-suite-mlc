@@ -30,3 +30,17 @@ test('#4 ninguna página enlaza Inter ni JetBrains Mono de Google Fonts', () => 
     assert.ok(!/fonts\.googleapis\.com\/css2\?family=(Inter|JetBrains)/.test(html), `${p} aún carga Inter/JetBrains`);
   }
 });
+
+test('#5 vidrio blur(50px) saturate(1.6) en el encabezado y no en zonas de datos', () => {
+  const theme = leer('css/theme.css').replace(/\r\n/g, '\n');
+  const header = theme.match(/html \.glass-header \{[^}]*\}/);
+  assert.ok(header, 'Falta la regla html .glass-header');
+  assert.match(header[0], /-webkit-backdrop-filter:\s*blur\(50px\) saturate\(1\.6\)/);
+  assert.match(header[0], /[^-]backdrop-filter:\s*blur\(50px\) saturate\(1\.6\)/);
+  const tvNone = theme.match(/html\.tv-mode \.glass-card,[\s\S]*?\{\s*backdrop-filter: none !important;/);
+  assert.ok(tvNone && !tvNone[0].includes('.glass-header'), 'El modo TV no debe quitar el vidrio al encabezado');
+  assert.ok(tvNone[0].includes('.mp-card'), 'Las tarjetas .mp-card (datos) siguen sin vidrio en TV');
+  const datos = skin.match(/html\[data-skin="hark"\] \.module-card \{[^}]*\}/);
+  assert.ok(datos && /backdrop-filter:\s*none/.test(datos[0]) && /--hark-data-bg/.test(datos[0]), 'Tarjetas de datos deben ser casi sólidas y sin vidrio');
+  assert.match(skin, /--hark-data-bg: rgba\(255, 255, 255, 0\.9\d\)/, 'Fondo de datos claro casi sólido (≥0.90)');
+});

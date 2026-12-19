@@ -591,11 +591,12 @@ html .glass-card:not(.mp-card) {
 
 html .glass-card:not(.mp-card):hover { box-shadow: var(--mp-shadow-hover); }
 
+/* Vidrio solo en el cromo (encabezado); las zonas de datos quedan sólidas. */
 html .glass-header {
   background: var(--mp-header-bg);
   border-bottom: 1px solid var(--mp-header-border);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6);
+  backdrop-filter: blur(50px) saturate(1.6);
 }
 
 html .mp-hero {
@@ -1305,8 +1306,8 @@ html.tv-mode body {
 }
 
 html.tv-mode .glass-card,
-html.tv-mode .glass-header,
 html.tv-mode .mp-card,
+
 html.tv-mode [class*="backdrop-blur"] {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
