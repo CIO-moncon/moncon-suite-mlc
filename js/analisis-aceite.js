@@ -7,8 +7,8 @@
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import {
   calcularSha256Hex,
@@ -1212,7 +1212,8 @@ const CHART_PALETTE = [
 function renderChart() {
   const canvas = $('oilTrendChart');
   const comp = componentsMap[activeCompId];
-  if (!canvas || typeof Chart === 'undefined' || !comp) return;
+  if (!canvas || !comp) return;
+  if (!chartDisponible('aceite-tendencia', () => renderChart())) return;
 
   const vKey = $('oilChartVar').value || '__changed__';
   const chartFrom = ($('oilChartFrom') && $('oilChartFrom').value) || '';

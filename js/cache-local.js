@@ -5,7 +5,7 @@
 // - Permite delta sync y lectura offline en Terreno sin señal.
 // ============================================================================
 
-import { ensureDexie } from './vendor-loader.js?v=2026-12-18a';
+import { ensureDexie } from './vendor-loader.js?v=2026-12-19v';
 
 const DB_NAME = 'moncon_cache_v2';
 let dexieInstance = null;

@@ -16,7 +16,8 @@
 import { db, ref, onValue, update } from './firebase-config.js';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17x';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -1560,7 +1561,7 @@ function renderAreaRankingTable(areaRows) {
 }
 
 function renderCharts(areaRows, vertStats) {
-  if (typeof Chart === 'undefined') return;
+  if (!chartDisponible('mapa-graficos', () => renderCharts(areaRows, vertStats))) return;
 
   const ct = getChartTheme();
   const scale = uiScale();

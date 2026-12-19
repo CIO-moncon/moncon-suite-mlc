@@ -104,6 +104,8 @@ function onThemeChange() {
 }
 
 document.addEventListener('moncon-theme-change', onThemeChange);
+// Chart.js se carga bajo demanda (vendor-loader.js): aplicar defaults al llegar.
+document.addEventListener('moncon-chart-listo', applyChartDefaults);
 
 function isFullscreen() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);

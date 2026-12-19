@@ -6,9 +6,9 @@
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 
@@ -767,7 +767,8 @@ function extractMetricFromRecord(rec, secTitle, sIdx, targetIdentity, rIdx, metr
 
 function renderChart() {
   const canvas = $('mtTrendChart');
-  if (!canvas || typeof Chart === 'undefined' || !activeRecord) return;
+  if (!canvas || !activeRecord) return;
+  if (!chartDisponible('mediciones-tendencia', () => renderChart())) return;
 
   const key = $('mtChartPoint').value || '__changed__';
   const metric = $('mtChartMetric').value || 'vib';

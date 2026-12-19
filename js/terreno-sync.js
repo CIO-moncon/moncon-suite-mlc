@@ -22,7 +22,7 @@ import {
   updateReport,
   getMediaByReport,
   deleteMediaByReport
-} from './terreno-db.js?v=2026-12-09a';
+} from './terreno-db.js?v=2026-12-19v';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

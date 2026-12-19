@@ -1,7 +1,7 @@
 // ============================================================================
 // REPORTE PDF CORPORATIVO MONCON (formato único para todos los módulos)
 // ----------------------------------------------------------------------------
-// Requiere jsPDF cargado como script global (window.jspdf.jsPDF).
+// Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
 //   import { generateCorporatePdf } from './js/pdf-report.js?v=...';
 //   const saved = await generateCorporatePdf({
@@ -89,7 +89,13 @@ export function sanitizePdfText(value) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-function getJsPdf() {
+import { ensureJsPDF } from './vendor-loader.js?v=2026-12-19v';
+
+async function getJsPdf() {
+  // jsPDF se descarga recién al exportar (antes iba en <script> en 10 páginas).
+  if (!(window.jspdf && window.jspdf.jsPDF)) {
+    await ensureJsPDF().catch(() => null);
+  }
   const lib = window.jspdf && window.jspdf.jsPDF;
   if (!lib) throw new Error('jsPDF no está cargado. Revisa la conexión a Internet.');
   return lib;
@@ -163,7 +169,7 @@ function stampOf(date) {
 }
 
 export async function generateCorporatePdf(options) {
-  const JsPDF = getJsPdf();
+  const JsPDF = await getJsPdf();
   const doc = new JsPDF({ unit: 'mm', format: 'a4', compress: true });
   const now = stampOf(new Date());
   const reference = options.reference || `MON-${now.day.replace(/-/g, '')}`;

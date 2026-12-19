@@ -11,8 +11,8 @@ import { db, ref, onValue, update, remove, get, query, limitToLast } from './fir
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -1456,7 +1456,7 @@ function isDarkTheme() {
 }
 
 function renderCharts() {
-  if (!window.Chart) return;
+  if (!chartDisponible('sap-graficos', () => renderCharts())) return;
   const dark = isDarkTheme();
   const scale = uiScale();
   const textColor = dark ? '#E2E8F0' : '#334155';
@@ -2922,6 +2922,7 @@ async function exportExecutiveSapPdf() {
     animation: false
   });
 
+  await ensureChart().catch(() => null);
   const adherenceImg = captureCleanWhiteChart(adherenceCfg.config, 1100, 420);
   const paretoImg = captureCleanWhiteChart(paretoCfg.config, 1100, 420);
 

@@ -34,7 +34,7 @@ const APP_SHELL_URLS = [
   './js/ui.js?v=2026-12-19d',
   './js/tema-dia.js?v=2026-12-18a',
   './js/tarjetas.js?v=2026-12-18a',
-  './js/cache-local.js?v=2026-12-18a'
+  './js/cache-local.js?v=2026-12-19v'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)

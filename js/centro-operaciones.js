@@ -7,7 +7,8 @@
 import { db, ref, onValue, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
@@ -517,8 +518,9 @@ function filterSeriesPointsByGlobalRange(points) {
 }
 
 function renderCrossChart() {
+  if (!chartDisponible('centro-cruce', () => renderCrossChart())) return;
   const canvas = $('coCrossChart');
-  if (!canvas || typeof Chart === 'undefined') return;
+  if (!canvas) return;
 
   const activeItems = CROSS_SLOTS.map((sl) => {
     const el = $(sl.id);
@@ -796,7 +798,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     $('coVarsBarCount').textContent = finalTopVars.length ? `Top ${finalTopVars.length} de ${rows.filter((r) => !r.isMetaOrAdd).length}` : 'Sin datos';
   }
   const barCanvas = $('coVarsBarChart');
-  if (barCanvas && window.Chart) {
+  if (barCanvas && chartDisponible('centro-analitica', () => renderAnalyticsChartsAndMatrix(metricsCtx))) {
     if (varsBarChart) { varsBarChart.destroy(); varsBarChart = null; }
     if (!finalTopVars.length) {
       toggleChartEmpty90d(barCanvas, true, 'Sin datos en los últimos 90 días');
@@ -869,7 +871,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
       $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}%${saludScore}`;
     }
   }
-  if (radarCanvas && window.Chart) {
+  if (radarCanvas && chartDisponible('centro-analitica', () => renderAnalyticsChartsAndMatrix(metricsCtx))) {
     if (radarChart) { radarChart.destroy(); radarChart = null; }
     if (!hasAnyRadarData) {
       toggleChartEmpty90d(radarCanvas, true, 'Sin datos en los últimos 90 días');
@@ -1371,7 +1373,7 @@ function evaluateAndRender360(data) {
 
     // Gráfico de proyección RUL (Modo Cruzado % del Límite si hay 2 variables, o unidad real si hay 1)
     const ctxRul = $('coRulChart');
-    if (ctxRul && window.Chart) {
+    if (ctxRul && chartDisponible('centro-rul', () => evaluateAndRender360(data))) {
       if (rulChart) { rulChart.destroy(); rulChart = null; }
       if (isCrossActive) {
         const buildProjPoints = (r) => {

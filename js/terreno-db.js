@@ -3,7 +3,7 @@
 // Almacena cola de reportes, blobs multimedia (fotos/videos) y caché de equipos
 // ============================================================================
 
-import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-19v';
 
 const DB_NAME = 'moncon_terreno_v1';
 const DB_VERSION = 1;

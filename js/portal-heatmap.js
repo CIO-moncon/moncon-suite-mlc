@@ -13,7 +13,7 @@
 import { auth, db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18b';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
-import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache } from './cache-local.js?v=2026-12-19v';
 import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';

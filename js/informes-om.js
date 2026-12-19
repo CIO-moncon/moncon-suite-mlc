@@ -11,8 +11,8 @@ import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToL
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
 import {
   VENTANA_HISTORIAL_OM,

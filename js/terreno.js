@@ -12,7 +12,7 @@ import {
   deleteReport,
   saveCatalogCache,
   getCatalogCache
-} from './terreno-db.js?v=2026-12-09a';
+} from './terreno-db.js?v=2026-12-19v';
 import { processSelectedFiles, formatBytes } from './terreno-media.js?v=2026-12-09a';
 import {
   syncPendingQueue,
@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-18b';
+} from './terreno-sync.js?v=2026-12-19v';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-18a';
 
 window.MonconTermografiaUniversal = leerTermografiaUniversal;

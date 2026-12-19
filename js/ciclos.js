@@ -43,8 +43,8 @@ import {
 } from './ciclos-indice.js?v=2026-12-19b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -56,7 +56,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-19a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
-import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-18a';
+import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-19v';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -814,7 +814,7 @@ function renderCiclosAnalytics(allEquipments) {
   if (elSeg) elSeg.textContent = segList.length ? `${Math.round((segOk / segList.length) * 100)}%` : '—';
   if (elSegSub) elSegSub.textContent = segList.length ? `${segOk} de ${segList.length} equipos en seguimiento al día` : 'Sin equipos en seguimiento acortado';
 
-  if (!window.Chart) return;
+  if (!chartDisponible('ciclos-analitica', () => renderCiclosAnalytics(allEquipments))) return;
   const scale = ciclosUiScale();
   const dpr = Math.max(2, window.devicePixelRatio || 1);
 

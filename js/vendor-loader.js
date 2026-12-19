@@ -1,5 +1,6 @@
 // ============================================================================
-// Cargador bajo demanda de librerías pesadas (SheetJS XLSX y Tesseract OCR).
+// Cargador bajo demanda de librerías pesadas (SheetJS XLSX, Tesseract OCR,
+// jsPDF y Chart.js).
 // SheetJS 0.20.3 no se publica en npm/jsDelivr; su SRI está fijado localmente.
 // Uso: await ensureXLSX();  /  await ensureTesseract();
 // ============================================================================
@@ -18,6 +19,16 @@ const VENDORS = {
   dexie: {
     global: 'Dexie',
     url: 'https://cdn.jsdelivr.net/npm/dexie@4.0.10/dist/dexie.min.js'
+  },
+  jspdf: {
+    global: 'jspdf',
+    url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    integrity: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'
+  },
+  chart: {
+    global: 'Chart',
+    url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js',
+    integrity: 'sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF'
   },
   uplot: {
     global: 'uPlot',
@@ -63,3 +74,42 @@ export const ensureXLSX = () => loadVendor('xlsx');
 export const ensureTesseract = () => loadVendor('tesseract');
 export const ensureDexie = () => loadVendor('dexie');
 export const ensureUPlot = () => loadVendor('uplot');
+
+// jsPDF (~93 KB gzip) solo se descarga al exportar un PDF (js/pdf-report.js).
+export const ensureJsPDF = () => loadVendor('jspdf');
+
+// Chart.js (~68 KB gzip) se descarga la primera vez que un módulo dibuja un gráfico.
+// Al quedar listo avisa con 'moncon-chart-listo' para que tv.js aplique densidad,
+// tamaño de fuente y colores del tema antes de redibujar.
+let chartListo = null;
+export function ensureChart() {
+  if (!chartListo) {
+    chartListo = loadVendor('chart').then((Chart) => {
+      document.dispatchEvent(new CustomEvent('moncon-chart-listo'));
+      return Chart;
+    }).catch((err) => {
+      chartListo = null;
+      throw err;
+    });
+  }
+  return chartListo;
+}
+
+const chartRedibujos = new Map();
+/**
+ * true si Chart.js ya está cargado. Si no, lo descarga y, al terminar, llama una
+ * sola vez a `redibujar` (se guarda el último por `clave`). Uso típico:
+ *   if (!chartDisponible('ciclos-analitica', () => renderCiclosAnalytics(list))) return;
+ */
+export function chartDisponible(clave, redibujar) {
+  if (window.Chart) return true;
+  if (typeof redibujar === 'function') chartRedibujos.set(clave, redibujar);
+  ensureChart().then(() => {
+    const pendientes = Array.from(chartRedibujos.values());
+    chartRedibujos.clear();
+    pendientes.forEach((fn) => {
+      try { fn(); } catch (e) { console.warn('No se pudo redibujar el gráfico:', e); }
+    });
+  }).catch((e) => console.warn(e && e.message ? e.message : e));
+  return false;
+}

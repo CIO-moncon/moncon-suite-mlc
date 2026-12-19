@@ -10,8 +10,8 @@
 
 import { db, ref, onValue, update, remove, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-18a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -1590,7 +1590,8 @@ function renderGatewaysPanel() {
 
 function renderGatewaysLoadChart(gwList) {
   const canvas = document.getElementById('chartGatewaysLoad');
-  if (!canvas || !window.Chart) return;
+  if (!canvas) return;
+  if (!chartDisponible('dynamox-gateways', () => renderGatewaysLoadChart(gwList))) return;
   if (chartGwInst) {
     chartGwInst.destroy();
     chartGwInst = null;
@@ -1629,7 +1630,7 @@ function renderGatewaysLoadChart(gwList) {
 }
 
 function renderCharts() {
-  if (!window.Chart) return;
+  if (!chartDisponible('dynamox-graficos', () => renderCharts())) return;
   const scale = uiScale();
 
   // 1. Cobertura por Área
