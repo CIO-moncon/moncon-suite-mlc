@@ -21,8 +21,10 @@ import {
   normalizarHistorialInformes,
   areasDesdeDatos,
   filtrarHistorial,
-  combinarHistorial
-} from './informes-om-core.js?v=2026-12-19a';
+  combinarHistorial,
+  filtrarActivosPorCiclo,
+  contarActivosPorCiclo
+} from './informes-om-core.js?v=2026-12-19b';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -454,9 +456,27 @@ function populateMhCatalogUI() {
     areaFiltro = conteo.has(prev) ? prev : 'ALL';
     areaFilterSel.value = areaFiltro;
   }
-  const assetsKeys = areaFiltro === 'ALL'
+  const areaKeys = areaFiltro === 'ALL'
     ? allAssetsKeys
     : allAssetsKeys.filter((mh) => (activosMap[mh].area || AREA_BY_EQUIPMENT[mh] || 'Sin área') === areaFiltro);
+
+  // Filtro "Ciclo": estado del equipo en su ciclo actual según los Informes OM
+  // (Pendiente / Medido / No medido), con el ciclo objetivo de su área real.
+  const cycleFilterSel = document.getElementById('filterAssetsCycleSelect');
+  let cicloFiltro = 'ALL';
+  let assetsKeys = areaKeys;
+  if (cycleFilterSel) {
+    cicloFiltro = cycleFilterSel.value || 'ALL';
+    const reportesCiclo = normalizarHistorialInformes(historialMap, activosMap);
+    const hoyIso = hoySantiagoISO();
+    const conteoCiclo = contarActivosPorCiclo(areaKeys, reportesCiclo, activosMap, { hoyIso });
+    Array.from(cycleFilterSel.options).forEach((opt) => {
+      if (!opt.dataset.etiqueta) opt.dataset.etiqueta = opt.textContent;
+      const n = conteoCiclo[opt.value];
+      opt.textContent = n === undefined ? opt.dataset.etiqueta : `${opt.dataset.etiqueta} (${n})`;
+    });
+    assetsKeys = filtrarActivosPorCiclo(areaKeys, reportesCiclo, activosMap, cicloFiltro, { hoyIso });
+  }
   const badge = document.getElementById('assetsLoadedBadge');
   if (badge) {
     badge.textContent = `${allAssetsKeys.length} ${allAssetsKeys.length === 1 ? 'activo' : 'activos'} en RTDB`;
@@ -464,7 +484,9 @@ function populateMhCatalogUI() {
 
   const chipsWrap = document.getElementById('quickAssetsChips');
   if (chipsWrap) {
-    if (!assetsKeys.length && allAssetsKeys.length) {
+    if (!assetsKeys.length && areaKeys.length && cicloFiltro !== 'ALL') {
+      chipsWrap.innerHTML = '<span class="text-xs text-slate-400">No hay activos con ese estado de ciclo en esta área.</span>';
+    } else if (!assetsKeys.length && allAssetsKeys.length) {
       chipsWrap.innerHTML = '<span class="text-xs text-slate-400">No hay activos registrados en esta área.</span>';
     } else if (!assetsKeys.length) {
       chipsWrap.innerHTML = '<span class="text-xs text-slate-400">Aún no hay equipos en activos_criticos. Escribe un código MH (ej. MH2401) para crear el primero.</span>';
@@ -2066,6 +2088,8 @@ function bindEvents() {
   if (filterHistArea) filterHistArea.addEventListener('change', renderHistoryTable);
   const filterAssetsArea = document.getElementById('filterAssetsAreaSelect');
   if (filterAssetsArea) filterAssetsArea.addEventListener('change', populateMhCatalogUI);
+  const filterAssetsCycle = document.getElementById('filterAssetsCycleSelect');
+  if (filterAssetsCycle) filterAssetsCycle.addEventListener('change', populateMhCatalogUI);
 
   const histTbody = document.getElementById('historyTableBody');
   if (histTbody) {
@@ -2229,6 +2253,7 @@ async function startFirebaseSync() {
     renderComponentsTable();
     renderKpis();
     renderHistoryTable();
+    populateMhCatalogUI(); // el filtro "Ciclo" de activos depende de los informes
   }, (err) => {
     clearTimeout(firebaseTimeoutHandle);
     showFirebaseErrorBanner(`Error leyendo ${PATH_HISTORIAL}: ${err.message}`);

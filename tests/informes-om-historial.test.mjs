@@ -90,3 +90,41 @@ test('combinarHistorial une ventana e historial del equipo sin duplicar', () => 
   assert.deepEqual(Object.keys(comb).sort(), ['x', 'y']);
   assert.equal(fechaInformeIso({ fechaInspeccion: '5/1/2026' }), '2026-01-05');
 });
+
+// ----------------------------------------------------------------------------
+// Filtro "Ciclo" de los activos registrados (antes no hacía nada)
+// ----------------------------------------------------------------------------
+import {
+  ESTADOS_CICLO_INFORME,
+  estadoCicloInformeOm,
+  filtrarActivosPorCiclo,
+  contarActivosPorCiclo
+} from '../js/informes-om-core.js';
+
+test('el filtro Ciclo clasifica Pendiente / Medido / No medido con el ciclo del área', () => {
+  const activos = { MH2712: { area: 'AREA 52' }, MH2401: { area: 'AREA 51' }, MH3471: { area: 'AREA 82' } };
+  const lista = normalizarHistorialInformes({
+    a: { mh: 'MH-2712', fechaInspeccion: '2026-12-12', puntosTotales: 4, puntosMedidos: 4 },
+    b: { mh: 'MH2401', fechaInspeccion: '2026-12-15', puntosTotales: 4, puntosMedidos: 0 },
+    c: { mh: 'MH3471', fechaInspeccion: '2026-10-01', puntosTotales: 4, puntosMedidos: 4 } // fuera del ciclo
+  }, activos);
+  const hoyIso = '2026-12-19';
+  const mhs = Object.keys(activos);
+  assert.equal(estadoCicloInformeOm(lista, 'MH2712', { hoyIso }), ESTADOS_CICLO_INFORME.MEDIDO);
+  assert.equal(estadoCicloInformeOm(lista, 'MH2401', { hoyIso }), ESTADOS_CICLO_INFORME.NO_MEDIDO);
+  assert.equal(estadoCicloInformeOm(lista, 'MH3471', { hoyIso }), ESTADOS_CICLO_INFORME.PENDIENTE);
+  assert.deepEqual(filtrarActivosPorCiclo(mhs, lista, activos, 'MEDIDO_EN_CICLO', { hoyIso }), ['MH2712']);
+  assert.deepEqual(filtrarActivosPorCiclo(mhs, lista, activos, 'NO_MEDIDO', { hoyIso }), ['MH2401']);
+  assert.deepEqual(filtrarActivosPorCiclo(mhs, lista, activos, 'PENDIENTE_EN_CICLO', { hoyIso }), ['MH3471']);
+  assert.equal(filtrarActivosPorCiclo(mhs, lista, activos, 'ALL', { hoyIso }).length, 3);
+  assert.deepEqual(contarActivosPorCiclo(mhs, lista, activos, { hoyIso }), { ALL: 3, PENDIENTE_EN_CICLO: 1, MEDIDO_EN_CICLO: 1, NO_MEDIDO: 1 });
+});
+
+test('el selector Ciclo de informes-om.html está conectado y sus valores coinciden con el núcleo', () => {
+  const html = fs.readFileSync(new URL('../informes-om.html', import.meta.url), 'utf8');
+  const valores = [...html.matchAll(/<option value="([A-Z_]+)">/g)].map((m) => m[1]);
+  Object.values(ESTADOS_CICLO_INFORME).forEach((v) => assert.ok(valores.includes(v), `falta la opción ${v}`));
+  const src = fs.readFileSync(new URL('../js/informes-om.js', import.meta.url), 'utf8');
+  assert.match(src, /filterAssetsCycle\.addEventListener\('change', populateMhCatalogUI\)/);
+  assert.match(src, /filtrarActivosPorCiclo\(areaKeys, reportesCiclo, activosMap, cicloFiltro/);
+});
