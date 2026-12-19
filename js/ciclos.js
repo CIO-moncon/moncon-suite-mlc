@@ -30,7 +30,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-19a';
+} from './ciclos-sync.js?v=2026-12-19b';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -40,7 +40,7 @@ import {
   construirRegistrosDerivadosEnVivo,
   combinarRegistrosCiclos,
   resumirKpisCiclos
-} from './ciclos-indice.js?v=2026-12-19a';
+} from './ciclos-indice.js?v=2026-12-19b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
@@ -525,8 +525,9 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo
-  onValue(query(ref(db, NODE_HISTORIAL_OM), limitToLast(VENTANA_CICLOS.limiteHistorialOm)), (snapshot) => {
+  // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo.
+  // La ventana va por fechaInspeccion (indexado): por clave dejaba fuera a los MH de número bajo (MH2712).
+  onValue(query(ref(db, NODE_HISTORIAL_OM), orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm), limitToLast(VENTANA_CICLOS.limiteHistorialOm)), (snapshot) => {
     ciclosLoadedSources.historial = true;
     historialInformesMap = snapshot.val() || {};
     scheduleRenderAll();

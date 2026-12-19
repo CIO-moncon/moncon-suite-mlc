@@ -697,14 +697,15 @@
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-19a';
+    } from './js/ciclos-sync.js?v=2026-12-19b';
     import {
       VENTANA_CICLOS,
       fechaDesdeVentanaCiclos,
       ultimosPorClave,
+      ventanaHistorialOm,
       calcularEstadoCiclos,
       resumirKpisCiclos
-    } from './js/ciclos-indice.js?v=2026-12-19a';
+    } from './js/ciclos-indice.js?v=2026-12-19b';
     import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-19d';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
     import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-18b';
@@ -1117,8 +1118,8 @@
           activosRaw: state.activosRaw,
           registrosRaw: state.ciclosRecordsRaw,
           configRaw: state.ciclosConfigRaw,
-          // Ciclos escucha limitToLast(400) de historial_informes y limitToLast(600) de sap_ordenes_v2
-          historialRaw: ultimosPorClave(state.historialRaw, VENTANA_CICLOS.limiteHistorialOm),
+          // Ciclos escucha los últimos 400 de historial_informes por fechaInspeccion y limitToLast(600) de sap_ordenes_v2
+          historialRaw: ventanaHistorialOm(state.historialRaw),
           dynamoxRaw: state.dynamoxRaw,
           sapRaw: state.sapFuente === 'v2' ? ultimosPorClave(state.sapRaw, VENTANA_CICLOS.limiteSap) : state.sapRaw
         });

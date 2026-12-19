@@ -11,6 +11,7 @@ import {
   fechaDesdeVentanaCiclos,
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
+  ventanaHistorialOm,
   calcularEstadoCiclos,
   resumirKpisCiclos
 } from '../../../js/ciclos-indice.js';
@@ -57,9 +58,10 @@ export async function leerFuentesCiclos(store, { ahoraMs = Date.now() } = {}) {
     : aplicarVentanaRegistrosV2(await leer('ciclos_registros_v2'), ahoraMs);
   if (vacio(registros)) registros = (await leer('moncon_ciclos_records_v3')) || {};
 
+  // Por fechaInspeccion (indexado), igual que ciclos.html: por clave quedaban fuera los MH de número bajo.
   const historialRaw = rango
-    ? await rango('historial_informes', { orderBy: '$key', limitToLast: VENTANA_CICLOS.limiteHistorialOm })
-    : ultimosPorClave(await leer('historial_informes'), VENTANA_CICLOS.limiteHistorialOm);
+    ? await rango('historial_informes', { orderBy: VENTANA_CICLOS.campoOrdenHistorialOm, limitToLast: VENTANA_CICLOS.limiteHistorialOm })
+    : ventanaHistorialOm(await leer('historial_informes'));
 
   let sapRaw = rango
     ? await rango('sap_ordenes_v2', { orderBy: '$key', limitToLast: VENTANA_CICLOS.limiteSap })

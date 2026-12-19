@@ -11,6 +11,7 @@ import { createPanchaWorkerHandler } from '../src/index.js';
 import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
+  ventanaHistorialOm,
   calcularEstadoCiclos,
   resumirKpisCiclos,
   VENTANA_CICLOS
@@ -65,7 +66,7 @@ function cifraModuloCiclos(db) {
     activosRaw: db.activos_criticos,
     registrosRaw: Object.values(aplicarVentanaRegistrosV2(db.ciclos_registros_v2)),
     configRaw: db.moncon_ciclos_config_v3,
-    historialRaw: ultimosPorClave(db.historial_informes, VENTANA_CICLOS.limiteHistorialOm),
+    historialRaw: ventanaHistorialOm(db.historial_informes),
     dynamoxRaw: db.moncon_sensores_dynamox_v1,
     sapRaw: db.sap_ordenes_v2,
     refDateStr: hoySantiagoIso()
@@ -95,6 +96,7 @@ test('equiposFueraDeCiclo pide a RTDB la misma ventana que ciclos.html cuando el
     async queryRange(node, params) {
       pedidas.push({ node, ...params });
       if (node === 'ciclos_registros_v2') return aplicarVentanaRegistrosV2(db[node]);
+      if (params.orderBy === 'fechaInspeccion') return ventanaHistorialOm(db[node]);
       return ultimosPorClave(db[node], params.limitToLast);
     }
   };
@@ -103,7 +105,7 @@ test('equiposFueraDeCiclo pide a RTDB la misma ventana que ciclos.html cuando el
   assert.equal(q.orderBy, 'fechaIso');
   assert.equal(q.limitToLast, 800);
   assert.match(q.startAt, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(pedidas.some((p) => p.node === 'historial_informes' && p.limitToLast === 400));
+  assert.ok(pedidas.some((p) => p.node === 'historial_informes' && p.orderBy === 'fechaInspeccion' && p.limitToLast === 400));
   assert.ok(pedidas.some((p) => p.node === 'sap_ordenes_v2' && p.limitToLast === 600));
   assert.equal(res.data.area, 'AREA 49');
   assert.equal(res.data.totalFueraDeCiclo, 1);
@@ -144,6 +146,7 @@ test('POST /api/pancha/agente responde la pregunta de fuera de ciclo con la cifr
     const node = decodeURIComponent(u.pathname.replace(/^\//, '').replace(/\.json$/, ''));
     let val = db[node] ?? null;
     if (val && u.searchParams.get('orderBy') === '"fechaIso"') val = aplicarVentanaRegistrosV2(val);
+    else if (val && u.searchParams.get('orderBy') === '"fechaInspeccion"') val = ventanaHistorialOm(val);
     else if (val && u.searchParams.get('limitToLast')) val = ultimosPorClave(val, Number(u.searchParams.get('limitToLast')));
     return json(val);
   };

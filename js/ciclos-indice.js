@@ -20,6 +20,7 @@ import {
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-18b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
+import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-19d';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [
@@ -440,13 +441,17 @@ export function calcularAvanceCiclosPorArea(consolidatedList = [], activosRaw = 
  * Ventana de lectura que usa Control de Ciclos. El portal y Pancha leen con la
  * MISMA ventana para que el universo de equipos sea idéntico.
  *   - ciclos_registros_v2: orderByChild('fechaIso') desde hoy-90 d, limitToLast(800)
- *   - historial_informes: limitToLast(400) por clave
+ *   - historial_informes: orderByChild('fechaInspeccion'), limitToLast(400)
+ *     (antes era limitToLast(400) por CLAVE; la clave empieza con el MH, así que
+ *     quedaban fuera los MH de número bajo como MH2712 aunque fueran los más
+ *     recientes. Misma corrección que informes-om.js, commit fa42eef)
  *   - sap_ordenes_v2: limitToLast(600) por clave (si está vacío, moncon_control_sap_v1)
  */
 export const VENTANA_CICLOS = Object.freeze({
   dias: 90,
   limiteRegistros: 800,
   limiteHistorialOm: 400,
+  campoOrdenHistorialOm: 'fechaInspeccion',
   limiteSap: 600
 });
 
@@ -476,6 +481,46 @@ export function ultimosPorClave(rawMap, n) {
   return Object.fromEntries(keys.slice(-n).map((k) => [k, rawMap[k]]));
 }
 
+function rangoTipoRtdb(v) {
+  if (v === null || v === undefined) return 0;
+  if (v === false) return 1;
+  if (v === true) return 2;
+  if (typeof v === 'number') return 3;
+  if (typeof v === 'string') return 4;
+  return 5;
+}
+
+/** Orden de orderByChild de RTDB: null < false < true < números < textos < objetos; empate por clave. */
+function compararHijoRtdb([ka, a], [kb, b], campo) {
+  const va = a && typeof a === 'object' ? a[campo] : undefined;
+  const vb = b && typeof b === 'object' ? b[campo] : undefined;
+  const ra = rangoTipoRtdb(va);
+  const rb = rangoTipoRtdb(vb);
+  if (ra !== rb) return ra - rb;
+  if ((ra === 3 || ra === 4) && va !== vb) return va < vb ? -1 : 1;
+  return ka < kb ? -1 : (ka > kb ? 1 : 0);
+}
+
+/** Replica orderByChild(campo) + limitToLast(n) de RTDB sobre un nodo leído completo. */
+export function ultimosPorCampo(rawMap, campo, n) {
+  if (!rawMap || typeof rawMap !== 'object') return {};
+  const entries = Object.entries(rawMap).sort((x, y) => compararHijoRtdb(x, y, campo));
+  return Object.fromEntries(entries.slice(-n));
+}
+
+/** Ventana de historial_informes que lee Ciclos (por fechaInspeccion, no por clave). */
+export function ventanaHistorialOm(rawMap) {
+  return ultimosPorCampo(rawMap, VENTANA_CICLOS.campoOrdenHistorialOm, VENTANA_CICLOS.limiteHistorialOm);
+}
+
+/** Fecha de un informe OM como YYYY-MM-DD (acepta ISO, dd-mm-aa y dd/mm/aaaa). */
+function fechaInformeCiclos(rep) {
+  const raw = String((rep && rep.fechaInspeccion) || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) return raw.slice(0, 10);
+  return raw ? parseFlexibleDate(raw) : '';
+}
+
 /** activos_criticos limpio: solo claves MH, con su área real resuelta (igual que ciclos.js). */
 export function limpiarActivosCiclos(raw) {
   const clean = {};
@@ -501,10 +546,11 @@ export function limpiarConfigCiclos(raw) {
 /** Registros de ciclo MH con equipo en mayúsculas y área real resuelta. */
 export function normalizarRegistrosCiclos(list, activosLimpios = {}) {
   const arr = Array.isArray(list) ? list : Object.values(list || {});
-  return arr.filter((r) => r && typeof r === 'object' && esCodigoMhValido(r.e)).map((r) => {
-    const eq = String(r.e || '').trim().toUpperCase();
-    return { ...r, e: eq, a: resolverAreaRealEquipo(eq, r.a || '', activosLimpios) };
-  });
+  return arr
+    .filter((r) => r && typeof r === 'object')
+    .map((r) => ({ r, eq: normalizarCodigoEquipo(r.e) }))
+    .filter(({ eq }) => esCodigoMhValido(eq))
+    .map(({ r, eq }) => ({ ...r, e: eq, a: resolverAreaRealEquipo(eq, r.a || '', activosLimpios) }));
 }
 
 function semanaPmsDeFecha(fechaIso) {
@@ -527,10 +573,11 @@ export function construirRegistrosDerivadosEnVivo({
   // 1. Informes Técnicos OM emitidos en historial_informes
   Object.values(historialInformes || {}).forEach((rep) => {
     if (!rep || typeof rep !== 'object') return;
-    const eq = String(rep.mh || '').trim().toUpperCase();
+    // Código normalizado con dynamox-core ("MH-2712", "mh 2712" y "2712" → MH2712)
+    const eq = normalizarCodigoEquipo(rep.mh || rep.equipo || rep.codigoMh);
     if (!esCodigoMhValido(eq)) return;
 
-    const fecha = String(rep.fechaInspeccion || '').trim();
+    const fecha = fechaInformeCiclos(rep);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
 
     const area = resolverAreaRealEquipo(eq, rep.area || '', activos);
@@ -567,9 +614,7 @@ export function construirRegistrosDerivadosEnVivo({
   const sensorsByMh = new Map();
   Object.values(dynamoxSensores || {}).forEach((s) => {
     if (!s || typeof s !== 'object') return;
-    const rawTag = String(s.tagEquipo || s.mh || '').trim().toUpperCase();
-    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
-    const eq = mhMatch ? mhMatch[1] : rawTag;
+    const eq = tagEquipoDeRegistro(s);
     if (!esCodigoMhValido(eq)) return;
     if (!sensorsByMh.has(eq)) sensorsByMh.set(eq, []);
     sensorsByMh.get(eq).push(s);
@@ -613,9 +658,7 @@ export function construirRegistrosDerivadosEnVivo({
   // 3. Órdenes SAP notificadas / cerradas (NOTI / CTEC)
   Object.values(controlSap || {}).forEach((o) => {
     if (!o || typeof o !== 'object') return;
-    const rawTag = String(o.tagEquipo || '').trim().toUpperCase();
-    const mhMatch = rawTag.match(/\b(MH\d{3,6}[A-Z]?)\b/);
-    const eq = mhMatch ? mhMatch[1] : rawTag;
+    const eq = normalizarCodigoEquipo(o.tagEquipo);
     if (!esCodigoMhValido(eq)) return;
 
     const estadoSap = String(o.estadoSAP || '').trim().toUpperCase();

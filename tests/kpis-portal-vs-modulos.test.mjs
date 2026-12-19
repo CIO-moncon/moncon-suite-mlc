@@ -13,6 +13,7 @@ import {
   VENTANA_CICLOS,
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
+  ventanaHistorialOm,
   limpiarActivosCiclos,
   limpiarConfigCiclos,
   normalizarRegistrosCiclos,
@@ -84,7 +85,7 @@ function comoModuloCiclos() {
   const records = normalizarRegistrosCiclos(Object.values(aplicarVentanaRegistrosV2(ciclosRegistrosV2, AHORA_MS)), activosCriticosMap);
   const eqConfig = limpiarConfigCiclos(configRaw);
   const { derived, extraEquipments } = construirRegistrosDerivadosEnVivo({
-    historialInformes: ultimosPorClave(historialRaw, VENTANA_CICLOS.limiteHistorialOm),
+    historialInformes: ventanaHistorialOm(historialRaw),
     dynamoxSensores: dynamoxRaw,
     controlSap: ultimosPorClave(sapRaw, VENTANA_CICLOS.limiteSap),
     activos: activosCriticosMap
@@ -106,7 +107,7 @@ function comoPortalCiclos() {
     activosRaw,
     registrosRaw: registrosVentana,
     configRaw,
-    historialRaw: ultimosPorClave(historialRaw, VENTANA_CICLOS.limiteHistorialOm),
+    historialRaw: ventanaHistorialOm(historialRaw),
     dynamoxRaw,
     sapRaw: ultimosPorClave(sapRaw, VENTANA_CICLOS.limiteSap),
     refDateStr: HOY
@@ -168,7 +169,7 @@ test('Cableado: portal y módulos usan las funciones compartidas (sin copias loc
   assert.match(index, /resumirKpisCiclos\(estadoCiclos\.list\)/);
   assert.match(index, /calcularKpisDynamox\(state\.dynamoxRaw/);
   assert.match(index, /limitToLast\(VENTANA_CICLOS\.limiteRegistros\)/);
-  assert.match(index, /ultimosPorClave\(state\.historialRaw, VENTANA_CICLOS\.limiteHistorialOm\)/);
+  assert.match(index, /ventanaHistorialOm\(state\.historialRaw\)/);
   assert.equal(/EQUIPOS_BASE_FAENA/.test(index), false, 'no debe quedar un total de equipos fijo en el portal');
   assert.equal(/fueraCiclo28d/.test(index), false, 'el portal no debe usar la regla de cruzarCiclosSap para fuera de ciclo');
 
