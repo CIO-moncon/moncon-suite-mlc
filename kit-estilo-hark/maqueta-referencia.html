@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MONCON Estilo Ciclo del Día</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="hark.css" />
+    <link rel="stylesheet" href="hark-hero.css" />
+    <link rel="stylesheet" href="hark-charts.css" />
+    <style>
+      :root {
+        --x-serif: "Fraunces", Georgia, serif;
+        --x-sans: "Inter", var(--sans);
+        --x-mono: "IBM Plex Mono", ui-monospace, monospace;
+        --x-crit: #C62828;
+        --x-alto: #E65100;
+        --x-medio: #B7791F;
+        --x-normal: #2E7D32;
+        --x-card: rgb(255 255 255 / 0.75);
+        --x-card-solid: rgb(255 255 255 / 0.92);
+        --x-card-edge: rgb(255 255 255 / 0.6);
+        --x-shadow: 0 10px 40px rgb(30 30 50 / 0.12), 0 2px 6px rgb(30 30 50 / 0.06);
+        --x-radius: 18px;
+        --x-tint: #eeeef1;
+      }
+      :root[data-theme="dark"] {
+        --x-tint: #2f3140;
+        --x-card: rgb(28 30 42 / 0.75);
+        --x-card-solid: rgb(30 32 44 / 0.92);
+        --x-card-edge: rgb(255 255 255 / 0.08);
+        --x-shadow: 0 10px 40px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
+      }
+      body { background: #1b1f2e; font-family: var(--x-sans); transition: color 1.5s var(--ease-out); }
+      .page { max-width: 1240px; gap: 20px; padding-block: 16px 32px; }
+
+      /* Background: six stacked gradients, cross-faded */
+      .x-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+      .x-bg i { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease; }
+      .x-bg i.is-on { opacity: 1; }
+      .x-bg [data-p="madrugada"] { background: linear-gradient(160deg, #23284a 0%, #353a5c 50%, #4a5266 100%); }
+      .x-bg [data-p="amanecer"] { background: linear-gradient(160deg, #f6cdb4 0%, #e8c5c8 45%, #c9bde0 100%); }
+      .x-bg [data-p="manana"] { background: linear-gradient(160deg, #d3e5f2 0%, #e9eef0 50%, #f6efdf 100%); }
+      .x-bg [data-p="tarde"] { background: linear-gradient(160deg, #c3d6e8 0%, #dfe0dc 50%, #ecdcc0 100%); }
+      .x-bg [data-p="atardecer"] { background: linear-gradient(160deg, #f3c9a2 0%, #dfaab0 50%, #b6a5d2 100%); }
+      .x-bg [data-p="noche"] { background: linear-gradient(160deg, #18213a 0%, #222838 55%, #2a2b30 100%); }
+
+      /* Header */
+      .x-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+      .x-mark { font: 600 14px/1 var(--x-sans); letter-spacing: 0.22em; display: flex; align-items: center; gap: 8px; }
+      .x-mark::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: currentColor; transform: rotate(45deg); }
+      .x-phases { display: flex; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--x-card); border: 1px solid var(--x-card-edge);
+        backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); box-shadow: var(--x-shadow);
+        overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+      .x-phases button { all: unset; cursor: pointer; white-space: nowrap; font: 500 13px/1 var(--x-sans); padding: 0 12px; min-height: var(--tap); min-width: var(--tap); justify-content: center;
+        display: inline-flex; align-items: center; border-radius: var(--r-pill); color: var(--text-primary); transition: background var(--dur-quick) var(--ease-out); }
+      .x-phases button:hover { background: var(--hover-wash); }
+      .x-phases button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
+      .x-phases button[aria-pressed="true"] { background: var(--fill-primary); color: var(--text-primary-on); }
+      .x-greet h1 { font: 400 clamp(36px, 5.5vw, 60px)/1.05 var(--x-serif); letter-spacing: -0.015em; margin: 12px 0 8px; }
+      .x-greet p { margin: 0; font: 400 14px/1.4 var(--x-sans); opacity: 0.82; }
+      .x-greet p span { font-family: var(--x-mono); font-variant-numeric: tabular-nums; }
+
+      /* Layout */
+      .x-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+      @media (min-width: 1000px) { .x-grid { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); } }
+      .x-left { display: grid; gap: 20px; min-width: 0; }
+      .x-card { background: var(--x-card); border: 1px solid var(--x-card-edge); border-radius: var(--x-radius); box-shadow: var(--x-shadow);
+        backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); padding: 20px; min-width: 0;
+        transition: background 1.5s ease; animation: x-rise 200ms var(--ease-out) both; }
+      .x-card--data { background: var(--x-card-solid); }
+      @keyframes x-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .x-card { animation: none; } .x-bg i, body, .x-card { transition: none; } }
+      .x-sec-title { font: 400 22px/1.2 var(--x-serif); margin: 0 0 4px; }
+      .x-sec-sub { font: 400 13px/1.4 var(--x-sans); color: var(--text-secondary); margin: 0 0 16px; }
+      .x-label { font: 500 12px/1.3 var(--x-sans); color: var(--text-secondary); letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
+      .x-num { font-family: var(--x-mono); font-variant-numeric: tabular-nums; }
+
+      /* KPI */
+      .x-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+      .x-kpi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; }
+      .x-left > section { min-width: 0; }
+      .x-kpi__fig { font: 500 40px/1 var(--x-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 6px 0 0; }
+      .x-kpi__fig small { font-size: 18px; color: var(--text-secondary); font-weight: 400; }
+      .x-kpi__name { font: 500 14px/1.3 var(--x-sans); margin: 0; display: flex; align-items: center; gap: 8px; }
+      .x-kpi__ctx { font: 400 13px/1.3 var(--x-sans); color: var(--text-secondary); margin: 0; }
+      .x-kpi__ctx b { font-family: var(--x-mono); font-weight: 400; font-variant-numeric: tabular-nums; }
+      .x-spark { height: 36px; margin-top: 6px; position: relative; min-width: 0; width: 100%; overflow: hidden; }
+      .x-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.5); }
+      :root[data-theme="dark"] .x-dot { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12); }
+      .x-dot--crit { background: var(--x-crit); } .x-dot--alto { background: var(--x-alto); }
+      .x-dot--medio { background: var(--x-medio); } .x-dot--normal { background: var(--x-normal); }
+
+      /* Equipment */
+      .x-equip { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 720px) { .x-equip { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr); align-items: center; } }
+      .x-equip__id { font: 400 48px/1 var(--x-serif); margin: 8px 0 12px; }
+      .x-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); font: 600 12px/1 var(--x-sans); }
+      .x-badge--medio { background: var(--x-medio); color: #1d1d1f; }
+      .x-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0; }
+      .x-facts div { padding: 12px 14px; border-radius: var(--r-s); background: var(--x-tint); }
+      .x-more { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-s); background: var(--x-tint); font: 400 13px/1.45 var(--x-sans); }
+      .x-more[hidden] { display: none; }
+      .x-facts dt { font: 400 12px/1.3 var(--x-sans); color: var(--text-secondary); margin-bottom: 4px; }
+      .x-facts dd { margin: 0; font: 500 17px/1.2 var(--x-mono); font-variant-numeric: tabular-nums; }
+      .x-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .x-btn { all: unset; box-sizing: border-box; cursor: pointer; min-height: var(--tap); padding: 0 16px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 6px;
+        font: 500 14px/1 var(--x-sans); border: 1px solid var(--stroke-primary); color: var(--text-primary); background: transparent; transition: background var(--dur-quick) var(--ease-out), opacity var(--dur-quick); }
+      .x-btn:hover { background: var(--hover-wash); }
+      .x-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+      .x-btn--primary { background: var(--fill-primary); color: var(--text-primary-on); border-color: transparent; }
+      .x-btn--primary:hover { background: var(--fill-primary); opacity: 0.88; }
+      .x-btn[disabled] { cursor: default; opacity: 0.55; }
+      .x-btn.is-done { background: var(--x-normal); color: #fff; opacity: 1; }
+
+      /* Heatmap */
+      .x-heat { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+      .x-heat th { font: 500 12px/1.2 var(--x-sans); color: var(--text-secondary); text-align: left; padding: 0 6px 0 0; }
+      .x-heat thead th { text-align: center; font-family: var(--x-mono); padding: 0 0 4px; }
+      .x-heat thead th:first-child { width: 84px; }
+      .x-heat td { height: 34px; border-radius: 6px; padding: 0; }
+
+      .x-lv0 { background: var(--x-normal); } .x-lv1 { background: var(--x-medio); } .x-lv2 { background: var(--x-alto); } .x-lv3 { background: var(--x-crit); }
+      .x-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 0; padding: 0; list-style: none; font: 400 13px/1 var(--x-sans); color: var(--text-secondary); }
+      .x-legend li { display: flex; align-items: center; gap: 6px; }
+      .x-legend i { width: 14px; height: 14px; border-radius: 4px; }
+
+      /* Chat */
+      .x-chat { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+      @media (min-width: 1000px) { .x-chat { position: sticky; top: 16px; max-height: calc(100vh - 32px); } }
+      .x-chat__head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--stroke-secondary); }
+      .x-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 500 16px/1 var(--x-serif);
+        background: linear-gradient(135deg, #f3c9a2, #b6a5d2); color: #1d1d1f; flex: none; }
+      .x-chat__head h2 { font: 400 22px/1.1 var(--x-serif); margin: 0; }
+      .x-chat__head p { margin: 2px 0 0; font: 400 12px/1.3 var(--x-sans); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+      .x-chat__log { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+      .x-msg { max-width: 92%; font: 400 14px/1.45 var(--x-sans); }
+      .x-msg--me { align-self: flex-end; background: var(--fill-primary); color: var(--text-primary-on); padding: 10px 14px; border-radius: 16px 16px 4px 16px; }
+      .x-msg--bot { align-self: flex-start; display: grid; gap: 8px; }
+      .x-bubble { background: var(--x-tint); padding: 10px 14px; border-radius: 16px 16px 16px 4px; margin: 0; }
+      .x-bubble strong { font-weight: 600; }
+      .x-mini { background: var(--x-card-solid); border: 1px solid var(--stroke-secondary); border-radius: var(--r-s); padding: 4px 12px; }
+      .x-mini table { width: 100%; border-collapse: collapse; font: 400 13px/1.3 var(--x-sans); }
+      .x-mini th, .x-mini td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--stroke-secondary); vertical-align: top; }
+      .x-mini tr:last-child > * { border-bottom: 0; }
+      .x-mini thead th { font: 500 12px/1.2 var(--x-sans); color: var(--text-secondary); }
+      .x-mini tbody th { font-weight: 500; }
+      .x-mini td small { display: block; color: var(--text-secondary); font: 400 12px/1.3 var(--x-mono); }
+      .x-source { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--stroke-primary);
+        font: 400 12px/1 var(--x-sans); color: var(--text-secondary); }
+      .x-source::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--x-normal); }
+      .x-prop { background: var(--x-card-solid); border: 1px solid var(--stroke-primary); border-left: 3px solid var(--x-alto); border-radius: var(--r-s); padding: 14px; }
+      .x-prop h3 { font: 400 18px/1.2 var(--x-serif); margin: 4px 0 10px; }
+      .x-prop dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font: 400 13px/1.3 var(--x-sans); }
+      .x-prop dt { color: var(--text-secondary); }
+      .x-prop dd { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+      .x-prop .x-actions { margin-top: 14px; }
+      .x-typing { align-self: flex-start; display: inline-flex; gap: 4px; padding: 14px 16px; border-radius: 16px 16px 16px 4px; background: var(--x-tint); }
+      .x-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-secondary); animation: x-blink 1.2s infinite ease-in-out; }
+      .x-typing i:nth-child(2) { animation-delay: 0.15s; } .x-typing i:nth-child(3) { animation-delay: 0.3s; }
+      @keyframes x-blink { 0%, 80%, 100% { opacity: 0.3; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
+      @media (prefers-reduced-motion: reduce) { .x-typing i { animation: none; opacity: 0.6; } }
+      .x-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--stroke-secondary); }
+      .x-input input { flex: 1; min-width: 0; min-height: var(--tap); border-radius: var(--r-pill); border: 1px solid var(--stroke-primary); background: var(--x-card-solid);
+        color: var(--text-primary); padding: 0 16px; font: 400 14px var(--x-sans); }
+      .x-input input::placeholder { color: var(--text-secondary); }
+      .x-input input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+      .x-send { all: unset; cursor: pointer; width: var(--tap); height: var(--tap); border-radius: 50%; display: grid; place-items: center; background: var(--fill-primary); color: var(--text-primary-on); flex: none; }
+      .x-send:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+      .x-foot { text-align: center; font: 400 12px/1.4 var(--x-sans); opacity: 0.8; margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <div class="x-bg" aria-hidden="true">
+      <i data-p="madrugada"></i><i data-p="amanecer"></i><i data-p="manana"></i><i data-p="tarde"></i><i data-p="atardecer"></i><i data-p="noche"></i>
+    </div>
+    <div class="page" id="top">
+      <header class="x-top">
+        <span class="x-mark">MONCON</span>
+        <div class="x-phases" role="group" aria-label="Vista previa de la fase del día">
+          <button type="button" data-phase="madrugada">Madrugada</button>
+          <button type="button" data-phase="amanecer">Amanecer</button>
+          <button type="button" data-phase="manana">Mañana</button>
+          <button type="button" data-phase="tarde">Tarde</button>
+          <button type="button" data-phase="atardecer">Atardecer</button>
+          <button type="button" data-phase="noche">Noche</button>
+          <button type="button" data-phase="auto" aria-pressed="true">Auto</button>
+        </div>
+      </header>
+
+      <div class="x-greet">
+        <h1 id="greet">Buenos días, Francisco</h1>
+        <p>Mina Los Colorados · Unidad CPM · actualizado <span>08:30</span></p>
+      </div>
+
+      <main class="main x-grid">
+        <div class="x-left">
+          <section id="inicio" aria-label="Inicio">
+            <div class="x-kpis">
+              <article class="x-card x-kpi" style="animation-delay:0ms">
+                <p class="x-kpi__name"><span class="x-dot x-dot--crit" aria-hidden="true"></span>Críticos activos</p>
+                <p class="x-kpi__fig">3</p>
+                <p class="x-kpi__ctx">de <b>193</b> activos críticos</p>
+                <div class="x-spark"><canvas id="sp-criticos" role="img" aria-label="Tendencia de críticos activos, últimas 8 semanas"></canvas></div>
+              </article>
+              <article class="x-card x-kpi" style="animation-delay:40ms">
+                <p class="x-kpi__name"><span class="x-dot x-dot--alto" aria-hidden="true"></span>Hallazgos abiertos</p>
+                <p class="x-kpi__fig">18</p>
+                <p class="x-kpi__ctx"><b>2</b> críticos</p>
+                <div class="x-spark"><canvas id="sp-hallazgos" role="img" aria-label="Tendencia de hallazgos abiertos, últimas 8 semanas"></canvas></div>
+              </article>
+              <article class="x-card x-kpi" style="animation-delay:80ms">
+                <p class="x-kpi__name"><span class="x-dot x-dot--medio" aria-hidden="true"></span>Cumplimiento de ciclo</p>
+                <p class="x-kpi__fig">45<small> %</small></p>
+                <p class="x-kpi__ctx"><b>120</b> de <b>267</b> equipos</p>
+                <div class="x-spark"><canvas id="sp-ciclo" role="img" aria-label="Tendencia del cumplimiento de ciclo, últimas 8 semanas"></canvas></div>
+              </article>
+              <article class="x-card x-kpi" style="animation-delay:120ms">
+                <p class="x-kpi__name"><span class="x-dot x-dot--normal" aria-hidden="true"></span>Adherencia PMS</p>
+                <p class="x-kpi__fig">100<small> %</small></p>
+                <p class="x-kpi__ctx"><b>36</b> de <b>36</b></p>
+                <div class="x-spark"><canvas id="sp-pms" role="img" aria-label="Tendencia de adherencia PMS, últimas 8 semanas"></canvas></div>
+              </article>
+              <article class="x-card x-kpi" style="animation-delay:160ms">
+                <p class="x-kpi__name"><span class="x-dot x-dot--medio" aria-hidden="true"></span>Dynamox sin gateway o &gt;15 días</p>
+                <p class="x-kpi__fig">719</p>
+                <p class="x-kpi__ctx">de <b>776</b> sensores</p>
+                <div class="x-spark"><canvas id="sp-dynamox" role="img" aria-label="Tendencia de sensores Dynamox sin gateway, últimas 8 semanas"></canvas></div>
+              </article>
+              <article class="x-card x-kpi" style="animation-delay:200ms">
+                <p class="x-kpi__name">Emergentes</p>
+                <p class="x-kpi__fig">3</p>
+                <p class="x-kpi__ctx">esta semana</p>
+                <div class="x-spark"><canvas id="sp-emergentes" role="img" aria-label="Tendencia de emergentes, últimas 8 semanas"></canvas></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="x-card" id="equipo" aria-labelledby="equipo-t" style="animation-delay:240ms">
+            <div class="x-equip">
+              <div>
+                <p class="x-label">Equipo destacado</p>
+                <h2 class="x-equip__id" id="equipo-t">MH2712</h2>
+                <span class="x-badge x-badge--medio">Zona C</span>
+              </div>
+              <div>
+                <dl class="x-facts">
+                  <div><dt>Zona ISO 20816-3</dt><dd>C</dd></div>
+                  <div><dt>Hallazgo</dt><dd>1.495,11 CPM</dd></div>
+                  <div><dt>OM</dt><dd>31737685</dd></div>
+                  <div><dt>Última medición</dt><dd>17-12-2026</dd></div>
+                </dl>
+                <div class="x-actions">
+                  <button type="button" class="x-btn" id="ver360" aria-expanded="false" aria-controls="more360">Ver 360°</button>
+                  <button type="button" class="x-btn x-btn--primary" id="askPancha">Pedir análisis a Pancha</button>
+                </div>
+                <p class="x-more" id="more360" hidden>Vista 360° (maqueta): área Molienda · <span class="x-num">7,4 mm/s RMS</span> · <span class="x-num">+18 %</span> en 30 días · <span class="x-num">39</span> días fuera de ciclo.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="x-card x-card--data" id="calor" aria-labelledby="calor-t" style="animation-delay:280ms">
+            <h2 class="x-sec-title" id="calor-t">Mapa de calor</h2>
+            <p class="x-sec-sub">Severidad máxima por área y semana PMS</p>
+            <table class="x-heat" id="heat"></table>
+            <ul class="x-legend">
+              <li><i class="x-lv0" aria-hidden="true"></i>Normal</li>
+              <li><i class="x-lv1" aria-hidden="true"></i>Medio</li>
+              <li><i class="x-lv2" aria-hidden="true"></i>Alto</li>
+              <li><i class="x-lv3" aria-hidden="true"></i>Crítico</li>
+            </ul>
+          </section>
+        </div>
+
+        <aside class="x-card x-chat" id="pancha" aria-labelledby="pancha-t" style="animation-delay:120ms">
+          <div class="x-chat__head">
+            <span class="x-avatar" aria-hidden="true">P</span>
+            <div>
+              <h2 id="pancha-t">Pancha</h2>
+              <p><span class="x-dot x-dot--normal" aria-hidden="true"></span>Asistente de confiabilidad · en línea</p>
+            </div>
+          </div>
+          <div class="x-chat__log" id="log" aria-live="polite">
+            <p class="x-msg x-msg--me">¿Cuántos equipos están fuera de ciclo?</p>
+            <div class="x-msg x-msg--bot">
+              <p class="x-bubble"><strong>147 equipos están fuera de ciclo hoy.</strong> Lo más urgente está en Molienda.</p>
+              <div class="x-mini">
+                <table>
+                  <thead><tr><th scope="col">Área</th><th scope="col">Fuera de ciclo</th><th scope="col">Más atrasado</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Molienda</th><td class="x-num">41</td><td>MH2712<small>39 días</small></td></tr>
+                    <tr><th scope="row">Correas</th><td class="x-num">33</td><td>MH1804<small>35 días</small></td></tr>
+                    <tr><th scope="row">Bombas</th><td class="x-num">28</td><td>MH3107<small>33 días</small></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <span class="x-source">Fuente: Ciclos · <span class="x-num">18-12-2026 08:30</span></span>
+            </div>
+            <p class="x-msg x-msg--me">Analiza MH2712</p>
+            <div class="x-msg x-msg--bot">
+              <p class="x-bubble"><strong>MH2712 está en Zona C por vibración</strong> (<span class="x-num">7,4 mm/s RMS</span>, ISO 20816-3) y sube <span class="x-num">18 %</span> en 30 días. Probable desalineamiento.</p>
+              <div class="x-prop">
+                <p class="x-label">Propuesta</p>
+                <h3>Crear hallazgo</h3>
+                <dl>
+                  <dt>Criticidad</dt><dd><span class="x-dot x-dot--alto" aria-hidden="true"></span>Alta</dd>
+                  <dt>Norma</dt><dd>ISO 20816-3</dd>
+                  <dt>Plazo</dt><dd><span class="x-num">7</span> días</dd>
+                </dl>
+                <div class="x-actions">
+                  <button type="button" class="x-btn x-btn--primary" id="approve">Aprobar</button>
+                  <button type="button" class="x-btn" id="discard">Descartar</button>
+                </div>
+              </div>
+            </div>
+            <div class="x-typing" id="typing" role="status" aria-label="Pancha está escribiendo"><i></i><i></i><i></i></div>
+          </div>
+          <div class="x-input">
+            <input id="ask" type="text" aria-label="Pregúntale a Pancha" placeholder="Pregúntale a Pancha…" autocomplete="off" />
+            <button type="button" class="x-send" id="send" aria-label="Enviar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </div>
+        </aside>
+      </main>
+
+      <p class="x-foot">Maqueta de diseño · datos de ejemplo · MONCON Suite</p>
+    </div>
+
+    <script type="application/json" id="spark-data">
+      {
+        "sp-criticos": [5, 4, 4, 6, 5, 4, 3, 3],
+        "sp-hallazgos": [12, 14, 13, 15, 17, 16, 19, 18],
+        "sp-ciclo": [58, 55, 53, 51, 49, 48, 46, 45],
+        "sp-pms": [94, 97, 97, 100, 100, 100, 100, 100],
+        "sp-dynamox": [640, 655, 668, 680, 692, 701, 712, 719],
+        "sp-emergentes": [1, 2, 1, 4, 2, 3, 2, 3]
+      }
+    </script>
+    <script type="application/json" id="heat-data">
+      {
+        "weeks": [46, 47, 48, 49, 50, 51],
+        "rows": [
+          ["Chancado", [0, 0, 1, 1, 0, 1]],
+          ["Molienda", [1, 2, 2, 3, 3, 2]],
+          ["Correas", [0, 1, 1, 2, 2, 1]],
+          ["Bombas", [1, 1, 2, 2, 1, 2]],
+          ["Harneros", [0, 0, 0, 1, 1, 0]],
+          ["SSEE", [0, 0, 0, 0, 1, 0]]
+        ]
+      }
+    </script>
+    <script src="hark.js"></script>
+    <script src="chart.js"></script>
+    <script src="datalabels.js"></script>
+    <script src="hark-charts.js"></script>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var PHASES = {
+          madrugada: { dark: true, greet: "Buenas noches" },
+          amanecer: { dark: false, greet: "Buenos días" },
+          manana: { dark: false, greet: "Buenos días" },
+          tarde: { dark: false, greet: "Buenas tardes" },
+          atardecer: { dark: false, greet: "Buenas tardes" },
+          noche: { dark: true, greet: "Buenas noches" }
+        };
+        var BASE = { madrugada: "#2c3150", amanecer: "#e8c5c8", manana: "#e9eef0", tarde: "#dfe0dc", atardecer: "#dfaab0", noche: "#1f2535" };
+
+        function autoPhase() {
+          var h;
+          try {
+            h = parseInt(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "America/Santiago" }).format(new Date()), 10);
+          } catch (e) { h = new Date().getHours(); }
+          if (h < 5) return "madrugada";
+          if (h < 7) return "amanecer";
+          if (h < 12) return "manana";
+          if (h < 18) return "tarde";
+          if (h < 21) return "atardecer";
+          return "noche";
+        }
+
+        function apply(choice) {
+          var p = choice === "auto" ? autoPhase() : choice;
+          var cfg = PHASES[p];
+          root.setAttribute("data-theme", cfg.dark ? "dark" : "light");
+          document.body.style.background = BASE[p];
+          document.querySelectorAll(".x-bg i").forEach(function (el) { el.classList.toggle("is-on", el.dataset.p === p); });
+          document.querySelectorAll(".x-phases button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.phase === choice)); });
+          document.getElementById("greet").textContent = cfg.greet + ", Francisco";
+        }
+        document.querySelectorAll(".x-phases button").forEach(function (b) {
+          b.addEventListener("click", function () { apply(b.dataset.phase); });
+        });
+        apply("auto");
+        setInterval(function () {
+          var on = document.querySelector('.x-phases [aria-pressed="true"]');
+          if (on && on.dataset.phase === "auto") apply("auto");
+        }, 60000);
+
+        // Heatmap
+        var heat = Hark.data("heat-data");
+        var names = ["Normal", "Medio", "Alto", "Crítico"];
+        var table = document.getElementById("heat");
+        table.setAttribute("aria-label", "Severidad por área y semana PMS 46 a 51");
+        var thead = document.createElement("thead"), hr = document.createElement("tr");
+        var corner = document.createElement("th");
+        corner.setAttribute("scope", "col");
+        corner.setAttribute("aria-label", "Área");
+        hr.appendChild(corner);
+        heat.weeks.forEach(function (w) {
+          var th = document.createElement("th"); th.scope = "col"; th.textContent = "S" + w; th.title = "Semana PMS " + w; hr.appendChild(th);
+        });
+        thead.appendChild(hr); table.appendChild(thead);
+        var tb = document.createElement("tbody");
+        heat.rows.forEach(function (r) {
+          var tr = document.createElement("tr"), th = document.createElement("th");
+          th.scope = "row"; th.textContent = r[0]; tr.appendChild(th);
+          r[1].forEach(function (lv, i) {
+            var td = document.createElement("td"); td.className = "x-lv" + lv;
+            td.title = r[0] + " · semana " + heat.weeks[i] + ": " + names[lv];
+            td.setAttribute("aria-label", names[lv]);
+            tr.appendChild(td);
+          });
+          tb.appendChild(tr);
+        });
+        table.appendChild(tb);
+
+        // Sparklines
+        var spark = Hark.data("spark-data");
+        Object.keys(spark).forEach(function (id) {
+          var vals = spark[id];
+          new Chart(document.getElementById(id), {
+            type: "line",
+            data: { labels: vals.map(function (_, i) { return "S" + (44 + i); }), datasets: [{ label: "Tendencia", data: vals, fill: true }] },
+            options: {
+              maintainAspectRatio: false,
+              layout: { padding: 2 },
+              scales: { x: { display: false }, y: { display: false } },
+              plugins: { legend: { display: false }, tooltip: { enabled: false } },
+              elements: { point: { radius: 0, hoverRadius: 0 } },
+              events: []
+            }
+          });
+        });
+
+        // Approve mock
+        var approve = document.getElementById("approve"), discard = document.getElementById("discard");
+        approve.addEventListener("click", function () {
+          approve.disabled = true; discard.disabled = true;
+          approve.textContent = "Aplicando…";
+          setTimeout(function () { approve.textContent = "Aplicado ✓"; approve.classList.add("is-done"); }, 1100);
+        });
+        discard.addEventListener("click", function () {
+          discard.textContent = "Descartado"; discard.disabled = true; approve.disabled = true;
+        });
+
+        // Send mock
+        var input = document.getElementById("ask"), log = document.getElementById("log"), typing = document.getElementById("typing");
+        function post(t) {
+          var p = document.createElement("p"); p.className = "x-msg x-msg--me"; p.textContent = t;
+          log.insertBefore(p, typing);
+          log.scrollTop = log.scrollHeight;
+        }
+        function send() {
+          var t = input.value.trim() || "¿Qué equipos reviso primero hoy?";
+          post(t);
+          input.value = "";
+        }
+        document.getElementById("send").addEventListener("click", send);
+        input.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+
+        var v360 = document.getElementById("ver360"), more = document.getElementById("more360");
+        v360.addEventListener("click", function () {
+          var open = more.hidden;
+          more.hidden = !open;
+          v360.setAttribute("aria-expanded", String(open));
+          v360.textContent = open ? "Ocultar 360°" : "Ver 360°";
+        });
+        document.getElementById("askPancha").addEventListener("click", function () {
+          post("Pancha, analiza MH2712 en detalle");
+          document.getElementById("pancha").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      })();
+    </script>
+  </body>
+</html>

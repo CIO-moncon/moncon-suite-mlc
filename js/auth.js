@@ -910,16 +910,21 @@ function addAccessUi() {
   const slot = document.getElementById('authAccessSlot');
   if (slot) {
     btn.className = 'inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-rose-600 transition';
-    slot.appendChild(chip);
+    // Chip duplicado omitido en #authAccessSlot (el rol ya se muestra junto al saludo).
     slot.appendChild(btn);
     return;
   }
 
   const backLink = findTopbarAnchor();
   if (backLink && backLink.parentElement && !isLoginPage()) {
+    const navActions = document.querySelector('header .moncon-nav-actions');
     btn.className = 'inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-rose-600 transition';
-    backLink.parentElement.appendChild(chip);
-    backLink.parentElement.appendChild(btn);
+    if (navActions) {
+      backLink.parentElement.style.display = 'none';
+      navActions.appendChild(btn);
+    } else {
+      backLink.parentElement.appendChild(btn);
+    }
     return;
   }
 

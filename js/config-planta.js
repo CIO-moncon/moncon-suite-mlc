@@ -42,7 +42,7 @@ export const CONFIG_PLANTA = {
   // ---------------------------------------------------------------------------
   navegacion: [
     { id: 'portal', href: './index.html', etiqueta: 'Portal', icono: 'fa-gauge-high', roles: [] },
-    { id: 'ciclos', href: './ciclos.html', etiqueta: 'Ciclos', icono: 'fa-gauge-dial', roles: [] },
+    { id: 'ciclos', href: './ciclos.html', etiqueta: 'Ciclos', icono: 'fa-rotate', roles: [] },
     { id: 'hallazgos', href: './hallazgos.html', etiqueta: 'Hallazgos', icono: 'fa-clipboard-check', roles: [] },
     { id: 'terreno', href: './terreno.html', etiqueta: 'Terreno PWA', icono: 'fa-mobile-screen-button', roles: [] },
     { id: 'dynamox', href: './sensores-dynamox.html', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast', roles: [] },

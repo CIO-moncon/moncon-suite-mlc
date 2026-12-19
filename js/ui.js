@@ -391,7 +391,8 @@ function buildNav() {
   slot.className = 'flex items-center gap-1.5';
   actions.append(presenceSlot, slot);
 
-  controls.append(links, actions);
+  // Todas las pestañas de módulos viven en el cajón "Menú" para mantener la barra superior compacta
+  controls.append(actions);
   nav.append(brand, controls);
   return nav;
 }
@@ -496,7 +497,11 @@ function toggleTheme() {
 }
 
 function mountThemeToggle() {
-  if (document.getElementById('themeToggle')) {
+  const existing = document.getElementById('themeToggle');
+  if (existing) existing.remove();
+  mountEditModeToggle();
+  return;
+  if (false) {
     updateThemeToggle();
     return;
   }
@@ -508,8 +513,11 @@ function mountThemeToggle() {
   btn.type = 'button';
   btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-sm cursor-pointer select-none';
   btn.addEventListener('click', () => { toggleTheme(); });
-  slot.appendChild(btn);
-  updateThemeToggle();
+  // En skin Hark el selector Automático ya cubre claro/oscuro; no duplicar "Modo Sala / Modo Terreno"
+  if (document.documentElement.getAttribute('data-skin') !== 'hark') {
+    slot.appendChild(btn);
+    updateThemeToggle();
+  }
   mountEditModeToggle();
 }
 
@@ -1478,25 +1486,115 @@ window.MonconUI = {
 })();
 
 // ============================================================================
-// Menú hamburguesa bajo 768 px para navegación principal
+// Menú desplegable global de módulos (Hark frosted-glass)
 // ============================================================================
 (function initMobileNavToggle() {
   function setup() {
-    const nav = document.querySelector('header .moncon-nav, header nav');
-    if (!nav || document.getElementById('monconMobileNavBtn')) return;
+    const anchor = document.querySelector('header .moncon-nav, header nav, header .max-w-\\[1500px\\], header .max-w-\\[1600px\\], header > div');
+    if (!anchor || document.getElementById('monconMobileNavBtn')) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'relative inline-block';
+    wrap.style.position = 'relative';
+    wrap.style.zIndex = '60';
+
     const btn = document.createElement('button');
     btn.id = 'monconMobileNavBtn';
     btn.type = 'button';
     btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'Abrir menú de navegación');
-    btn.className = 'md:hidden mp-btn px-3 py-2 text-xs font-bold mb-2';
-    btn.innerHTML = '<i class="fa-solid fa-bars mr-1.5"></i>Menú';
-    nav.classList.add('hidden', 'md:flex');
-    nav.parentNode.insertBefore(btn, nav);
-    btn.addEventListener('click', () => {
-      const isHidden = nav.classList.toggle('hidden');
-      btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-label', 'Abrir menú de módulos');
+    btn.className = 'dia-btn inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold';
+    btn.style.cursor = 'pointer';
+    btn.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i><span>Menú</span>';
+
+    const panel = document.createElement('div');
+    panel.id = 'monconModulesDropdown';
+    panel.setAttribute('role', 'menu');
+    panel.hidden = true;
+    panel.style.cssText = [
+      'position:absolute',
+      'left:0',
+      'top:calc(100% + 8px)',
+      'min-width:240px',
+      'max-height:70vh',
+      'overflow-y:auto',
+      'padding:8px',
+      'border-radius:20px',
+      'background:var(--hark-data-bg, rgba(29,29,31,0.92))',
+      'backdrop-filter:blur(40px) saturate(1.6)',
+      '-webkit-backdrop-filter:blur(40px) saturate(1.6)',
+      'border:1px solid var(--hark-glass-border, rgba(255,255,255,0.16))',
+      'box-shadow:0 18px 48px rgba(0,0,0,0.32)',
+      'display:grid',
+      'gap:2px',
+      'z-index:9999'
+    ].join(';');
+
+    const currentPage = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    const items = Array.isArray(CONFIG_PLANTA.navegacion) ? CONFIG_PLANTA.navegacion : [];
+    items.forEach((item) => {
+      const a = document.createElement('a');
+      a.href = item.href;
+      a.setAttribute('role', 'menuitem');
+      const isCurrent = String(item.href || '').toLowerCase().endsWith(currentPage);
+      if (isCurrent) {
+        a.classList.add('is-active');
+        a.setAttribute('aria-current', 'page');
+      }
+      a.style.cssText = [
+        'display:flex',
+        'align-items:center',
+        'gap:10px',
+        'padding:10px 14px',
+        'border-radius:14px',
+        'font-size:14px',
+        'font-weight:' + (isCurrent ? '600' : '500'),
+        'text-decoration:none'
+      ].join(';');
+      a.innerHTML = `<i class="fa-solid ${item.icono}" aria-hidden="true" style="width:16px;text-align:center;"></i><span>${escapeText(item.etiqueta)}</span>`;
+      if (Array.isArray(item.roles) && item.roles.length) {
+        a.setAttribute('data-roles', item.roles.join(','));
+      }
+      panel.appendChild(a);
     });
+
+    const toggle = (open) => {
+      const next = typeof open === 'boolean' ? open : panel.hidden;
+      panel.hidden = !next;
+      panel.style.display = next ? 'grid' : 'none';
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    };
+    toggle(false);
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggle();
+    });
+    document.addEventListener('click', (e) => {
+      if (!wrap.contains(e.target)) toggle(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') toggle(false);
+    });
+
+    wrap.append(btn, panel);
+    const brandSlot = document.querySelector('header .moncon-nav-brand');
+    if (brandSlot) {
+      brandSlot.style.display = 'flex';
+      brandSlot.style.alignItems = 'center';
+      brandSlot.style.gap = '12px';
+      brandSlot.insertBefore(wrap, brandSlot.firstChild);
+    } else {
+      anchor.parentNode.insertBefore(wrap, anchor);
+    }
+
+    // Mover el bloque de usuario/Salir (#authAccessSlot) a la barra principal (lugar de Modo Sala)
+    const authSlot = document.getElementById('authAccessSlot');
+    const navActions = document.querySelector('header .moncon-nav-actions');
+    if (authSlot && navActions && !navActions.contains(authSlot)) {
+      navActions.appendChild(authSlot);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
   else setup();

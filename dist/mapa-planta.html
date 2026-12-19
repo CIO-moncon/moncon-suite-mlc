@@ -6,7 +6,8 @@
   <title>Mapa Interactivo Multi-Nivel y Criticidad | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf-CUF9nAnt.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
-  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
@@ -143,7 +144,8 @@
       color: var(--mp-text);
       border-color: var(--mp-border);
     }
-  </style>
+  </style>
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión -->
   <style>
@@ -154,13 +156,15 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" crossorigin src="./assets/mapaPlanta-Dyn5OMqP.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/tarjetas-2V7jB93Z.js">
+  <script type="module" crossorigin src="./assets/mapaPlanta-CUadCpkp.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/tarjetas-YugLJuFg.js">
+  <link rel="modulepreload" crossorigin href="./assets/ui-CWi3Zoxw.js">
   <link rel="modulepreload" crossorigin href="./assets/tv-kpR8DJQz.js">
-  <link rel="modulepreload" crossorigin href="./assets/audit-Bd_7vim_.js">
+  <link rel="modulepreload" crossorigin href="./assets/audit-Qurwa2Gt.js">
   <link rel="modulepreload" crossorigin href="./assets/utils-dyntyUhs.js">
   <link rel="modulepreload" crossorigin href="./assets/pdf-report-Dj1BI-6N.js">
-  <link rel="stylesheet" crossorigin href="./assets/tarjetas-BO694eJs.css">
+  <link rel="stylesheet" crossorigin href="./assets/tarjetas-C_Xkawiy.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BYdu3R_5.css">
 <link rel="manifest" href="./manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="./registerSW.js"></script></head>
 <body class="mp-module min-h-screen flex flex-col">
 

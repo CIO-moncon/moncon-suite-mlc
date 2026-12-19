@@ -29,14 +29,14 @@
 }
 
 :root {
-  /* Tipografía propia MONCON (piloto con fallbacks locales; @fontsource en build Vite) */
-  --font-display: 'Fraunces', 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Tipografía alineada a Hark (Geist + Geist Mono OFL, sin serif) */
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Identidad MONCON */
-  --moncon-acento: #0B5FA5;
-  --moncon-acento-hover: #084B83;
+  /* Identidad alineada a --fill-primary de Hark */
+  --moncon-acento: var(--fill-primary, #1d1d1f);
+  --moncon-acento-hover: var(--text-secondary, #636366);
 
   /* Alarmas ISA-18.2 FIJAS en todas las fases y modos (WCAG AA >= 4.5:1 con texto blanco) */
   --isa-crit: #C62828;
@@ -190,10 +190,8 @@ body.ciclo-dia-activo {
   background: linear-gradient(180deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
   color: var(--dia-text);
   font-family: var(--font-sans);
-  transition:
-    --dia-bg-top var(--dia-transition-time) ease,
-    --dia-bg-mid var(--dia-transition-time) ease,
-    --dia-bg-bot var(--dia-transition-time) ease;
+  /* Evita el flash blanco→oscuro al cargar: transición suave solo en cambios posteriores */
+  transition: none;
 }
 
 /* Vistas densas de datos: degradado solo en encabezado y márgenes, área de datos neutra */

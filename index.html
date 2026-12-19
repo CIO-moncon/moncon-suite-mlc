@@ -10,6 +10,10 @@
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
   <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
@@ -64,7 +68,9 @@
     }
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-17u" />
-  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-19b" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-19b" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -75,21 +81,15 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-19a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-19c"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-17u"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <div class="portal-topbar max-w-[1500px] mx-auto px-4 lg:px-8 pt-3 flex items-center justify-between gap-3 w-full">
-    <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-      Portal operativo · CPF Ingeniería
-    </div>
-    <div id="authAccessSlot" class="flex items-center gap-2"></div>
-  </div>
+  <div id="authAccessSlot" class="flex items-center gap-2"></div>
 
   <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
     <div class="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-4">
@@ -98,18 +98,15 @@
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON · CENTRO DE OPERACIONES</h1>
           <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
+          <div id="syncBadge" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 border border-white/15 cursor-help" title="Conectando a Firebase…" aria-label="Conectando a Firebase…">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
+            <span id="syncText" class="sr-only" style="display:none !important">Conectando a Firebase…</span>
+          </div>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Monitoreo de condiciones y confiabilidad de activos</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div id="syncBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs text-blue-100">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
-          <span id="syncText">Conectando a Firebase…</span>
-        </div>
-        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-blue-100/70">
-          <i class="fa-solid fa-database text-sky-300"></i> v3
-        </span>
         <div id="themeToggleSlot" class="flex items-center gap-2"></div>
       </div>
     </div>
@@ -136,14 +133,7 @@
               <span id="welcomeName" class="text-sky-200">equipo</span>
             </h2>
 
-            <p class="mt-2.5 text-sm leading-relaxed text-blue-100/85">
-              Plataforma integral de <strong class="text-white">Monitoreo de Condiciones y Confiabilidad</strong> de Mina Los Colorados.
-              Conecta el reporte en terreno (App móvil offline con fotos, videos y voz) con la Sala de Monitoreo,
-              control de ciclos PMS, telemetría Dynamox, análisis predictivo RUF/RUL, espectros IA, gestión SAP, informes OM y mapa interactivo de planta.
-            </p>
-            <p id="welcomeSummaryHallazgos" class="mt-2 text-xs font-medium text-sky-200/90">
-              <i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Cargando resumen de hallazgos encontrados...
-            </p>
+            <p id="welcomeSummaryHallazgos" class="hidden"></p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold shrink-0">
@@ -162,12 +152,6 @@
             <span id="welcomeTime" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums" title="Hora local">
               <i class="fa-regular fa-clock text-[10px]"></i> --:--
             </span>
-            <button id="btnTurnoSummary" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer" title="Generar resumen de turno para WhatsApp o PDF">
-              <i class="fa-solid fa-file-lines text-[10px]"></i> Resumen Turno
-            </button>
-            <button id="btnInformeMensual" type="button" data-roles="administrador" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/40 transition cursor-pointer" title="Generar Informe Mensual Ejecutivo (PDF)">
-              <i class="fa-solid fa-file-pdf text-[10px]"></i> Informe Mensual
-            </button>
             <div class="relative group inline-block">
               <span id="welcomeWeather" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 mono tabular-nums cursor-pointer" title="Clima Mina Los Colorados (pasa el puntero para ver 5 días)">
                 <i class="fa-solid fa-sun text-[10px]"></i> --°C
@@ -776,6 +760,16 @@
 
     const dot = document.getElementById('syncDot');
     const txt = document.getElementById('syncText');
+    const syncBadge = document.getElementById('syncBadge');
+    if (txt && syncBadge) {
+      const syncTitle = () => {
+        const msg = (txt.textContent || '').trim() || 'Estado de conexión Firebase RTDB';
+        syncBadge.title = msg;
+        syncBadge.setAttribute('aria-label', msg);
+      };
+      syncTitle();
+      new MutationObserver(syncTitle).observe(txt, { childList: true, characterData: true, subtree: true });
+    }
     const errors = new Set();
 
     // Estado vivo compartido entre listeners de Firebase
@@ -1328,7 +1322,11 @@
       const pmsNow = obtenerInfoSemanaPms(new Date()).code;
 
       setText('welcomeGreeting', greeting);
-      setText('welcomeName', name);
+      const prettyName = String(name || 'equipo')
+        .replace(/[._-]+/g, ' ')
+        .trim()
+        .replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+      setText('welcomeName', prettyName);
       setText('welcomeDate', formatDateLong());
       setText('systemRole', labels[role] || '—');
       setText('moduleCountBadge', role === 'administrador' ? '9 módulos' : '8 módulos');

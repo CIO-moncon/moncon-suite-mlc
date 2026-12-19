@@ -1,0 +1,738 @@
+/* ============================================================================
+ * css/skin-hark.css — Skin visual estilo Hark para MONCON Suite
+ * ----------------------------------------------------------------------------
+ * Se carga justo después de css/tema-dia.css en las 14 páginas HTML.
+ * Activo cuando <html data-skin="hark"> (default). Desactivar con ?skin=clasico.
+ * No altera lógica, datos, login ni registro; colores ISA-18.2 permanecen fijos.
+ * ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500;600&display=swap');
+
+/* ---------- TOKENS BASE (CLARO) ---------- */
+html[data-skin="hark"] {
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --hark-text: #1d1d1f;
+  --hark-text-muted: #636366;
+  --hark-fill: #1d1d1f;
+  --hark-fill-text: #f5f5f7;
+  --hark-fill-86: rgba(29, 29, 31, 0.86);
+  --hark-tint: #e8e8ea;
+  --hark-line: rgba(29, 29, 31, 0.14);
+  --hark-line-soft: rgba(29, 29, 31, 0.07);
+  --hark-now: #ff4d00;
+  --hark-online: #00a665;
+
+  --hark-glass-bg: rgba(255, 255, 255, 0.56);
+  --hark-glass-border: rgba(255, 255, 255, 0.55);
+  --hark-glass-shadow: 0 8px 40px rgba(29, 29, 31, 0.12);
+  --hark-data-bg: rgba(255, 255, 255, 0.84);
+
+  /* Alineación con variables de tema-dia.css */
+  --moncon-acento: var(--hark-fill);
+  --dia-text: var(--hark-text);
+  --dia-text-muted: var(--hark-text-muted);
+  --dia-border-strong: rgba(29, 29, 31, 0.42);
+  --dia-glass-bg: var(--hark-glass-bg);
+  --dia-glass-border: var(--hark-glass-border);
+  --dia-glass-shadow: var(--hark-glass-shadow);
+  --dia-glass-blur: 50px;
+  --dia-glass-radius: 24px;
+}
+
+/* ---------- TOKENS OSCURO ---------- */
+html[data-skin="hark"][data-theme="dark"],
+html[data-skin="hark"][data-tema-efectivo="dark"] {
+  --hark-text: #f5f5f7;
+  --hark-text-muted: #a1a1a6;
+  --hark-fill: #f5f5f7;
+  --hark-fill-text: #1d1d1f;
+  --hark-fill-86: rgba(245, 245, 247, 0.86);
+  --hark-tint: #2a2a2d;
+  --hark-line: rgba(245, 245, 247, 0.14);
+  --hark-line-soft: rgba(245, 245, 247, 0.07);
+
+  --hark-glass-bg: rgba(29, 29, 31, 0.55);
+  --hark-glass-border: rgba(255, 255, 255, 0.08);
+  --hark-glass-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+  --hark-data-bg: rgba(29, 29, 31, 0.82);
+
+  --moncon-acento: var(--hark-fill);
+  --dia-text: var(--hark-text);
+  --dia-text-muted: var(--hark-text-muted);
+  --dia-border-strong: rgba(245, 245, 247, 0.42);
+  --dia-glass-bg: var(--hark-glass-bg);
+  --dia-glass-border: var(--hark-glass-border);
+  --dia-glass-shadow: var(--hark-glass-shadow);
+}
+
+/* ---------- FONDO POR HORA (CLARO) — 6 FASES EXACTAS ---------- */
+html[data-skin="hark"][data-fase-dia="madrugada"] {
+  --dia-bg-top: #cfd3e6;
+  --dia-bg-mid: #dcdde8;
+  --dia-bg-bot: #e6e3ea;
+}
+html[data-skin="hark"][data-fase-dia="amanecer"] {
+  --dia-bg-top: #f6dccb;
+  --dia-bg-mid: #ecd7da;
+  --dia-bg-bot: #d9d1ea;
+}
+html[data-skin="hark"][data-fase-dia="manana"] {
+  --dia-bg-top: #d3e5f2;
+  --dia-bg-mid: #e9eef0;
+  --dia-bg-bot: #f6efdf;
+}
+html[data-skin="hark"][data-fase-dia="tarde"] {
+  --dia-bg-top: #c9dbec;
+  --dia-bg-mid: #e2e3df;
+  --dia-bg-bot: #efe2cc;
+}
+html[data-skin="hark"][data-fase-dia="atardecer"] {
+  --dia-bg-top: #f4d6bb;
+  --dia-bg-mid: #e6c3c8;
+  --dia-bg-bot: #cdc2e2;
+}
+html[data-skin="hark"][data-fase-dia="noche"] {
+  --dia-bg-top: #d6d9e6;
+  --dia-bg-mid: #dfe0e8;
+  --dia-bg-bot: #e4e4e8;
+}
+
+/* ---------- FONDO POR HORA (OSCURO) — 6 FASES EXACTAS ---------- */
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="madrugada"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="madrugada"] {
+  --dia-bg-top: #23284a;
+  --dia-bg-mid: #2c3150;
+  --dia-bg-bot: #343a4c;
+}
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="amanecer"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="amanecer"] {
+  --dia-bg-top: #3a2f3f;
+  --dia-bg-mid: #2f2d45;
+  --dia-bg-bot: #23263a;
+}
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="manana"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="manana"] {
+  --dia-bg-top: #1d2a3d;
+  --dia-bg-mid: #222a36;
+  --dia-bg-bot: #2a2a30;
+}
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="tarde"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="tarde"] {
+  --dia-bg-top: #1c2638;
+  --dia-bg-mid: #232833;
+  --dia-bg-bot: #2b2a2e;
+}
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="atardecer"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="atardecer"] {
+  --dia-bg-top: #3a2c33;
+  --dia-bg-mid: #312a40;
+  --dia-bg-bot: #22253a;
+}
+html[data-skin="hark"][data-theme="dark"][data-fase-dia="noche"],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia="noche"] {
+  --dia-bg-top: #18213a;
+  --dia-bg-mid: #1e2232;
+  --dia-bg-bot: #232327;
+}
+
+/* ---------- FONDO 160deg Y TIPOGRAFÍA GLOBAL ---------- */
+html[data-skin="hark"] body {
+  font-family: var(--font-sans) !important;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--hark-text);
+  background: linear-gradient(160deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
+}
+
+html[data-skin="hark"] .mono,
+html[data-skin="hark"] .dia-cifra-mono,
+html[data-skin="hark"] .font-mono,
+html[data-skin="hark"] .dia-tarjeta__valor,
+html[data-skin="hark"] .score-ring {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-skin="hark"] .dia-titulo-editorial,
+html[data-skin="hark"] h1,
+html[data-skin="hark"] h2,
+html[data-skin="hark"] h3 {
+  font-family: var(--font-sans) !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+html[data-skin="hark"] .font-bold,
+html[data-skin="hark"] .font-extrabold {
+  font-weight: 600 !important;
+}
+
+html[data-skin="hark"] .uppercase.text-\[10px\],
+html[data-skin="hark"] .uppercase.text-\[11px\],
+html[data-skin="hark"] .uppercase.text-xs,
+html[data-skin="hark"] .dia-tarjeta__titulo {
+  text-transform: none !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+}
+
+/* ---------- ENCABEZADO FLOTANTE ---------- */
+html[data-skin="hark"] header.glass-header {
+  margin: 8px !important;
+  border-radius: 24px !important;
+  background: var(--hark-fill-86) !important;
+  color: var(--hark-fill-text) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
+  backdrop-filter: blur(50px) saturate(1.6) !important;
+  border: 1px solid var(--hark-glass-border) !important;
+  box-shadow: var(--hark-glass-shadow) !important;
+}
+
+html[data-skin="hark"] header.glass-header a,
+html[data-skin="hark"] header.glass-header button,
+html[data-skin="hark"] header.glass-header h1,
+html[data-skin="hark"] header.glass-header p,
+html[data-skin="hark"] header.glass-header span {
+  color: var(--hark-fill-text);
+}
+
+/* ---------- TARJETAS VIDRIO ---------- */
+@keyframes hark-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html[data-skin="hark"] .dia-tarjeta,
+html[data-skin="hark"] .card,
+html[data-skin="hark"] .module-card {
+  background: var(--hark-glass-bg) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
+  backdrop-filter: blur(50px) saturate(1.6) !important;
+  border: 1px solid var(--hark-glass-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--hark-glass-shadow) !important;
+  color: var(--hark-text);
+  animation: hark-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+/* ---------- HÉROE OSCURO ---------- */
+html[data-skin="hark"] .hero-shadow,
+html[data-skin="hark"] .portal-hero {
+  border-radius: 32px !important;
+  background: linear-gradient(160deg, #1b2645 0%, #161f39 55%, #121a30 100%) !important;
+  color: #f5f5f7 !important;
+}
+
+html[data-skin="hark"] .kpi-exec-card {
+  background: rgba(22, 31, 57, 0.42) !important;
+  border: 1px solid rgba(245, 245, 247, 0.28) !important;
+  border-radius: 16px !important;
+  color: #f5f5f7 !important;
+}
+
+/* ---------- ZONAS DE DATOS (TABLAS, GRÁFICOS, HEATMAP) ---------- */
+html[data-skin="hark"] [data-zona-datos="neutra"],
+html[data-skin="hark"] table,
+html[data-skin="hark"] .table-wrap {
+  background: var(--hark-data-bg) !important;
+  border-radius: 16px;
+}
+
+html[data-skin="hark"] table thead th {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--hark-text-muted) !important;
+  text-transform: none !important;
+  border-bottom: 1px solid var(--hark-line) !important;
+}
+
+html[data-skin="hark"] table tbody tr {
+  border-bottom: 1px solid var(--hark-line-soft);
+}
+
+html[data-skin="hark"] table tbody tr:hover {
+  background: var(--hark-tint) !important;
+}
+
+/* ---------- CAMPOS, BOTONES Y CHIPS EN PÍLDORA ---------- */
+html[data-skin="hark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-skin="hark"] select,
+html[data-skin="hark"] textarea {
+  border-radius: 12px !important;
+  border-color: var(--hark-line) !important;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+html[data-skin="hark"] .dia-btn {
+  border-radius: 100px !important;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--hark-line);
+  background: var(--hark-tint);
+  color: var(--hark-text);
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease;
+}
+
+html[data-skin="hark"] .dia-btn--primario {
+  background: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-color: var(--hark-fill) !important;
+}
+
+/* Quitar azul #0B5FA5 de botones primarios sin afectar rojo/ámbar/verde ISA-18.2 */
+html[data-skin="hark"] button.bg-\[\#0B5FA5\],
+html[data-skin="hark"] a.bg-\[\#0B5FA5\] {
+  background-color: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-radius: 100px !important;
+  min-height: 44px;
+}
+
+/* ---------- PANCHA COMO CHAT ---------- */
+html[data-skin="hark"] .pancha-msg--user {
+  background: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-radius: 16px 16px 4px 16px !important;
+}
+
+html[data-skin="hark"] .pancha-msg--bot,
+html[data-skin="hark"] .pancha-msg--assistant {
+  background: var(--hark-tint) !important;
+  color: var(--hark-text) !important;
+  border-radius: 16px 16px 16px 4px !important;
+}
+
+/* ---------- REDUCED MOTION ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="hark"] .dia-tarjeta,
+  html[data-skin="hark"] .card,
+  html[data-skin="hark"] .module-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * HARK PRO — COBERTURA TOTAL DE COMPONENTES TAILWIND
+ * Transforma paneles, tarjetas, navegación, modales, chips y scrollbars para
+ * que toda la suite se sienta cohesiva como una sola app nativa.
+ * Respeta estrictamente colores de alarma ISA-18.2 (rojo, ámbar, verde).
+ * ============================================================================ */
+
+/* Superficies blancas / claras convertidas en vidrio esmerilado Hark */
+html[data-skin="hark"] .bg-white,
+html[data-skin="hark"] .bg-white\/90,
+html[data-skin="hark"] .bg-white\/80,
+html[data-skin="hark"] .bg-slate-50,
+html[data-skin="hark"] .bg-slate-50\/80 {
+  background-color: var(--hark-glass-bg) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(1.5);
+  backdrop-filter: blur(40px) saturate(1.5);
+  border-color: var(--hark-glass-border) !important;
+}
+
+/* En zonas de datos densas (tablas, gráficos, heatmap), fondo más sólido para lectura */
+html[data-skin="hark"] [data-zona-datos="neutra"] .bg-white,
+html[data-skin="hark"] [data-zona-datos="neutra"] .bg-slate-50 {
+  background-color: var(--hark-data-bg) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Superficies oscuras en modo dark */
+html[data-skin="hark"][data-theme="dark"] .dark\:bg-slate-900,
+html[data-skin="hark"][data-theme="dark"] .dark\:bg-slate-800,
+html[data-skin="hark"][data-theme="dark"] .bg-slate-900,
+html[data-skin="hark"][data-theme="dark"] .bg-slate-800 {
+  background-color: var(--hark-glass-bg) !important;
+  border-color: var(--hark-glass-border) !important;
+}
+
+/* Radios y sombras suaves consistentes en todas las tarjetas y paneles */
+html[data-skin="hark"] .rounded-xl,
+html[data-skin="hark"] .rounded-2xl {
+  border-radius: 20px !important;
+}
+
+html[data-skin="hark"] .rounded-3xl {
+  border-radius: 28px !important;
+}
+
+html[data-skin="hark"] .shadow-sm,
+html[data-skin="hark"] .shadow,
+html[data-skin="hark"] .shadow-md,
+html[data-skin="hark"] .shadow-lg,
+html[data-skin="hark"] .shadow-xl {
+  box-shadow: var(--hark-glass-shadow) !important;
+}
+
+/* Bordes hairline sutiles Hark */
+html[data-skin="hark"] .border-slate-200,
+html[data-skin="hark"] .border-slate-300,
+html[data-skin="hark"] .border-slate-100 {
+  border-color: var(--hark-line) !important;
+}
+
+/* Textos alineados a paleta Hark (sin perder colores semánticos de alarma) */
+html[data-skin="hark"] .text-slate-900,
+html[data-skin="hark"] .text-slate-800 {
+  color: var(--hark-text) !important;
+}
+
+html[data-skin="hark"] .text-slate-600,
+html[data-skin="hark"] .text-slate-500,
+html[data-skin="hark"] .text-slate-400 {
+  color: var(--hark-text-muted) !important;
+}
+
+/* Barra superior de portal y navegación en píldoras suaves */
+html[data-skin="hark"] .portal-topbar {
+  padding-top: 10px !important;
+  padding-bottom: 4px !important;
+}
+
+html[data-skin="hark"] nav a,
+html[data-skin="hark"] .nav-pill {
+  border-radius: 100px !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Botones neutrales y de acción en píldora (NO toca rojo/ámbar/verde ISA-18.2) */
+html[data-skin="hark"] button.bg-slate-900,
+html[data-skin="hark"] button.bg-slate-800,
+html[data-skin="hark"] button.bg-blue-600,
+html[data-skin="hark"] button.bg-blue-700,
+html[data-skin="hark"] button.bg-sky-600,
+html[data-skin="hark"] a.bg-slate-900,
+html[data-skin="hark"] a.bg-blue-600 {
+  background-color: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-radius: 100px !important;
+  min-height: 44px;
+  font-weight: 500 !important;
+  border: 1px solid var(--hark-fill) !important;
+}
+
+/* Scrollbar minimalista estilo macOS / Hark */
+html[data-skin="hark"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html[data-skin="hark"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-skin="hark"] ::-webkit-scrollbar-thumb {
+  background: var(--hark-line);
+  border-radius: 100px;
+}
+html[data-skin="hark"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--hark-text-muted);
+}
+
+/* Modales en vidrio profundo */
+html[data-skin="hark"] [role="dialog"] > div,
+html[data-skin="hark"] .modal-content {
+  border-radius: 28px !important;
+  background: var(--hark-data-bg) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
+  backdrop-filter: blur(50px) saturate(1.6) !important;
+  border: 1px solid var(--hark-glass-border) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Animación sutil en botones */
+html[data-skin="hark"] button:active {
+  transform: scale(0.98);
+}
+
+/* Ocultar la fila horizontal de módulos en la barra superior:
+ * los nombres de los módulos quedan disponibles en el botón/cajón "Menú". */
+html[data-skin="hark"] .moncon-nav-links {
+  display: none !important;
+}
+
+/* Asegurar alto contraste del botón "Menú" sobre el encabezado oscuro */
+html[data-skin="hark"] header.glass-header button[aria-label*="Menú"],
+html[data-skin="hark"] header.glass-header #monconMenuBtn,
+html[data-skin="hark"] header.glass-header .moncon-menu-btn {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #f5f5f7 !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-radius: 100px !important;
+  min-height: 40px;
+}
+
+/* ============================================================================
+ * PILOT HARK REAL — index.html (idéntico a maqueta-referencia.html)
+ * Quita el bloque azul marino pesado (.mp-hero) y la barra oscura maciza,
+ * dejando el saludo editorial Geist directo sobre el degradado del día y
+ * los KPI en tarjetas de vidrio esmerilado limpias.
+ * ============================================================================ */
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  margin: 0 !important;
+  padding-bottom: 4px !important;
+  color: var(--hark-text) !important;
+}
+
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header h1,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header p,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header span,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header a,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header button {
+  color: var(--hark-text) !important;
+}
+
+html[data-skin="hark"] body:has(.mp-hero) .mp-hero {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 12px 0 8px !important;
+  color: var(--hark-text) !important;
+}
+
+/* Ocultar esferas difusas del héroe antiguo */
+html[data-skin="hark"] .mp-hero > .blur-3xl {
+  display: none !important;
+}
+
+html[data-skin="hark"] .mp-hero h2.dia-titulo-editorial {
+  font-family: var(--font-sans) !important;
+  font-size: clamp(34px, 4.8vw, 54px) !important;
+  font-weight: 500 !important;
+  line-height: 1.06 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--hark-text) !important;
+}
+
+html[data-skin="hark"] .mp-hero h2.dia-titulo-editorial #welcomeName {
+  color: var(--hark-text) !important;
+}
+
+html[data-skin="hark"] .mp-hero p,
+html[data-skin="hark"] .mp-hero strong,
+html[data-skin="hark"] .mp-hero #welcomeSummaryHallazgos {
+  color: var(--hark-text-muted) !important;
+}
+
+html[data-skin="hark"] .mp-hero .border-b {
+  border-color: var(--hark-line) !important;
+}
+
+/* Badges de saludo en píldora vidrio Hark */
+html[data-skin="hark"] .mp-hero #welcomeRole,
+html[data-skin="hark"] .mp-hero #welcomeWeekBadge,
+html[data-skin="hark"] .mp-hero #welcomeDate,
+html[data-skin="hark"] .mp-hero #welcomeTime,
+html[data-skin="hark"] .mp-hero [data-dia-fase-label] {
+  color: var(--hark-text) !important;
+}
+
+/* KPI cards estilo Hark (vidrio claro/oscuro limpio en vez de azul marino) */
+html[data-skin="hark"] .mp-hero .kpi-exec-card {
+  background: var(--hark-glass-bg) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.5) !important;
+  backdrop-filter: blur(28px) saturate(1.5) !important;
+  border: 1px solid var(--hark-glass-border) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 10px 30px rgba(29, 29, 31, 0.08) !important;
+  color: var(--hark-text) !important;
+  padding: 18px 20px !important;
+}
+
+html[data-skin="hark"] .mp-hero .kpi-exec-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(29, 29, 31, 0.14) !important;
+}
+
+html[data-skin="hark"] .mp-hero .kpi-exec-card * {
+  color: var(--hark-text);
+}
+
+html[data-skin="hark"] .mp-hero .kpi-exec-card .text-blue-100,
+html[data-skin="hark"] .mp-hero .kpi-exec-card .text-sky-200,
+html[data-skin="hark"] .mp-hero .kpi-exec-card .text-white\/70,
+html[data-skin="hark"] .mp-hero .kpi-exec-card .text-white\/80 {
+  color: var(--hark-text-muted) !important;
+}
+
+/* Ritmo editorial Hark: ancho calmado, cifras 40px Geist Mono y contraste nítido */
+html[data-skin="hark"] body:has(.mp-hero) main {
+  max-width: 1240px !important;
+  gap: 20px !important;
+}
+
+html[data-skin="hark"] .mp-hero .kpi-exec-card [id^="kpi"] {
+  font-family: var(--font-mono) !important;
+  font-size: 40px !important;
+  line-height: 1 !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--hark-text) !important;
+  margin-top: 10px !important;
+}
+
+html[data-skin="hark"] .mp-hero .kpi-exec-card [id$="Sub"] {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  line-height: 1.3 !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  color: var(--hark-text-muted) !important;
+  margin-top: 6px !important;
+}
+
+html[data-skin="hark"] .mp-hero .text-rose-200,
+html[data-skin="hark"] .mp-hero .text-rose-100\/80,
+html[data-skin="hark"] .mp-hero .text-amber-200,
+html[data-skin="hark"] .mp-hero .text-sky-200\/80,
+html[data-skin="hark"] .mp-hero .text-blue-100\/75,
+html[data-skin="hark"] .mp-hero .text-blue-100\/60 {
+  color: var(--hark-text-muted) !important;
+}
+
+/* Menú desplegable de módulos: diseño Hark + hover interactivo */
+#monconModulesDropdown {
+  background: var(--hark-glass-bg) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
+  backdrop-filter: blur(50px) saturate(1.6) !important;
+  border: 1px solid var(--hark-glass-border) !important;
+  box-shadow: var(--hark-glass-shadow) !important;
+  border-radius: 24px !important;
+  animation: hark-card-in 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+#monconModulesDropdown a[role="menuitem"]:not(.is-active) {
+  color: var(--hark-text) !important;
+  background: transparent;
+  border-radius: 14px !important;
+  transition:
+    background-color 140ms ease,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+#monconModulesDropdown a[role="menuitem"].is-active {
+  background: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-radius: 14px !important;
+}
+
+#monconModulesDropdown a[role="menuitem"]:not(.is-active):hover {
+  background: var(--hark-tint) !important;
+  color: var(--hark-text) !important;
+  transform: translateX(4px);
+}
+
+#monconModulesDropdown a[role="menuitem"] i {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease;
+  opacity: 0.85;
+}
+
+#monconModulesDropdown a[role="menuitem"]:hover i {
+  transform: scale(1.15);
+  opacity: 1;
+}
+
+#monconModulesDropdown a[role="menuitem"]:active {
+  transform: translateX(2px) scale(0.99);
+}
+
+/* Compactar encabezado superior en una sola fila ordenada */
+html[data-skin="hark"] .portal-topbar {
+  padding-top: 6px !important;
+  padding-bottom: 0 !important;
+  min-height: 28px !important;
+}
+
+html[data-skin="hark"] header.glass-header {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  margin-top: 4px !important;
+}
+
+html[data-skin="hark"] .moncon-topnav {
+  padding-top: 4px !important;
+  padding-bottom: 6px !important;
+  margin-bottom: 4px !important;
+  border-bottom: 1px solid var(--hark-line-soft) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+}
+
+html[data-skin="hark"] .moncon-nav-controls,
+html[data-skin="hark"] .moncon-nav-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+/* Ocultar el botón duplicado "Modo Sala / Modo Terreno" cuando está activo el selector Automático */
+html[data-skin="hark"] #themeToggleSlot,
+#themeToggle {
+  display: none !important;
+}
+
+/* Ocultar barra superior redundante ("Portal operativo · CPF Ingeniería") */
+html[data-skin="hark"] .portal-topbar {
+  display: none !important;
+}
+
+/* Compactar #syncBadge a un solo punto de estado (verde conectado / rojo desconectado) */
+html[data-skin="hark"] #syncBadge {
+  padding: 6px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  justify-content: center !important;
+  border-radius: 100px !important;
+}
+
+html[data-skin="hark"] #syncBadge #syncText {
+  display: none !important;
+}
+
+/* Ocultar badge "v3" */
+html[data-skin="hark"] header.glass-header .fa-database {
+  display: none !important;
+}
+html[data-skin="hark"] header.glass-header span:has(.fa-database) {
+  display: none !important;
+}
+
+/* Ocultar chip duplicado de usuario/rol en la primera línea (mantener botón "Salir") */
+html[data-skin="hark"] #authAccessSlot > :not(button) {
+  display: none !important;
+}
+
+
+
+
+
+
+
+
