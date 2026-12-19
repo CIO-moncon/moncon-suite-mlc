@@ -147,6 +147,12 @@ export function llaveSap(rec = {}) {
   return sanearLlaveRtdb(`${om}_${op}`);
 }
 
+/**
+ * LEGADO: llave antigua de dynamox_lecturas_v2. Solo sirve para registros que
+ * traen dyid/serial y lastCollection; el Excel de estado no los trae y todas sus
+ * filas caían en `_ESTADO`. Las importaciones usan llaveLecturaDynamox
+ * (dynamox-core.js). Se conserva para reconocer las llaves antiguas.
+ */
 export function llaveDynamox(rec = {}) {
   const sensor = normalizarTextoLlave(rec.dyid || rec.spotId || rec.serial || rec.sensor || '').replace(/\s+/g, '');
   const fechaHora = normalizarFechaIso(rec.fechaIso || rec.lastCollection || rec.fechaHora || '') || 'ESTADO';
@@ -162,28 +168,41 @@ export function llaveAceite(rec = {}) {
   return sanearLlaveRtdb(`${mh}_${comp}_${fecha}`);
 }
 
+// ============================================================================
+// REGLA DE IMPORTACIÓN DE EXCEL HISTÓRICOS (todas: Dynamox, Ciclos, SAP,
+// Aceite, Mediciones TAG, Hallazgos): SOLO SE AGREGAN registros cuya llave
+// determinista NO existe en la base. Lo que ya está nunca se reemplaza ni se
+// sobrescribe, aunque el Excel traiga otros valores para la misma llave, y
+// nunca se hace set() de un nodo completo: se escribe con update() multiruta
+// únicamente en las rutas de las llaves nuevas.
+// ============================================================================
+
+/**
+ * Clasifica las filas de un Excel en `nuevas` (llave inexistente) y
+ * `yaExistian` (llave presente en el índice de huellas/llaves). No existen
+ * "modificadas": una llave existente se omite siempre. `modificadas` y
+ * `sinCambios` se mantienen solo por compatibilidad con código antiguo.
+ */
 export async function compararRegistrosIncrementales(items = [], huellasExistentes = {}) {
   const nuevas = [];
-  const modificadas = [];
-  const sinCambios = [];
+  const yaExistian = [];
   const mapaExistente = huellasExistentes && typeof huellasExistentes === 'object' ? huellasExistentes : {};
 
-  // Deduplicar dentro del mismo archivo (última ocurrencia gana)
+  // Deduplicar dentro del mismo archivo: la PRIMERA ocurrencia de una llave gana
   const dedup = new Map();
   for (const item of items) {
     if (!item || !item.llave || !item.registro) continue;
-    dedup.set(sanearLlaveRtdb(item.llave), item.registro);
+    const llave = sanearLlaveRtdb(item.llave);
+    if (!llave || dedup.has(llave)) continue;
+    dedup.set(llave, item.registro);
   }
 
   for (const [llave, registro] of dedup.entries()) {
     const huella = await calcularHuellaRegistro(registro);
-    const huellaAnterior = mapaExistente[llave];
-    if (!huellaAnterior) {
-      nuevas.push({ llave, registro, huella });
-    } else if (huellaAnterior !== huella) {
-      modificadas.push({ llave, registro, huella, huellaAnterior });
+    if (mapaExistente[llave] !== undefined && mapaExistente[llave] !== null) {
+      yaExistian.push({ llave, huella });
     } else {
-      sinCambios.push({ llave, huella });
+      nuevas.push({ llave, registro, huella });
     }
   }
 
@@ -191,9 +210,106 @@ export async function compararRegistrosIncrementales(items = [], huellasExistent
     totalLeidas: items.length,
     totalUnicas: dedup.size,
     nuevas,
-    modificadas,
-    sinCambios
+    yaExistian,
+    modificadas: [],
+    sinCambios: yaExistian
   };
+}
+
+/**
+ * Segunda barrera: mueve a `yaExistian` las candidatas cuya llave sí existe en
+ * el nodo de registros aunque falte en el índice de huellas (registros
+ * antiguos o escritos por otra vía). `existentes` es un Set de llaves.
+ */
+export function descartarLlavesExistentes(diff, existentes) {
+  const set = existentes instanceof Set ? existentes : new Set(existentes || []);
+  if (!set.size) return diff;
+  const nuevas = [];
+  const yaExistian = [...(diff.yaExistian || [])];
+  (diff.nuevas || []).forEach((n) => {
+    if (set.has(n.llave)) yaExistian.push({ llave: n.llave, huella: n.huella });
+    else nuevas.push(n);
+  });
+  return { ...diff, nuevas, yaExistian, modificadas: [], sinCambios: yaExistian };
+}
+
+/**
+ * Rutas multiruta de una importación: SOLO las llaves nuevas (registro + su
+ * huella). Nunca la raíz de un nodo ni una llave que ya existía.
+ */
+export function rutasSoloNuevas(diff, nodoRegistros, nodoHuellas) {
+  const entries = [];
+  (diff.nuevas || []).forEach((item) => {
+    if (!item || !item.llave) return;
+    entries.push([`${nodoRegistros}/${item.llave}`, { ...item.registro, huella: item.huella }]);
+    if (nodoHuellas) entries.push([`${nodoHuellas}/${item.llave}`, item.huella]);
+  });
+  return entries;
+}
+
+/** Texto para el usuario: "X nuevas, Y ya existían (omitidas)". */
+export function textoResumenImportacion(diff = {}) {
+  const cuenta = (v) => (typeof v === 'number' ? v : (Array.isArray(v) ? v.length : 0));
+  const n = cuenta(diff.nuevas);
+  const y = cuenta(diff.yaExistian !== undefined ? diff.yaExistian : diff.sinCambios);
+  const fmt = (v) => v.toLocaleString('es-CL');
+  return `${fmt(n)} ${n === 1 ? 'nueva' : 'nuevas'}, ${fmt(y)} ya ${y === 1 ? 'existía (omitida)' : 'existían (omitidas)'}`;
+}
+
+/** Hash corto determinista (FNV-1a 32 bits en base 36, 7 caracteres). No es aleatorio. */
+export function hashCortoDeterminista(texto) {
+  let h = 0x811c9dc5;
+  const s = String(texto == null ? '' : texto);
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36).padStart(7, '0');
+}
+
+/**
+ * Llave determinista de un bloque de Mediciones por TAG importado desde
+ * Excel: MH + fecha + OM + hash de su identidad (programa, evento y títulos
+ * de las tablas). Los VALORES medidos no entran en la llave: si el Excel trae
+ * otros valores para la misma medición, la llave es la misma y se omite.
+ */
+export function llaveMedicionTag(bloque = {}) {
+  const mh = normalizarMhLlave(bloque.equipo || bloque.mh || '') || 'SIN-MH';
+  const fecha = normalizarFechaIso(bloque.fecha || '').slice(0, 10) || 'SIN-FECHA';
+  const om = normalizarTextoLlave(bloque.om || '').replace(/\s+/g, '') || 'SIN-OM';
+  const identidad = [
+    normalizarTextoLlave(bloque.programa || ''),
+    normalizarTextoLlave(bloque.evento || ''),
+    ...((Array.isArray(bloque.sections) ? bloque.sections : []).map((sec) => normalizarTextoLlave((sec && (sec.title || sec.id)) || '')))
+  ].join('|');
+  return sanearLlaveRtdb(`IMP_${mh}_${fecha}_${om}_${hashCortoDeterminista(identidad)}`);
+}
+
+/**
+ * Parche del resumen por equipo que nunca hace retroceder `ultimaMedicion`:
+ * si lo importado es más antiguo que lo guardado, solo completa campos vacíos.
+ * Devuelve { campo: valor } con los campos a escribir (rutas por campo).
+ */
+export function fusionarResumenEquipo(actual = {}, patch = {}) {
+  const prev = actual && typeof actual === 'object' ? actual : {};
+  const out = {};
+  if (!patch || typeof patch !== 'object') return out;
+  const masAntiguo = Boolean(prev.ultimaMedicion && patch.ultimaMedicion && String(patch.ultimaMedicion) < String(prev.ultimaMedicion));
+  const sinFechaNueva = !patch.ultimaMedicion && Boolean(prev.ultimaMedicion);
+  Object.entries(patch).forEach(([k, v]) => {
+    if (v === undefined || k === 'actualizadoEn') return;
+    if (k === 'mh') {
+      if (!prev.mh) out.mh = v;
+      return;
+    }
+    if (masAntiguo || sinFechaNueva) {
+      if (prev[k] === undefined || prev[k] === null || prev[k] === '') out[k] = v;
+      return;
+    }
+    if (prev[k] !== v) out[k] = v;
+  });
+  if (Object.keys(out).length) out.actualizadoEn = Date.now();
+  return out;
 }
 
 export function partirEnLotes(entries = [], maxPorLote = 500) {

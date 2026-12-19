@@ -19,9 +19,10 @@ import {
   llaveSap,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
-  construirResumenEquipoPatch
-} from './import-incremental.js?v=2026-12-18a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
+  construirResumenEquipoPatch,
+  textoResumenImportacion
+} from './import-incremental.js?v=2026-12-19a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -1009,12 +1010,13 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       diff
     });
-    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+    if (!confirmar || diff.nuevas.length === 0) {
       return;
     }
 
+    // Regla de Excel históricos: solo se agregan llaves nuevas; las que ya existían se omiten.
     const resumenPorEquipo = {};
-    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
+    diff.nuevas.forEach((item) => {
       const p = item.registro || {};
       const mh = String(p.tagEquipo || '').trim().toUpperCase();
       if (!mh) return;
@@ -1040,9 +1042,10 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       resumenPorEquipo
     });
 
-    logAudit('importar_sap_incremental', fileName, `Incremental ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes, ${skipped} omitidas)`);
+    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    logAudit('importar_sap_incremental', fileName, `Solo nuevas: ${resumenTxt} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`);
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
-    toast(`${prefix}: ${diff.nuevas.length} nuevas · ${diff.modificadas.length} modificadas · ${diff.sinCambios.length} sin cambios.`, 'success');
+    toast(`${prefix}: ${resumenTxt}.`, 'success');
   } catch (err) {
     console.error('Error en Upsert SAP incremental:', err);
     toast('No se pudo guardar el reporte SAP en Firebase. Revisa las reglas publicadas.', 'error');

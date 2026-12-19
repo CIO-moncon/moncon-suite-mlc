@@ -3,8 +3,9 @@
 // ----------------------------------------------------------------------------
 // - Parsea Excel en Web Worker (SheetJS CE, Apache 2.0).
 // - Deduplica archivos por SHA-256 contra `importaciones/`.
-// - Descarga solo el índice `*_huellas_v2`, compara y sube únicamente
-//   filas nuevas y modificadas con `update()` en lotes de máximo 500.
+// - Descarga solo el índice `*_huellas_v2` y sube ÚNICAMENTE las filas cuya
+//   llave no existe, con `update()` multiruta en lotes de máximo 500. Las
+//   llaves existentes nunca se sobrescriben (regla de Excel históricos).
 // - Guarda bitácora en `importaciones/{id}` con estado anterior para Deshacer.
 // - Actualiza `equipos_resumen_v1/{mh}` solo para los equipos afectados.
 // ============================================================================
@@ -35,9 +36,15 @@ import {
   llaveDynamox,
   llaveAceite,
   compararRegistrosIncrementales,
+  descartarLlavesExistentes,
+  rutasSoloNuevas,
+  textoResumenImportacion,
+  hashCortoDeterminista,
+  llaveMedicionTag,
+  fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-18a';
+} from './import-incremental-core.js?v=2026-12-19a';
 
 export {
   sanearLlaveRtdb,
@@ -51,6 +58,12 @@ export {
   llaveDynamox,
   llaveAceite,
   compararRegistrosIncrementales,
+  descartarLlavesExistentes,
+  rutasSoloNuevas,
+  textoResumenImportacion,
+  hashCortoDeterminista,
+  llaveMedicionTag,
+  fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
 };
@@ -113,27 +126,55 @@ export async function descargarHuellas(nodoHuellas) {
   return snap.exists() ? (snap.val() || {}) : {};
 }
 
+/**
+ * Llaves (de la lista dada) que YA existen en `nodo`. Lee solo esas llaves,
+ * nunca el nodo completo. Concurrencia acotada para no saturar la conexión.
+ */
+export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 40) {
+  const existentes = new Set();
+  const lista = Array.from(new Set((llaves || []).filter(Boolean)));
+  for (let i = 0; i < lista.length; i += concurrencia) {
+    const tramo = lista.slice(i, i + concurrencia);
+    const res = await Promise.all(tramo.map(async (llave) => {
+      const snap = await get(ref(db, `${nodo}/${llave}`));
+      return snap.exists() ? llave : null;
+    }));
+    res.forEach((llave) => { if (llave) existentes.add(llave); });
+  }
+  return existentes;
+}
+
+/**
+ * Vista previa de una importación de Excel histórico. Regla: solo se agregan
+ * las llaves que NO existen. Se lee el índice de huellas (llave → huella) y,
+ * para las candidatas a nuevas, se confirma una por una en el nodo de
+ * registros (solo esas llaves). Lo que ya existe queda en `yaExistian` y no
+ * se escribe nunca.
+ */
 export async function prepararVistaPreviaIncremental(items, nodoHuellas, nodoRegistros) {
   const huellas = await descargarHuellas(nodoHuellas);
   const diff = await compararRegistrosIncrementales(items, huellas);
-
-  // Cargar valores anteriores únicamente de las filas modificadas (máx 100 en vista previa)
-  const modificadasConAntes = [];
-  for (const mod of diff.modificadas) {
-    let antes = null;
-    if (modificadasConAntes.length < 100) {
-      const snap = await get(ref(db, `${nodoRegistros}/${mod.llave}`)).catch(() => null);
-      antes = snap && snap.exists() ? snap.val() : null;
-    }
-    modificadasConAntes.push({ ...mod, antes });
-  }
-
-  return {
-    ...diff,
-    modificadas: modificadasConAntes
-  };
+  const existentes = await llavesExistentesEnNodo(nodoRegistros, diff.nuevas.map((n) => n.llave));
+  return descartarLlavesExistentes(diff, existentes);
 }
 
+async function escribirResumenSinSobrescribir(resumenPorEquipo, entries) {
+  const mhs = Object.keys(resumenPorEquipo || {}).filter((mh) => mh && resumenPorEquipo[mh]);
+  for (const mh of mhs) {
+    const llave = sanearLlaveRtdb(mh);
+    const snap = await get(ref(db, `${NODE_RESUMEN}/${llave}`)).catch(() => null);
+    const actual = snap && snap.exists() ? snap.val() : {};
+    const campos = fusionarResumenEquipo(actual, resumenPorEquipo[mh]);
+    Object.entries(campos).forEach(([campo, valor]) => {
+      entries.push([`${NODE_RESUMEN}/${llave}/${campo}`, valor]);
+    });
+  }
+}
+
+/**
+ * Graba SOLO las filas nuevas con update() multiruta en lotes de máximo 500.
+ * Las llaves que ya existían no se tocan. Nunca se hace set() de un nodo.
+ */
 export async function ejecutarImportacionIncremental({
   modulo,
   nodoRegistros,
@@ -143,42 +184,31 @@ export async function ejecutarImportacionIncremental({
   diff,
   resumenPorEquipo = null
 }) {
-  const cambios = [...(diff.nuevas || []), ...(diff.modificadas || [])];
-  if (cambios.length === 0) {
-    return { escritas: 0, importacionId: null };
+  const nuevas = (diff.nuevas || []).filter((n) => n && n.llave);
+  if (nuevas.length === 0) {
+    return { escritas: 0, importacionId: null, lotes: 0 };
   }
 
-  // Asegurar estado anterior completo para poder Deshacer cualquier fila modificada
+  // Barrera final: si alguna llave apareció entre la vista previa y la grabación, se omite.
+  const aparecidas = await llavesExistentesEnNodo(nodoRegistros, nuevas.map((n) => n.llave));
+  const definitivo = descartarLlavesExistentes({ ...diff, nuevas }, aparecidas);
+  if (!definitivo.nuevas.length) {
+    return { escritas: 0, importacionId: null, lotes: 0, yaExistian: definitivo.yaExistian.length };
+  }
+
+  // Para Deshacer: todas las llaves escritas eran nuevas (antes = null)
   const anteriores = {};
-  for (const item of diff.nuevas || []) {
-    anteriores[item.llave] = null;
-  }
-  for (const mod of diff.modificadas || []) {
-    if (mod.antes !== undefined) {
-      anteriores[mod.llave] = mod.antes;
-    } else {
-      const snap = await get(ref(db, `${nodoRegistros}/${mod.llave}`)).catch(() => null);
-      anteriores[mod.llave] = snap && snap.exists() ? snap.val() : null;
-    }
-  }
+  definitivo.nuevas.forEach((item) => { anteriores[item.llave] = null; });
 
-  // Construir mapa multiruta único y partir en lotes de máximo 500
-  const entries = [];
-  for (const item of cambios) {
-    entries.push([`${nodoRegistros}/${item.llave}`, { ...item.registro, huella: item.huella }]);
-    entries.push([`${nodoHuellas}/${item.llave}`, item.huella]);
-  }
+  const entries = rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas);
 
   if (resumenPorEquipo && typeof resumenPorEquipo === 'object') {
-    for (const [mh, patch] of Object.entries(resumenPorEquipo)) {
-      if (!mh || !patch) continue;
-      entries.push([`${NODE_RESUMEN}/${sanearLlaveRtdb(mh)}`, patch]);
-    }
+    await escribirResumenSinSobrescribir(resumenPorEquipo, entries);
   }
 
   entries.push([
     `${NODE_KPIS_PORTAL}/ultimaImportacion`,
-    { modulo, nuevas: (diff.nuevas || []).length, modificadas: (diff.modificadas || []).length, actualizadoEn: Date.now() }
+    { modulo, nuevas: definitivo.nuevas.length, yaExistian: definitivo.yaExistian.length, actualizadoEn: Date.now() }
   ]);
   if (modulo === 'ciclos') {
     entries.push([`${NODE_HEATMAP_8SEM}/ultimaActualizacion`, Date.now()]);
@@ -206,15 +236,19 @@ export async function ejecutarImportacionIncremental({
     archivoSha256: String(archivoSha256 || ''),
     conteos: {
       leidas: Number(diff.totalLeidas || 0),
-      sinCambios: Number((diff.sinCambios || []).length),
-      nuevas: Number((diff.nuevas || []).length),
-      modificadas: Number((diff.modificadas || []).length)
+      nuevas: Number(definitivo.nuevas.length),
+      yaExistian: Number(definitivo.yaExistian.length)
     },
     anteriores,
     deshecha: false
   });
 
-  return { escritas: cambios.length, importacionId, lotes: lotes.length };
+  return {
+    escritas: definitivo.nuevas.length,
+    yaExistian: definitivo.yaExistian.length,
+    importacionId,
+    lotes: lotes.length
+  };
 }
 
 export async function deshacerUltimaImportacion(modulo) {

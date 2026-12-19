@@ -30,7 +30,7 @@ test('FASE 4: confirmaciones con conteo de registros en cierre semanal SAP e imp
 
   const ciclosJs = fs.readFileSync(path.join(ROOT, 'js', 'ciclos.js'), 'utf8');
   assert.ok(ciclosJs.includes('confirmarVistaPreviaIncremental'), 'Importación Excel Ciclos muestra vista previa y pide confirmación');
-  assert.ok(ciclosJs.includes('diff.nuevas.length') && ciclosJs.includes('diff.modificadas.length'), 'Importación Excel muestra cuántos registros cambian');
+  assert.ok(ciclosJs.includes('diff.nuevas.length') && ciclosJs.includes('diff.yaExistian.length'), 'Importación Excel muestra cuántos registros son nuevos y cuántos ya existían');
 
   const usuariosHtml = fs.readFileSync(path.join(ROOT, 'usuarios.html'), 'utf8');
   assert.ok(usuariosHtml.includes('data-action="reset" data-write-action="1"'), 'Restablecer clave protegido por Modo edición');

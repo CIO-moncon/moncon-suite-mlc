@@ -17,9 +17,10 @@ import {
   verificarArchivoDuplicado,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
-  construirResumenEquipoPatch
-} from './import-incremental.js?v=2026-12-18a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
+  construirResumenEquipoPatch,
+  textoResumenImportacion
+} from './import-incremental.js?v=2026-12-19a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -37,7 +38,7 @@ import {
   construirFilasDynamoxDesdeExcel,
   construirLecturaDynamox,
   fechaHoraDescargaIso
-} from './dynamox-core.js?v=2026-12-19c';
+} from './dynamox-core.js?v=2026-12-19d';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -992,12 +993,12 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       diff
     });
-    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+    if (!confirmar || diff.nuevas.length === 0) {
       return;
     }
 
     const resumenPorEquipo = {};
-    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
+    diff.nuevas.forEach((item) => {
       const p = item.registro || {};
       const mh = String(p.equipo || p.mh || '').trim().toUpperCase();
       if (!mh) return;
@@ -1023,10 +1024,10 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     logAudit(
       'importar_excel_incremental',
       fileName,
-      `Incremental ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes, ${skipped} omitidos)`
+      `Solo nuevas: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`
     );
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
-    toast(`${prefix}: ${diff.nuevas.length} nuevos · ${diff.modificadas.length} actualizados · ${diff.sinCambios.length} sin cambios.`, 'success');
+    toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
   } catch (err) {
     console.error('Error ejecutando Upsert incremental en Firebase:', err);
     const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';

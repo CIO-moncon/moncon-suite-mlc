@@ -319,24 +319,31 @@ Consola de confiabilidad con el **tema Corporate Light** de la suite:
 > ni la inspección física. Los umbrales ISO deben validarse según la máquina y su fundación. Si no
 > se habilita el nodo dedicado, los análisis quedan en el nodo de compatibilidad de ciclos.
 
-## Actualización de Excel: siempre es MERGE
+## Importación de Excel históricos: solo se agregan registros nuevos
 
-En `ciclos.html`, cada carga de Excel **fusiona** el archivo con el historial existente; nunca
-reemplaza el historial completo.
+Regla para **todas** las importaciones de Excel (Dynamox, Ciclos, Control SAP, Aceite,
+Mediciones por TAG y Hallazgos):
 
-- La clave de merge es `semana + equipo + OM + actividad`.
-- Si la fila ya existe, se **actualiza**; si no existe, se **agrega**.
-- Los registros que no son MH se excluyen del merge y del guardado.
-- El historial anterior que no viene en el archivo se conserva.
+- Cada fila tiene una llave determinista calculada de sus datos (en Ciclos:
+  `equipo + fecha + OM + actividad`; en SAP: `orden + operación`; en Dynamox:
+  `sensor + MH + fecha y hora de descarga + tipo de dato`).
+- Antes de escribir se revisa qué llaves ya existen, leyendo solo el índice de huellas y esas
+  llaves, nunca el nodo completo.
+- Solo se agregan las llaves que **no** existen, con `update()` multiruta. Lo que ya está en la
+  base **nunca se reemplaza ni se sobrescribe**, aunque el Excel traiga otros valores para la
+  misma llave, y nunca se hace `set()` de un nodo completo.
+- La vista previa y el aviso final muestran "X nuevas, Y ya existían (omitidas)".
+- Los registros que no son MH se excluyen. Para corregir un registro ya cargado, edítalo en su
+  módulo; reimportar el Excel no lo cambia.
 
 La hoja `Equipos Criticos` (si existe) se usa para marcar el flag crítico. Las hojas con nombre
 numérico (`01`, `02`, …) se interpretan como semanas; si no hay ninguna, se procesan todas las
 hojas de datos.
 
-`hallazgos.html` también importa Excel/JSON en modo merge:
+`hallazgos.html` también importa Excel/JSON agregando solo lo nuevo:
 
-- Excel: evita duplicados por `equipo + fecha de detección + descripción`.
-- JSON: acepta un arreglo o `{ "findings": [...] }` y evita duplicados por `id`.
+- Excel: llave `equipo + fecha de detección + descripción` (ID determinista); omite los existentes.
+- JSON: acepta un arreglo o `{ "findings": [...] }` y omite los `id` que ya existen.
 
 `sensores-dynamox.html` guarda cada lectura en `dynamox_lecturas_v2` con una llave determinista
 (sensor + MH + fecha y hora de descarga + tipo de dato + hash corto). Si faltan lecturas de

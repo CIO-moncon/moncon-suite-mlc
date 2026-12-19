@@ -10,6 +10,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
+import { hashCortoDeterminista } from './import-incremental-core.js?v=2026-12-19a';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
@@ -392,16 +393,8 @@ export function registrosVibracionDynamox(lecturas = [], sensores = []) {
 
 export const TIPO_DATO_ESTADO_SENSOR = 'ESTADO_SENSOR';
 
-/** Hash corto determinista (FNV-1a 32 bits en base 36, 7 caracteres). */
-export function hashCortoDeterminista(texto) {
-  let h = 0x811c9dc5;
-  const s = String(texto == null ? '' : texto);
-  for (let i = 0; i < s.length; i += 1) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(36).padStart(7, '0');
-}
+// Hash compartido con los demás importadores (import-incremental-core.js)
+export { hashCortoDeterminista };
 
 function dosDigitos(n) {
   return String(n).padStart(2, '0');

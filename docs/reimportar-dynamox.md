@@ -34,7 +34,8 @@ los Excel originales.**
    Si reimportas un archivo que ya cargaste con la llave nueva, todas aparecen como ya existentes
    y no se escribe nada.
 5. Confirma. Solo se agregan las lecturas nuevas con `update()` multiruta; nunca se reemplaza
-   el nodo completo ni una lectura existente.
+   el nodo completo ni una lectura existente, aunque el Excel traiga otros valores para la
+   misma llave (regla de todas las importaciones de Excel históricos).
 
 Cuando termines, la lectura suelta `dynamox_lecturas_v2/_ESTADO` (y su huella en
 `dynamox_huellas_v2/_ESTADO`) queda repetida con la llave nueva. Un administrador puede borrarla

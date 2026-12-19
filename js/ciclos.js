@@ -52,9 +52,10 @@ import {
   normalizarFechaIso,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
-  construirResumenEquipoPatch
-} from './import-incremental.js?v=2026-12-18a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-18a';
+  construirResumenEquipoPatch,
+  textoResumenImportacion
+} from './import-incremental.js?v=2026-12-19a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-18a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -1317,12 +1318,13 @@ async function handleExcelUpload(event) {
       diff
     });
 
-    if (!confirmar || (diff.nuevas.length + diff.modificadas.length === 0)) {
+    if (!confirmar || diff.nuevas.length === 0) {
       event.target.value = '';
       return;
     }
 
-    const affectedMhs = new Set([...diff.nuevas, ...diff.modificadas].map((x) => x.registro && x.registro.e).filter(Boolean));
+    // Regla de Excel históricos: solo se agregan llaves nuevas; las que ya existían se omiten.
+    const affectedMhs = new Set(diff.nuevas.map((x) => x.registro && x.registro.e).filter(Boolean));
     const resumenAfectados = {};
     affectedMhs.forEach((mh) => {
       if (resumenPorEquipo[mh]) resumenAfectados[mh] = resumenPorEquipo[mh];
@@ -1338,16 +1340,17 @@ async function handleExcelUpload(event) {
       resumenPorEquipo: resumenAfectados
     });
 
-    window.MonconAudit?.log('ciclos', 'importar_excel_incremental', file.name, `${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios (${res.lotes || 0} lotes)`);
+    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    window.MonconAudit?.log('ciclos', 'importar_excel_incremental', file.name, `Solo nuevas: ${resumenTxt} (${res.lotes || 0} lotes)`);
 
     const banner = document.getElementById('uploadBanner');
     const bannerText = document.getElementById('uploadBannerText');
     if (banner && bannerText) {
       banner.classList.remove('hidden');
-      bannerText.textContent = `Excel "${file.name}": ${diff.nuevas.length} nuevas, ${diff.modificadas.length} modificadas, ${diff.sinCambios.length} sin cambios${skippedNonMh ? ` (${skippedNonMh} no-MH omitidas)` : ''}.`;
+      bannerText.textContent = `Excel "${file.name}": ${resumenTxt}${skippedNonMh ? ` (${skippedNonMh} no-MH omitidas)` : ''}.`;
       setTimeout(() => banner.classList.add('hidden'), 8000);
     }
-    notifyUser(`Importación incremental completada: ${diff.nuevas.length} nuevas · ${diff.modificadas.length} modificadas.`);
+    notifyUser(`Importación completada: ${resumenTxt}.`);
   } catch (err) {
     notifyUser('Error al leer el archivo Excel: ' + err.message, 'error');
   }

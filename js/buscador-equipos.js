@@ -12,7 +12,7 @@
 // ============================================================================
 
 import MiniSearch from './vendor/minisearch.js?v=7.2.0';
-import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-19c';
+import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-19d';
 
 export const RUTA_CENTRO_360 = './centro-operaciones.html';
 

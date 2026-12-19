@@ -68,7 +68,7 @@ Reglas de uso:
 - Migración v3→v4: una sola vez, marcada en `moncon_hallazgos_meta_v4`; `moncon_hallazgos_v3` es respaldo de solo lectura.
 - `syncEquipoToCiclos(equipo)` escribe `moncon_ciclos_config_v3/{equipo}` (`cycleDays`, `note`, `findingId`, `findingSince`, `findingCount`) y vuelve a `cycleDays: 30` cuando no quedan hallazgos activos.
 - `ciclos.html` debe conservar las claves no-MH de `moncon_ciclos_config_v3`, en especial `_ruf_rul`.
-- La carga de Excel de ciclos es **MERGE** por `semana + equipo + OM + actividad`; nunca reemplaces el historial.
+- Importaciones de Excel históricos (todas): llave determinista y **solo se agregan llaves que no existen** (`descartarLlavesExistentes` + `rutasSoloNuevas` en `js/import-incremental-core.js`). Nunca sobrescribas un registro existente ni hagas `set()` de un nodo.
 - Auditoría: `window.MonconAudit.log(modulo, accion, entidad, detalle)`. Es solo anexar y requiere `audit.js` cargado.
 
 ## Fechas y proyección

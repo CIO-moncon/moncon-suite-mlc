@@ -9,6 +9,7 @@
 import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-10g';
+import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -2088,7 +2089,12 @@ function handleImportFile(event) {
         const affected = new Set();
         let added = 0;
         let skipped = 0;
-        rows.forEach((r, idx) => {
+        let yaExistian = 0;
+        // Regla de Excel históricos: solo se agregan hallazgos que no existen
+        // (llave equipo + fecha de detección + descripción); nunca se sobrescribe uno existente.
+        const existingKeys = new Set(findings.map(f => `${f.equipo}|${f.fechaDeteccion}|${f.descripcion}`));
+        const existingIds = new Set(findings.map(f => f.id));
+        rows.forEach((r) => {
           const eq = String(r.Equipo || r.equipo || '').trim().toUpperCase();
           const desc = String(r.Descripcion || r.descripcion || '').trim();
           if (!isValidMhCode(eq) || !desc) { skipped++; return; }
@@ -2111,12 +2117,12 @@ function handleImportFile(event) {
             notaCierre: r.Nota_Cierre || r.nota_cierre
           });
 
-          // Evita duplicar si el mismo hallazgo ya existe (equipo + fecha + descripción).
           const key = `${item.equipo}|${item.fechaDeteccion}|${item.descripcion}`;
-          const exists = findings.some(f => `${f.equipo}|${f.fechaDeteccion}|${f.descripcion}` === key);
-          if (exists) { skipped++; return; }
-
-          item.id = 'H-XLS-' + Date.now() + '-' + idx;
+          // ID determinista: reimportar el mismo Excel genera el mismo ID y no duplica.
+          item.id = `H-XLS-${item.equipo}-${String(item.fechaDeteccion || 'SIN-FECHA').replace(/[.#$\[\]\/]/g, '-')}-${hashCortoDeterminista(key)}`;
+          if (existingKeys.has(key) || existingIds.has(item.id)) { yaExistian++; return; }
+          existingKeys.add(key);
+          existingIds.add(item.id);
           findings.unshift(item);
           affected.add(item.equipo);
           added++;
@@ -2126,7 +2132,7 @@ function handleImportFile(event) {
         populateDatalistAndFilters();
         renderAll();
         await syncEquiposToCiclos([...affected]);
-        notifyUser(`Excel importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
+        notifyUser(`Excel importado: ${textoResumenImportacion({ nuevas: added, yaExistian })}${skipped ? `, ${skipped} filas inválidas (sin MH o sin descripción)` : ''}.`);
       } catch (err) {
         notifyUser('Error al leer Excel: ' + err.message);
       }

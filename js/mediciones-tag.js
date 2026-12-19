@@ -7,6 +7,7 @@
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
@@ -1578,7 +1579,11 @@ async function handleCsvImport(e) {
     }
 
     const totalRows = validBlocks.reduce((acc, b) => acc + b.sections.reduce((sAcc, s) => sAcc + s.rows.length, 0), 0);
-    validBlocks.forEach((b) => { b.equipo = currentMh; });
+    validBlocks.forEach((b) => {
+      b.equipo = currentMh;
+      // Llave determinista (MH + fecha + OM + identidad de la tabla): reimportar no duplica
+      b.id = llaveMedicionTag(b);
+    });
     validBlocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
     const bestImportedId = validBlocks[0].id;
 
@@ -1587,14 +1592,24 @@ async function handleCsvImport(e) {
     refreshHistorySelect();
     loadRecordIntoForm(historyList[0]);
 
-    setLoading(true, `Guardando ${validBlocks.length} medición(es) de ${currentMh} en Firebase...`);
+    setLoading(true, `Revisando ${validBlocks.length} medición(es) de ${currentMh} en Firebase...`);
     try {
-      const batchUpdates = {};
-      validBlocks.forEach((b) => {
-        batchUpdates[b.id] = JSON.parse(JSON.stringify(b));
-      });
-      await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
-      notify(`Importado ${currentMh}: ${validBlocks.length} medición(es) histórica(s) y ${totalRows} fila(s) guardadas.`, 'success');
+      // Regla de Excel históricos: solo se agregan las mediciones cuya llave no existe.
+      // Se leen solo esas llaves (no el nodo completo) y nunca se sobrescribe una existente.
+      const porLlave = new Map();
+      validBlocks.forEach((b) => { if (!porLlave.has(b.id)) porLlave.set(b.id, b); });
+      const unicos = Array.from(porLlave.values());
+      const existe = await Promise.all(unicos.map((b) => get(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`)).then((snap) => snap.exists())));
+      const nuevos = unicos.filter((_, idx) => !existe[idx]);
+      const yaExistian = unicos.length - nuevos.length;
+      if (nuevos.length) {
+        const batchUpdates = {};
+        nuevos.forEach((b) => {
+          batchUpdates[b.id] = JSON.parse(JSON.stringify(b));
+        });
+        await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
+      }
+      notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
       await selectEquipo(currentMh, bestImportedId);
     } catch (err) {
       console.error('Error guardando historial en Firebase:', err);

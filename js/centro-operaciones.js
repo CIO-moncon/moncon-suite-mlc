@@ -17,7 +17,7 @@ import {
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
-} from './dynamox-core.js?v=2026-12-19c';
+} from './dynamox-core.js?v=2026-12-19d';
 
 function toggleChartEmpty90d(canvas, isEmpty, msg = 'Sin datos en los últimos 90 días') {
   if (!canvas || !canvas.parentElement) return;

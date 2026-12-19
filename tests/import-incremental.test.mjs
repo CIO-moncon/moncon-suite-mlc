@@ -39,14 +39,14 @@ test('Huella ignora orden de propiedades, espacios extra y coma decimal', async 
   assert.equal(h1, h2);
 });
 
-test('Comparador detecta fila nueva, idéntica, modificada y filas desordenadas', async () => {
+test('Comparador: solo la llave inexistente es nueva; las existentes se omiten aunque cambien', async () => {
   const base = { e: 'MH2712', fe: '2026-12-17', om: '40001234', ac: 'Vib', r: 1, m: '' };
   const hBase = await calcularHuellaRegistro(base);
   const kBase = llaveCiclos(base);
 
-  const mod = { ...base, r: 0, m: 'Detenido' };
-  const kMod = 'MH2713_2026-12-17_40001235_VIB';
-  const hModOld = await calcularHuellaRegistro({ e: 'MH2713', fe: '2026-12-17', om: '40001235', ac: 'Vib', r: 1, m: '' });
+  const mod = { e: 'MH2713', fe: '2026-12-17', om: '40001235', ac: 'Vib', r: 0, m: 'Detenido' };
+  const kMod = llaveCiclos(mod);
+  const hModOld = await calcularHuellaRegistro({ ...mod, r: 1, m: '' });
 
   const nueva = { e: 'MH2714', fe: '2026-12-17', om: '40001236', ac: 'Vib', r: 1, m: '' };
   const kNueva = llaveCiclos(nueva);
@@ -64,13 +64,12 @@ test('Comparador detecta fila nueva, idéntica, modificada y filas desordenadas'
   ], huellasExistentes);
 
   assert.equal(diff.nuevas.length, 1);
-  assert.equal(diff.modificadas.length, 1);
-  assert.equal(diff.sinCambios.length, 1);
   assert.equal(diff.nuevas[0].llave, kNueva);
-  assert.equal(diff.modificadas[0].llave, kMod);
+  assert.equal(diff.modificadas.length, 0, 'una llave existente nunca se marca para sobrescribir');
+  assert.deepEqual(diff.yaExistian.map((x) => x.llave).sort(), [kBase, kMod].sort());
 });
 
-test('Mismo archivo dos veces produce mismo SHA-256 y cero escrituras si no cambia nada', async () => {
+test('Mismo archivo dos veces produce mismo SHA-256 y cero escrituras', async () => {
   const bytes = new Uint8Array([1, 2, 3, 4, 5]);
   const s1 = await calcularSha256Hex(bytes);
   const s2 = await calcularSha256Hex(bytes);
@@ -82,7 +81,7 @@ test('Mismo archivo dos veces produce mismo SHA-256 y cero escrituras si no camb
   const diff = await compararRegistrosIncrementales([{ llave: k, registro: rec }], { [k]: h });
   assert.equal(diff.nuevas.length, 0);
   assert.equal(diff.modificadas.length, 0);
-  assert.equal(diff.sinCambios.length, 1);
+  assert.equal(diff.yaExistian.length, 1);
 });
 
 test('partirEnLotes respeta el máximo de 500 rutas por lote', () => {
