@@ -44,3 +44,13 @@ test('#5 vidrio blur(50px) saturate(1.6) en el encabezado y no en zonas de datos
   assert.ok(datos && /backdrop-filter:\s*none/.test(datos[0]) && /--hark-data-bg/.test(datos[0]), 'Tarjetas de datos deben ser casi sólidas y sin vidrio');
   assert.match(skin, /--hark-data-bg: rgba\(255, 255, 255, 0\.9\d\)/, 'Fondo de datos claro casi sólido (≥0.90)');
 });
+
+test('#6 .mp-btn, .quick-pill y botones Tailwind: píldora 999px y 44 px de alto fuera de tablas', () => {
+  const bloque = skin.slice(skin.lastIndexOf('/*', skin.indexOf('#6 BOTONES')), skin.indexOf('/* ---------- PANCHA COMO CHAT'));
+  assert.ok(bloque.length > 0, 'Falta el bloque #6 en skin-hark.css');
+  for (const sel of ['.mp-btn', '.quick-pill', '.rounded-lg']) assert.ok(bloque.includes(sel), `Falta ${sel}`);
+  assert.match(bloque, /border-radius:\s*999px/);
+  assert.match(bloque, /min-height:\s*44px/);
+  assert.match(bloque, /:not\(:where\(table/, 'Las tablas densas deben quedar excluidas del alto de 44 px');
+  assert.ok(!/\.mp-chip/.test(bloque.replace(/\/\*[\s\S]*?\*\//g, '')), 'Los chips de estado ISA no deben cambiar de tamaño');
+});

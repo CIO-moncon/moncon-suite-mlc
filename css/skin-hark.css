@@ -318,7 +318,39 @@ html[data-skin="hark"] a.bg-\[\#0B5FA5\] {
   min-height: 44px;
 }
 
+/* ---------- #6 BOTONES Y CHIPS DE ACCIÓN: PÍLDORA DE 44 PX ----------
+ * .mp-btn, .quick-pill y botones Tailwind redondeados pasan a píldora (999px)
+ * con alto mínimo de 44 px (objetivo táctil WCAG 2.5.5). Dentro de tablas y
+ * listados densos solo cambia el radio: el alto de fila no se toca.
+ * Los chips de estado (.mp-chip) son etiquetas, no controles: quedan igual. */
+html[data-skin="hark"] .mp-btn,
+html[data-skin="hark"] .quick-pill,
+html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]) {
+  border-radius: 999px !important;
+}
+
+html[data-skin="hark"] :is(.mp-btn, .quick-pill, .dia-btn):not(:where(table, .mp-table-wrap, .table-wrap) *),
+html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]):not(:where(table, .mp-table-wrap, .table-wrap) *) {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: max(16px, 1em);
+}
+
+html[data-skin="hark"] .mp-btn,
+html[data-skin="hark"] .quick-pill {
+  font-size: 13px;
+  font-weight: 500;
+  gap: 8px;
+}
+
+html[data-skin="hark"] .mp-btn--primary {
+  background: var(--hark-fill);
+  border-color: var(--hark-fill);
+  color: var(--hark-fill-text);
+}
+
 /* ---------- PANCHA COMO CHAT ---------- */
+
 html[data-skin="hark"] .pancha-msg--user {
   background: var(--hark-fill) !important;
   color: var(--hark-fill-text) !important;
