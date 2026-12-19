@@ -54,3 +54,22 @@ test('#6 .mp-btn, .quick-pill y botones Tailwind: píldora 999px y 44 px de alto
   assert.match(bloque, /:not\(:where\(table/, 'Las tablas densas deben quedar excluidas del alto de 44 px');
   assert.ok(!/\.mp-chip/.test(bloque.replace(/\/\*[\s\S]*?\*\//g, '')), 'Los chips de estado ISA no deben cambiar de tamaño');
 });
+
+test('#7 encabezado: píldora oscura flotante fija con texto #f5f5f7 en ambos temas', () => {
+  const i = skin.indexOf('#7 ENCABEZADO');
+  assert.ok(i > 0, 'Falta el bloque #7');
+  const b = skin.slice(i);
+  assert.match(b, /--hark-chrome-bg: rgba\(29, 29, 31, 0\.8\d\)/, 'Fondo grafito en tema claro');
+  assert.match(b, /\[data-theme="dark"\][\s\S]*?--hark-chrome-bg: rgba\(22, 22, 24, 0\.8\d\)/, 'Fondo grafito en tema oscuro');
+  assert.match(b, /--hark-chrome-text: #f5f5f7/);
+  assert.match(b, /position: sticky !important;[\s\S]*?top: 8px/);
+  assert.match(b, /backdrop-filter: blur\(50px\) saturate\(1\.6\)/);
+  assert.ok(!/body:has\(\.mp-hero\) header\.glass-header \{\s*background: transparent/.test(skin), 'El portal no debe dejar el encabezado transparente');
+  // Contraste AA del texto sobre el peor caso: grafito 86 % sobre el fondo del día más claro (#f6efdf)
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = ([r, g, bb]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bb);
+  const mezcla = [29, 29, 31].map((c, k) => c * 0.86 + [246, 239, 223][k] * 0.14);
+  const ratio = (fg) => (L(fg) + 0.05) / (L(mezcla) + 0.05);
+  assert.ok(ratio([245, 245, 247]) >= 7, 'Texto principal del encabezado bajo AAA/AA');
+  assert.ok(ratio([199, 199, 204]) >= 4.5, 'Texto secundario del encabezado bajo AA');
+});

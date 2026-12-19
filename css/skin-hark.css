@@ -531,26 +531,9 @@ html[data-skin="hark"] header.glass-header .moncon-menu-btn {
  * PILOT HARK REAL — index.html (idéntico a maqueta-referencia.html)
  * Quita el bloque azul marino pesado (.mp-hero) y la barra oscura maciza,
  * dejando el saludo editorial Geist directo sobre el degradado del día y
- * los KPI en tarjetas de vidrio esmerilado limpias.
+ * los KPI en tarjetas limpias. El encabezado sigue siendo la píldora oscura
+ * flotante común a toda la suite (ver bloque #7 al final del archivo).
  * ============================================================================ */
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  margin: 0 !important;
-  padding-bottom: 4px !important;
-  color: var(--hark-text) !important;
-}
-
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header h1,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header p,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header span,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header a,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header button {
-  color: var(--hark-text) !important;
-}
 
 html[data-skin="hark"] body:has(.mp-hero) .mp-hero {
   background: transparent !important;
@@ -906,3 +889,129 @@ html[data-skin="hark"] #authAccessSlot > :not(button) {
 
 
 
+
+/* ============================================================================
+ * #7 ENCABEZADO: PÍLDORA OSCURA FLOTANTE FIJA EN AMBOS TEMAS
+ * Fondo grafito Hark con vidrio (blur 50px saturate 1.6) y texto #f5f5f7.
+ * Contraste del texto sobre el peor caso (fondo del día más claro visto a
+ * través del 14 % transparente): ~10:1 principal y ~6,5:1 secundario, AA
+ * holgado en tema claro y oscuro. Queda fijo arriba al hacer scroll (sticky
+ * top: 8px) sin tapar el contenido cuando el encabezado se parte en móvil.
+ * ============================================================================ */
+html[data-skin="hark"] {
+  --hark-chrome-bg: rgba(29, 29, 31, 0.86);
+  --hark-chrome-border: rgba(255, 255, 255, 0.10);
+  --hark-chrome-text: #f5f5f7;
+  --hark-chrome-text-muted: #c7c7cc;
+  --hark-chrome-tint: rgba(255, 255, 255, 0.12);
+  --hark-chrome-line: rgba(255, 255, 255, 0.22);
+}
+
+html[data-skin="hark"][data-theme="dark"],
+html[data-skin="hark"][data-tema-efectivo="dark"] {
+  --hark-chrome-bg: rgba(22, 22, 24, 0.88);
+  --hark-chrome-border: rgba(255, 255, 255, 0.14);
+}
+
+html[data-skin="hark"] header.glass-header,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+  position: sticky !important;
+  top: 8px !important;
+  z-index: 40 !important;
+  margin: 8px 8px 0 !important;
+  padding: 10px 20px !important;
+  border-radius: 28px !important;
+  background: var(--hark-chrome-bg) !important;
+  color: var(--hark-chrome-text) !important;
+  border: 1px solid var(--hark-chrome-border) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(1.6) !important;
+  backdrop-filter: blur(50px) saturate(1.6) !important;
+}
+
+@media (min-width: 1024px) {
+  html[data-skin="hark"] header.glass-header,
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+    margin: 12px auto 0 !important;
+    max-width: min(1500px, calc(100% - 24px));
+    top: 12px !important;
+    border-radius: 999px !important;
+    padding: 10px 28px !important;
+  }
+}
+
+/* Todo el texto del encabezado en #f5f5f7, incluidas utilidades Tailwind
+ * (text-white, text-blue-100, text-sky-200…) que antes quedaban sobre claro. */
+html[data-skin="hark"] header.glass-header :is(h1, h2, a, button, span, label, strong, i),
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header :is(h1, h2, a, button, span, label, strong, i) {
+  color: var(--hark-chrome-text) !important;
+}
+
+html[data-skin="hark"] header.glass-header p,
+html[data-skin="hark"] body:has(.mp-hero) header.glass-header p {
+  color: var(--hark-chrome-text-muted) !important;
+}
+
+/* Insignias y controles dentro de la píldora: tinte blanco translúcido */
+html[data-skin="hark"] header.glass-header span[class*="border"]:not(#syncBadge):not(#syncBadge *) {
+  background: var(--hark-chrome-tint) !important;
+  border-color: var(--hark-chrome-line) !important;
+  border-radius: 999px !important;
+}
+
+html[data-skin="hark"] header.glass-header :is(select, input:not([type="checkbox"]):not([type="radio"])) {
+  background-color: var(--hark-chrome-tint) !important;
+  color: var(--hark-chrome-text) !important;
+  border: 1px solid var(--hark-chrome-line) !important;
+  border-radius: 999px !important;
+  padding-inline: 16px 36px;
+}
+
+html[data-skin="hark"] header.glass-header select option {
+  background: #1d1d1f;
+  color: #f5f5f7;
+}
+
+html[data-skin="hark"] header.glass-header :is(button, .dia-btn, .mp-btn):not(#syncBadge) {
+  background: var(--hark-chrome-tint) !important;
+  border: 1px solid var(--hark-chrome-line) !important;
+  color: var(--hark-chrome-text) !important;
+}
+
+html[data-skin="hark"] header.glass-header :is(button, .dia-btn, .mp-btn):not(#syncBadge):hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+html[data-skin="hark"] header.glass-header .moncon-topnav {
+  border-bottom-color: var(--hark-chrome-line) !important;
+}
+
+html[data-skin="hark"] header.glass-header :focus-visible {
+  outline-color: #f5f5f7 !important;
+}
+
+/* En los módulos el encabezado ocupa dos filas (título + acciones): mismo
+ * vidrio oscuro con radio 36px para que las esquinas no recorten botones. */
+@media (min-width: 1024px) {
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header {
+    border-radius: 36px !important;
+  }
+}
+
+/* Acción principal del encabezado (subir Excel): píldora clara sobre grafito */
+html[data-skin="hark"] header.glass-header label.cursor-pointer[class*="bg-"] {
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  border-radius: 999px !important;
+  min-height: 44px;
+  padding-inline: 18px !important;
+  box-shadow: none !important;
+}
+
+html[data-skin="hark"] header.glass-header label.cursor-pointer[class*="bg-"] :is(span, i) {
+  color: #1d1d1f !important;
+}
+
+html[data-skin="hark"] header.glass-header label.cursor-pointer[class*="bg-"]:hover {
+  background: #ffffff !important;
+}
