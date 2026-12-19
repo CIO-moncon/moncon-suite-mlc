@@ -1015,3 +1015,48 @@ html[data-skin="hark"] header.glass-header label.cursor-pointer[class*="bg-"] :i
 html[data-skin="hark"] header.glass-header label.cursor-pointer[class*="bg-"]:hover {
   background: #ffffff !important;
 }
+
+/* ============================================================================
+ * TOKENS --hark-* EN LUGAR DE COLORES SUELTOS (texto, bordes, cromo)
+ * Los tokens --mp-* de theme.css siguen existiendo; con la skin Hark toman
+ * los valores Hark. No se tocan --status-* (colores de alarma ISA-18.2) ni
+ * --mp-accent (lleva texto blanco encima en varios módulos).
+ * ============================================================================ */
+html[data-skin="hark"] {
+  --mp-text: var(--hark-text);
+  --mp-text-muted: var(--hark-text-muted);
+  --mp-border: var(--hark-line);
+  --mp-border-soft: var(--hark-line-soft);
+  --mp-accent-text: var(--hark-text);
+  --mp-accent-bg: var(--hark-tint);
+  --mp-accent-border: var(--hark-line);
+  --mp-header-bg: var(--hark-chrome-bg);
+  --mp-header-border: var(--hark-chrome-border);
+}
+
+/* Foco visible en tinta Hark (≥3:1 contra el fondo en ambos temas) */
+html[data-skin="hark"] :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--hark-text);
+  outline-offset: 2px;
+}
+
+/* Portal: azules sueltos de Tailwind del antiguo héroe azul marino → tinta Hark */
+html[data-skin="hark"] .mp-hero :is(.text-sky-300, .text-sky-200, .text-blue-100, .text-blue-50, [class*="text-blue-100/"], [class*="text-sky-200/"], [class*="text-sky-300/"]) {
+  color: var(--hark-text-muted) !important;
+}
+
+html[data-skin="hark"] .mp-hero :is(.bg-sky-400\/70, [class*="bg-sky-400/"]) {
+  background-color: var(--hark-line) !important;
+}
+
+/* Botones azules sueltos (bg-blue-500/600, bg-sky-500) → relleno Hark en píldora */
+html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg-sky-500, .bg-indigo-600):not(header *) {
+  background-color: var(--hark-fill) !important;
+  color: var(--hark-fill-text) !important;
+  border-color: var(--hark-fill) !important;
+  border-radius: 999px !important;
+}
+
+html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg-sky-500, .bg-indigo-600):not(header *) :is(span, i) {
+  color: var(--hark-fill-text) !important;
+}

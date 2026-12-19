@@ -73,3 +73,13 @@ test('#7 encabezado: píldora oscura flotante fija con texto #f5f5f7 en ambos te
   assert.ok(ratio([245, 245, 247]) >= 7, 'Texto principal del encabezado bajo AAA/AA');
   assert.ok(ratio([199, 199, 204]) >= 4.5, 'Texto secundario del encabezado bajo AA');
 });
+
+test('Tokens --hark-* reemplazan colores sueltos sin tocar los colores ISA-18.2', () => {
+  const b = skin.slice(skin.lastIndexOf('/*', skin.indexOf('TOKENS --hark-* EN LUGAR')));
+  assert.match(b, /--mp-text: var\(--hark-text\)/);
+  assert.match(b, /--mp-text-muted: var\(--hark-text-muted\)/);
+  assert.match(b, /--mp-header-bg: var\(--hark-chrome-bg\)/);
+  const codigo = b.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/--status-/.test(codigo), 'No se deben redefinir los --status-* (ISA-18.2)');
+  assert.ok(!/(rose|amber|emerald|orange|red)-\d/.test(codigo), 'No se deben recolorear utilidades de alarma');
+});
