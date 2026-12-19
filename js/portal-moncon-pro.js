@@ -7,6 +7,7 @@
 
 import { db, ref, onValue } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-19a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -16,8 +17,22 @@ const data = {
   hallazgos: {},
   ciclosCfg: {},
   dynamox: {},
-  informes: {}
+  informes: {},
+  resumen: {}
 };
+
+// Índice de búsqueda: equipos_resumen_v1 (en vivo) + catálogo de planta.
+let indiceCache = null;
+function indiceEquipos() {
+  if (!indiceCache) {
+    indiceCache = construirIndiceEquipos({
+      equiposResumen: data.resumen,
+      catalogo: CONFIG_PLANTA.areaPorEquipo || {},
+      activos: data.activos
+    });
+  }
+  return indiceCache;
+}
 
 function esc(s) {
   return String(s || '')
@@ -48,11 +63,14 @@ function mountPortalWidgets() {
             </h3>
             <span class="text-[10px] text-slate-500">Vista unificada</span>
           </div>
-          <p class="text-[11px] text-slate-500 mb-2.5">Busca un equipo MH para ver en un clic su ciclo, hallazgos, sensores Dynamox e informes OM.</p>
+          <p class="text-[11px] text-slate-500 mb-2.5">Busca un equipo MH y abre su Centro 360°: ciclo, hallazgos, sensores Dynamox, informes OM y RUL.</p>
           <div class="relative">
-            <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar MH (ej. 5101 o 09)..."
+            <label for="proMhSearch" class="sr-only">Buscar equipo MH para abrir su Centro 360°</label>
+            <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar MH (ej. 2712, MH-2712 o 5101)..."
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proMhResults"
               class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
-            <div id="proMhResults" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+            <div id="proMhResults" role="listbox" aria-label="Equipos encontrados" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+            <p id="proMhStatus" class="sr-only" role="status" aria-live="polite"></p>
           </div>
         </div>
       </div>
@@ -119,60 +137,96 @@ function mountPortalWidgets() {
   document.body.appendChild(modal);
   document.getElementById('pro360Close').addEventListener('click', () => modal.classList.add('hidden'));
 
-  // Eventos buscador 360°
+  // Eventos buscador 360° (índice MiniSearch + teclado: ↑ ↓ Enter Esc)
   const input = document.getElementById('proMhSearch');
   const results = document.getElementById('proMhResults');
-  input.addEventListener('input', () => {
-    const q = (input.value || '').trim().toUpperCase();
-    if (q.length < 2) {
-      results.classList.add('hidden');
-      return;
-    }
-    const allMhs = new Set([
-      ...Object.keys(data.activos || {}),
-      ...Object.keys(data.ciclosCfg || {}),
-      ...Object.values(data.hallazgos || {}).map((h) => h && h.equipo).filter(Boolean)
-    ]);
-    const matches = Array.from(allMhs)
-      .filter((mh) => {
-        if (!MH_RE.test(mh)) return false;
-        const act = data.activos[mh] || {};
-        const txt = `${mh} ${act.descripcion || ''} ${act.tipo || ''} ${act.area || ''}`.toUpperCase();
-        return txt.includes(q);
-      })
-      .sort()
-      .slice(0, 10);
+  const estado = document.getElementById('proMhStatus');
+  let opciones = [];
+  let activa = -1;
 
-    if (!matches.length) {
-      results.classList.add('hidden');
+  const cerrar = () => {
+    results.classList.add('hidden');
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    activa = -1;
+  };
+  const marcar = (idx) => {
+    activa = idx;
+    Array.from(results.children).forEach((el, i) => {
+      const sel = i === idx;
+      el.setAttribute('aria-selected', sel ? 'true' : 'false');
+      el.classList.toggle('bg-blue-50', sel);
+    });
+    if (idx >= 0 && results.children[idx]) {
+      input.setAttribute('aria-activedescendant', results.children[idx].id);
+      results.children[idx].scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  };
+  const abrir = (mh) => {
+    const url = urlCentro360(mh);
+    if (!url) return;
+    cerrar();
+    input.value = mh;
+    window.location.href = url;
+  };
+
+  input.addEventListener('input', () => {
+    opciones = buscarEquipos(indiceEquipos(), input.value, 10);
+    if (!opciones.length) {
+      results.innerHTML = '';
+      cerrar();
+      if (estado) estado.textContent = (input.value || '').trim().length >= 2 ? 'Sin equipos que coincidan.' : '';
       return;
     }
     results.innerHTML = '';
-    matches.forEach((mh) => {
-      const act = data.activos[mh] || {};
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'w-full text-left px-3 py-2 hover:bg-sky-600/25 flex items-center justify-between gap-2';
-      btn.innerHTML = `
+    opciones.forEach((op, i) => {
+      const item = document.createElement('div');
+      item.id = `proMhOpt${i}`;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+      item.className = 'w-full text-left px-3 py-2 cursor-pointer hover:bg-blue-50 flex items-center justify-between gap-2';
+      item.innerHTML = `
         <div class="min-w-0">
-          <div class="font-bold text-white text-xs">${esc(mh)}</div>
-          <div class="text-[11px] text-slate-400 truncate">${esc(act.descripcion || act.tipo || 'Activo MH')}</div>
+          <div class="font-bold text-slate-900 text-xs">${esc(op.mh)}</div>
+          <div class="text-[11px] text-slate-500 truncate">${esc(op.enIndice ? (op.descripcion || 'Abrir Centro 360°') : 'Abrir Centro 360° de este código')}</div>
         </div>
-        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0">${esc(act.area || '—')}</span>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">${esc(op.area || '—')}</span>
       `;
-      btn.addEventListener('click', () => {
-        results.classList.add('hidden');
-        input.value = mh;
-        openAsset360(mh);
-      });
-      results.appendChild(btn);
+      item.addEventListener('mousedown', (e) => e.preventDefault());
+      item.addEventListener('click', () => abrir(op.mh));
+      results.appendChild(item);
     });
     results.classList.remove('hidden');
+    input.setAttribute('aria-expanded', 'true');
+    marcar(0);
+    if (estado) estado.textContent = `${opciones.length} equipo${opciones.length === 1 ? '' : 's'}. Usa flechas y Enter para abrir el Centro 360°.`;
   });
+
+  input.addEventListener('keydown', (e) => {
+    const abierta = !results.classList.contains('hidden') && opciones.length > 0;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!abierta) { input.dispatchEvent(new Event('input')); return; }
+      marcar((activa + 1) % opciones.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (abierta) marcar(activa <= 0 ? opciones.length - 1 : activa - 1);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (abierta && activa >= 0) { abrir(opciones[activa].mh); return; }
+      const directo = buscarEquipos(indiceEquipos(), input.value, 1)[0];
+      if (directo) abrir(directo.mh);
+    } else if (e.key === 'Escape') {
+      if (abierta) { e.preventDefault(); cerrar(); }
+    }
+  });
+  input.addEventListener('blur', () => setTimeout(cerrar, 120));
 
   document.addEventListener('click', (e) => {
     if (!input.contains(e.target) && !results.contains(e.target)) {
-      results.classList.add('hidden');
+      cerrar();
     }
   });
 }
@@ -317,6 +371,7 @@ function startMonconPro() {
   }, () => {});
   onValue(ref(db, COL.equiposResumen || 'equipos_resumen_v1'), (s) => {
     data.resumen = s.val() || {};
+    indiceCache = null;
     renderMonconProAnalytics();
   }, () => {});
 }
