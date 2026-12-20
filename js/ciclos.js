@@ -57,7 +57,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-19a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
-import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-19w';
+import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -470,23 +470,9 @@ function initFirebaseSync() {
     }
   });
 
-  // Hidratación rápida desde caché Dexie antes de la respuesta de red
-  leerRegistrosCache('ciclos').then((cachedMap) => {
-    const vals = Object.values(cachedMap || {});
-    if (vals.length && !ciclosLoadedSources.records) {
-      records = normalizeRecordsAreas(vals);
-      populateFilterDropdowns();
-      scheduleRenderAll();
-    }
-  }).catch(() => {});
-
+  // #11: la copia local (registros y KPI) ya se leyó al cargar el módulo
+  // (hidratarCiclosDesdeCopiaLocal), sin esperar moncon-auth-ready.
   const desdeVentanaIso = fechaDesdeVentanaCiclos();
-  getUltimaActualizacion('ciclos').then((ts) => {
-    if (ts > 0 && !ciclosLoadedSources.records) {
-      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
-      setSyncBadgeState('syncing', `Caché local (actualizado hace ${mins} min)…`);
-    }
-  }).catch(() => {});
 
   const qCiclosVentana = query(
     ref(db, NODE_RECORDS_V2),
@@ -792,6 +778,39 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
   }).join('');
 }
 
+// #11: últimos KPI calculados, guardados en el dispositivo. Se leen al cargar el
+// módulo (no al recibir moncon-auth-ready) para pintar al instante mientras llegan
+// las fuentes; en cuanto están todas, se reemplazan por el cálculo en vivo.
+const CLAVE_KPIS_CICLOS = 'kpis_ciclos';
+let kpisCiclosGuardados = null;
+let kpisCiclosUltimoJson = '';
+
+function pintarKpisCiclosGuardados() {
+  const k = kpisCiclosGuardados;
+  if (!k || !k.valores || areCiclosKpisReady()) return false;
+  const v = k.valores;
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
+  setText('kpiTotal', v.total);
+  setText('kpiVencidos', v.vencidos);
+  setText('kpiProximos', v.proximos);
+  setText('kpiSeguimiento', v.seguimiento);
+  setText('kpiAlDia', v.alDia);
+  setText('kpiFueraLinea', v.fueraLinea);
+  const mins = k.ts > 0 ? Math.max(0, Math.round((Date.now() - k.ts) / 60000)) : 0;
+  setText('kpiRecordsSub', `Guardado en este equipo hace ${mins} min · actualizando…`);
+  return true;
+}
+
+function guardarKpisCiclos(valores) {
+  const json = JSON.stringify(valores);
+  if (json === kpisCiclosUltimoJson) return;
+  kpisCiclosUltimoJson = json;
+  guardarInstantanea(CLAVE_KPIS_CICLOS, valores).catch(() => {});
+}
+
 function renderAll() {
   const setText = (id, val) => {
     const el = document.getElementById(id);
@@ -799,6 +818,7 @@ function renderAll() {
   };
 
   if (!areCiclosKpisReady()) {
+    if (pintarKpisCiclosGuardados()) return;
     ['kpiTotal', 'kpiVencidos', 'kpiProximos', 'kpiSeguimiento', 'kpiAlDia', 'kpiFueraLinea', 'kpiBacklogWeeks', 'kpiSegCompliance'].forEach((id) => setText(id, '—'));
     setText('kpiRecordsSub', 'Cargando fuentes de ciclo…');
     return;
@@ -809,6 +829,9 @@ function renderAll() {
 
   // Mismos conteos que muestra el portal (js/ciclos-indice.js → resumirKpisCiclos)
   const { total, vencidos, proximos, seguimiento, alDia, fueraLinea } = resumirKpisCiclos(allEquipments);
+  if (!ciclosLoadFallbackDone || Object.values(ciclosLoadedSources).every(Boolean)) {
+    guardarKpisCiclos({ total, vencidos, proximos, seguimiento, alDia, fueraLinea });
+  }
 
   setText('kpiTotal', total);
   setText('kpiRecordsSub', `${total} en ruta de ciclo · ${mhRecordsCount.toLocaleString('es-CL')} registros MH`);
@@ -2177,6 +2200,35 @@ Object.assign(window, {
   copyWhatsappText,
   closeModal
 });
+
+// #11: hidratación rápida desde la copia local al cargar el módulo (antes esperaba
+// moncon-auth-ready). Solo lee del dispositivo; la red sigue esperando la sesión.
+function hidratarCiclosDesdeCopiaLocal() {
+  leerInstantanea(CLAVE_KPIS_CICLOS).then((copia) => {
+    if (copia && copia.valor) {
+      kpisCiclosGuardados = { valores: copia.valor, ts: copia.ts };
+      kpisCiclosUltimoJson = JSON.stringify(copia.valor);
+      pintarKpisCiclosGuardados();
+    }
+  }).catch(() => {});
+  leerRegistrosCache('ciclos').then((cachedMap) => {
+    const vals = Object.values(cachedMap || {});
+    if (vals.length && !ciclosLoadedSources.records) {
+      records = normalizeRecordsAreas(vals);
+      if (firebaseSyncStarted) {
+        populateFilterDropdowns();
+        scheduleRenderAll();
+      }
+    }
+  }).catch(() => {});
+  getUltimaActualizacion('ciclos').then((ts) => {
+    if (ts > 0 && !ciclosLoadedSources.records) {
+      const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+      setSyncBadgeState('syncing', `Caché local (actualizado hace ${mins} min)…`);
+    }
+  }).catch(() => {});
+}
+hidratarCiclosDesdeCopiaLocal();
 
 // Arranque seguro respetando el ciclo de vida del DOM y de moncon-auth-ready
 if (document.readyState === 'loading') {

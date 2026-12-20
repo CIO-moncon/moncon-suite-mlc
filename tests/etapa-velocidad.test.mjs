@@ -195,3 +195,16 @@ test('#14: saveRecords() escribe con update() multiruta solo filas nuevas o con 
   assert.ok(!/\bset\(ref\(db, NODE_RECORDS\)/.test(save), 'saveRecords ya no usa set() del arreglo completo');
   assert.match(save, /update\(ref\(db\), patch\)/);
 });
+
+test('#11: Ciclos y el portal leen su copia local al cargar el módulo, no al recibir moncon-auth-ready', () => {
+  const ciclos = fs.readFileSync('js/ciclos.js', 'utf8');
+  const init = ciclos.slice(ciclos.indexOf('function initFirebaseSync()'), ciclos.indexOf('function saveRecords()'));
+  assert.ok(!/leerRegistrosCache\('ciclos'\)/.test(init), 'ciclos: la hidratación no vive dentro de initFirebaseSync');
+  assert.match(ciclos, /\nhidratarCiclosDesdeCopiaLocal\(\);\n/);
+  assert.ok(ciclos.indexOf('\nhidratarCiclosDesdeCopiaLocal();') < ciclos.indexOf("addEventListener('moncon-auth-ready', initFirebaseSync"));
+  assert.match(ciclos, /guardarInstantanea\(CLAVE_KPIS_CICLOS/);
+  const index = fs.readFileSync('index.html', 'utf8');
+  const sync = index.slice(index.indexOf('function startSync()'), index.indexOf('function pintarKpisPortalGuardados()'));
+  assert.ok(!/leerRegistrosCache\('portal_kpis'\)/.test(sync), 'portal: la copia de KPI no espera startSync()');
+  assert.match(index, /\n\s*pintarKpisPortalGuardados\(\);\n\s*\n\s*let syncStarted = false;/);
+});

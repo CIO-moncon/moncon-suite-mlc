@@ -1346,12 +1346,7 @@
       const nodeControlSapLegacy = COL.controlSap || 'moncon_control_sap_v1';
       const nodeUsuarios = COL.usuarios || 'usuarios';
 
-      Promise.all([leerRegistrosCache('portal_kpis'), getUltimaActualizacion('portal_kpis')]).then(([cached, ts]) => {
-        if (cached && cached.kpis) {
-          const mins = ts > 0 ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : 0;
-          paintPortalKpisObject(cached.kpis, ts > 0 ? `Actualizado hace ${mins} min` : '');
-        }
-      }).catch(() => {});
+      // #11: la copia local de KPI ya se pintó al cargar el módulo (pintarKpisPortalGuardados).
 
       onValue(ref(db, nodeKpisPortal), (snap) => {
         const k = snap.val();
@@ -1519,6 +1514,18 @@
         }, (err) => markError(nodeUsuarios, err));
       }
     }
+
+    // #11: KPI guardados en el dispositivo, pintados al cargar el módulo (antes se
+    // esperaba moncon-auth-ready). Solo lee IndexedDB; la red sigue esperando la sesión.
+    function pintarKpisPortalGuardados() {
+      Promise.all([leerRegistrosCache('portal_kpis'), getUltimaActualizacion('portal_kpis')]).then(([cached, ts]) => {
+        if (cached && cached.kpis) {
+          const mins = ts > 0 ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : 0;
+          paintPortalKpisObject(cached.kpis, ts > 0 ? `Actualizado hace ${mins} min` : '');
+        }
+      }).catch(() => {});
+    }
+    pintarKpisPortalGuardados();
 
     let syncStarted = false;
     function boot(detail) {
