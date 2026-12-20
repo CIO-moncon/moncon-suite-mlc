@@ -1,0 +1,64 @@
+name: Limpieza RTDB (manual)
+
+# Revisa qué nodos raíz tiene la base y, solo si se pide, borra nodos retirados.
+# - modo "revisar": lista cada nodo raíz, cuántos hijos tiene y si está en firebase-rules.json.
+#   Usa consultas shallow (no descarga el contenido), así que casi no gasta transferencia.
+# - modo "borrar": borra SOLO nodos de la lista RETIRADOS, y exige un respaldo diario
+#   exitoso (rtdb-backup) de las últimas 24 h.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "revisar o borrar"
+        required: true
+        default: revisar
+        type: choice
+        options: [revisar, borrar]
+      nodos:
+        description: "Nodos a borrar, separados por coma (solo modo borrar)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  limpieza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar respaldo reciente (solo modo borrar)
+        if: ${{ inputs.modo == 'borrar' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ultimo=$(gh run list --workflow rtdb-backup.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          if [ -z "$ultimo" ]; then
+            echo "::error::No hay ningún respaldo exitoso. Corre primero 'Respaldo Diario RTDB'."
+            exit 1
+          fi
+          edad=$(( $(date -u +%s) - $(date -u -d "$ultimo" +%s) ))
+          if [ "$edad" -gt 86400 ]; then
+            echo "::error::El último respaldo exitoso es del $ultimo (más de 24 h). Corre el respaldo de nuevo."
+            exit 1
+          fi
+          echo "Respaldo exitoso del $ultimo."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias mínimas
+        run: python -m pip install --quiet google-auth requests
+
+      - name: Revisar o borrar
+        env:
+          FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          MODO: ${{ inputs.modo }}
+          NODOS: ${{ inputs.nodos }}
+        run: python scripts/rtdb_limpieza.py

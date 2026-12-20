@@ -625,10 +625,10 @@ la versión recomendada para publicar en Realtime Database:
 
 Pendientes recomendados:
 
-1. Los nodos `activos_criticos`, `historial_informes`, `alertas_terreno`, `triage_hallazgos` y
-   `control_informes_espectrales` quedaron restringidos: lectura para usuarios activos y escritura
-   solo para administrador y analista. Ningún módulo actual los usa; si un módulo nuevo los necesita,
-   debe autenticarse igual que el resto de la suite.
+1. Los nodos `alertas_terreno`, `triage_hallazgos` y `control_informes_espectrales` se retiraron
+   de las reglas (2026-12-20): ningún módulo los usa. Para revisar qué nodos tiene la base y borrar
+   los retirados, usa el workflow manual **Limpieza RTDB** (modo `revisar` primero; `borrar` exige
+   un respaldo diario exitoso de las últimas 24 h).
 2. Migrar las fotos de hallazgos de base64 a **Firebase Storage**, con reglas de tamaño y tipo.
 3. Agregar **App Check** (reCAPTCHA v3) para reducir llamadas fuera de la app.
 4. Incorporar reglas `.validate` por campo (formato MH, estados, largos máximos).

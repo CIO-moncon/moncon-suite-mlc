@@ -272,21 +272,6 @@
         "entidad": { ".validate": "newData.isString() && newData.val().length <= 160" },
         "detalle": { ".validate": "newData.isString() && newData.val().length <= 500" }
       }
-    },
-
-    "alertas_terreno": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'"
-    },
-
-    "triage_hallazgos": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'"
-    },
-
-    "control_informes_espectrales": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'"
     }
   }
 }
