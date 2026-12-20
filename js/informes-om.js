@@ -14,6 +14,7 @@ import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
+import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
 import {
   VENTANA_HISTORIAL_OM,
   CAMPO_ORDEN_HISTORIAL,
@@ -86,6 +87,10 @@ let firebaseSubscribed = false;
 function canWrite() {
   const role = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
   return role === 'administrador' || role === 'analista';
+}
+
+function isAdmin() {
+  return String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase() === 'administrador';
 }
 
 function currentUserName() {
@@ -1753,7 +1758,12 @@ async function handleSaveAndEmit({ saveToDb = true } = {}) {
     const reportId = sanitizeKey(`${report.mh}_${report.numeroOrden}_${report.fechaInspeccion}_${Date.now().toString(36).slice(-4)}`);
     report.id = reportId;
     report.sapAdjuntoSincronizado = sapSynced;
-    await set(ref(db, `${PATH_HISTORIAL}/${reportId}`), report);
+    // Solo llave nueva (nunca sobrescribe) + contador kpis_portal_v1/historial_informes
+    const alta = await altaInformesHistorial([{ llave: reportId, informe: report }]);
+    if (!alta.nuevas.length) {
+      notify(`El informe ${reportId} ya existía en historial_informes; no se sobrescribió.`, 'warning');
+      return;
+    }
 
     // Sincronizar fila incremental en ciclos_registros_v2 + equipos_resumen_v1 + kpis_portal_v1
     try {
@@ -2081,6 +2091,34 @@ function bindEvents() {
   if (btnSavePdf) btnSavePdf.addEventListener('click', () => handleSaveAndEmit({ saveToDb: true }));
   if (btnPreviewPdf) btnPreviewPdf.addEventListener('click', () => handleSaveAndEmit({ saveToDb: false }));
 
+  // Recalcular total de historial_informes (solo administradores): corrige
+  // kpis_portal_v1/historial_informes leyendo el historial completo una vez.
+  const btnRecalc = document.getElementById('btnRecalcularTotalHistorial');
+  if (btnRecalc) {
+    btnRecalc.addEventListener('click', async () => {
+      if (!isAdmin()) {
+        notify('Solo un administrador puede recalcular el total del historial.', 'warning');
+        return;
+      }
+      const ok = await askConfirm({
+        title: 'Recalcular total de informes',
+        message: 'Se leerá historial_informes completo una vez y se corregirá el total que muestra el portal (kpis_portal_v1/historial_informes). No modifica ningún informe.',
+        confirmText: 'Recalcular'
+      });
+      if (!ok) return;
+      btnRecalc.disabled = true;
+      try {
+        const agg = await recalcularTotalHistorial();
+        logAudit('recalcular_total_historial', 'kpis_portal_v1/historial_informes', `Total ${agg.total} · ${Object.keys(agg.ultimoPorMh || {}).length} equipos`);
+        notify(`Total recalculado: ${agg.total.toLocaleString('es-CL')} informe(s) en historial_informes.`, 'success');
+      } catch (err) {
+        notify(`No se pudo recalcular el total: ${err.message}`, 'error');
+      } finally {
+        btnRecalc.disabled = false;
+      }
+    });
+  }
+
   // Historial de informes
   const filterHistCheck = document.getElementById('filterHistoryByMhCheck');
   if (filterHistCheck) filterHistCheck.addEventListener('change', renderHistoryTable);
@@ -2116,7 +2154,8 @@ function bindEvents() {
           tone: 'danger'
         });
         if (ok) {
-          await remove(ref(db, `${PATH_HISTORIAL}/${id}`));
+          // Borra y resta del contador kpis_portal_v1/historial_informes solo si existía
+          await bajaInformesHistorial([id]);
           logAudit('eliminar_informe_om', rep ? `${rep.mh} · ${rep.numeroOrden}` : id, 'Eliminado de historial_informes');
           notify('Informe eliminado del historial.', 'info');
         }

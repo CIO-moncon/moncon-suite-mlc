@@ -720,6 +720,11 @@
       fusionarHallazgos,
       unirHistorialOm
     } from './js/rtdb-lectura.js?v=2026-12-19x';
+    import {
+      agregadoHistorialValido,
+      ultimoInformeDeMh,
+      totalInformesPortal
+    } from './js/historial-contador-core.js?v=2026-12-20a';
 
     function paintPortalKpisObject(k, suffixAge = '') {
       if (!k || typeof k !== 'object') return;
@@ -794,6 +799,9 @@
       activosRaw: {},
       historialRaw: {},
       historialVentanaRaw: {},
+      // kpis_portal_v1/historial_informes: { v, total, actualizadoEn, ultimoPorMh }
+      // null = aún sin respuesta de la red; false = la red no trae un nodo válido.
+      historialAgregado: null,
       hallazgosRaw: {},
       ciclosRecordsRaw: [],
       ciclosConfigRaw: {},
@@ -925,16 +933,14 @@
       });
       if (worstComp) return worstComp;
 
-      const reports = Object.values(state.historialRaw || {})
-        .filter((r) => r && String(r.mh || '').trim().toUpperCase() === mh)
-        .sort((a, b) => {
-          const fa = String(a.fechaInspeccion || '');
-          const fb = String(b.fechaInspeccion || '');
-          if (fa !== fb) return fb.localeCompare(fa);
-          return Number(b.timestamp || 0) - Number(a.timestamp || 0);
-        });
-      if (reports.length) {
-        const fromHist = normalizeCriticidadToken(reports[0].criticidadGlobal);
+      // Último informe del equipo: ventana en vivo + resumen por equipo de
+      // kpis_portal_v1/historial_informes (o historial completo si el nodo no es válido).
+      const ultimoInforme = ultimoInformeDeMh(mh, {
+        informes: state.historialRaw,
+        agregado: agregadoHistorialValido(state.historialAgregado) ? state.historialAgregado : null
+      });
+      if (ultimoInforme) {
+        const fromHist = normalizeCriticidadToken(ultimoInforme.criticidadGlobal);
         if (fromHist) return fromHist;
       }
 
@@ -1257,7 +1263,7 @@
       // 6. Notificados SIN Adjunto (cruzando semana activa y respaldo global NOTI sin informe)
       const notiSinAdjWeek = weekOrders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
       const notiSinAdjGlobal = orders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
-      const informesCount = Object.keys(state.historialRaw || {}).length;
+      const informesCount = totalInformesPortal({ agregado: state.historialAgregado, informes: state.historialRaw });
       const sinAdjDisplay = notiSinAdjWeek > 0 ? notiSinAdjWeek : notiSinAdjGlobal;
 
       setText('kpiSapSinAdjunto', sinAdjDisplay.toLocaleString('es-CL'));
@@ -1348,12 +1354,54 @@
 
       // #11: la copia local de KPI ya se pintó al cargar el módulo (pintarKpisPortalGuardados).
 
+      // historial_informes: en vivo solo los 400 más recientes por fechaInspeccion
+      // (misma ventana que Ciclos, js/ciclos-indice.js). El total de informes y el
+      // último informe por equipo (criticidad de respaldo) vienen del nodo chico
+      // kpis_portal_v1/historial_informes, que Informes OM mantiene al día con
+      // transacciones. Solo si ese nodo falta o no es válido se recurre UNA vez a la
+      // lectura completa (copia local 6 h) como antes.
+      let historialHistorico = {};
+      let respaldoHistorialIniciado = false;
+      const refrescarHistorial = () => {
+        const usarAgregado = agregadoHistorialValido(state.historialAgregado);
+        state.historialRaw = unirHistorialOm(usarAgregado ? {} : historialHistorico, state.historialVentanaRaw, {
+          campo: VENTANA_CICLOS.campoOrdenHistorialOm,
+          limite: VENTANA_CICLOS.limiteHistorialOm
+        });
+        scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
+      };
+      const respaldoHistorialCompleto = () => {
+        if (respaldoHistorialIniciado) return;
+        respaldoHistorialIniciado = true;
+        leerConCache({
+          clave: 'rtdb_historial_informes',
+          consulta: ref(db, nodeHistorial),
+          ttlMs: TTL_LECTURA.historialCompleto,
+          alRecibir: (val) => {
+            historialHistorico = val || {};
+            refrescarHistorial();
+          }
+        });
+      };
+
       onValue(ref(db, nodeKpisPortal), (snap) => {
         const k = snap.val();
+        const agregado = k && typeof k === 'object' ? k.historial_informes : null;
+        if (agregadoHistorialValido(agregado)) {
+          state.historialAgregado = agregado;
+          refrescarHistorial();
+        } else {
+          state.historialAgregado = false; // false = la red respondió sin nodo válido
+          respaldoHistorialCompleto();
+          refrescarHistorial();
+        }
         if (!k || typeof k !== 'object') return;
         paintPortalKpisObject(k);
         guardarRegistrosCache('portal_kpis', { kpis: k }).catch(() => {});
-      }, () => {});
+      }, () => {
+        state.historialAgregado = false;
+        respaldoHistorialCompleto();
+      });
 
       // Mayor consumo RTDB del portal: antes bajaba completos activos_criticos,
       // historial_informes, moncon_hallazgos_v4, sap_ordenes_v2, Dynamox y la
@@ -1375,18 +1423,8 @@
         alError: (err) => markError(nodeActivos, err)
       });
 
-      // historial_informes: en vivo solo los 400 más recientes por fechaInspeccion
-      // (misma ventana que Ciclos, js/ciclos-indice.js). El conteo total de informes y
-      // la criticidad de respaldo por equipo usan una copia local del histórico (6 h)
-      // a la que se suma la ventana en vivo.
-      let historialHistorico = {};
-      const refrescarHistorial = () => {
-        state.historialRaw = unirHistorialOm(historialHistorico, state.historialVentanaRaw, {
-          campo: VENTANA_CICLOS.campoOrdenHistorialOm,
-          limite: VENTANA_CICLOS.limiteHistorialOm
-        });
-        scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
-      };
+      // historial_informes en vivo (ventana de 400); total y último por equipo: ver
+      // kpis_portal_v1/historial_informes más arriba.
       const qHistorialVentana = query(
         ref(db, nodeHistorial),
         orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm),
@@ -1398,16 +1436,6 @@
         state.loaded.historial = true;
         refrescarHistorial();
       }, (err) => markError(nodeHistorial, err));
-      leerConCache({
-        clave: 'rtdb_historial_informes',
-        consulta: ref(db, nodeHistorial),
-        ttlMs: TTL_LECTURA.historialCompleto,
-        alRecibir: (val) => {
-          historialHistorico = val || {};
-          refrescarHistorial();
-        }
-      });
-
       // Hallazgos: los ACTIVOS en vivo (índice "estado") y el histórico (resueltos,
       // solo para el resumen de bienvenida) desde la copia local compartida con Centro (6 h).
       let hallazgosHistorico = {};
@@ -1520,6 +1548,10 @@
     function pintarKpisPortalGuardados() {
       Promise.all([leerRegistrosCache('portal_kpis'), getUltimaActualizacion('portal_kpis')]).then(([cached, ts]) => {
         if (cached && cached.kpis) {
+          // Copia local del nodo chico del historial (total + último por equipo) mientras llega la red.
+          if (state.historialAgregado === null && agregadoHistorialValido(cached.kpis.historial_informes)) {
+            state.historialAgregado = cached.kpis.historial_informes;
+          }
           const mins = ts > 0 ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : 0;
           paintPortalKpisObject(cached.kpis, ts > 0 ? `Actualizado hace ${mins} min` : '');
         }
