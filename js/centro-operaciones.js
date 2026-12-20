@@ -88,6 +88,8 @@ function aplicarRangoDesdeUrl() {
   if ($('coGlobalPreset')) $('coGlobalPreset').value = r.preset;
   if ($('coGlobalFrom')) $('coGlobalFrom').value = r.from;
   if ($('coGlobalTo')) $('coGlobalTo').value = r.to;
+  // Marca la píldora activa sin esperar a los datos (tras evaluar el módulo).
+  setTimeout(() => { try { updateRangeDataSpanAndPills(); } catch (e) {} }, 0);
 }
 function guardarRangoEnUrl() {
   try {

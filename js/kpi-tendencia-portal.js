@@ -44,7 +44,7 @@ function pintar(id, sentido, hist) {
   const valorEl = document.getElementById(id);
   if (!valorEl) return;
   const serie = serieKpi(hist, id);
-  let box = document.getElementById(`${id}Tend`);
+  let box = document.getElementById(`tendencia-${id}`);
   const d = calcularDelta(serie);
   if (!d) {
     if (box) box.hidden = true;
@@ -52,7 +52,7 @@ function pintar(id, sentido, hist) {
   }
   if (!box) {
     box = document.createElement('div');
-    box.id = `${id}Tend`;
+    box.id = `tendencia-${id}`;
     box.className = 'mp-kpi-tend';
     const ancla = document.getElementById(`${id}Sub`) || valorEl;
     ancla.insertAdjacentElement('afterend', box);

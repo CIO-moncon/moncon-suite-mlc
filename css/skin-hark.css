@@ -1583,3 +1583,12 @@ html[data-skin="hark"] #coLinkRufRul:hover,
 html[data-skin="hark"] #coLinkRufRul:focus-visible {
   border-color: var(--hark-line) !important;
 }
+
+/* Minitendencia KPI del portal: texto secundario Hark; verde/rojo solo con sentido claro (AA en claro y oscuro) */
+html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend { margin-top: 8px; font-size: 12px; }
+html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__spark { color: var(--hark-text-muted); }
+html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta { color: var(--hark-text-muted); opacity: 1; font-weight: 500; }
+html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--bien { color: #067647; }
+html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--mal { color: #b42318; }
+html[data-skin="hark"][data-theme="dark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--bien { color: #4ade80; }
+html[data-skin="hark"][data-theme="dark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--mal { color: #f87171; }
