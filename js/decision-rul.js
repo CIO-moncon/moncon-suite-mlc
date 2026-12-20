@@ -1,0 +1,187 @@
+// ============================================================================
+// decision-rul.js — Dictamen de decisión para jefatura (módulo puro)
+// ----------------------------------------------------------------------------
+// Traduce la tendencia de vibración (ISO 20816), el aceite y los hallazgos a
+// una de tres decisiones, con la evidencia que la respalda:
+//   INTERVENIR  → el equipo ya no da más: programar la intervención.
+//   SEGUIMIENTO → puede seguir operando con mediciones más seguidas.
+//   MONITOREO   → se mantiene en la ruta normal.
+//   SIN_BASE    → no hay datos suficientes para decidir.
+// Sin Firebase ni DOM.
+// ============================================================================
+
+const DIA = 86400000;
+
+export const DECISIONES = {
+  INTERVENIR: { codigo: 'INTERVENIR', titulo: 'Intervenir', frase: 'El equipo ya no puede seguir sin intervención.', nivel: 'CRITICO' },
+  SEGUIMIENTO: { codigo: 'SEGUIMIENTO', titulo: 'Seguir con seguimiento', frase: 'Puede seguir operando con mediciones más seguidas.', nivel: 'ALERTA' },
+  MONITOREO: { codigo: 'MONITOREO', titulo: 'Mantener en monitoreo', frase: 'Puede seguir operando con la ruta normal.', nivel: 'NORMAL' },
+  SIN_BASE: { codigo: 'SIN_BASE', titulo: 'Sin base para decidir', frase: 'Faltan mediciones para respaldar una decisión.', nivel: 'SIN_DATO' }
+};
+
+/** Regresión lineal sobre los últimos `ventana` puntos ({ms, val}). */
+export function tendencia(pts = [], ventana = 8) {
+  const p = pts.filter((x) => x && Number.isFinite(x.ms) && Number.isFinite(x.val)).sort((a, b) => a.ms - b.ms).slice(-ventana);
+  const n = p.length;
+  if (!n) return null;
+  const ultimo = p[n - 1];
+  if (n < 2) return { n, ultimo, pendiente: 0, r2: 0 };
+  const t0 = p[0].ms;
+  const xs = p.map((q) => (q.ms - t0) / DIA);
+  const ys = p.map((q) => q.val);
+  const sx = xs.reduce((a, b) => a + b, 0);
+  const sy = ys.reduce((a, b) => a + b, 0);
+  const sxy = xs.reduce((a, x, i) => a + x * ys[i], 0);
+  const sxx = xs.reduce((a, x) => a + x * x, 0);
+  const den = n * sxx - sx * sx;
+  if (!den) return { n, ultimo, pendiente: 0, r2: 0 };
+  const m = (n * sxy - sx * sy) / den;
+  const b = (sy - m * sx) / n;
+  const my = sy / n;
+  const ssT = ys.reduce((a, y) => a + (y - my) ** 2, 0);
+  const ssR = ys.reduce((a, y, i) => a + (y - (b + m * xs[i])) ** 2, 0);
+  return { n, ultimo, pendiente: m, r2: ssT > 0 ? Math.max(0, 1 - ssR / ssT) : 0 };
+}
+
+/** Días hasta que la tendencia llegue al umbral (0 si ya lo pasó, Infinity si no sube). */
+export function diasHasta(t, umbral) {
+  if (!t || !Number.isFinite(umbral)) return Infinity;
+  if (t.ultimo.val >= umbral) return 0;
+  if (!(t.pendiente > 0.005)) return Infinity;
+  return Math.max(1, Math.round((umbral - t.ultimo.val) / t.pendiente));
+}
+
+function fechaCorta(ms) {
+  const d = new Date(ms);
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+}
+
+/**
+ * @param {object} e
+ * @param {Array<{ms,val}>} e.vibPts      máximo global de vibración por fecha (mm/s)
+ * @param {{ab,bc,cd}} e.limites          límites ISO 20816 del equipo
+ * @param {{label,lastVal,limite,dias,superado,degradando}|null} e.aceite  peor variable de aceite
+ * @param {Array<{nivel,descripcion}>} e.hallazgosActivos  nivel del semáforo
+ * @param {number|null} e.cf              CF+ máximo de la última medición
+ * @param {number} e.ahora                ms
+ */
+export function dictaminarEquipo(e = {}) {
+  const ahora = Number.isFinite(e.ahora) ? e.ahora : Date.now();
+  const lim = e.limites || { ab: 2.3, bc: 4.5, cd: 7.1 };
+  const t = tendencia(e.vibPts || []);
+  const oil = e.aceite || null;
+  const hall = e.hallazgosActivos || [];
+  const razones = [];
+  const motivosIntervenir = [];
+  const motivosSeguir = [];
+
+  let diasBC = Infinity;
+  let diasCD = Infinity;
+  let antiguedad = null;
+  if (t) {
+    const v = t.ultimo.val;
+    antiguedad = Math.max(0, Math.round((ahora - t.ultimo.ms) / DIA));
+    diasBC = diasHasta(t, lim.bc);
+    diasCD = diasHasta(t, lim.cd);
+    const zona = v > lim.cd ? 'D' : v > lim.bc ? 'C' : v > lim.ab ? 'B' : 'A';
+    razones.push(`Vibración: ${v.toFixed(2)} mm/s el ${fechaCorta(t.ultimo.ms)}, zona ${zona} ISO 20816 (C/D en ${lim.cd} mm/s).`);
+    if (t.n >= 2) {
+      const sube = t.pendiente > 0.005;
+      razones.push(sube
+        ? `Tendencia: sube ${(t.pendiente * 30).toFixed(2)} mm/s al mes (${t.n} mediciones, ajuste R² ${(t.r2 * 100).toFixed(0)}%).`
+        : `Tendencia: estable o a la baja en las últimas ${t.n} mediciones.`);
+    }
+    const tendenciaFirme = t.n >= 3 && t.r2 >= 0.5;
+    if (zona === 'D') motivosIntervenir.push('vibración en zona D');
+    else if (diasCD <= 15 && tendenciaFirme) motivosIntervenir.push(`llega a zona D en unos ${diasCD} días`);
+    else if (zona === 'C') motivosSeguir.push('vibración en zona C');
+    if (zona !== 'D' && diasCD > 15 && diasCD <= 90) motivosSeguir.push(`proyecta zona D en unos ${diasCD} días`);
+    else if (zona !== 'D' && diasCD <= 15 && !tendenciaFirme) motivosSeguir.push('tendencia al alza con pocos datos');
+    if (Number.isFinite(diasCD) && diasCD > 0) {
+      razones.push(`Proyección lineal: entra a zona D cerca del ${fechaCorta(ahora + diasCD * DIA)}${Number.isFinite(diasBC) && diasBC > 0 ? ` (zona C cerca del ${fechaCorta(ahora + diasBC * DIA)})` : ''}.`);
+    }
+  }
+
+  if (oil) {
+    const pct = oil.limite > 0 ? Math.round((oil.lastVal / oil.limite) * 100) : null;
+    razones.push(`Aceite: ${oil.label} en ${oil.lastVal}${pct !== null ? ` (${pct}% del límite ${oil.limite})` : ''}${oil.degradando ? ', en alza' : ''}.`);
+    const vibMal = t && (t.ultimo.val > lim.bc || t.pendiente > 0.005);
+    if (oil.superado && vibMal) motivosIntervenir.push('aceite sobre límite junto con vibración alta o en alza');
+    else if (oil.superado) motivosSeguir.push('aceite sobre límite');
+    else if ((pct !== null && pct >= 70) || (oil.degradando && Number.isFinite(oil.dias) && oil.dias <= 90)) motivosSeguir.push('aceite acercándose al límite');
+  }
+
+  if (Number.isFinite(e.cf) && e.cf > 10) {
+    razones.push(`CF+ ${e.cf}: impactos compatibles con daño de rodamiento.`);
+    motivosSeguir.push('CF+ elevado');
+  }
+
+  const hCrit = hall.filter((h) => h.nivel === 'CRITICO');
+  const hAlerta = hall.filter((h) => h.nivel === 'ALERTA');
+  if (hall.length) razones.push(`Hallazgos activos: ${hall.length}${hCrit.length ? `, ${hCrit.length} crítico${hCrit.length > 1 ? 's' : ''}` : ''}.`);
+  if (hCrit.length) motivosIntervenir.push('hallazgo crítico abierto');
+  else if (hAlerta.length) motivosSeguir.push('hallazgo en alerta abierto');
+
+  let d;
+  if (motivosIntervenir.length) d = DECISIONES.INTERVENIR;
+  else if (motivosSeguir.length) d = DECISIONES.SEGUIMIENTO;
+  else if (!t && !oil) d = DECISIONES.SIN_BASE;
+  else d = DECISIONES.MONITOREO;
+
+  // Confianza: cuántos datos, qué tan recientes y qué tan clara es la tendencia.
+  let confianza = 'Baja';
+  if (t) {
+    const clara = t.pendiente <= 0.005 || t.r2 >= 0.6;
+    if (t.n >= 5 && antiguedad <= 30 && clara) confianza = 'Alta';
+    else if (t.n >= 3 && antiguedad <= 60) confianza = 'Media';
+  } else if (oil) confianza = 'Media';
+  const avisos = [];
+  if (antiguedad !== null && antiguedad > 45) avisos.push(`La última medición tiene ${antiguedad} días: medir antes de presentar.`);
+  if (t && t.n < 3) avisos.push('Menos de 3 mediciones: la tendencia es indicativa.');
+  if (!oil) avisos.push('Sin análisis de aceite que confirme el desgaste.');
+
+  let accion;
+  let proxima;
+  if (d === DECISIONES.INTERVENIR) {
+    const plazo = Number.isFinite(diasCD) && diasCD > 7 ? ahora + (diasCD - 7) * DIA : ahora + 7 * DIA;
+    accion = `Programar intervención antes del ${fechaCorta(plazo)}. Mientras opere, medir cada 2 a 3 días.`;
+    proxima = ahora + 3 * DIA;
+  } else if (d === DECISIONES.SEGUIMIENTO) {
+    accion = 'Seguir operando con medición semanal y revisar la decisión con cada dato nuevo. Pasa a intervenir si entra a zona D o la proyección baja de 15 días.';
+    proxima = ahora + 7 * DIA;
+  } else if (d === DECISIONES.MONITOREO) {
+    accion = 'Mantener en la ruta normal del ciclo.';
+    proxima = null;
+  } else {
+    accion = 'Tomar al menos 3 mediciones de vibración o una muestra de aceite antes de decidir.';
+    proxima = ahora + 7 * DIA;
+  }
+
+  const motivos = d === DECISIONES.INTERVENIR ? motivosIntervenir : d === DECISIONES.SEGUIMIENTO ? motivosSeguir : [];
+  return {
+    ...d,
+    motivos,
+    razones,
+    avisos,
+    confianza,
+    accion,
+    proximaMedicion: proxima ? fechaCorta(proxima) : null,
+    diasZonaD: Number.isFinite(diasCD) ? diasCD : null,
+    diasZonaC: Number.isFinite(diasBC) ? diasBC : null
+  };
+}
+
+/** Texto plano para enviar a jefatura (correo o WhatsApp). */
+export function textoJefatura(mh, r, area = '') {
+  return [
+    `Equipo ${mh}${area ? ` (${area})` : ''}: ${r.titulo.toUpperCase()}`,
+    r.frase + (r.motivos.length ? ` Motivo: ${r.motivos.join('; ')}.` : ''),
+    '',
+    'Base:',
+    ...r.razones.map((x) => `- ${x}`),
+    '',
+    `Acción: ${r.accion}`,
+    r.proximaMedicion ? `Próxima medición: ${r.proximaMedicion}.` : '',
+    `Confianza: ${r.confianza}.${r.avisos.length ? ` ${r.avisos.join(' ')}` : ''}`
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n').trim();
+}

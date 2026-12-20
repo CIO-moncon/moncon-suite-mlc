@@ -14,7 +14,8 @@ import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=20
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-20a';
-import { renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
+import { renderChipSemaforo, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-20f';
+import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-20a';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
@@ -60,6 +61,7 @@ let radarChart = null;
 let varsBarChart = null;
 let activeVarsFilter = 'all';
 let latestRulSummary = null;
+let latestDecision = null;
 let lastAllVarRows = [];
 let sensoresDynamoxRaw = null; // moncon_sensores_dynamox_v1 (se lee una vez por página)
 
@@ -1346,6 +1348,29 @@ function evaluateAndRender360(data) {
       rufEl.textContent = computedRufText;
     }
 
+    // Decisión para jefatura: intervenir, seguir con seguimiento o mantener monitoreo.
+    try {
+      const gSerie = availableSeries.find((x) => x.id === 'VIB::__GLOBAL_MAX__') || vibSeries[0] || null;
+      const vibPts = gSerie ? filterPointsByRulRange(gSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
+      const decision = dictaminarEquipo({
+        vibPts,
+        limites: lim,
+        aceite: oilRul ? {
+          label: oilRul.series.label.replace(/^\[ACEITE[^\]]*\]\s*/, ''),
+          lastVal: oilRul.lastVal,
+          limite: oilRul.threshold,
+          dias: rulEffDays(oilRul),
+          superado: oilRul.superado,
+          degradando: !oilRul.estable
+        } : null,
+        hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
+        cf: maxCf,
+        ahora: Date.now()
+      });
+      latestDecision = { ...decision, texto: textoJefatura(mh, decision, (currentData && currentData.asset && currentData.asset.area) || '') };
+      renderDecision(latestDecision);
+    } catch (e) { console.warn('Decisión RUL:', e); }
+
     latestRulSummary = {
       vibVal: ($('coRulVibVal') && $('coRulVibVal').textContent) || 'S/D',
       vibSub: ($('coRulVibSub') && $('coRulVibSub').textContent) || '',
@@ -1960,9 +1985,21 @@ function evaluateAndRender360(data) {
     `• Vibraciones/Temp: ${$('kpiVibVal').textContent}`,
     `• Análisis Aceite: ${$('kpiOilVal').textContent}`,
     `• RUL Estimado: ${$('kpiRulVal') ? $('kpiRulVal').textContent : '—'}`,
+    ...(latestDecision ? [`• Decisión: *${latestDecision.titulo}* (confianza ${latestDecision.confianza.toLowerCase()})`] : []),
     `*Recomendaciones:*`,
     ...actions.map((a) => `- ${a.replace(/<[^>]+>/g, '')}`)
   ].join('\n');
+}
+
+function renderDecision(r) {
+  const box = $('coDecisionBox');
+  if (!box) return;
+  box.classList.remove('hidden');
+  $('coDecisionChip').innerHTML = renderChipSemaforo(r.nivel, { texto: r.titulo });
+  $('coDecisionFrase').textContent = r.frase + (r.motivos.length ? ` Motivo: ${r.motivos.join('; ')}.` : '');
+  $('coDecisionRazones').innerHTML = r.razones.map((x) => `<li>${escapeHtml(x)}</li>`).join('');
+  $('coDecisionAccion').textContent = r.accion + (r.proximaMedicion ? ` Próxima medición: ${r.proximaMedicion}.` : '');
+  $('coDecisionConfianza').textContent = `Confianza ${r.confianza.toLowerCase()}.${r.avisos.length ? ` ${r.avisos.join(' ')}` : ''}`;
 }
 
 // ============================================================================
@@ -2247,6 +2284,16 @@ function renderBadActorsRanking() {
 }
 
 function initModule() {
+  const btnDecision = $('coDecisionCopiar');
+  if (btnDecision) btnDecision.addEventListener('click', async () => {
+    if (!latestDecision) return;
+    try {
+      await navigator.clipboard.writeText(latestDecision.texto);
+      notify('Decisión copiada. Pégala en el correo o WhatsApp.', 'success');
+    } catch (e) {
+      notify('No se pudo copiar. Selecciona el texto a mano.', 'warning');
+    }
+  });
   // #12 (ancho de banda RTDB): ninguna escucha baja un nodo completo en cada visita.
   // activos_criticos: catálogo casi fijo, copia local compartida con vigencia de 6 h.
   leerConCache({
@@ -2413,6 +2460,7 @@ async function exportCoPdf() {
       heading: 'Proyección RUF / RUL predictivo (vibración × aceite)',
       tone: /0 d|superado/i.test(latestRulSummary.minVal) ? 'critical' : 'info',
       paragraphs: [
+        ...(latestDecision ? [`Decisión: ${latestDecision.titulo}. ${latestDecision.frase}`, ...latestDecision.razones, `Acción: ${latestDecision.accion}`, `Confianza: ${latestDecision.confianza}.`] : []),
         `RUL Vibración: ${latestRulSummary.vibVal} (${latestRulSummary.vibSub})`,
         `RUL Tribología (Aceite): ${latestRulSummary.oilVal} (${latestRulSummary.oilSub})`,
         `Ventana Crítica (Menor RUL): ${latestRulSummary.minVal} — ${latestRulSummary.minSub}`,
