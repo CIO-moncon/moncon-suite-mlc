@@ -1997,3 +1997,55 @@ html[data-skin="hark"] body.terreno-bg :is(#tOpenMapBtn, #tTipBox, #tLogoutBtn) 
 html[data-skin="hark"] body.terreno-bg :is(#tOpenMapBtn, #tTipBox, #tLogoutBtn) :is(i, span, p, strong) {
   color: var(--hark-text) !important;
 }
+
+/* Tarjetas de área de Ciclos: tarjeta, no píldora (el texto no se corta en los bordes) */
+html[data-skin="hark"] #areaComplianceGrid button.area-card {
+  border-radius: 20px !important;
+  padding: 14px 16px !important;
+  width: 100%;
+  white-space: normal !important;
+  height: auto !important;
+}
+
+/* Celular */
+@media (max-width: 640px) {
+  /* La presencia (avatares "En línea") chocaba con el título; en celular se oculta */
+  html[data-skin="hark"] header.glass-header #monconPresenceSlot {
+    display: none !important;
+  }
+  /* Salir: redondo como el resto de los controles */
+  html[data-skin="hark"] header.glass-header #authAccessSlot button {
+    border-radius: 999px !important;
+  }
+  /* Acciones del módulo en una fila: íconos de 40 px */
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child {
+    gap: 6px !important;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child > :is(button, label, a):not(:has(span:not(.sr-only):not(.hidden))) {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+  }
+  /* Espacio al final para que los botones flotantes no tapen contenido */
+  html[data-skin="hark"] body.mp-module {
+    padding-bottom: 96px !important;
+  }
+  /* Resúmenes en fuente normal, más compactos */
+  html[data-skin="hark"] #globalCycleBreakdownBadge,
+  html[data-skin="hark"] #globalCyclePctBadge {
+    font-family: var(--font-sans) !important;
+    font-size: 12px !important;
+  }
+}
+@media (max-width: 640px) {
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child > :is(button, label, a):has(span:not(.sr-only):not(.hidden)) {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+@media (max-width: 640px) {
+  /* Ciclos: "Restablecer" sube junto a la fecha para que las acciones quepan en una fila */
+  html[data-skin="hark"] header.glass-header > div > div:last-child:has(> button[onclick^="resetToBaseHistory"]) > * { order: 2; }
+  html[data-skin="hark"] header.glass-header > div > div:last-child:has(> button[onclick^="resetToBaseHistory"]) > :first-child { order: 0; }
+  html[data-skin="hark"] header.glass-header > div > div:last-child > button[onclick^="resetToBaseHistory"] { order: 1; }
+}

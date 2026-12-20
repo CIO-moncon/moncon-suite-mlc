@@ -720,7 +720,7 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
     globalPctEl.textContent = `${pctGlobal}% cumplimiento global (${medidosGlobal}/${totalGlobal})`;
   }
   if (globalBrkEl) {
-    globalBrkEl.textContent = `✓ ${medidosGlobal} Medidos · ⏳ ${pendientesGlobal} Pendientes · ⊘ ${noMedidosGlobal} No Medidos`;
+    globalBrkEl.textContent = `✓ ${medidosGlobal} medidos · ⏳ ${pendientesGlobal} pendientes · ⊘ ${noMedidosGlobal} no medidos`;
   }
   if (!grid) return;
 
@@ -745,10 +745,10 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
       : 'Monitoreo estándar';
 
     return `
-      <button type="button" onclick="filterByAreaCard(${jsArg(ar.area)})" class="text-left rounded-xl border ${borderClass} p-3 transition space-y-2 shadow-sm">
+      <button type="button" onclick="filterByAreaCard(${jsArg(ar.area)})" class="area-card text-left rounded-xl border ${borderClass} p-3 transition space-y-2 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-xs font-extrabold mono text-slate-900 flex items-center gap-1.5">
+            <div class="text-xs font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
               <span>${escapeHtml(ar.area)}</span>
               ${ar.enActivosCriticos > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--mp-accent-bg)] text-[var(--mp-text)] border border-[var(--mp-border)]" title="${ar.enActivosCriticos} equipo(s) en el catálogo de activos críticos">${ar.enActivosCriticos} activos críticos</span>` : ''}
             </div>
@@ -763,7 +763,7 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
           <div class="h-full bg-amber-500 transition-all" style="width:${pctPend}%"></div>
         </div>
 
-        <div class="flex items-center justify-between text-[10px] font-bold mono">
+        <div class="flex items-center justify-between text-[10px] font-bold mp-tabular">
           <span class="text-emerald-700" title="Medidos en ciclo actual">✓ ${ar.medidos}</span>
           <span class="text-amber-700" title="Pendientes en ciclo actual">⏳ ${ar.pendientes}</span>
           <span class="text-slate-500" title="No medidos (con motivo explícito o Stand By)">⊘ ${ar.noMedidos}</span>
@@ -772,7 +772,7 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
 
         <div class="pt-1.5 border-t border-slate-200/70 flex items-center justify-between gap-1 text-[10px] text-slate-500">
           <span class="truncate" title="Reglas del área: ${escapeHtml(tecnicasTxt)}">${escapeHtml(tecnicasTxt)}</span>
-          <span class="mono font-semibold shrink-0">${ar.reglas ? ar.reglas.cicloObjetivoDias : DEFAULT_CYCLE_FALLBACK}D</span>
+          <span class="mp-tabular font-semibold shrink-0">${ar.reglas ? ar.reglas.cicloObjetivoDias : DEFAULT_CYCLE_FALLBACK}D</span>
         </div>
       </button>
     `;
