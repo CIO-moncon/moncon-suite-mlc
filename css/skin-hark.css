@@ -1564,3 +1564,22 @@ html[data-skin="hark"] :is(h2, h3) > i.fa-solid:first-child {
     max-width: 100%;
   }
 }
+
+/* ============================================================================
+ * Chip RUF / RUL (Centro de Operaciones) y etiquetas de tinte claro cian/
+ * celeste/azul/índigo: tinte neutro con texto principal, contraste AA en
+ * claro (#1d1d1f sobre #e8e8ea ≈ 14:1) y oscuro (#f5f4f2 sobre #2a2826 ≈ 13:1).
+ * ============================================================================ */
+html[data-skin="hark"] #coLinkRufRul,
+html[data-skin="hark"] :is(.rounded, .rounded-md, .rounded-lg):not([class*="mp-chip--"]):is([class~="bg-cyan-50"], [class~="bg-sky-50"], [class~="bg-blue-50"], [class~="bg-indigo-50"], [class~="bg-cyan-100"], [class~="bg-sky-100"], [class~="bg-blue-100"], [class~="bg-indigo-100"]):is([class*="text-cyan-"], [class*="text-sky-"], [class*="text-blue-"], [class*="text-indigo-"]) {
+  background: var(--hark-tint) !important;
+  border-color: transparent !important;
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"] #coLinkRufRul {
+  font-weight: 600 !important;
+}
+html[data-skin="hark"] #coLinkRufRul:hover,
+html[data-skin="hark"] #coLinkRufRul:focus-visible {
+  border-color: var(--hark-line) !important;
+}
