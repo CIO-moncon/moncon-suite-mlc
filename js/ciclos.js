@@ -15,6 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
+import { leerConCache, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-19w';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -56,7 +57,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-19a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
-import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-19v';
+import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-19w';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -442,19 +443,27 @@ function initFirebaseSync() {
     }
   }, 3500);
 
-  onValue(ref(db, NODE_ACTIVOS), (snapshot) => {
+  // #12: activos_criticos es catálogo casi fijo. Copia local compartida con vigencia
+  // de 6 h en vez de bajar el nodo completo en cada visita.
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, NODE_ACTIVOS),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (valActivos) => {
     ciclosLoadedSources.activos = true;
-    activosCriticosMap = limpiarActivosCiclos(snapshot.val() || {});
+    activosCriticosMap = limpiarActivosCiclos(valActivos || {});
     if (records.length) {
       records = normalizeRecordsAreas(records);
     }
     populateFilterDropdowns();
     applyInitialUrlFilters();
     scheduleRenderAll();
-  }, (error) => {
+    },
+    alError: (error) => {
     ciclosLoadedSources.activos = true;
     console.warn('Error leyendo activos_criticos en ciclos:', error);
     scheduleRenderAll();
+    }
   });
 
   // Hidratación rápida desde caché Dexie antes de la respuesta de red
@@ -512,7 +521,9 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  onValue(ref(db, NODE_CONFIG), (snapshot) => {
+  // #12: solo claves MH (orderByKey MH…MH\uf8ff); _ruf_rul y otras internas no se bajan.
+  const qConfigMh = consultaClavesMh(NODE_CONFIG);
+  onValue(qConfigMh, (snapshot) => {
     ciclosLoadedSources.config = true;
     const raw = snapshot.val() || {};
     // Solo configuración de equipos MH; las claves internas (p. ej. _ruf_rul) jamás se tocan.
@@ -537,16 +548,23 @@ function initFirebaseSync() {
     scheduleRenderAll();
   });
 
-  // Escucha en vivo de Sensores Dynamox para cruzar descargas recientes por MH
-  onValue(ref(db, NODE_DYNAMOX), (snapshot) => {
-    ciclosLoadedSources.dynamox = true;
-    dynamoxSensorsMap = snapshot.val() || {};
-    populateFilterDropdowns();
-    scheduleRenderAll();
-  }, (error) => {
-    ciclosLoadedSources.dynamox = true;
-    console.warn('Lectura opcional de sensores Dynamox no disponible:', error);
-    scheduleRenderAll();
+  // #12: Ciclos solo cruza fechas de descarga; no necesita tiempo real del inventario.
+  // Una lectura con copia local de 15 min (antes: onValue al nodo completo).
+  leerConCache({
+    clave: 'rtdb_sensores_dynamox',
+    consulta: ref(db, NODE_DYNAMOX),
+    ttlMs: TTL_LECTURA.sensoresDynamox,
+    alRecibir: (valDynamox) => {
+      ciclosLoadedSources.dynamox = true;
+      dynamoxSensorsMap = valDynamox || {};
+      populateFilterDropdowns();
+      scheduleRenderAll();
+    },
+    alError: (error) => {
+      ciclosLoadedSources.dynamox = true;
+      console.warn('Lectura opcional de sensores Dynamox no disponible:', error);
+      scheduleRenderAll();
+    }
   });
 
   // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)

@@ -8,7 +8,8 @@
 // idSensor preservando área/observaciones previas, y exporta Hoja de Ruta PDF.
 // ============================================================================
 
-import { db, ref, onValue, update, remove, get } from './firebase-config.js';
+import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
+import { ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-19w';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
@@ -1866,8 +1867,9 @@ function subscribeToFirebase() {
     toast('No se pudo leer el nodo de sensores Dynamox. Verifica las reglas publicadas en Firebase Console.', 'error');
   });
 
-  // Suscripción de solo lectura a hallazgos activos para cruce por MH
-  onValue(ref(db, HALLAZGOS_PATH), (snap) => {
+  // Suscripción de solo lectura a hallazgos activos para cruce por MH.
+  // #12: solo estado == ACTIVO (índice "estado" ya publicado), no el nodo completo.
+  onValue(query(ref(db, HALLAZGOS_PATH), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
     const rawH = snap.val() || {};
     const counts = {};
     Object.values(rawH).forEach((h) => {

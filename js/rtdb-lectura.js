@@ -1,0 +1,172 @@
+// ============================================================================
+// rtdb-lectura.js — Lecturas livianas de Firebase RTDB (etapa de rendimiento)
+// ----------------------------------------------------------------------------
+// - leerConCache(): muestra al tiro lo último guardado en IndexedDB y solo vuelve
+//   a la red cuando la copia venció (stale-while-revalidate con vigencia).
+// - suscribirResumenEquipos(): equipos_resumen_v1 en vivo bajando solo las filas
+//   cambiadas (orderByChild('actualizadoEn') + startAt) sobre la copia local.
+// - escuchar(): registra cada onValue y lo libera en pagehide (vuelve a
+//   suscribirse si la página regresa desde la caché atrás/adelante).
+// Solo lectura: este módulo nunca escribe en la base.
+// ============================================================================
+
+import { db, ref, get, onValue, query, orderByChild, startAt, endAt } from './firebase-config.js';
+// orderByKey sale del mismo módulo del SDK que usa firebase-config.js (misma URL =
+// misma instancia). Se importa aquí para no tocar firebase-config.js, que no lleva ?v=
+// y podría quedar viejo en caché.
+import { orderByKey } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import {
+  TTL_LECTURA,
+  RANGO_CLAVES_MH,
+  debeRevalidar,
+  aplicarDeltaResumen,
+  marcaMaximaResumen
+} from './rtdb-lectura-core.js?v=2026-12-19w';
+
+/** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
+export function consultaClavesMh(ruta) {
+  return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
+}
+
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura-core.js?v=2026-12-19w';
+
+const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
+
+// ---------------------------------------------------------------------------
+// Escuchas con liberación en pagehide (#15)
+// ---------------------------------------------------------------------------
+const escuchas = [];
+
+/**
+ * crear: () => unsubscribe (lo que devuelve onValue). Devuelve una función para
+ * soltar la escucha a mano.
+ */
+export function escuchar(crear) {
+  const e = { crear, unsub: null, activa: true };
+  try { e.unsub = crear(); } catch (err) { console.warn('No se pudo abrir la escucha:', err); }
+  escuchas.push(e);
+  return () => {
+    e.activa = false;
+    if (typeof e.unsub === 'function') { try { e.unsub(); } catch (_) {} }
+    e.unsub = null;
+  };
+}
+
+/** Cantidad de escuchas abiertas (diagnóstico y pruebas en navegador). */
+export function escuchasAbiertas() {
+  return escuchas.filter((e) => typeof e.unsub === 'function').length;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    escuchas.forEach((e) => {
+      if (typeof e.unsub === 'function') { try { e.unsub(); } catch (_) {} }
+      e.unsub = null;
+    });
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (!ev.persisted) return;
+    escuchas.forEach((e) => {
+      if (e.activa && !e.unsub) { try { e.unsub = e.crear(); } catch (_) {} }
+    });
+  });
+  window.MonconEscuchas = { abiertas: escuchasAbiertas };
+}
+
+// ---------------------------------------------------------------------------
+// Lectura única con caché local y vigencia
+// ---------------------------------------------------------------------------
+/**
+ * @param {object} o
+ * @param {string} o.clave       nombre de la copia local (compartida entre páginas)
+ * @param {object} o.consulta    ref() o query() de RTDB
+ * @param {number} o.ttlMs       vigencia de la copia local
+ * @param {(valor, info) => void} o.alRecibir  se llama con la copia local y/o la de red
+ * @param {(err) => void} [o.alError]
+ */
+export async function leerConCache({ clave, consulta, ttlMs, alRecibir, alError }) {
+  let copia = null;
+  try { copia = await leerInstantanea(clave); } catch (_) { copia = null; }
+  if (copia && copia.valor !== undefined && copia.valor !== null) {
+    try { alRecibir(copia.valor, { fuente: 'cache', edadMs: Date.now() - copia.ts }); } catch (err) { console.warn(err); }
+    if (!debeRevalidar(copia.ts, ttlMs)) return copia.valor;
+  }
+  try {
+    const snap = await get(consulta);
+    const valor = snap.val() || {};
+    alRecibir(valor, { fuente: 'red', edadMs: 0 });
+    guardarInstantanea(clave, valor).catch(() => {});
+    return valor;
+  } catch (err) {
+    if (typeof alError === 'function') alError(err);
+    return copia ? copia.valor : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// equipos_resumen_v1 con delta por actualizadoEn (una sola escucha por página)
+// ---------------------------------------------------------------------------
+const PATH_RESUMEN = COL.equiposResumen || 'equipos_resumen_v1';
+const CLAVE_RESUMEN = 'rtdb_equipos_resumen_v1';
+const oyentesResumen = new Set();
+let resumenActual = null;
+let resumenIniciado = false;
+
+function emitirResumen(info) {
+  oyentesResumen.forEach((fn) => { try { fn(resumenActual || {}, info); } catch (err) { console.warn(err); } });
+}
+
+async function iniciarResumen() {
+  let base = null;
+  let marca = 0;
+  let marcaLectura = 0;
+  try {
+    const copia = await leerInstantanea(CLAVE_RESUMEN);
+    if (copia && copia.valor && copia.valor.mapa) {
+      base = copia.valor.mapa;
+      marca = Number(copia.valor.marca) || 0;
+      marcaLectura = Number(copia.ts) || 0;
+      resumenActual = base;
+      emitirResumen({ fuente: 'cache' });
+    }
+  } catch (_) {}
+
+  if (!base || debeRevalidar(marcaLectura, TTL_LECTURA.resumenCompleto) || marca <= 0) {
+    try {
+      const snap = await get(ref(db, PATH_RESUMEN));
+      base = snap.val() || {};
+      marca = marcaMaximaResumen(base);
+      resumenActual = base;
+      emitirResumen({ fuente: 'red' });
+      guardarInstantanea(CLAVE_RESUMEN, { mapa: base, marca }).catch(() => {});
+    } catch (err) {
+      console.warn('No se pudo leer equipos_resumen_v1:', err);
+      if (!base) return;
+    }
+  }
+
+  // En vivo: solo filas con actualizadoEn >= marca (las que cambian desde ahora).
+  const qDelta = query(ref(db, PATH_RESUMEN), orderByChild('actualizadoEn'), startAt(marca || 0));
+  escuchar(() => onValue(qDelta, (snap) => {
+    const delta = snap.val() || {};
+    if (!Object.keys(delta).length) return;
+    const r = aplicarDeltaResumen(resumenActual || {}, delta, marca);
+    resumenActual = r.base;
+    marca = Math.max(marca, r.marca);
+    emitirResumen({ fuente: 'delta' });
+    guardarInstantanea(CLAVE_RESUMEN, { mapa: resumenActual, marca }).catch(() => {});
+  }, () => {}));
+}
+
+/** cb(mapaResumen, { fuente }) se llama con la copia local, la lectura completa y cada cambio. */
+export function suscribirResumenEquipos(cb) {
+  oyentesResumen.add(cb);
+  if (resumenActual) { try { cb(resumenActual, { fuente: 'memoria' }); } catch (_) {} }
+  if (!resumenIniciado) {
+    resumenIniciado = true;
+    iniciarResumen();
+  }
+  return () => oyentesResumen.delete(cb);
+}

@@ -7,6 +7,7 @@
     window.MonconUI.toast(text, { type });
   }
 import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
+import { consultaClavesMh } from './rtdb-lectura.js?v=2026-12-19w';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';
@@ -342,9 +343,12 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function loadCiclosConfig() {
-  onValue(ref(db, NODE_CICLOS_CONFIG), (snapshot) => {
-    ciclosConfig = snapshot.val() || {};
-  }, (err) => {
+  // #12: una sola lectura de las claves MH (sin _ruf_rul). Esta página actualiza su
+  // copia local al escribir cycleDays (syncEquipoToCiclos), no necesita tiempo real.
+  const qConfigMh = consultaClavesMh(NODE_CICLOS_CONFIG);
+  get(qConfigMh).then((snapshot) => {
+    ciclosConfig = { ...(snapshot.val() || {}), ...ciclosConfig };
+  }).catch((err) => {
     console.error('Error leyendo configuración de ciclos:', err);
   });
 }

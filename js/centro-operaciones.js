@@ -4,7 +4,8 @@
 // para generar diagnóstico correlacionado, recomendaciones y gráficos cruzados.
 // ============================================================================
 
-import { db, ref, onValue, get, query, orderByChild, equalTo } from './firebase-config.js';
+import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-19w';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
@@ -2176,26 +2177,57 @@ function renderBadActorsRanking() {
 }
 
 function initModule() {
-  onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (snap) => {
-    activosMap = snap.val() || {};
-    renderBadActorsRanking();
+  // #12 (ancho de banda RTDB): ninguna escucha baja un nodo completo en cada visita.
+  // activos_criticos: catálogo casi fijo, copia local compartida con vigencia de 6 h.
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, COL.activosCriticos || 'activos_criticos'),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (val) => {
+      activosMap = val || {};
+      renderBadActorsRanking();
+    }
   });
 
-  onValue(ref(db, COL.hallazgos || 'moncon_hallazgos_v4'), (snap) => {
-    const raw = snap.val() || {};
-    allHallazgos = Object.values(raw).filter(Boolean);
+  // Hallazgos: los ACTIVOS en vivo (índice "estado" ya publicado) y el histórico
+  // (solo para el conteo "Histórico") desde copia local de 6 h.
+  let hallazgosHistorico = {};
+  let hallazgosActivos = {};
+  const refrescarHallazgos = () => {
+    allHallazgos = fusionarHallazgos(hallazgosHistorico, hallazgosActivos);
     renderBadActorsRanking();
     if (currentMh) loadEquipo360(currentMh);
+  };
+  const nodoHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
+  onValue(query(ref(db, nodoHallazgos), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+    hallazgosActivos = snap.val() || {};
+    refrescarHallazgos();
+  });
+  leerConCache({
+    clave: 'rtdb_hallazgos_historico',
+    consulta: ref(db, nodoHallazgos),
+    ttlMs: TTL_LECTURA.hallazgosHistorico,
+    alRecibir: (val) => {
+      hallazgosHistorico = val || {};
+      refrescarHallazgos();
+    }
   });
 
-  onValue(ref(db, COL.controlSap || 'moncon_control_sap_v1'), (snap) => {
-    const raw = snap.val() || {};
+  // SAP: misma ventana que Control SAP y Ciclos (sap_ordenes_v2, limitToLast 600);
+  // el nodo legado moncon_control_sap_v1 solo si v2 está vacío.
+  onValue(query(ref(db, COL.sapOrdenesV2 || 'sap_ordenes_v2'), limitToLast(600)), async (snap) => {
+    let raw = snap.val();
+    if (!raw || Object.keys(raw).length === 0) {
+      const legacy = await get(ref(db, COL.controlSap || 'moncon_control_sap_v1')).catch(() => null);
+      raw = (legacy && legacy.val()) || {};
+    }
     allSapOrders = Object.values(raw).filter(Boolean);
     renderBadActorsRanking();
     if (currentMh) loadEquipo360(currentMh);
   });
 
-  onValue(ref(db, COL.ciclosConfig || 'moncon_ciclos_config_v3'), (snap) => {
+  // Configuración de ciclos: solo claves MH (sin _ruf_rul ni otras internas).
+  onValue(consultaClavesMh(COL.ciclosConfig || 'moncon_ciclos_config_v3'), (snap) => {
     allCiclosCfg = snap.val() || {};
     renderBadActorsRanking();
   });

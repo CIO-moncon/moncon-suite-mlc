@@ -73,3 +73,28 @@ export async function leerRegistrosCache(modulo) {
     return {};
   }
 }
+
+// ---------------------------------------------------------------------------
+// Instantáneas: una copia completa por clave (lecturas RTDB con vigencia).
+// Reemplazan el valor anterior entero, así lo borrado en la base no queda pegado.
+// ---------------------------------------------------------------------------
+export async function guardarInstantanea(clave, valor) {
+  try {
+    const db = await getDb();
+    await db.meta.put({ key: `snap_${clave}`, updatedAt: Date.now(), valor });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function leerInstantanea(clave) {
+  try {
+    const db = await getDb();
+    const row = await db.meta.get(`snap_${clave}`);
+    if (!row) return null;
+    return { valor: row.valor, ts: Number(row.updatedAt || 0) };
+  } catch (_) {
+    return null;
+  }
+}
