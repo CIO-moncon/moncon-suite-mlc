@@ -78,6 +78,7 @@
   <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-19v"></script>
   <script type="module" src="./js/biblioteca-tecnica.js?v=2026-12-07g"></script>
+  <script type="module" src="./js/biblioteca-componentes-ui.js?v=2026-12-20a"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
 
@@ -169,6 +170,7 @@
       <button type="button" class="tab-btn" data-tab="maquinas">
         <i class="fa-solid fa-industry"></i> Máquinas
       </button>
+      <button type="button" class="tab-btn" data-tab="componentes">Rodamientos y equipos</button>
       <button type="button" class="tab-btn" data-tab="buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscador técnico</button>
       <button type="button" class="tab-btn" data-tab="sim">
         <i class="fa-solid fa-wave-square"></i> Simulador de espectros
@@ -189,6 +191,9 @@
 
     <!-- ==================== MÁQUINAS ==================== -->
     <section id="tab-maquinas" class="hidden space-y-4"></section>
+
+    <!-- ==================== RODAMIENTOS Y EQUIPOS ==================== -->
+    <section id="tab-componentes" class="hidden space-y-4"></section>
 
     <!-- ==================== GUÍA RÁPIDA ==================== -->
     <section id="tab-docs" class="hidden space-y-4">
@@ -1784,7 +1789,7 @@ const $ = (id) => document.getElementById(id);
     }
 
     function setTab(name, initial = false) {
-      const panels = { conceptos: 'tab-conceptos', glosario: 'tab-glosario', maquinas: 'tab-maquinas', buscar: 'tab-buscar', sim: 'tab-sim', catalog: 'tab-catalog', docs: 'tab-docs' };
+      const panels = { conceptos: 'tab-conceptos', glosario: 'tab-glosario', maquinas: 'tab-maquinas', componentes: 'tab-componentes', buscar: 'tab-buscar', sim: 'tab-sim', catalog: 'tab-catalog', docs: 'tab-docs' };
       Object.entries(panels).forEach(([key, id]) => {
         const panel = $(id);
         if (panel) panel.classList.toggle('hidden', key !== name);
@@ -1976,6 +1981,7 @@ const $ = (id) => document.getElementById(id);
       if (hash.includes('sim')) return 'sim';
       if (hash.includes('curso') || hash.includes('concepto')) return 'conceptos';
       if (hash.includes('glosario')) return 'glosario';
+      if (hash.includes('componentes') || hash.includes('rodamiento')) return 'componentes';
       if (hash.includes('maquina')) return 'maquinas';
       if (hash.includes('buscar')) return 'buscar';
       if (hash.includes('catalog') || hash.includes('catalogo')) return 'catalog';
