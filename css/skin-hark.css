@@ -1292,3 +1292,66 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
     padding-bottom: 72px;
   }
 }
+
+/* ============================================================================
+ * #9 CARGA: ESQUELETO CON BRILLO SUAVE Y FUNDIDO AL LLEGAR EL VALOR
+ * Un elemento [data-skel] vacío muestra una barra neutra con brillo (shimmer);
+ * cuando el código escribe el valor, aparece con un fundido de 200 ms.
+ * Con prefers-reduced-motion el esqueleto queda quieto y sin fundido.
+ * El estado accesible lo llevan aria-busy en la grilla y un role=status.
+ * ============================================================================ */
+html {
+  --hark-skel-a: rgba(29, 29, 31, 0.06);
+  --hark-skel-b: rgba(29, 29, 31, 0.13);
+}
+html[data-theme="dark"],
+html[data-tema-efectivo="dark"] {
+  --hark-skel-a: rgba(245, 245, 247, 0.06);
+  --hark-skel-b: rgba(245, 245, 247, 0.14);
+}
+
+[data-skel]:empty::before {
+  content: "";
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--hark-skel-a) 0%, var(--hark-skel-b) 50%, var(--hark-skel-a) 100%);
+  background-size: 200% 100%;
+  animation: hark-skel-brillo 1.6s ease-in-out infinite;
+}
+[data-skel="valor"]:empty::before {
+  width: 2.2em;
+  height: 0.8em;
+  margin-block: 0.1em;
+}
+[data-skel="linea"]:empty::before {
+  width: 78%;
+  height: 0.85em;
+  margin-top: 0.3em;
+  border-radius: 6px;
+}
+[data-skel="chip"]:empty::before {
+  display: inline-block;
+  width: 4.5em;
+  height: 0.9em;
+  vertical-align: -0.1em;
+  border-radius: 999px;
+}
+[data-skel]:not(:empty) {
+  animation: hark-skel-aparece 200ms ease-out both;
+}
+
+@keyframes hark-skel-brillo {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@keyframes hark-skel-aparece {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skel]:empty::before,
+  [data-skel]:not(:empty) {
+    animation: none !important;
+  }
+}

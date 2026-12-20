@@ -68,7 +68,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-19s5" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-19b" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20b" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20c" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
@@ -140,20 +140,20 @@
               <i class="fa-solid fa-user-shield text-[10px]"></i> Rol
             </span>
             <span id="welcomeWeekBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-400/15 text-indigo-200 border border-indigo-400/30 mono tabular-nums">
-              <i class="fa-solid fa-calendar-week text-[10px]"></i> PMS—
+              <i class="fa-solid fa-calendar-week text-[10px]"></i> <span data-skel="chip" aria-hidden="true"></span>
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-blue-100 border border-white/20" title="Fase solar real en Vallenar (America/Santiago)">
               <i class="fa-solid fa-sun text-[10px]"></i> <span data-dia-fase-label>Mañana</span>
             </span>
             <span id="welcomeDate" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums">
-              <i class="fa-regular fa-calendar text-[10px]"></i> —
+              <i class="fa-regular fa-calendar text-[10px]"></i> <span data-skel="chip" aria-hidden="true"></span>
             </span>
             <span id="welcomeTime" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums" title="Hora local">
-              <i class="fa-regular fa-clock text-[10px]"></i> --:--
+              <i class="fa-regular fa-clock text-[10px]"></i> <span data-skel="chip" aria-hidden="true"></span>
             </span>
             <div class="relative group inline-block">
               <span id="welcomeWeather" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 mono tabular-nums cursor-pointer" title="Clima Mina Los Colorados (pasa el puntero para ver 5 días)">
-                <i class="fa-solid fa-sun text-[10px]"></i> --°C
+                <i class="fa-solid fa-sun text-[10px]"></i> <span data-skel="chip" aria-hidden="true"></span>
               </span>
               <div id="welcomeWeatherPopup" class="hidden group-hover:block absolute right-0 top-full mt-2 z-50 w-64 rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl p-3 text-left text-xs text-slate-200">
                 <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
@@ -168,6 +168,7 @@
 
         <!-- GRILLA DE 8 TARJETAS KPI EJECUTIVAS (2 FILAS x 4 COLUMNAS) -->
         <div class="space-y-4">
+          <p id="portalKpiEstado" class="sr-only" role="status" aria-live="polite">Cargando indicadores…</p>
           <!-- Fila 1 — Salud y Condición de Planta -->
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
@@ -175,7 +176,7 @@
               <span class="hidden sm:inline text-blue-100/60 font-semibold normal-case tracking-normal">Haz clic en cualquier indicador para abrir su módulo</span>
             </div>
 
-            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" aria-busy="true">
               <!-- 1. Críticos Activos -->
               <a id="kpiCriticosCard" href="./mapa-planta.html" class="kpi-exec-card group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
@@ -185,8 +186,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiCriticosActivosSub" class="text-[11px] text-rose-100/80 mt-1 truncate">Cargando activos_criticos…</div>
+                <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiCriticosActivosSub" class="text-[11px] text-rose-100/80 mt-1 truncate" data-skel="linea"></div>
               </a>
 
               <!-- 2. Hallazgos Activos -->
@@ -198,8 +199,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiHallazgosActivosSub" class="text-[11px] text-blue-100/70 mt-1 truncate">Pendientes de cierre en terreno</div>
+                <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiHallazgosActivosSub" class="text-[11px] text-blue-100/70 mt-1 truncate" data-skel="linea"></div>
               </a>
 
               <!-- 3. Equipos MH / Avance Ciclo -->
@@ -211,8 +212,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums">Calculando % cumplimiento ciclo…</div>
+                <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
               <!-- 4. Sensores Dynamox (mismo universo que sensores-dynamox.html) -->
@@ -224,8 +225,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Sensores con tag MH · sin gateway · ≥ 30 d sin descarga</div>
+                <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
             </div>
           </div>
@@ -237,7 +238,7 @@
               <span id="sapKpiPeriodLabel" class="text-blue-100/65 font-semibold normal-case tracking-normal mono tabular-nums">Semana SAP activa</span>
             </div>
 
-            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" aria-busy="true">
               <!-- 5. Adherencia PMS Semanal -->
               <a href="./control-sap.html" class="kpi-exec-card group" title="Abrir Control Gestión SAP (PMS & KPI)">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
@@ -247,8 +248,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiSapAdherenciaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Programa semanal vs. Meta 90%</div>
+                <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapAdherenciaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
               <!-- 6. Notificados SIN Adjunto -->
@@ -260,8 +261,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiSapSinAdjuntoSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">OM en estado NOTI pendientes de informe</div>
+                <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapSinAdjuntoSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
               <!-- 7. Para Reprogramar (REPROG) -->
@@ -273,8 +274,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiSapReprogSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">PMS pendientes / bandeja REPROG</div>
+                <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapReprogSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
               <!-- 8. Emergentes Semana -->
@@ -286,8 +287,8 @@
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
                   </span>
                 </div>
-                <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
-                <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Órdenes emergentes atendidas</div>
+                <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
             </div>
           </div>
@@ -341,7 +342,7 @@
               <h3 class="text-sm font-extrabold text-[var(--mp-text)]">Alarmas Activas por Prioridad (ISA-18.2)</h3>
               <p class="text-[11px] text-[var(--mp-text-muted)]">Agrupadas por equipo MH (anti-avalancha). Solo las críticas sin reconocer parpadean.</p>
             </div>
-            <span id="portalAlarmsBadge" class="mp-chip mp-chip--neutral">Cargando…</span>
+            <span id="portalAlarmsBadge" class="mp-chip mp-chip--neutral" data-skel="chip"></span>
           </div>
           <div id="portalAlarmsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
             <div class="mp-skeleton w-full h-14"></div>
@@ -824,6 +825,38 @@
       if (el) el.textContent = String(val);
     }
 
+    // Estado de carga de las tarjetas KPI: el elemento queda vacío y el CSS
+    // ([data-skel]:empty) dibuja un esqueleto con brillo suave; al llegar el
+    // valor aparece con un fundido corto. Solo presentación: no toca los datos.
+    function marcarCargando(...ids) {
+      ids.forEach((id) => setText(id, ''));
+    }
+
+    (function vigilarCargaKpi() {
+      const grids = Array.from(document.querySelectorAll('.kpi-grid'));
+      const estado = document.getElementById('portalKpiEstado');
+      if (!grids.length) return;
+      let pendiente = 0;
+      const actualizar = () => {
+        pendiente = 0;
+        let cargando = 0;
+        grids.forEach((g) => {
+          const n = g.querySelectorAll('[data-skel]:empty').length;
+          g.setAttribute('aria-busy', n > 0 ? 'true' : 'false');
+          cargando += n;
+        });
+        if (estado) {
+          const msg = cargando > 0 ? 'Cargando indicadores…' : 'Indicadores actualizados';
+          if (estado.textContent !== msg) estado.textContent = msg;
+        }
+      };
+      const obs = new MutationObserver(() => {
+        if (!pendiente) pendiente = requestAnimationFrame(actualizar);
+      });
+      grids.forEach((g) => obs.observe(g, { childList: true, characterData: true, subtree: true }));
+      actualizar();
+    })();
+
     function loadMetaSapKpi() {
       try {
         const val = Number(localStorage.getItem(META_SAP_STORAGE_KEY));
@@ -1059,8 +1092,7 @@
       // 1. Críticos Activos: esperar activos_criticos + hallazgos + historial antes de mostrar número o color
       const critCard = document.getElementById('kpiCriticosCard');
       if (!state.loaded.activos || !state.loaded.hallazgos) {
-        setText('kpiCriticosActivos', '—');
-        setText('kpiCriticosActivosSub', 'Cargando activos críticos…');
+        marcarCargando('kpiCriticosActivos', 'kpiCriticosActivosSub');
         if (critCard) critCard.classList.remove('kpi-exec-card--crit');
       } else {
         const activosCountInfo = contarEquipos({ activosCriticos: state.activosRaw }, { universo: 'activos_criticos' });
@@ -1099,8 +1131,7 @@
 
       // 2. Hallazgos Activos (hallazgos.html — mismo universo que equipos-maestro.js)
       if (!state.loaded.hallazgos) {
-        setText('kpiHallazgosActivos', '—');
-        setText('kpiHallazgosActivosSub', 'Cargando hallazgos…');
+        marcarCargando('kpiHallazgosActivos', 'kpiHallazgosActivosSub');
       } else {
         const hallRegs = contarEquipos({ hallazgos: state.hallazgosRaw }, { universo: 'hallazgos_activos_registros' });
         const hallazgosList = state.hallazgosRaw
@@ -1126,8 +1157,7 @@
       const ciclosListo = state.loaded.ciclos && state.loaded.config && state.loaded.activos
         && state.loaded.historial && state.loaded.dynamox;
       if (!ciclosListo) {
-        setText('kpiEquiposCiclo', '—');
-        setText('kpiEquiposCicloSub', 'Cargando registros de ciclo…');
+        marcarCargando('kpiEquiposCiclo', 'kpiEquiposCicloSub');
       } else {
         const estadoCiclos = calcularEstadoCiclos({
           activosRaw: state.activosRaw,
@@ -1163,8 +1193,7 @@
 
     function renderDynamoxKpi() {
       if (!state.loaded.dynamox) {
-        setText('kpiDynamoxAlerta', '—');
-        setText('kpiDynamoxAlertaSub', 'Cargando sensores Dynamox…');
+        marcarCargando('kpiDynamoxAlerta', 'kpiDynamoxAlertaSub');
         return;
       }
       // MISMO cálculo que sensores-dynamox.html (js/dynamox-core.js): sensores con tagEquipo MH
@@ -1175,18 +1204,14 @@
         : 'Sin sensores cargados en Dynamox';
       setText('kpiDynamoxAlertaSub', subDyn);
       const subEl = document.getElementById('kpiDynamoxAlertaSub');
-      if (subEl) subEl.title = `${subDyn}. Universo: sensores con tag MH en moncon_sensores_dynamox_v1 (igual que la tarjeta Total sensores del módulo Dynamox).`;
+      if (subEl) subEl.title = `${subDyn}. Universo: sensores con tag MH del módulo Dynamox (igual que su tarjeta Total sensores).`;
     }
 
     function renderSapAndOmKpis() {
       if (!state.loaded.sap) {
-        setText('kpiSapAdherencia', '—');
-        setText('kpiSapSinAdjunto', '—');
-        setText('kpiSapSinCtec', '—');
-        setText('kpiSapAdherenciaSub', 'Cargando órdenes SAP…');
+        marcarCargando('kpiSapAdherencia', 'kpiSapSinAdjunto', 'kpiSapSinCtec', 'kpiSapAdherenciaSub');
         if (!state.loaded.historial) {
-          setText('kpiOmMes', '—');
-          setText('kpiOmMesSub', 'Cargando informes OM…');
+          marcarCargando('kpiOmMes', 'kpiOmMesSub');
         }
         return;
       }
@@ -1683,7 +1708,7 @@
         turnoBtn.addEventListener('click', function () {
           var getTxt = function (id) {
             var el = document.getElementById(id);
-            return el ? el.textContent.trim().replace(/\s+/g, ' ') : '—';
+            return (el && el.textContent.trim().replace(/\s+/g, ' ')) || '—';
           };
           var pms = getTxt('welcomeWeekBadge');
           var fecha = getTxt('welcomeDate');
