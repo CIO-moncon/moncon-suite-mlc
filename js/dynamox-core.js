@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
-import { hashCortoDeterminista } from './import-incremental-core.js?v=2026-12-19a';
+import { hashCortoDeterminista } from './import-incremental-core.js?v=2026-12-20a';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;

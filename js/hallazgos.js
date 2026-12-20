@@ -10,7 +10,7 @@ import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesRes
 import { consultaClavesMh } from './rtdb-lectura.js?v=2026-12-19x';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
-import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';
+import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20a';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN

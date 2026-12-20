@@ -92,3 +92,12 @@ test('partirEnLotes respeta el máximo de 500 rutas por lote', () => {
   assert.equal(Object.keys(lotes[1]).length, 500);
   assert.equal(Object.keys(lotes[2]).length, 205);
 });
+
+test('construirResumenEquipoPatch conserva area y critico', async () => {
+  const { construirResumenEquipoPatch } = await import('../js/import-incremental-core.js');
+  const r = construirResumenEquipoPatch('MH3471', { area: ' Chancado ', critico: 1, ultimaMedicion: '2026-12-20' });
+  assert.equal(r.area, 'Chancado');
+  assert.equal(r.critico, true);
+  const sinArea = construirResumenEquipoPatch('MH3471', { area: '' }, { area: 'Molienda' });
+  assert.equal(sinArea.area, 'Molienda');
+});

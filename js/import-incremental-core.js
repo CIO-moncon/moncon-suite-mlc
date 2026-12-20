@@ -335,6 +335,8 @@ export function construirResumenEquipoPatch(mh, datos = {}, prev = {}) {
   return {
     ...prev,
     mh: mhNorm,
+    ...(datos.area ? { area: String(datos.area).trim() } : {}),
+    ...(datos.critico !== undefined ? { critico: Boolean(datos.critico) } : {}),
     ...(datos.ultimaMedicion !== undefined ? { ultimaMedicion: datos.ultimaMedicion } : {}),
     ...(datos.diasSinMedir !== undefined ? { diasSinMedir: datos.diasSinMedir } : {}),
     ...(datos.estadoCiclo !== undefined ? { estadoCiclo: datos.estadoCiclo } : {}),
