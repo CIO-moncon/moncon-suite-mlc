@@ -52,7 +52,7 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2.5">
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
-            CENTRO DE OPERACIONES 360° POR EQUIPO (MH)
+            Centro de operaciones 360° por equipo (MH)
           </h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
         </div>
@@ -63,7 +63,7 @@
       <div class="no-print flex flex-wrap items-center gap-2.5">
         <button id="coBtnCopySummary" type="button" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40">
           <i class="fa-brands fa-whatsapp text-sm"></i>
-          <span>Copiar Resumen Jefatura</span>
+          <span>Copiar resumen jefatura</span>
         </button>
         <button id="coBtnPdf" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40">
           <i class="fa-regular fa-file-pdf"></i>
@@ -83,7 +83,7 @@
           <label for="coEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Consultar Equipo / TAG (MH)</label>
           <div class="flex gap-2">
             <input id="coEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o escribe 27..."
-              class="glass-input flex-1 rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-extrabold uppercase mono mp-tabular text-slate-900 focus:outline-none focus:border-cyan-500" />
+              class="glass-input flex-1 rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-extrabold uppercase mono mp-tabular text-slate-900 focus:outline-none focus:border-slate-500" />
             <button id="coBtnLoad" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
               <i class="fa-solid fa-magnifying-glass"></i>
             </button>
@@ -116,7 +116,7 @@
               —
             </div>
             <div>
-              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Motor de Correlación y Decisiones</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Motor de correlación y decisiones</div>
               <div id="coDecisionTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Selecciona un equipo MH para iniciar el análisis 360°</div>
               <p id="coDecisionSub" class="text-xs text-slate-500 mt-0.5">Cruza automáticamente vibraciones, temperaturas, tribología (aceite), hallazgos, ciclos y órdenes SAP.</p>
             </div>
@@ -127,13 +127,13 @@
         <div id="coRecsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
             <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-              <i class="fa-solid fa-diagram-project text-blue-600 mr-1.5"></i>Correlación Detectada entre Técnicas
+              Correlación detectada entre técnicas
             </div>
             <ul id="coCorrelationsList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
           </div>
-          <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-3 space-y-1.5">
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800">
-              <i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>Recomendaciones Accionables
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+              Recomendaciones accionables
             </div>
             <ul id="coActionsList" class="text-xs text-slate-800 space-y-1 list-disc pl-4"></ul>
           </div>
@@ -146,7 +146,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
-            <i class="fa-solid fa-calendar-days text-cyan-600 mr-1.5"></i>Ventana de Tiempo
+            Ventana de tiempo
           </span>
           <span id="coRangeDataSpan" class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600">
             Histórico: —
@@ -163,19 +163,19 @@
             <button type="button" data-range-preset="last6" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">Últ. 6 med.</button>
             <button type="button" data-range-preset="last12" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">Últ. 12 med.</button>
           </div>
-          <div class="no-print flex items-center gap-1 bg-white border border-slate-300 rounded-xl px-2 py-0.5">
+          <div class="mp-rango no-print flex items-center gap-1 bg-white border border-slate-300 rounded-xl px-2 py-0.5">
             <label for="coGlobalFrom" class="text-[10px] font-bold text-slate-500">Desde</label>
             <input id="coGlobalFrom" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
             <label for="coGlobalTo" class="text-[10px] font-bold text-slate-500">Hasta</label>
             <input id="coGlobalTo" type="date" class="text-[11px] text-slate-800 bg-transparent focus:outline-none" />
-            <button id="coGlobalClear" type="button" class="text-[10px] font-bold text-blue-600 hover:underline px-1">Restablecer</button>
+            <button id="coGlobalClear" type="button" class="text-[11px] font-semibold text-slate-700 hover:underline px-1">Restablecer</button>
           </div>
         </div>
-        <div class="no-print flex flex-wrap items-center gap-1.5">
+        <div class="mp-acciones no-print flex flex-wrap items-center gap-1.5">
           <input id="coChangeDate" type="date" title="Fecha del cambio / mantención" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] text-slate-800" />
           <input id="coChangeNote" type="text" placeholder="Anotar cambio (ej. Cambio aceite / rodamiento)" class="rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-[11px] text-slate-800 w-56" />
-          <button id="coChangeAddBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold transition">
-            <i class="fa-solid fa-plus mr-1"></i>Anotar hito
+          <button id="coChangeAddBtn" type="button" class="px-3 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-[11px] font-semibold transition">
+            Anotar hito
           </button>
         </div>
       </div>
@@ -184,60 +184,60 @@
 
     <!-- 6 TARJETAS DE ESTADO POR TÉCNICA + RUL -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-      <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-rotate text-sky-600 mr-1"></i>Ciclo Monitoreo</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Ciclo de monitoreo</span>
           <span id="kpiCicloBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiCicloVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiCicloSub" class="text-[11px] text-slate-500">Sin datos de ciclo</div>
       </div>
 
-      <div class="glass-card mp-card mp-card--warn rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>Hallazgos</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Hallazgos</span>
           <span id="kpiHallBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiHallVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiHallSub" class="text-[11px] text-slate-500">Sin hallazgos activos</div>
       </div>
 
-      <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-clipboard-check text-indigo-600 mr-1"></i>Gestión SAP</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Gestión SAP</span>
           <span id="kpiSapBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiSapVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiSapSub" class="text-[11px] text-slate-500">Sin órdenes SAP</div>
       </div>
 
-      <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-wave-square text-blue-600 mr-1"></i>Vibraciones / °C</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Vibraciones / °C</span>
           <span id="kpiVibBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiVibVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiVibSub" class="text-[11px] text-slate-500">Sin mediciones TAG</div>
       </div>
 
-      <div class="glass-card mp-card mp-card--ok rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-oil-can text-emerald-600 mr-1"></i>Análisis Aceite</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>Análisis de aceite</span>
           <span id="kpiOilBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiOilVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div id="kpiOilSub" class="text-[11px] text-slate-500">Sin muestras de aceite</div>
       </div>
 
-      <div class="glass-card mp-card mp-card--info rounded-2xl p-3.5 space-y-1">
-        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-          <span><i class="fa-solid fa-hourglass-half text-cyan-600 mr-1"></i>RUL Estimado</span>
+      <div class="glass-card mp-card rounded-2xl p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+          <span>RUL estimado</span>
           <span id="kpiRulBadge" class="mp-chip mp-chip--neutral text-[10px]">—</span>
         </div>
         <div id="kpiRulVal" class="text-lg font-extrabold text-slate-900 mp-tabular">—</div>
         <div class="flex items-center justify-between gap-1">
           <span id="kpiRulSub" class="text-[11px] text-slate-500 truncate">Requiere serie histórica</span>
-          <a id="kpiRulLink" href="#coRulSection" class="text-[10px] font-bold text-cyan-700 hover:underline shrink-0">Ver curva ↓</a>
+          <a id="kpiRulLink" href="#coRulSection" class="text-[11px] font-semibold text-slate-700 hover:underline shrink-0">Ver curva ↓</a>
         </div>
       </div>
     </section>
@@ -247,7 +247,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Gráfico Cruzado Multi-Técnica (Hasta 5 Variables)
+            Gráfico cruzado multitécnica (hasta 5 variables)
           </h2>
           <p class="text-[11px] text-slate-500">Superpone hasta 5 variables de Vibraciones/Temperatura/CF+ y Análisis de Aceite en la misma ventana de tiempo.</p>
         </div>
@@ -296,7 +296,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold text-slate-900">
-              <i class="fa-solid fa-bullseye text-cyan-600 mr-1.5"></i>Radar de Severidad Integral 360° (6 Dimensiones)
+              Radar de severidad integral 360° (6 dimensiones)
             </h2>
             <p class="text-[11px] text-slate-500">Porcentaje de uso del límite crítico en cada técnica (0% óptimo · ≥100% sobre límite).</p>
           </div>
@@ -328,7 +328,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-table-cells text-indigo-600 mr-1.5"></i>Matriz Completa de Todas las Variables del Equipo
+            Matriz completa de variables del equipo
           </h2>
           <p id="coAllVarsSummary" class="text-[11px] text-slate-500">Cruce exhaustivo de cada punto vibratorio, temperatura y parámetro de lubricante en el rango seleccionado.</p>
         </div>
@@ -346,16 +346,16 @@
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="glass-card mp-card rounded-2xl p-4 space-y-2.5">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>Hallazgos del Equipo</h2>
-          <a href="./hallazgos.html" class="text-[11px] font-bold text-blue-600 hover:underline">Abrir Hallazgos →</a>
+          <h2 class="text-sm font-extrabold text-slate-900">Hallazgos del equipo</h2>
+          <a href="./hallazgos.html" class="text-[11px] font-semibold text-slate-700 hover:underline">Abrir hallazgos →</a>
         </div>
         <div id="coHallazgosTable" class="mp-table-wrap overflow-x-auto text-xs text-slate-600">Sin equipo seleccionado.</div>
       </div>
 
       <div class="glass-card mp-card rounded-2xl p-4 space-y-2.5">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-clipboard-list text-indigo-600 mr-1.5"></i>Órdenes SAP Asociadas</h2>
-          <a href="./control-sap.html" class="text-[11px] font-bold text-blue-600 hover:underline">Abrir Control SAP →</a>
+          <h2 class="text-sm font-extrabold text-slate-900">Órdenes SAP asociadas</h2>
+          <a href="./control-sap.html" class="text-[11px] font-semibold text-slate-700 hover:underline">Abrir Control SAP →</a>
         </div>
         <div id="coSapTable" class="mp-table-wrap overflow-x-auto text-xs text-slate-600">Sin equipo seleccionado.</div>
       </div>
@@ -366,7 +366,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-hourglass-half text-cyan-600 mr-1.5"></i>Proyección RUF / RUL Predictivo (ISO 20816-3 &amp; Tribología)
+            Proyección RUF / RUL predictiva (ISO 20816-3 y tribología)
           </h2>
           <p class="text-[11px] text-slate-500">Proyección Lineal y Exponencial con rango de fechas configurable usando todos los datos reales de Vibraciones, Temperatura y Aceite.</p>
         </div>
