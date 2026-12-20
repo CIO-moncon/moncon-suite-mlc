@@ -1602,3 +1602,17 @@ html.moncon-readonly [data-moncon-write="1"] {
 button[class*="bg-[var(--mp-accent)]"] .panchita-ia {
   color: #fde047;
 }
+
+/* ==========================================================================
+   Minitendencia KPI del portal (idea Tremor, código propio): neutra por
+   defecto; verde/rojo solo cuando el sentido del KPI es inequívoco.
+   ========================================================================== */
+.mp-kpi-tend { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.3rem; min-height: 16px; font-size: 11px; line-height: 1.2; }
+.mp-kpi-tend[hidden] { display: none; }
+.mp-kpi-tend__spark { flex: none; overflow: visible; }
+.mp-kpi-tend__spark path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.mp-kpi-tend__delta { font-variant-numeric: tabular-nums; font-weight: 600; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-kpi-tend__delta--bien { color: var(--status-ok); opacity: 1; }
+.mp-kpi-tend__delta--mal { color: var(--status-crit); opacity: 1; }
+.kpi-exec-card--crit .mp-kpi-tend__delta--bien,
+.kpi-exec-card--crit .mp-kpi-tend__delta--mal { color: inherit; opacity: 0.9; }
