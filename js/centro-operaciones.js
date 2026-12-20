@@ -13,6 +13,8 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-20a';
+import { renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
@@ -2073,6 +2075,64 @@ async function loadEquipo360(mhRaw) {
   evaluateAndRender360(currentData);
   populateCrossSelectors();
   renderCrossChart();
+  try {
+    timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
+    timelineFiltro = 'Todo';
+    timelineLimite = 40;
+    renderTimeline();
+  } catch (e) { console.warn('Hoja de vida:', e); }
+}
+
+// ============================================================================
+// Hoja de vida (línea de tiempo con lo ya cargado; no lee la base de nuevo)
+// ============================================================================
+let timelineEventos = [];
+let timelineFiltro = 'Todo';
+let timelineLimite = 40;
+
+function renderTimeline() {
+  const box = $('coTimeline');
+  const filtros = $('coTimelineFiltros');
+  if (!box || !filtros) return;
+  const tipos = ['Todo', ...['Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
+  filtros.innerHTML = tipos.map((t) => {
+    const n = t === 'Todo' ? timelineEventos.length : timelineEventos.filter((e) => e.tipo === t).length;
+    const activo = t === timelineFiltro;
+    return `<button type="button" data-tl-filtro="${escapeHtml(t)}" aria-pressed="${activo}" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ${activo ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}">${escapeHtml(t)} ${n}</button>`;
+  }).join('');
+  filtros.querySelectorAll('[data-tl-filtro]').forEach((b) => b.addEventListener('click', () => {
+    timelineFiltro = b.getAttribute('data-tl-filtro');
+    timelineLimite = 40;
+    renderTimeline();
+  }));
+
+  const lista = timelineFiltro === 'Todo' ? timelineEventos : timelineEventos.filter((e) => e.tipo === timelineFiltro);
+  if (!lista.length) {
+    box.innerHTML = '<li class="py-4 text-center text-slate-400">Sin registros con fecha para este equipo.</li>';
+    return;
+  }
+  let mesPrevio = '';
+  const filas = lista.slice(0, timelineLimite).map((e) => {
+    const mes = e.fecha.slice(0, 7);
+    const cab = mes !== mesPrevio
+      ? `<li class="pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(new Date(`${mes}-01T12:00:00`).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }))}</li>`
+      : '';
+    mesPrevio = mes;
+    const chip = e.nivel && e.nivel !== 'SIN_DATO' ? renderChipSemaforo(e.nivel) : '';
+    return `${cab}<li class="flex gap-3 py-1.5 border-b border-slate-100">
+      <span class="w-20 shrink-0 mp-tabular text-slate-500">${escapeHtml(e.fecha.split('-').reverse().join('-'))}</span>
+      <span class="w-20 shrink-0 font-semibold text-slate-700">${escapeHtml(e.tipo)}</span>
+      <span class="flex-1 min-w-0"><span class="text-slate-800">${escapeHtml(e.titulo)}</span>${e.detalle ? `<span class="block text-slate-500 truncate">${escapeHtml(e.detalle)}</span>` : ''}</span>
+      <span class="shrink-0">${chip}</span>
+    </li>`;
+  }).join('');
+  const resto = lista.length - timelineLimite;
+  const sinFecha = (timelineFiltro === 'Todo' || timelineFiltro === 'SAP') ? sapSinFecha((currentData && currentData.sapOrders) || []) : 0;
+  box.innerHTML = filas
+    + (resto > 0 ? `<li class="pt-2 text-center"><button type="button" id="coTimelineMas" class="text-[11px] font-semibold text-slate-700 hover:underline">Ver ${Math.min(resto, 40)} más</button></li>` : '')
+    + (sinFecha ? `<li class="pt-2 text-[11px] text-slate-500">${sinFecha} órdenes SAP sin fecha de notificación ni cierre no aparecen aquí.</li>` : '');
+  const mas = $('coTimelineMas');
+  if (mas) mas.addEventListener('click', () => { timelineLimite += 40; renderTimeline(); });
 }
 
 function renderBadActorsRanking() {
