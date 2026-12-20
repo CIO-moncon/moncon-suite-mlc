@@ -1355,3 +1355,98 @@ html[data-tema-efectivo="dark"] {
     animation: none !important;
   }
 }
+
+/* ============================================================================
+ * #10 MODO OSCURO NEUTRO CÁLIDO
+ * Sin degradado ni tinte azulado: fondo casi negro cálido (#161514), tarjetas
+ * un paso más claras (#1f1e1c) y bordes sutiles. Los acentos de interfaz
+ * (--mp-accent, antes azul petróleo) pasan a un gris cálido; los colores de
+ * estado ISA-18.2 no se tocan.
+ * Contraste (WCAG 2.x) sobre tarjeta #1f1e1c: texto #f5f4f2 15,2:1, texto
+ * secundario #a8a49e 6,7:1 (7,4:1 sobre el fondo y 5,9:1 sobre #2a2826);
+ * texto blanco sobre el acento #4a4744: 9,2:1.
+ * ============================================================================ */
+html[data-skin="hark"][data-theme="dark"],
+html[data-skin="hark"][data-tema-efectivo="dark"],
+html[data-skin="hark"][data-theme="dark"][data-fase-dia],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia] {
+  --hark-bg: #161514;
+  --hark-text: #f5f4f2;
+  --hark-text-muted: #a8a49e;
+  --hark-fill: #f5f4f2;
+  --hark-fill-text: #1c1b1a;
+  --hark-fill-86: rgba(245, 244, 242, 0.86);
+  --hark-tint: #2a2826;
+  --hark-line: rgba(245, 242, 235, 0.13);
+  --hark-line-soft: rgba(245, 242, 235, 0.07);
+  --hark-glass-bg: rgba(31, 30, 28, 0.78);
+  --hark-glass-border: rgba(245, 242, 235, 0.08);
+  --hark-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.32);
+  --hark-data-bg: #1f1e1c;
+  --hark-chrome-bg: rgba(31, 30, 28, 0.9);
+  --hark-chrome-border: rgba(245, 242, 235, 0.12);
+  --hark-skel-a: rgba(245, 242, 235, 0.06);
+  --hark-skel-b: rgba(245, 242, 235, 0.13);
+
+  --dia-bg-top: #161514;
+  --dia-bg-mid: #161514;
+  --dia-bg-bot: #161514;
+  --dia-border-strong: rgba(245, 242, 235, 0.42);
+
+  --mp-bg: #161514;
+  --mp-surface: #1f1e1c;
+  --mp-surface-2: #292826;
+  --mp-surface-elevated: #292826;
+  --mp-header-bg: var(--hark-chrome-bg);
+  --mp-hero-bg: #1f1e1c;
+  --mp-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 32px -20px rgba(0, 0, 0, 0.8);
+  --mp-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.3), 0 20px 40px -20px rgba(0, 0, 0, 0.85);
+  --mp-row-hover: rgba(245, 242, 235, 0.05);
+
+  /* Acento de interfaz neutro (no marca estados) */
+  --mp-accent: #4a4744;
+  --mp-accent-text: #f5f4f2;
+  --mp-accent-bg: rgba(245, 242, 235, 0.08);
+  --mp-accent-border: rgba(245, 242, 235, 0.2);
+  --moncon-acento: #4a4744;
+
+  --chart-grid: rgba(245, 242, 235, 0.1);
+}
+
+/* Fondo plano: sin el degradado de 160deg del Ciclo del Día */
+html[data-skin="hark"][data-theme="dark"] body,
+html[data-skin="hark"][data-tema-efectivo="dark"] body {
+  background: #161514 !important;
+  background-color: #161514 !important;
+}
+
+/* El acento oscuro no sirve como color de texto sobre fondo oscuro:
+ * los textos que lo usaban pasan al tono de texto del acento. */
+html[data-skin="hark"][data-theme="dark"] :is([class*="text-[var(--mp-accent)]"], .text-blue-900, .text-indigo-700, .text-cyan-700, .text-teal-700) {
+  color: var(--mp-accent-text) !important;
+}
+html[data-skin="hark"][data-theme="dark"] :is([class*="border-[var(--mp-accent)]"]) {
+  border-color: var(--mp-accent-border) !important;
+}
+
+/* Chips del saludo del portal (rol, semana, fase, fecha, hora, clima):
+ * tinte neutro en lugar de celeste/índigo. */
+html[data-skin="hark"][data-theme="dark"] .mp-hero .portal-chips :is(#welcomeRole, #welcomeWeekBadge, #welcomeDate, #welcomeTime, #welcomeWeather, span[title]) {
+  background: var(--hark-tint) !important;
+  border-color: var(--hark-line) !important;
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"][data-theme="dark"] .mp-hero .portal-chips :is(#welcomeRole, #welcomeWeekBadge, #welcomeDate, #welcomeTime, #welcomeWeather, span[title]) i {
+  color: var(--hark-text-muted) !important;
+}
+
+/* Cromo compartido sin tintes azulados: subtítulo de la barra de navegación
+ * y botón Modo TV en el mismo grafito del encabezado (ambos temas). */
+html[data-skin="hark"] header.glass-header .moncon-nav-brand small {
+  color: var(--hark-chrome-text-muted) !important;
+}
+html[data-skin="hark"] #tvControls #tvToggle {
+  background: var(--hark-chrome-bg) !important;
+  border-color: var(--hark-chrome-border) !important;
+  color: var(--hark-chrome-text) !important;
+}
