@@ -15,6 +15,12 @@ import {
   crearCacheLectura,
   ejecutarHerramientaMcp
 } from './herramientas-mcp.js';
+import {
+  validarHistorial,
+  construirMensajesConversacion,
+  mhDesdeHistorial,
+  ultimaPreguntaUsuario
+} from './historial-chat.js';
 
 export const ESPECIALISTAS_AGENTE = {
   ciclos:       { nombre: 'Agente Ciclos y Ruta',      modeloTier: 'chico',  herramientas: ['semanaPmsActiva', 'historialMediciones', 'cruceSemana'] },
@@ -53,11 +59,20 @@ export async function ejecutarFlujoAgente({
   autonomiaActiva = true,
   nivelMaximo = 2,
   solicitante = '',
+  historial = [],
   store,
   deps = {}
 }) {
   const cache = crearCacheLectura(30000);
-  const especialistaId = seleccionarEspecialista(modulo, prompt);
+  // Memoria corta de la conversación (validada y recortada; sin escribir en RTDB)
+  const turnosPrevios = validarHistorial(historial);
+  const mensajes = construirMensajesConversacion(turnosPrevios, prompt);
+  let especialistaId = seleccionarEspecialista(modulo, prompt);
+  // Pregunta de seguimiento sin tema propio («¿y eso?»): se toma el tema del turno anterior
+  if (turnosPrevios.length && especialistaId === 'vibraciones') {
+    const previo = ultimaPreguntaUsuario(turnosPrevios);
+    if (previo) especialistaId = seleccionarEspecialista(modulo, `${previo} ${prompt}`);
+  }
   const esp = ESPECIALISTAS_AGENTE[especialistaId];
   const citas = [];
   const observaciones = [];
@@ -70,13 +85,19 @@ export async function ejecutarFlujoAgente({
     autonomiaActiva,
     nivelMaximo,
     solicitante,
+    mensajes,
     modeloUsado: esp.modeloTier === 'grande' ? 'openai/gpt-oss-120b' : 'openai/gpt-oss-20b',
     cruzarCiclosSapFn: deps.cruzarCiclosSap,
     resolverLimitesFn: deps.resolverLimitesVibracionEquipo,
     semanaPmsActivaFn: deps.semanaPmsActiva
   };
 
-  const mhClean = String(mh || '').trim().toUpperCase();
+  let mhClean = String(mh || '').trim().toUpperCase();
+  let mhHeredado = '';
+  if (!mhClean && turnosPrevios.length) {
+    mhHeredado = mhDesdeHistorial(turnosPrevios);
+    mhClean = mhHeredado;
+  }
 
   // Nodo 2: Recolección estructurada vía herramientas MCP (Nivel 0)
   if (mhClean) {
@@ -153,7 +174,7 @@ export async function ejecutarFlujoAgente({
     });
   }
 
-  return {
+  const salida = {
     ok: true,
     especialista: especialistaId,
     nombreEspecialista: esp.nombre,
@@ -165,6 +186,11 @@ export async function ejecutarFlujoAgente({
     propuestasCreadas,
     citas
   };
+  // Sin historial la respuesta queda exactamente igual que antes
+  if (turnosPrevios.length) {
+    salida.contextoConversacion = { turnosPrevios: turnosPrevios.length, mhHeredado };
+  }
+  return salida;
 }
 
 /**

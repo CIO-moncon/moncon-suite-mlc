@@ -12,6 +12,7 @@ import {
   formatearRespuestaAgente,
   mensajeErrorChat,
   construirPanelChatHtml,
+  construirHistorialParaAgente,
   CHAT_MAX_MENSAJES
 } from '../js/pancha-chat-core.js';
 
@@ -71,5 +72,34 @@ test('Widget: envía la conversación a /api/pancha/agente y no usa el formulari
   assert.match(src, /input\.focus\(\)/);
   // El formulario anterior solo lo usaba este widget (cargado desde js/ui.js)
   const ui = fs.readFileSync('js/ui.js', 'utf8');
-  assert.match(ui, /pancha-widget\.js\?v=2026-12-19a/);
+  assert.match(ui, /pancha-widget\.js\?v=2026-12-20e/);
+});
+
+test('Chat: historial corto para el agente (6 turnos, ~600 por turno, ~3.000 total, sin errores)', () => {
+  let h = [];
+  for (let i = 0; i < 10; i += 1) {
+    h = agregarMensaje(h, { autor: i % 2 ? 'pancha' : 'usuario', texto: `mensaje ${i}` });
+  }
+  h = agregarMensaje(h, { autor: 'pancha', texto: 'No pude obtener respuesta', error: true });
+  const corto = construirHistorialParaAgente(h);
+  assert.equal(corto.length, 6);
+  assert.deepEqual(corto[0], { role: 'user', content: 'mensaje 4' });
+  assert.deepEqual(corto[5], { role: 'assistant', content: 'mensaje 9' });
+  assert.ok(corto.every((t) => t.role === 'user' || t.role === 'assistant'));
+
+  let largos = [];
+  for (let i = 0; i < 6; i += 1) largos = agregarMensaje(largos, { autor: i % 2 ? 'pancha' : 'usuario', texto: 'x'.repeat(1000) });
+  const rec = construirHistorialParaAgente(largos);
+  assert.ok(rec.every((t) => t.content.length <= 600));
+  assert.ok(rec.reduce((n, t) => n + t.content.length, 0) <= 3000);
+  assert.deepEqual(construirHistorialParaAgente([]), []);
+});
+
+test('Chat: botón accesible «Nueva conversación» y el historial no se escribe en RTDB', () => {
+  const html = construirPanelChatHtml('');
+  assert.match(html, /<button id="panchaClearBtn" type="button"[^>]*aria-label="Nueva conversación"/);
+  const src = fs.readFileSync('js/pancha-widget.js', 'utf8');
+  assert.match(src, /historial: historialPrevio/);
+  assert.match(src, /sessionStorage\.setItem\(CHAT_STORAGE_KEY/);
+  assert.doesNotMatch(src, /firebase-database|\bset\(ref\(|update\(ref\(/);
 });

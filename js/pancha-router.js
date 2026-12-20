@@ -333,14 +333,17 @@ export async function llamarHerramientaMcp(name, args = {}, { timeoutMs = 15000 
   return json.result || json;
 }
 
-export async function consultarAgentePancha({ prompt = '', modulo = '', mh = '', semanaPms = '' } = {}, { timeoutMs = 30000 } = {}) {
+export async function consultarAgentePancha({ prompt = '', modulo = '', mh = '', semanaPms = '', historial = [] } = {}, { timeoutMs = 30000 } = {}) {
   const cfg = await obtenerConfigPancha();
   if (!cfg.workerUrl) throw new Error('WORKER_NOT_CONFIGURED');
   const idToken = await getFirebaseIdToken();
   const res = await fetchWithTimeout(`${cfg.workerUrl}/api/pancha/agente`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-    body: JSON.stringify({ prompt, modulo, mh, semanaPms })
+    // `historial` (memoria corta del chat) solo se envía si trae turnos
+    body: JSON.stringify(Array.isArray(historial) && historial.length
+      ? { prompt, modulo, mh, semanaPms, historial }
+      : { prompt, modulo, mh, semanaPms })
   }, timeoutMs);
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) {

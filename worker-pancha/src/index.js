@@ -15,6 +15,7 @@
 // - Cooldown en 429; exclusión hasta recarga en 404.
 import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
 import { ejecutarFlujoAgente } from './agentes/orquestador.js';
+import { validarHistorial } from './agentes/historial-chat.js';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
 import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.js';
@@ -1197,6 +1198,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         autonomiaActiva,
         nivelMaximo: authInfo.role === 'usuario' ? 0 : 2,
         solicitante: authInfo.email || authInfo.uid,
+        historial: validarHistorial(body.historial),
         store
       });
       if (env.PANCHA_AGENT && typeof env.PANCHA_AGENT.idFromName === 'function') {

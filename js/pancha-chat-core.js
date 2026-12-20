@@ -10,6 +10,10 @@
 export const CHAT_STORAGE_KEY = 'moncon_pancha_chat_v1';
 export const CHAT_MAX_MENSAJES = 40;
 export const CHAT_MAX_CARACTERES = 1200;
+// Memoria corta que se envía al Worker (sin RTDB): últimos turnos recortados
+export const HISTORIAL_AGENTE_MAX_TURNOS = 6;
+export const HISTORIAL_AGENTE_MAX_CARACTERES_TURNO = 600;
+export const HISTORIAL_AGENTE_MAX_CARACTERES_TOTAL = 3000;
 
 const MH_FIND_REGEX = /\b(MH\d{3,6}[A-Z]?)\b/i;
 
@@ -54,6 +58,33 @@ export function leerHistorial(raw) {
   } catch (e) {
     return [];
   }
+}
+
+/**
+ * Historial corto para /api/pancha/agente: últimos 6 turnos (usuario y
+ * asistente), cada uno recortado a ~600 caracteres y ~3.000 en total.
+ * Omite los mensajes de error. Devuelve [{ role: 'user'|'assistant', content }].
+ */
+export function construirHistorialParaAgente(historial, {
+  maxTurnos = HISTORIAL_AGENTE_MAX_TURNOS,
+  maxCaracteresTurno = HISTORIAL_AGENTE_MAX_CARACTERES_TURNO,
+  maxCaracteresTotal = HISTORIAL_AGENTE_MAX_CARACTERES_TOTAL
+} = {}) {
+  const turnos = (Array.isArray(historial) ? historial : [])
+    .filter((m) => m && !m.error && typeof m.texto === 'string' && m.texto.trim())
+    .map((m) => ({
+      role: m.autor === 'usuario' ? 'user' : 'assistant',
+      content: m.texto.trim().slice(0, maxCaracteresTurno)
+    }))
+    .slice(-maxTurnos);
+  const salida = [];
+  let total = 0;
+  for (let i = turnos.length - 1; i >= 0; i -= 1) {
+    if (total + turnos[i].content.length > maxCaracteresTotal) break;
+    total += turnos[i].content.length;
+    salida.unshift(turnos[i]);
+  }
+  return salida;
 }
 
 function fuentesDesdeCitas(citas) {
@@ -120,7 +151,7 @@ export function construirPanelChatHtml(avatarSvg = '') {
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button id="panchaClearBtn" type="button" class="w-7 h-7 rounded-lg bg-[var(--mp-surface)] hover:bg-[var(--mp-accent-bg)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] flex items-center justify-center transition" title="Nueva conversación" aria-label="Borrar conversación y empezar de nuevo">
+          <button id="panchaClearBtn" type="button" class="w-7 h-7 rounded-lg bg-[var(--mp-surface)] hover:bg-[var(--mp-accent-bg)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] flex items-center justify-center transition" title="Nueva conversación" aria-label="Nueva conversación">
             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
           </button>
           <button id="panchaCloseBtn" type="button" class="w-7 h-7 rounded-lg bg-[var(--mp-surface)] hover:bg-[var(--mp-accent-bg)] border border-[var(--mp-border)] text-[var(--mp-text-muted)] flex items-center justify-center transition" title="Cerrar" aria-label="Cerrar PanchItA">

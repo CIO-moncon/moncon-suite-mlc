@@ -12,19 +12,20 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
-import { consultarAgentePancha } from './pancha-router.js?v=2026-12-18b';
+import { consultarAgentePancha } from './pancha-router.js?v=2026-12-20e';
 import {
   CHAT_STORAGE_KEY,
   CHAT_MAX_CARACTERES,
   MENSAJE_BIENVENIDA,
   agregarMensaje,
   leerHistorial,
+  construirHistorialParaAgente,
   detectarMhEnTexto,
   moduloDesdeRuta,
   formatearRespuestaAgente,
   mensajeErrorChat,
   construirPanelChatHtml
-} from './pancha-chat-core.js?v=2026-12-19a';
+} from './pancha-chat-core.js?v=2026-12-20e';
 
 const FAB_ID = 'panchaFloatingRoot';
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
@@ -200,13 +201,16 @@ export function mountPanchaFloatingWidget() {
   async function enviarPregunta(textoCrudo, { mh = '' } = {}) {
     const texto = String(textoCrudo || '').trim().slice(0, CHAT_MAX_CARACTERES);
     if (!texto || isBusy) return;
+    // Turnos previos (sin la pregunta actual), solo en memoria/sessionStorage
+    const historialPrevio = construirHistorialParaAgente(historial);
     publicar({ autor: 'usuario', texto });
     setBusy(true);
     try {
       const json = await consultarAgentePancha({
         prompt: texto,
         modulo: moduloDesdeRuta(window.location && window.location.pathname),
-        mh: mh || detectarMhEnTexto(texto)
+        mh: mh || detectarMhEnTexto(texto),
+        historial: historialPrevio
       });
       publicar(formatearRespuestaAgente(json));
     } catch (err) {
@@ -254,7 +258,7 @@ export function mountPanchaFloatingWidget() {
     historial = [];
     guardarHistorial();
     renderHistorialCompleto();
-    estado.textContent = 'Conversación borrada.';
+    estado.textContent = 'Conversación borrada. PanchItA ya no recuerda lo anterior.';
     input.focus();
   });
 
