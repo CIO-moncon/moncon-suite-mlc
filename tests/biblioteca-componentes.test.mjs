@@ -33,3 +33,18 @@ test('biblioteca: frecuencias en Hz y ficha de reductor con GMF', () => {
   assert.equal(ficha.extras[0].hz, 500);
   assert.ok(ficha.rodamientos[0].fallasTipo.fallas.length > 0);
 });
+
+test('biblioteca: cónicos e insertos UC, con aproximación marcada', async () => {
+  const { CONICOS, INSERTOS_UC } = await import('../js/biblioteca-rodamientos-dimensiones.js');
+  const { buscarTodo, factoresDesdeGeometria } = await import('../js/biblioteca-componentes.js');
+  const cat = { filas: RODAMIENTOS, tipos: TIPOS_RODAMIENTO, conicos: CONICOS, insertos: INSERTOS_UC };
+  const [con] = buscarTodo(cat, 'NTN 4T-32216U', 1);
+  assert.equal(con.designacion, '32216');
+  assert.equal(con.factores, null);
+  assert.deepEqual([con.medidas.d, con.medidas.D], [80, 140]);
+  const [uc] = buscarTodo(cat, 'UCP208', 1);
+  assert.equal(uc.designacion, 'UC208');
+  assert.equal(uc.aproximadoDe, '6208');
+  const f = factoresDesdeGeometria({ elementos: 9, diametroElemento: 7.94, diametroPrimitivo: 39.04 });
+  assert.ok(Math.abs(f.bpfo - 3.585) < 0.01);
+});

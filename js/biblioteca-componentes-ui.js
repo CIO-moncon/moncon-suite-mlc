@@ -7,12 +7,13 @@
 
 import {
   cargarCatalogo,
-  buscarEnFilas,
+  buscarTodo,
+  factoresDesdeGeometria,
   frecuenciasA,
   fichaEquipo,
   FALLAS_POR_TIPO,
   TIPOS_EQUIPO
-} from './biblioteca-componentes.js?v=2026-12-20a';
+} from './biblioteca-componentes.js?v=2026-12-20b';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,16 +40,52 @@ function tablaFrecuencias(frec) {
     </table>`;
 }
 
+function formGeometria(id, valores = {}) {
+  const campo = 'w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[12px] text-slate-800';
+  const c = (k, label, v) => `<label><span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">${label}</span><input data-geo="${k}" class="${campo}" type="number" min="0" step="any" value="${v ?? ''}"></label>`;
+  return `
+    <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2" data-geo-form="${esc(id)}">
+      <p class="text-[11px] text-slate-600">Ingresa la geometría del catálogo del fabricante o del rodamiento desmontado.</p>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        ${c('n', 'Nº elementos', valores.n)}${c('bd', 'Ø elemento mm', valores.bd)}${c('pd', 'Ø primitivo mm', valores.pd)}${c('ang', 'Ángulo °', valores.ang ?? 0)}
+      </div>
+      <div data-geo-out></div>
+    </div>`;
+}
+
+function enlazarGeometria(scope, rpmFn) {
+  scope.querySelectorAll('[data-geo-form]').forEach((form) => {
+    const calc = () => {
+      const v = (k) => form.querySelector(`[data-geo="${k}"]`).value;
+      const factores = factoresDesdeGeometria({ elementos: v('n'), diametroElemento: v('bd'), diametroPrimitivo: v('pd'), anguloDeg: v('ang') });
+      form.querySelector('[data-geo-out]').innerHTML = factores ? tablaFrecuencias(frecuenciasA({ factores }, rpmFn())) : '';
+    };
+    form.addEventListener('input', calc);
+    calc();
+  });
+}
+
 function fichaRodamiento(rod, rpm) {
   const fallas = FALLAS_POR_TIPO[rod.tipoIdx];
+  const m = rod.medidas;
+  const medidas = m ? `<p class="text-[12px] text-slate-600">Medidas: d ${num(m.d, 0)} mm, D ${num(m.D, 0)} mm, ${m.etiquetaAncho} ${num(m.ancho, 2)} mm.</p>` : '';
+  const geometria = rod.elementos
+    ? `<p class="text-[12px] text-slate-600">${rod.elementos} elementos de ${num(rod.diametroElementoMm)} mm, diámetro primitivo ${num(rod.diametroPrimitivoMm)} mm, ángulo de contacto ${rod.anguloDeg}°.</p>`
+    : '';
+  const aviso = rod.aproximadoDe
+    ? `<p class="text-[11px] text-amber-700">Frecuencias aproximadas con la geometría del ${esc(rod.aproximadoDe)} (mismo diámetro exterior). Confírmalas con el fabricante del inserto.</p>`
+    : '';
+  const frecuencias = rod.factores
+    ? tablaFrecuencias(frecuenciasA(rod, rpm))
+    : formGeometria(rod.designacion);
   return `
     <article class="glass-card rounded-xl p-5 space-y-3">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h3 class="text-base font-extrabold text-slate-900">${esc(rod.designacion)}</h3>
         <span class="text-[11px] text-slate-500">${esc(rod.tipo)}</span>
       </div>
-      <p class="text-[12px] text-slate-600">${rod.elementos} elementos de ${num(rod.diametroElementoMm)} mm, diámetro primitivo ${num(rod.diametroPrimitivoMm)} mm, ángulo de contacto ${rod.anguloDeg}°.</p>
-      ${tablaFrecuencias(frecuenciasA(rod, rpm))}
+      ${medidas}${geometria}${aviso}
+      ${frecuencias}
       ${fallas ? `
       <div>
         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fallas típicas</p>
@@ -67,7 +104,7 @@ async function asegurarCatalogo() {
 async function buscarUno(designacion) {
   if (!designacion) return null;
   const c = await asegurarCatalogo();
-  return buscarEnFilas(c.filas, designacion, c.tipos, 1)[0] || null;
+  return buscarTodo(c, designacion, 1)[0] || null;
 }
 
 async function pintarBusqueda() {
@@ -77,10 +114,11 @@ async function pintarBusqueda() {
   if (!q.trim()) { out.innerHTML = ''; return; }
   out.innerHTML = '<p class="text-[12px] text-slate-500">Buscando…</p>';
   const c = await asegurarCatalogo();
-  const res = buscarEnFilas(c.filas, q, c.tipos, 6);
+  const res = buscarTodo(c, q, 6);
   out.innerHTML = res.length
     ? res.map((r) => fichaRodamiento(r, rpm)).join('')
-    : `<p class="text-[12px] text-slate-600">No está en el catálogo NTN. Puedes calcularlo con su geometría en el Simulador de espectros.</p>`;
+    : `<article class="glass-card rounded-xl p-5 space-y-3"><p class="text-[12px] text-slate-600">No está en el catálogo. Calcúlalo con su geometría:</p>${formGeometria('manual')}</article>`;
+  enlazarGeometria(out, () => $('rodRpm').value);
 }
 
 async function pintarEquipo() {
@@ -113,9 +151,10 @@ async function pintarEquipo() {
         <p class="mt-1 text-[12px] text-slate-700">${esc(m.freq)}</p>
         ${ficha.extras.map((e) => `<p class="mt-1 text-[12px] text-slate-700">${esc(e.nombre)}: <span class="mono">${num(e.hz)} Hz · ${num(e.cpm, 0)} CPM</span></p>`).join('')}
       </div>
-      ${noEncontrados.length ? `<p class="text-[12px] text-amber-700">Sin datos en el catálogo NTN: ${noEncontrados.map(esc).join(', ')}.</p>` : ''}
+      ${noEncontrados.length ? `<p class="text-[12px] text-amber-700">Sin datos en el catálogo: ${noEncontrados.map(esc).join(', ')}.</p>` : ''}
     </article>
     ${ficha.rodamientos.map((r) => `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mt-2">${esc(r.lado)}</p>${fichaRodamiento(r, ficha.rpm)}`).join('')}`;
+  enlazarGeometria(out, () => $('eqRpm').value);
 }
 
 function render() {
@@ -126,7 +165,7 @@ function render() {
   root.innerHTML = `
     <div class="glass-card rounded-xl p-5 space-y-3">
       <h2 class="text-sm font-extrabold text-slate-900">Buscar rodamiento</h2>
-      <p class="text-[11px] text-slate-500">Escribe la designación (6205, 6309, 22220, NU2220…) y las RPM del eje. Catálogo NTN, 2.360 rodamientos; otro fabricante puede tener otra geometría.</p>
+      <p class="text-[11px] text-slate-500">Escribe la designación (6205, 6309, 22220, NU2220…) y las RPM del eje. Incluye 2.360 rodamientos NTN con geometría, y cónicos e insertos UC con sus medidas. Otro fabricante puede tener otra geometría.</p>
       <div class="grid grid-cols-2 gap-3 max-w-md">
         <label><span class="${etiqueta}">Designación</span><input id="rodQ" class="${campo}" autocomplete="off" placeholder="6205"></label>
         <label><span class="${etiqueta}">RPM</span><input id="rodRpm" class="${campo}" type="number" min="1" value="1480"></label>
