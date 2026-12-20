@@ -72,7 +72,7 @@ Tipos: camión de extracción, pala, cargador, perforadora, bulldozer, motonivel
 - Horómetros cargados a mano o importados desde el sistema de despacho.
 
 ## 6. Fase v2.2 — Inteligencia
-- Dynamox por API (RMS, temperatura) → RUL real con proyección de tendencia.
+- Sin acceso a la app ni a la API de Dynamox: el módulo Dynamox queda como control de descargas y sensores sin gateway. El RUL se calcula con las mediciones propias (colector portátil y aceite).
 - Alarmas con estado (activa, reconocida, despejada) y responsable.
 - Severidad ISO 20816 por clase de máquina.
 - Costo evitado por hallazgo y MTBF por área; informe mensual automático.
