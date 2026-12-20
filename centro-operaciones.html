@@ -152,10 +152,12 @@
             Histórico: —
           </span>
           <input id="coGlobalPreset" type="hidden" value="all" />
-          <div id="coRangePills" class="no-print flex flex-wrap items-center gap-1">
+          <div id="coRangePills" class="no-print flex flex-wrap items-center gap-1" role="group" aria-label="Rango de tiempo de todos los gráficos">
             <button type="button" data-range-preset="all" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-600 text-white border border-cyan-600 transition">Todo</button>
-            <button type="button" data-range-preset="1m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">30d</button>
-            <button type="button" data-range-preset="3m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">3m</button>
+            <button type="button" data-range-preset="24h" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">24 h</button>
+            <button type="button" data-range-preset="7d" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">7 d</button>
+            <button type="button" data-range-preset="1m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">30 d</button>
+            <button type="button" data-range-preset="3m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">90 d</button>
             <button type="button" data-range-preset="6m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">6m</button>
             <button type="button" data-range-preset="12m" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">1 año</button>
             <button type="button" data-range-preset="last6" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition">Últ. 6 med.</button>
@@ -477,6 +479,6 @@
 
   </main>
 
-  <script type="module" src="./js/centro-operaciones.js?v=2026-12-20a"></script>
+  <script type="module" src="./js/centro-operaciones.js?v=2026-12-20b"></script>
 </body>
 </html>

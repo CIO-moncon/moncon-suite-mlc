@@ -13,6 +13,7 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
   normalizarCodigoEquipo,
   variantesCodigoEquipo,
@@ -76,6 +77,24 @@ function canvasToWhitePngDataUrl(canvas) {
 }
 
 const $ = (id) => document.getElementById(id);
+
+// Rango de tiempo único de la página (idea del selector de Grafana): se toma de
+// la URL (?rango=7d o ?desde=&hasta=) antes del primer render y se vuelve a
+// escribir en la URL en cada cambio, para compartir el enlace con la misma vista.
+function aplicarRangoDesdeUrl() {
+  const r = leerRangoDeUrl(location.search);
+  if (!r) return;
+  if ($('coGlobalPreset')) $('coGlobalPreset').value = r.preset;
+  if ($('coGlobalFrom')) $('coGlobalFrom').value = r.from;
+  if ($('coGlobalTo')) $('coGlobalTo').value = r.to;
+}
+function guardarRangoEnUrl() {
+  try {
+    const q = escribirRangoEnUrl(location.search, getActiveDateFilter());
+    if (q !== location.search) history.replaceState(history.state, '', `${location.pathname}${q}${location.hash}`);
+  } catch (e) {}
+}
+aplicarRangoDesdeUrl();
 
 function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
@@ -458,6 +477,7 @@ function updateRangeDataSpanAndPills() {
     pillsBox.querySelectorAll('[data-range-preset]').forEach((btn) => {
       const p = btn.getAttribute('data-range-preset');
       const isOn = p === activePreset;
+      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
       btn.className = isOn
         ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-600 text-white border border-cyan-600 transition'
         : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-300 hover:border-cyan-500 transition';
@@ -466,18 +486,9 @@ function updateRangeDataSpanAndPills() {
 
   const rulPill = $('coRulActiveRangePill');
   if (rulPill) {
-    const labels = {
-      all: 'Todo el historial',
-      '1m': 'Últimos 30 días',
-      '3m': 'Últimos 3 meses',
-      '6m': 'Últimos 6 meses',
-      '12m': 'Último año',
-      last6: 'Últimas 6 med.',
-      last12: 'Últimas 12 med.'
-    };
     const txt = (from || to)
       ? `${from || 'inicio'} → ${to || 'hoy'}`
-      : (labels[preset] || 'Todo el historial');
+      : etiquetaDePreset(preset);
     rulPill.textContent = `Ventana: ${txt} ↑`;
   }
 }
@@ -501,17 +512,9 @@ function filterSeriesPointsByGlobalRange(points) {
   if (!from && !to) {
     if (preset === 'last6') out = out.slice(-6);
     else if (preset === 'last12') out = out.slice(-12);
-    else if (preset === '1m' && out.length) {
-      const cut = out[out.length - 1].ms - 31 * 86400000;
-      out = out.filter((p) => p.ms >= cut);
-    } else if (preset === '3m' && out.length) {
-      const cut = out[out.length - 1].ms - 92 * 86400000;
-      out = out.filter((p) => p.ms >= cut);
-    } else if (preset === '6m' && out.length) {
-      const cut = out[out.length - 1].ms - 183 * 86400000;
-      out = out.filter((p) => p.ms >= cut);
-    } else if (preset === '12m' && out.length) {
-      const cut = out[out.length - 1].ms - 365 * 86400000;
+    else if (diasDePreset(preset) && out.length) {
+      // 24 h / 7 d / 30 d / 90 d / 6 m / 1 año, contados desde la última medición.
+      const cut = out[out.length - 1].ms - diasDePreset(preset) * 86400000;
       out = out.filter((p) => p.ms >= cut);
     }
   }
@@ -1618,6 +1621,7 @@ function evaluateAndRender360(data) {
   try { renderIntegratedRufRul(false); } catch (e) { console.warn('RUL render:', e); }
 
   const refreshAllVisualsForRange = () => {
+    guardarRangoEnUrl();
     updateRangeDataSpanAndPills();
     renderCrossChart();
     try { renderIntegratedRufRul(false); } catch (e) {}
