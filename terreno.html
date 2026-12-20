@@ -252,6 +252,8 @@
       50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
     }
     .mic-recording { animation: pulseMic 1.2s infinite; background: #dc2626 !important; color: #fff !important; border-color: #ef4444 !important; }
+    /* Cabecera: ui.js inyecta la navegación común; en tablet la fila debe poder partirse en dos líneas */
+    body.terreno-bg header > div { flex-wrap: wrap; row-gap: 0.5rem; }
   </style>
 
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />

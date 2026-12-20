@@ -1630,3 +1630,39 @@ button[class*="bg-[var(--mp-accent)]"] .panchita-ia {
 .mp-tracker__celda--actual { outline: 1px solid var(--mp-text-muted); outline-offset: 1px; }
 .mp-tracker--grande { height: 16px; gap: 3px; }
 .mp-tracker--grande .mp-tracker__celda { width: 14px; border-radius: 3px; }
+
+/* -----------------------------------------------------------------------------
+   RESPONSIVO (360 · 390 · 768 · 1024 · 1440 px)
+   .mp-tabs      fila de pestañas: en móvil hace scroll horizontal propio
+   .mp-acciones  grupo de botones: en móvil se apilan a ancho completo
+   .mp-filtros   barra de filtros: controles táctiles de 44 px en móvil
+   .mp-rango     selector de fechas Desde/Hasta: en móvil pasa a 2 columnas
+   ----------------------------------------------------------------------------- */
+.mp-tabs { min-width: 0; max-width: 100%; }
+:where(.overflow-x-auto) { max-width: 100%; }
+:where(main .grid, main .flex) > * { min-width: 0; }
+html .moncon-nav-brand > :is(span, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 639.98px) {
+  .mp-tabs {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
+  .mp-tabs > * { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+  .mp-acciones { width: 100%; }
+  .mp-acciones > :is(button, a, label, input, select) { flex: 1 1 100%; width: 100%; justify-content: center; min-height: 44px; }
+  .mp-filtros :is(input:not([type="checkbox"]):not([type="radio"]), select, button) { min-height: 44px; }
+  .mp-rango {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    row-gap: 0.375rem;
+  }
+  .mp-rango input { width: 100%; min-width: 0; min-height: 44px; }
+  .mp-rango > button { grid-column: 1 / -1; min-height: 44px; }
+}
