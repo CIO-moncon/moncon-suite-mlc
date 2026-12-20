@@ -27,11 +27,11 @@
       display: none !important;
     }
     html {
-      background-color: var(--mp-bg, #090d16);
+      background-color: var(--mp-bg, #141415);
     }
     body.terreno-bg {
       background-color: transparent;
-      color: var(--mp-text, #f8fafc);
+      color: var(--mp-text, #f7f7f8);
       position: relative;
     }
     body.terreno-bg::before {
@@ -41,7 +41,7 @@
       z-index: -1;
       pointer-events: none;
       background-image:
-        linear-gradient(180deg, rgba(9, 13, 22, 0.80) 0%, rgba(9, 13, 22, 0.90) 45%, rgba(9, 13, 22, 0.97) 100%),
+        linear-gradient(180deg, rgba(9, 13, 22, 0.80) 0%, rgba(9, 13, 22, 0.90) 45%, rgba(20, 20, 21, 0.97) 100%),
         url('./assets/login-industrial.jpg');
       background-size: cover;
       background-position: center top;
@@ -49,7 +49,7 @@
     }
     html[data-theme="light"] body.terreno-bg::before {
       background-image: none;
-      background-color: var(--mp-bg, #F1F5F9);
+      background-color: var(--mp-bg, #f2f2f4);
     }
     body.terreno-bg header {
       background: var(--mp-header-bg, rgba(9, 13, 22, 0.94)) !important;
@@ -58,22 +58,22 @@
     .terreno-card {
       background: var(--mp-surface, #111827);
       border-color: var(--mp-border, rgba(255, 255, 255, 0.08)) !important;
-      color: var(--mp-text, #f8fafc);
+      color: var(--mp-text, #f7f7f8);
     }
     /* Inputs y selects en Level 2 para contraste limpio sobre tarjetas Level 1 */
     body.terreno-bg input.bg-slate-950,
     body.terreno-bg select.bg-slate-950,
     body.terreno-bg textarea.bg-slate-950,
     body.terreno-bg .bg-slate-900:not(header) {
-      background-color: var(--mp-surface-2, #1e293b) !important;
+      background-color: var(--mp-surface-2, #2a2a2d) !important;
       border-color: var(--mp-border, rgba(255, 255, 255, 0.12)) !important;
-      color: var(--mp-text, #f8fafc) !important;
+      color: var(--mp-text, #f7f7f8) !important;
     }
-    /* Acento primario cian eléctrico (#06b6d4) en botón principal y tab activo */
+    /* Acento primario cian eléctrico (#4a4744) en botón principal y tab activo */
     body.terreno-bg .bg-blue-600 {
-      background-color: var(--mp-accent, #06b6d4) !important;
-      border-color: var(--mp-accent, #06b6d4) !important;
-      color: #090d16 !important;
+      background-color: var(--mp-accent, #4a4744) !important;
+      border-color: var(--mp-accent, #4a4744) !important;
+      color: #141415 !important;
       font-weight: 700;
     }
     body.terreno-bg .bg-blue-600:hover {
@@ -90,21 +90,21 @@
     }
     /* Adaptación de alto contraste bajo luz solar ([data-theme="light"]) */
     html[data-theme="light"] {
-      background-color: #f1f5f9;
+      background-color: #f2f2f4;
     }
     html[data-theme="light"] body.terreno-bg {
-      color: #0f172a;
+      color: #1d1d1f;
     }
     html[data-theme="light"] body.terreno-bg header {
       background: #ffffff !important;
-      border-bottom: 1px solid #cbd5e1 !important;
+      border-bottom: 1px solid #d1d1d6 !important;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
     html[data-theme="light"] body.terreno-bg header h1 {
-      color: #0f172a !important;
+      color: #1d1d1f !important;
     }
     html[data-theme="light"] body.terreno-bg header #tUserLabel {
-      color: #475569 !important;
+      color: #636366 !important;
     }
     html[data-theme="light"] body.terreno-bg header #tNetBadge {
       background-color: #ecfdf5 !important;
@@ -113,9 +113,9 @@
     }
     html[data-theme="light"] body.terreno-bg header #tLogoutBtn,
     html[data-theme="light"] body.terreno-bg header #tPortalBackBtn {
-      background-color: #f8fafc !important;
-      color: #1e293b !important;
-      border-color: #cbd5e1 !important;
+      background-color: #f7f7f8 !important;
+      color: #2a2a2d !important;
+      border-color: #d1d1d6 !important;
     }
     html[data-theme="light"] body.terreno-bg header #tLogoutBtn:hover {
       background-color: #fee2e2 !important;
@@ -123,31 +123,31 @@
       border-color: #fca5a5 !important;
     }
     html[data-theme="light"] body.terreno-bg header #themeToggle {
-      background-color: #f1f5f9 !important;
-      color: #0f172a !important;
-      border-color: #cbd5e1 !important;
+      background-color: #f2f2f4 !important;
+      color: #1d1d1f !important;
+      border-color: #d1d1d6 !important;
     }
     html[data-theme="light"] body.terreno-bg .terreno-card {
       background: #ffffff !important;
-      border-color: #cbd5e1 !important;
-      color: #0f172a !important;
+      border-color: #d1d1d6 !important;
+      color: #1d1d1f !important;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
     html[data-theme="light"] body.terreno-bg input.bg-slate-950,
     html[data-theme="light"] body.terreno-bg select.bg-slate-950,
     html[data-theme="light"] body.terreno-bg textarea.bg-slate-950 {
       background-color: #ffffff !important;
-      border-color: #94a3b8 !important;
-      color: #0f172a !important;
+      border-color: #a1a1a6 !important;
+      color: #1d1d1f !important;
     }
     html[data-theme="light"] body.terreno-bg input::placeholder,
     html[data-theme="light"] body.terreno-bg textarea::placeholder {
       color: #64748b !important;
     }
     html[data-theme="light"] body.terreno-bg .bg-slate-900:not(header) {
-      background-color: #e2e8f0 !important;
-      border-color: #cbd5e1 !important;
-      color: #0f172a !important;
+      background-color: #e8e8ea !important;
+      border-color: #d1d1d6 !important;
+      color: #1d1d1f !important;
     }
     html[data-theme="light"] body.terreno-bg .bg-blue-600 {
       background-color: var(--mp-accent, #4a4744) !important;
@@ -157,18 +157,18 @@
     html[data-theme="light"] body.terreno-bg .bg-slate-800,
     html[data-theme="light"] body.terreno-bg .bg-slate-800\/70,
     html[data-theme="light"] body.terreno-bg .bg-slate-950\/80 {
-      background-color: #f1f5f9 !important;
-      color: #1e293b !important;
-      border-color: #cbd5e1 !important;
+      background-color: #f2f2f4 !important;
+      color: #2a2a2d !important;
+      border-color: #d1d1d6 !important;
     }
     html[data-theme="light"] body.terreno-bg main .text-white:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.mic-recording),
     html[data-theme="light"] body.terreno-bg main .text-slate-100,
     html[data-theme="light"] body.terreno-bg main .text-slate-200,
     html[data-theme="light"] body.terreno-bg main .text-slate-300 {
-      color: #0f172a !important;
+      color: #1d1d1f !important;
     }
     html[data-theme="light"] body.terreno-bg main .text-slate-400 {
-      color: #475569 !important;
+      color: #636366 !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"] {
       color: #92400e !important;
@@ -201,14 +201,14 @@
       border-color: #065f46 !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"] {
-      color: #334155 !important;
-      background-color: #e2e8f0 !important;
-      border-color: #94a3b8 !important;
+      color: #3a3a3c !important;
+      background-color: #e8e8ea !important;
+      border-color: #a1a1a6 !important;
     }
     html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"][data-active="true"] {
       color: #ffffff !important;
-      background-color: #475569 !important;
-      border-color: #334155 !important;
+      background-color: #636366 !important;
+      border-color: #3a3a3c !important;
     }
     html[data-theme="light"] body.terreno-bg #tTipBox {
       background-color: #eff6ff !important;
@@ -264,11 +264,11 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20o" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-20e"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-20f"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-20f"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
@@ -557,6 +557,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/terreno.js?v=2026-12-19w"></script>
+  <script type="module" src="./js/terreno.js?v=2026-12-20f"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20o" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -37,8 +37,8 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-20e"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-20f"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-20f"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
   <script type="module" src="./js/tv.js?v=2026-12-19v"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
@@ -128,16 +128,16 @@
         <div class="text-[11px] text-slate-500 mt-1">Superaron su ciclo asignado</div>
       </div>
 
-      <div onclick="setQuickStatus('PROXIMO')" class="keep-accent glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
-        <div class="flex items-center justify-between text-blue-700 text-xs font-semibold">
+      <div onclick="setQuickStatus('PROXIMO')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
+        <div class="flex items-center justify-between text-amber-700 text-xs font-semibold">
           <span>Próximos (≤ 7 días)</span>
           <i class="fa-solid fa-clock"></i>
         </div>
-        <div id="kpiProximos" class="mp-tabular text-2xl font-extrabold text-blue-700 mt-1.5 mono">0</div>
+        <div id="kpiProximos" class="mp-tabular text-2xl font-extrabold text-amber-700 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Acercándose a medición</div>
       </div>
 
-      <div onclick="setQuickStatus('SEGUIMIENTO')" class="keep-accent glass-card rounded-xl p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
+      <div onclick="setQuickStatus('SEGUIMIENTO')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
         <div class="flex items-center justify-between text-purple-700 text-xs font-semibold">
           <span>En seguimiento</span>
           <i class="fa-solid fa-crosshairs"></i>
@@ -636,6 +636,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ciclos.js?v=2026-12-20e"></script>
+  <script type="module" src="./js/ciclos.js?v=2026-12-20f"></script>
 </body>
 </html>

@@ -1945,3 +1945,55 @@ html[data-skin="hark"] [class*="border-slate-"]:not(.keep-accent) { border-color
 html[data-skin="hark"] :is([class~="bg-slate-100"], [class~="bg-slate-200"]) { background-color: var(--hark-tint) !important; }
 html[data-skin="hark"] .mp-card--info :is([id^="kpi"], .mp-kpi-value) { color: var(--hark-text) !important; }
 html[data-skin="hark"] .mp-chip--neutral { border-color: var(--hark-line) !important; }
+
+/* Grises fríos de Tailwind (slate) en todas sus variantes: neutro cálido por rol */
+html[data-skin="hark"] :is([class~="text-slate-100"], [class~="text-slate-200"], [class~="text-slate-300"], [class~="text-slate-700"], [class~="text-slate-800"], [class~="text-slate-900"], [class~="text-slate-950"]) { color: var(--hark-text) !important; }
+html[data-skin="hark"] :is([class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"]) { color: var(--hark-text-muted) !important; }
+html[data-skin="hark"] [class*="bg-slate-800"], html[data-skin="hark"] [class*="bg-slate-900"], html[data-skin="hark"] [class*="bg-slate-950"] { background-color: var(--hark-data-bg) !important; }
+html[data-skin="hark"] :is([class*="bg-slate-300"], [class*="bg-slate-700"]) { background-color: var(--hark-tint) !important; }
+html[data-skin="hark"] .mp-chip--neutral { color: var(--hark-text-muted) !important; background: var(--hark-tint) !important; }
+
+/* Fondos de color con opacidad baja (…/10, …/15): son tintes, no rellenos sólidos */
+html[data-skin="hark"] [class~="bg-blue-500/10"]:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="bg-blue-500/15"]:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="bg-blue-600/15"]:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="bg-blue-600/20"]:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="bg-purple-600/15"]:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="bg-sky-500/15"]:not(.keep-accent, .keep-accent *) {
+  background-color: var(--hark-tint) !important;
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"] [class~="bg-blue-500/10"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b),
+html[data-skin="hark"] [class~="bg-blue-500/15"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b),
+html[data-skin="hark"] [class~="bg-blue-600/15"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b),
+html[data-skin="hark"] [class~="bg-blue-600/20"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b),
+html[data-skin="hark"] [class~="bg-purple-600/15"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b),
+html[data-skin="hark"] [class~="bg-sky-500/15"]:not(.keep-accent, .keep-accent *) :is(span, i, div, p, strong, small, b) {
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"] [class~="hover:bg-blue-600/25"]:hover:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="hover:bg-blue-600/30"]:hover:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="hover:bg-blue-600/35"]:hover:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="hover:bg-purple-600/25"]:hover:not(.keep-accent, .keep-accent *),
+html[data-skin="hark"] [class~="hover:bg-sky-500/30"]:hover:not(.keep-accent, .keep-accent *) {
+  background-color: var(--hark-tint) !important;
+}
+
+/* Terreno: la cabecera es clara en modo claro; el menú y la marca usan texto oscuro */
+html[data-skin="hark"]:not([data-theme="dark"]) body.terreno-bg header :is(#monconMobileNavBtn, #monconMobileNavBtn *, select, h1, strong, a, span:not([class*="text-emerald"]):not([class*="bg-emerald"]):not([class*="text-rose"])) {
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"]:not([data-theme="dark"]) body.terreno-bg header :is(#monconMobileNavBtn, select) {
+  background-color: var(--hark-tint) !important;
+  border-color: var(--hark-line) !important;
+}
+
+/* Terreno: botón de mapa, caja de consejos y salir, en neutro en ambos modos */
+html[data-skin="hark"] body.terreno-bg :is(#tOpenMapBtn, #tTipBox, #tLogoutBtn) {
+  background: var(--hark-tint) !important;
+  color: var(--hark-text) !important;
+  border-color: var(--hark-line) !important;
+}
+html[data-skin="hark"] body.terreno-bg :is(#tOpenMapBtn, #tTipBox, #tLogoutBtn) :is(i, span, p, strong) {
+  color: var(--hark-text) !important;
+}
