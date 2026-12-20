@@ -625,7 +625,7 @@ html[data-skin="hark"] .mp-hero .kpi-exec-card [id^="kpi"]:not(i) {
   margin-top: 10px !important;
 }
 
-html[data-skin="hark"] .mp-hero .kpi-exec-card [id$="Sub"] {
+html[data-skin="hark"] .mp-hero .kpi-exec-card [id$="Sub"]:not(i) {
   font-family: var(--font-sans) !important;
   font-size: 13px !important;
   line-height: 1.3 !important;
@@ -1093,7 +1093,7 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
 
   /* Título largo: oculto a la vista, legible para lectores de pantalla */
   html[data-skin="hark"] .hdr-titulo-largo,
-  html[data-skin="hark"] header.glass-header :is(button, a):has(> i):has(> span) > span,
+  html[data-skin="hark"] header.glass-header :is(button, a):not(#monconModulesDropdown *):has(> i):has(> span) > span,
   html[data-skin="hark"] #tvControls button > span {
     position: absolute !important;
     width: 1px !important;
@@ -1106,13 +1106,75 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
     border: 0 !important;
   }
 
-  html[data-skin="hark"] header.glass-header :is(button, a):has(> i):has(> span) {
+  html[data-skin="hark"] header.glass-header :is(button, a):not(#monconModulesDropdown *):has(> i):has(> span) {
     width: 44px;
     min-width: 44px !important;
     height: 44px;
     padding: 0 !important;
     justify-content: center !important;
     gap: 0 !important;
+  }
+
+  /* Barra de navegación que monta js/ui.js: una fila de íconos (Menú a la
+   * izquierda; modo y Salir a la derecha), sin logo ni nombre de faena. */
+  html[data-skin="hark"] header.glass-header #monconTopNav {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+    border-bottom: 0 !important;
+  }
+  html[data-skin="hark"] header.glass-header .moncon-nav-brand > :is(img, span, small) {
+    display: none !important;
+  }
+  html[data-skin="hark"] header.glass-header :is(.moncon-nav-controls, .moncon-nav-actions) {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+
+  /* Con la barra montada, el título va en la misma fila, entre el botón Menú
+   * y los controles de la derecha (en módulos, con puntos suspensivos si no
+   * cabe; el nombre completo sigue en el <h1>). Las acciones quedan debajo. */
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) {
+    padding: 6px 6px 6px 6px !important;
+  }
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div {
+    position: relative;
+  }
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 {
+    position: absolute;
+    top: 4px;
+    left: 56px;
+    height: 44px;
+    max-width: calc(100% - 56px - 112px);
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+  }
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 > div {
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+    font-size: 15px !important;
+  }
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 #syncBadge {
+    pointer-events: auto;
+  }
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header:has(#monconTopNav) > div {
+    display: block !important;
+  }
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header:has(#monconTopNav) > div > div:not(.min-w-0) {
+    display: none !important;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > div:last-child {
+    padding: 0 8px 4px;
   }
 
   /* Portal: una sola línea (marca + estado a la izquierda, modo a la derecha) */
