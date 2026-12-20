@@ -1592,3 +1592,30 @@ html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--bien { color
 html[data-skin="hark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--mal { color: #b42318; }
 html[data-skin="hark"][data-theme="dark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--bien { color: #4ade80; }
 html[data-skin="hark"][data-theme="dark"] .mp-hero .kpi-exec-card .mp-kpi-tend__delta--mal { color: #f87171; }
+
+/* ============================================================================
+ * Modo claro: fondo neutro cálido en todas las fases del día (sin el tinte
+ * azul/lavanda del degradado de 160deg). Mismo criterio que el modo oscuro.
+ * Texto #1d1d1f sobre #f3f1ed: 15,6:1; secundario #636366: 5,4:1.
+ * ============================================================================ */
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]),
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
+  --hark-bg: #f3f1ed;
+  --dia-bg-top: #f5f3ef;
+  --dia-bg-mid: #f1eee9;
+  --dia-bg-bot: #ece8e1;
+  --mp-bg: #f3f1ed;
+  background-color: #f3f1ed;
+}
+
+/* Subtítulos KPI: texto completo en varias líneas, sin cortes a mitad de frase */
+html[data-skin="hark"] :is(.kpi-exec-card, .kpi-card, .mp-kpi) [id$="Sub"] {
+  white-space: normal !important;
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  line-clamp: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
