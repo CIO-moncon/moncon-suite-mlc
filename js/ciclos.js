@@ -749,7 +749,7 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
           <div class="min-w-0">
             <div class="text-xs font-extrabold mono text-slate-900 flex items-center gap-1.5">
               <span>${escapeHtml(ar.area)}</span>
-              ${ar.enActivosCriticos > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200" title="${ar.enActivosCriticos} equipo(s) sincronizados en activos_criticos">${ar.enActivosCriticos} RTDB</span>` : ''}
+              ${ar.enActivosCriticos > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--mp-accent-bg)] text-[var(--mp-text)] border border-[var(--mp-border)]" title="${ar.enActivosCriticos} equipo(s) en el catálogo de activos críticos">${ar.enActivosCriticos} activos críticos</span>` : ''}
             </div>
             <p class="text-[10px] text-slate-500 truncate mt-0.5" title="${escapeHtml(ar.proceso)}">${escapeHtml(ar.proceso)}</p>
           </div>
@@ -1162,7 +1162,7 @@ function renderConsolidadoTable(allEquipments) {
         </td>
         <td class="py-2 px-2 whitespace-nowrap font-semibold ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'} mono" title="${escapeHtml(item.reglasArea ? item.reglasArea.proceso : item.area)}">
           ${escapeHtml(item.area)}
-          ${item.enActivosCriticos ? '<span class="block text-[9px] text-sky-700 font-sans font-bold">activos_criticos</span>' : ''}
+          ${item.enActivosCriticos ? '<span class="block text-[9px] text-[var(--mp-text-muted)] font-sans font-semibold" title="Equipo registrado en el catálogo de activos críticos">Activos críticos</span>' : ''}
         </td>
         <td class="py-2 px-2 whitespace-nowrap">
           <button onclick="openEqDetail(${jsArg(item.equipo)})" class="font-bold ${item.isStandBy ? 'text-slate-500' : 'text-slate-900 hover:text-blue-600'} mono underline decoration-slate-300 underline-offset-2">
