@@ -2154,7 +2154,7 @@ function populateFilterDropdowns() {
   const areaSel = document.getElementById('areaFilter');
   if (areaSel) {
     const currArea = areaSel.value;
-    areaSel.innerHTML = '<option value="ALL">Todas las Áreas</option>' +
+    areaSel.innerHTML = '<option value="ALL">Todas las áreas</option>' +
       catalogAreas.map((c) => `<option value="${escapeHtml(c.codigo)}">${escapeHtml(c.codigo)} · ${escapeHtml(c.proceso)}</option>`).join('');
     if (areaCodes.includes(currArea)) areaSel.value = currArea;
   }

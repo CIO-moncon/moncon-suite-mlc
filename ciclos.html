@@ -112,7 +112,7 @@
     <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
       <div onclick="setQuickStatus('ALL')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-slate-300 transition">
         <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
-          <span>TOTAL ACTIVOS</span>
+          <span>Total activos</span>
           <i class="fa-solid fa-gears text-slate-500"></i>
         </div>
         <div id="kpiTotal" class="mp-tabular text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
@@ -121,7 +121,7 @@
 
       <div onclick="setQuickStatus('VENCIDO')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
         <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
-          <span>CICLO VENCIDO</span>
+          <span>Ciclo vencido</span>
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <div id="kpiVencidos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
@@ -130,7 +130,7 @@
 
       <div onclick="setQuickStatus('PROXIMO')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
         <div class="flex items-center justify-between text-blue-700 text-xs font-semibold">
-          <span>PRÓXIMOS (≤ 7 DÍAS)</span>
+          <span>Próximos (≤ 7 días)</span>
           <i class="fa-solid fa-clock"></i>
         </div>
         <div id="kpiProximos" class="mp-tabular text-2xl font-extrabold text-blue-700 mt-1.5 mono">0</div>
@@ -139,7 +139,7 @@
 
       <div onclick="setQuickStatus('SEGUIMIENTO')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
         <div class="flex items-center justify-between text-purple-700 text-xs font-semibold">
-          <span>EN SEGUIMIENTO</span>
+          <span>En seguimiento</span>
           <i class="fa-solid fa-crosshairs"></i>
         </div>
         <div id="kpiSeguimiento" class="mp-tabular text-2xl font-extrabold text-purple-700 mt-1.5 mono">0</div>
@@ -148,7 +148,7 @@
 
       <div onclick="setQuickStatus('ALDIA')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
         <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
-          <span>AL DÍA (&gt; 7 DÍAS)</span>
+          <span>Al día (&gt; 7 días)</span>
           <i class="fa-solid fa-circle-check"></i>
         </div>
         <div id="kpiAlDia" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
@@ -157,7 +157,7 @@
 
       <div onclick="setQuickStatus('FUERA_DE_LINEA')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-slate-300 transition border-l-4 border-l-slate-500">
         <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-          <span>STAND BY / F/S</span>
+          <span>Stand by / F/S</span>
           <i class="fa-solid fa-power-off"></i>
         </div>
         <div id="kpiFueraLinea" class="mp-tabular text-2xl font-extrabold text-slate-500 mt-1.5 mono">0</div>
@@ -170,8 +170,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-layer-group text-blue-600"></i>
-            <span>Cumplimiento del Ciclo Vigente por Área Real (Cruce en Vivo con Terreno)</span>
+            <span>Cumplimiento del ciclo vigente por área real (cruce en vivo con terreno)</span>
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
             Sincronizado automáticamente con <strong>Activos críticos</strong>, <strong>Informes OM</strong> y <strong>Sensores Dynamox</strong>. Haz clic en un área para filtrar la tabla.
@@ -193,27 +192,25 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-rose-500 flex items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700"><i class="fa-solid fa-layer-group mr-1.5"></i>Semanas de Backlog (Base 40 eq./sem)</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Semanas de backlog (base 40 eq./sem)</div>
             <div id="kpiBacklogWeeks" class="text-xl font-extrabold text-rose-700 mono mt-0.5">—</div>
             <div id="kpiBacklogSub" class="text-[11px] text-slate-500">Vencidos activos ÷ capacidad semanal</div>
           </div>
-          <i class="fa-solid fa-hourglass-half text-2xl text-rose-300"></i>
-        </div>
+                  </div>
 
-        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-purple-600 flex items-center justify-between gap-3">
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-slate-400 flex items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-purple-700"><i class="fa-solid fa-shield-halved mr-1.5"></i>Cumplimiento en Seguimiento / Hallazgos</div>
-            <div id="kpiSegCompliance" class="text-xl font-extrabold text-purple-700 mono mt-0.5">—</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Cumplimiento en seguimiento / hallazgos</div>
+            <div id="kpiSegCompliance" class="text-xl font-extrabold text-slate-900 mono mt-0.5">—</div>
             <div id="kpiSegSub" class="text-[11px] text-slate-500">Equipos con ciclo &lt; 28d o hallazgo activo</div>
           </div>
-          <i class="fa-solid fa-bullseye text-2xl text-purple-300"></i>
-        </div>
+                  </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
         <div class="glass-card rounded-xl p-3.5 flex flex-col">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Tendencia Semanal</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Tendencia semanal</h3>
             <span class="text-[10px] font-semibold text-slate-400">Últimas 10 semanas</span>
           </div>
           <div class="relative h-48 w-full"><canvas id="chartCiclosTrend"></canvas></div>
@@ -221,7 +218,7 @@
 
         <div class="glass-card rounded-xl p-3.5 flex flex-col">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-chart-bar text-amber-600 mr-1.5"></i>Pareto No Realizados</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Pareto no realizados</h3>
             <span class="text-[10px] font-semibold text-slate-400">Top causas</span>
           </div>
           <div class="relative h-48 w-full"><canvas id="chartCiclosPareto"></canvas></div>
@@ -229,7 +226,7 @@
 
         <div class="glass-card rounded-xl p-3.5 flex flex-col">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-clock-rotate-left text-rose-600 mr-1.5"></i>Envejecimiento Atraso (Aging)</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Envejecimiento del atraso (aging)</h3>
             <span class="text-[10px] font-semibold text-slate-400">Equipos vencidos</span>
           </div>
           <div class="relative h-48 w-full"><canvas id="chartCiclosAging"></canvas></div>
@@ -240,35 +237,31 @@
     <!-- NAVIGATION TABS + FILTERS -->
     <section class="glass-card rounded-xl p-4 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-        <div class="flex items-center gap-2">
+        <div class="mp-tabs flex items-center gap-2">
           <button id="tabConsolidadoBtn" onclick="switchTab('consolidado')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2">
-            <i class="fa-solid fa-gauge-high"></i>
-            <span>Consolidado por Equipo (Ciclos 28D / Seguimiento)</span>
+            <span>Consolidado por equipo (ciclos 28D / seguimiento)</span>
           </button>
           <button id="tabHistorialBtn" onclick="switchTab('historial')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
-            <i class="fa-solid fa-list-check"></i>
-            <span>Historial Completo Semanas (<span id="histCountBadge">1380</span>)</span>
+            <span>Historial completo de semanas (<span id="histCountBadge">1380</span>)</span>
           </button>
           <button id="tabProyeccionBtn" onclick="switchTab('proyeccion')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
-            <i class="fa-solid fa-calendar-week text-indigo-600"></i>
             <span>Proyección <span id="tabProyeccionLabel">PMS51</span></span>
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="mp-acciones flex flex-wrap items-center gap-2">
           <button onclick="openNewMedicionModal()" data-roles="administrador,analista" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i>
-            <span>Registrar Medición Manual</span>
+            <span>Registrar medición manual</span>
           </button>
-          <button onclick="openBatchCycleModal()" data-roles="administrador,analista" class="bg-purple-600/90 hover:bg-purple-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
-            <i class="fa-solid fa-sliders"></i>
-            <span>Ajuste Masivo de Días</span>
+          <button onclick="openBatchCycleModal()" data-roles="administrador,analista" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+            <span>Ajuste masivo de días</span>
           </button>
         </div>
       </div>
 
       <!-- FILTERS BAR -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="mp-filtros grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
           <input type="text" id="searchInput" placeholder="Buscar equipo (ej. MH3471, MH2702), OM, actividad..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
@@ -276,13 +269,13 @@
 
         <div>
           <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todas las Áreas</option>
+            <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
           <select id="statusFilter" aria-label="Filtrar por estado" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todos los Estados</option>
+            <option value="ALL">Todos los estados</option>
             <option value="CICLO_PENDIENTE">⏳ Ciclo Actual: Pendiente en Ciclo</option>
             <option value="CICLO_MEDIDO">✓ Ciclo Actual: Medido en Ciclo</option>
             <option value="CICLO_NO_MEDIDO">⊘ Ciclo Actual: No Medido (con motivo)</option>
@@ -320,8 +313,8 @@
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="text-xs text-slate-500">
           Mostrando <span id="visibleCount" class="font-bold text-slate-900 mono">0</span> equipos consolidados ·
-          <span class="text-slate-500">Edita directamente la columna <strong class="text-purple-700">Ciclo (Días)</strong> para poner un equipo en seguimiento (ej. 7, 14, 15 días) o volver a 28D.</span>
-          <span class="text-sky-700 font-semibold">La Proyección PMS muestra la próxima medición según el ciclo.</span>
+          <span class="text-slate-500">Edita directamente la columna <strong class="text-slate-900">Ciclo (días)</strong> para poner un equipo en seguimiento (ej. 7, 14, 15 días) o volver a 28D.</span>
+          <span class="text-slate-500">La proyección PMS muestra la próxima medición según el ciclo.</span>
         </div>
         <div id="uploadBanner" class="hidden text-xs text-emerald-700 font-medium flex items-center gap-1.5">
           <i class="fa-solid fa-circle-check"></i>
@@ -397,8 +390,8 @@
     <section id="viewProyeccion" class="hidden glass-card rounded-xl overflow-hidden">
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
-          <span class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-calendar-week text-indigo-600 mr-1.5"></i>Programa Proyectado:</span>
-          <select id="proyeccionWeekSelect" aria-label="Semana del programa proyectado" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-indigo-700 mono focus:outline-none focus:border-indigo-500"></select>
+          <span class="text-xs font-extrabold text-slate-800">Programa proyectado:</span>
+          <select id="proyeccionWeekSelect" aria-label="Semana del programa proyectado" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-none focus:border-indigo-500"></select>
           <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
             <span>Cupo máx.:</span>
             <input id="proyeccionMaxInput" type="number" min="1" max="500" value="40" class="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 mono text-center focus:outline-none focus:border-indigo-500" />
@@ -452,7 +445,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
           <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-purple-700"></i>
+            <i class="fa-solid fa-sliders text-slate-500"></i>
             <span>Configurar Ciclo de Seguimiento</span>
           </h3>
           <p id="editModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
@@ -466,10 +459,10 @@
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1.5">Días del Ciclo de Medición</label>
           <div class="flex flex-wrap gap-2 mb-2">
-            <button type="button" onclick="setModalDays(7)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">7D (Semanal)</button>
-            <button type="button" onclick="setModalDays(14)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">14D (Quincenal)</button>
-            <button type="button" onclick="setModalDays(15)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">15D (Seguimiento)</button>
-            <button type="button" onclick="setModalDays(21)" class="px-2.5 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-700 border border-purple-200 text-xs font-semibold">21D</button>
+            <button type="button" onclick="setModalDays(7)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">7D (Semanal)</button>
+            <button type="button" onclick="setModalDays(14)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">14D (Quincenal)</button>
+            <button type="button" onclick="setModalDays(15)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">15D (Seguimiento)</button>
+            <button type="button" onclick="setModalDays(21)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">21D</button>
             <button type="button" onclick="setModalDays(28)" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">28D (Estándar)</button>
           </div>
           <input type="number" id="editCycleDays" aria-label="Días de ciclo" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 mono focus:outline-none focus:border-purple-300" />
@@ -564,7 +557,7 @@
   <div id="batchModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <h3 class="text-base font-bold text-slate-900">Ajuste Masivo de Días de Ciclo</h3>
+        <h3 class="text-base font-bold text-slate-900">Ajuste masivo de días de ciclo</h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('batchModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p class="text-xs text-slate-500">Aplica un ciclo personalizado a varios equipos a la vez (separados por coma o espacio) o restablece todos a 28 días.</p>
@@ -586,7 +579,7 @@
         <button onclick="resetAllCyclesTo30()" class="text-xs text-rose-700 hover:underline">Restaurar todos a 28D</button>
         <div class="flex gap-2">
           <button onclick="closeModal('batchModal')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
-          <button onclick="applyBatchCycles()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-purple-500 text-white">Aplicar</button>
+          <button onclick="applyBatchCycles()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Aplicar</button>
         </div>
       </div>
     </div>
