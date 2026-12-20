@@ -58,11 +58,15 @@ import {
 } from './import-incremental.js?v=2026-12-19a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-19w';
+import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
 const NODE_RECORDS_V2 = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
 const NODE_HUELLAS_V2 = COL.ciclosHuellasV2 || 'ciclos_huellas_v2';
+// #14: huella conocida por llave en ciclos_registros_v2 (lo último leído o escrito),
+// para que saveRecords() escriba solo filas nuevas o cambiadas.
+let huellasRegistrosV2 = new Map();
 const NODE_CONFIG = PATH_CICLOS_CONFIG;
 const NODE_ACTIVOS = PATH_ACTIVOS_CRITICOS;
 const NODE_HISTORIAL_OM = COL.historialInformes || 'historial_informes';
@@ -494,6 +498,7 @@ function initFirebaseSync() {
     ciclosLoadedSources.records = true;
     const dataV2 = snapshot.val();
     if (dataV2 && Object.keys(dataV2).length > 0) {
+      huellasRegistrosV2 = huellasDesdeSnapshot(dataV2);
       const list = Object.values(dataV2);
       records = normalizeRecordsAreas(list);
       guardarRegistrosCache('ciclos', dataV2).catch(() => {});
@@ -591,7 +596,18 @@ function saveRecords() {
     return Promise.resolve();
   }
   records = normalizeRecordsAreas(records);
-  return set(ref(db, NODE_RECORDS), records)
+  // #14: antes set() reescribía el arreglo completo en el nodo legado. Ahora un
+  // update() multiruta sobre ciclos_registros_v2 (+ ciclos_huellas_v2) con solo
+  // las filas nuevas o con huella distinta (llaveCiclos / calcularHuellaRegistro).
+  // No borra filas existentes.
+  return construirPatchRegistrosCiclos(records, huellasRegistrosV2, {
+    nodoRegistros: NODE_RECORDS_V2,
+    nodoHuellas: NODE_HUELLAS_V2
+  })
+    .then(({ patch, huellas }) => {
+      if (!Object.keys(patch).length) return;
+      return update(ref(db), patch).then(() => { huellasRegistrosV2 = huellas; });
+    })
     .catch((err) => notifyUser('Error guardando registros de ciclos: ' + err.message, 'error'));
 }
 

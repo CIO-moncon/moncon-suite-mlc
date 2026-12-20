@@ -163,3 +163,35 @@ test('#15: Ciclos, Centro, Control SAP, Pancha-propuestas y heatmap liberan sus 
   assert.match(lectura, /addEventListener\('pagehide'/);
   assert.match(lectura, /addEventListener\('pageshow'/);
 });
+
+test('#14: saveRecords() escribe con update() multiruta solo filas nuevas o con huella distinta', async () => {
+  const { construirPatchRegistrosCiclos, huellasDesdeSnapshot } = await import('../js/ciclos-guardado.js');
+  const { llaveCiclos, calcularHuellaRegistro } = await import('../js/import-incremental-core.js');
+  const igual = { e: 'MH9001', a: 'AREA 49', s: '50', fp: '2026-12-10', fe: '2026-12-10', r: 1, om: 'OM1', fechaIso: '2026-12-10' };
+  const cambia = { e: 'MH9002', a: 'AREA 49', s: '44', fp: '2026-10-30', fe: '', r: 0, om: 'OM2', fechaIso: '2026-10-30' };
+  const nueva = { e: 'MH9003', a: 'AREA 49', s: '51', fp: '2026-12-15', fe: '2026-12-15', r: 1, om: 'OM3', fechaIso: '2026-12-15' };
+  const kIgual = llaveCiclos(igual);
+  const kCambia = llaveCiclos(cambia);
+  const snap = {
+    [kIgual]: { ...igual, llave: kIgual, huella: await calcularHuellaRegistro(igual), actualizadoEn: 1 },
+    [kCambia]: { ...cambia, r: 1, fe: '2026-10-30', llave: kCambia, huella: await calcularHuellaRegistro({ ...cambia, r: 1, fe: '2026-10-30' }), actualizadoEn: 1 }
+  };
+  const huellas = huellasDesdeSnapshot(snap);
+  const registros = [{ ...snap[kIgual] }, { ...cambia, llave: kCambia, huella: 'vieja' }, nueva];
+  const r = await construirPatchRegistrosCiclos(registros, huellas, { nodoRegistros: 'ciclos_registros_v2', nodoHuellas: 'ciclos_huellas_v2', ahora: 5 });
+  assert.equal(r.iguales, 1);
+  assert.equal(r.cambiadas, 1);
+  assert.equal(r.nuevas, 1);
+  assert.ok(!(`ciclos_registros_v2/${kIgual}` in r.patch), 'fila igual no se reescribe');
+  assert.equal(r.patch[`ciclos_registros_v2/${kCambia}`].r, 0);
+  assert.equal(r.patch[`ciclos_registros_v2/${llaveCiclos(nueva)}`].actualizadoEn, 5);
+  assert.equal(Object.keys(r.patch).length, 4, 'registro + huella por cada fila escrita');
+  assert.ok(Object.keys(r.patch).every((k) => /^ciclos_(registros|huellas)_v2\//.test(k)), 'nunca toca la raíz ni el nodo legado');
+  // Segunda pasada sin cambios: nada que escribir.
+  const r2 = await construirPatchRegistrosCiclos(registros.map((x) => ({ ...x, huella: undefined })), r.huellas, { nodoRegistros: 'ciclos_registros_v2', nodoHuellas: 'ciclos_huellas_v2' });
+  assert.equal(Object.keys(r2.patch).length, 0);
+  const src = fs.readFileSync('js/ciclos.js', 'utf8');
+  const save = src.slice(src.indexOf('function saveRecords()'), src.indexOf('function saveSingleEquipmentConfig'));
+  assert.ok(!/\bset\(ref\(db, NODE_RECORDS\)/.test(save), 'saveRecords ya no usa set() del arreglo completo');
+  assert.match(save, /update\(ref\(db\), patch\)/);
+});
