@@ -58,6 +58,7 @@ import {
 } from './import-incremental.js?v=2026-12-19a';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
+import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -1063,6 +1064,15 @@ function renderConsolidadoTable(allEquipments) {
     NO_MEDIDO: 'bg-slate-100 text-slate-600 border-slate-300'
   };
 
+  // Tracker de los últimos 8 ciclos por equipo (idea Tremor): registros agrupados una sola vez.
+  const trackerHoy = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const registrosPorEquipo = new Map();
+  getCombinedRecordsForIndex().combinedRecords.forEach((r) => {
+    if (!isMhRecord(r)) return;
+    if (!registrosPorEquipo.has(r.e)) registrosPorEquipo.set(r.e, []);
+    registrosPorEquipo.get(r.e).push(r);
+  });
+
   tbody.innerHTML = filtered.map((item) => {
     let badge = '';
     let rowTint = 'hover:bg-slate-100';
@@ -1101,6 +1111,10 @@ function renderConsolidadoTable(allEquipments) {
       : '';
 
     const cycleBadge = renderizarInsigniaCiclo(item);
+    const trackerCiclos = trackerHtml(
+      construirTrackerCiclos({ registros: registrosPorEquipo.get(item.equipo) || [], cicloDias: item.cycleDays, n: 8, hoyIso: trackerHoy }),
+      { cicloDias: item.cycleDays, equipo: item.equipo }
+    );
     const liveSrc = getLatestLiveSourceForMh(item.equipo, item);
     const srcLabel = formatSourceBadgeLabel(liveSrc);
     const syncedSourceTag = srcLabel
@@ -1156,6 +1170,7 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2 px-2 whitespace-nowrap">
           <div class="flex flex-col items-start gap-1">
             ${cycleBadge}
+            ${trackerCiclos}
             <div>${badge}</div>
             ${sapWeekChip}
           </div>
@@ -1749,6 +1764,14 @@ function openEqDetail(equipo) {
 
   document.getElementById('eqDetailTitle').textContent = `Historial Completo · ${mh} (${areaLabel})`;
   document.getElementById('eqDetailSub').textContent = `${eqRows.length} intervenciones registradas · Próxima medición probable: ${projection}`;
+  const trackerBox = document.getElementById('eqDetailTracker');
+  if (trackerBox) {
+    const dias = (info && info.cycleDays) || DEFAULT_CYCLE_FALLBACK;
+    const d = new Date();
+    const hoyIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    trackerBox.innerHTML = trackerHtml(construirTrackerCiclos({ registros: eqRows, cicloDias: dias, n: 12, hoyIso }), { cicloDias: dias, equipo: mh })
+      .replace('class="mp-tracker"', 'class="mp-tracker mp-tracker--grande"');
+  }
 
   document.getElementById('eqDetailBody').innerHTML = eqRows.map((r) => `
     <tr>

@@ -1616,3 +1616,17 @@ button[class*="bg-[var(--mp-accent)]"] .panchita-ia {
 .mp-kpi-tend__delta--mal { color: var(--status-crit); opacity: 1; }
 .kpi-exec-card--crit .mp-kpi-tend__delta--bien,
 .kpi-exec-card--crit .mp-kpi-tend__delta--mal { color: inherit; opacity: 0.9; }
+
+/* ==========================================================================
+   Tracker de ciclos (idea Tremor, código propio): una celda por ciclo con los
+   mismos colores de estado de Ciclos (Medido / No medido / Pendiente).
+   ========================================================================== */
+.mp-tracker { display: inline-flex; align-items: stretch; gap: 2px; height: 10px; line-height: 0; vertical-align: middle; }
+.mp-tracker__celda { display: block; width: 7px; border-radius: 2px; background: var(--status-neutral); }
+.mp-tracker__celda--medido { background: var(--status-ok); }
+.mp-tracker__celda--pendiente { background: var(--status-warn); }
+.mp-tracker__celda--no-medido { background: var(--status-neutral); }
+.mp-tracker__celda--sin-datos { background: transparent; box-shadow: inset 0 0 0 1px var(--mp-border); }
+.mp-tracker__celda--actual { outline: 1px solid var(--mp-text-muted); outline-offset: 1px; }
+.mp-tracker--grande { height: 16px; gap: 3px; }
+.mp-tracker--grande .mp-tracker__celda { width: 14px; border-radius: 3px; }
