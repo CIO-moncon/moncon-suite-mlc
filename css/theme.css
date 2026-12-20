@@ -114,11 +114,12 @@
   --mp-text:             #0f172a;
   --mp-text-muted:       #475569;
 
-  /* Acento primario / IA (Azul petróleo apagado — separado de --status-info) */
-  --mp-accent:           #2c5a75;
-  --mp-accent-text:      #2c5a75;
-  --mp-accent-bg:        rgba(44, 90, 117, 0.10);
-  --mp-accent-border:    rgba(44, 90, 117, 0.38);
+  /* Acento primario / IA: neutro cálido (el mismo #4a4744 del modo oscuro), separado de --status-info.
+     Contraste: blanco sobre #4a4744 9,2:1; #4a4744 sobre #ffffff 9,2:1 y sobre #f1f5f9 8,4:1 (AA y AAA). */
+  --mp-accent:           #4a4744;
+  --mp-accent-text:      #4a4744;
+  --mp-accent-bg:        rgba(74, 71, 68, 0.10);
+  --mp-accent-border:    rgba(74, 71, 68, 0.38);
 
   /* Semáforo ISO de alto contraste en terreno */
   --status-info:    #0369A1;

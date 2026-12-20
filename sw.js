@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-20g';
+const CACHE_VERSION = 'moncon-suite-v2026-12-20h';
 const APP_SHELL_URLS = [
   './index.html',
   './ciclos.html',
@@ -20,7 +20,7 @@ const APP_SHELL_URLS = [
   './biblioteca.html',
   './usuarios.html',
   './manifest.webmanifest',
-  './css/theme.css?v=2026-12-20a',
+  './css/theme.css?v=2026-12-20b',
   './css/skin-hark.css?v=2026-12-20f',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',

@@ -53,7 +53,8 @@ test('WCAG 2.2 AA: contraste >= 4.5:1 en textos y chips solidos (Sala y Terreno)
   // Modo Terreno (claro)
   assert.ok(contrastRatio('#0f172a', '#f1f5f9') >= 4.5, 'Texto principal sobre fondo claro');
   assert.ok(contrastRatio('#475569', '#ffffff') >= 4.5, 'Texto secundario sobre tarjeta clara');
-  assert.ok(contrastRatio('#ffffff', '#2c5a75') >= 4.5, 'Texto blanco sobre boton acento claro');
+  assert.ok(contrastRatio('#ffffff', '#4a4744') >= 4.5, 'Texto blanco sobre boton acento claro (neutro cálido)');
+  assert.ok(contrastRatio('#4a4744', '#f1f5f9') >= 4.5, 'Acento claro como texto sobre fondo claro');
   assert.ok(contrastRatio('#422006', '#FACC15') >= 4.5, 'Chip precaucion claro');
   assert.ok(contrastRatio('#431407', '#F97316') >= 4.5, 'Chip alerta claro');
   assert.ok(contrastRatio('#FFFFFF', '#DC2626') >= 4.5, 'Chip critico claro');
