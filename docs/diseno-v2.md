@@ -2,6 +2,8 @@
 
 Estado: borrador para aprobación · 2026-12-20
 
+> Mina y multifaena son **proyecto**. Las pruebas funcionales se hacen primero en Planta MLC. Todo debe seguir siendo open source (MIT, Apache, ISC, BSD, OFL, MPL) y con modelos de IA abiertos.
+
 ## 1. Objetivo
 Llevar MONCON de una suite para Planta MLC a una plataforma que sirva a varias faenas y, dentro de MLC, al área Mina: END (ensayos no destructivos) en estructuras y análisis de aceite en equipos móviles. Sin perder datos ni romper el uso diario.
 
@@ -47,7 +49,7 @@ Llevar MONCON de una suite para Planta MLC a una plataforma que sirva a varias f
 4. Nodos antiguos quedan de solo lectura 30 días y luego se archivan.
 
 ### 4.4 Base de datos
-RTDB funciona para una faena. Para varias y para reportes cruzados, evaluar en v2.0 Firestore (mismo ecosistema, consultas compuestas) frente a Postgres (Supabase, SQL y reportes). Decisión con costo mensual estimado antes de migrar.
+RTDB funciona para una faena. Para varias y para reportes cruzados, evaluar en v2.0 opciones open source: PostgreSQL (con Supabase autoalojable, Apache-2.0) o PocketBase (MIT). Decisión con costo mensual estimado antes de migrar.
 
 ## 5. Fase v2.1 — Módulo Mina (MLC)
 ### 5.1 Activos
@@ -84,7 +86,7 @@ Tipos: camión de extracción, pala, cargador, perforadora, bulldozer, motonivel
 | Adopción en terreno | Modo sin conexión, QR por equipo, formularios cortos |
 
 ## 8. Decisiones pendientes
-1. ¿Firestore o Postgres para v2.0?
+1. ¿PostgreSQL/Supabase o PocketBase para v2.0? (ambos open source)
 2. ¿Qué laboratorio de aceite y en qué formato entrega?
 3. ¿Hay acceso al sistema de despacho para horómetros?
 4. Criterios de aceptación END por punto: ¿norma interna de CMP o del fabricante?

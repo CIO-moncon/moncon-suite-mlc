@@ -1,82 +1,100 @@
 ﻿# MONCON Suite — Mina Los Colorados
 
-Suite web estática para el monitoreo de condiciones (CMP) de la planta de Mina Los Colorados.
-Funciona como un sitio de archivos HTML/JS sin build step, sincronizado en tiempo real con
+Suite web de **monitoreo de condición (CPM)** para la planta de Mina Los Colorados: ciclos de
+medición, hallazgos, órdenes SAP, sensores Dynamox, aceite, vibraciones y termografía en un solo
+lugar. Son archivos HTML/JS estáticos publicados en GitHub Pages y sincronizados en tiempo real con
 Firebase Realtime Database.
 
-## Módulos
+**Proyecto open source.** El código se publica bajo licencia MIT (`LICENSE`). Toda dependencia nueva
+debe tener licencia MIT, Apache-2.0, ISC, BSD, OFL o MPL-2.0, y los modelos de IA deben ser abiertos
+y gratuitos. No se agrega código AGPL ni de licencia no declarada.
 
-| Archivo | Módulo | Descripción |
+## Estado actual (diciembre 2026)
+
+| Ámbito | Estado |
+| --- | --- |
+| Planta MLC | En **pruebas funcionales**. Es el único ámbito en uso. |
+| Mina MLC (END en estructuras y aceite en equipos móviles) | **Proyecto**, sin código. Diseño en `docs/diseno-v2.md`. |
+| Otras faenas (multifaena) | **Proyecto**, sin código. Mismo documento. |
+
+## Qué hace hoy el sistema
+
+| Archivo | Módulo | Qué hace |
 | --- | --- | --- |
-| `index.html` | Portal | Accesos a los módulos y KPIs resumidos en vivo. |
-| `ciclos.html` | Control de Ciclos | Consolidado SAP, última ejecución por TAG, vencimientos, ciclos personalizados, **proyección PMS de la próxima medición**, historial y carga de Excel. |
-| `hallazgos.html` | Bitácora de Hallazgos | Registro de anomalías (terreno, plataformas, SAP, externo), memoria de seguimiento, sincronización con Control de Ciclos, histórico, ranking por área/equipo, informe WhatsApp y exportación en 5 hojas. |
-| `ruf-rul.html` | RUF & RUL Predictivo | Consola ISO 20816-3 para clasificar severidad vibratoria, analizar tendencia de aceite, estimar RUL dual y generar diagnóstico de causa raíz y reporte ejecutivo. |
-| `biblioteca.html` | Biblioteca Técnica | Biblioteca de apoyo: conceptos por nivel, glosario, guía por máquina, buscador de fallas, simulador de espectros y catálogo interactivo. |
-| `usuarios.html` | Usuarios y Roles | Administración de perfiles (administrador, analista, usuario), áreas, estado de la cuenta y aprobación de solicitudes de acceso. Solo accesible para administradores. |
-| `js/firebase-config.js` | Configuración | Inicializa Firebase y exporta `db`, `auth`, `ref`, `onValue`, `set`, `update`, `remove`, `get`. |
-| `js/biblioteca-contenido.js` | Contenido de la biblioteca | Artículos por nivel, glosario, guía por máquina, fichas de fallas con señales, tips, análisis, recomendaciones y órbita. |
-| `js/biblioteca-tecnica.js` | Biblioteca de apoyo | Renderiza conceptos con selector de nivel, glosario, guía por máquina y buscador técnico. |
-| `js/tv.js` | Modo TV | Escala textos y gráficos para pantallas de sala, mantiene la pantalla encendida y guarda la preferencia en el navegador. |
-| `js/ui.js` | Avisos del sistema | Notificaciones (`MonconUI.toast`) y diálogo de confirmación (`MonconUI.confirm`) con el skin Corporate Light. Reemplaza `alert`, `confirm` y los avisos locales. |
-| `js/auth.js` | Autenticación | Login y auto-registro con Firebase Auth (correo y clave), cuenta pendiente de aprobación, carga de perfil/rol y control de acceso por `data-roles`. |
+| `index.html` | Portal | Acceso con cuenta corporativa, accesos a los módulos, KPI en vivo con minitendencia diaria, mapa de calor de mediciones por área y semana, chat de Pancha. |
+| `ciclos.html` | Control de ciclos | Ciclo de 28 días por equipo MH: última medición, próxima según semana PMS, vencidos, próximos, fuera de ciclo, motivo de no medición, críticos, tracker de los últimos 8 ciclos e importación de la planilla diaria (solo agrega lo nuevo). |
+| `hallazgos.html` | Bitácora de hallazgos | Registro de anomalías (terreno, plataformas, SAP, externo) con fotos, seguimiento hasta el cierre, ranking por área y equipo, informe para WhatsApp y exportación a Excel. |
+| `terreno.html` | CPF Terreno | Formulario móvil para reportar hallazgos en terreno, con historial local y cola de envío cuando no hay señal. |
+| `control-sap.html` | Control de gestión SAP | Carga del export SAP con mapeo de columnas, avisos y órdenes PMS, notificaciones, cierre técnico (CTEC) y KPI de gestión. Cruce con Ciclos. |
+| `sensores-dynamox.html` | Sensores Dynamox | Inventario de sensores, carga de reportes Excel o pack multi-CSV con mapeo, estado por sensor y sincronización con Ciclos. Solo agrega lecturas nuevas e informa cuántas se omitieron. |
+| `centro-operaciones.html` | Centro de operaciones 360° | Vista por equipo: tendencias, hallazgos, órdenes SAP, severidad ISO 20816-3, RUF y RUL, con un rango de tiempo único (24 h a 1 año, últimas N mediciones o fechas) y cursor sincronizado entre gráficos. |
+| `informes-om.html` | Informes técnicos por equipo | Ficha del equipo y sus componentes, cambios de componente, informes por OM/MH y total de informes precalculado para el portal. |
+| `analisis-aceite.html` | Análisis de aceite | Muestras por equipo y componente (horas de aceite y componente, ISO 4406, viscosidad), condición normal, seguimiento (A1) o aviso (A2), recomendación y aviso SAP. |
+| `mediciones-tag.html` | Mediciones por TAG | Historial de mediciones por punto y TAG, con importación incremental. |
+| `espectros-ia.html` | Diagnóstico espectral | Lectura de capturas FFT y forma de onda (Dynamox, SKF, Fluke) bajo ISO 20816. **Pendiente:** hoy usa Gemini 2.5 Flash, que no es abierto; debe pasar a un modelo abierto vía el Worker. |
+| `mapa-planta.html` | Mapa de planta | Mapa multinivel de activos con criticidad, críticos activos y equipos en alerta. |
+| `biblioteca.html` | Biblioteca técnica | Conceptos por nivel, glosario, guía por máquina, buscador de fallas y simulador de espectros. No escribe en la base. |
+| `usuarios.html` | Usuarios y roles | Aprobación de solicitudes @ndtcpf.cl y gestión de perfiles (administrador, analista, usuario). Solo administradores. |
 
-## Biblioteca técnica y simulador de fallas
+### Pancha (asistente)
+Bot de preguntas sobre los datos de la suite. Responde con cifras calculadas en código según norma
+(ISO 20816-3, ISO 4406, ISA-18.2) y cita la evidencia. Corre en un Cloudflare Worker
+(`worker-pancha/`) con modelos abiertos (gpt-oss vía Groq u OpenRouter). Recuerda los últimos
+6 turnos solo en el navegador. No escribe en la base.
 
-`biblioteca.html` es un módulo estático de consulta y entrenamiento. No escribe en Firebase ni
-requiere nodos nuevos.
+### Automatizaciones (GitHub Actions)
 
-- **Conceptos:** artículos de consulta con bloques marcados como *Básico*, *Intermedio* o *Avanzado*.
-  Un selector ajusta la profundidad: quien recién empieza lee lo básico y el analista activa los
-  niveles superiores.
-- **Glosario:** 36 términos de vibraciones y monitoreo explicados en lenguaje simple, con búsqueda.
-- **Máquinas:** guía por tipo de equipo (ventiladores, bombas, motores, reductores, correas y poleas,
-  chancadores, HPGR, molinos, turbinas y compresores) con fallas típicas, puntos de medición,
-  frecuencias de referencia y consejos.
-- **Buscador técnico:** fichas de fallas con qué es, máquinas donde se detecta, señales en el
-  espectro, tips, análisis, recomendaciones y órbita.
-- **Guía rápida:** fundamentos, frecuencias características, etapas de falla de rodamientos,
-  termografía aplicada y prácticas MONCON.
-- **Unidades:** el simulador muestra espectros y formas de onda en **velocidad (mm/s)**,
-  **aceleración (g)** o **desplazamiento (µm)**. Las tres salen del mismo espectro de velocidad:
-  aceleración = 2π·f·v y desplazamiento = v/(2π·f). Para la conversión se usa una referencia
-  didáctica de 10 mm/s por unidad relativa.
-- **Frecuencia:** el eje, los KPI y la tabla de picos aparecen en **CPM** por defecto (Hz × 60);
-  el botón **Hz** cambia la visualización.
-- **Forma de onda:** muestra la señal en el tiempo sumando las componentes del espectro, con
-  ventana de dos vueltas del eje.
-- **Simulador:** calcula 1X, BPFO, BPFI, BSF, FTF, GMF y 2×LF con la geometría del rodamiento;
-  genera un espectro comparativo sano vs falla y una envolvente para fallas de rodamiento.
-- **Fallas típicas y atípicas:** cada ficha incluye firma típica, variante atípica y acción
-  recomendada. El catálogo permite filtrar por categoría, buscar por síntoma y enviar el caso al
-  simulador con un clic.
-- **Alcance:** modelo didáctico. Las amplitudes son relativas y no reemplazan una medición real,
-  el análisis de fase ni un diagnóstico firmado por un especialista.
-- **Fórmulas:** BPFO/BPFI/BSF/FTF usan N, Bd, Pd y ángulo de contacto; GMF = dientes × 1X;
-  2×LF = 2 × frecuencia de red. La envolvente se muestra solo para fallas de rodamiento.
-- **Acceso:** disponible para todos los perfiles autenticados; no modifica datos de la suite.
+| Workflow | Cuándo | Qué hace |
+| --- | --- | --- |
+| `ci.yml` | Cada push | Pruebas Node, pruebas del Worker, accesibilidad (axe) y build. |
+| `rtdb-backup.yml` | 01:00 Chile | Respaldo cifrado de la base, 30 días. Requiere secretos. |
+| `nightly-predictivo.yml` | 03:00 Chile | Pronóstico, RUL, anomalías y confiabilidad en Python; escribe solo en `resultados_predictivos_v1`. |
+| `nightly-pancha-eval.yml` | 04:00 Chile | Evalúa a Pancha con 40 casos. |
+| `pancha-ronda.yml` | 07:00 y 19:00 Chile | Ronda de revisión de Pancha. |
+| `deploy-pages.yml` | Manual | Publica `dist/` (opcional; Pages ya se publica en cada push a `main`). |
 
-## Tema visual (Corporate Light)
+### Reglas de datos
+- Solo equipos MH (`MH` + 3 a 6 dígitos + letra opcional).
+- Las importaciones de Excel **solo agregan** registros nuevos; nunca reemplazan.
+- Los KPI y el mapa de calor se leen de resúmenes precalculados (`equipos_resumen_v1`,
+  `kpis_portal_v1`) para bajar menos datos.
+- Colores de alarma fijos según ISA-18.2.
 
-La plataforma usa el tema **Corporate Light**, pensado para uso corporativo, informes y pantallas de oficina:
+### Pendientes conocidos
+- Desplegar `worker-pancha` y publicar `firebase-rules.json`.
+- Cargar los secretos `FIREBASE_SERVICE_ACCOUNT_JSON` y `RTDB_BACKUP_PASSPHRASE` para que corran
+  respaldo y predictivo.
+- RUL sin datos de RMS ni temperatura: Dynamox no los exporta en el Excel actual.
+- `espectros-ia` usa Gemini (no abierto) y `predictivo_nocturno.py` usa `reliability` (LGPL-3):
+  reemplazar por alternativas con licencias permitidas.
 
-- Fondo claro (`#F4F6F8`), tarjetas blancas y bordes finos (`#E2E8F0`).
-- Cabecera navy (`#0B2545`) con texto blanco.
-- Acento azul corporativo (`#1D4ED8`) para la marca, botones principales, pestañas activas y focos.
-- Colores de estado reservados solo para semáforos: verde (al día/resuelto), ámbar (próximo/alerta) y rojo (vencido/crítico).
+## Tecnología y licencias
 
-El tema se aplica con utilidades de Tailwind y estilos base en el bloque `<style>` de cada página. No requiere build step. Para ajustar la paleta, edita esos estilos y las clases de color de `index.html`, `ciclos.html`, `hallazgos.html` y `js/auth.js`.
+| Pieza | Licencia |
+| --- | --- |
+| Código de MONCON | MIT |
+| Tailwind CSS, Chart.js, uPlot, SheetJS (CE), Font Awesome Free (código) | MIT / Apache-2.0 |
+| Geist (fuente) | OFL-1.1 |
+| DuckDB-WASM, Perspective | MIT / Apache-2.0 |
+| Python nocturno: Chronos-Bolt, STUMPY, PyOD, lifelines, ProgPy | Apache-2.0 / BSD / MIT / NASA OSA |
+| Modelos de Pancha: gpt-oss | Apache-2.0 |
+
+Firebase (Auth y Realtime Database), Cloudflare Workers y GitHub Pages son servicios gratuitos
+de terceros, no open source; el código que corre sobre ellos sí lo es.
+
+## Tema visual
+
+Estilo neutro cálido inspirado en la app Hark: fondo claro `#f3f1ed`, modo oscuro `#161514`,
+tipografía Geist, poco ícono decorativo y sin azul ni morado de adorno. Los colores de estado
+siguen ISA-18.2 y se usan solo en semáforos. Diseño adaptable probado en 360, 390, 768, 1024 y
+1440 px.
 
 ## Marca y recursos gráficos
 
 | Archivo | Uso |
 | --- | --- |
-| `assets/logo-cpf.png` | Logo oficial de CPF Ingeniería Ltda. Se muestra en el login, en las cabeceras de los módulos y como favicon. |
-| `assets/login-industrial.jpg` | Fotografía de planta industrial nocturna usada como fondo del login. |
-
-El logo tiene fondo transparente y colores azul marino/rojo. Sobre las cabeceras navy se muestra dentro de una tarjeta blanca redondeada para conservar contraste y legibilidad. Para reemplazarlo, sobrescribe `assets/logo-cpf.png` manteniendo el mismo nombre y una relación de aspecto cercana a 3:2.
-
-La foto de fondo es de Pexels (ID 29590119) y se usa bajo su licencia gratuita. Para cambiar el fondo, reemplaza `assets/login-industrial.jpg`; el login aplica un degradado navy encima para mantener el texto y el formulario legibles.
+| `assets/logo-cpf.png` | Logo de CPF Ingeniería Ltda. en el login, cabeceras y favicon. |
+| `assets/login-industrial.jpg` | Fondo del login (Pexels, ID 29590119, licencia gratuita). |
 
 ## Autenticación y roles
 
@@ -270,9 +288,9 @@ La plantilla `.xlsx` incluye la columna `Origen` y el importador acepta la colum
 que las plataformas alimenten la misma bitácora. Si una fila importada no trae `Frecuencia_Dias`, se
 usa la frecuencia sugerida según su severidad (crítica 3D, alta 7D, media 15D).
 
-## RUF & RUL Predictivo (`ruf-rul.html`)
+## RUF & RUL predictivo
 
-Consola de confiabilidad con el **tema Corporate Light** de la suite:
+La antigua consola `ruf-rul.html` quedó integrada al Centro de operaciones 360° (`centro-operaciones.html`). Funciones:
 
 - **Clasificación ISO 20816-3**: zonas A/B/C/D según grupo de máquina y tipo de fundación.
 - **Doble regresión**: tendencia exponencial y lineal de vibración y del parámetro de aceite
@@ -622,9 +640,9 @@ registros por ID, para que las reglas puedan validar propietario, área y estado
 
 ## Respaldo y despliegue
 
-- **Respaldo**: en Firebase Console → Realtime Database → menú ⋮ → *Export JSON* para cada nodo.
-- **Despliegue**: publica los archivos estáticos en Firebase Hosting, GitHub Pages, un bucket
-  estático o cualquier servidor web. No hay paso de compilación.
+- **Respaldo**: automático y cifrado cada noche con `rtdb-backup.yml` (30 días). Manual: Firebase Console → Realtime Database → menú ⋮ → *Export JSON*.
+- **Despliegue**: GitHub Pages publica cada push a `main`. No requiere compilación; `npm run build`
+  genera `dist/` opcional.
 - Antes de reemplazar datos en producción, exporta los nodos y prueba la carga de Excel en un
   entorno de prueba.
 
