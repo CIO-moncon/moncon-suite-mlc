@@ -1492,6 +1492,16 @@ html.tv-mode .chart-box {
   border-style: dashed;
 }
 
+/* --- Mapa de calor sin datos: razón visible en vez de quedar en blanco --- */
+.mp-hm-vacio {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  min-height: 160px; padding: 1.25rem 1rem; text-align: center;
+  border: 1px dashed var(--mp-border); border-radius: 0.75rem; background: var(--mp-surface-2);
+}
+.mp-hm-vacio > i { font-size: 1.25rem; color: var(--mp-text-muted); margin-bottom: 0.25rem; }
+.mp-hm-vacio__titulo { font-size: 0.8125rem; font-weight: 700; color: var(--mp-text); }
+.mp-hm-vacio__detalle { font-size: 0.75rem; color: var(--mp-text-muted); max-width: 36rem; }
+
 /* --- Barra de días sin medir (un solo tono, nunca semáforo de condición) --- */
 .mp-days-bar {
   width: 100%;

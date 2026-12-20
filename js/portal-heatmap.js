@@ -11,18 +11,12 @@
 // ============================================================================
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18b';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
-import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
-import {
-  NIVELES_SEMAFORO,
-  normalizarSeveridadHallazgo,
-  resolverLimitesVibracionEquipo,
-  renderChipSemaforo
-} from './umbrales-norma.js?v=2026-12-17r';
+import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-17q';
+import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-17r';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-20a';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
@@ -56,6 +50,7 @@ const cache = {
   hallazgos: {},
   informes: {},
   ciclos: [],
+  ciclosRegistros: [],
   alarmasEstado: {}
 };
 
@@ -65,138 +60,40 @@ function esc(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function detectarTecnica(texto = '') {
-  const t = String(texto || '').toLowerCase();
-  if (/aceite|lubric|tribolog|iso\s*4406|visc|ferro/.test(t)) return 'ACEITE';
-  if (/termo|infrarroj|Δt|delta\s*t|temp/.test(t)) return 'TERMOGRAFIA';
-  return 'VIBRACION';
-}
-
-function extraerFechaIso(obj = {}) {
-  const raw = obj.fecha || obj.fechaDeteccion || obj.fechaEmision || obj.fe || obj.fp || '';
-  const s = String(raw).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{2,4})$/);
-  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2]}-${m[1]}`;
-  return '';
-}
-
 function canAckAlarms() {
   const role = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
   return role === 'administrador' || role === 'analista';
 }
 
+// Datos recibidos (resumen, datos del portal o heatmap): distingue "cargando" de "vacío".
+let datosRecibidos = false;
+let ultimoMotivoVacio = '';
+
 function buildHeatmapMatrix() {
   const semanas = ultimasSemanasPms(8);
-  const semanaSet = new Set(semanas);
-  const areasCatalog = (CONFIG_PLANTA.areas || []).map((a) => a.etiqueta || a.codigo).filter(Boolean);
-  const areasSet = new Set(areasCatalog);
+  const ciclos = [...(cache.ciclosRegistros || []), ...(cache.ciclos || [])];
+  return construirMatrizHeatmap({
+    semanas,
+    ciclos,
+    informes: cache.informes,
+    hallazgos: cache.hallazgos,
+    activos: cache.activos,
+    filtroTecnica
+  });
+}
 
-  // Mapa cellKey = `${area}|${semana}` -> { equipos: Map<mh, { nivel, detalle, norma }> }
-  const cells = new Map();
-  const ensureCell = (area, sem) => {
-    if (!area || !semanaSet.has(sem)) return null;
-    areasSet.add(area);
-    const k = `${area}|${sem}`;
-    if (!cells.has(k)) cells.set(k, new Map());
-    return cells.get(k);
-  };
-
-  const pushSample = (area, sem, mh, nivel, detalle, norma, tecnica) => {
-    if (filtroTecnica !== 'TODAS' && tecnica !== filtroTecnica) return;
-    const cell = ensureCell(area, sem);
-    if (!cell) return;
-    const prev = cell.get(mh);
-    const peso = (NIVELES_SEMAFORO[nivel] || NIVELES_SEMAFORO.SIN_DATO).peso;
-    if (!prev || peso > (NIVELES_SEMAFORO[prev.nivel] || NIVELES_SEMAFORO.SIN_DATO).peso) {
-      cell.set(mh, { mh, nivel, detalle, norma, tecnica });
-    }
-  };
-
-  // 1. Ciclos (mediciones realizadas -> al menos NORMAL en esa semana)
-  const ciclosList = Array.isArray(cache.ciclos) ? cache.ciclos : Object.values(cache.ciclos || {});
-  for (const r of ciclosList) {
-    if (!r || Number(r.r) !== 1) continue;
-    const mh = normalizarCodigoMh(r.e || r.equipo);
-    if (!mh) continue;
-    const iso = extraerFechaIso(r);
-    if (!iso) continue;
-    const sem = calcularSemanaPms(iso).code;
-    const act = cache.activos[mh] || {};
-    const area = normalizarAreaPlanta(act.area || r.a || '');
-    const lim = resolverLimitesVibracionEquipo(act);
-    pushSample(area, sem, mh, 'NORMAL', `Medido el ${formatearFechaCL(iso)}`, lim.norma, detectarTecnica(r.ac || ''));
+function renderEstadoVacio(hmHost, motivo) {
+  const clave = `${motivo.titulo}|${motivo.detalle}`;
+  if (clave !== ultimoMotivoVacio) {
+    ultimoMotivoVacio = clave;
+    console.warn(`[Mapa de calor] Vacío: ${motivo.titulo}. ${motivo.detalle}`);
   }
-
-  // 2. Informes OM
-  for (const inf of Object.values(cache.informes || {})) {
-    if (!inf || typeof inf !== 'object') continue;
-    const mh = normalizarCodigoMh(inf.equipo || inf.mh || inf.tagEquipo);
-    if (!mh) continue;
-    const iso = extraerFechaIso(inf);
-    if (!iso) continue;
-    const sem = calcularSemanaPms(iso).code;
-    const act = cache.activos[mh] || {};
-    const area = normalizarAreaPlanta(act.area || inf.area || '');
-    const nivel = normalizarSeveridadHallazgo(inf.criticidad || inf.estado || 'NORMAL');
-    const lim = resolverLimitesVibracionEquipo(act);
-    pushSample(area, sem, mh, nivel === 'SIN_DATO' ? 'NORMAL' : nivel, `Informe OM ${inf.om || '—'} (${nivel})`, lim.norma, detectarTecnica(inf.tecnica || inf.actividad || ''));
-  }
-
-  // 3. Hallazgos activos / históricos
-  const eventosAlarmas = [];
-  for (const h of Object.values(cache.hallazgos || {})) {
-    if (!h || typeof h !== 'object') continue;
-    const mh = normalizarCodigoMh(h.equipo || h.mh);
-    if (!mh) continue;
-    const act = cache.activos[mh] || {};
-    const area = normalizarAreaPlanta(act.area || h.area || '');
-    const nivel = normalizarSeveridadHallazgo(h.criticidad || h.severidad || h.prioridad);
-    const tecnica = detectarTecnica(h.tecnica || h.descripcion || '');
-    const lim = resolverLimitesVibracionEquipo(act);
-    const iso = extraerFechaIso(h);
-    const sem = iso ? calcularSemanaPms(iso).code : semanas[semanas.length - 1];
-
-    if (nivel !== 'SIN_DATO') {
-      pushSample(area, sem, mh, nivel, h.descripcion || `Hallazgo ${nivel}`, lim.norma, tecnica);
-    }
-
-    const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
-    if (st !== 'RESUELTO' && st !== 'CERRADO' && st !== 'DESCARTADO' && nivel !== 'NORMAL' && nivel !== 'SIN_DATO') {
-      eventosAlarmas.push({
-        mh,
-        area,
-        nivel,
-        tecnica,
-        norma: tecnica === 'VIBRACION' ? lim.norma : (tecnica === 'ACEITE' ? 'ISO 4406 / ASTM D7720' : 'ISO 18434-1 / NETA ΔT'),
-        detalle: String(h.descripcion || h.titulo || `Hallazgo ${nivel}`).slice(0, 95)
-      });
-    }
-  }
-
-  // 4. Activos críticos en estado ALERTA/CRITICO/PRECAUCION sin hallazgo explícito
-  const semanaActual = semanas[semanas.length - 1];
-  for (const [k, act] of Object.entries(cache.activos || {})) {
-    const mh = normalizarCodigoMh(k);
-    if (!mh || !act || typeof act !== 'object') continue;
-    const area = normalizarAreaPlanta(act.area || '');
-    const nivel = normalizarSeveridadHallazgo(act.criticidad || act.estado);
-    const lim = resolverLimitesVibracionEquipo(act);
-    if (nivel === 'CRITICO' || nivel === 'ALERTA' || nivel === 'PRECAUCION') {
-      pushSample(area, semanaActual, mh, nivel, `Catálogo activos_criticos (${nivel})`, lim.norma, 'VIBRACION');
-      eventosAlarmas.push({
-        mh,
-        area,
-        nivel,
-        tecnica: 'Condición Planta',
-        norma: lim.norma,
-        detalle: `Estado ${nivel} en activos_criticos`
-      });
-    }
-  }
-
-  const areas = Array.from(areasSet).filter((a) => a && a !== 'SIN ÁREA');
-  return { semanas, areas, cells, eventosAlarmas };
+  hmHost.innerHTML = `
+    <div class="mp-hm-vacio" role="status">
+      <i class="fa-solid fa-table-cells" aria-hidden="true"></i>
+      <p class="mp-hm-vacio__titulo">${esc(motivo.titulo)}</p>
+      <p class="mp-hm-vacio__detalle">${esc(motivo.detalle)}</p>
+    </div>`;
 }
 
 function renderPortalHeatmapAndAlarms() {
@@ -204,10 +101,14 @@ function renderPortalHeatmapAndAlarms() {
   const alHost = document.getElementById('portalAlarmsContainer');
   if (!hmHost && !alHost) return;
 
-  const { semanas, areas, cells, eventosAlarmas } = buildHeatmapMatrix();
+  const { semanas, areas, cells, eventosAlarmas, stats } = buildHeatmapMatrix();
   const isTvMode = document.documentElement.classList.contains('tv-mode');
+  const motivoVacio = diagnosticarVacio({ cells, stats, semanas, filtroTecnica, datosRecibidos });
 
-  if (hmHost) {
+  if (hmHost && motivoVacio) {
+    renderEstadoVacio(hmHost, motivoVacio);
+  } else if (hmHost) {
+    ultimoMotivoVacio = '';
     // En Modo TV filtrar solo áreas con anomalías si hay alguna, y rotar foco
     const visibleAreas = isTvMode
       ? areas.filter((area) => semanas.some((s) => {
@@ -383,20 +284,29 @@ function initPortalHeatmap() {
 
   // #12: equipos_resumen_v1 desde copia local + solo filas cambiadas (actualizadoEn),
   // compartido con portal-moncon-pro.js (una sola lectura por página).
+  // Toda fila con ultimaMedicion cuenta como medición (antes solo DENTRO_CICLO).
   suscribirResumenEquipos((val) => {
-    if (val && Object.keys(val).length > 0) {
-      cache.ciclos = Object.values(val).map((r) => ({
-        e: r.mh,
-        a: r.area || '',
-        fe: r.ultimaMedicion || '',
-        om: r.ultimaOm || '',
-        r: r.estadoCiclo === 'DENTRO_CICLO' ? 1 : 0
-      }));
-    } else {
-      cache.ciclos = cache.ciclos || [];
-    }
+    datosRecibidos = true;
+    cache.ciclos = val && Object.keys(val).length ? resumenAFilasCiclo(val) : [];
     renderPortalHeatmapAndAlarms();
   });
+
+  // Activos (área por equipo), hallazgos, informes y registros de ciclos (8+ semanas)
+  // que el portal ya baja en startSync: se reutilizan sin lecturas extra a la RTDB.
+  const tomarDatosPortal = (d) => {
+    if (!d || typeof d !== 'object') return;
+    datosRecibidos = true;
+    if (d.activos) cache.activos = d.activos;
+    if (d.hallazgos) cache.hallazgos = d.hallazgos;
+    if (d.informes) cache.informes = d.informes;
+    if (d.ciclos) cache.ciclosRegistros = Array.isArray(d.ciclos) ? d.ciclos : Object.values(d.ciclos);
+    renderPortalHeatmapAndAlarms();
+  };
+  document.addEventListener('moncon-portal-datos', (ev) => tomarDatosPortal(ev.detail));
+  if (window.__monconPortalDatos) tomarDatosPortal(window.__monconPortalDatos);
+
+  // Si en 10 s no llegó nada (sin red o sin permiso), mostrar la razón en vez del esqueleto.
+  setTimeout(() => { if (!datosRecibidos) renderPortalHeatmapAndAlarms(); }, 10000);
 
   escuchar(() => onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
     let val = s.val();
