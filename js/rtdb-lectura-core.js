@@ -9,7 +9,8 @@
 export const TTL_LECTURA = Object.freeze({
   activosCriticos: 6 * 60 * 60 * 1000,      // catálogo de equipos: cambia muy poco
   hallazgosHistorico: 6 * 60 * 60 * 1000,   // solo para conteo histórico; los activos van en vivo
-  sensoresDynamox: 15 * 60 * 1000,          // inventario Dynamox leído desde Ciclos
+  sensoresDynamox: 15 * 60 * 1000,          // inventario Dynamox leído desde Ciclos y el portal
+  historialCompleto: 6 * 60 * 60 * 1000,    // historial_informes completo: solo conteo y criticidad de respaldo en el portal
   resumenCompleto: 24 * 60 * 60 * 1000      // equipos_resumen_v1: relectura completa 1 vez al día
 });
 
@@ -45,6 +46,33 @@ export function fusionarHallazgos(historico = {}, activosVivo = {}) {
     porId.set(String(h.id || id), h);
   });
   return Array.from(porId.values());
+}
+
+/**
+ * historial_informes para el portal: copia local del histórico (puede tener horas)
+ * más la ventana en vivo (los `limite` más recientes por `campo`). La ventana en vivo
+ * siempre gana, y cuando está llena se descartan de la copia local los informes que
+ * quedarían dentro de ella sin estar en el servidor (borrados o con fecha cambiada),
+ * así ventanaHistorialOm() sobre el resultado devuelve exactamente la ventana en vivo.
+ */
+export function unirHistorialOm(historico = {}, ventanaVivo = {}, { campo = 'fechaInspeccion', limite = 0 } = {}) {
+  const vivo = {};
+  Object.entries(ventanaVivo || {}).forEach(([k, v]) => { if (v && typeof v === 'object') vivo[k] = v; });
+  const clavesVivo = Object.keys(vivo);
+  let piso = null;
+  if (limite > 0 && clavesVivo.length >= limite) {
+    clavesVivo.forEach((k) => {
+      const f = String(vivo[k][campo] ?? '');
+      if (piso === null || f < piso) piso = f;
+    });
+  }
+  const out = {};
+  Object.entries(historico || {}).forEach(([k, v]) => {
+    if (!v || typeof v !== 'object' || k in vivo) return;
+    if (piso !== null && String(v[campo] ?? '') >= piso) return;
+    out[k] = v;
+  });
+  return Object.assign(out, vivo);
 }
 
 /**

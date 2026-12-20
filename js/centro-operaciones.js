@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-19w';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';

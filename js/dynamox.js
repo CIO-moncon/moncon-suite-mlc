@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-19w';
+import { ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';

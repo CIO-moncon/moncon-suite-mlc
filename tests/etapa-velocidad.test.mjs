@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { unirHistorialOm } from '../js/rtdb-lectura-core.js';
 
 const PAGINAS = fs.readdirSync('.').filter((f) => f.endsWith('.html'));
 
@@ -112,4 +113,40 @@ test('#12: los módulos ya no escuchan nodos completos señalados en la auditor�
   const rules = JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8')).rules;
   assert.ok(rules.moncon_hallazgos_v4['.indexOn'].includes('estado'), 'índice estado publicado');
   assert.ok(rules.equipos_resumen_v1['.indexOn'].includes('actualizadoEn'), 'índice actualizadoEn publicado');
+});
+
+test('#2 portal: startSync() ya no escucha nodos completos en cada visita', () => {
+  const index = fs.readFileSync('index.html', 'utf8');
+  const sync = index.slice(index.indexOf('function startSync()'), index.indexOf('let syncStarted'));
+  for (const nodo of ['nodeActivos', 'nodeHistorial', 'nodeHallazgos', 'nodeCiclosCfg', 'nodeDynamox', 'nodeControlSap']) {
+    assert.ok(!new RegExp(`onValue\\(ref\\(db, ${nodo}\\)`).test(sync), `portal: ${nodo} no debe bajarse completo con onValue`);
+  }
+  assert.match(sync, /clave: 'rtdb_activos_criticos'/);
+  assert.match(sync, /clave: 'rtdb_sensores_dynamox'/);
+  assert.match(sync, /clave: 'rtdb_hallazgos_historico'/);
+  assert.match(sync, /orderByChild\('estado'\), equalTo\(ESTADO_HALLAZGO_ACTIVO\)/);
+  assert.match(sync, /query\(ref\(db, nodeControlSap\), limitToLast\(VENTANA_CICLOS\.limiteSap\)\)/);
+  assert.match(sync, /consultaClavesMh\(nodeCiclosCfg\)/);
+  assert.match(sync, /orderByChild\(VENTANA_CICLOS\.campoOrdenHistorialOm\),\s*limitToLast\(VENTANA_CICLOS\.limiteHistorialOm\)/);
+});
+
+test('#2 portal: unirHistorialOm suma la ventana en vivo sobre la copia local', () => {
+  const r = unirHistorialOm({ a: { mh: 'MH1', v: 1 }, b: { mh: 'MH2' }, x: null }, { a: { mh: 'MH1', v: 2 }, c: { mh: 'MH3' } });
+  assert.deepEqual(Object.keys(r).sort(), ['a', 'b', 'c']);
+  assert.equal(r.a.v, 2);
+  assert.deepEqual(unirHistorialOm(undefined, undefined), {});
+});
+
+test('#2 portal: con la ventana llena, la copia local no se cuela en los 400 más recientes', async () => {
+  const { ventanaHistorialOm, VENTANA_CICLOS } = await import('../js/ciclos-indice.js');
+  const vivo = {};
+  for (let i = 0; i < VENTANA_CICLOS.limiteHistorialOm; i += 1) {
+    vivo[`k${i}`] = { mh: 'MH1', fechaInspeccion: `2026-12-${String(1 + (i % 18)).padStart(2, '0')}` };
+  }
+  // 'borrado' ya no existe en el servidor pero sigue en la copia local con fecha reciente.
+  const historico = { borrado: { mh: 'MH9', fechaInspeccion: '2026-12-18' }, viejo: { mh: 'MH2', fechaInspeccion: '2025-01-01' } };
+  const r = unirHistorialOm(historico, vivo, { campo: VENTANA_CICLOS.campoOrdenHistorialOm, limite: VENTANA_CICLOS.limiteHistorialOm });
+  assert.ok(!('borrado' in r));
+  assert.ok('viejo' in r, 'los informes antiguos siguen sumando al conteo total');
+  assert.deepEqual(Object.keys(ventanaHistorialOm(r)).sort(), Object.keys(vivo).sort());
 });

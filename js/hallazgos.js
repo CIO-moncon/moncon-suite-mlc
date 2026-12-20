@@ -7,7 +7,7 @@
     window.MonconUI.toast(text, { type });
   }
 import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
-import { consultaClavesMh } from './rtdb-lectura.js?v=2026-12-19w';
+import { consultaClavesMh } from './rtdb-lectura.js?v=2026-12-19x';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-19a';

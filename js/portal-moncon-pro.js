@@ -8,7 +8,7 @@
 import { db, ref, onValue } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-19a';
-import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-19w';
+import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-19x';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;

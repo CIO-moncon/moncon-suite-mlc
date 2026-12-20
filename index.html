@@ -691,7 +691,7 @@
   </footer>
 
   <script type="module">
-    import { db, ref, onValue, get, query, orderByChild, startAt, limitToLast } from './js/firebase-config.js';
+    import { db, ref, onValue, get, query, orderByChild, startAt, equalTo, limitToLast } from './js/firebase-config.js';
     import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-18b';
     import {
       construirIndiceCiclosPorEquipo,
@@ -712,6 +712,14 @@
     import { construirResumenMensual } from './js/informe-mensual.js?v=2026-12-18a';
     import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-19v';
     import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './js/cache-local.js?v=2026-12-19w';
+    import {
+      leerConCache,
+      consultaClavesMh,
+      TTL_LECTURA,
+      ESTADO_HALLAZGO_ACTIVO,
+      fusionarHallazgos,
+      unirHistorialOm
+    } from './js/rtdb-lectura.js?v=2026-12-19x';
 
     function paintPortalKpisObject(k, suffixAge = '') {
       if (!k || typeof k !== 'object') return;
@@ -785,6 +793,7 @@
     const state = {
       activosRaw: {},
       historialRaw: {},
+      historialVentanaRaw: {},
       hallazgosRaw: {},
       ciclosRecordsRaw: [],
       ciclosConfigRaw: {},
@@ -1351,24 +1360,66 @@
         guardarRegistrosCache('portal_kpis', { kpis: k }).catch(() => {});
       }, () => {});
 
-      onValue(ref(db, nodeActivos), (snap) => {
-        markOk(nodeActivos);
-        state.activosRaw = snap.val() || {};
-        state.loaded.activos = true;
-        scheduleKpiRender(renderPlantHealthKpis);
-      }, (err) => markError(nodeActivos, err));
+      // Mayor consumo RTDB del portal: antes bajaba completos activos_criticos,
+      // historial_informes, moncon_hallazgos_v4, sap_ordenes_v2, Dynamox y la
+      // configuración de ciclos en cada visita. Ahora usa las MISMAS consultas
+      // acotadas y copias locales (con vigencia) que Ciclos, Centro y Control SAP,
+      // así los KPI siguen cuadrando con cada módulo.
 
-      onValue(ref(db, nodeHistorial), (snap) => {
-        markOk(nodeHistorial);
-        state.historialRaw = snap.val() || {};
-        state.loaded.historial = true;
+      // activos_criticos: catálogo casi fijo, copia local compartida (6 h).
+      leerConCache({
+        clave: 'rtdb_activos_criticos',
+        consulta: ref(db, nodeActivos),
+        ttlMs: TTL_LECTURA.activosCriticos,
+        alRecibir: (val, info) => {
+          if (info && info.fuente === 'red') markOk(nodeActivos);
+          state.activosRaw = val || {};
+          state.loaded.activos = true;
+          scheduleKpiRender(renderPlantHealthKpis);
+        },
+        alError: (err) => markError(nodeActivos, err)
+      });
+
+      // historial_informes: en vivo solo los 400 más recientes por fechaInspeccion
+      // (misma ventana que Ciclos, js/ciclos-indice.js). El conteo total de informes y
+      // la criticidad de respaldo por equipo usan una copia local del histórico (6 h)
+      // a la que se suma la ventana en vivo.
+      let historialHistorico = {};
+      const refrescarHistorial = () => {
+        state.historialRaw = unirHistorialOm(historialHistorico, state.historialVentanaRaw, {
+          campo: VENTANA_CICLOS.campoOrdenHistorialOm,
+          limite: VENTANA_CICLOS.limiteHistorialOm
+        });
         scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
+      };
+      const qHistorialVentana = query(
+        ref(db, nodeHistorial),
+        orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm),
+        limitToLast(VENTANA_CICLOS.limiteHistorialOm)
+      );
+      onValue(qHistorialVentana, (snap) => {
+        markOk(nodeHistorial);
+        state.historialVentanaRaw = snap.val() || {};
+        state.loaded.historial = true;
+        refrescarHistorial();
       }, (err) => markError(nodeHistorial, err));
+      leerConCache({
+        clave: 'rtdb_historial_informes',
+        consulta: ref(db, nodeHistorial),
+        ttlMs: TTL_LECTURA.historialCompleto,
+        alRecibir: (val) => {
+          historialHistorico = val || {};
+          refrescarHistorial();
+        }
+      });
 
-      onValue(ref(db, nodeHallazgos), (snap) => {
-        markOk(nodeHallazgos);
-        state.hallazgosRaw = snap.val() || {};
-        state.loaded.hallazgos = true;
+      // Hallazgos: los ACTIVOS en vivo (índice "estado") y el histórico (resueltos,
+      // solo para el resumen de bienvenida) desde la copia local compartida con Centro (6 h).
+      let hallazgosHistorico = {};
+      let hallazgosActivosVivo = {};
+      const refrescarHallazgos = () => {
+        const lista = fusionarHallazgos(hallazgosHistorico, hallazgosActivosVivo);
+        state.hallazgosRaw = Object.fromEntries(lista.map((h, i) => [String(h.id || `h${i}`), h]));
         scheduleKpiRender(renderPlantHealthKpis);
         try {
           const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
@@ -1383,7 +1434,22 @@
             sumEl.innerHTML = `<i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Resumen de hallazgos: <strong class="text-white">${totalH} encontrados</strong> en total (<strong class="text-amber-200">${activosH} activos</strong> en seguimiento · ${resueltosH} cerrados).`;
           }
         } catch (e) {}
+      };
+      onValue(query(ref(db, nodeHallazgos), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+        markOk(nodeHallazgos);
+        hallazgosActivosVivo = snap.val() || {};
+        state.loaded.hallazgos = true;
+        refrescarHallazgos();
       }, (err) => markError(nodeHallazgos, err));
+      leerConCache({
+        clave: 'rtdb_hallazgos_historico',
+        consulta: ref(db, nodeHallazgos),
+        ttlMs: TTL_LECTURA.hallazgosHistorico,
+        alRecibir: (val) => {
+          hallazgosHistorico = val || {};
+          refrescarHallazgos();
+        }
+      });
 
       // Misma consulta que ciclos.html: ventana de 90 días por fechaIso, máximo 800 registros
       const qCiclosVentana = query(
@@ -1404,7 +1470,8 @@
         scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeCiclosRec, err));
 
-      onValue(ref(db, nodeCiclosCfg), (snap) => {
+      // Solo claves MH (igual que Ciclos); _ruf_rul y otras internas no se bajan.
+      onValue(consultaClavesMh(nodeCiclosCfg), (snap) => {
         markOk(nodeCiclosCfg);
         state.ciclosConfigRaw = snap.val() || {};
         state.loaded.config = true;
@@ -1414,14 +1481,22 @@
         markError(nodeCiclosCfg, err);
       });
 
-      onValue(ref(db, nodeDynamox), (snap) => {
-        markOk(nodeDynamox);
-        state.dynamoxRaw = snap.val() || {};
-        state.loaded.dynamox = true;
-        scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
-      }, (err) => markError(nodeDynamox, err));
+      // Inventario Dynamox: copia local compartida con Ciclos (15 min) en vez de escucha completa.
+      leerConCache({
+        clave: 'rtdb_sensores_dynamox',
+        consulta: ref(db, nodeDynamox),
+        ttlMs: TTL_LECTURA.sensoresDynamox,
+        alRecibir: (val, info) => {
+          if (info && info.fuente === 'red') markOk(nodeDynamox);
+          state.dynamoxRaw = val || {};
+          state.loaded.dynamox = true;
+          scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
+        },
+        alError: (err) => markError(nodeDynamox, err)
+      });
 
-      onValue(ref(db, nodeControlSap), async (snap) => {
+      // Misma ventana que Control SAP y Ciclos: últimas 600 órdenes de sap_ordenes_v2.
+      onValue(query(ref(db, nodeControlSap), limitToLast(VENTANA_CICLOS.limiteSap)), async (snap) => {
         markOk(nodeControlSap);
         let val = snap.val();
         state.sapFuente = 'v2';
@@ -1634,8 +1709,8 @@
       }
     })();
   </script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-19w"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-19w"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-19x"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-19x"></script>
   <script type="module" src="./js/pancha-propuestas.js?v=2026-12-18b"></script>
 </body>
 </html>
