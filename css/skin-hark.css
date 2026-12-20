@@ -1459,3 +1459,30 @@ html[data-skin="hark"] #tvControls #tvToggle {
   border-color: var(--hark-chrome-border) !important;
   color: var(--hark-chrome-text) !important;
 }
+
+/* ============================================================================
+ * Chips y píldoras neutras (Rol, PMS, turno, fecha, filtros, etiquetas):
+ * sin celeste/azul/índigo/cian de Tailwind, en claro y oscuro. Los chips de
+ * estado (.mp-chip--*, colores ISA-18.2) no se tocan. Se excluyen esferas
+ * difusas, puntos y barras de progreso (alturas 1–2).
+ * ============================================================================ */
+html[data-skin="hark"] .rounded-full:not(.blur-3xl):not([class*="h-1"]):not([class*="h-2"]):not([class*="w-2"]):not([class*="mp-chip--"]):is([class*="bg-sky-"], [class*="bg-blue-"], [class*="bg-indigo-"], [class*="bg-cyan-"], [class*="text-sky-"], [class*="text-blue-"], [class*="text-indigo-"], [class*="text-cyan-"], [class*="border-sky-"], [class*="border-blue-"], [class*="border-indigo-"], [class*="border-cyan-"]),
+html[data-skin="hark"] .mp-hero .portal-chips :is(#welcomeRole, #welcomeWeekBadge, #welcomeDate, #welcomeTime, #welcomeWeather, span[title]) {
+  background: var(--hark-tint) !important;
+  border-color: transparent !important;
+  color: var(--hark-text) !important;
+  font-family: var(--font-sans) !important;
+}
+html[data-skin="hark"] .rounded-full:not(.blur-3xl):not([class*="h-1"]):not([class*="h-2"]):not([class*="w-2"]):not([class*="mp-chip--"]):is([class*="bg-sky-"], [class*="bg-blue-"], [class*="bg-indigo-"], [class*="bg-cyan-"], [class*="text-sky-"], [class*="text-blue-"], [class*="text-indigo-"], [class*="text-cyan-"]) i,
+html[data-skin="hark"] .mp-hero .portal-chips :is(#welcomeRole, #welcomeWeekBadge, #welcomeDate, #welcomeTime, #welcomeWeather, span[title]) i {
+  color: var(--hark-text-muted) !important;
+}
+/* Píldora activa (relleno sólido 500–800): acento neutro con texto blanco (9,2:1) */
+html[data-skin="hark"] .rounded-full:not(.blur-3xl):not([class*="h-1"]):not([class*="h-2"]):not([class*="w-2"]):not([class*="mp-chip--"]):is([class~="bg-sky-500"], [class~="bg-sky-600"], [class~="bg-sky-700"], [class~="bg-blue-500"], [class~="bg-blue-600"], [class~="bg-blue-700"], [class~="bg-indigo-500"], [class~="bg-indigo-600"], [class~="bg-indigo-700"], [class~="bg-cyan-500"], [class~="bg-cyan-600"], [class~="bg-cyan-700"]) {
+  background: var(--mp-accent) !important;
+  border-color: var(--mp-accent) !important;
+  color: #ffffff !important;
+}
+html[data-skin="hark"] .rounded-full:not(.blur-3xl):is([class~="bg-sky-500"], [class~="bg-sky-600"], [class~="bg-sky-700"], [class~="bg-blue-500"], [class~="bg-blue-600"], [class~="bg-blue-700"], [class~="bg-indigo-500"], [class~="bg-indigo-600"], [class~="bg-indigo-700"], [class~="bg-cyan-500"], [class~="bg-cyan-600"], [class~="bg-cyan-700"]) i {
+  color: inherit !important;
+}
