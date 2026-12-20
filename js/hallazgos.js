@@ -6,8 +6,9 @@
     const type = /error|no se pudo|solo se|debe|ingresa|pega |formato|por favor/i.test(text) ? 'error' : 'success';
     window.MonconUI.toast(text, { type });
   }
-import { db, ref, onValue, set, update, get, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
-import { consultaClavesMh } from './rtdb-lectura.js?v=2026-12-19x';
+import { db, ref, onValue, set, update, get, query, orderByChild, equalTo, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
+import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-19x';
+import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20a';
@@ -357,30 +358,71 @@ function loadCiclosConfig() {
 let syncedById = new Map();
 let migrationRunning = false;
 
-function loadFindings() {
-  onValue(ref(db, NODE_HALLAZGOS), async (snapshot) => {
-    const data = snapshot.val();
-    if (data) {
-      const list = Array.isArray(data) ? data : Object.values(data);
-      // Solo se conservan equipos MH; el resto se descarta de la vista.
-      findings = list.filter(f => f && isValidMhCode(f.equipo));
-      syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
-    } else {
-      if (await migrateLegacyFindings()) return;
-      // Los datos de ejemplo solo se cargan de forma explícita con ?demo=1.
-      const demo = new URLSearchParams(window.location.search).get('demo') === '1';
-      findings = demo ? [...INITIAL_FINDINGS] : [];
-      syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
-      if (demo) {
-        const updates = {};
-        INITIAL_FINDINGS.forEach(f => { updates[f.id] = f; });
-        update(ref(db, NODE_HALLAZGOS), updates).catch(err => notifyUser('Error al cargar datos de ejemplo: ' + err.message));
-      }
+// Lectura liviana: los ACTIVOS en vivo (índice "estado") y el histórico desde una
+// copia local de 6 h compartida con el Centro de operaciones. Así abrir la bitácora
+// no baja el nodo completo en cada visita.
+const CLAVE_HISTORICO_HALLAZGOS = 'rtdb_hallazgos_historico';
+let hallazgosHistorico = null;
+let hallazgosActivos = null;
+
+function guardarHistoricoLocal() {
+  if (hallazgosHistorico) guardarInstantanea(CLAVE_HISTORICO_HALLAZGOS, hallazgosHistorico).catch(() => {});
+}
+
+async function aplicarHallazgos() {
+  if (hallazgosHistorico === null || hallazgosActivos === null) return;
+  const list = fusionarHallazgos(hallazgosHistorico, hallazgosActivos);
+  if (list.length) {
+    // Solo se conservan equipos MH; el resto se descarta de la vista.
+    findings = list.filter(f => f && isValidMhCode(f.equipo));
+    syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
+  } else {
+    if (await migrateLegacyFindings()) return;
+    // Los datos de ejemplo solo se cargan de forma explícita con ?demo=1.
+    const demo = new URLSearchParams(window.location.search).get('demo') === '1';
+    findings = demo ? [...INITIAL_FINDINGS] : [];
+    syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
+    if (demo) {
+      const updates = {};
+      INITIAL_FINDINGS.forEach(f => { updates[f.id] = f; });
+      update(ref(db, NODE_HALLAZGOS), updates).catch(err => notifyUser('Error al cargar datos de ejemplo: ' + err.message));
     }
-    populateDatalistAndFilters();
-    renderAll();
+  }
+  populateDatalistAndFilters();
+  renderAll();
+}
+
+function loadFindings() {
+  escuchar(() => onValue(query(ref(db, NODE_HALLAZGOS), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), async (snapshot) => {
+    const nuevos = snapshot.val() || {};
+    // Un hallazgo que deja de estar activo (lo resolvió otra persona) se lee solo, por id.
+    if (hallazgosActivos && hallazgosHistorico) {
+      const salieron = Object.keys(hallazgosActivos).filter(id => !(id in nuevos));
+      await Promise.all(salieron.map(id => get(ref(db, `${NODE_HALLAZGOS}/${id}`))
+        .then(snap => {
+          if (snap.exists()) hallazgosHistorico[id] = snap.val();
+          else delete hallazgosHistorico[id];
+        })
+        .catch(() => {})));
+      if (salieron.length) guardarHistoricoLocal();
+    }
+    hallazgosActivos = nuevos;
+    aplicarHallazgos();
   }, (err) => {
-    console.error('Error sincronizando hallazgos con Firebase:', err);
+    console.error('Error sincronizando hallazgos activos con Firebase:', err);
+  }));
+  leerConCache({
+    clave: CLAVE_HISTORICO_HALLAZGOS,
+    consulta: ref(db, NODE_HALLAZGOS),
+    ttlMs: TTL_LECTURA.hallazgosHistorico,
+    alRecibir: (val) => {
+      hallazgosHistorico = { ...(val || {}) };
+      aplicarHallazgos();
+    },
+    alError: (err) => {
+      console.error('Error leyendo el histórico de hallazgos:', err);
+      if (hallazgosHistorico === null) { hallazgosHistorico = {}; aplicarHallazgos(); }
+    }
   });
 }
 
@@ -455,6 +497,14 @@ function saveFindings() {
   update(ref(db, NODE_HALLAZGOS), updates)
     .then(() => {
       syncedById = nextMap;
+      // La copia local del histórico queda al día con lo que esta página escribió.
+      if (hallazgosHistorico) {
+        Object.entries(updates).forEach(([id, val]) => {
+          if (val === null) delete hallazgosHistorico[id];
+          else hallazgosHistorico[id] = val;
+        });
+        guardarHistoricoLocal();
+      }
       auditFindingEvents(events);
     })
     .catch(err => notifyUser('Error al sincronizar con Firebase: ' + err.message));
