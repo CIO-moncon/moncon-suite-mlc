@@ -75,7 +75,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20b" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20h" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
@@ -178,8 +178,8 @@
           <p id="portalKpiEstado" class="sr-only" role="status" aria-live="polite">Cargando indicadores…</p>
           <!-- Fila 1 — Salud y Condición de Planta -->
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
-              <span><i class="fa-solid fa-heart-pulse text-rose-300 mr-1.5"></i>Salud y Condición de Planta</span>
+            <div class="mp-section-label flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
+              <span>Salud y condición de planta</span>
               <span class="hidden sm:inline text-blue-100/60 font-semibold normal-case tracking-normal">Haz clic en cualquier indicador para abrir su módulo</span>
             </div>
 
@@ -224,9 +224,9 @@
 
           <!-- Fila 2 — Gestión SAP y Respaldos OM -->
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
-              <span><i class="fa-solid fa-clipboard-list text-emerald-300 mr-1.5"></i>Gestión SAP y Respaldos OM</span>
-              <span id="sapKpiPeriodLabel" class="text-blue-100/65 font-semibold normal-case tracking-normal mono tabular-nums">Semana SAP activa</span>
+            <div class="mp-section-label flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
+              <span>Gestión SAP y respaldos OM</span>
+              <span id="sapKpiPeriodLabel" class="text-blue-100/65 font-semibold normal-case tracking-normal tabular-nums">Semana SAP activa</span>
             </div>
 
             <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" aria-busy="true">

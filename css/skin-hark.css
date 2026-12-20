@@ -1486,3 +1486,24 @@ html[data-skin="hark"] .rounded-full:not(.blur-3xl):not([class*="h-1"]):not([cla
 html[data-skin="hark"] .rounded-full:not(.blur-3xl):is([class~="bg-sky-500"], [class~="bg-sky-600"], [class~="bg-sky-700"], [class~="bg-blue-500"], [class~="bg-blue-600"], [class~="bg-blue-700"], [class~="bg-indigo-500"], [class~="bg-indigo-600"], [class~="bg-indigo-700"], [class~="bg-cyan-500"], [class~="bg-cyan-600"], [class~="bg-cyan-700"]) i {
   color: inherit !important;
 }
+
+/* ============================================================================
+ * Encabezados de sección estilo Hark: sin íconos decorativos de color,
+ * rótulo en texto secundario, sentence case, sin monoespaciada.
+ * ============================================================================ */
+html[data-skin="hark"] .mp-section-label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--hark-text-muted) !important;
+}
+html[data-skin="hark"] .mp-section-label *,
+html[data-skin="hark"] .mp-section-label .mono {
+  font-family: var(--font-sans) !important;
+  color: var(--hark-text-muted) !important;
+}
+html[data-skin="hark"] .mp-section-label i[class*="fa-"],
+html[data-skin="hark"] :is(h2, h3) > i.fa-solid:first-child {
+  display: none !important;
+}
