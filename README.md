@@ -55,7 +55,9 @@ Bot de preguntas sobre los datos de la suite. Responde con cifras calculadas en 
 
 ### Reglas de datos
 - Solo equipos MH (`MH` + 3 a 6 dígitos + letra opcional).
-- Las importaciones de Excel **solo agregan** registros nuevos; nunca reemplazan.
+- Importaciones de Excel: los registros nuevos se agregan completos; en los que ya existían solo se
+  actualizan los campos que cambiaron (ej. estado SAP de LIB a CTEC). Un campo vacío nunca borra un
+  dato y toda importación se puede deshacer. Hallazgos y Mediciones por TAG solo agregan.
 - Los KPI y el mapa de calor se leen de resúmenes precalculados (`equipos_resumen_v1`,
   `kpis_portal_v1`) para bajar menos datos.
 - Colores de alarma fijos según ISA-18.2.

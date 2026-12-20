@@ -55,8 +55,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-19a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
+} from './import-incremental.js?v=2026-12-20d';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
@@ -1391,13 +1391,13 @@ async function handleExcelUpload(event) {
       diff
     });
 
-    if (!confirmar || diff.nuevas.length === 0) {
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) {
       event.target.value = '';
       return;
     }
 
-    // Regla de Excel históricos: solo se agregan llaves nuevas; las que ya existían se omiten.
-    const affectedMhs = new Set(diff.nuevas.map((x) => x.registro && x.registro.e).filter(Boolean));
+    // Excel históricos: llaves nuevas completas; en las existentes solo los campos que cambiaron.
+    const affectedMhs = new Set([...diff.nuevas, ...diff.modificadas].map((x) => x.registro && x.registro.e).filter(Boolean));
     const resumenAfectados = {};
     affectedMhs.forEach((mh) => {
       if (resumenPorEquipo[mh]) resumenAfectados[mh] = resumenPorEquipo[mh];
@@ -1413,8 +1413,8 @@ async function handleExcelUpload(event) {
       resumenPorEquipo: resumenAfectados
     });
 
-    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
-    window.MonconAudit?.log('ciclos', 'importar_excel_incremental', file.name, `Solo nuevas: ${resumenTxt} (${res.lotes || 0} lotes)`);
+    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    window.MonconAudit?.log('ciclos', 'importar_excel_incremental', file.name, `${resumenTxt} (${res.lotes || 0} lotes)`);
 
     const banner = document.getElementById('uploadBanner');
     const bannerText = document.getElementById('uploadBannerText');

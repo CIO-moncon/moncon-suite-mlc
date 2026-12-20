@@ -197,12 +197,17 @@ export async function compararRegistrosIncrementales(items = [], huellasExistent
     dedup.set(llave, item.registro);
   }
 
+  const modificadas = [];
   for (const [llave, registro] of dedup.entries()) {
     const huella = await calcularHuellaRegistro(registro);
-    if (mapaExistente[llave] !== undefined && mapaExistente[llave] !== null) {
+    const previa = mapaExistente[llave];
+    if (previa === undefined || previa === null) {
+      nuevas.push({ llave, registro, huella });
+    } else if (previa === huella) {
       yaExistian.push({ llave, huella });
     } else {
-      nuevas.push({ llave, registro, huella });
+      // Ya existía con otros valores: candidata a actualizar solo los campos que cambiaron.
+      modificadas.push({ llave, registro, huella, huellaAnterior: previa });
     }
   }
 
@@ -211,26 +216,62 @@ export async function compararRegistrosIncrementales(items = [], huellasExistent
     totalUnicas: dedup.size,
     nuevas,
     yaExistian,
-    modificadas: [],
+    modificadas,
     sinCambios: yaExistian
   };
 }
 
 /**
- * Segunda barrera: mueve a `yaExistian` las candidatas cuya llave sí existe en
- * el nodo de registros aunque falte en el índice de huellas (registros
- * antiguos o escritos por otra vía). `existentes` es un Set de llaves.
+ * Segunda barrera: las candidatas cuya llave sí existe en el nodo de registros
+ * aunque falte en el índice de huellas (registros antiguos o escritos por otra
+ * vía) dejan de ser nuevas y pasan a revisarse campo por campo.
  */
 export function descartarLlavesExistentes(diff, existentes) {
   const set = existentes instanceof Set ? existentes : new Set(existentes || []);
   if (!set.size) return diff;
   const nuevas = [];
-  const yaExistian = [...(diff.yaExistian || [])];
+  const modificadas = [...(diff.modificadas || [])];
   (diff.nuevas || []).forEach((n) => {
-    if (set.has(n.llave)) yaExistian.push({ llave: n.llave, huella: n.huella });
+    if (set.has(n.llave)) modificadas.push({ ...n, huellaAnterior: null });
     else nuevas.push(n);
   });
-  return { ...diff, nuevas, yaExistian, modificadas: [], sinCambios: yaExistian };
+  return { ...diff, nuevas, modificadas };
+}
+
+const CAMPOS_NO_COMPARABLES = new Set(['huella', 'actualizadoEn', 'llave', '_raw', 'importacionId']);
+
+/**
+ * Campos del registro del Excel que difieren del registro guardado. Un valor
+ * vacío en el Excel nunca borra un dato existente. Devuelve { campo: valorNuevo }.
+ */
+export function camposCambiados(actual = {}, registro = {}) {
+  const out = {};
+  const base = actual && typeof actual === 'object' ? actual : {};
+  Object.entries(registro || {}).forEach(([campo, valor]) => {
+    if (CAMPOS_NO_COMPARABLES.has(campo)) return;
+    if (valor === undefined || valor === null || valor === '') return;
+    const a = JSON.stringify(canonicalizarValor(valor));
+    const b = base[campo] === undefined ? undefined : JSON.stringify(canonicalizarValor(base[campo]));
+    if (a !== b) out[campo] = valor;
+  });
+  return out;
+}
+
+/**
+ * Rutas multiruta de los registros que cambiaron: solo `${nodo}/${llave}/${campo}`
+ * de cada campo distinto, más la huella nueva. Nunca el registro completo.
+ */
+export function rutasCambios(diff, nodoRegistros, nodoHuellas, ahora = Date.now()) {
+  const entries = [];
+  (diff.modificadas || []).forEach((item) => {
+    if (!item || !item.llave || !item.cambios) return;
+    const campos = Object.entries(item.cambios);
+    if (!campos.length) return;
+    campos.forEach(([campo, valor]) => entries.push([`${nodoRegistros}/${item.llave}/${campo}`, valor]));
+    entries.push([`${nodoRegistros}/${item.llave}/actualizadoEn`, ahora]);
+    if (nodoHuellas) entries.push([`${nodoHuellas}/${item.llave}`, item.huella]);
+  });
+  return entries;
 }
 
 /**
@@ -247,12 +288,16 @@ export function rutasSoloNuevas(diff, nodoRegistros, nodoHuellas) {
   return entries;
 }
 
-/** Texto para el usuario: "X nuevas, Y ya existían (omitidas)". */
+/** Texto para el usuario: "X nuevas, Z actualizadas, Y sin cambios" (o "X nuevas, Y ya existían (omitidas)"). */
 export function textoResumenImportacion(diff = {}) {
   const cuenta = (v) => (typeof v === 'number' ? v : (Array.isArray(v) ? v.length : 0));
   const n = cuenta(diff.nuevas);
+  const m = cuenta(diff.modificadas);
   const y = cuenta(diff.yaExistian !== undefined ? diff.yaExistian : diff.sinCambios);
   const fmt = (v) => v.toLocaleString('es-CL');
+  if (m > 0) {
+    return `${fmt(n)} ${n === 1 ? 'nueva' : 'nuevas'}, ${fmt(m)} ${m === 1 ? 'actualizada' : 'actualizadas'}, ${fmt(y)} sin cambios`;
+  }
   return `${fmt(n)} ${n === 1 ? 'nueva' : 'nuevas'}, ${fmt(y)} ya ${y === 1 ? 'existía (omitida)' : 'existían (omitidas)'}`;
 }
 

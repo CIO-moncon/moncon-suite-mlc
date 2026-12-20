@@ -19,8 +19,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-19a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
+} from './import-incremental.js?v=2026-12-20d';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 
 window.MonconAceiteOcr = {
@@ -1631,7 +1631,7 @@ async function handleExcelImport(e) {
         fileName: file.name,
         diff
       });
-      if (!confirmar || diff.nuevas.length === 0) return;
+      if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) return;
 
       const resumenPorEquipo = ultimaFechaIso
         ? { [currentMh]: construirResumenEquipoPatch(currentMh, { ultimaMedicion: ultimaFechaIso }) }
@@ -1646,7 +1646,7 @@ async function handleExcelImport(e) {
         diff,
         resumenPorEquipo
       });
-      notify(`Excel importado (${currentMh}): ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
+      notify(`Excel importado (${currentMh}): ${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
     } catch (err) {
       notify(`Excel leído en pantalla (${imported.length} componentes), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json.`, 'warning');
     }

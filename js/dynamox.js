@@ -21,8 +21,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-19a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
+} from './import-incremental.js?v=2026-12-20d';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -996,7 +996,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       diff
     });
-    if (!confirmar && diff.nuevas.length > 0) {
+    if (!confirmar && (diff.nuevas.length + diff.modificadas.length) > 0) {
       return;
     }
 
@@ -1012,15 +1012,15 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       await update(ref(db, COLLECTION_PATH), inv.parche);
     }
     const textoInv = `Inventario: ${inv.nuevos} nuevos, ${inv.conCambios} con cambios, ${inv.sinCambios} sin cambios`;
-    if (diff.nuevas.length === 0) {
+    if ((diff.nuevas.length + diff.modificadas.length) === 0) {
       logAudit('importar_inventario', fileName, textoInv);
       cargarSensoresDynamox(true);
-      toast(`Sin lecturas nuevas. ${textoInv}.`, 'success');
+      toast(`Sin lecturas nuevas ni cambios. ${textoInv}.`, 'success');
       return;
     }
 
     const resumenPorEquipo = {};
-    diff.nuevas.forEach((item) => {
+    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
       const p = item.registro || {};
       const mh = String(p.equipo || p.mh || '').trim().toUpperCase();
       if (!mh) return;
@@ -1046,11 +1046,11 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     logAudit(
       'importar_excel_incremental',
       fileName,
-      `Solo nuevas: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`
+      `${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`
     );
     cargarSensoresDynamox(true);
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
-    toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}. ${textoInv}.`, 'success');
+    toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}. ${textoInv}.`, 'success');
   } catch (err) {
     console.error('Error ejecutando Upsert incremental en Firebase:', err);
     const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';

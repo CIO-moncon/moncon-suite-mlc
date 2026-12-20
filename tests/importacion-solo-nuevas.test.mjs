@@ -1,8 +1,9 @@
 // ============================================================================
-// Regla de importación de Excel históricos (Dynamox, Ciclos, SAP, Aceite,
-// Mediciones TAG, Hallazgos): solo se agregan registros que NO existen.
-// Lo que ya está nunca se reemplaza ni se sobrescribe, aunque el Excel traiga
-// otros valores para la misma llave, y nunca se hace set() de un nodo.
+// Regla de importación de Excel históricos (Dynamox, Ciclos, SAP, Aceite),
+// vigente desde 2026-12-20: los registros nuevos se agregan completos; en los
+// que ya existían solo se actualizan los campos que cambiaron (ej. estado SAP
+// LIB -> CTEC). Un campo vacío nunca borra un dato y nunca se hace set() de un
+// nodo. Mediciones TAG y Hallazgos siguen solo agregando.
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +17,8 @@ import {
   compararRegistrosIncrementales,
   descartarLlavesExistentes,
   rutasSoloNuevas,
+  camposCambiados,
+  rutasCambios,
   textoResumenImportacion,
   fusionarResumenEquipo,
   partirEnLotes
@@ -51,7 +54,16 @@ async function importar(db, nodo, nodoHuellas, items) {
   let diff = await compararRegistrosIncrementales(items, huellas);
   const existentes = new Set(diff.nuevas.map((n) => n.llave).filter((k) => db.existe(`${nodo}/${k}`)));
   diff = descartarLlavesExistentes(diff, existentes);
-  partirEnLotes(rutasSoloNuevas(diff, nodo, nodoHuellas), 500).forEach((lote) => db.update(lote));
+  const modificadas = [];
+  const yaExistian = [...diff.yaExistian];
+  diff.modificadas.forEach((m) => {
+    const cambios = camposCambiados((db.datos[nodo] || {})[m.llave] || {}, m.registro);
+    if (Object.keys(cambios).length) modificadas.push({ ...m, cambios });
+    else yaExistian.push({ llave: m.llave, huella: m.huella });
+  });
+  diff = { ...diff, modificadas, yaExistian };
+  const entries = [...rutasSoloNuevas(diff, nodo, nodoHuellas), ...rutasCambios(diff, nodo, nodoHuellas, 1)];
+  partirEnLotes(entries, 500).forEach((lote) => db.update(lote));
   return diff;
 }
 
@@ -89,36 +101,49 @@ const CASOS = [
 ];
 
 for (const caso of CASOS) {
-  test(`${caso.modulo}: reimportar con otros valores para la misma llave no cambia el registro existente`, async () => {
+  test(`${caso.modulo}: el mismo archivo dos veces no escribe nada`, async () => {
     const aItem = (rec) => (caso.item ? caso.item(rec) : { llave: caso.llave(rec), registro: rec });
     const db = crearDb();
+    await importar(db, caso.nodo, caso.huellas, [aItem(caso.original)]);
+    const n = db.escrituras.length;
+    const segunda = await importar(db, caso.nodo, caso.huellas, [aItem(caso.original)]);
+    assert.equal(segunda.nuevas.length, 0);
+    assert.equal(segunda.modificadas.length, 0);
+    assert.equal(db.escrituras.length, n, 'no se escribe nada');
+    assert.equal(textoResumenImportacion(segunda), '0 nuevas, 1 ya existía (omitida)');
+  });
 
+  test(`${caso.modulo}: con otros valores solo se actualizan los campos que cambiaron`, async () => {
+    const aItem = (rec) => (caso.item ? caso.item(rec) : { llave: caso.llave(rec), registro: rec });
+    const db = crearDb();
     const primera = await importar(db, caso.nodo, caso.huellas, [aItem(caso.original)]);
-    assert.equal(primera.nuevas.length, 1);
     const llave = primera.nuevas[0].llave;
     assert.equal(aItem(caso.cambiado).llave, llave, 'misma llave determinista');
-    const antes = JSON.stringify(db.datos[caso.nodo][llave]);
-
     const n = db.escrituras.length;
     const segunda = await importar(db, caso.nodo, caso.huellas, [aItem(caso.cambiado)]);
     assert.equal(segunda.nuevas.length, 0);
-    assert.equal(segunda.yaExistian.length, 1);
-    assert.equal(db.escrituras.length, n, 'no se escribe nada');
-    assert.equal(JSON.stringify(db.datos[caso.nodo][llave]), antes, 'el registro existente queda igual');
-    assert.equal(textoResumenImportacion(segunda), '0 nuevas, 1 ya existía (omitida)');
+    const nuevasRutas = db.escrituras.slice(n);
+    assert.ok(nuevasRutas.every((r) => r.split('/').length >= 2), 'nunca la raíz del nodo');
+    assert.ok(nuevasRutas.every((r) => r !== `${caso.nodo}/${llave}`), 'nunca el registro completo');
   });
 }
 
-test('una llave que existe en el nodo pero falta en el índice de huellas también se omite', async () => {
+test('un campo vacío en el Excel no borra el dato guardado', () => {
+  const cambios = camposCambiados({ estadoSAP: 'LIB', obs: 'revisar' }, { estadoSAP: 'CTEC', obs: '' });
+  assert.deepEqual(cambios, { estadoSAP: 'CTEC' });
+});
+
+test('una llave que existe en el nodo pero falta en el índice de huellas se revisa campo por campo', async () => {
   const rec = { e: 'MH2712', fe: '2026-12-17', om: '1', ac: 'Vib', r: 1 };
   const k = llaveCiclos(rec);
   const db = crearDb({ ciclos_registros_v2: { [k]: { ...rec, r: 0, nota: 'cargado a mano' } } });
   const diff = await importar(db, 'ciclos_registros_v2', 'ciclos_huellas_v2', [{ llave: k, registro: rec }]);
   assert.equal(diff.nuevas.length, 0);
+  assert.equal(db.datos.ciclos_registros_v2[k].r, 1);
   assert.equal(db.datos.ciclos_registros_v2[k].nota, 'cargado a mano');
 });
 
-test('importación mixta: agrega solo las nuevas, con rutas por llave y nunca la raíz del nodo', async () => {
+test('SAP: una orden que pasa de LIB a CTEC se actualiza y las nuevas se agregan', async () => {
   const viejo = { numeroOrden: '1', operacion: '0010', estadoSAP: 'LIB' };
   const db = crearDb();
   await importar(db, 'sap_ordenes_v2', 'sap_huellas_v2', [{ llave: llaveSap(viejo), registro: viejo }]);
@@ -128,10 +153,9 @@ test('importación mixta: agrega solo las nuevas, con rutas por llave y nunca la
     { numeroOrden: '3', operacion: '0010', estadoSAP: 'LIB' }
   ].map((r) => ({ llave: llaveSap(r), registro: r }));
   const diff = await importar(db, 'sap_ordenes_v2', 'sap_huellas_v2', filas);
-  assert.equal(textoResumenImportacion(diff), '2 nuevas, 1 ya existía (omitida)');
-  assert.equal(db.datos.sap_ordenes_v2[llaveSap(viejo)].estadoSAP, 'LIB');
+  assert.equal(textoResumenImportacion(diff), '2 nuevas, 1 actualizada, 0 sin cambios');
+  assert.equal(db.datos.sap_ordenes_v2[llaveSap(viejo)].estadoSAP, 'CTEC');
   assert.equal(Object.keys(db.datos.sap_ordenes_v2).length, 3);
-  assert.ok(db.escrituras.every((r) => r.split('/').length === 2));
 });
 
 test('el resumen por equipo nunca retrocede la última medición', () => {
@@ -143,18 +167,17 @@ test('el resumen por equipo nunca retrocede la última medición', () => {
   assert.equal(avance.mh, undefined);
 });
 
-test('ningún importador de Excel sobrescribe: motor e importadores usan solo nuevas', () => {
+test('motor e importadores: nuevas completas y existentes solo por campo, nunca set()', () => {
   const motor = fs.readFileSync('js/import-incremental.js', 'utf8');
   assert.match(motor, /rutasSoloNuevas\(definitivo, nodoRegistros, nodoHuellas\)/);
+  assert.match(motor, /rutasCambios\(definitivo, nodoRegistros, nodoHuellas\)/);
   assert.match(motor, /llavesExistentesEnNodo\(nodoRegistros/);
   assert.equal(/await set\(|\bset\(ref/.test(motor), false, 'el motor no usa set()');
-  assert.equal(/diff\.modificadas\b(?!\s*:)/.test(motor), false, 'el motor no escribe modificadas');
 
   for (const archivo of ['js/ciclos.js', 'js/control-sap.js', 'js/analisis-aceite.js', 'js/dynamox.js']) {
     const js = fs.readFileSync(archivo, 'utf8');
-    assert.equal(/diff\.modificadas/.test(js), false, `${archivo} no debe grabar filas modificadas`);
-    assert.match(js, /diff\.nuevas\.length === 0/, `${archivo} no graba si no hay nuevas`);
-    assert.match(js, /textoResumenImportacion\(/, `${archivo} muestra "X nuevas, Y ya existían"`);
+    assert.match(js, /diff\.nuevas\.length \+ diff\.modificadas\.length/, `${archivo} no graba si no hay nuevas ni cambios`);
+    assert.match(js, /textoResumenImportacion\(/, `${archivo} muestra el resumen`);
   }
 
   const tag = fs.readFileSync('js/mediciones-tag.js', 'utf8');

@@ -65,8 +65,8 @@ test('Comparador: solo la llave inexistente es nueva; las existentes se omiten a
 
   assert.equal(diff.nuevas.length, 1);
   assert.equal(diff.nuevas[0].llave, kNueva);
-  assert.equal(diff.modificadas.length, 0, 'una llave existente nunca se marca para sobrescribir');
-  assert.deepEqual(diff.yaExistian.map((x) => x.llave).sort(), [kBase, kMod].sort());
+  assert.deepEqual(diff.modificadas.map((x) => x.llave), [kMod], 'la llave con otros valores queda para revisar campo por campo');
+  assert.deepEqual(diff.yaExistian.map((x) => x.llave), [kBase]);
 });
 
 test('Mismo archivo dos veces produce mismo SHA-256 y cero escrituras', async () => {

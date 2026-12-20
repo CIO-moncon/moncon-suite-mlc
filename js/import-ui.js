@@ -7,7 +7,7 @@
 // - Ofrece botón "Deshacer última importación" por módulo.
 // ============================================================================
 
-import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-19a';
+import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-20d';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -21,8 +21,10 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
     if (prev) prev.remove();
 
     const nuevas = (diff.nuevas || []).length;
+    const modificadas = (diff.modificadas || []).length;
     const yaExistian = (diff.yaExistian || diff.sinCambios || []).length;
-    const leidas = Number(diff.totalLeidas || (nuevas + yaExistian));
+    const leidas = Number(diff.totalLeidas || (nuevas + modificadas + yaExistian));
+    const total = nuevas + modificadas;
 
     const modal = document.createElement('div');
     modal.id = 'monconIncrementalPreviewModal';
@@ -39,22 +41,23 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
         <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
           <div class="rounded-xl border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-3 text-xs font-semibold" role="status">
             ${leidas.toLocaleString('es-CL')} filas leídas:
-            <span class="text-[var(--status-ok)] font-bold">${esc(textoResumenImportacion({ nuevas, yaExistian }))}</span>.
+            <span class="text-[var(--status-ok)] font-bold">${esc(textoResumenImportacion({ nuevas, modificadas, yaExistian }))}</span>.
           </div>
           <p class="text-[11px] text-[var(--mp-text-muted)]">
-            Solo se agregan los registros que no existen en la base. Los que ya existían no se modifican,
-            aunque el archivo traiga otros valores para la misma llave.
+            Se agregan los registros que no existen. En los que ya existían solo se actualizan los campos
+            que cambiaron (por ejemplo, un estado SAP que pasó de LIB a CTEC). Un campo vacío en el archivo
+            nunca borra un dato, y la importación se puede deshacer.
           </p>
 
-          ${nuevas === 0 ? `
-            <p class="text-xs text-[var(--mp-text-muted)]">No hay registros nuevos que agregar. No se realizará ninguna escritura en Firebase.</p>
+          ${total === 0 ? `
+            <p class="text-xs text-[var(--mp-text-muted)]">No hay registros nuevos ni cambios. No se realizará ninguna escritura en Firebase.</p>
           ` : ''}
         </div>
         <div class="px-5 py-3 border-t border-[var(--mp-border)] flex items-center justify-end gap-2">
           <button type="button" id="incPrevCancel" class="mp-btn px-3 py-1.5 text-xs">Cancelar</button>
-          ${nuevas > 0 ? `
+          ${total > 0 ? `
             <button type="button" id="incPrevConfirm" class="mp-btn mp-btn--primary px-4 py-1.5 text-xs font-bold">
-              Agregar ${nuevas.toLocaleString('es-CL')} registro(s) nuevo(s)
+              Guardar ${nuevas.toLocaleString('es-CL')} nuevo(s) y ${modificadas.toLocaleString('es-CL')} con cambios
             </button>
           ` : ''}
         </div>
@@ -78,7 +81,7 @@ export async function ejecutarDeshacerConConfirmacion(modulo, moduloLabel, onDon
   const ok = window.MonconUI?.confirm
     ? await window.MonconUI.confirm({
       title: `Deshacer última importación (${moduloLabel})`,
-      message: 'Se eliminarán los registros que agregó la última importación. Los que ya existían antes no se tocan. ¿Continuar?',
+      message: 'Se eliminarán los registros que agregó la última importación y los que actualizó vuelven a sus valores anteriores. ¿Continuar?',
       confirmText: 'Deshacer importación',
       tone: 'warning'
     })

@@ -38,13 +38,15 @@ import {
   compararRegistrosIncrementales,
   descartarLlavesExistentes,
   rutasSoloNuevas,
+  camposCambiados,
+  rutasCambios,
   textoResumenImportacion,
   hashCortoDeterminista,
   llaveMedicionTag,
   fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-20a';
+} from './import-incremental-core.js?v=2026-12-20d';
 
 export {
   sanearLlaveRtdb,
@@ -60,6 +62,8 @@ export {
   compararRegistrosIncrementales,
   descartarLlavesExistentes,
   rutasSoloNuevas,
+  camposCambiados,
+  rutasCambios,
   textoResumenImportacion,
   hashCortoDeterminista,
   llaveMedicionTag,
@@ -155,7 +159,41 @@ export async function prepararVistaPreviaIncremental(items, nodoHuellas, nodoReg
   const huellas = await descargarHuellas(nodoHuellas);
   const diff = await compararRegistrosIncrementales(items, huellas);
   const existentes = await llavesExistentesEnNodo(nodoRegistros, diff.nuevas.map((n) => n.llave));
-  return descartarLlavesExistentes(diff, existentes);
+  const conExistentes = descartarLlavesExistentes(diff, existentes);
+  return revisarModificadas(conExistentes, nodoRegistros);
+}
+
+/**
+ * Lee SOLO los registros candidatos a cambio (por llave) y deja en cada uno
+ * `cambios` (campos distintos) y `anterior` (sus valores previos, para Deshacer).
+ * Los que no cambian en ningún campo con dato pasan a "sin cambios".
+ */
+async function revisarModificadas(diff, nodoRegistros, concurrencia = 40) {
+  const candidatas = (diff.modificadas || []).filter((m) => m && m.llave);
+  if (!candidatas.length) return { ...diff, modificadas: [] };
+  const modificadas = [];
+  const yaExistian = [...(diff.yaExistian || [])];
+  for (let i = 0; i < candidatas.length; i += concurrencia) {
+    const tramo = candidatas.slice(i, i + concurrencia);
+    const res = await Promise.all(tramo.map(async (m) => {
+      const snap = await get(ref(db, `${nodoRegistros}/${m.llave}`));
+      return { m, actual: snap.exists() ? snap.val() : null };
+    }));
+    res.forEach(({ m, actual }) => {
+      const cambios = camposCambiados(actual || {}, m.registro);
+      if (!Object.keys(cambios).length) {
+        yaExistian.push({ llave: m.llave, huella: m.huella });
+        return;
+      }
+      const anterior = {};
+      Object.keys(cambios).forEach((campo) => {
+        const v = actual ? actual[campo] : undefined;
+        anterior[campo] = v === undefined ? null : v;
+      });
+      modificadas.push({ ...m, cambios, anterior });
+    });
+  }
+  return { ...diff, modificadas, yaExistian, sinCambios: yaExistian };
 }
 
 async function escribirResumenSinSobrescribir(resumenPorEquipo, entries) {
@@ -185,22 +223,31 @@ export async function ejecutarImportacionIncremental({
   resumenPorEquipo = null
 }) {
   const nuevas = (diff.nuevas || []).filter((n) => n && n.llave);
-  if (nuevas.length === 0) {
-    return { escritas: 0, importacionId: null, lotes: 0 };
+  const modificadas = (diff.modificadas || []).filter((m) => m && m.llave && m.cambios && Object.keys(m.cambios).length);
+  if (nuevas.length === 0 && modificadas.length === 0) {
+    return { escritas: 0, actualizadas: 0, importacionId: null, lotes: 0 };
   }
 
-  // Barrera final: si alguna llave apareció entre la vista previa y la grabación, se omite.
+  // Barrera final: si alguna llave nueva apareció entre la vista previa y la grabación, se omite.
   const aparecidas = await llavesExistentesEnNodo(nodoRegistros, nuevas.map((n) => n.llave));
-  const definitivo = descartarLlavesExistentes({ ...diff, nuevas }, aparecidas);
-  if (!definitivo.nuevas.length) {
-    return { escritas: 0, importacionId: null, lotes: 0, yaExistian: definitivo.yaExistian.length };
-  }
+  const definitivo = descartarLlavesExistentes({ ...diff, nuevas, modificadas: [] }, aparecidas);
+  definitivo.modificadas = modificadas;
 
-  // Para Deshacer: todas las llaves escritas eran nuevas (antes = null)
+  // Para Deshacer: las nuevas se borran; las actualizadas vuelven a sus valores previos.
   const anteriores = {};
   definitivo.nuevas.forEach((item) => { anteriores[item.llave] = null; });
+  const anterioresCampos = {};
+  modificadas.forEach((m) => {
+    anterioresCampos[m.llave] = { campos: m.anterior || {}, huella: m.huellaAnterior || null };
+  });
 
-  const entries = rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas);
+  const entries = [
+    ...rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas),
+    ...rutasCambios(definitivo, nodoRegistros, nodoHuellas)
+  ];
+  if (!entries.length) {
+    return { escritas: 0, actualizadas: 0, importacionId: null, lotes: 0, yaExistian: definitivo.yaExistian.length };
+  }
 
   if (resumenPorEquipo && typeof resumenPorEquipo === 'object') {
     await escribirResumenSinSobrescribir(resumenPorEquipo, entries);
@@ -208,7 +255,13 @@ export async function ejecutarImportacionIncremental({
 
   entries.push([
     `${NODE_KPIS_PORTAL}/ultimaImportacion`,
-    { modulo, nuevas: definitivo.nuevas.length, yaExistian: definitivo.yaExistian.length, actualizadoEn: Date.now() }
+    {
+      modulo,
+      nuevas: definitivo.nuevas.length,
+      actualizadas: modificadas.length,
+      yaExistian: definitivo.yaExistian.length,
+      actualizadoEn: Date.now()
+    }
   ]);
   if (modulo === 'ciclos') {
     entries.push([`${NODE_HEATMAP_8SEM}/ultimaActualizacion`, Date.now()]);
@@ -237,14 +290,17 @@ export async function ejecutarImportacionIncremental({
     conteos: {
       leidas: Number(diff.totalLeidas || 0),
       nuevas: Number(definitivo.nuevas.length),
+      actualizadas: Number(modificadas.length),
       yaExistian: Number(definitivo.yaExistian.length)
     },
     anteriores,
+    anterioresCampos,
     deshecha: false
   });
 
   return {
     escritas: definitivo.nuevas.length,
+    actualizadas: modificadas.length,
     yaExistian: definitivo.yaExistian.length,
     importacionId,
     lotes: lotes.length
@@ -276,6 +332,15 @@ export async function deshacerUltimaImportacion(modulo) {
     }
   }
 
+  const anterioresCampos = ultima.anterioresCampos || {};
+  for (const [llave, info] of Object.entries(anterioresCampos)) {
+    const campos = (info && info.campos) || {};
+    Object.entries(campos).forEach(([campo, prev]) => {
+      entries.push([`${ultima.nodoRegistros}/${llave}/${campo}`, prev === undefined ? null : prev]);
+    });
+    if (ultima.nodoHuellas) entries.push([`${ultima.nodoHuellas}/${llave}`, (info && info.huella) || null]);
+  }
+
   const lotes = partirEnLotes(entries, 500);
   for (const lote of lotes) {
     await update(ref(db), lote);
@@ -286,7 +351,7 @@ export async function deshacerUltimaImportacion(modulo) {
     deshechaEn: { '.sv': 'timestamp' }
   });
 
-  return { importacionId: ultima.id, revertidas: Object.keys(anteriores).length };
+  return { importacionId: ultima.id, revertidas: Object.keys(anteriores).length + Object.keys(anterioresCampos).length };
 }
 
 export async function consultarHistorialEquipo(nodoRegistros, campoEquipo, mh, { campoFecha, desdeIso, hastaIso } = {}) {

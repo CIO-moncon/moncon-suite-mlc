@@ -24,7 +24,7 @@ import {
   llaveCiclos,
   calcularHuellaRegistro,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-20a';
+} from './import-incremental-core.js?v=2026-12-20d';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';

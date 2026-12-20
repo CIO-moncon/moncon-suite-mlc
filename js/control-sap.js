@@ -23,8 +23,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-19a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-19a';
+} from './import-incremental.js?v=2026-12-20d';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -1012,13 +1012,14 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       diff
     });
-    if (!confirmar || diff.nuevas.length === 0) {
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) {
       return;
     }
 
-    // Regla de Excel históricos: solo se agregan llaves nuevas; las que ya existían se omiten.
+    // Excel históricos: llaves nuevas completas; en las existentes solo los campos que cambiaron
+    // (por ejemplo, estadoSAP de LIB a CTEC).
     const resumenPorEquipo = {};
-    diff.nuevas.forEach((item) => {
+    [...diff.nuevas, ...diff.modificadas].forEach((item) => {
       const p = item.registro || {};
       const mh = String(p.tagEquipo || '').trim().toUpperCase();
       if (!mh) return;
@@ -1044,8 +1045,8 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       resumenPorEquipo
     });
 
-    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
-    logAudit('importar_sap_incremental', fileName, `Solo nuevas: ${resumenTxt} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`);
+    const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    logAudit('importar_sap_incremental', fileName, `${resumenTxt} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`);
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
     toast(`${prefix}: ${resumenTxt}.`, 'success');
   } catch (err) {
