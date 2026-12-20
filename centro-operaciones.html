@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
   <script>
     (function () {
@@ -40,7 +40,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
     <div id="coSyncBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
       <i class="fa-solid fa-circle-check text-emerald-600"></i> Conectado a todos los módulos Firebase
@@ -80,7 +80,7 @@
       <!-- Buscador + Ficha del Activo -->
       <div class="lg:col-span-4 glass-card mp-card rounded-2xl p-4 space-y-3">
         <div class="no-print relative">
-          <label for="coEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Consultar Equipo / TAG (MH)</label>
+          <label for="coEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Consultar equipo / TAG (MH)</label>
           <div class="flex gap-2">
             <input id="coEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o escribe 27..."
               class="glass-input flex-1 rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-extrabold uppercase mono mp-tabular text-slate-900 focus:outline-none focus:border-slate-500" />
@@ -121,7 +121,7 @@
               <p id="coDecisionSub" class="text-xs text-slate-500 mt-0.5">Cruza automáticamente vibraciones, temperaturas, tribología (aceite), hallazgos, ciclos y órdenes SAP.</p>
             </div>
           </div>
-          <span id="coDecisionBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN EQUIPO</span>
+          <span id="coDecisionBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">Sin equipo</span>
         </div>
 
         <div id="coRecsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -253,7 +253,7 @@
         </div>
         <div class="no-print flex flex-wrap items-center gap-1.5 shrink-0">
           <button id="coBtnAutoCross" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shadow-sm">
-            <i class="fa-solid fa-bolt mr-1"></i>Cruce Auto Vib × Aceite
+            <i class="fa-solid fa-bolt mr-1"></i>Cruce auto vib × aceite
           </button>
           <button id="coBtnTop5Oil" type="button" class="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow-sm">
             <i class="fa-solid fa-oil-can mr-1"></i>Top 5 Aceite
@@ -311,7 +311,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold text-slate-900">
-              <i class="fa-solid fa-bars-progress text-rose-600 mr-1.5"></i>Top 10 Variables Más Exigidas (% del Límite)
+              <i class="fa-solid fa-bars-progress text-rose-600 mr-1.5"></i>Top 10 variables más exigidas (% del límite)
             </h2>
             <p class="text-[11px] text-slate-500">Ranking unificado de Vibración, Temperatura, CF+ y Aceite en el rango activo (línea roja = 100%).</p>
           </div>
@@ -355,7 +355,7 @@
       <div class="glass-card mp-card rounded-2xl p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-extrabold text-slate-900">Órdenes SAP asociadas</h2>
-          <a href="./control-sap.html" class="text-[11px] font-semibold text-slate-700 hover:underline">Abrir Control SAP →</a>
+          <a href="./control-sap.html" class="text-[11px] font-semibold text-slate-700 hover:underline">Abrir control SAP →</a>
         </div>
         <div id="coSapTable" class="mp-table-wrap overflow-x-auto text-xs text-slate-600">Sin equipo seleccionado.</div>
       </div>
@@ -376,8 +376,8 @@
             <option value="group2">Grupo 2 (15–300 kW)</option>
           </select>
           <select id="coIsoSupport" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
-            <option value="rigid">Base Rígida</option>
-            <option value="flexible">Base Flexible</option>
+            <option value="rigid">Base rígida</option>
+            <option value="flexible">Base flexible</option>
           </select>
           <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-xl px-2.5 py-1">
             <label for="coCollapseLimit" class="text-[11px] font-bold text-slate-500">Colapso Vib:</label>
@@ -406,7 +406,7 @@
           <input id="coRulCrossLimit" type="number" step="0.5" min="0.5" value="100" class="w-16 text-xs font-bold text-purple-700 mono text-center focus:outline-none" />
         </div>
         <a href="#coGlobalRangeSection" id="coRulActiveRangePill" class="px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-[11px] font-semibold text-cyan-800 hover:border-cyan-400 transition shrink-0">
-          Ventana: Todo el historial ↑
+          Ventana: todo el historial ↑
         </a>
       </div>
 
@@ -422,19 +422,19 @@
           <div id="coRulVibSub" class="text-[11px] text-slate-600">Sin serie de vibraciones</div>
         </div>
         <div class="rounded-xl border border-purple-200 bg-purple-50/60 p-3">
-          <div class="text-[10px] font-bold uppercase text-purple-700">RUL Tribología (Aceite)</div>
+          <div class="text-[10px] font-bold uppercase text-purple-700">RUL tribología (aceite)</div>
           <div id="coRulOilVal" class="text-base font-extrabold text-slate-900 mt-0.5 mono">—</div>
           <div id="coRulOilSub" class="text-[11px] text-slate-600">Sin serie de aceite</div>
         </div>
         <div class="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3">
-          <div class="text-[10px] font-bold uppercase text-cyan-800">RUF &amp; Ventana Crítica</div>
+          <div class="text-[10px] font-bold uppercase text-cyan-800">RUF &amp; ventana crítica</div>
           <div id="coRulMinVal" class="text-base font-extrabold text-slate-900 mt-0.5 mono">—</div>
           <div id="coRulMinSub" class="text-[11px] text-slate-600">Selecciona un equipo MH</div>
         </div>
       </div>
 
       <div id="coRufSummaryBox" class="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700">
-        <strong class="text-slate-900">Dictamen RUF (Modo de Falla Probable):</strong> <span id="coRufText">Consulta un equipo MH para evaluar tendencia y modo de falla.</span>
+        <strong class="text-slate-900">Dictamen RUF (modo de falla probable):</strong> <span id="coRufText">Consulta un equipo MH para evaluar tendencia y modo de falla.</span>
       </div>
 
       <div class="h-72 w-full">
@@ -447,7 +447,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-robot text-cyan-600 mr-1.5"></i>Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span> · Correlación Cruzada 360° (Vibraciones × Aceite × SAP)
+            <i class="fa-solid fa-robot text-cyan-600 mr-1.5"></i>Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span> · Correlación cruzada 360° (vibraciones × aceite × SAP)
           </h2>
           <p class="text-[11px] text-slate-500">Cruza en un solo diagnóstico las series de vibraciones, aceite, hallazgos activos y órdenes SAP del equipo seleccionado.</p>
         </div>
@@ -456,7 +456,7 @@
             <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Analizar 360° con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span>
           </button>
           <button id="coPanchaCopySapBtn" type="button" class="hidden rounded-lg bg-[var(--mp-surface-2)] border border-[var(--mp-border)] hover:border-[var(--mp-accent-border)] text-[var(--mp-text)] px-3 py-1.5 text-xs font-bold transition">
-            <i class="fa-solid fa-copy mr-1.5 text-[var(--mp-accent)]"></i>Copiar borrador Aviso SAP / OM
+            <i class="fa-solid fa-copy mr-1.5 text-[var(--mp-accent)]"></i>Copiar borrador aviso SAP / OM
           </button>
         </div>
       </div>
@@ -468,7 +468,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-ranking-star text-rose-500 mr-1.5"></i>Top 10 Bad Actors de Planta (PdM × SAP)
+            <i class="fa-solid fa-ranking-star text-rose-500 mr-1.5"></i>Top 10 bad actors de planta (PdM × SAP)
           </h2>
           <p class="text-[11px] text-slate-500">Priorización automática según reincidencia de hallazgos, ciclos acotados (&lt;30d) y backlog/reprogramaciones SAP. Haz clic en un equipo para abrir su vista 360°.</p>
         </div>

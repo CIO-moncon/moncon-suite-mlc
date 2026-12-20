@@ -41,7 +41,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -64,7 +64,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
   </div>
 
@@ -73,9 +73,9 @@
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">CONTROL DE SENSORES DYNAMOX</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Control de sensores Dynamox</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">DynaLogger · Gateway + Terreno</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">DynaLogger · gateway + Terreno</span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Carga directa de reporte Dynamox, control de Gateways y descargas manuales en terreno</p>
       </div>
@@ -83,23 +83,23 @@
       <div class="flex flex-wrap items-center gap-2.5">
         <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir 1 reporte Excel o varios CSV exportados desde Dynamox (.xlsx, .xls, .csv)">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Cargar Reportes Dynamox</span>
+          <span>Cargar reportes Dynamox</span>
           <input type="file" id="dynamoxFileInput" accept=".xlsx,.xls,.csv" multiple class="hidden" />
         </label>
 
         <button id="btnNuevoSensor" type="button" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
           <i class="fa-solid fa-plus"></i>
-          <span class="hidden sm:inline">Nuevo Sensor</span>
+          <span class="hidden sm:inline">Nuevo sensor</span>
         </button>
 
         <button id="btnExportInformeTecnicoPdf" type="button" class="bg-indigo-600/90 hover:bg-indigo-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-indigo-400/40" title="Exportar Informe Técnico Ejecutivo PDF con KPIs, Gateways, Resumen por Área y Plan de Acción">
           <i class="fa-solid fa-file-contract"></i>
-          <span>Informe Técnico PDF</span>
+          <span>Informe técnico PDF</span>
         </button>
 
         <button id="btnExportPdf" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar Hoja de Ruta PDF con los sensores visibles según filtros actuales">
           <i class="fa-regular fa-file-pdf"></i>
-          <span>Hoja de Ruta PDF</span>
+          <span>Hoja de ruta PDF</span>
         </button>
 
         <button id="btnExportCsv" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Exportar sensores filtrados a CSV">
@@ -118,7 +118,7 @@
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
       <div id="kpiCardTotal" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-slate-300 transition border-l-4 border-l-blue-600">
         <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-          <span>TOTAL INSTALADOS</span>
+          <span>Total instalados</span>
           <i class="fa-solid fa-tower-broadcast text-blue-600"></i>
         </div>
         <div id="kpiTotal" class="mp-tabular text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
@@ -127,7 +127,7 @@
 
       <div id="kpiCardEnLinea" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
         <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
-          <span>EN LÍNEA (CON GATEWAY)</span>
+          <span>En línea (con gateway)</span>
           <i class="fa-solid fa-wifi"></i>
         </div>
         <div id="kpiEnLinea" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
@@ -136,16 +136,16 @@
 
       <div id="kpiCardSinGateway" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
         <div class="flex items-center justify-between text-amber-700 text-xs font-semibold">
-          <span>SIN GATEWAY (MANUAL)</span>
+          <span>Sin gateway (manual)</span>
           <i class="fa-solid fa-mobile-screen-button"></i>
         </div>
         <div id="kpiSinGateway" class="mp-tabular text-2xl font-extrabold text-amber-700 mt-1.5 mono">0</div>
-        <div id="kpiSinGatewaySub" class="text-[11px] text-slate-500 mt-1">Requieren descarga en terreno (App)</div>
+        <div id="kpiSinGatewaySub" class="text-[11px] text-slate-500 mt-1">Requieren descarga en terreno (app)</div>
       </div>
 
       <div id="kpiCardCriticos" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
         <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
-          <span>CRÍTICOS / DESACTUALIZADOS</span>
+          <span>Críticos / desactualizados</span>
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <div id="kpiCriticos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
@@ -154,7 +154,7 @@
 
       <div id="kpiCardAvance" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-indigo-400 transition border-l-4 border-l-indigo-500" title="Haz clic para ver el listado de equipos MH en ciclos que aún no tienen sensores Dynamox">
         <div class="flex items-center justify-between text-indigo-700 text-xs font-semibold">
-          <span>AVANCE PLANTA (VS. CICLOS)</span>
+          <span>Avance planta (vs. ciclos)</span>
           <i class="fa-solid fa-microchip"></i>
         </div>
         <div id="kpiAvance" class="mp-tabular text-2xl font-extrabold text-indigo-700 mt-1.5 mono">—</div>
@@ -163,7 +163,7 @@
 
       <div id="kpiCardEquiposCobertura" class="glass-card rounded-xl p-4 border-l-4 border-l-sky-500">
         <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
-          <span>COBERTURA EQUIPOS MH</span>
+          <span>Cobertura equipos MH</span>
           <i class="fa-solid fa-industry"></i>
         </div>
         <div id="kpiEquiposCobertura" class="mp-tabular text-2xl font-extrabold text-sky-700 mt-1.5 mono">0 / 0</div>
@@ -172,7 +172,7 @@
 
       <div id="kpiCardBaterias" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-orange-400 transition border-l-4 border-l-orange-500">
         <div class="flex items-center justify-between text-orange-700 text-xs font-semibold">
-          <span>SALUD DE BATERÍAS</span>
+          <span>Salud de baterías</span>
           <i class="fa-solid fa-battery-three-quarters"></i>
         </div>
         <div id="kpiBaterias" class="mp-tabular text-2xl font-extrabold text-orange-700 mt-1.5 mono">—</div>
@@ -181,11 +181,11 @@
 
       <div id="kpiCardCumplimiento" class="glass-card rounded-xl p-4 border-l-4 border-l-teal-500">
         <div class="flex items-center justify-between text-teal-700 text-xs font-semibold">
-          <span>CUMPLIMIENTO COLECTA</span>
+          <span>Cumplimiento colecta</span>
           <i class="fa-solid fa-circle-check"></i>
         </div>
         <div id="kpiCumplimiento" class="mp-tabular text-2xl font-extrabold text-teal-700 mt-1.5 mono">—</div>
-        <div id="kpiCumplimientoSub" class="text-[11px] text-slate-500 mt-1">Al día (0–7d) vs. Atención (8–15d)</div>
+        <div id="kpiCumplimientoSub" class="text-[11px] text-slate-500 mt-1">Al día (0–7d) vs. atención (8–15d)</div>
       </div>
     </section>
 
@@ -198,7 +198,7 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar Reportes Dynamox (Excel o Pack Multi-CSV)</h2>
+              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar reportes Dynamox (Excel o pack Multi-CSV)</h2>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">1 o varios .csv / .xlsx</span>
               <span id="savedMappingBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <i class="fa-solid fa-check mr-1"></i>Mapeo automático guardado
@@ -215,7 +215,7 @@
             <i class="fa-solid fa-sliders mr-1"></i>Cambiar mapeo
           </button>
           <button id="btnDownloadSampleXlsx" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato Dynamox para probar la carga hoy mismo">
-            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel Ejemplo
+            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel ejemplo
           </button>
         </div>
       </div>
@@ -225,8 +225,8 @@
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-layer-group text-blue-600 mr-1.5"></i>Cobertura por Área</h3>
-          <span class="text-[10px] font-semibold text-slate-400">En Línea vs Manual</span>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-layer-group text-blue-600 mr-1.5"></i>Cobertura por área</h3>
+          <span class="text-[10px] font-semibold text-slate-400">En línea vs manual</span>
         </div>
         <div class="relative h-52 w-full">
           <canvas id="chartAreaCoverage"></canvas>
@@ -235,7 +235,7 @@
 
       <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-battery-three-quarters text-emerald-600 mr-1.5"></i>Salud de Batería</h3>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-battery-three-quarters text-emerald-600 mr-1.5"></i>Salud de batería</h3>
           <span class="text-[10px] font-semibold text-slate-400">Distribución flota</span>
         </div>
         <div class="relative h-52 w-full">
@@ -245,7 +245,7 @@
 
       <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-tower-broadcast text-sky-600 mr-1.5"></i>Carga y Estado de Gateways</h3>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-tower-broadcast text-sky-600 mr-1.5"></i>Carga y estado de gateways</h3>
           <span id="gatewaysPanelBadge" class="text-[10px] font-bold text-slate-500 mono">0 GW</span>
         </div>
         <div class="relative h-52 w-full">
@@ -259,7 +259,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-            <i class="fa-solid fa-satellite-dish text-blue-600 mr-1.5"></i>Monitoreo de Gateways MLC
+            <i class="fa-solid fa-satellite-dish text-blue-600 mr-1.5"></i>Monitoreo de gateways MLC
           </h3>
           <span id="gatewaysOnlineSummary" class="text-[11px] font-semibold text-slate-500"></span>
         </div>
@@ -278,12 +278,12 @@
 
           <button id="quickSinGatewayBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:border-amber-400">
             <i class="fa-solid fa-route"></i>
-            <span>Sin Gateway + Más Desactualizados</span>
+            <span>Sin gateway + más desactualizados</span>
           </button>
 
           <button id="quickLowBatteryBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-400">
             <i class="fa-solid fa-battery-quarter"></i>
-            <span>Batería ≤ 50% / Sin estado</span>
+            <span>Batería ≤ 50% / sin estado</span>
           </button>
 
           <button id="quickCriticosBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 hover:border-rose-300">
@@ -306,20 +306,20 @@
 
         <div>
           <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todas las Áreas</option>
+            <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
           <select id="gatewayFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todos los Gateways</option>
+            <option value="ALL">Todos los gateways</option>
           </select>
         </div>
 
         <div>
           <select id="conexionFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Estado: Todos</option>
-            <option value="EN_LINEA">En Línea (Con Gateway)</option>
+            <option value="ALL">Estado: todos</option>
+            <option value="EN_LINEA">En línea (con gateway)</option>
             <option value="SIN_GATEWAY">Sin Gateway (Manual)</option>
             <option value="FUERA_DE_SERVICIO">Fuera de Servicio</option>
           </select>
@@ -327,8 +327,8 @@
 
         <div>
           <select id="syncFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Semáforo: Todos</option>
-            <option value="ROJO">Rojo (≥ 30 días / Sin fecha)</option>
+            <option value="ALL">Semáforo: todos</option>
+            <option value="ROJO">Rojo (≥ 30 días / sin fecha)</option>
             <option value="AMBAR">Naranjo (15 a 29 días)</option>
             <option value="VERDE">Verde (0 a 7 días)</option>
           </select>
@@ -336,11 +336,11 @@
 
         <div>
           <select id="sortFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ATRASO_DESC">Orden: Más desactualizados</option>
-            <option value="ATRASO_ASC">Orden: Sincronizados reciente</option>
-            <option value="BATERIA_ASC">Orden: Menor batería primero</option>
-            <option value="TAG_ASC">Orden: TAG Equipo (A-Z)</option>
-            <option value="AREA_ASC">Orden: Área Planta</option>
+            <option value="ATRASO_DESC">Orden: más desactualizados</option>
+            <option value="ATRASO_ASC">Orden: sincronizados reciente</option>
+            <option value="BATERIA_ASC">Orden: menor batería primero</option>
+            <option value="TAG_ASC">Orden: TAG equipo (A-Z)</option>
+            <option value="AREA_ASC">Orden: área planta</option>
           </select>
         </div>
       </div>
@@ -354,7 +354,7 @@
           <span class="hidden md:inline text-slate-400">·</span>
           <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--ok"></span> 0–7d (Al día) / &lt;15d</span>
           <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--warn"></span> 15–29 días</span>
-          <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--crit"></span> ≥ 30 días / Sin fecha</span>
+          <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--crit"></span> ≥ 30 días / sin fecha</span>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <span id="lastPackBadge" class="hidden text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 mono"></span>
@@ -370,12 +370,12 @@
           <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
               <th class="py-3 px-3.5">Semáforo</th>
-              <th class="py-3 px-3">Área / Subárea</th>
+              <th class="py-3 px-3">Área / subárea</th>
               <th class="py-3 px-3">Equipo (TAG)</th>
               <th class="py-3 px-3">Sensor Dynamox</th>
               <th class="py-3 px-3">Punto Medición</th>
-              <th class="py-3 px-3">Conexión / Gateway</th>
-              <th class="py-3 px-3 text-center">Última Descarga</th>
+              <th class="py-3 px-3">Conexión / gateway</th>
+              <th class="py-3 px-3 text-center">Última descarga</th>
               <th class="py-3 px-3 text-center">Batería</th>
               <th class="py-3 px-3">Observaciones</th>
               <th class="py-3 px-3 text-right" data-roles="administrador,analista">Acciones</th>
@@ -417,7 +417,7 @@
             <datalist id="equiposDatalist"></datalist>
           </div>
           <div class="sm:col-span-2">
-            <label for="fNombreEquipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nombre Equipo *</label>
+            <label for="fNombreEquipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nombre equipo *</label>
             <input id="fNombreEquipo" type="text" required placeholder="Ej. Correa Transportadora 2702 / Chancador Primario" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
           </div>
         </div>
@@ -441,7 +441,7 @@
             <input id="fIdSensor" type="text" required placeholder="Ej. DYN-9A4F2C" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
           </div>
           <div>
-            <label for="fModeloSensor" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Modelo Sensor</label>
+            <label for="fModeloSensor" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Modelo sensor</label>
             <input id="fModeloSensor" list="modelosDatalist" type="text" placeholder="Ej. DynaLogger TcA+" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
             <datalist id="modelosDatalist">
               <option value="DynaLogger TcA+"></option>
@@ -451,17 +451,17 @@
             </datalist>
           </div>
           <div>
-            <label for="fPuntoMedicion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Punto de Medición *</label>
+            <label for="fPuntoMedicion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Punto de medición *</label>
             <input id="fPuntoMedicion" type="text" required placeholder="Ej. Motor Lado Acoplo / Reductor Alta" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="fEstadoConexion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Estado Conexión *</label>
+            <label for="fEstadoConexion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Estado conexión *</label>
             <select id="fEstadoConexion" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-              <option value="EN_LINEA">En Línea (Con Gateway)</option>
-              <option value="SIN_GATEWAY">Sin Gateway (Descarga Manual)</option>
+              <option value="EN_LINEA">En línea (con gateway)</option>
+              <option value="SIN_GATEWAY">Sin gateway (descarga manual)</option>
               <option value="FUERA_DE_SERVICIO">Fuera de Servicio</option>
             </select>
           </div>
@@ -473,14 +473,14 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="fFechaUltimaDescarga" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha Última Descarga</label>
+            <label for="fFechaUltimaDescarga" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha última descarga</label>
             <div class="flex items-center gap-2">
               <input id="fFechaUltimaDescarga" type="date" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
               <button id="btnSetDateToday" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">Hoy</button>
             </div>
           </div>
           <div>
-            <label for="fNivelBateria" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nivel de Batería (%)</label>
+            <label for="fNivelBateria" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nivel de batería (%)</label>
             <input id="fNivelBateria" type="number" min="0" max="100" step="1" placeholder="Ej. 85" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
           </div>
         </div>
@@ -493,7 +493,7 @@
         <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" data-close-modal="sensorModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
           <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
-            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Sensor
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar sensor
           </button>
         </div>
       </form>
@@ -505,8 +505,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="mappingModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Importación Directa Dynamox</p>
-          <h2 id="mappingModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Confirmar Mapeo de Columnas</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Importación directa Dynamox</p>
+          <h2 id="mappingModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Confirmar mapeo de columnas</h2>
           <p id="mappingFileInfo" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button type="button" data-close-modal="mappingModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
@@ -539,7 +539,7 @@
                   <th class="py-2 px-2.5">TAG / Equipo</th>
                   <th class="py-2 px-2.5">Área</th>
                   <th class="py-2 px-2.5">Punto</th>
-                  <th class="py-2 px-2.5">Estado Auto</th>
+                  <th class="py-2 px-2.5">Estado auto</th>
                   <th class="py-2 px-2.5">Gateway</th>
                   <th class="py-2 px-2.5">Últ. Desc.</th>
                   <th class="py-2 px-2.5">Bat.</th>
@@ -558,7 +558,7 @@
           <div class="flex items-center gap-2">
             <button type="button" data-close-modal="mappingModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
             <button id="btnConfirmImport" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
-              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar / Actualizar en Firebase
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar / actualizar en Firebase
             </button>
           </div>
         </div>
@@ -571,8 +571,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="packImportModalTitle" class="glass-card rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Cruce Automático Multi-Archivo</p>
-          <h2 id="packImportModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Pack de Reportes Dynamox Detectado</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Cruce automático Multi-Archivo</p>
+          <h2 id="packImportModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Pack de reportes Dynamox detectado</h2>
           <p id="packImportSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button type="button" data-close-modal="packImportModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
@@ -587,7 +587,7 @@
         <!-- Resumen de Gateways si venían archivos de gateway -->
         <div id="packGatewaysBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-slate-800"><i class="fa-solid fa-tower-broadcast text-blue-600 mr-1.5"></i>Estado de Gateways</span>
+            <span class="font-bold text-slate-800"><i class="fa-solid fa-tower-broadcast text-blue-600 mr-1.5"></i>Estado de gateways</span>
             <span id="packGatewaysSummary" class="font-semibold text-slate-600 mono text-[11px]"></span>
           </div>
           <div id="packGatewaysOfflineList" class="text-[11px] text-rose-700 font-medium"></div>
@@ -608,7 +608,7 @@
                   <th class="py-2 px-2.5">TAG / Equipo</th>
                   <th class="py-2 px-2.5">Área</th>
                   <th class="py-2 px-2.5">Punto</th>
-                  <th class="py-2 px-2.5">Estado Auto</th>
+                  <th class="py-2 px-2.5">Estado auto</th>
                   <th class="py-2 px-2.5">Gateway</th>
                   <th class="py-2 px-2.5">Últ. Desc.</th>
                   <th class="py-2 px-2.5">Bat.</th>
@@ -627,7 +627,7 @@
           <div class="flex items-center gap-2">
             <button type="button" data-close-modal="packImportModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
             <button id="btnConfirmPackImport" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
-              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar Pack en Firebase
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar pack en Firebase
             </button>
           </div>
         </div>
@@ -640,8 +640,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="gapModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700">Planificación de Expansión</p>
-          <h2 id="gapModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Brecha vs. Ciclos · Equipos MH sin Dynamox</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700">Planificación de expansión</p>
+          <h2 id="gapModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Brecha vs. ciclos · equipos MH sin Dynamox</h2>
           <p id="gapModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button type="button" data-close-modal="gapModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">

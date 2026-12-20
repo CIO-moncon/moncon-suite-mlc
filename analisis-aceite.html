@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
   <script>
     (function () {
@@ -43,7 +43,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
     <div id="oilSyncBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
       <i class="fa-solid fa-circle-check text-emerald-600"></i> Sincronizado con Firebase
@@ -55,7 +55,7 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2.5">
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
-            ANÁLISIS DE ACEITE — TRIBOLOGÍA Y TENDENCIAS
+            Análisis de aceite — tribología y tendencias
           </h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
         </div>
@@ -66,12 +66,12 @@
       <div class="flex flex-wrap items-center gap-2.5">
         <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Cargar Excel Histórico</span>
+          <span>Cargar Excel histórico</span>
           <input id="oilImportFile" type="file" accept=".xlsx,.xls" class="hidden" />
         </label>
         <button id="oilBtnNewSample" data-roles="administrador,analista" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
           <i class="fa-solid fa-plus"></i>
-          <span>Nueva Muestra</span>
+          <span>Nueva muestra</span>
         </button>
         <button id="oilBtnSave" data-roles="administrador,analista" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40">
           <i class="fa-solid fa-floppy-disk"></i>
@@ -96,7 +96,7 @@
       <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-3 list-none">
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-clipboard-list text-blue-600 mr-1.5"></i>Histórico de Análisis Subidos — Control de Avisos y Seguimiento
+            <i class="fa-solid fa-clipboard-list text-blue-600 mr-1.5"></i>Histórico de análisis subidos — control de avisos y seguimiento
           </span>
           <span id="oilHistBadgeCrit" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">0 Aviso A2</span>
           <span id="oilHistBadgeWarn" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">0 Seguimiento A1</span>
@@ -109,8 +109,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="oilHistFilters" class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-hfilter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white transition">Todos</button>
-            <button type="button" data-hfilter="critico" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Requiere Aviso (A2)</button>
-            <button type="button" data-hfilter="alerta" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">Requiere Seguimiento (A1)</button>
+            <button type="button" data-hfilter="critico" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Requiere aviso (A2)</button>
+            <button type="button" data-hfilter="alerta" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">Requiere seguimiento (A1)</button>
             <button type="button" data-hfilter="normal" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">Normal</button>
             <button type="button" data-hfilter="today" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">Subidos hoy</button>
           </div>
@@ -125,7 +125,7 @@
                 <th class="py-2 px-2.5">Componente</th>
                 <th class="py-2 px-2 text-center">Últ. Muestra</th>
                 <th class="py-2 px-2 text-center">Fe / Si / ISO</th>
-                <th class="py-2 px-2 text-center">Acción Requerida</th>
+                <th class="py-2 px-2 text-center">Acción requerida</th>
                 <th class="py-2 px-2 text-center">Aviso SAP</th>
                 <th class="py-2 px-2 text-right">Ver</th>
               </tr>
@@ -149,14 +149,14 @@
         </div>
 
         <div>
-          <label for="oilCompSelect" class="block text-xs font-bold text-slate-700 mb-1">Componente (Hoja Excel)</label>
+          <label for="oilCompSelect" class="block text-xs font-bold text-slate-700 mb-1">Componente (hoja Excel)</label>
           <select id="oilCompSelect" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-800">
             <option value="">Sube un Excel o selecciona un equipo...</option>
           </select>
         </div>
 
         <div>
-          <label for="oilSampleSelect" class="block text-xs font-bold text-slate-700 mb-1">Muestra Histórica (Fecha / N° Muestra)</label>
+          <label for="oilSampleSelect" class="block text-xs font-bold text-slate-700 mb-1">Muestra histórica (fecha / N° muestra)</label>
           <select id="oilSampleSelect" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800">
             <option value="">Sin muestras cargadas</option>
           </select>
@@ -165,7 +165,7 @@
         <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label for="oilWindowPreset" class="text-[11px] font-extrabold text-blue-900">
-              <i class="fa-solid fa-calendar-days mr-1 text-blue-600"></i>Ventana de Análisis
+              <i class="fa-solid fa-calendar-days mr-1 text-blue-600"></i>Ventana de análisis
             </label>
             <span id="oilWindowCount" class="text-[10px] font-bold text-blue-700">—</span>
           </div>
@@ -232,8 +232,8 @@
       <div class="lg:col-span-8 glass-card mp-card rounded-2xl p-4 space-y-3">
         <div id="oilVerdictBanner" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Diagnóstico Automático de Tribología</div>
-            <div id="oilVerdictTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Carga un Excel histórico de Análisis de Aceite</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Diagnóstico automático de tribología</div>
+            <div id="oilVerdictTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Carga un Excel histórico de análisis de aceite</div>
             <p id="oilVerdictSub" class="text-xs text-slate-500 mt-0.5">El sistema detectará automáticamente todas las hojas, fechas, límites y variaciones respecto a la muestra anterior.</p>
           </div>
           <span id="oilVerdictBadge" class="mp-chip mp-chip--neutral px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN DATOS</span>
@@ -242,7 +242,7 @@
         <!-- Hallazgos clave del análisis automático -->
         <div id="oilFindingsBox" class="hidden rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-            <i class="fa-solid fa-magnifying-glass-chart text-blue-600 mr-1.5"></i>Resumen de Hallazgos y Variaciones vs. Muestra Anterior
+            <i class="fa-solid fa-magnifying-glass-chart text-blue-600 mr-1.5"></i>Resumen de hallazgos y variaciones vs. muestra anterior
           </div>
           <ul id="oilFindingsList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
         </div>
@@ -251,17 +251,17 @@
         <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-              <i class="fa-solid fa-stethoscope text-cyan-600 mr-1.5"></i>Análisis Técnico y Recomendación
+              <i class="fa-solid fa-stethoscope text-cyan-600 mr-1.5"></i>Análisis técnico y recomendación
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label for="oilDiagMode" class="text-[10px] font-bold text-slate-500">Condición:</label>
               <select id="oilDiagMode" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-800">
                 <option value="auto">Automático (según datos)</option>
                 <option value="normal">Normal</option>
-                <option value="alerta">Seguimiento / Alerta</option>
+                <option value="alerta">Seguimiento / alerta</option>
                 <option value="critico">Crítico</option>
               </select>
-              <label for="oilTipoAviso" class="text-[10px] font-bold text-slate-500">Tipo Aviso:</label>
+              <label for="oilTipoAviso" class="text-[10px] font-bold text-slate-500">Tipo aviso:</label>
               <select id="oilTipoAviso" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-800">
                 <option value="auto">Automático</option>
                 <option value="SIN AVISO">Sin Aviso</option>
@@ -283,7 +283,7 @@
           <div id="oilDiagPanchaStatus" class="hidden text-xs font-semibold text-[var(--status-warn)]"></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div>
-              <label for="oilDiagAnalysis" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Análisis Técnico</label>
+              <label for="oilDiagAnalysis" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Análisis técnico</label>
               <textarea id="oilDiagAnalysis" rows="4" placeholder="Se genera automáticamente al cargar una muestra..."
                 class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
             </div>
@@ -342,7 +342,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-wrench text-amber-600 mr-1.5"></i>Historial de Intervenciones (Cambio de Aceite / Cambio de Reductor)
+            <i class="fa-solid fa-wrench text-amber-600 mr-1.5"></i>Historial de intervenciones (cambio de aceite / cambio de reductor)
           </h2>
           <p class="text-[11px] text-slate-500">Registra cuándo se cambió el aceite o el reductor/componente para contextualizar las tendencias y graficar desde esa fecha.</p>
         </div>
@@ -351,14 +351,14 @@
 
       <div data-roles="administrador,analista" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-slate-50 border border-slate-200 rounded-xl p-3">
         <div class="sm:col-span-3">
-          <label for="oilEventDate" class="block text-[10px] font-bold text-slate-500 mb-0.5">Fecha del Evento</label>
+          <label for="oilEventDate" class="block text-[10px] font-bold text-slate-500 mb-0.5">Fecha del evento</label>
           <input id="oilEventDate" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
         </div>
         <div class="sm:col-span-3">
-          <label for="oilEventType" class="block text-[10px] font-bold text-slate-500 mb-0.5">Tipo de Intervención</label>
+          <label for="oilEventType" class="block text-[10px] font-bold text-slate-500 mb-0.5">Tipo de intervención</label>
           <select id="oilEventType" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800">
             <option value="cambio_aceite">Cambio de Aceite</option>
-            <option value="cambio_reductor">Cambio de Reductor / Componente</option>
+            <option value="cambio_reductor">Cambio de reductor / componente</option>
             <option value="filtracion">Filtración / Diálisis</option>
           </select>
         </div>
@@ -384,7 +384,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>Tendencia Histórica por Variable
+            <i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>Tendencia histórica por variable
           </h2>
           <p class="text-[11px] text-slate-500">Grafica por ventana activa o define un rango de fechas propio directamente en el gráfico.</p>
         </div>
@@ -418,7 +418,7 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900">
-            <i class="fa-solid fa-layer-group text-emerald-600 mr-1.5"></i>PDF Consolidado Multi-Equipo
+            <i class="fa-solid fa-layer-group text-emerald-600 mr-1.5"></i>PDF consolidado Multi-Equipo
           </h3>
           <p class="text-[11px] text-slate-500 mt-0.5">Selecciona los equipos que deseas incluir o filtra los subidos/actualizados hoy.</p>
         </div>

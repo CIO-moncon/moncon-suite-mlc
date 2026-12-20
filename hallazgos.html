@@ -20,7 +20,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -43,7 +43,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
   </div>
 
@@ -52,9 +52,9 @@
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">HALLAZGOS Y SEGUIMIENTO MONCON</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Hallazgos y seguimiento MONCON</h1>
           <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + Plataformas + Historial</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + plataformas + historial</span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
       </div>
@@ -62,7 +62,7 @@
       <div class="flex flex-wrap items-center gap-2.5">
         <button onclick="openNewFindingModal()" data-roles="administrador,analista" data-write-action="1" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-plus"></i>
-          <span>Nuevo Hallazgo</span>
+          <span>Nuevo hallazgo</span>
         </button>
 
         <label data-roles="administrador,analista" data-write-action="1" class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
@@ -79,7 +79,7 @@
         
         <button onclick="openGerenciaModal()" data-roles="administrador,analista" data-write-action="1" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <span class="hidden md:inline">Minuta Gerencia (IA OCR)</span>
+          <span class="hidden md:inline">Minuta gerencia (IA OCR)</span>
         </button>
         <button onclick="openWhatsappReport()" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40">
           <i class="fa-brands fa-whatsapp text-sm"></i>
@@ -103,7 +103,7 @@
     <section class="grid grid-cols-2 md:grid-cols-5 gap-3.5">
       <div onclick="filterByQuick('ACTIVOS')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-blue-400 transition border-l-4 border-l-blue-600">
         <div class="flex items-center justify-between text-blue-700 text-xs font-semibold">
-          <span>CONDICIONES ACTIVAS</span>
+          <span>Condiciones activas</span>
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
         <div id="kpiActivos" class="mp-tabular text-2xl font-extrabold text-slate-900 mt-1.5 mono">—</div>
@@ -112,7 +112,7 @@
 
       <div onclick="filterByQuick('CRITICOS')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
         <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
-          <span>SEVERIDAD ALTA / CRÍTICA</span>
+          <span>Severidad alta / crítica</span>
           <i class="fa-solid fa-fire"></i>
         </div>
         <div id="kpiCriticos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">—</div>
@@ -121,7 +121,7 @@
 
       <div onclick="filterByQuick('SEGUIMIENTO_HOY')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
         <div class="flex items-center justify-between text-purple-700 text-xs font-semibold">
-          <span>SEGUIMIENTO VENCIDO / HOY</span>
+          <span>Seguimiento vencido / hoy</span>
           <i class="fa-solid fa-clock"></i>
         </div>
         <div id="kpiSegVencido" class="mp-tabular text-2xl font-extrabold text-purple-700 mt-1.5 mono">—</div>
@@ -130,7 +130,7 @@
 
       <div onclick="switchMainTab('historico')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
         <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
-          <span>PROBLEMAS RESUELTOS</span>
+          <span>Problemas resueltos</span>
           <i class="fa-solid fa-circle-check"></i>
         </div>
         <div id="kpiResueltos" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">—</div>
@@ -139,7 +139,7 @@
 
       <div onclick="switchMainTab('ranking')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-sky-500/60 transition border-l-4 border-l-sky-500">
         <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
-          <span>ACTIVOS CON HISTORIAL</span>
+          <span>Activos con historial</span>
           <i class="fa-solid fa-ranking-star"></i>
         </div>
         <div id="kpiEquiposHist" class="mp-tabular text-2xl font-extrabold text-sky-700 mt-1.5 mono">—</div>
@@ -153,15 +153,15 @@
         <div class="flex flex-wrap items-center gap-2">
           <button id="tabActivosBtn" onclick="switchMainTab('activos')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2">
             <i class="fa-solid fa-clipboard-list"></i>
-            <span>Condiciones Activas en Terreno (<span id="badgeActivosCount">0</span>)</span>
+            <span>Condiciones activas en Terreno (<span id="badgeActivosCount">0</span>)</span>
           </button>
           <button id="tabHistoricoBtn" onclick="switchMainTab('historico')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-box-archive"></i>
-            <span>Histórico de Resueltos (<span id="badgeResueltosCount">0</span>)</span>
+            <span>Histórico de resueltos (<span id="badgeResueltosCount">0</span>)</span>
           </button>
           <button id="tabRankingBtn" onclick="switchMainTab('ranking')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-chart-bar"></i>
-            <span>Análisis por Área y Equipo (Dónde falla más)</span>
+            <span>Análisis por área y equipo (dónde falla más)</span>
           </button>
         </div>
 
@@ -180,23 +180,23 @@
 
         <div>
           <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todas las Áreas</option>
+            <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
           <select id="origenFilter" aria-label="Filtrar por origen" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todos los Orígenes</option>
-            <option value="TERRENO">Terreno / Inspección</option>
-            <option value="PLATAFORMA">Plataforma de Análisis</option>
+            <option value="ALL">Todos los orígenes</option>
+            <option value="TERRENO">Terreno / inspección</option>
+            <option value="PLATAFORMA">Plataforma de análisis</option>
             <option value="SAP">Aviso SAP / OM</option>
-            <option value="EXTERNO">Reporte Externo</option>
+            <option value="EXTERNO">Reporte externo</option>
           </select>
         </div>
 
         <div>
           <select id="sevFilter" aria-label="Filtrar por severidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todas las Severidades</option>
+            <option value="ALL">Todas las severidades</option>
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA">🟠 Alta (Alarma)</option>
             <option value="MEDIA">🟡 Media (Observación)</option>
@@ -205,7 +205,7 @@
 
         <div>
           <select id="techFilter" aria-label="Filtrar por técnica" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Todas las Técnicas</option>
+            <option value="ALL">Todas las técnicas</option>
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
             <option value="Ultrasonido / END">Ultrasonido / END</option>
@@ -229,7 +229,7 @@
         </div>
         <button onclick="exportHistoryExcel()" data-roles="administrador,analista" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Exportar Análisis (5 hojas)</span>
+          <span>Exportar análisis (5 hojas)</span>
         </button>
       </div>
       <div class="mp-table-wrap overflow-x-auto max-h-[620px]">
@@ -241,10 +241,10 @@
               <th class="py-3 px-3">Equipo</th>
               <th class="py-3 px-3">Componente</th>
               <th class="py-3 px-3">Técnica</th>
-              <th class="py-3 px-3">Hallazgo / Descripción</th>
+              <th class="py-3 px-3">Hallazgo / descripción</th>
               <th class="py-3 px-3">Detectado</th>
               <th class="py-3 px-3">Resuelto</th>
-              <th class="py-3 px-3">Acción / Solución Aplicada</th>
+              <th class="py-3 px-3">Acción / solución aplicada</th>
               <th class="py-3 px-3 text-right" data-roles="administrador,analista">Opciones</th>
             </tr>
           </thead>
@@ -258,7 +258,7 @@
       <div class="glass-card rounded-xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Resumen de Fallas por Área</h2>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Resumen de fallas por área</h2>
             <p class="text-xs text-slate-500 mt-0.5">Totales, condiciones activas y equipo con mayor reincidencia en cada área.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -282,7 +282,7 @@
         <div class="glass-card rounded-xl p-5">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Tendencia Mensual</h2>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Tendencia mensual</h2>
               <p id="trendSubtitle" class="text-xs text-slate-500 mt-0.5">Hallazgos detectados vs. resueltos en los últimos 6 meses.</p>
             </div>
             <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
@@ -297,7 +297,7 @@
         <div class="glass-card rounded-xl p-5">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Fallas por Técnica</h2>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Fallas por técnica</h2>
               <p class="text-xs text-slate-500 mt-0.5">Qué especialidad concentra más hallazgos y cuántos siguen activos.</p>
             </div>
           </div>
@@ -308,12 +308,12 @@
       <div class="glass-card rounded-xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Mapa de Reincidencia y Frecuencia de Fallas por Activo</h2>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Mapa de reincidencia y frecuencia de fallas por activo</h2>
             <p class="text-xs text-slate-500 mt-0.5">Consolida tanto condiciones activas como problemas ya resueltos para identificar qué equipos y componentes fallan más.</p>
           </div>
           <button onclick="openAnalysisWhatsappReport()" data-roles="administrador,analista" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-brands fa-whatsapp"></i>
-            <span>Informe de Reincidencia</span>
+            <span>Informe de reincidencia</span>
           </button>
         </div>
         <div class="mp-table-wrap overflow-x-auto">
@@ -323,11 +323,11 @@
                 <th class="py-3 px-3">#</th>
                 <th class="py-3 px-3">Área</th>
                 <th class="py-3 px-3">Equipo</th>
-                <th class="py-3 px-3 text-center">Total Hallazgos</th>
+                <th class="py-3 px-3 text-center">Total hallazgos</th>
                 <th class="py-3 px-3 text-center">Activos Hoy</th>
                 <th class="py-3 px-3 text-center">Resueltos</th>
-                <th class="py-3 px-3">Componentes Más Afectados</th>
-                <th class="py-3 px-3">Técnicas Recurrentes</th>
+                <th class="py-3 px-3">Componentes más afectados</th>
+                <th class="py-3 px-3">Técnicas recurrentes</th>
                 <th class="py-3 px-3">Origen</th>
                 <th class="py-3 px-3 text-right">Detalle</th>
               </tr>
@@ -341,7 +341,7 @@
   </main>
   <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
     <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-      <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
       <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
     </div>
   </footer>
@@ -353,7 +353,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-wand-magic-sparkles text-sky-700"></i>
-          <span>Generar Minuta Ejecutiva para Jefatura (Desde Pantallazo WhatsApp)</span>
+          <span>Generar minuta ejecutiva para jefatura (desde pantallazo WhatsApp)</span>
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('gerenciaModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
@@ -375,12 +375,12 @@
             <i class="fa-solid fa-spinner fa-spin mr-2"></i>Leyendo texto del pantallazo (OCR)...
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Texto Extraído / Editado del Chat:</label>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Texto extraído / editado del chat:</label>
             <textarea id="ocrTextResult" rows="7" placeholder="El texto detectado aparecerá aquí, o puedes escribir/pegar notas directas..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3 text-xs text-slate-700 mono focus:outline-none focus:border-sky-500"></textarea>
           </div>
           <button onclick="generateGerenciaReportFromText()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-file-lines"></i>
-            <span>Generar Reporte Formal</span>
+            <span>Generar reporte formal</span>
           </button>
         </div>
 
@@ -388,7 +388,7 @@
         <div class="bg-[#F4F6F8] border border-slate-200 rounded-2xl p-4 flex flex-col justify-between space-y-3">
           <div>
             <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
-              <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Vista Previa (Minuta Jefatura)</span>
+              <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Vista previa (minuta jefatura)</span>
               <span class="text-[10px] text-slate-500 mono">Mina Los Colorados</span>
             </div>
             <textarea id="gerenciaReportOutput" aria-label="Vista previa de la minuta para jefatura" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
@@ -396,7 +396,7 @@
           <div class="flex gap-2">
             <button onclick="copyGerenciaReport()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5">
               <i class="fa-regular fa-copy"></i>
-              <span>Copiar Minuta</span>
+              <span>Copiar minuta</span>
             </button>
             <button onclick="downloadGerenciaTxt()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-xl transition" title="Descargar como archivo de texto">
               <i class="fa-solid fa-download"></i>
@@ -413,7 +413,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 id="findingModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-camera text-blue-700"></i>
-          <span>Registrar Hallazgo de Terreno</span>
+          <span>Registrar hallazgo de Terreno</span>
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('findingModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
@@ -434,7 +434,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Código Equipo *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Código equipo *</label>
           <input type="text" id="fEquipo" list="eqList" oninput="autoFillArea(this.value)" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
           <datalist id="eqList"></datalist>
         </div>
@@ -443,12 +443,12 @@
           <input type="text" id="fArea" placeholder="Ej: AR50" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Componente / Posición *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Componente / posición *</label>
           <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Técnica / Especialidad</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Técnica / especialidad</label>
           <select id="fTecnica" aria-label="Técnica o especialidad" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
@@ -459,9 +459,9 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Origen del Hallazgo *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Origen del hallazgo *</label>
           <select id="fOrigen" aria-label="Origen del hallazgo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="TERRENO">Terreno / Inspección en planta</option>
+            <option value="TERRENO">Terreno / inspección en planta</option>
             <option value="PLATAFORMA">Plataforma de análisis</option>
             <option value="SAP">Aviso SAP / OM</option>
             <option value="EXTERNO">Reporte externo</option>
@@ -483,12 +483,12 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha Detección *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha detección *</label>
           <input type="date" id="fFechaDeteccion" aria-label="Fecha de detección" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Frecuencia Seguimiento (Días)</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Frecuencia seguimiento (días)</label>
           <div class="flex flex-wrap gap-1.5">
             <input type="number" id="fFreqDias" aria-label="Frecuencia de seguimiento en días" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
             <button type="button" onclick="setFollowFreq(3)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">3D</button>
@@ -497,31 +497,31 @@
             <button type="button" onclick="setFollowFreq(30)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">30D</button>
           </div>
           <p class="text-[10px] text-slate-500 mt-1">
-            Sugerido: Crítica <span id="freqHintCritica">3</span>D · Alta <span id="freqHintAlta">7</span>D · Media <span id="freqHintMedia">15</span>D.
+            Sugerido: crítica <span id="freqHintCritica">3</span>D · Alta <span id="freqHintAlta">7</span>D · Media <span id="freqHintMedia">15</span>D.
             <button type="button" onclick="openFreqConfigModal()" class="text-sky-700 font-semibold hover:underline">Configurar</button>
           </p>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo seguimiento *</label>
           <input type="date" id="fProximoSeg" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <label class="sm:col-span-3 flex items-start gap-2.5 bg-sky-50 border border-sky-200 rounded-xl p-3 cursor-pointer">
           <input type="checkbox" id="fSyncCiclos" checked class="mt-0.5 rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-[11px] text-sky-800 leading-relaxed">
-            <strong class="font-bold">Crear / actualizar seguimiento automático en Control de Ciclos.</strong>
+            <strong class="font-bold">Crear / actualizar seguimiento automático en control de ciclos.</strong>
             Mientras el hallazgo esté activo, el equipo aparecerá en seguimiento con esta frecuencia y una nota con la última observación. Al resolverlo, el ciclo vuelve a 30D si no quedan otros hallazgos activos.
           </span>
         </label>
 
         <div class="sm:col-span-3">
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Descripción del Hallazgo / Parámetro Medido *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Descripción del hallazgo / parámetro medido *</label>
           <textarea id="fDescripcion" rows="2" placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
         </div>
 
         <div class="sm:col-span-3">
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Acción Recomendada / Plan de Seguimiento</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Acción recomendada / plan de seguimiento</label>
           <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
@@ -529,12 +529,12 @@
         <div class="sm:col-span-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span class="block text-xs font-semibold text-slate-700"><i class="fa-solid fa-photo-film text-blue-700 mr-1.5"></i>Fotos y Videos de Evidencia (Terreno / Termograma / Espectro)</span>
+              <span class="block text-xs font-semibold text-slate-700"><i class="fa-solid fa-photo-film text-blue-700 mr-1.5"></i>Fotos y videos de evidencia (Terreno / termograma / espectro)</span>
               <span id="fMediaCountLabel" class="text-[11px] text-slate-500">0 / 6 archivos · Fotos comprimidas automáticamente (máx. 960 px) · Videos máx. 15 MB / 45 s.</span>
             </div>
             <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 inline-flex items-center gap-1.5">
               <i class="fa-solid fa-upload text-[11px]"></i>
-              <span>Agregar Fotos / Videos</span>
+              <span>Agregar fotos / videos</span>
               <input type="file" id="fPhotoInput" accept="image/*,video/*" multiple class="hidden" onchange="handlePhotoSelected(event)" />
             </label>
           </div>
@@ -550,7 +550,7 @@
 
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button onclick="closeModal('findingModal')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200">Cancelar</button>
-        <button onclick="saveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Guardar Hallazgo</button>
+        <button onclick="saveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Guardar hallazgo</button>
       </div>
     </div>
   </div>
@@ -575,22 +575,22 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-circle-check text-emerald-700"></i>
-          <span>Cerrar Hallazgo (Problema Resuelto)</span>
+          <span>Cerrar hallazgo (problema resuelto)</span>
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('resolveModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p id="resolveSubtitle" class="text-xs text-slate-500"></p>
       <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Solución *</label>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de solución *</label>
         <input type="date" id="rFechaSolucion" aria-label="Fecha de solución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono" />
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">Trabajo Realizado / Cierre Técnico *</label>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Trabajo realizado / cierre técnico *</label>
         <textarea id="rNotaCierre" rows="3" placeholder="Ej: Cambio de rodamiento polea P5 en parada programada, valores normales (1.8 mm/s RMS)." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button onclick="closeModal('resolveModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
-        <button onclick="confirmResolveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white">Confirmar Problema Resuelto</button>
+        <button onclick="confirmResolveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white">Confirmar problema resuelto</button>
       </div>
     </div>
   </div>
@@ -615,7 +615,7 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-sliders text-sky-700"></i>
-          <span>Frecuencias Sugeridas</span>
+          <span>Frecuencias sugeridas</span>
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('freqConfigModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
@@ -657,29 +657,29 @@
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
           <i class="fa-solid fa-notes-medical text-sky-700"></i>
-          <span>Registrar Seguimiento</span>
+          <span>Registrar seguimiento</span>
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('followupModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p id="followupSubtitle" class="text-xs text-slate-500"></p>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Control *</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de control *</label>
           <input type="date" id="fuFecha" aria-label="Fecha de control" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo seguimiento</label>
           <input type="date" id="fuProxima" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-sky-500" />
         </div>
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-500 mb-1">Observación / Parámetro Observado *</label>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Observación / parámetro observado *</label>
         <textarea id="fuNota" rows="3" placeholder="Ej: Se controla temperatura, se mantiene en 96 °C sin aumento. Se solicita inspección de lubricación..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"></textarea>
         <p class="text-[10px] text-slate-500 mt-1">Quedará guardado en la memoria del hallazgo y se reflejará en la nota de Control de Ciclos.</p>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button onclick="closeModal('followupModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
-        <button onclick="saveFollowup()" class="px-4 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Guardar Seguimiento</button>
+        <button onclick="saveFollowup()" class="px-4 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Guardar seguimiento</button>
       </div>
     </div>
   </div>
@@ -725,7 +725,7 @@
         <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
         <button onclick="copyWaText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2">
           <i class="fa-regular fa-copy"></i>
-          <span>Copiar Mensaje</span>
+          <span>Copiar mensaje</span>
         </button>
       </div>
     </div>

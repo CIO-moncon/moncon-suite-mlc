@@ -148,7 +148,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión -->
@@ -171,7 +171,7 @@
 
   <div class="max-w-[1640px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
     <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
       <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
@@ -184,7 +184,7 @@
     <div class="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MAPA INTERACTIVO MULTI-NIVEL Y CRITICIDAD</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Mapa interactivo multi-nivel y criticidad</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30 mono">-28.29083, -70.81222</span>
         </div>
@@ -194,7 +194,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button id="btnCenterPlant" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Centrar el mapa en las coordenadas calibradas de planta">
           <i class="fa-solid fa-crosshairs"></i>
-          <span>Centrar en Planta</span>
+          <span>Centrar en planta</span>
         </button>
 
         <button id="btnTogglePlaceMode" type="button" data-roles="administrador,analista" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-amber-950/30" title="Activar posicionamiento en 1 clic sobre el mapa">
@@ -204,7 +204,7 @@
 
         <button id="btnExportPdfTop" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar resumen de criticidad por área y nivel en PDF corporativo">
           <i class="fa-regular fa-file-pdf"></i>
-          <span>Exportar PDF Áreas</span>
+          <span>Exportar PDF áreas</span>
         </button>
 
         <div id="themeToggleSlot" class="flex items-center gap-2"></div>
@@ -218,7 +218,7 @@
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Indicadores clave de criticidad">
       <article class="mp-card mp-card--info">
         <div class="mp-card__head">
-          <h2 class="mp-card__title">Activos Geolocalizados</h2>
+          <h2 class="mp-card__title">Activos geolocalizados</h2>
           <span class="mp-chip mp-chip--info"><i class="fa-solid fa-map-pin"></i> Cobertura</span>
         </div>
         <span id="kpiGeolocated" class="mp-metric mp-metric--info">0 / 0</span>
@@ -227,7 +227,7 @@
 
       <article class="mp-card mp-card--crit">
         <div class="mp-card__head">
-          <h2 class="mp-card__title">Críticos Activos</h2>
+          <h2 class="mp-card__title">Críticos activos</h2>
           <span class="mp-chip mp-chip--crit"><span class="mp-dot mp-dot--crit"></span> Rojo</span>
         </div>
         <span id="kpiCritical" class="mp-metric mp-metric--crit">0</span>
@@ -245,7 +245,7 @@
 
       <article id="kpiHealthCard" class="mp-card mp-card--ok">
         <div class="mp-card__head">
-          <h2 class="mp-card__title">Salud General de Planta</h2>
+          <h2 class="mp-card__title">Salud general de planta</h2>
           <span id="kpiHealthChip" class="mp-chip mp-chip--ok"><i class="fa-solid fa-heart-pulse"></i> Óptima</span>
         </div>
         <span id="kpiHealthPct" class="mp-metric mp-metric--ok">0%</span>
@@ -270,30 +270,30 @@
         </div>
 
         <div class="md:col-span-3">
-          <label for="filterAreaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Área</label>
+          <label for="filterAreaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por área</label>
           <select id="filterAreaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
             <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div class="md:col-span-3">
-          <label for="filterCritSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Criticidad</label>
+          <label for="filterCritSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por criticidad</label>
           <select id="filterCritSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
             <option value="ALL">Todas las criticidades</option>
             <option value="CRITICO">🔴 Crítico</option>
             <option value="ALERTA">🟡 Alerta</option>
             <option value="NORMAL">🟢 Normal</option>
-            <option value="DETENIDO">⚪ Detenido / Sin datos</option>
+            <option value="DETENIDO">⚪ Detenido / sin datos</option>
           </select>
         </div>
 
         <div class="md:col-span-3">
-          <label for="filterDynamoxSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Capa Sensores Dynamox</label>
+          <label for="filterDynamoxSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Capa sensores Dynamox</label>
           <select id="filterDynamoxSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
             <option value="ALL">Todos los activos</option>
             <option value="WITH_SENSORS">📡 Solo con sensores Dynamox</option>
-            <option value="ONLINE">🟢 Cobertura 100% En Línea</option>
-            <option value="MANUAL">🟠 Con sensores Sin Gateway (Manual)</option>
+            <option value="ONLINE">🟢 Cobertura 100% en línea</option>
+            <option value="MANUAL">🟠 Con sensores sin gateway (manual)</option>
             <option value="ALERT">🔴 Alerta Dynamox (Bat ≤ 50% o > 15d)</option>
           </select>
         </div>
@@ -327,12 +327,12 @@
           <div class="sm:col-span-3">
             <label for="placeLevelSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Nivel destino</label>
             <select id="placeLevelSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-amber-500">
-              <option value="3">Nivel +3 (Altura superior)</option>
-              <option value="2">Nivel +2 (Plataformas)</option>
-              <option value="1">Nivel +1 (Elevado)</option>
-              <option value="0" selected>Nivel 0 — Suelo / Exterior (Satélite)</option>
-              <option value="-1">Nivel -1 (Subterráneo N1)</option>
-              <option value="-2">Nivel -2 (Subterráneo profundo)</option>
+              <option value="3">Nivel +3 (altura superior)</option>
+              <option value="2">Nivel +2 (plataformas)</option>
+              <option value="1">Nivel +1 (elevado)</option>
+              <option value="0" selected>Nivel 0 — suelo / exterior (satélite)</option>
+              <option value="-1">Nivel -1 (subterráneo N1)</option>
+              <option value="-2">Nivel -2 (subterráneo profundo)</option>
             </select>
           </div>
           <div class="sm:col-span-4 flex items-center gap-2">
@@ -341,7 +341,7 @@
               <span>Solo sin ubicar</span>
             </label>
             <span id="placeInstructionPill" class="ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950">
-              1 clic en mapa = Guardar
+              1 clic en mapa = guardar
             </span>
           </div>
         </div>
@@ -392,7 +392,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span id="mapModeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-              <i class="fa-solid fa-satellite mr-1"></i>Nivel 0 · Satelital Esri World Imagery
+              <i class="fa-solid fa-satellite mr-1"></i>Nivel 0 · satelital esri world imagery
             </span>
             <span id="mapLevelCountBadge" class="text-xs font-bold mono text-slate-500">0 pines en este nivel</span>
           </div>
@@ -401,7 +401,7 @@
           <div id="schematicControls" class="hidden flex flex-wrap items-center gap-1.5">
             <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition inline-flex items-center gap-1.5" title="Cargar imagen de plano (PNG, JPG, SVG) para este nivel">
               <i class="fa-solid fa-image"></i>
-              <span>Cargar Plano Piso</span>
+              <span>Cargar plano piso</span>
               <input id="floorPlanFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
             </label>
             <button id="btnClearFloorPlan" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Quitar imagen de plano de este nivel">
@@ -413,7 +413,7 @@
         <div class="relative">
           <div id="plantMap" role="application" aria-label="Mapa interactivo multi-nivel de Mina Los Colorados"></div>
           <div id="mapCursorCoords" class="absolute bottom-2.5 left-2.5 z-[500] px-2.5 py-1 rounded-md bg-slate-950/80 text-slate-100 text-[11px] mono backdrop-blur-sm border border-white/15 pointer-events-none">
-            Lat -28.29083 · Lng -70.81222
+            Lat -28.29083 · lng -70.81222
           </div>
         </div>
       </div>
@@ -423,7 +423,7 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-microchip text-sky-600 mr-1.5"></i>Ficha del Activo MH
+              <i class="fa-solid fa-microchip text-sky-600 mr-1.5"></i>Ficha del activo MH
             </h2>
             <p class="text-[11px] text-slate-500">Haz clic en un pin para inspeccionar</p>
           </div>
@@ -442,7 +442,7 @@
 
           <div class="space-y-1.5">
             <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-600">
-              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Atención Prioritaria (Crítico / Alerta)
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Atención prioritaria (crítico / alerta)
             </h3>
             <div id="quickPriorityList" class="space-y-1.5 max-h-[190px] overflow-y-auto pr-1">
               <p class="text-[11px] text-slate-400">Cargando activos…</p>
@@ -451,7 +451,7 @@
 
           <div class="space-y-1.5">
             <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-              <i class="fa-solid fa-location-crosshairs mr-1"></i>Pendientes de Geolocalizar
+              <i class="fa-solid fa-location-crosshairs mr-1"></i>Pendientes de geolocalizar
             </h3>
             <div id="quickUnlocatedList" class="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
               <p class="text-[11px] text-slate-400">Cargando…</p>
@@ -476,11 +476,11 @@
                 <span id="detailArea" class="font-bold text-slate-800">—</span>
               </div>
               <div>
-                <span class="text-[10px] uppercase font-bold text-slate-400 block">Nivel Vertical</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Nivel vertical</span>
                 <span id="detailLevel" class="font-bold text-slate-800">—</span>
               </div>
               <div class="col-span-2">
-                <span class="text-[10px] uppercase font-bold text-slate-400 block">Coordenadas Guardadas</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Coordenadas guardadas</span>
                 <span id="detailCoords" class="font-mono text-[11px] text-slate-700">Sin coordenadas</span>
               </div>
             </div>
@@ -511,7 +511,7 @@
                 <option value="NORMAL">🟢 NORMAL</option>
                 <option value="ALERTA">🟡 ALERTA</option>
                 <option value="CRITICO">🔴 CRÍTICO</option>
-                <option value="DETENIDO">⚪ DETENIDO / SIN DATOS</option>
+                <option value="DETENIDO">⚪ Detenido / sin datos</option>
               </select>
               <button id="btnSaveQuickCrit" type="button" data-write-action="1" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition" title="Guardar criticidad en activos_criticos/{MH}">
                 Guardar
@@ -534,7 +534,7 @@
           <!-- Último registro de bitácora -->
           <div class="space-y-1.5 mt-auto">
             <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-              <i class="fa-solid fa-book-medical text-sky-600 mr-1"></i>Último Registro de Bitácora
+              <i class="fa-solid fa-book-medical text-sky-600 mr-1"></i>Último registro de bitácora
             </h3>
             <div id="detailLastBitacora" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600">
               Sin registros en bitácora.
@@ -562,7 +562,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">
-            <i class="fa-solid fa-chart-column text-sky-600 mr-1.5"></i>Dashboard de Concentración Crítica en Vivo
+            <i class="fa-solid fa-chart-column text-sky-600 mr-1.5"></i>Dashboard de concentración crítica en vivo
           </h2>
           <p class="text-xs text-slate-500">Ranking automático de áreas por concentración de equipos Críticos y en Alerta, más distribución por nivel vertical.</p>
         </div>
@@ -574,14 +574,14 @@
               <i class="fa-solid fa-fire-flame-curved"></i>
             </span>
             <div class="min-w-0">
-              <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Área Más Crítica</p>
+              <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Área más crítica</p>
               <p id="mostCriticalAreaValue" class="text-xs font-extrabold text-slate-900 truncate">Sin alertas activas</p>
             </div>
           </div>
 
           <button id="btnExportPdfSection" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 transition flex items-center gap-2">
             <i class="fa-regular fa-file-pdf"></i>
-            <span>Exportar Resumen Criticidad por Área (PDF)</span>
+            <span>Exportar resumen criticidad por área (PDF)</span>
           </button>
         </div>
       </div>
@@ -591,7 +591,7 @@
         <div class="lg:col-span-8 glass-card rounded-xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Ranking de Áreas con Mayor Concentración Crítica</h3>
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Ranking de áreas con mayor concentración crítica</h3>
               <p class="text-[11px] text-slate-500">Barras apiladas ordenadas de mayor a menor según equipos Críticos (Rojo) y en Alerta (Ámbar)</p>
             </div>
             <span id="chartAreasCountBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold mono bg-slate-100 text-slate-600">0 áreas</span>
@@ -603,8 +603,8 @@
 
         <div class="lg:col-span-4 glass-card rounded-xl p-4 flex flex-col justify-between gap-3">
           <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Distribución por Nivel Vertical</h3>
-            <p class="text-[11px] text-slate-500">Concentración en Subterráneo (-2, -1), Suelo (0) y Altura (+1 a +3)</p>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Distribución por nivel vertical</h3>
+            <p class="text-[11px] text-slate-500">Concentración en subterráneo (-2, -1), suelo (0) y altura (+1 a +3)</p>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
@@ -634,7 +634,7 @@
       <!-- Tabla Resumen Ranking de Áreas -->
       <div class="glass-card rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Tabla Resumen de Criticidad por Área</h3>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Tabla resumen de criticidad por área</h3>
           <span class="text-[11px] text-slate-500">Haz clic en un área para filtrar el mapa</span>
         </div>
         <div class="mp-table-wrap">
@@ -645,11 +645,11 @@
                 <th>Área</th>
                 <th class="text-center">Total MH</th>
                 <th class="text-center">Geolocalizados</th>
-                <th class="text-center">Críticos (Rojo)</th>
-                <th class="text-center">Alerta (Ámbar)</th>
-                <th class="text-center">Normal (Verde)</th>
+                <th class="text-center">Críticos (rojo)</th>
+                <th class="text-center">Alerta (ámbar)</th>
+                <th class="text-center">Normal (verde)</th>
                 <th class="text-center">Detenido / S.D.</th>
-                <th class="text-center">% Concentración Crít + Alerta</th>
+                <th class="text-center">% Concentración crít + alerta</th>
               </tr>
             </thead>
             <tbody id="areaRankingTableBody">
@@ -669,7 +669,7 @@
     <div role="dialog" aria-modal="true" aria-labelledby="expModalTitle" class="w-full max-w-2xl max-h-[88vh] rounded-2xl glass-card border-t-4 border-t-sky-600 flex flex-col overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-600">Expediente de Activo Crítico</p>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-600">Expediente de activo crítico</p>
           <h2 id="expModalTitle" class="text-base font-extrabold mono text-slate-900">MH----</h2>
         </div>
         <button id="btnCloseExpModal" type="button" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 transition flex items-center justify-center" aria-label="Cerrar expediente">
@@ -684,7 +684,7 @@
           <i class="fa-solid fa-clipboard-check mr-1"></i>Ir a Hallazgos
         </a>
         <a id="expLinkInformeOm" href="./informes-om.html" class="px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition">
-          <i class="fa-solid fa-file-shield mr-1"></i>Abrir Informe OM
+          <i class="fa-solid fa-file-shield mr-1"></i>Abrir informe OM
         </a>
         <button id="btnCloseExpModalFoot" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
           Cerrar
@@ -694,7 +694,7 @@
   </div>
 
   <footer class="portal-footer border-t mt-8 py-4 text-center text-[11px]">
-    MONCON Suite · CPF Ingeniería Ltda · Mina Los Colorados · Mapa Interactivo Multi-Nivel
+    MONCON suite · CPF Ingeniería Ltda · Mina Los Colorados · mapa interactivo Multi-Nivel
   </footer>
 
   <script type="module" src="./js/mapa-planta.js?v=2026-12-20a"></script>

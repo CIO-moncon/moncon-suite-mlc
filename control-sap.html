@@ -44,7 +44,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -67,7 +67,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
   </div>
 
@@ -76,9 +76,9 @@
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">CONTROL GESTIÓN SAP (PMS & KPI)</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Control gestión SAP (PMS & KPI)</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-          <span id="activeWeekBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">IW38 / IW39 · Adherencia PMS</span>
+          <span id="activeWeekBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">IW38 / IW39 · adherencia PMS</span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Seguimiento de órdenes PMS, cumplimiento de adjuntos técnicos, cierres CTEC y reprogramación</p>
       </div>
@@ -92,7 +92,7 @@
 
         <button id="btnNuevaOrden" type="button" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
           <i class="fa-solid fa-plus"></i>
-          <span class="hidden sm:inline">Nueva Orden</span>
+          <span class="hidden sm:inline">Nueva orden</span>
         </button>
 
         <button id="btnWhatsappReport" type="button" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40" title="Generar resumen diario listo para copiar y enviar por WhatsApp a jefatura">
@@ -102,7 +102,7 @@
 
         <button id="btnExportPdfConsolidado" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar Informe PDF Consolidado (KPIs, Gráficos, Resumen por Área, Emergentes y Detalle Operativo al día)">
           <i class="fa-regular fa-file-pdf"></i>
-          <span>Informe PDF Consolidado</span>
+          <span>Informe PDF consolidado</span>
         </button>
 
         <button id="btnExportCsv" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Exportar órdenes filtradas a CSV">
@@ -130,7 +130,7 @@
               <i class="fa-regular fa-calendar mr-1"></i>Mes
             </button>
             <button type="button" data-period-mode="range" class="period-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition text-slate-600 hover:text-slate-900">
-              <i class="fa-solid fa-calendar-days mr-1"></i>Rango Fechas
+              <i class="fa-solid fa-calendar-days mr-1"></i>Rango fechas
             </button>
           </div>
 
@@ -138,7 +138,7 @@
           <div id="periodWeekWrap" class="flex items-center gap-2">
             <label for="weekFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Semana:</label>
             <select id="weekFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500">
-              <option value="ALL">Todas las Semanas</option>
+              <option value="ALL">Todas las semanas</option>
             </select>
           </div>
 
@@ -164,7 +164,7 @@
               <i class="fa-solid fa-industry text-sky-600 mr-1"></i>Área:
             </label>
             <select id="areaFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
-              <option value="ALL">Todas las Áreas</option>
+              <option value="ALL">Todas las áreas</option>
             </select>
           </div>
         </div>
@@ -179,7 +179,7 @@
 
           <button id="btnCerrarSemana" type="button" data-roles="administrador,analista" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition shadow-sm" title="Marcar los PMS pendientes (!= NOTI y != CTEC) del período activo como REPROG con motivo de desviación">
             <i class="fa-solid fa-calendar-check"></i>
-            <span>Cerrar Semana / Pasar Pendientes a Reprogramación</span>
+            <span>Cerrar semana / pasar pendientes a reprogramación</span>
           </button>
         </div>
       </div>
@@ -188,7 +188,7 @@
         <div class="flex items-center gap-2 text-slate-600">
           <i class="fa-solid fa-clock-rotate-left text-blue-600"></i>
           <span>Período activo:</span>
-          <strong id="activePeriodSummary" class="text-slate-900 mono">Todas las Semanas</strong>
+          <strong id="activePeriodSummary" class="text-slate-900 mono">Todas las semanas</strong>
         </div>
         <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
           <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
@@ -201,25 +201,25 @@
     <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
       <div id="kpiCardAdherencia" class="glass-card rounded-xl p-4 border-l-4 border-l-emerald-500 transition">
         <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>% ADHERENCIA PROGRAMA</span>
+          <span>% Adherencia programa</span>
           <i id="kpiAdherenciaIcon" class="fa-solid fa-bullseye text-emerald-600"></i>
         </div>
         <div id="kpiAdherencia" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">—</div>
-        <div id="kpiAdherenciaSub" class="text-[11px] text-slate-500 mt-1">0 / 0 PMS ejecutados · Meta 90%</div>
+        <div id="kpiAdherenciaSub" class="text-[11px] text-slate-500 mt-1">0 / 0 PMS ejecutados · meta 90%</div>
       </div>
 
       <div id="kpiCardConsolidado" class="glass-card rounded-xl p-4 border-l-4 border-l-indigo-500 transition" title="Suma de Programadas Realizadas (OM 3*) + Emergentes Realizadas (OM 2*) comparado contra el Total Programado">
         <div class="flex items-center justify-between text-xs font-semibold text-indigo-700">
-          <span>CONSOLIDADO VS PROG.</span>
+          <span>Consolidado vs prog.</span>
           <i class="fa-solid fa-layer-group text-indigo-600"></i>
         </div>
         <div id="kpiConsolidado" class="mp-tabular text-2xl font-extrabold text-indigo-700 mt-1.5 mono">—</div>
-        <div id="kpiConsolidadoSub" class="text-[11px] text-slate-500 mt-1">0 Prog. + 0 Emerg. vs 0 prog.</div>
+        <div id="kpiConsolidadoSub" class="text-[11px] text-slate-500 mt-1">0 Prog. + 0 emerg. vs 0 prog.</div>
       </div>
 
       <div id="kpiCardAdjuntos" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-blue-400 transition border-l-4 border-l-blue-600">
         <div class="flex items-center justify-between text-blue-700 text-xs font-semibold">
-          <span>ADJUNTOS TÉCNICOS</span>
+          <span>Adjuntos técnicos</span>
           <i class="fa-solid fa-paperclip"></i>
         </div>
         <div id="kpiAdjuntos" class="mp-tabular text-2xl font-extrabold text-blue-700 mt-1.5 mono">0%</div>
@@ -228,7 +228,7 @@
 
       <div id="kpiCardCtec" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-sky-400 transition border-l-4 border-l-sky-500">
         <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
-          <span>CERRADOS (CTEC)</span>
+          <span>Cerrados (CTEC)</span>
           <i class="fa-solid fa-lock"></i>
         </div>
         <div id="kpiCtec" class="mp-tabular text-2xl font-extrabold text-sky-700 mt-1.5 mono">0</div>
@@ -237,7 +237,7 @@
 
       <div id="kpiCardEmergentes" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
         <div class="flex items-center justify-between text-amber-700 text-xs font-semibold">
-          <span>ÓRDENES EMERGENTES</span>
+          <span>Órdenes emergentes</span>
           <i class="fa-solid fa-bolt"></i>
         </div>
         <div id="kpiEmergentes" class="mp-tabular text-2xl font-extrabold text-amber-700 mt-1.5 mono">0</div>
@@ -246,7 +246,7 @@
 
       <div id="kpiCardReprog" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
         <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
-          <span>BANDEJA REPROG</span>
+          <span>Bandeja REPROG</span>
           <i class="fa-solid fa-calendar-xmark"></i>
         </div>
         <div id="kpiReprog" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
@@ -260,7 +260,7 @@
         <div class="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-200">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Tendencia Semanal · % Adherencia vs. Meta
+              <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Tendencia semanal · % adherencia vs. meta
             </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">Evolución semanal de cumplimiento PMS (NOTI + CTEC sobre programadas) según área seleccionada</p>
           </div>
@@ -291,7 +291,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-200">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-chart-column text-indigo-600 mr-1.5"></i>Consolidado de Ejecución · Realizado Programa (OM 3*) + Emergentes (OM 2*) vs. Programado
+              <i class="fa-solid fa-chart-column text-indigo-600 mr-1.5"></i>Consolidado de ejecución · realizado programa (OM 3*) + emergentes (OM 2*) vs. programado
             </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">La barra apilada muestra el trabajo total ejecutado (Programado + Emergente) comparado contra la línea del programa semanal</p>
           </div>
@@ -316,7 +316,7 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar Reporte Excel SAP</h2>
+              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar reporte Excel SAP</h2>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">IW38 / IW39 · .xlsx / .csv</span>
               <span id="savedMappingBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <i class="fa-solid fa-check mr-1"></i>Mapeo automático guardado
@@ -330,13 +330,13 @@
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button id="btnToggleRulesPanel" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-blue-700 border border-blue-200 transition" title="Configurar reglas de auto-clasificación PMS vs Emergente">
-            <i class="fa-solid fa-gears mr-1"></i>Reglas de Clasificación SAP
+            <i class="fa-solid fa-gears mr-1"></i>Reglas de clasificación SAP
           </button>
           <button id="btnResetMapping" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Olvidar el mapeo guardado para re-confirmar columnas en la próxima carga">
             <i class="fa-solid fa-sliders mr-1"></i>Cambiar mapeo
           </button>
           <button id="btnDownloadSampleXlsx" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato SAP IW38 de ejemplo para probar hoy mismo">
-            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel Ejemplo SAP
+            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel ejemplo SAP
           </button>
         </div>
       </div>
@@ -346,7 +346,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-wand-magic-sparkles text-blue-600 mr-1.5"></i>Reglas de Clasificación Automática SAP (PMS vs. Emergente)
+              <i class="fa-solid fa-wand-magic-sparkles text-blue-600 mr-1.5"></i>Reglas de clasificación automática SAP (PMS vs. emergente)
             </h3>
             <p class="text-[11px] text-slate-500 mt-0.5">
               Se aplican automáticamente al importar reportes Excel SAP. Los cambios se guardan en este navegador (<code class="mono">localStorage</code>).
@@ -357,40 +357,40 @@
               <i class="fa-solid fa-rotate-left mr-1"></i>Restablecer
             </button>
             <button id="btnSaveRules" type="button" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white transition">
-              <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Reglas
+              <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar reglas
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <div>
-            <label for="rulePmsClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases Preventivas / Predictivas (PMS)</label>
+            <label for="rulePmsClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases preventivas / predictivas (PMS)</label>
             <input id="rulePmsClasses" type="text" placeholder="PM01, PM02, MP01, MP02" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <p class="text-[10px] text-slate-400 mt-0.5">Separadas por coma. También clasifica PMS si tiene Plan Mant. / Hoja de Ruta.</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Separadas por coma. también clasifica PMS si tiene plan mant. / hoja de ruta.</p>
           </div>
 
           <div>
-            <label for="ruleEmergClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases de Orden Emergentes</label>
+            <label for="ruleEmergClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases de orden emergentes</label>
             <input id="ruleEmergClasses" type="text" placeholder="PM03, ZEM, EMG" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
             <p class="text-[10px] text-slate-400 mt-0.5">Códigos SAP que se marcan directo como Emergente.</p>
           </div>
 
           <div>
-            <label for="ruleEmergPriorities" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Prioridades Emergentes</label>
+            <label for="ruleEmergPriorities" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Prioridades emergentes</label>
             <input id="ruleEmergPriorities" type="text" placeholder="1, EMERGENCIA, URGENTE" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <p class="text-[10px] text-slate-400 mt-0.5">Valores en columna Prioridad que disparan Emergente.</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Valores en columna prioridad que disparan emergente.</p>
           </div>
 
           <div>
-            <label for="ruleEmergKeywords" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Palabras Clave Texto Breve</label>
+            <label for="ruleEmergKeywords" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Palabras clave texto breve</label>
             <input id="ruleEmergKeywords" type="text" placeholder="EMG, EMERG, URGENTE, FALLA, DETENCION" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <p class="text-[10px] text-slate-400 mt-0.5">Si el Texto Breve contiene alguna, clasifica Emergente.</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">Si el texto breve contiene alguna, clasifica emergente.</p>
           </div>
         </div>
 
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
           <input id="ruleSameWeekBreak" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-          <span>Detectar quiebre de programa: marcar como <strong>EMERGENTE</strong> si NO tiene Plan de Mantenimiento y su Fecha de Creación cae en la misma semana operativa.</span>
+          <span>Detectar quiebre de programa: marcar como <strong>EMERGENTE</strong> si NO tiene plan de mantenimiento y su fecha de creación cae en la misma semana operativa.</span>
         </label>
       </div>
     </section>
@@ -405,27 +405,27 @@
 
           <button id="pillReprogBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-400">
             <i class="fa-solid fa-calendar-xmark"></i>
-            <span>Pendientes para Reprogramar (Fin de Semana)</span>
+            <span>Pendientes para reprogramar (fin de semana)</span>
           </button>
 
           <button id="pillSinAdjuntoBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:border-amber-400">
             <i class="fa-solid fa-file-circle-exclamation"></i>
-            <span>Notificados SIN Adjunto (Falta KPI)</span>
+            <span>Notificados SIN adjunto (falta KPI)</span>
           </button>
 
           <button id="pillFaltaCtecBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 hover:border-sky-400">
             <i class="fa-solid fa-unlock-keyhole"></i>
-            <span>Falta Cierre Técnico (NOTI sin CTEC)</span>
+            <span>Falta cierre técnico (NOTI sin CTEC)</span>
           </button>
 
           <button id="pillEmergentesBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:border-amber-300">
             <i class="fa-solid fa-bolt text-amber-600"></i>
-            <span>Solo Emergentes</span>
+            <span>Solo emergentes</span>
           </button>
 
           <button id="pillCicloPendSapBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 hover:border-violet-400" title="Órdenes cuyo equipo/OM ya aparece medido en Ciclos pero aún no tiene cierre CTEC en SAP">
             <i class="fa-solid fa-arrows-rotate text-violet-600"></i>
-            <span>Medido en Ciclos · Falta SAP</span>
+            <span>Medido en ciclos · falta SAP</span>
           </button>
         </div>
 
@@ -443,7 +443,7 @@
 
         <div>
           <select id="tipoFilter" aria-label="Filtrar por tipo de orden" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Tipo Orden: Todos</option>
+            <option value="ALL">Tipo orden: todos</option>
             <option value="PMS_PROGRAMADO">PMS Programado</option>
             <option value="EMERGENTE">Emergente</option>
             <option value="CORRECTIVO">Correctivo</option>
@@ -452,16 +452,16 @@
 
         <div>
           <select id="estadoFilter" aria-label="Filtrar por estado SAP" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Estado SAP: Todos</option>
+            <option value="ALL">Estado SAP: todos</option>
             <option value="PENDIENTE">Pendiente (LIB)</option>
             <option value="NOTI">Notificada (NOTI)</option>
-            <option value="CTEC">Cierre Técnico (CTEC)</option>
+            <option value="CTEC">Cierre técnico (CTEC)</option>
           </select>
         </div>
 
         <div>
           <select id="adjuntoFilter" aria-label="Filtrar por adjunto" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Adjunto: Todos</option>
+            <option value="ALL">Adjunto: todos</option>
             <option value="CON">Con Adjunto OK</option>
             <option value="SIN">Sin Adjunto</option>
           </select>
@@ -477,7 +477,7 @@
       </button>
       <button id="tabBtnCruceCiclosSap" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">
         <i class="fa-solid fa-code-compare"></i>
-        <span>Cruce Ciclos / SAP</span>
+        <span>Cruce ciclos / SAP</span>
         <span id="cruceTabCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700 mono">—</span>
       </button>
     </div>
@@ -498,7 +498,7 @@
           <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
               <th class="py-3 px-3">Semana</th>
-              <th class="py-3 px-3">Orden / Aviso</th>
+              <th class="py-3 px-3">Orden / aviso</th>
               <th class="py-3 px-3">Área / Equipo</th>
               <th class="py-3 px-3">Descripción del Trabajo</th>
               <th class="py-3 px-3">Tipo</th>
@@ -526,7 +526,7 @@
         <div>
           <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
             <i class="fa-solid fa-code-compare text-sky-700"></i>
-            <span>Cruce Ciclos (Planilla Interna) ↔ Control SAP</span>
+            <span>Cruce ciclos (planilla interna) ↔ control SAP</span>
             <span id="cruceHeaderWeek" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 mono">—</span>
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
@@ -535,7 +535,7 @@
         </div>
         <button id="btnExportCruceExcel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Exportar Cruce Excel</span>
+          <span>Exportar cruce Excel</span>
         </button>
       </div>
 
@@ -579,7 +579,7 @@
         </div>
         <div>
           <select id="cruceEstadoFilter" aria-label="Filtrar cruce por estado" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Estado Cruce: Todos</option>
+            <option value="ALL">Estado cruce: todos</option>
             <option value="REVISAR_RESPALDO">Revisar respaldo (NOTI sin medición)</option>
             <option value="FALTA_NOTI">Falta NOTI en SAP</option>
             <option value="FALTA_CTEC_ANEXO">Falta CTEC o adjunto</option>
@@ -589,7 +589,7 @@
         </div>
         <div>
           <select id="cruceAreaFilter" aria-label="Filtrar cruce por área" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-            <option value="ALL">Área: Todas</option>
+            <option value="ALL">Área: todas</option>
           </select>
         </div>
       </div>
@@ -600,18 +600,18 @@
             <tr>
               <th class="py-2.5 px-3">Equipo MH</th>
               <th class="py-2.5 px-3">Área</th>
-              <th class="py-2.5 px-3">Estado Cruce</th>
-              <th class="py-2.5 px-3 text-center">Ciclo 28 d (Planilla)</th>
+              <th class="py-2.5 px-3">Estado cruce</th>
+              <th class="py-2.5 px-3 text-center">Ciclo 28 d (planilla)</th>
               <th class="py-2.5 px-3 text-center">Últ. Medición</th>
               <th class="py-2.5 px-3">OMs (Ciclos / SAP)</th>
               <th class="py-2.5 px-3 text-center">SAP / Adjunto</th>
-              <th class="py-2.5 px-3">Observación Planilla / REPROG</th>
+              <th class="py-2.5 px-3">Observación planilla / REPROG</th>
             </tr>
           </thead>
           <tbody id="cruceTableBody" class="divide-y divide-slate-200 text-xs">
             <tr>
               <td colspan="8" class="py-10 text-center text-slate-500">
-                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-sky-600"></i>Calculando cruce Ciclos ↔ SAP…
+                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-sky-600"></i>Calculando cruce ciclos ↔ SAP…
               </td>
             </tr>
           </tbody>
@@ -647,11 +647,11 @@
             <input id="fNumeroAviso" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
           </div>
           <div>
-            <label for="fSemanaPlanificada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Semana Planificada *</label>
+            <label for="fSemanaPlanificada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Semana planificada *</label>
             <input id="fSemanaPlanificada" type="text" required placeholder="Ej. PMS49-2026" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
           </div>
           <div>
-            <label for="fFechaProgramada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha Programada / Ejec.</label>
+            <label for="fFechaProgramada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha programada / ejec.</label>
             <input id="fFechaProgramada" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
           </div>
         </div>
@@ -669,7 +669,7 @@
             </select>
           </div>
           <div>
-            <label for="fTipoOrden" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo Orden *</label>
+            <label for="fTipoOrden" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo orden *</label>
             <select id="fTipoOrden" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
               <option value="PMS_PROGRAMADO">PMS Programado</option>
               <option value="EMERGENTE">Emergente</option>
@@ -679,7 +679,7 @@
         </div>
 
         <div>
-          <label for="fDescripcionTrabajo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción del Trabajo *</label>
+          <label for="fDescripcionTrabajo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción del trabajo *</label>
           <input id="fDescripcionTrabajo" type="text" required placeholder="Ej. ANALIS.VIBR/TERMOGR.MON.CORREA EF_28D" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
@@ -687,13 +687,13 @@
           <div>
             <label for="fEstadoSAP" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Estado SAP *</label>
             <select id="fEstadoSAP" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
-              <option value="PENDIENTE">PENDIENTE (Abierta / LIB)</option>
-              <option value="NOTI">NOTI (Notificada / Ejecutada)</option>
-              <option value="CTEC">CTEC (Cierre Técnico)</option>
+              <option value="PENDIENTE">PENDIENTE (abierta / LIB)</option>
+              <option value="NOTI">NOTI (notificada / ejecutada)</option>
+              <option value="CTEC">CTEC (cierre técnico)</option>
             </select>
           </div>
           <div>
-            <label for="fMotivoDesviacion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Motivo de Desviación</label>
+            <label for="fMotivoDesviacion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Motivo de desviación</label>
             <select id="fMotivoDesviacion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
               <option value="">— Sin desviación —</option>
             </select>
@@ -707,14 +707,14 @@
           </label>
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 cursor-pointer">
             <input id="fReprogramado" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
-            <span>Marcar en Bandeja de Reprogramación (REPROG)</span>
+            <span>Marcar en bandeja de reprogramación (REPROG)</span>
           </label>
         </div>
 
         <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" data-close-modal="orderModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
           <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
-            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Orden
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar orden
           </button>
         </div>
       </form>
@@ -726,8 +726,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="mappingModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Importación Directa SAP (IW38 / IW39)</p>
-          <h2 id="mappingModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Confirmar Mapeo de Columnas SAP</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Importación directa SAP (IW38 / IW39)</p>
+          <h2 id="mappingModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Confirmar mapeo de columnas SAP</h2>
           <p id="mappingFileInfo" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button type="button" data-close-modal="mappingModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
@@ -778,7 +778,7 @@
           <div class="flex items-center gap-2">
             <button type="button" data-close-modal="mappingModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
             <button id="btnConfirmImport" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
-              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar / Actualizar en Firebase
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar / actualizar en Firebase
             </button>
           </div>
         </div>
@@ -791,8 +791,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="closeWeekModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-rose-700">Cierre de Período · Gestión PMS</p>
-          <h2 id="closeWeekModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Cerrar Semana / Pasar Pendientes a Reprogramación</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-rose-700">Cierre de período · gestión PMS</p>
+          <h2 id="closeWeekModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Cerrar semana / pasar pendientes a reprogramación</h2>
           <p id="closeWeekSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button type="button" data-close-modal="closeWeekModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
@@ -824,7 +824,7 @@
                 <th class="py-2 px-2.5">Semana</th>
                 <th class="py-2 px-2.5">Equipo / Área</th>
                 <th class="py-2 px-2.5">Descripción</th>
-                <th class="py-2 px-2.5">Motivo de Desviación</th>
+                <th class="py-2 px-2.5">Motivo de desviación</th>
               </tr>
             </thead>
             <tbody id="closeWeekTableBody" class="divide-y divide-slate-200"></tbody>
@@ -836,7 +836,7 @@
           <div class="flex items-center gap-2">
             <button type="button" data-close-modal="closeWeekModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
             <button id="btnConfirmCloseWeek" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition shadow-lg shadow-rose-600/20">
-              <i class="fa-solid fa-calendar-check mr-1.5"></i>Confirmar Cierre y Marcar REPROG
+              <i class="fa-solid fa-calendar-check mr-1.5"></i>Confirmar cierre y marcar REPROG
             </button>
           </div>
         </div>
@@ -849,8 +849,8 @@
     <div role="dialog" aria-modal="true" aria-labelledby="whatsappModalTitle" class="glass-card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Informe Diario a Jefatura</p>
-          <h2 id="whatsappModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1.5"></i>Reporte WhatsApp · Actividades Cerradas del Día</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Informe diario a jefatura</p>
+          <h2 id="whatsappModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1.5"></i>Reporte WhatsApp · actividades cerradas del día</h2>
         </div>
         <button type="button" data-close-modal="whatsappModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
           <i class="fa-solid fa-xmark"></i>
@@ -878,7 +878,7 @@
       <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
         <button type="button" data-close-modal="whatsappModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cerrar</button>
         <button id="btnCopyWhatsapp" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-[var(--mp-accent)] hover:opacity-90 text-white border border-[var(--mp-accent-border)] shadow-sm transition inline-flex items-center gap-1.5">
-          <i class="fa-regular fa-copy"></i><span>Copiar Texto</span>
+          <i class="fa-regular fa-copy"></i><span>Copiar texto</span>
         </button>
         <button id="btnOpenWhatsappWeb" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1.5">
           <i class="fa-brands fa-whatsapp"></i>Abrir WhatsApp

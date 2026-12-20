@@ -32,7 +32,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20l" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20m" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -55,7 +55,7 @@
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex flex-wrap items-center justify-between gap-2 w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
     </a>
     <div class="flex flex-wrap items-center gap-3">
       <div id="apiKeyStatusBadge" class="hidden"></div>
@@ -74,7 +74,7 @@
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">DIAGNÓSTICO ESPECTRAL IA · FFT &amp; VIBRACIONES</h1>
           <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-cyan-400/20 text-cyan-100 border border-cyan-400/35">
-            <i class="fa-solid fa-robot mr-1"></i>Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span> · Visión Espectral CPF
+            <i class="fa-solid fa-robot mr-1"></i>Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span> · Visión espectral CPF
           </span>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Análisis asistido por IA de espectros FFT y formas de onda (Dynamox, SKF, Fluke) bajo norma ISO 20816</p>
@@ -83,7 +83,7 @@
       <div class="flex flex-wrap items-center gap-2.5">
         <button id="btnExportPdfTop" type="button" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar Ficha Espectral PDF corporativa">
           <i class="fa-regular fa-file-pdf"></i>
-          <span>Exportar Ficha Espectral PDF</span>
+          <span>Exportar ficha espectral PDF</span>
         </button>
 
         <div id="themeToggleSlot" class="flex items-center gap-2"></div>
@@ -101,7 +101,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-wave-square text-sky-600 mr-1.5"></i>1. Pantallazo de Espectro FFT / Forma de Onda
+              <i class="fa-solid fa-wave-square text-sky-600 mr-1.5"></i>1. Pantallazo de espectro FFT / forma de onda
             </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">
               Pega directamente con <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-bold mono">Ctrl + V</kbd>, arrastra una captura o sube desde archivo/cámara.
@@ -110,7 +110,7 @@
           <div class="flex items-center gap-2">
             <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition inline-flex items-center gap-1.5">
               <i class="fa-solid fa-upload text-sky-600"></i>
-              <span>Subir Imagen</span>
+              <span>Subir imagen</span>
               <input id="spectrumFileInput" type="file" accept="image/*" class="hidden" />
             </label>
             <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition inline-flex items-center gap-1.5" title="Capturar desde cámara del dispositivo">
@@ -133,13 +133,13 @@
             <div>
               <p class="text-sm font-extrabold text-slate-800">Pega tu pantallazo con <span class="mono text-sky-700">Ctrl + V</span> o arrastra aquí</p>
               <p class="text-xs text-slate-500 mt-1">
-                Compatible con capturas de <strong>Dynamox Web/App</strong>, <strong>SKF @ptitude</strong>, <strong>Fluke</strong> y cualquier analizador FFT (PNG, JPG, WEBP).
+                Compatible con capturas de <strong>Dynamox web/App</strong>, <strong>SKF @ptitude</strong>, <strong>Fluke</strong> y cualquier analizador FFT (PNG, JPG, WEBP).
               </p>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] font-bold text-slate-500">
               <span class="px-2 py-1 rounded-full bg-slate-100 border border-slate-200">Espectro FFT (Hz / CPM)</span>
               <span class="px-2 py-1 rounded-full bg-slate-100 border border-slate-200">Envolvente (gE)</span>
-              <span class="px-2 py-1 rounded-full bg-slate-100 border border-slate-200">Forma de Onda (ms)</span>
+              <span class="px-2 py-1 rounded-full bg-slate-100 border border-slate-200">Forma de onda (ms)</span>
             </div>
           </div>
 
@@ -161,7 +161,7 @@
           <div class="flex items-center justify-between border-b border-slate-200 pb-3">
             <div>
               <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                <i class="fa-solid fa-gears text-blue-600 mr-1.5"></i>2. Contexto Técnico del Equipo (<code class="mono">activos_criticos</code>)
+                <i class="fa-solid fa-gears text-blue-600 mr-1.5"></i>2. Contexto técnico del equipo (<code class="mono">activos_criticos</code>)
               </h2>
               <p class="text-[11px] text-slate-500 mt-0.5">Entrega RPM, eje y componente para calcular armónicos exactos.</p>
             </div>
@@ -171,16 +171,16 @@
           <!-- Código MH -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="mhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código Equipo (MH) *</label>
+              <label for="mhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código equipo (MH) *</label>
               <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
               <datalist id="mhDatalist"></datalist>
             </div>
             <div>
-              <label for="colectorSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Equipo / Plataforma</label>
+              <label for="colectorSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Equipo / plataforma</label>
               <select id="colectorSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
                 <option value="Dynamox">Dynamox (DynaLogger)</option>
                 <option value="SKF">SKF (@ptitude / Microlog)</option>
-                <option value="Fluke">Fluke (810 / Vibraciones)</option>
+                <option value="Fluke">Fluke (810 / vibraciones)</option>
                 <option value="Otro analizador FFT">Otro analizador FFT</option>
               </select>
             </div>
@@ -214,13 +214,13 @@
               </datalist>
             </div>
             <div>
-              <label for="direccionSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Dirección de Medición *</label>
+              <label for="direccionSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Dirección de medición *</label>
               <select id="direccionSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
                 <option value="Horizontal">Horizontal (H)</option>
                 <option value="Vertical">Vertical (V)</option>
                 <option value="Axial">Axial (A)</option>
                 <option value="Triaxial (H / V / A)">Triaxial (H / V / A)</option>
-                <option value="Envolvente / Aceleración">Envolvente / Aceleración</option>
+                <option value="Envolvente / Aceleración">Envolvente / aceleración</option>
               </select>
             </div>
           </div>
@@ -253,7 +253,7 @@
         <div class="pt-3 border-t border-slate-200 space-y-2">
           <button id="btnAnalyzeSpectrum" type="button" class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-brain"></i>
-            <span id="btnAnalyzeLabel">Analizar Espectro con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
+            <span id="btnAnalyzeLabel">Analizar espectro con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
           </button>
           <p id="panchaSpectrumStatus" class="hidden"></p>
           <p class="text-[10px] text-center text-slate-500">
@@ -271,7 +271,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="space-y-1.5 min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Falla / Patrón Detectado</span>
+              <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Falla / patrón detectado</span>
               <span id="resultSeverityBadge" class="mp-chip mp-chip--ok">NORMAL</span>
               <span id="resultConfidenceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 mono">Confianza: —</span>
             </div>
@@ -292,7 +292,7 @@
         <div class="glass-card rounded-xl p-5 lg:col-span-7 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-              <i class="fa-solid fa-chart-simple text-sky-600 mr-1.5"></i>Lectura de Picos e Interpretación Técnica
+              <i class="fa-solid fa-chart-simple text-sky-600 mr-1.5"></i>Lectura de picos e interpretación técnica
             </h3>
             <span class="text-[10px] font-bold text-slate-500 uppercase">Norma ISO 20816</span>
           </div>
@@ -303,7 +303,7 @@
                 <tr>
                   <th class="py-2 px-3">Frecuencia / Orden</th>
                   <th class="py-2 px-3">Amplitud Est.</th>
-                  <th class="py-2 px-3">Interpretación Espectral</th>
+                  <th class="py-2 px-3">Interpretación espectral</th>
                 </tr>
               </thead>
               <tbody id="resultPeaksBody" class="divide-y divide-slate-200 text-xs"></tbody>
@@ -311,7 +311,7 @@
           </div>
 
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
-            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Análisis Técnico Detallado</p>
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Análisis técnico detallado</p>
             <p id="resultInterpretacionText" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">—</p>
           </div>
         </div>
@@ -323,7 +323,7 @@
               <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
                 <i class="fa-solid fa-screwdriver-wrench text-emerald-600 mr-1.5"></i>Recomendación Operativa para SAP
               </h3>
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Acción Sugerida</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Acción sugerida</span>
             </div>
 
             <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
@@ -331,7 +331,7 @@
             </div>
 
             <div id="resultVerificacionesWrap" class="space-y-2">
-              <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Verificaciones Complementarias en Terreno</p>
+              <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Verificaciones complementarias en Terreno</p>
               <ul id="resultVerificacionesList" class="list-disc pl-5 text-xs text-slate-700 space-y-1"></ul>
             </div>
           </div>
@@ -346,17 +346,17 @@
             <div class="grid grid-cols-1 gap-2">
               <button id="btnSaveBitacora" type="button" data-roles="administrador,analista" class="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
                 <i class="fa-solid fa-book-medical"></i>
-                <span>Guardar en Bitácora del Activo (<code class="mono">activos_criticos</code>)</span>
+                <span>Guardar en bitácora del activo (<code class="mono">activos_criticos</code>)</span>
               </button>
 
               <button id="btnTransferInformeOm" type="button" class="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
                 <i class="fa-solid fa-file-export"></i>
-                <span>Transferir Diagnóstico a Informe OM</span>
+                <span>Transferir diagnóstico a informe OM</span>
               </button>
 
               <button id="btnExportPdfBottom" type="button" class="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
                 <i class="fa-regular fa-file-pdf"></i>
-                <span>Exportar Ficha Espectral PDF</span>
+                <span>Exportar ficha espectral PDF</span>
               </button>
             </div>
           </div>
@@ -369,7 +369,7 @@
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-            <i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-1.5"></i>Bitácora Espectral IA del Activo (<span id="bitacoraMhLabel" class="mono">Sin seleccionar</span>)
+            <i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-1.5"></i>Bitácora espectral IA del activo (<span id="bitacoraMhLabel" class="mono">Sin seleccionar</span>)
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">Diagnósticos espectrales guardados en <code class="mono">activos_criticos/{MH}/bitacora</code></p>
         </div>
