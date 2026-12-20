@@ -163,12 +163,20 @@ html[data-skin="hark"] body {
 }
 
 html[data-skin="hark"] .mono,
-html[data-skin="hark"] .dia-cifra-mono,
-html[data-skin="hark"] .font-mono,
-html[data-skin="hark"] .dia-tarjeta__valor,
-html[data-skin="hark"] .score-ring {
+html[data-skin="hark"] .font-mono {
   font-family: var(--font-mono) !important;
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Cifras (KPI, métricas, puntajes): Geist proporcional con dígitos tabulares */
+html[data-skin="hark"] .mp-tabular,
+html[data-skin="hark"] .mp-metric,
+html[data-skin="hark"] .dia-cifra-mono,
+html[data-skin="hark"] .dia-tarjeta__valor,
+html[data-skin="hark"] .score-ring {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 html[data-skin="hark"] .dia-titulo-editorial,
@@ -609,14 +617,15 @@ html[data-skin="hark"] .mp-hero .kpi-exec-card .text-white\/80 {
   color: var(--hark-text-muted) !important;
 }
 
-/* Ritmo editorial Hark: ancho calmado, cifras 40px Geist Mono y contraste nítido */
+/* Ritmo editorial Hark: ancho calmado, cifras 40px Geist (dígitos tabulares) y contraste nítido */
 html[data-skin="hark"] body:has(.mp-hero) main {
   max-width: 1240px !important;
   gap: 20px !important;
 }
 
 html[data-skin="hark"] .mp-hero .kpi-exec-card [id^="kpi"]:not(i) {
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums lining-nums;
   font-size: 40px !important;
   line-height: 1 !important;
   font-weight: 500 !important;

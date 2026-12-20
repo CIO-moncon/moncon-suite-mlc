@@ -211,7 +211,7 @@ html[data-theme="dark"] body.ciclo-dia-activo [data-zona-datos="neutra"] {
 }
 
 .dia-cifra-mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -253,7 +253,7 @@ html[data-theme="dark"] body.ciclo-dia-activo [data-zona-datos="neutra"] {
 }
 
 .dia-tarjeta__valor {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums lining-nums;
   font-size: 1.75rem;
   font-weight: 800;

@@ -73,9 +73,9 @@
       border-left-color: var(--status-crit, #EF4444);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-19s5" />
-  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-19b" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20d" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20f" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
@@ -189,7 +189,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
                   <span>Críticos Activos</span>
                 </div>
-                <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiCriticosActivosSub" class="text-[11px] text-rose-100/80 mt-1 truncate" data-skel="linea"></div>
               </a>
 
@@ -198,7 +198,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Hallazgos Activos</span>
                 </div>
-                <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiHallazgosActivosSub" class="text-[11px] text-blue-100/70 mt-1 truncate" data-skel="linea"></div>
               </a>
 
@@ -207,7 +207,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Equipos MH / Avance Ciclo</span>
                 </div>
-                <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
@@ -216,7 +216,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Sensores Dynamox</span>
                 </div>
-                <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
             </div>
@@ -235,7 +235,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Adherencia PMS Semanal</span>
                 </div>
-                <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapAdherenciaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
@@ -244,7 +244,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Notificados SIN Adjunto</span>
                 </div>
-                <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapSinAdjuntoSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
@@ -253,7 +253,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Para Reprogramar (REPROG)</span>
                 </div>
-                <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapReprogSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
 
@@ -262,7 +262,7 @@
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Emergentes Semana</span>
                 </div>
-                <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
+                <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
               </a>
             </div>
@@ -1234,7 +1234,7 @@
       const adhIcon = document.getElementById('kpiSapAdherenciaIcon');
       if (adhEl) {
         adhEl.textContent = adherenciaPct !== null ? `${adherenciaPct.toFixed(1)}%` : '—';
-        adhEl.className = 'mt-2 text-2xl sm:text-[1.7rem] font-extrabold mono tabular-nums mp-tabular ' + (
+        adhEl.className = 'mt-2 text-2xl sm:text-[1.7rem] font-extrabold tabular-nums mp-tabular ' + (
           adherenciaPct === null
             ? 'text-white'
             : adherenciaPct >= metaKpi

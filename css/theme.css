@@ -219,11 +219,15 @@ input[type="date"] {
 }
 
 .mono,
-.font-mono,
+.font-mono {
+  font-family: var(--mp-font-mono);
+}
+
+/* Cifras y métricas: Geist proporcional con dígitos tabulares (no monoespaciada). */
 .mp-tabular,
 .mp-metric,
 .mp-table .num {
-  font-family: var(--mp-font-mono);
+  font-family: var(--mp-font-sans);
 }
 
 
@@ -545,7 +549,7 @@ body.mp-terreno input:not([type="checkbox"]):not([type="radio"]) {
 .mp-tabular,
 .mp-metric,
 .mp-table .num {
-  font-family: var(--mp-font-mono);
+  font-family: var(--mp-font-sans);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
