@@ -45,7 +45,7 @@ function createMockFetch({
   role = 'analista',
   activo = true,
   groqModels = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
-  openRouterModels = ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-26b-a4b-it:free'],
+  openRouterModels = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'],
   onChat
 } = {}) {
   const fetchImpl = async (url, opts = {}) => {
@@ -236,7 +236,7 @@ test('Failover ante 404, 429, timeout y 402 + exclusión 404 y cooldown 429', as
     'qwen/qwen3.8-27b',
     '@cf/openai/gpt-oss-20b',
     'google/gemma-4-31b-it:free',
-    'nvidia/nemotron-3.5-super-vl:free'
+    'google/gemma-4-26b-a4b-it:free'
   ]);
 
   attempted.length = 0;
@@ -259,7 +259,7 @@ test('Diagnóstico /api/pancha/diagnostico solo admin y prueba cada ruta por sep
   );
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.rutas.length, 7);
+  assert.equal(data.rutas.length, 6);
 });
 
 test('extractJsonCandidate extrae JSON válido desde texto con razonamiento', () => {

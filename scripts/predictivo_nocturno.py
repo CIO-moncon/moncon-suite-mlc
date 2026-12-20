@@ -7,7 +7,7 @@ Lee la RTDB con cuenta de servicio, calcula:
     marcada como "baja confianza" con pocas mediciones).
   - Vida útil remanente (RUL) con NASA ProgPy cuando aplica.
   - Detección de anomalías con STUMPY (BSD-3) y PyOD (BSD-2).
-  - Confiabilidad Weibull / MTBF con lifelines (MIT) y reliability (LGPL-3).
+  - Confiabilidad Weibull / MTBF con lifelines (MIT).
   - Alarmas estadísticas por punto (media + 3*sigma).
 Escribe los resultados únicamente en `resultados_predictivos_v1/{mh}`.
 """

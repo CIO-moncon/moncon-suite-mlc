@@ -31,7 +31,7 @@ y gratuitos. No se agrega código AGPL ni de licencia no declarada.
 | `informes-om.html` | Informes técnicos por equipo | Ficha del equipo y sus componentes, cambios de componente, informes por OM/MH y total de informes precalculado para el portal. |
 | `analisis-aceite.html` | Análisis de aceite | Muestras por equipo y componente (horas de aceite y componente, ISO 4406, viscosidad), condición normal, seguimiento (A1) o aviso (A2), recomendación y aviso SAP. |
 | `mediciones-tag.html` | Mediciones por TAG | Historial de mediciones por punto y TAG, con importación incremental. |
-| `espectros-ia.html` | Diagnóstico espectral | Lectura de capturas FFT y forma de onda (Dynamox, SKF, Fluke) bajo ISO 20816. **Pendiente:** hoy usa Gemini 2.5 Flash, que no es abierto; debe pasar a un modelo abierto vía el Worker. |
+| `espectros-ia.html` | Diagnóstico espectral | Lectura de capturas FFT y forma de onda (Dynamox, SKF, Fluke) bajo ISO 20816. Usa Gemma 4 (Apache-2.0) a través del Worker. |
 | `mapa-planta.html` | Mapa de planta | Mapa multinivel de activos con criticidad, críticos activos y equipos en alerta. |
 | `biblioteca.html` | Biblioteca técnica | Conceptos por nivel, glosario, guía por máquina, buscador de fallas y simulador de espectros. No escribe en la base. |
 | `usuarios.html` | Usuarios y roles | Aprobación de solicitudes @ndtcpf.cl y gestión de perfiles (administrador, analista, usuario). Solo administradores. |
@@ -65,8 +65,6 @@ Bot de preguntas sobre los datos de la suite. Responde con cifras calculadas en 
 - Cargar los secretos `FIREBASE_SERVICE_ACCOUNT_JSON` y `RTDB_BACKUP_PASSPHRASE` para que corran
   respaldo y predictivo.
 - RUL sin datos de RMS ni temperatura: Dynamox no los exporta en el Excel actual.
-- `espectros-ia` usa Gemini (no abierto) y `predictivo_nocturno.py` usa `reliability` (LGPL-3):
-  reemplazar por alternativas con licencias permitidas.
 
 ## Tecnología y licencias
 
@@ -77,7 +75,7 @@ Bot de preguntas sobre los datos de la suite. Responde con cifras calculadas en 
 | Geist (fuente) | OFL-1.1 |
 | DuckDB-WASM, Perspective | MIT / Apache-2.0 |
 | Python nocturno: Chronos-Bolt, STUMPY, PyOD, lifelines, ProgPy | Apache-2.0 / BSD / MIT / NASA OSA |
-| Modelos de Pancha: gpt-oss | Apache-2.0 |
+| Modelos de IA: gpt-oss, Qwen, Gemma 4 (visión) | Apache-2.0 |
 
 Firebase (Auth y Realtime Database), Cloudflare Workers y GitHub Pages son servicios gratuitos
 de terceros, no open source; el código que corre sobre ellos sí lo es.

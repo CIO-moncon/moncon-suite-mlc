@@ -2,9 +2,8 @@
 // DIAGNÓSTICO ESPECTRAL IA — FFT & VIBRACIONES (MONCON Suite)
 // ----------------------------------------------------------------------------
 // Conectado a:
-//   - Firebase RTDB: configuracion_ia/gemini_api_key (respaldo localStorage)
 //   - Firebase RTDB: activos_criticos/{MH} (lectura, bitácora y criticidad)
-//   - Gemini Vision API: gemini-2.5-flash:generateContent
+//   - Worker Pancha (/api/pancha/analizar): Gemma 4 visión, Apache-2.0
 //   - Exportación PDF corporativa: js/pdf-report.js
 //   - Transferencia a Informes OM: informes-om.html
 // ============================================================================
@@ -315,7 +314,7 @@ function renderBitacoraIa(mh) {
 }
 
 // ============================================================================
-// MOTOR DE ANÁLISIS TÉCNICO CON GEMINI 2.5 FLASH VISION
+// MOTOR DE ANÁLISIS TÉCNICO CON MODELO DE VISIÓN ABIERTO (GEMMA 4, APACHE-2.0)
 // ============================================================================
 
 function buildVibrationExpertPrompt(ctx) {
@@ -364,7 +363,7 @@ Responde EXCLUSIVAMENTE en formato JSON válido en español (Chile), sin texto a
 }`;
 }
 
-function parseGeminiJsonResponse(rawText) {
+function parseVisionJsonResponse(rawText) {
   const cleaned = String(rawText || '')
     .trim()
     .replace(/^```json\s*/i, '')
@@ -380,7 +379,7 @@ function parseGeminiJsonResponse(rawText) {
     if (start >= 0 && end > start) {
       return JSON.parse(cleaned.slice(start, end + 1));
     }
-    throw new Error('La respuesta de Gemini no pudo interpretarse como JSON estructurado.');
+    throw new Error('La respuesta del modelo no pudo interpretarse como JSON estructurado.');
   }
 }
 

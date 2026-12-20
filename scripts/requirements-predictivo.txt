@@ -6,7 +6,6 @@ scipy>=1.13.0
 stumpy>=1.13.0       # BSD-3-Clause
 pyod>=2.0.0          # BSD-2-Clause
 lifelines>=0.29.0    # MIT
-reliability>=0.8.16  # LGPL-3.0 (solo como librería)
 progpy>=1.7.0        # NASA Open Source Agreement (NOSA)
 chronos-forecasting>=1.4.0  # Apache-2.0 (Chronos-Bolt tiny en CPU)
 pyarrow>=17.0.0              # Apache-2.0 (copia nocturna a Parquet)

@@ -810,7 +810,6 @@ export const CONFIG_PLANTA = {
       { id: 'groq_qwen38_27b', proveedor: 'groq', nivel: 2, prioridad: 24, habilitado: true, soportaVision: false, modelo: 'qwen/qwen3.8-27b' },
       { id: 'cf_workers_ai_gpt_oss_20b', proveedor: 'workers_ai', nivel: 3, prioridad: 30, habilitado: true, soportaVision: false, modelo: '@cf/openai/gpt-oss-20b' },
       { id: 'openrouter_gemma4_31b', proveedor: 'openrouter', nivel: 4, prioridad: 40, habilitado: true, soportaVision: true, modelo: 'google/gemma-4-31b-it:free' },
-      { id: 'openrouter_nemotron35_vl', proveedor: 'openrouter', nivel: 4, prioridad: 42, habilitado: true, soportaVision: true, modelo: 'nvidia/nemotron-3.5-super-vl:free' },
       { id: 'openrouter_gemma4_26b', proveedor: 'openrouter', nivel: 4, prioridad: 44, habilitado: true, soportaVision: true, modelo: 'google/gemma-4-26b-a4b-it:free' }
     ]
   },

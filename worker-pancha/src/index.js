@@ -9,7 +9,7 @@
 //     1) Groq: openai/gpt-oss-120b -> openai/gpt-oss-20b -> qwen/qwen3.8-27b
 //     2) Cloudflare Workers AI: @cf/openai/gpt-oss-20b
 //     3) OpenRouter (:free explícitos, nunca openrouter/free):
-//        google/gemma-4-31b-it:free -> nvidia/nemotron-3.5-super-vl:free -> google/gemma-4-26b-a4b-it:free
+//        google/gemma-4-31b-it:free -> google/gemma-4-26b-a4b-it:free (Apache-2.0)
 // - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
 //   modelos ausentes/retirados automáticamente.
 // - Cooldown en 429; exclusión hasta recarga en 404.
@@ -83,17 +83,6 @@ export const DEFAULT_CASCADE = [
     soportaReasoningEffort: true,
     soportaTools: true,
     prioridad: 40
-  },
-  {
-    id: 'openrouter_nemotron35_vl',
-    proveedor: 'openrouter',
-    endpoint: OPENROUTER_CHAT_URL,
-    modelo: 'nvidia/nemotron-3.5-super-vl:free',
-    soportaVision: true,
-    soportaJsonObject: false,
-    soportaReasoningEffort: true,
-    soportaTools: true,
-    prioridad: 45
   },
   {
     id: 'openrouter_gemma4_26b',
