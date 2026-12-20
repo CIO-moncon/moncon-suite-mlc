@@ -20,7 +20,7 @@ import {
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-18b';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
-import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-19d';
+import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-20c';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [

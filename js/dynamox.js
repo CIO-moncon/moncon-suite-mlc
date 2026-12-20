@@ -36,11 +36,12 @@ import {
   normalizeSensorRecord,
   resumirKpisDynamox,
   sanitizeSensorKey,
+  parcheInventarioDynamox,
   extractTagAndName,
   construirFilasDynamoxDesdeExcel,
   construirLecturaDynamox,
   fechaHoraDescargaIso
-} from './dynamox-core.js?v=2026-12-19d';
+} from './dynamox-core.js?v=2026-12-20c';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -995,7 +996,26 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       diff
     });
-    if (!confirmar || diff.nuevas.length === 0) {
+    if (!confirmar && diff.nuevas.length > 0) {
+      return;
+    }
+
+    // Inventario (batería, gateway, conexión, última descarga): solo lo que cambió.
+    // Se compara contra la base recién leída, no contra la copia local.
+    const invSnap = await get(ref(db, COLLECTION_PATH));
+    const inv = parcheInventarioDynamox(rows, invSnap.val() || {}, {
+      gateways: Array.isArray(gateways) ? gateways : [],
+      packStats,
+      llaveGateway: sanitizeKey
+    });
+    if (Object.keys(inv.parche).length) {
+      await update(ref(db, COLLECTION_PATH), inv.parche);
+    }
+    const textoInv = `Inventario: ${inv.nuevos} nuevos, ${inv.conCambios} con cambios, ${inv.sinCambios} sin cambios`;
+    if (diff.nuevas.length === 0) {
+      logAudit('importar_inventario', fileName, textoInv);
+      cargarSensoresDynamox(true);
+      toast(`Sin lecturas nuevas. ${textoInv}.`, 'success');
       return;
     }
 
@@ -1030,7 +1050,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     );
     cargarSensoresDynamox(true);
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
-    toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
+    toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}. ${textoInv}.`, 'success');
   } catch (err) {
     console.error('Error ejecutando Upsert incremental en Firebase:', err);
     const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';

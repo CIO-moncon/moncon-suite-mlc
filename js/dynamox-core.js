@@ -669,3 +669,86 @@ export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { se
 
   return { rows: results, skipped };
 }
+
+// ---------------------------------------------------------------------------
+// Inventario de sensores: parche solo con lo que cambió
+// ---------------------------------------------------------------------------
+// Cada carga trae unos 7 archivos (batería, gateways, sensorización, colecta…).
+// El inventario (moncon_sensores_dynamox_v1) se actualiza campo por campo: un
+// sensor nuevo se agrega completo, uno existente solo recibe los campos que
+// cambiaron y uno igual no se toca. Las marcas de tiempo no cuentan como cambio.
+const CAMPOS_IGNORADOS_INVENTARIO = new Set(['actualizadoEn', 'updatedAt', 'updatedBy']);
+
+function valorComparable(v) {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+
+/**
+ * @param {Array<{key:string,payload:object}>} filas  filas del pack (buildPackImportResult)
+ * @param {object} actual   nodo actual del inventario
+ * @param {object} [o]
+ * @param {Array}  [o.gateways]  gateways del pack
+ * @param {object} [o.packStats]
+ * @param {number} [o.ahora]
+ * @param {(raw:string)=>string} [o.llaveGateway]
+ * @returns {{ parche: object, nuevos: number, conCambios: number, sinCambios: number, gatewaysCambiados: number }}
+ */
+export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
+  const ahora = o.ahora || Date.now();
+  const llaveGw = o.llaveGateway || ((s) => String(s || '').replace(/[.#$\[\]\/]/g, '_'));
+  const parche = {};
+  let nuevos = 0;
+  let conCambios = 0;
+  let sinCambios = 0;
+  (filas || []).forEach((r) => {
+    if (!r || !r.key || !r.payload) return;
+    const previo = actual && actual[r.key];
+    if (!previo || typeof previo !== 'object') {
+      parche[r.key] = { ...r.payload, updatedAt: ahora };
+      nuevos += 1;
+      return;
+    }
+    let cambio = false;
+    Object.entries(r.payload).forEach(([campo, valor]) => {
+      if (CAMPOS_IGNORADOS_INVENTARIO.has(campo)) return;
+      if (valor === undefined) return;
+      if (valorComparable(valor) === valorComparable(previo[campo])) return;
+      parche[`${r.key}/${campo}`] = valor;
+      cambio = true;
+    });
+    if (cambio) {
+      parche[`${r.key}/updatedAt`] = ahora;
+      conCambios += 1;
+    } else {
+      sinCambios += 1;
+    }
+  });
+
+  let gatewaysCambiados = 0;
+  const gwActual = (actual && actual._gateways) || {};
+  (o.gateways || []).forEach((g) => {
+    const k = llaveGw(g.gatewayId || g.gatewayDyid || g.gatewayName);
+    if (!k) return;
+    const nuevo = {
+      gatewayId: g.gatewayId || '',
+      gatewayDyid: g.gatewayDyid || '',
+      gatewayName: g.gatewayName || g.gatewayDyid || k,
+      connectivity: g.connectivity || '',
+      lastConnectivity: g.lastConnectivity || '',
+      lastCollection: g.lastCollection || '',
+      spotCount: Number(g.spotCount || 0)
+    };
+    if (JSON.stringify(nuevo) === JSON.stringify(gwActual[k] || null)) return;
+    parche[`_gateways/${k}`] = nuevo;
+    gatewaysCambiados += 1;
+  });
+
+  const st = o.packStats;
+  const metaActual = (actual && actual._meta_pack) || {};
+  if (st && typeof st.skippedUnsensorized === 'number' && st.skippedUnsensorized !== metaActual.unsensorizedCount) {
+    parche._meta_pack = { unsensorizedCount: st.skippedUnsensorized, updatedAt: new Date(ahora).toISOString() };
+  }
+  return { parche, nuevos, conCambios, sinCambios, gatewaysCambiados };
+}
