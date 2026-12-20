@@ -41,6 +41,13 @@
       border-color: rgba(125, 211, 252, 0.45);
       box-shadow: 0 14px 28px -14px rgba(2, 6, 23, 0.55);
     }
+    .kpi-exec-card {
+      cursor: pointer;
+    }
+    .kpi-exec-card:focus-visible {
+      outline: 3px solid currentColor;
+      outline-offset: 3px;
+    }
     .kpi-exec-card--crit {
       border-left: 4px solid var(--status-crit, #EF4444);
     }
@@ -181,10 +188,6 @@
               <a id="kpiCriticosCard" href="./mapa-planta.html" class="kpi-exec-card group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
                   <span>Críticos Activos</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-fire text-rose-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiCriticosActivosSub" class="text-[11px] text-rose-100/80 mt-1 truncate" data-skel="linea"></div>
@@ -194,10 +197,6 @@
               <a href="./hallazgos.html" class="kpi-exec-card group" title="Abrir Hallazgos y Seguimiento en Terreno">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Hallazgos Activos</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiHallazgosActivosSub" class="text-[11px] text-blue-100/70 mt-1 truncate" data-skel="linea"></div>
@@ -207,10 +206,6 @@
               <a href="./ciclos.html" class="kpi-exec-card group" title="Abrir Control de Ciclos y Proyección PMS">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Equipos MH / Avance Ciclo</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-gauge-high text-sky-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums" data-skel="linea"></div>
@@ -220,10 +215,6 @@
               <a href="./sensores-dynamox.html" class="kpi-exec-card group" title="Abrir Control de Sensores Dynamox">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Sensores Dynamox</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-tower-broadcast text-cyan-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
@@ -243,10 +234,6 @@
               <a href="./control-sap.html" class="kpi-exec-card group" title="Abrir Control Gestión SAP (PMS & KPI)">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Adherencia PMS Semanal</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i id="kpiSapAdherenciaIcon" class="fa-solid fa-bullseye text-emerald-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapAdherenciaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
@@ -256,10 +243,6 @@
               <a href="./informes-om.html" class="kpi-exec-card group" title="Abrir Informes Técnicos OM / Respaldo SAP">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Notificados SIN Adjunto</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-file-circle-exclamation text-amber-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapSinAdjuntoSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
@@ -269,10 +252,6 @@
               <a href="./control-sap.html" class="kpi-exec-card group" title="Ver Bandeja de Reprogramación en Control SAP">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Para Reprogramar (REPROG)</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-calendar-xmark text-rose-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapReprogSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
@@ -282,10 +261,6 @@
               <a href="./control-sap.html" class="kpi-exec-card group" title="Ver Órdenes Emergentes en Control SAP">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
                   <span>Emergentes Semana</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-bolt text-amber-300"></i>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
-                  </span>
                 </div>
                 <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular" data-skel="valor"></div>
                 <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums" data-skel="linea"></div>
