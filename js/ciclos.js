@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-19x';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -490,7 +490,7 @@ function initFirebaseSync() {
     startAt(desdeVentanaIso),
     limitToLast(VENTANA_CICLOS.limiteRegistros)
   );
-  onValue(qCiclosVentana, async (snapshot) => {
+  escuchar(() => onValue(qCiclosVentana, async (snapshot) => {
     ciclosLoadedSources.records = true;
     const dataV2 = snapshot.val();
     if (dataV2 && Object.keys(dataV2).length > 0) {
@@ -519,11 +519,11 @@ function initFirebaseSync() {
     setSyncBadgeState('error', 'Error sincronizando ciclos');
     notifyUser('No se pudo leer el historial de ciclos desde Firebase: ' + error.message, 'error');
     scheduleRenderAll();
-  });
+  }));
 
   // #12: solo claves MH (orderByKey MH…MH\uf8ff); _ruf_rul y otras internas no se bajan.
   const qConfigMh = consultaClavesMh(NODE_CONFIG);
-  onValue(qConfigMh, (snapshot) => {
+  escuchar(() => onValue(qConfigMh, (snapshot) => {
     ciclosLoadedSources.config = true;
     const raw = snapshot.val() || {};
     // Solo configuración de equipos MH; las claves internas (p. ej. _ruf_rul) jamás se tocan.
@@ -534,11 +534,11 @@ function initFirebaseSync() {
     ciclosLoadedSources.config = true;
     console.error('Error sincronizando configuración de ciclos:', error);
     scheduleRenderAll();
-  });
+  }));
 
   // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo.
   // La ventana va por fechaInspeccion (indexado): por clave dejaba fuera a los MH de número bajo (MH2712).
-  onValue(query(ref(db, NODE_HISTORIAL_OM), orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm), limitToLast(VENTANA_CICLOS.limiteHistorialOm)), (snapshot) => {
+  escuchar(() => onValue(query(ref(db, NODE_HISTORIAL_OM), orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm), limitToLast(VENTANA_CICLOS.limiteHistorialOm)), (snapshot) => {
     ciclosLoadedSources.historial = true;
     historialInformesMap = snapshot.val() || {};
     scheduleRenderAll();
@@ -546,7 +546,7 @@ function initFirebaseSync() {
     ciclosLoadedSources.historial = true;
     console.warn('Lectura opcional de historial_informes no disponible:', error);
     scheduleRenderAll();
-  });
+  }));
 
   // #12: Ciclos solo cruza fechas de descarga; no necesita tiempo real del inventario.
   // Una lectura con copia local de 15 min (antes: onValue al nodo completo).
@@ -568,7 +568,7 @@ function initFirebaseSync() {
   });
 
   // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)
-  onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)), async (snapshot) => {
+  escuchar(() => onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)), async (snapshot) => {
     let val = snapshot.val();
     if (!val || Object.keys(val).length === 0) {
       const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);
@@ -578,7 +578,7 @@ function initFirebaseSync() {
     scheduleRenderAll();
   }, (error) => {
     console.warn('Lectura opcional de Control SAP no disponible:', error);
-  });
+  }));
 }
 
 // ============================================================================

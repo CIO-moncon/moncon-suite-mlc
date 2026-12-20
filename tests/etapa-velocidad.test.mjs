@@ -150,3 +150,16 @@ test('#2 portal: con la ventana llena, la copia local no se cuela en los 400 má
   assert.ok('viejo' in r, 'los informes antiguos siguen sumando al conteo total');
   assert.deepEqual(Object.keys(ventanaHistorialOm(r)).sort(), Object.keys(vivo).sort());
 });
+
+test('#15: Ciclos, Centro, Control SAP, Pancha-propuestas y heatmap liberan sus escuchas en pagehide', () => {
+  for (const f of ['ciclos', 'centro-operaciones', 'control-sap', 'pancha-propuestas', 'portal-heatmap']) {
+    const src = fs.readFileSync(`js/${f}.js`, 'utf8');
+    assert.match(src, /import \{[^}]*\bescuchar\b[^}]*\} from '\.\/rtdb-lectura\.js\?v=/, `${f}.js importa escuchar()`);
+    const sueltas = src.split('\n').filter((l) => /^\s*onValue\(/.test(l));
+    assert.deepEqual(sueltas, [], `${f}.js no debe dejar onValue() sin escuchar()`);
+    assert.match(src, /escuchar\(\(\) => onValue\(/);
+  }
+  const lectura = fs.readFileSync('js/rtdb-lectura.js', 'utf8');
+  assert.match(lectura, /addEventListener\('pagehide'/);
+  assert.match(lectura, /addEventListener\('pageshow'/);
+});

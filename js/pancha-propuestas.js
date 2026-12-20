@@ -9,6 +9,8 @@
 // ============================================================================
 
 import { auth, db, ref, onValue } from './firebase-config.js';
+// #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
+import { escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 
@@ -218,26 +220,26 @@ function renderBandeja() {
 function initPanchaPropuestas() {
   if (!document.getElementById('portalPanchaPropuestas')) return;
 
-  onValue(ref(db, PATH_PROPUESTAS), (s) => {
+  escuchar(() => onValue(ref(db, PATH_PROPUESTAS), (s) => {
     state.propuestas = s.val() || {};
     renderBandeja();
-  }, () => {});
+  }, () => {}));
 
-  onValue(ref(db, PATH_ACCIONES), (s) => {
+  escuchar(() => onValue(ref(db, PATH_ACCIONES), (s) => {
     state.acciones = s.val() || {};
     renderBandeja();
-  }, () => {});
+  }, () => {}));
 
-  onValue(ref(db, `${PATH_RESUMEN}/${hoySantiagoISO()}`), (s) => {
+  escuchar(() => onValue(ref(db, `${PATH_RESUMEN}/${hoySantiagoISO()}`), (s) => {
     state.resumenHoy = s.val() || null;
     renderBandeja();
-  }, () => {});
+  }, () => {}));
 
-  onValue(ref(db, PATH_AUTONOMIA), (s) => {
+  escuchar(() => onValue(ref(db, PATH_AUTONOMIA), (s) => {
     const val = s.val();
     state.autonomiaActiva = val && typeof val.autonomiaActiva === 'boolean' ? val.autonomiaActiva : true;
     renderBandeja();
-  }, () => {});
+  }, () => {}));
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

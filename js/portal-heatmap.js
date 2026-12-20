@@ -13,7 +13,7 @@
 import { auth, db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18b';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
-import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-19x';
+import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { ultimasSemanasPms, calcularSemanaPms, formatearFechaCL } from './semana-pms.js?v=2026-12-17q';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
@@ -373,13 +373,13 @@ function initPortalHeatmap() {
   // Prioridad 2 (ancho de banda): eliminadas escuchas duplicadas a nodos completos
   // (activos_criticos, moncon_hallazgos_v4, historial_informes).
   // El portal mantiene tiempo real usando solo nodos resumen livianos.
-  onValue(ref(db, COL.heatmap8Sem || 'heatmap_8sem_v1'), (s) => {
+  escuchar(() => onValue(ref(db, COL.heatmap8Sem || 'heatmap_8sem_v1'), (s) => {
     const hm = s.val();
     if (hm && hm.areas && Object.keys(hm.areas).length > 0) {
       cache.heatmap8Sem = hm;
       renderPortalHeatmapAndAlarms();
     }
-  }, () => {});
+  }, () => {}));
 
   // #12: equipos_resumen_v1 desde copia local + solo filas cambiadas (actualizadoEn),
   // compartido con portal-moncon-pro.js (una sola lectura por página).
@@ -398,7 +398,7 @@ function initPortalHeatmap() {
     renderPortalHeatmapAndAlarms();
   });
 
-  onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
+  escuchar(() => onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
     let val = s.val();
     if (!val || Object.keys(val).length === 0) {
       const legacy = await get(ref(db, PATH_ALARMAS_ESTADO_LEGACY)).catch(() => null);
@@ -406,7 +406,7 @@ function initPortalHeatmap() {
     }
     cache.alarmasEstado = val;
     renderPortalHeatmapAndAlarms();
-  }, () => {});
+  }, () => {}));
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {
