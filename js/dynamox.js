@@ -9,7 +9,8 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-19x';
+import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-19x';
+import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
@@ -1027,6 +1028,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       fileName,
       `Solo nuevas: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`
     );
+    cargarSensoresDynamox(true);
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
     toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
   } catch (err) {
@@ -1824,15 +1826,41 @@ function setText(id, val) {
 // FIREBASE: SUSCRIPCIÓN Y ACCIONES INDIVIDUALES
 // ============================================================================
 
+const CLAVE_SENSORES_DYNAMOX = 'rtdb_sensores_dynamox';
+let aplicarSensoresDynamox = () => {};
+let errorSensoresDynamox = () => {};
+
+async function cargarSensoresDynamox(forzar) {
+  const badge = document.getElementById('syncStatusBadge');
+  const conBadge = (raw) => {
+    aplicarSensoresDynamox(raw || {});
+    if (badge) badge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600"></i><span>Sincronizado con Firebase</span>';
+  };
+  if (!forzar) {
+    return leerConCache({
+      clave: CLAVE_SENSORES_DYNAMOX,
+      consulta: ref(db, COLLECTION_PATH),
+      ttlMs: TTL_LECTURA.sensoresDynamox,
+      alRecibir: (val) => conBadge(val),
+      alError: (err) => errorSensoresDynamox(err)
+    });
+  }
+  try {
+    const snap = await get(ref(db, COLLECTION_PATH));
+    const raw = snap.val() || {};
+    conBadge(raw);
+    guardarInstantanea(CLAVE_SENSORES_DYNAMOX, raw).catch(() => {});
+  } catch (err) {
+    errorSensoresDynamox(err);
+  }
+}
+
 function subscribeToFirebase() {
   if (firebaseSubscribed) return;
   firebaseSubscribed = true;
 
   const badge = document.getElementById('syncStatusBadge');
-  const collectionRef = ref(db, COLLECTION_PATH);
-
-  onValue(collectionRef, (snapshot) => {
-    const raw = snapshot.val() || {};
+  aplicarSensoresDynamox = (raw) => {
     sensorsMap = raw;
     gatewaysList = raw._gateways && typeof raw._gateways === 'object'
       ? Object.values(raw._gateways).filter((g) => g && typeof g === 'object')
@@ -1846,7 +1874,8 @@ function subscribeToFirebase() {
       badge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600"></i><span>Sincronizado con Firebase</span>';
     }
     renderAll();
-  }, (error) => {
+  };
+  errorSensoresDynamox = (error) => {
     console.error('Error leyendo sensores Dynamox:', error);
     const errDetail = (error && (error.code || error.message)) ? ` (${error.code || error.message})` : '';
     if (badge) {
@@ -1865,7 +1894,10 @@ function subscribeToFirebase() {
       `;
     }
     toast('No se pudo leer el nodo de sensores Dynamox. Verifica las reglas publicadas en Firebase Console.', 'error');
-  });
+  };
+  // Inventario con copia local de 15 min compartida con Ciclos (antes: onValue al nodo
+  // completo en cada visita). Tras cada escritura de esta página se vuelve a leer.
+  cargarSensoresDynamox(false);
 
   // Suscripción de solo lectura a hallazgos activos para cruce por MH.
   // #12: solo estado == ACTIVO (índice "estado" ya publicado), no el nodo completo.
@@ -1900,6 +1932,7 @@ async function markDownloadedToday(key) {
       updatedAt: Date.now(),
       updatedBy: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || ''
     });
+    cargarSensoresDynamox(true);
     logAudit('descarga_hoy', `${sensor.tagEquipo} · ${sensor.idSensor}`, `Fecha última descarga actualizada a ${formatDateDisplay(today)}`);
     toast(`Descarga registrada hoy (${formatDateDisplay(today)}) para ${sensor.tagEquipo} · ${sensor.idSensor}.`, 'success');
   } catch (err) {
@@ -1927,6 +1960,7 @@ async function deleteSensor(key) {
 
   try {
     await remove(ref(db, `${COLLECTION_PATH}/${key}`));
+    cargarSensoresDynamox(true);
     logAudit('eliminar', `${sensor.tagEquipo} · ${sensor.idSensor}`, `Eliminado de área ${sensor.area}`);
     toast(`Sensor ${sensor.idSensor} eliminado.`, 'success');
   } catch (err) {
@@ -2054,6 +2088,7 @@ async function handleSensorFormSubmit(event) {
       batch[oldKey] = null;
     }
     await update(ref(db, COLLECTION_PATH), batch);
+    cargarSensoresDynamox(true);
     logAudit(oldKey ? 'editar' : 'crear', `${tagEquipo} · ${idSensor}`, `${area} · ${estadoConexion} · Bat: ${nivelBateria ?? '—'}%`);
     closeModal('sensorModal');
     toast(oldKey ? `Sensor ${idSensor} actualizado.` : `Sensor ${idSensor} agregado al inventario.`, 'success');
