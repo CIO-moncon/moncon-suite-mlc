@@ -12,7 +12,7 @@ export function crearGraficoSerie({
   timestamps = [],
   valores = [],
   unidad = 'mm/s',
-  color = '#0369A1',
+  color = '#7a756f',
   width = 640,
   height = 240
 } = {}) {

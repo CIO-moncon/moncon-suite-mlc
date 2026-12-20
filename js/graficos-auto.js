@@ -19,7 +19,7 @@ export function generarEspecificacionesInformeMensual(resumen = {}) {
       series: [
         {
           label: 'Cumplimiento (%)',
-          color: '#0369A1',
+          color: '#7a756f',
           values: porArea.map((a) => Number(a.cumplimientoPct ?? 0))
         }
       ]
