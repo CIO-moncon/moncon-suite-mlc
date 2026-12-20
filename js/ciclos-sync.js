@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2026-12-19b';
+} from './ciclos-indice.js?v=2026-12-20f';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {
@@ -76,7 +76,7 @@ export function renderizarInsigniaCiclo(infoCiclo, { compact = false } = {}) {
   const estado = (infoCiclo && infoCiclo.estadoCicloActual) || 'PENDIENTE_EN_CICLO';
   const estadosDict = CONFIG_PLANTA.estadosCicloActual || {};
   const meta = (infoCiclo && infoCiclo.metaEstadoCiclo) || estadosDict[estado] || {
-    etiqueta: 'Pendiente en Ciclo',
+    etiqueta: 'Pendiente en ciclo',
     corta: 'Pendiente',
     css: 'mp-chip mp-chip--warn',
     icono: 'fa-clock'
@@ -91,7 +91,7 @@ export function renderizarInsigniaCiclo(infoCiclo, { compact = false } = {}) {
     } else if (infoCiclo.effectiveLastDate) {
       tooltip = `Pendiente en Ciclo · Últ. ejec: ${formatearFechaNegocio(infoCiclo.effectiveLastDate)} (${infoCiclo.diasRestantes}d)`;
     } else {
-      tooltip = 'Pendiente en Ciclo · Sin ejecución registrada en el ciclo actual';
+      tooltip = 'Pendiente en ciclo · sin ejecución registrada en el ciclo actual';
     }
   }
 

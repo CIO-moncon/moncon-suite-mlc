@@ -11,7 +11,7 @@
 import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';
 
@@ -298,7 +298,7 @@ function renderBitacoraIa(mh) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="${meta.chip} text-[10px]">${escapeHtml(meta.label)}</span>
-            <span class="font-extrabold text-slate-900">${escapeHtml(item.fallaDetectada || 'Diagnóstico Espectral')}</span>
+            <span class="font-extrabold text-slate-900">${escapeHtml(item.fallaDetectada || 'Diagnóstico espectral')}</span>
           </div>
           <span class="text-[10px] font-bold text-slate-500 mono">${escapeHtml(item.fechaNegocio || formatDateBusiness(item.fecha))} · ${escapeHtml(item.analista || 'Analista')}</span>
         </div>
@@ -546,7 +546,7 @@ async function runSpectralAnalysis({ autoTriggered = false } = {}) {
   } finally {
     isAnalyzing = false;
     if (btn) btn.disabled = false;
-    if (btnLabel) btnLabel.textContent = 'Reanalizar Espectro con Pancha';
+    if (btnLabel) btnLabel.textContent = 'Reanalizar espectro con Pancha';
   }
 }
 
@@ -736,7 +736,7 @@ async function exportSpectralPdf() {
 
   if (currentImage && currentImage.dataUrl) {
     sections.push({
-      heading: 'Espectro FFT / Forma de Onda Analizado',
+      heading: 'Espectro FFT / forma de onda analizado',
       image: {
         dataUrl: currentImage.dataUrl,
         width: currentImage.width || 1200,
@@ -748,7 +748,7 @@ async function exportSpectralPdf() {
 
   if (currentAnalysis.picosObservados && currentAnalysis.picosObservados.length) {
     sections.push({
-      heading: 'Lectura de Picos Espectrales',
+      heading: 'Lectura de picos espectrales',
       note: 'Frecuencias e indicadores identificados en el pantallazo bajo criterio ISO 20816-3.',
       table: {
         headers: ['Frecuencia / Orden', 'Amplitud Estimada', 'Interpretación Técnica'],
@@ -763,7 +763,7 @@ async function exportSpectralPdf() {
   }
 
   sections.push({
-    heading: 'Interpretación Técnica y Diagnóstico',
+    heading: 'Interpretación técnica y diagnóstico',
     tone: meta.pdfTone,
     paragraphs: [
       { text: `Falla / Patrón Detectado: ${currentAnalysis.fallaDetectada} (${meta.label} · Confianza: ${currentAnalysis.confianza})`, bold: true },
@@ -784,7 +784,7 @@ async function exportSpectralPdf() {
   }
 
   sections.push({
-    heading: 'Recomendación Operativa para SAP',
+    heading: 'Recomendación operativa para SAP',
     tone: 'info',
     paragraphs: recParagraphs
   });
@@ -798,15 +798,15 @@ async function exportSpectralPdf() {
       status: { text: `SEVERIDAD ${meta.label}`, tone: meta.pdfTone },
       meta: [
         { label: 'Equipo (MH)', value: currentAnalysis.mh },
-        { label: 'Área Planta', value: currentAnalysis.area || 'PLANTA' },
-        { label: 'Fecha / Analista', value: `${currentAnalysis.fechaNegocio} · ${currentAnalysis.analista}` },
+        { label: 'Área planta', value: currentAnalysis.area || 'PLANTA' },
+        { label: 'Fecha / analista', value: `${currentAnalysis.fechaNegocio} · ${currentAnalysis.analista}` },
         { label: 'Componente', value: currentAnalysis.componente },
-        { label: 'Dirección / Colector', value: `${currentAnalysis.direccion} · ${currentAnalysis.colector}` },
+        { label: 'Dirección / colector', value: `${currentAnalysis.direccion} · ${currentAnalysis.colector}` },
         { label: 'Velocidad / 1X', value: `${currentAnalysis.rpm} RPM (${freq1x})` }
       ],
       kpis: [
-        { label: 'Severidad Sugerida', value: meta.label, sub: 'Criterio ISO 20816-3', tone: meta.pdfTone },
-        { label: 'Confianza IA', value: currentAnalysis.confianza, sub: 'Pancha Visión Open-Source', tone: 'info' },
+        { label: 'Severidad sugerida', value: meta.label, sub: 'Criterio ISO 20816-3', tone: meta.pdfTone },
+        { label: 'Confianza IA', value: currentAnalysis.confianza, sub: 'Pancha visión Open-Source', tone: 'info' },
         { label: 'Frecuencia 1X', value: freq1x, sub: `${currentAnalysis.rpm} RPM nominales`, tone: 'neutral' }
       ],
       sections,

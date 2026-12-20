@@ -558,7 +558,7 @@ export async function generateCorporatePdf(options) {
     font('normal', 6.8);
     ink(C.muted);
     txt('MONCON Suite · CPF Ingeniería Ltda · Mina Los Colorados', M, PAGE_H - 11);
-    txt('Documento de uso interno · Confidencial', M, PAGE_H - 7.5);
+    txt('Documento de uso interno · confidencial', M, PAGE_H - 7.5);
     font('bold', 7.4);
     ink(C.navy);
     txt(`Página ${page} de ${total}`, PAGE_W - M, PAGE_H - 9.5, { align: 'right' });

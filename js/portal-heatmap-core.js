@@ -17,7 +17,7 @@ import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
   resolverLimitesVibracionEquipo
-} from './umbrales-norma.js?v=2026-12-17r';
+} from './umbrales-norma.js?v=2026-12-20f';
 
 export function detectarTecnica(texto = '') {
   const t = String(texto || '').toLowerCase();
@@ -150,7 +150,7 @@ export function construirMatrizHeatmap({
     const lim = resolverLimitesVibracionEquipo(act);
     if (nivel === 'CRITICO' || nivel === 'ALERTA' || nivel === 'PRECAUCION') {
       pushSample(area, semanaActual, mh, nivel, `Catálogo activos_criticos (${nivel})`, lim.norma, 'VIBRACION');
-      eventosAlarmas.push({ mh, area, nivel, tecnica: 'Condición Planta', norma: lim.norma, detalle: `Estado ${nivel} en activos_criticos` });
+      eventosAlarmas.push({ mh, area, nivel, tecnica: 'Condición planta', norma: lim.norma, detalle: `Estado ${nivel} en activos_criticos` });
     }
   }
 

@@ -228,12 +228,12 @@ export function montarSelectorModo(contenedorId = 'diaSelectorSlot') {
   const modoActual = leerModoGuardado();
   const wrap = document.createElement('label');
   wrap.className = 'dia-selector';
-  wrap.title = 'Modo visual Ciclo del Día (Vallenar)';
+  wrap.title = 'Modo visual ciclo del día (Vallenar)';
   wrap.innerHTML = `<span class="sr-only">Modo visual</span>`;
 
   const sel = document.createElement('select');
   sel.id = 'diaModoSelect';
-  sel.setAttribute('aria-label', 'Seleccionar modo visual Ciclo del Día');
+  sel.setAttribute('aria-label', 'Seleccionar modo visual ciclo del día');
   MODOS_TEMA.forEach((m) => {
     const opt = document.createElement('option');
     opt.value = m;

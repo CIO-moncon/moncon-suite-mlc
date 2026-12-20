@@ -12,7 +12,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-19x';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
@@ -21,7 +21,7 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-20f';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import {
   formatDateLocal,
@@ -61,7 +61,7 @@ const CONEXION_META = {
   },
   SIN_GATEWAY: {
     label: 'Sin Gateway',
-    short: 'Descarga Manual',
+    short: 'Descarga manual',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     icon: 'fa-mobile-screen-button'
   },
@@ -83,13 +83,13 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'tagEquipo',
-    label: 'Asset / TAG Equipo *',
+    label: 'Asset / TAG equipo *',
     required: true,
     aliases: ['asset', 'assetname', 'assettag', 'tagequipo', 'tag', 'equipo', 'equipment', 'machine', 'machinetag', 'codigoequipo', 'activo', 'mh']
   },
   {
     key: 'puntoMedicion',
-    label: 'Spot / Punto Medición',
+    label: 'Spot / punto medición',
     required: false,
     aliases: ['spot', 'spotname', 'point', 'pointname', 'puntomedicion', 'punto', 'posicion', 'component', 'componente', 'measuringpoint']
   },
@@ -107,19 +107,19 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'nivelBateria',
-    label: 'Battery / Batería (%)',
+    label: 'Battery / batería (%)',
     required: false,
     aliases: ['battery', 'batterylevel', 'batterypercent', 'bateria', 'nivelbateria', 'bat', 'pila', 'carga', 'batterypercentage']
   },
   {
     key: 'nombreEquipo',
-    label: 'Nombre / Descripción Equipo',
+    label: 'Nombre / descripción equipo',
     required: false,
     aliases: ['assetdescription', 'equipmentname', 'machinename', 'nombreequipo', 'descripcionequipo', 'descripcion', 'description', 'nombre']
   },
   {
     key: 'area',
-    label: 'Área Planta (opcional)',
+    label: 'Área planta (opcional)',
     required: false,
     aliases: ['area', 'areaplanta', 'plantarea', 'sector', 'hierarchy', 'jerarquia', 'location', 'ubicacion']
   },
@@ -131,13 +131,13 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'modeloSensor',
-    label: 'Modelo Sensor (opcional)',
+    label: 'Modelo sensor (opcional)',
     required: false,
     aliases: ['model', 'modelo', 'modelosensor', 'dynaloggermodel', 'sensortype', 'tiposensor', 'hardware', 'type']
   },
   {
     key: 'estadoConexion',
-    label: 'Estado Explícito (opcional)',
+    label: 'Estado explícito (opcional)',
     required: false,
     aliases: ['estadoconexion', 'status', 'connectionstatus', 'connectivity', 'estado', 'conexion']
   },
@@ -345,9 +345,9 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
 const PACK_TYPE_META = {
   spot_sensorized: { label: 'Sensorización', icon: 'fa-microchip' },
   spot_battery: { label: 'Baterías', icon: 'fa-battery-half' },
-  spot_gateways: { label: 'Enlace Gateways', icon: 'fa-diagram-project' },
-  spot_collection: { label: 'Colecta / Jerarquía', icon: 'fa-clock-rotate-left' },
-  gw_status: { label: 'Estado Gateways', icon: 'fa-tower-broadcast' },
+  spot_gateways: { label: 'Enlace gateways', icon: 'fa-diagram-project' },
+  spot_collection: { label: 'Colecta / jerarquía', icon: 'fa-clock-rotate-left' },
+  gw_status: { label: 'Estado gateways', icon: 'fa-tower-broadcast' },
   gw_connectivity_dates: { label: 'Conectividad GW', icon: 'fa-signal' },
   gw_collection_dates: { label: 'Colecta GW', icon: 'fa-satellite-dish' }
 };
@@ -954,7 +954,7 @@ function renderMappingPreview() {
   if (!tbody) return;
 
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Asigna al menos las columnas de <strong>ID / Serie Sensor</strong> y <strong>Asset / TAG Equipo</strong> para previsualizar.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Asigna al menos las columnas de <strong>ID / serie sensor</strong> y <strong>Asset / TAG equipo</strong> para previsualizar.</td></tr>';
     return;
   }
 
@@ -1074,8 +1074,8 @@ async function downloadSampleDynamoxExcel() {
 
   const sampleData = [
     {
-      'Asset': 'MH2702 - Correa Transportadora 2702',
-      'Spot': 'Motor Lado Acoplo',
+      'Asset': 'MH2702 - correa transportadora 2702',
+      'Spot': 'Motor lado acoplo',
       'Serial': 'DYN-50A101',
       'Model': 'DynaLogger TcA+',
       'Gateway': 'GW-AR50-SALA01',
@@ -1084,8 +1084,8 @@ async function downloadSampleDynamoxExcel() {
       'Area': 'AR50'
     },
     {
-      'Asset': 'MH2702 - Correa Transportadora 2702',
-      'Spot': 'Reductor Eje Alta',
+      'Asset': 'MH2702 - correa transportadora 2702',
+      'Spot': 'Reductor eje alta',
       'Serial': 'DYN-50A102',
       'Model': 'DynaLogger HF+',
       'Gateway': 'GW-AR50-SALA01',
@@ -1094,8 +1094,8 @@ async function downloadSampleDynamoxExcel() {
       'Area': 'AR50'
     },
     {
-      'Asset': 'MH2501 - HPGR Chancado Terciario',
-      'Spot': 'Descanso Rodillo Fijo',
+      'Asset': 'MH2501 - HPGR Chancado terciario',
+      'Spot': 'Descanso rodillo fijo',
       'Serial': 'DYN-52B204',
       'Model': 'DynaLogger HF+',
       'Gateway': '',
@@ -1104,8 +1104,8 @@ async function downloadSampleDynamoxExcel() {
       'Area': 'AR52'
     },
     {
-      'Asset': 'MH3471 - Tambor Magnético 3471',
-      'Spot': 'Descanso Lado Motriz',
+      'Asset': 'MH3471 - tambor magnético 3471',
+      'Spot': 'Descanso lado motriz',
       'Serial': 'DYN-82C309',
       'Model': 'DynaLogger TcA+',
       'Gateway': '',
@@ -1114,8 +1114,8 @@ async function downloadSampleDynamoxExcel() {
       'Area': 'AR82'
     },
     {
-      'Asset': 'MH2401 - Chancador Primario',
-      'Spot': 'Piñón Excéntrica',
+      'Asset': 'MH2401 - chancador primario',
+      'Spot': 'Piñón excéntrica',
       'Serial': 'DYN-51D415',
       'Model': 'DynaLogger TcA+',
       'Gateway': 'GW-AR51-CHANC1',
@@ -1124,8 +1124,8 @@ async function downloadSampleDynamoxExcel() {
       'Area': 'AR51'
     },
     {
-      'Asset': 'MH27153 - Correa 27153',
-      'Spot': 'Polea Cola Lado Derecho',
+      'Asset': 'MH27153 - correa 27153',
+      'Spot': 'Polea cola lado derecho',
       'Serial': 'DYN-54E520',
       'Model': 'DynaLogger TcA+',
       'Gateway': '',
@@ -1171,7 +1171,7 @@ function populateAreaSelectors() {
   const areaFilter = document.getElementById('areaFilter');
   if (areaFilter) {
     const prev = areaFilter.value || 'ALL';
-    areaFilter.innerHTML = '<option value="ALL">Todas las Áreas</option>' +
+    areaFilter.innerHTML = '<option value="ALL">Todas las áreas</option>' +
       allCodes.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(labelMap.get(code) || code)}</option>`).join('');
     if (prev === 'ALL' || allCodes.includes(prev)) areaFilter.value = prev;
   }
@@ -1406,7 +1406,7 @@ function renderTable() {
   if (!filtered.length) {
     ensureDynamoxPaginationBar(tbody, 0, 1);
     const emptyMsg = sensorsList.length === 0
-      ? 'No hay sensores Dynamox registrados todavía. Arrastra un <strong>Reporte Excel Dynamox</strong> arriba o usa <strong>Descargar Excel Ejemplo</strong> para probar hoy mismo.'
+      ? 'No hay sensores Dynamox registrados todavía. Arrastra un <strong>Reporte Excel Dynamox</strong> arriba o usa <strong>Descargar Excel ejemplo</strong> para probar hoy mismo.'
       : 'No se encontraron sensores que coincidan con los filtros seleccionados.';
     tbody.innerHTML = `
       <tr>
@@ -1521,7 +1521,7 @@ function populateGatewaySelector() {
   });
   const sorted = Array.from(gwSet).sort((a, b) => a.localeCompare(b));
   sel.innerHTML = [
-    '<option value="ALL">Todos los Gateways</option>',
+    '<option value="ALL">Todos los gateways</option>',
     '<option value="__NONE__">Sin Gateway (N/A)</option>',
     ...sorted.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`)
   ].join('');
@@ -1908,7 +1908,7 @@ function subscribeToFirebase() {
           <td colspan="10" class="py-10 px-4 text-center text-rose-700">
             <i class="fa-solid fa-triangle-exclamation mr-2"></i>
             <strong>No se pudo cargar el inventario desde Firebase${escapeHtml(errDetail)}.</strong>
-            <div class="text-[11px] text-slate-500 mt-1">Verifica tu conexión o que las reglas de <code class="mono">moncon_sensores_dynamox_v1</code> en <code class="mono">firebase-rules.json</code> estén publicadas en Firebase Console.</div>
+            <div class="text-[11px] text-slate-500 mt-1">Verifica tu conexión o que las reglas de <code class="mono">moncon_sensores_dynamox_v1</code> en <code class="mono">firebase-rules.json</code> estén publicadas en Firebase console.</div>
           </td>
         </tr>
       `;
@@ -2071,7 +2071,7 @@ async function handleSensorFormSubmit(event) {
   const observaciones = document.getElementById('fObservaciones').value.trim();
 
   if (!tagEquipo || !idSensor || !area || !puntoMedicion) {
-    toast('Completa los campos obligatorios: TAG Equipo, Área, ID Sensor y Punto de Medición.', 'error');
+    toast('Completa los campos obligatorios: TAG equipo, área, ID sensor y punto de medición.', 'error');
     return;
   }
 
@@ -2081,7 +2081,7 @@ async function handleSensorFormSubmit(event) {
 
   const newKey = sanitizeKey(idSensor);
   if (!newKey) {
-    toast('El ID / Serie del sensor no es válido.', 'error');
+    toast('El ID / serie del sensor no es válido.', 'error');
     return;
   }
 
@@ -2229,9 +2229,9 @@ async function exportInformeTecnicoPdf() {
   const imgArea = captureChart('chartAreaCoverage', 'Cobertura de sensores Dynamox por Área (En Línea vs. Descarga Manual).');
   const imgBat = captureChart('chartBatteryHealth', 'Distribución del nivel de batería en la flota instalada.');
   const imgGw = captureChart('chartGatewaysLoad', 'Carga de sensores y estado operativo por Gateway MLC.');
-  if (imgArea) sections.push({ heading: 'Gráfico · Cobertura por Área', image: imgArea });
-  if (imgBat) sections.push({ heading: 'Gráfico · Salud de Batería', image: imgBat });
-  if (imgGw) sections.push({ heading: 'Gráfico · Carga y Estado de Gateways', image: imgGw });
+  if (imgArea) sections.push({ heading: 'Gráfico · cobertura por área', image: imgArea });
+  if (imgBat) sections.push({ heading: 'Gráfico · salud de batería', image: imgBat });
+  if (imgGw) sections.push({ heading: 'Gráfico · carga y estado de gateways', image: imgGw });
 
   if (gwRows.length) {
     sections.push({
@@ -2258,7 +2258,7 @@ async function exportInformeTecnicoPdf() {
 
   try {
     await generateCorporatePdf({
-      title: 'Informe Técnico · Estado de Sensorización Dynamox',
+      title: 'Informe técnico · estado de sensorización Dynamox',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Telemetría, Gateways y Salud de Flota`,
       reference: `INF-DYN-${dd}${mm}${yy}`,
       status: gwOffline > 0 || criticos > 0 ? { text: 'CON OBSERVACIONES', tone: 'warning' } : { text: 'OPERACIÓN NORMAL', tone: 'normal' },
@@ -2268,8 +2268,8 @@ async function exportInformeTecnicoPdf() {
         { label: 'Avance planta (vs. ciclos)', value: ciclosTotal ? `${avancePct}% aprox. (${ciclosConDynamox} de ${ciclosTotal} equipos MH en ciclos con Dynamox)` : `${uniqueTags} equipos MH`, wide: true }
       ],
       kpis: [
-        { label: 'Sensores Instalados', value: String(total), sub: `${uniqueTags} equipos MH`, tone: 'navy' },
-        { label: 'Telemetría Automática', value: `${Math.round((enLinea / total) * 100)}%`, sub: `${enLinea} En Línea · ${sinGw} Manual`, tone: 'normal' },
+        { label: 'Sensores instalados', value: String(total), sub: `${uniqueTags} equipos MH`, tone: 'navy' },
+        { label: 'Telemetría automática', value: `${Math.round((enLinea / total) * 100)}%`, sub: `${enLinea} En Línea · ${sinGw} Manual`, tone: 'normal' },
         { label: 'Red de Gateways', value: gwTotal ? `${gwOnline}/${gwTotal}` : 'N/A', sub: `${gwOffline} offline`, tone: gwOffline > 0 ? 'critical' : 'normal' },
         { label: 'Cumplimiento (0–7d)', value: `${Math.round((alDia / total) * 100)}%`, sub: `${criticos} atrasados >15d`, tone: criticos > 0 ? 'warning' : 'normal' }
       ],
@@ -2278,8 +2278,8 @@ async function exportInformeTecnicoPdf() {
     });
     logAudit('exportar_informe_pdf', `Informe_Tecnico_Dynamox_${stamp}.pdf`, `${total} sensores · ${gwOnline}/${gwTotal} GW online`);
   } catch (err) {
-    console.error('Error generando Informe Técnico PDF:', err);
-    toast('No se pudo generar el Informe Técnico PDF.', 'error');
+    console.error('Error generando informe técnico PDF:', err);
+    toast('No se pudo generar el informe técnico PDF.', 'error');
   }
 }
 
@@ -2351,7 +2351,7 @@ async function exportRoutePdf() {
 
   try {
     await generateCorporatePdf({
-      title: 'Hoja de Ruta · Sensores Dynamox',
+      title: 'Hoja de ruta · sensores Dynamox',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Control de Descargas y Gateways`,
       reference: `${prefix}${dd}${mm}${yy}`,
       status: statusPill,
@@ -2361,8 +2361,8 @@ async function exportRoutePdf() {
         { label: 'Filtros aplicados', value: filterSummary, wide: true }
       ],
       kpis: [
-        { label: 'En Hoja de Ruta', value: String(filtered.length), sub: 'Sensores filtrados', tone: 'navy' },
-        { label: 'Sin Gateway', value: String(countManual), sub: 'Descarga manual App', tone: 'warning' },
+        { label: 'En hoja de ruta', value: String(filtered.length), sub: 'Sensores filtrados', tone: 'navy' },
+        { label: 'Sin Gateway', value: String(countManual), sub: 'Descarga manual app', tone: 'warning' },
         { label: 'Desactualizados', value: String(countCrit), sub: '> 15 días o sin fecha', tone: 'critical' },
         { label: 'Batería < 20%', value: String(countLowBat), sub: 'Cambio prioritario', tone: countLowBat > 0 ? 'critical' : 'normal' }
       ],
@@ -2377,7 +2377,7 @@ async function exportRoutePdf() {
     });
   } catch (err) {
     console.error('Error generando PDF Dynamox:', err);
-    toast('No se pudo generar la Hoja de Ruta PDF.', 'error');
+    toast('No se pudo generar la hoja de ruta PDF.', 'error');
   }
 }
 

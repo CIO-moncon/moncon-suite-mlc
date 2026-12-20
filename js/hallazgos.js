@@ -9,7 +9,7 @@
 import { db, ref, onValue, set, update, get, query, orderByChild, equalTo, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-19x';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20d';
 
@@ -162,7 +162,7 @@ const INITIAL_FINDINGS = [
     id: 'H-1001',
     area: 'AR50',
     equipo: 'MH2702',
-    componente: 'Polea Cola / N6',
+    componente: 'Polea cola / N6',
     tecnica: 'Ultrasonido / END',
     severidad: 'CRITICA',
     aviso: 'A1 15984133',
@@ -180,7 +180,7 @@ const INITIAL_FINDINGS = [
     id: 'H-1002',
     area: 'AR82',
     equipo: 'MH3323',
-    componente: 'Excitatriz Lado Motriz (LM)',
+    componente: 'Excitatriz lado motriz (LM)',
     tecnica: 'Termografía',
     severidad: 'ALTA',
     aviso: 'A1 15984115',
@@ -198,7 +198,7 @@ const INITIAL_FINDINGS = [
     id: 'H-1003',
     area: 'AR52',
     equipo: 'MH2706',
-    componente: 'Reductor Principal',
+    componente: 'Reductor principal',
     tecnica: 'Termografía',
     severidad: 'CRITICA',
     aviso: 'A1 15984142',
@@ -216,7 +216,7 @@ const INITIAL_FINDINGS = [
     id: 'H-1004',
     area: 'AR84',
     equipo: 'MH27306',
-    componente: 'Estructura / Conjunto Motriz',
+    componente: 'Estructura / conjunto motriz',
     tecnica: 'Vibraciones',
     severidad: 'ALTA',
     aviso: '',
@@ -538,7 +538,7 @@ function populateDatalistAndFilters() {
 
   const areaSel = document.getElementById('areaFilter');
   const prev = areaSel.value;
-  areaSel.innerHTML = '<option value="ALL">Todas las Áreas</option>' + areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+  areaSel.innerHTML = '<option value="ALL">Todas las áreas</option>' + areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
   if (areas.includes(prev)) areaSel.value = prev;
 }
 
@@ -783,7 +783,7 @@ function openFindingDetail(id) {
       <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(f.descripcion)}</p>
     </div>
 
-    ${f.accion ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Plan / Acción recomendada</h4><p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">${escapeHtml(f.accion)}</p></div>` : ''}
+    ${f.accion ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Plan / acción recomendada</h4><p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">${escapeHtml(f.accion)}</p></div>` : ''}
 
     ${f.estado === 'RESUELTO' && f.notaCierre ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-1">Cierre (${escapeHtml(f.fechaResuelto || '')})</h4><p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 leading-relaxed">${escapeHtml(f.notaCierre)}</p></div>` : ''}
 
@@ -1359,7 +1359,7 @@ function openNewFindingModal() {
   currentMediaItems = [];
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
-  document.getElementById('findingModalTitle').innerHTML = '<i class="fa-solid fa-camera text-blue-700"></i><span>Registrar Nuevo Hallazgo</span>';
+  document.getElementById('findingModalTitle').innerHTML = '<i class="fa-solid fa-camera text-blue-700"></i><span>Registrar nuevo hallazgo</span>';
   document.getElementById('fEquipo').value = '';
   document.getElementById('fArea').value = '';
   document.getElementById('fComponente').value = '';
@@ -1667,7 +1667,7 @@ async function uploadPendingMediaToStorage(equipo, findingId) {
         name: m.name || ''
       });
     } catch (err) {
-      console.warn('Error subiendo archivo a Storage:', err);
+      console.warn('Error subiendo archivo a storage:', err);
       if (m.tipo === 'image' && m.dataUrl) {
         adjuntos.push({ id: m.id, tipo: 'image', url: m.dataUrl, thumbUrl: m.thumbDataUrl || m.dataUrl, mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '' });
       } else {
@@ -1699,7 +1699,7 @@ async function saveFinding() {
     return;
   }
   if (!descripcion) {
-    notifyUser('Por favor ingresa la Descripción del Hallazgo.');
+    notifyUser('Por favor ingresa la descripción del hallazgo.');
     return;
   }
 
@@ -1820,7 +1820,7 @@ async function syncEquiposToCiclos(equipos) {
     try {
       await syncEquipoToCiclos(eq);
     } catch (err) {
-      console.error('Error sincronizando con Control de Ciclos:', eq, err);
+      console.error('Error sincronizando con control de ciclos:', eq, err);
       showToast(`No se pudo sincronizar ${eq} con Control de Ciclos: ${err.message}`, true);
     }
   }
@@ -2242,7 +2242,7 @@ async function exportPdfReport() {
   const critical = Number(kpi('kpiCriticos')) || 0;
 
   await generateCorporatePdf({
-    title: 'Registro de Hallazgos',
+    title: 'Registro de hallazgos',
     subtitle: 'Histórico de condiciones y seguimiento',
     reference: `HAL-${dd}${mm}${yy}`,
     status: { text: critical > 0 ? `${critical} CRÍTICO(S) ACTIVO(S)` : 'SIN CRÍTICOS', tone: critical > 0 ? 'critical' : 'normal' },
@@ -2459,7 +2459,7 @@ function openAnalysisWhatsappReport() {
   }
 
   msg += `\n_Generado desde la bitácora de Hallazgos MONCON._`;
-  document.getElementById('waModalTitle').textContent = 'Informe de Reincidencia para WhatsApp';
+  document.getElementById('waModalTitle').textContent = 'Informe de reincidencia para WhatsApp';
   document.getElementById('waText').value = msg.trim();
   document.getElementById('waModal').classList.remove('hidden');
 }

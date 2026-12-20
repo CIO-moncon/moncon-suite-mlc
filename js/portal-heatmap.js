@@ -15,18 +15,18 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-17q';
-import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-17r';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-20a';
+import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-20f';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
   agruparAlarmasPorEquipo
-} from './alarmas-isa18.js?v=2026-12-18a';
+} from './alarmas-isa18.js?v=2026-12-20f';
 
 async function postWorkerAlarma(path, payload) {
   const cfg = await obtenerConfigPancha();
   const workerUrl = String(cfg && cfg.workerUrl || '').trim().replace(/\/+$/, '');
-  if (!workerUrl) throw new Error('Configura el Worker de Pancha en Usuarios > Pancha.');
+  if (!workerUrl) throw new Error('Configura el worker de Pancha en usuarios > Pancha.');
   const user = auth.currentUser || (window.MonconAuth && window.MonconAuth.user);
   if (!user || typeof user.getIdToken !== 'function') throw new Error('Sesión no válida.');
   const token = await user.getIdToken();

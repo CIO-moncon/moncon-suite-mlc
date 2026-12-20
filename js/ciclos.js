@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-19b';
+} from './ciclos-sync.js?v=2026-12-20f';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -41,10 +41,10 @@ import {
   construirRegistrosDerivadosEnVivo,
   combinarRegistrosCiclos,
   resumirKpisCiclos
-} from './ciclos-indice.js?v=2026-12-19b';
+} from './ciclos-indice.js?v=2026-12-20f';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
@@ -55,7 +55,7 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-20f';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
@@ -569,7 +569,7 @@ function initFirebaseSync() {
     controlSapMap = val;
     scheduleRenderAll();
   }, (error) => {
-    console.warn('Lectura opcional de Control SAP no disponible:', error);
+    console.warn('Lectura opcional de control SAP no disponible:', error);
   }));
 }
 
@@ -991,7 +991,7 @@ function formatSourceBadgeLabel(src) {
   if (src.fuente === 'informes-om') return `Informe OM ${src.om || ''}`.trim();
   if (src.fuente === 'dynamox') return 'Lectura Dynamox';
   if (src.fuente === 'control-sap') return `Control SAP ${src.om || ''}`.trim();
-  if (src.fuente === 'ciclos-manual') return 'Registro Manual Ciclos';
+  if (src.fuente === 'ciclos-manual') return 'Registro manual ciclos';
   return src.fuente;
 }
 
@@ -1670,7 +1670,7 @@ async function saveNewMeasurement() {
     });
     window.MonconAudit?.log('ciclos', esMedido ? 'medicion_manual' : 'no_medido_manual', eq, `${esMedido ? 'Medido' : 'No medido'} el ${fecha} (${area})`);
     closeModal('newMedModal');
-    notifyUser(`${eq} actualizado como ${esMedido ? 'Medido en Ciclo' : 'No Medido'} (${area}).`);
+    notifyUser(`${eq} actualizado como ${esMedido ? 'Medido en ciclo' : 'No Medido'} (${area}).`);
   } catch (err) {
     notifyUser('Error registrando en ciclos: ' + err.message, 'error');
   }
@@ -1895,7 +1895,7 @@ async function exportPdfReport() {
   const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.cicloReporte) || 'CIC-';
 
   await generateCorporatePdf({
-    title: 'Ciclos de Medición y Cumplimiento por Área',
+    title: 'Ciclos de medición y cumplimiento por área',
     subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Consolidado de equipos y avance del ciclo vigente`,
     reference: `${pref}${dd}${mm}${yy}`,
     status: { text: 'CONSOLIDADO', tone: 'info' },
@@ -1913,7 +1913,7 @@ async function exportPdfReport() {
     ],
     sections: [
       {
-        heading: 'Avance del Ciclo Vigente por Área Real',
+        heading: 'Avance del ciclo vigente por área real',
         table: {
           headers: ['Área Real', 'Proceso', 'Total MH', 'Medidos', 'Pendientes', 'No Medidos', '% Cumpl.'],
           rows: areaRowsPdf
@@ -2050,10 +2050,10 @@ function renderProyeccionPms(allEquipments) {
       : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold mono">#${item.proyOrder} BACKLOG</span>`;
     const rowCls = item.enCupo ? 'hover:bg-slate-50 transition' : 'bg-slate-50/60 text-slate-400 hover:bg-slate-100/60 transition';
     const motBadge = item.motivoProyeccion === 'SEGUIMIENTO'
-      ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-bold">Seguimiento Acortado</span>'
+      ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-bold">Seguimiento acortado</span>'
       : item.motivoProyeccion === 'PROGRAMADO'
         ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-bold">Corresponde ${escapeHtml(targetPms)}</span>`
-        : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-bold">Arrastre Vencido</span>';
+        : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-bold">Arrastre vencido</span>';
 
     return `
       <tr class="${rowCls}">

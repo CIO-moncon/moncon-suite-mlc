@@ -13,7 +13,7 @@ import { escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
@@ -23,7 +23,7 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-20f';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
@@ -127,13 +127,13 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'descripcionTrabajo',
-    label: 'Texto Breve / Descripción',
+    label: 'Texto breve / descripción',
     required: false,
     aliases: ['textobreve', 'descripcion', 'descripciontrabajo', 'shorttext', 'actividad', 'trabajo', 'operacion', 'ktext', 'description', 'denominaciondeobjetotecnico', 'denominaciondelaubicaciontecnica', 'textodemensaje']
   },
   {
     key: 'area',
-    label: 'Área Planta / Grupo Planif.',
+    label: 'Área planta / grupo planif.',
     required: false,
     aliases: ['area', 'areaplanta', 'ubicaciontecnica', 'grupoplanif', 'grupoplanificador', 'puestotrabajo', 'sector', 'workcenter', 'ingrp']
   },
@@ -145,25 +145,25 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'fechaProgramada',
-    label: 'Fecha Programada / Ejecución',
+    label: 'Fecha programada / ejecución',
     required: false,
     aliases: ['fechadeinicioextrema', 'fechainicextr', 'fechainicio', 'fechafinextrema', 'fechaprogramada', 'fechaejecucion', 'fechafinreal', 'basicstartdate', 'startdate', 'fecha', 'gstrp']
   },
   {
     key: 'fechaCreacion',
-    label: 'Fecha Creación / Entrada SAP',
+    label: 'Fecha creación / entrada SAP',
     required: false,
     aliases: ['fechacreacion', 'fechaentrada', 'creadoel', 'erdat', 'createdon', 'entrydate', 'fecharegistro']
   },
   {
     key: 'planMantenimiento',
-    label: 'Plan Mant. / Hoja de Ruta',
+    label: 'Plan mant. / hoja de ruta',
     required: false,
     aliases: ['planmantenimiento', 'planmantprev', 'planmant', 'maintenanceplan', 'warpl', 'hojaderuta', 'hojaruta', 'plnnr', 'tasklist']
   },
   {
     key: 'tipoOrden',
-    label: 'Clase / Tipo de Orden',
+    label: 'Clase / tipo de orden',
     required: false,
     aliases: ['clasedeorden', 'claseorden', 'ordertype', 'tipoorden', 'tipo', 'auart', 'programada']
   },
@@ -175,19 +175,19 @@ const MAPPING_FIELDS = [
   },
   {
     key: 'estadoSAP',
-    label: 'Status Sistema / Estado SAP',
+    label: 'Status sistema / estado SAP',
     required: false,
     aliases: ['estadodesistema', 'statussistema', 'systemstatus', 'estadosap', 'estado', 'status', 'statususuario', 'userstatus', 'sttxt']
   },
   {
     key: 'tieneAdjunto',
-    label: 'Adjunto Técnico (opcional)',
+    label: 'Adjunto técnico (opcional)',
     required: false,
     aliases: ['cantadj', 'cantidadadj', 'tieneadjunto', 'adjunto', 'informe', 'evidencia', 'attachment', 'respaldo']
   },
   {
     key: 'motivoDesviacion',
-    label: 'Motivo Desviación (opcional)',
+    label: 'Motivo desviación (opcional)',
     required: false,
     aliases: ['motivodesviacion', 'motivo', 'causa', 'desviacion', 'observaciones', 'comentario', 'razon']
   },
@@ -539,10 +539,10 @@ function autoClassifySapOrder({ numeroOrden, claseOrden, planMantenimiento, prio
 
   // 0. Regla directa por prefijo de N° Orden SAP (OM): 2* -> Emergente, 3* -> Programada
   if (omClean.startsWith('2')) {
-    return { tipoOrden: 'EMERGENTE', motivoAuto: 'Prefijo OM 2* (Emergente)' };
+    return { tipoOrden: 'EMERGENTE', motivoAuto: 'Prefijo OM 2* (emergente)' };
   }
   if (omClean.startsWith('3')) {
-    return { tipoOrden: 'PMS_PROGRAMADO', motivoAuto: 'Prefijo OM 3* (Programada)' };
+    return { tipoOrden: 'PMS_PROGRAMADO', motivoAuto: 'Prefijo OM 3* (programada)' };
   }
 
   const clase = normalizeUpperPlain(claseOrden);
@@ -1050,7 +1050,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
     toast(`${prefix}: ${resumenTxt}.`, 'success');
   } catch (err) {
-    console.error('Error en Upsert SAP incremental:', err);
+    console.error('Error en upsert SAP incremental:', err);
     toast('No se pudo guardar el reporte SAP en Firebase. Revisa las reglas publicadas.', 'error');
   }
 }
@@ -1151,7 +1151,7 @@ function populateDynamicSelectors() {
   const areaFilter = document.getElementById('areaFilter');
   if (areaFilter) {
     const prev = areaFilter.value || 'ALL';
-    areaFilter.innerHTML = '<option value="ALL">Todas las Áreas</option>' +
+    areaFilter.innerHTML = '<option value="ALL">Todas las áreas</option>' +
       allAreas.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(labelMap.get(c) || c)}</option>`).join('');
     if (prev === 'ALL' || allAreas.includes(prev)) areaFilter.value = prev;
   }
@@ -1171,7 +1171,7 @@ function populateDynamicSelectors() {
   const weekFilter = document.getElementById('weekFilter');
   if (weekFilter) {
     const prev = weekFilter.value || 'ALL';
-    weekFilter.innerHTML = '<option value="ALL">Todas las Semanas</option>' +
+    weekFilter.innerHTML = '<option value="ALL">Todas las semanas</option>' +
       weeks.map((w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
 
     if (pendingUploadedWeek && weeks.includes(pendingUploadedWeek)) {
@@ -1193,7 +1193,7 @@ function populateDynamicSelectors() {
   const monthFilter = document.getElementById('monthFilter');
   if (monthFilter) {
     const prev = monthFilter.value || 'ALL';
-    monthFilter.innerHTML = '<option value="ALL">Todos los Meses</option>' +
+    monthFilter.innerHTML = '<option value="ALL">Todos los meses</option>' +
       months.map((ym) => `<option value="${escapeHtml(ym)}">${escapeHtml(formatMonthLabelES(ym))}</option>`).join('');
 
     if (!initialMonthApplied && months.length > 0) {
@@ -1234,7 +1234,7 @@ function getActivePeriodInfo() {
   if (activePeriodMode === 'week') {
     const weekVal = document.getElementById('weekFilter')?.value || 'ALL';
     if (weekVal === 'ALL') {
-      return { mode: 'week', label: 'Todas las Semanas (Histórico)', shortLabel: 'Histórico Completo', fileTag: 'Historico' };
+      return { mode: 'week', label: 'Todas las semanas (histórico)', shortLabel: 'Histórico completo', fileTag: 'Historico' };
     }
     return { mode: 'week', value: weekVal, label: `Semana Operativa ${weekVal}`, shortLabel: `Semana: ${weekVal}`, fileTag: weekVal };
   }
@@ -1242,7 +1242,7 @@ function getActivePeriodInfo() {
   if (activePeriodMode === 'month') {
     const monthVal = document.getElementById('monthFilter')?.value || 'ALL';
     if (monthVal === 'ALL') {
-      return { mode: 'month', label: 'Todos los Meses (Histórico)', shortLabel: 'Todos los Meses', fileTag: 'TodosMeses' };
+      return { mode: 'month', label: 'Todos los meses (histórico)', shortLabel: 'Todos los Meses', fileTag: 'TodosMeses' };
     }
     const labelEs = formatMonthLabelES(monthVal);
     return { mode: 'month', value: monthVal, label: `Mes ${labelEs}`, shortLabel: labelEs, fileTag: monthVal };
@@ -1534,7 +1534,7 @@ function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
       datasets: [
         {
           type: 'bar',
-          label: 'Realizado Programa (OM 3*)',
+          label: 'Realizado programa (OM 3*)',
           data: progExecArr,
           backgroundColor: dark ? '#a8a49e' : '#4a4744',
           borderRadius: 4,
@@ -1543,7 +1543,7 @@ function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
         },
         {
           type: 'bar',
-          label: 'Emergentes Realizadas (OM 2*)',
+          label: 'Emergentes realizadas (OM 2*)',
           data: emergExecArr,
           backgroundColor: dark ? '#fb923c' : '#f59e0b',
           borderRadius: 4,
@@ -1552,7 +1552,7 @@ function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
         },
         {
           type: 'line',
-          label: 'Total Programado (OM 3*)',
+          label: 'Total programado (OM 3*)',
           data: progArr,
           borderColor: dark ? '#e5e7eb' : '#0f172a',
           backgroundColor: dark ? '#e5e7eb' : '#0f172a',
@@ -1759,7 +1759,7 @@ function buildParetoChartConfig(periodOrders, { textColor, gridColor, scale, dpr
           },
           {
             type: 'line',
-            label: '% Acumulado (Pareto)',
+            label: '% Acumulado (pareto)',
             data: cumulativePct,
             borderColor: isDarkTheme() ? '#d6d2cc' : '#4a4744',
             backgroundColor: isDarkTheme() ? '#d6d2cc' : '#4a4744',
@@ -1892,7 +1892,7 @@ function renderTable() {
 
   if (!filtered.length) {
     const emptyMsg = ordersList.length === 0
-      ? 'No hay órdenes SAP cargadas todavía. Arrastra un <strong>Reporte Excel SAP (IW38/IW39)</strong> arriba o usa <strong>Descargar Excel Ejemplo SAP</strong> para probar.'
+      ? 'No hay órdenes SAP cargadas todavía. Arrastra un <strong>Reporte Excel SAP (IW38/IW39)</strong> arriba o usa <strong>Descargar Excel ejemplo SAP</strong> para probar.'
       : 'No se encontraron órdenes SAP que coincidan con los filtros actuales.';
     tbody.innerHTML = `
       <tr>
@@ -1987,11 +1987,11 @@ function renderTable() {
     })();
     const cicloSt = getCicloCrossStatus(o);
     const cicloBadge = cicloSt === 'MEDIDO_FALTA_SAP'
-      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En Ciclos · Falta CTEC</span></div>'
+      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En ciclos · falta CTEC</span></div>'
       : cicloSt === 'OK'
         ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
         : cicloSt === 'CTEC_SIN_CICLO'
-          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro Ciclos</span></div>'
+          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro ciclos</span></div>'
           : '';
 
     return `
@@ -2080,7 +2080,7 @@ function renderCruceCiclosSap() {
   if (areaSel) {
     const prev = areaSel.value || 'ALL';
     const areas = Array.from(new Set(result.items.map((i) => i.area).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
-    areaSel.innerHTML = '<option value="ALL">Área: Todas</option>' + areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+    areaSel.innerHTML = '<option value="ALL">Área: todas</option>' + areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
     areaSel.value = areas.includes(prev) ? prev : 'ALL';
   }
 
@@ -2215,7 +2215,7 @@ function subscribeToFirebase() {
     }
     renderAll();
   }, (err) => {
-    console.error('Error leyendo Control SAP:', err);
+    console.error('Error leyendo control SAP:', err);
     if (badge) {
       badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-600"></i><span>Error de permisos o conexión Firebase</span>';
     }
@@ -2418,7 +2418,7 @@ async function handleOrderFormSubmit(event) {
   const reprogramado = document.getElementById('fReprogramado').checked;
 
   if (!numeroOrden || !tagEquipo || !descripcionTrabajo) {
-    toast('Completa N° Orden SAP, TAG Equipo y Descripción del Trabajo.', 'error');
+    toast('Completa N° orden SAP, TAG equipo y descripción del trabajo.', 'error');
     return;
   }
 
@@ -2687,7 +2687,7 @@ async function exportOperationalSapPdf() {
     });
   } else {
     sections.push({
-      heading: 'PMS Pendientes para Reprogramación',
+      heading: 'PMS pendientes para reprogramación',
       tone: 'normal',
       paragraphs: ['No se registran órdenes PMS pendientes ni marcadas para reprogramación en el período seleccionado.']
     });
@@ -2722,7 +2722,7 @@ async function exportOperationalSapPdf() {
     });
   } else {
     sections.push({
-      heading: 'Órdenes Emergentes del Período',
+      heading: 'Órdenes emergentes del período',
       tone: 'info',
       paragraphs: ['No se registraron órdenes emergentes en el período seleccionado.']
     });
@@ -2732,7 +2732,7 @@ async function exportOperationalSapPdf() {
   const missingAdj = period.filter((o) => (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto);
   const notiNoCtec = period.filter((o) => o.estadoSAP === 'NOTI');
   sections.push({
-    heading: 'Cumplimiento de Adjuntos Técnicos y Cierres CTEC',
+    heading: 'Cumplimiento de adjuntos técnicos y cierres CTEC',
     tone: (missingAdj.length > 0 || notiNoCtec.length > 0) ? 'warning' : 'normal',
     paragraphs: [
       { text: `Cumplimiento de Adjuntos Técnicos (NOTI + CTEC): ${k.adjuntosPct.toFixed(1)}% (${k.withAttachment} con informe adjunto vs. ${k.withoutAttachment} sin adjunto sobre ${k.notifiedTotal} órdenes ejecutadas).`, bold: true },
@@ -2773,14 +2773,14 @@ async function exportOperationalSapPdf() {
 
   try {
     await generateCorporatePdf({
-      title: 'Informe Operativo SAP · PMS y Reprogramación',
+      title: 'Informe operativo SAP · PMS y reprogramación',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
       reference: `${prefix}OP-${dd}${mm}${yy}`,
       status: statusPill,
       meta: [
-        { label: 'Período Evaluado', value: pInfo.label },
-        { label: 'Área Planta', value: areaText },
-        { label: 'Meta Adherencia', value: `${metaKpi}%` }
+        { label: 'Período evaluado', value: pInfo.label },
+        { label: 'Área planta', value: areaText },
+        { label: 'Meta adherencia', value: `${metaKpi}%` }
       ],
       kpis: [
         {
@@ -2790,13 +2790,13 @@ async function exportOperationalSapPdf() {
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
-          label: 'Consolidado vs Prog.',
+          label: 'Consolidado vs prog.',
           value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
           sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
           tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
         },
         {
-          label: 'Adjuntos Técnicos',
+          label: 'Adjuntos técnicos',
           value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
           sub: `${k.withAttachment} con adj. · ${k.withoutAttachment} sin adj.`,
           tone: k.withoutAttachment === 0 ? 'normal' : 'warning'
@@ -2808,9 +2808,9 @@ async function exportOperationalSapPdf() {
           tone: k.notiPendingCtec > 0 ? 'info' : 'normal'
         },
         {
-          label: 'Emerg. / Reprog.',
+          label: 'Emerg. / reprog.',
           value: `${k.emergentesTotal} / ${k.reprogTotal}`,
-          sub: 'Emergentes / Bandeja Reprog',
+          sub: 'Emergentes / bandeja reprog',
           tone: k.reprogTotal > 0 ? 'critical' : 'navy'
         }
       ],
@@ -2818,7 +2818,7 @@ async function exportOperationalSapPdf() {
       fileName: `PDF_Operativo_SAP_${pInfo.fileTag}.pdf`
     });
   } catch (err) {
-    console.error('Error generando PDF Operativo SAP:', err);
+    console.error('Error generando PDF operativo SAP:', err);
     toast('No se pudo generar el PDF Operativo SAP.', 'error');
   }
 }
@@ -2938,7 +2938,7 @@ async function exportExecutiveSapPdf() {
 
   // Sección 1: Resumen Gerencial de Adherencia
   sections.push({
-    heading: 'Resumen Gerencial de Adherencia y Gestión',
+    heading: 'Resumen gerencial de adherencia y gestión',
     tone: statusPill.tone,
     paragraphs: [
       {
@@ -2978,7 +2978,7 @@ async function exportExecutiveSapPdf() {
   // Sección 4: Gráfico Pareto de Causas de Desviación
   if (paretoImg) {
     sections.push({
-      heading: 'Pareto de Causas de Desviación / Reprogramación',
+      heading: 'Pareto de causas de desviación / reprogramación',
       image: {
         dataUrl: paretoImg.dataUrl,
         width: paretoImg.width,
@@ -3022,7 +3022,7 @@ async function exportExecutiveSapPdf() {
     });
 
   sections.push({
-    heading: 'Consolidado de Trabajos Ejecutados y Emergentes por Área',
+    heading: 'Consolidado de trabajos ejecutados y emergentes por área',
     table: {
       headers: ['Área', 'PMS Prog.', 'PMS Ejec.', '% Adherencia', 'Emerg. Ejec/Tot', 'CTEC', 'Reprog.'],
       widths: [1.3, 1.0, 1.0, 1.15, 1.35, 0.9, 0.9],
@@ -3081,9 +3081,9 @@ async function exportExecutiveSapPdf() {
       reference: `${prefix}CON-${dd}${mm}${yy}`,
       status: statusPill,
       meta: [
-        { label: 'Período Consolidado', value: pInfo.label },
-        { label: 'Área Planta', value: areaText },
-        { label: 'Meta KPI Adherencia', value: `${metaKpi}%` }
+        { label: 'Período consolidado', value: pInfo.label },
+        { label: 'Área planta', value: areaText },
+        { label: 'Meta KPI adherencia', value: `${metaKpi}%` }
       ],
       kpis: [
         {
@@ -3093,13 +3093,13 @@ async function exportExecutiveSapPdf() {
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
-          label: 'Consolidado vs Prog.',
+          label: 'Consolidado vs prog.',
           value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
           sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
           tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
         },
         {
-          label: 'Adjuntos Técnicos',
+          label: 'Adjuntos técnicos',
           value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
           sub: `${k.withAttachment} OK · ${k.withoutAttachment} faltan`,
           tone: k.withoutAttachment === 0 ? 'normal' : 'warning'
@@ -3111,7 +3111,7 @@ async function exportExecutiveSapPdf() {
           tone: k.notiPendingCtec > 0 ? 'info' : 'normal'
         },
         {
-          label: 'Ejec. / Emergentes',
+          label: 'Ejec. / emergentes',
           value: `${k.notifiedTotal} / ${k.emergentesTotal}`,
           sub: `${k.reprogTotal} en Reprogramación`,
           tone: k.reprogTotal > 0 ? 'warning' : 'navy'
@@ -3121,8 +3121,8 @@ async function exportExecutiveSapPdf() {
       fileName: `PDF_Ejecutivo_SAP_${pInfo.fileTag}.pdf`
     });
   } catch (err) {
-    console.error('Error generando PDF Resumen Ejecutivo SAP:', err);
-    toast('No se pudo generar el PDF Resumen Ejecutivo SAP.', 'error');
+    console.error('Error generando PDF resumen ejecutivo SAP:', err);
+    toast('No se pudo generar el PDF resumen ejecutivo SAP.', 'error');
   }
 }
 

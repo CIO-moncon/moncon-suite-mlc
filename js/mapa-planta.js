@@ -16,7 +16,7 @@
 import { db, ref, onValue, update } from './firebase-config.js';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17x';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -41,7 +41,7 @@ const MAX_ZOOM = Number(MAP_CFG.zoomMax) || 20;
 const SCHEMATIC_BOUNDS = Array.isArray(MAP_CFG.esquematicoBounds) ? MAP_CFG.esquematicoBounds : [[0, 0], [1000, 1400]];
 
 const ESRI_SATELLITE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const ESRI_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics';
+const ESRI_ATTRIBUTION = 'Tiles &copy; esri &mdash; source: esri, maxar, earthstar geographics';
 const OSM_FALLBACK_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const ESRI_TIMEOUT_MS = 6500;
@@ -50,12 +50,12 @@ const ESRI_ERROR_THRESHOLD = 4;
 const LEVELS = Array.isArray(MAP_CFG.niveles) && MAP_CFG.niveles.length
   ? MAP_CFG.niveles
   : [
-      { id: 3, codigo: '+3', etiqueta: 'Nivel +3', descripcion: 'Altura superior / Torres', tipo: 'esquematico', grupo: 'altura' },
+      { id: 3, codigo: '+3', etiqueta: 'Nivel +3', descripcion: 'Altura superior / torres', tipo: 'esquematico', grupo: 'altura' },
       { id: 2, codigo: '+2', etiqueta: 'Nivel +2', descripcion: 'Plataformas superiores', tipo: 'esquematico', grupo: 'altura' },
       { id: 1, codigo: '+1', etiqueta: 'Nivel +1', descripcion: 'Primer nivel elevado', tipo: 'esquematico', grupo: 'altura' },
-      { id: 0, codigo: '0', etiqueta: '0 Suelo', descripcion: 'Nivel Suelo / Exterior (Satélite)', tipo: 'satelital', grupo: 'suelo' },
-      { id: -1, codigo: '-1', etiqueta: 'Nivel -1', descripcion: 'Subterráneo / Túneles N1', tipo: 'esquematico', grupo: 'subterraneo' },
-      { id: -2, codigo: '-2', etiqueta: 'Nivel -2', descripcion: 'Subterráneo profundo / Fosos', tipo: 'esquematico', grupo: 'subterraneo' }
+      { id: 0, codigo: '0', etiqueta: '0 Suelo', descripcion: 'Nivel suelo / exterior (satélite)', tipo: 'satelital', grupo: 'suelo' },
+      { id: -1, codigo: '-1', etiqueta: 'Nivel -1', descripcion: 'Subterráneo / túneles N1', tipo: 'esquematico', grupo: 'subterraneo' },
+      { id: -2, codigo: '-2', etiqueta: 'Nivel -2', descripcion: 'Subterráneo profundo / fosos', tipo: 'esquematico', grupo: 'subterraneo' }
     ];
 
 const FLOORPLAN_STORAGE_PREFIX = 'moncon_floorplan_v1_';
@@ -524,7 +524,7 @@ function destroyMapInstanceSafely() {
       mapInstance.stop();
       mapInstance.remove();
     } catch (e) {
-      console.warn('Limpieza preventiva de instancia Leaflet:', e);
+      console.warn('Limpieza preventiva de instancia leaflet:', e);
     }
   }
   const mapEl = document.getElementById('plantMap');
@@ -569,7 +569,7 @@ function activateOsmFallback(reason = '') {
 
   if (reason) {
     console.warn(`Fallback a OpenStreetMap activado (${reason}).`);
-    notify('Vista satelital Esri no disponible o lenta; se activó mapa base OpenStreetMap automáticamente.', 'info', 'Mapa Base');
+    notify('Vista satelital Esri no disponible o lenta; se activó mapa base OpenStreetMap automáticamente.', 'info', 'Mapa base');
   }
 }
 
@@ -596,7 +596,7 @@ function attachSatelliteLayersWithFallback(targetMap) {
   baseTileLayer.on('tileerror', () => {
     tileErrors += 1;
     if (loadedTiles === 0 && tileErrors >= ESRI_ERROR_THRESHOLD) {
-      activateOsmFallback('error de carga en teselas Esri');
+      activateOsmFallback('error de carga en teselas esri');
     }
   });
 
@@ -604,7 +604,7 @@ function attachSatelliteLayersWithFallback(targetMap) {
 
   tileFallbackTimer = setTimeout(() => {
     if (loadedTiles === 0 && mapInstance === targetMap && currentMapMode === 'satelital') {
-      activateOsmFallback('tiempo de espera agotado en Esri World Imagery');
+      activateOsmFallback('tiempo de espera agotado en esri world imagery');
     }
   }, ESRI_TIMEOUT_MS);
 }
@@ -718,8 +718,8 @@ function updateMapHeaderControls(levelInfo) {
   if (modeBadge) {
     if (levelInfo.tipo === 'satelital') {
       const providerLabel = activeBaseProvider === 'osm'
-        ? 'OpenStreetMap (Fallback activo)'
-        : 'Satelital Esri World Imagery';
+        ? 'OpenStreetMap (fallback activo)'
+        : 'Satelital esri world imagery';
       const providerIcon = activeBaseProvider === 'osm' ? 'fa-map' : 'fa-satellite';
       modeBadge.innerHTML = `<i class="fa-solid ${providerIcon} mr-1"></i>${escapeHtml(levelInfo.etiqueta)} · ${providerLabel}`;
     } else {
@@ -901,7 +901,7 @@ function togglePlaceMode(forceState) {
 
   if (bar) bar.classList.toggle('hidden', !placeMode);
   if (mapEl) mapEl.classList.toggle('is-placing', placeMode);
-  if (btnLabel) btnLabel.textContent = placeMode ? 'Salir Modo Ubicar' : 'Ubicar / Editar Coordenadas';
+  if (btnLabel) btnLabel.textContent = placeMode ? 'Salir modo ubicar' : 'Ubicar / Editar Coordenadas';
 
   if (placeMode) {
     populatePlaceMhSelect();
@@ -1296,7 +1296,7 @@ function openExpedienteModal() {
         <span class="text-[10px] text-slate-500 block">Fuente: ${escapeHtml(asset.criticidadFuente)}</span>
       </div>
       <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-        <span class="text-[10px] uppercase font-bold text-slate-400 block">Nivel / Ubicación</span>
+        <span class="text-[10px] uppercase font-bold text-slate-400 block">Nivel / ubicación</span>
         <strong class="text-sm text-slate-900">${escapeHtml(getLevelInfo(asset.ubicacion.nivel).etiqueta)}</strong>
         <span class="text-[10px] text-slate-500 block font-mono">${asset.geolocalizado ? 'Geolocalizado' : 'Pendiente'}</span>
       </div>
@@ -1308,17 +1308,17 @@ function openExpedienteModal() {
     </div>
 
     <div class="space-y-1.5">
-      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Últimos Informes OM</h3>
+      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Últimos informes OM</h3>
       <div class="space-y-1.5">${repHtml}</div>
     </div>
 
     <div class="space-y-1.5">
-      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Hallazgos Registrados</h3>
+      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Hallazgos registrados</h3>
       <div class="space-y-1.5">${findHtml}</div>
     </div>
 
     <div class="space-y-1.5">
-      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Historial de Bitácora</h3>
+      <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Historial de bitácora</h3>
       <ul class="space-y-2">${bitHtml}</ul>
     </div>
   `;
@@ -1734,7 +1734,7 @@ async function exportCriticidadPdf() {
 
   // Resumen ejecutivo del área más crítica
   sections.push({
-    heading: 'Diagnóstico de Concentración Crítica',
+    heading: 'Diagnóstico de concentración crítica',
     tone: crit > 0 ? 'critical' : alert > 0 ? 'warning' : 'normal',
     paragraphs: [
       {
@@ -1759,7 +1759,7 @@ async function exportCriticidadPdf() {
       tctx.fillRect(0, 0, tmp.width, tmp.height);
       tctx.drawImage(chartCanvas, 0, 0);
       sections.push({
-        heading: 'Gráfico de Concentración Crítica por Área',
+        heading: 'Gráfico de concentración crítica por área',
         image: {
           dataUrl: tmp.toDataURL('image/png'),
           width: tmp.width,
@@ -1774,7 +1774,7 @@ async function exportCriticidadPdf() {
 
   // Tabla Ranking de Áreas
   sections.push({
-    heading: 'Ranking de Áreas por Criticidad',
+    heading: 'Ranking de áreas por criticidad',
     note: 'Ordenado de mayor a menor según cantidad de equipos Críticos (Rojo), Alerta (Ámbar) y porcentaje de concentración.',
     table: {
       headers: ['Área', 'Total MH', 'Geoloc.', 'Críticos', 'Alerta', 'Normal', 'Det./S.D.', '% Crít+Al'],
@@ -1801,7 +1801,7 @@ async function exportCriticidadPdf() {
   });
 
   sections.push({
-    heading: 'Distribución por Nivel Vertical (-2 a +3)',
+    heading: 'Distribución por nivel vertical (-2 a +3)',
     note: `Subterráneo (-2/-1): ${vertStats.groups.subterraneo.critico} Crít / ${vertStats.groups.subterraneo.alerta} Alerta | Suelo (0): ${vertStats.groups.suelo.critico} Crít / ${vertStats.groups.suelo.alerta} Alerta | Altura (+1 a +3): ${vertStats.groups.altura.critico} Crít / ${vertStats.groups.altura.alerta} Alerta.`,
     table: {
       headers: ['Nivel', 'Sector', 'Total MH', 'Geoloc.', 'Críticos', 'Alerta', 'Normal'],
@@ -1821,7 +1821,7 @@ async function exportCriticidadPdf() {
 
   try {
     await generateCorporatePdf({
-      title: 'Resumen de Criticidad por Área y Nivel',
+      title: 'Resumen de criticidad por área y nivel',
       subtitle: `${CONFIG_PLANTA.identidad.organizacion} · ${CONFIG_PLANTA.identidad.planta} · Mapa Interactivo Multi-Nivel`,
       fileName: `MONCON_Criticidad_Areas_${dd}-${mm}-${yy}.pdf`,
       reference: `${prefijo}${dd}${mm}${yy}`,
@@ -1830,7 +1830,7 @@ async function exportCriticidadPdf() {
         tone: crit > 0 ? 'critical' : alert > 0 ? 'warning' : 'normal'
       },
       meta: [
-        { label: 'Faena / Planta', value: CONFIG_PLANTA.identidad.planta },
+        { label: 'Faena / planta', value: CONFIG_PLANTA.identidad.planta },
         { label: 'Coordenadas Ref.', value: `${PLANT_CENTER[0]}, ${PLANT_CENTER[1]}` },
         { label: 'Emitido por', value: currentUserName() }
       ],
@@ -1838,7 +1838,7 @@ async function exportCriticidadPdf() {
         { label: 'Geolocalizados', value: `${geoloc} / ${total}`, sub: `${total > 0 ? Math.round((geoloc / total) * 100) : 0}% cobertura`, tone: 'info' },
         { label: 'Críticos activos', value: String(crit), sub: 'Prioridad inmediata', tone: crit > 0 ? 'critical' : 'normal' },
         { label: 'En Alerta', value: String(alert), sub: 'Seguimiento preventivo', tone: alert > 0 ? 'warning' : 'normal' },
-        { label: 'Salud de Planta', value: `${healthPct}%`, sub: `${normal}/${evaluables} normales`, tone: healthPct >= 85 ? 'normal' : healthPct >= 60 ? 'warning' : 'critical' }
+        { label: 'Salud de planta', value: `${healthPct}%`, sub: `${normal}/${evaluables} normales`, tone: healthPct >= 85 ? 'normal' : healthPct >= 60 ? 'warning' : 'critical' }
       ],
       sections
     });

@@ -743,7 +743,7 @@ async function openEquipoMapModal() {
   $('tMapTitle').textContent = mh ? `${mh} — ${getEquipoTipo(act) || 'Equipo'}` : 'Mapa Mina Los Colorados';
   $('tMapSub').textContent = hasExact
     ? `${act.area || 'Planta'}${ub.nivel != null ? ` · Nivel ${ub.nivel}` : ''} (coordenada exacta)`
-    : `${act.area || 'Centro de Planta'} (sin coordenada exacta cargada en catálogo)`;
+    : `${act.area || 'Centro de planta'} (sin coordenada exacta cargada en catálogo)`;
   $('tMapCoordText').textContent = `Lat ${lat.toFixed(5)} · Lng ${lng.toFixed(5)}`;
   $('tMapGmapsLink').href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
@@ -764,7 +764,7 @@ async function openEquipoMapModal() {
     terrenoMap = L.map('tMapCanvas').setView([lat, lng], hasExact ? 18 : 16);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
-      attribution: 'Esri Satellite'
+      attribution: 'Esri satellite'
     }).addTo(terrenoMap);
 
     L.marker([lat, lng]).addTo(terrenoMap)
@@ -891,7 +891,7 @@ function bindEvents() {
   onSyncChange((ev) => {
     renderQueue();
     if (ev.type === 'sent') {
-      notify('Reporte enviado a Sala de Monitoreo.', 'success');
+      notify('Reporte enviado a sala de monitoreo.', 'success');
     }
   });
 }

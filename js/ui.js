@@ -464,8 +464,8 @@ function updateThemeToggle() {
   const btns = document.querySelectorAll('#themeToggle, [data-theme-toggle]');
   if (!btns.length) return;
   const dark = currentTheme() === 'dark';
-  const label = dark ? 'Modo Terreno' : 'Modo Sala';
-  const title = dark ? 'Alternar a Modo Terreno (Claro)' : 'Alternar a Modo Sala (Oscuro)';
+  const label = dark ? 'Modo Terreno' : 'Modo sala';
+  const title = dark ? 'Alternar a modo Terreno (claro)' : 'Alternar a modo sala (oscuro)';
 
   btns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(dark));
@@ -473,7 +473,7 @@ function updateThemeToggle() {
     btn.setAttribute('aria-label', title);
     btn.innerHTML = dark
       ? '<i class="fa-solid fa-sun text-amber-300" aria-hidden="true"></i><span>Modo Terreno</span>'
-      : '<i class="fa-solid fa-moon text-sky-200" aria-hidden="true"></i><span>Modo Sala</span>';
+      : '<i class="fa-solid fa-moon text-sky-200" aria-hidden="true"></i><span>Modo sala</span>';
   });
 }
 
@@ -676,16 +676,16 @@ const ROLE_NAMES = {
 };
 
 const MODULE_FRIENDLY_NAMES = {
-  'index.html': 'Portal Principal',
+  'index.html': 'Portal principal',
   'ciclos.html': 'Control de Ciclos',
-  'hallazgos.html': 'Hallazgos y Seguimiento',
+  'hallazgos.html': 'Hallazgos y seguimiento',
   'ruf-rul.html': 'RUF / RUL Predictivo',
   'sensores-dynamox.html': 'Sensores Dynamox',
   'control-sap.html': 'Control Gestión SAP',
   'informes-om.html': 'Informes OM',
   'espectros-ia.html': 'Diagnóstico Espectral IA',
-  'mapa-planta.html': 'Mapa de Planta',
-  'biblioteca.html': 'Biblioteca Técnica',
+  'mapa-planta.html': 'Mapa de planta',
+  'biblioteca.html': 'Biblioteca técnica',
   'usuarios.html': 'Usuarios y Roles'
 };
 

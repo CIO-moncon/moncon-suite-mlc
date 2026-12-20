@@ -320,7 +320,7 @@ export function construirIndiceCiclosPorEquipo({
 
     const metaEstadoCiclo = estadosDict[estadoCicloActual] || {
       clave: estadoCicloActual,
-      etiqueta: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'Medido en Ciclo' : (estadoCicloActual === 'NO_MEDIDO' ? 'No Medido' : 'Pendiente en Ciclo'),
+      etiqueta: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'Medido en ciclo' : (estadoCicloActual === 'NO_MEDIDO' ? 'No Medido' : 'Pendiente en ciclo'),
       corta: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'Medido' : (estadoCicloActual === 'NO_MEDIDO' ? 'No Medido' : 'Pendiente'),
       css: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'mp-chip mp-chip--ok' : (estadoCicloActual === 'NO_MEDIDO' ? 'mp-chip mp-chip--neutral' : 'mp-chip mp-chip--warn'),
       icono: estadoCicloActual === 'MEDIDO_EN_CICLO' ? 'fa-circle-check' : (estadoCicloActual === 'NO_MEDIDO' ? 'fa-ban' : 'fa-clock'),
@@ -589,7 +589,7 @@ export function construirRegistrosDerivadosEnVivo({
     let motivoNoMed = '';
     if (!esRealizado && Array.isArray(rep.lecturas)) {
       const firstReason = rep.lecturas.find((l) => l && l.noMedido && l.motivoNoMedido);
-      motivoNoMed = firstReason ? String(firstReason.motivoNoMedido).trim() : 'Equipo no medido en Informe OM';
+      motivoNoMed = firstReason ? String(firstReason.motivoNoMedido).trim() : 'Equipo no medido en informe OM';
     }
 
     const omCode = String(rep.numeroOrden || 'INFORME-OM').trim().toUpperCase();

@@ -7,15 +7,15 @@
 //   en el nodo nuevo `moncon_alarmas_estado_v1`.
 // ============================================================================
 
-import { NIVELES_SEMAFORO } from './umbrales-norma.js?v=2026-12-17r';
+import { NIVELES_SEMAFORO } from './umbrales-norma.js?v=2026-12-20f';
 
 export const PATH_ALARMAS_ESTADO = 'alarmas_estado_v2';
 export const PATH_ALARMAS_ESTADO_LEGACY = 'moncon_alarmas_estado_v1';
 
 export const PRIORIDADES_ISA18 = {
-  CRITICO:    { codigo: 'P1', nombre: 'Prioridad 1 · Crítica',    orden: 1 },
-  ALERTA:     { codigo: 'P2', nombre: 'Prioridad 2 · Alerta',     orden: 2 },
-  PRECAUCION: { codigo: 'P3', nombre: 'Prioridad 3 · Precaución', orden: 3 }
+  CRITICO:    { codigo: 'P1', nombre: 'Prioridad 1 · crítica',    orden: 1 },
+  ALERTA:     { codigo: 'P2', nombre: 'Prioridad 2 · alerta',     orden: 2 },
+  PRECAUCION: { codigo: 'P3', nombre: 'Prioridad 3 · precaución', orden: 3 }
 };
 
 export function construirIdAlarma(mh, tecnica = 'GENERAL') {

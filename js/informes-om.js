@@ -10,8 +10,8 @@
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-18b';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-20f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
@@ -759,7 +759,7 @@ function renderCritBadge(criticidad) {
     return '<span class="mp-chip mp-chip--ok"><span class="mp-dot mp-dot--ok"></span>NORMAL</span>';
   }
   if (criticidad === 'NO_MEDIDO') {
-    return '<span class="mp-chip mp-chip--neutral"><i class="fa-solid fa-ban text-[9px]"></i>NO MEDIDO</span>';
+    return '<span class="mp-chip mp-chip--neutral"><i class="fa-solid fa-ban text-[9px]"></i>No medido</span>';
   }
   return '<span class="text-[11px] text-slate-400 font-semibold">—</span>';
 }
@@ -787,7 +787,7 @@ function renderComponentsTable() {
       <tr>
         <td colspan="8" class="py-12 text-center text-slate-500">
           El equipo <strong class="mono text-slate-800">${escapeHtml(currentMh)}</strong> aún no tiene componentes configurados.
-          Usa <strong>Agregar Componente</strong> o <strong>Clonar Equipo Similar</strong>.
+          Usa <strong>Agregar componente</strong> o <strong>Clonar equipo similar</strong>.
         </td>
       </tr>`;
     return;
@@ -906,7 +906,7 @@ function renderComponentsTable() {
               <div class="flex items-start gap-2 min-w-[240px]">
                 <i class="fa-solid fa-arrow-trend-up text-amber-600 mt-0.5"></i>
                 <div class="text-[11px]">
-                  <p class="font-extrabold text-amber-900">Resumen de Causa de Aumento Obligatorio</p>
+                  <p class="font-extrabold text-amber-900">Resumen de causa de aumento obligatorio</p>
                   <p class="text-amber-800">Detectado en <strong>${escapeHtml(comp.nombre)}</strong> por ${escapeHtml(reasonTrigger)}.</p>
                 </div>
               </div>
@@ -1459,9 +1459,9 @@ function validateBeforeReport() {
   const fechaInspeccion = (document.getElementById('fechaInspeccionInput') && document.getElementById('fechaInspeccionInput').value) || '';
 
   if (!mh || !MH_REGEX.test(mh)) errors.push('Ingresa un código MH válido (ej. MH2401).');
-  if (!area) errors.push('Selecciona el Área Planta del equipo.');
-  if (!numeroOrden) errors.push('Ingresa el N° de Orden de Mantenimiento (OM SAP).');
-  if (!fechaInspeccion) errors.push('Selecciona la Fecha de Inspección.');
+  if (!area) errors.push('Selecciona el área planta del equipo.');
+  if (!numeroOrden) errors.push('Ingresa el N° de orden de mantenimiento (OM SAP).');
+  if (!fechaInspeccion) errors.push('Selecciona la fecha de inspección.');
   if (!workingComponents.length) errors.push('El equipo debe tener al menos un componente configurado.');
 
   const evals = workingComponents.map((c) => computeComponentEvaluation(c));
@@ -1598,7 +1598,7 @@ async function emitOfficialPdf(report) {
 
   const sections = [
     {
-      heading: 'Resultados de Monitoreo por Componente',
+      heading: 'Resultados de monitoreo por componente',
       note: 'Colores por criticidad: Verde = Normal, Ámbar = Alerta, Rojo = Crítico, Gris = Punto No Medido. Variación % calculada respecto a la última lectura válida dentro de la línea base vigente.',
       table: {
         headers: ['Componente', 'Técnica', 'Lectura', 'Umbrales A/C', 'Anterior', 'Var. %', 'Estado'],
@@ -1613,7 +1613,7 @@ async function emitOfficialPdf(report) {
   const replaced = lecturas.filter((l) => l.cambioInfo && l.cambioInfo.fecha);
   if (replaced.length) {
     sections.push({
-      heading: 'Aviso de Componentes Reemplazados (Nueva Línea Base)',
+      heading: 'Aviso de componentes reemplazados (nueva línea base)',
       tone: 'info',
       paragraphs: [
         { text: 'Los siguientes componentes cuentan con reemplazo reciente registrado en bitácora. La comparación histórica parte desde la fecha de instalación del componente nuevo:', bold: true },
@@ -1626,7 +1626,7 @@ async function emitOfficialPdf(report) {
   const notMeasured = lecturas.filter((l) => l.noMedido);
   if (notMeasured.length) {
     sections.push({
-      heading: 'Aclaración Explícita de Puntos No Medidos',
+      heading: 'Aclaración explícita de puntos no medidos',
       tone: 'neutral',
       paragraphs: [
         { text: `Durante la inspección se registraron ${notMeasured.length} punto(s) marcados como NO MEDIDO por las siguientes condiciones de terreno:`, bold: true },
@@ -1639,7 +1639,7 @@ async function emitOfficialPdf(report) {
   const increases = lecturas.filter((l) => l.requiereJustificacion);
   if (increases.length) {
     sections.push({
-      heading: 'Resumen Técnico — Causa de Aumento de Valores',
+      heading: 'Resumen técnico — causa de aumento de valores',
       tone: 'warning',
       paragraphs: [
         { text: 'Los siguientes puntos presentaron un aumento >= +15% respecto a la medición anterior o subieron de nivel de criticidad:', bold: true },
@@ -1653,7 +1653,7 @@ async function emitOfficialPdf(report) {
 
   // Diagnóstico General y Recomendaciones
   sections.push({
-    heading: 'Diagnóstico General y Recomendaciones',
+    heading: 'Diagnóstico general y recomendaciones',
     tone: toneForCriticidadPdf(globalCrit),
     paragraphs: [
       report.resumenEjecutivo || `Inspección de monitoreo de condiciones completada para ${report.mh} (OM ${report.numeroOrden}) con criticidad global ${globalCrit}.`
@@ -1674,21 +1674,21 @@ async function emitOfficialPdf(report) {
     meta: [
       { label: 'Equipo (MH)', value: report.mh },
       { label: 'N° Orden SAP (OM)', value: report.numeroOrden || '—' },
-      { label: 'Área Planta', value: report.area || '—' },
-      { label: 'Fecha Inspección', value: formatDateBusiness(report.fechaInspeccion) },
+      { label: 'Área planta', value: report.area || '—' },
+      { label: 'Fecha inspección', value: formatDateBusiness(report.fechaInspeccion) },
       { label: 'Analista / Inspector', value: report.analista || '—' },
       { label: 'N° Aviso SAP', value: report.numeroAviso || '—' },
-      ...(report.descripcionEquipo ? [{ label: 'Descripción / Condición Operacional', value: `${report.descripcionEquipo} · ${report.condicionOperacional || 'En servicio'}`, wide: true }] : [])
+      ...(report.descripcionEquipo ? [{ label: 'Descripción / condición operacional', value: `${report.descripcionEquipo} · ${report.condicionOperacional || 'En servicio'}`, wide: true }] : [])
     ],
     kpis: [
       {
-        label: 'Criticidad Global',
+        label: 'Criticidad global',
         value: globalCrit,
         sub: report.condicionOperacional || 'En servicio',
         tone: toneForCriticidadPdf(globalCrit)
       },
       {
-        label: 'Cobertura Puntos',
+        label: 'Cobertura puntos',
         value: `${report.puntosMedidos} / ${report.puntosTotales}`,
         sub: `${report.puntosNoMedidosCount} no medido(s)`,
         tone: report.puntosNoMedidosCount > 0 ? 'warning' : 'info'

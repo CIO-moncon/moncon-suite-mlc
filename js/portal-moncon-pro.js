@@ -60,7 +60,7 @@ function mountPortalWidgets() {
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <h3 class="text-xs font-bold uppercase tracking-wider text-blue-700">
-              <i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Hoja de Vida 360° del Equipo
+              <i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Hoja de vida 360° del equipo
             </h3>
             <span class="text-[10px] text-slate-500">Vista unificada</span>
           </div>
@@ -80,7 +80,7 @@ function mountPortalWidgets() {
       <div class="glass-card mp-card rounded-2xl bg-white border border-rose-200 p-4 text-slate-800 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-2">
           <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700">
-            <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>Bad Actors (Reincidentes)
+            <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>Bad actors (reincidentes)
           </h3>
           <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">—</span>
         </div>
@@ -91,7 +91,7 @@ function mountPortalWidgets() {
       <div class="glass-card mp-card rounded-2xl bg-white border border-emerald-200 p-4 text-slate-800 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-1">
           <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            <i class="fa-solid fa-shield-halved mr-1.5"></i>Valor MONCON · Fallas Evitadas
+            <i class="fa-solid fa-shield-halved mr-1.5"></i>Valor MONCON · fallas evitadas
           </h3>
           <span class="text-[10px] text-emerald-700 font-semibold">Confiabilidad</span>
         </div>
@@ -124,7 +124,7 @@ function mountPortalWidgets() {
     <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
         <div class="min-w-0">
-          <h3 id="pro360Title" class="text-base font-extrabold text-white truncate">Hoja de Vida 360°</h3>
+          <h3 id="pro360Title" class="text-base font-extrabold text-white truncate">Hoja de vida 360°</h3>
           <p id="pro360Sub" class="text-xs text-slate-400 truncate"></p>
         </div>
         <button id="pro360Close" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
@@ -191,7 +191,7 @@ function mountPortalWidgets() {
       item.innerHTML = `
         <div class="min-w-0">
           <div class="font-bold text-slate-900 text-xs">${esc(op.mh)}</div>
-          <div class="text-[11px] text-slate-500 truncate">${esc(op.enIndice ? (op.descripcion || 'Abrir Centro 360°') : 'Abrir Centro 360° de este código')}</div>
+          <div class="text-[11px] text-slate-500 truncate">${esc(op.enIndice ? (op.descripcion || 'Abrir centro 360°') : 'Abrir Centro 360° de este código')}</div>
         </div>
         <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">${esc(op.area || '—')}</span>
       `;
@@ -250,7 +250,7 @@ function openAsset360(mh) {
   const informesEq = Object.values(data.informes || {})
     .filter((inf) => inf && String(inf.equipo || inf.mh || '').toUpperCase() === mh);
 
-  title.textContent = `${mh} — ${act.descripcion || act.tipo || 'Hoja de Vida 360°'}`;
+  title.textContent = `${mh} — ${act.descripcion || act.tipo || 'Hoja de vida 360°'}`;
   sub.textContent = `Área: ${act.area || cfg.areaReal || '—'} · Ciclo: ${cfg.cycleDays || 30} días · Criticidad: ${act.criticidad || '—'}`;
 
   const hallHtml = hallazgosEq.length
@@ -280,7 +280,7 @@ function openAsset360(mh) {
         <div class="text-lg font-extrabold text-indigo-300">${informesEq.length}</div>
       </div>
       <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
-        <div class="text-[10px] text-slate-400">Último Ciclo</div>
+        <div class="text-[10px] text-slate-400">Último ciclo</div>
         <div class="text-sm font-bold text-emerald-300 mt-1">${esc((cfg.ultimoCiclo && cfg.ultimoCiclo.pms) || '—')}</div>
       </div>
     </div>

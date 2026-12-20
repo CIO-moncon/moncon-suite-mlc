@@ -8,7 +8,7 @@
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import {
   calcularSha256Hex,
@@ -19,7 +19,7 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-20f';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 
@@ -989,11 +989,11 @@ function renderVariableTables() {
     datosSec.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
     const metaRows = [
       { label: 'Datos · N° de muestra', fn: (s) => s.muestraNro || '—' },
-      { label: 'Datos · Fecha muestreo', fn: (s) => s.fecha ? formatDisplayDate(s.fecha) : '—' },
-      { label: 'Datos · Horas equipo', fn: (s) => s.horasEquipo || 'SINREG' },
-      { label: 'Datos · Horas comp.', fn: (s) => s.horasComp || 'SINREG' },
-      { label: 'Datos · Horas aceite', fn: (s) => s.horasAceite || 'SINREG' },
-      { label: 'Datos · N° Aviso SAP', fn: (s) => s.avisoSap || '—' }
+      { label: 'Datos · fecha muestreo', fn: (s) => s.fecha ? formatDisplayDate(s.fecha) : '—' },
+      { label: 'Datos · horas equipo', fn: (s) => s.horasEquipo || 'SINREG' },
+      { label: 'Datos · horas comp.', fn: (s) => s.horasComp || 'SINREG' },
+      { label: 'Datos · horas aceite', fn: (s) => s.horasAceite || 'SINREG' },
+      { label: 'Datos · N° aviso SAP', fn: (s) => s.avisoSap || '—' }
     ];
     datosSec.innerHTML = `
       <div class="flex items-center justify-between">
@@ -1122,7 +1122,7 @@ function populateChartSelector(comp) {
 
   const autoOpt = document.createElement('option');
   autoOpt.value = '__changed__';
-  autoOpt.textContent = '★ Variables con cambios vs. muestra anterior (Multi-línea)';
+  autoOpt.textContent = '★ Variables con cambios vs. muestra anterior (multi-línea)';
   sel.appendChild(autoOpt);
 
   comp.variables.forEach((v) => {
@@ -1140,7 +1140,7 @@ function populateChartSelector(comp) {
 
 const EVENT_TYPES = {
   cambio_aceite: { label: 'Cambio de Aceite', tag: 'ACEITE', cls: 'bg-amber-50 border-amber-300 text-amber-900', icon: 'fa-oil-can text-amber-600' },
-  cambio_reductor: { label: 'Cambio de Reductor', tag: 'REDUCTOR', cls: 'bg-rose-50 border-rose-300 text-rose-900', icon: 'fa-gears text-rose-600' },
+  cambio_reductor: { label: 'Cambio de reductor', tag: 'REDUCTOR', cls: 'bg-rose-50 border-rose-300 text-rose-900', icon: 'fa-gears text-rose-600' },
   filtracion: { label: 'Filtración / Diálisis', tag: 'FILTRACIÓN', cls: 'bg-sky-50 border-sky-300 text-sky-900', icon: 'fa-filter text-sky-600' }
 };
 
@@ -1817,7 +1817,7 @@ async function exportOilPdf() {
 
   const sections = [
     {
-      heading: 'Diagnóstico Tribológico y Análisis Técnico',
+      heading: 'Diagnóstico tribológico y análisis técnico',
       tone: statusTone,
       paragraphs: [
         $('oilVerdictTitle') ? $('oilVerdictTitle').textContent.trim() : statusText,
@@ -1830,7 +1830,7 @@ async function exportOilPdf() {
       paragraphs: recommendationText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
     }] : []),
     ...(Array.isArray(comp.eventos) && comp.eventos.length ? [{
-      heading: 'Historial de Intervenciones (Cambios de Aceite / Reductor)',
+      heading: 'Historial de intervenciones (cambios de aceite / reductor)',
       paragraphs: comp.eventos
         .slice()
         .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
@@ -1856,7 +1856,7 @@ async function exportOilPdf() {
     const rawVarName = $('oilChartVar') && $('oilChartVar').selectedOptions[0] ? $('oilChartVar').selectedOptions[0].textContent : 'Variable';
     const varName = String(rawVarName || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Tendencia histórica';
     sections.push({
-      heading: 'Tendencia Histórica',
+      heading: 'Tendencia histórica',
       image: {
         dataUrl: trendChart.canvas.toDataURL('image/png'),
         width: trendChart.canvas.width,
@@ -1878,20 +1878,20 @@ async function exportOilPdf() {
         { label: 'Componente', value: comp.label || activeCompId },
         { label: 'Fecha Muestra', value: s.fecha || '—' },
         { label: 'N° Muestra', value: s.muestraNro || '—' },
-        { label: 'Lubricante / Litros', value: `${comp.meta.lubricante || '—'} · ${comp.meta.litros || '—'}` },
-        { label: 'Aviso SAP / Condición', value: `${s.avisoSap || '—'} · ${s.condicion || '—'}` }
+        { label: 'Lubricante / litros', value: `${comp.meta.lubricante || '—'} · ${comp.meta.litros || '—'}` },
+        { label: 'Aviso SAP / condición', value: `${s.avisoSap || '—'} · ${s.condicion || '—'}` }
       ],
       kpis: [
-        { label: 'Variables Críticas', value: String(critCount), tone: critCount > 0 ? 'critical' : 'normal' },
-        { label: 'Variables en Alerta', value: String(warnCount), tone: warnCount > 0 ? 'warning' : 'normal' },
-        { label: 'Horas Aceite', value: s.horasAceite ? `${s.horasAceite} h` : '—', tone: 'info' },
-        { label: 'Horas Componente', value: s.horasComp ? `${s.horasComp} h` : '—', tone: 'navy' }
+        { label: 'Variables críticas', value: String(critCount), tone: critCount > 0 ? 'critical' : 'normal' },
+        { label: 'Variables en alerta', value: String(warnCount), tone: warnCount > 0 ? 'warning' : 'normal' },
+        { label: 'Horas aceite', value: s.horasAceite ? `${s.horasAceite} h` : '—', tone: 'info' },
+        { label: 'Horas componente', value: s.horasComp ? `${s.horasComp} h` : '—', tone: 'navy' }
       ],
       sections
     });
   } catch (err) {
-    console.error('Error generando PDF de Análisis de Aceite:', err);
-    notify('No se pudo generar el PDF de Análisis de Aceite.', 'error');
+    console.error('Error generando PDF de análisis de aceite:', err);
+    notify('No se pudo generar el PDF de análisis de aceite.', 'error');
   }
 }
 
@@ -2180,8 +2180,8 @@ async function exportOilPdf() {
         reference: `OIL-BATCH-${dd}${mm}${yy}`,
         status: { text: overallStatus, tone: overallTone },
         meta: [
-          { label: 'Fecha Emisión', value: stamp },
-          { label: 'Equipos Incluidos', value: chosen.map((x) => x.mh).filter((v, i, a) => a.indexOf(v) === i).join(', ') }
+          { label: 'Fecha emisión', value: stamp },
+          { label: 'Equipos incluidos', value: chosen.map((x) => x.mh).filter((v, i, a) => a.indexOf(v) === i).join(', ') }
         ],
         kpis: [
           { label: 'Componentes', value: String(chosen.length), tone: 'navy' },
@@ -2191,7 +2191,7 @@ async function exportOilPdf() {
         ],
         sections: [
           {
-            heading: 'Resumen Ejecutivo de Equipos Evaluados',
+            heading: 'Resumen ejecutivo de equipos evaluados',
             table: {
               headers: ['Equipo', 'Componente', 'Fecha', 'Fe (ppm)', 'Si (ppm)', 'ISO 6/14', 'Estado'],
               rows: summaryRows,
@@ -2266,9 +2266,9 @@ async function exportOilPdf() {
 
     tbody.innerHTML = filtered.map((item) => {
       const actionBadge = item.state === 'critico'
-        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">REQUIERE AVISO A2</span>'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">Requiere aviso a2</span>'
         : item.state === 'alerta'
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">SEGUIMIENTO · A1</span>'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Seguimiento · a1</span>'
           : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">NORMAL</span>';
       const todayTag = item.isToday ? ' <span class="px-1 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
       return `
@@ -2433,7 +2433,7 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
       {
         equipo: mh,
         componente: compLabel,
-        tecnica: 'Lubricación / Análisis de Aceite',
+        tecnica: 'Lubricación / análisis de aceite',
         descripcion: [
           `Diagnóstico automático de tribología para ${mh}${compLabel ? ` — ${compLabel}` : ''} (muestra ${sample.fecha || ''}).`,
           resumenHallazgos ? `Resumen de hallazgos y variaciones:\n${resumenHallazgos}` : ''

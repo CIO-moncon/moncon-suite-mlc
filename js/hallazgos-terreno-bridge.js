@@ -93,7 +93,7 @@ function mountUiElements() {
     <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
         <div class="min-w-0">
-          <h3 id="tmTitle" class="text-base font-bold truncate">Evidencia Multimedia</h3>
+          <h3 id="tmTitle" class="text-base font-bold truncate">Evidencia multimedia</h3>
           <p id="tmMeta" class="text-xs text-slate-400 truncate"></p>
         </div>
         <button id="tmCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
@@ -353,7 +353,7 @@ export function openTerrenoMediaModal(finding) {
       <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <label class="inline-flex items-center gap-2 font-semibold text-emerald-200 cursor-pointer">
           <input id="tmAvoidedCheck" type="checkbox" ${checked} class="rounded border-emerald-400" />
-          <span><i class="fa-solid fa-shield-halved mr-1"></i>Marcar como Falla Evitada (Valor MONCON)</span>
+          <span><i class="fa-solid fa-shield-halved mr-1"></i>Marcar como falla evitada (valor MONCON)</span>
         </label>
         <div class="flex items-center gap-2">
           <span class="text-slate-300">Horas prevenidas:</span>

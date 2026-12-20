@@ -8,7 +8,7 @@ import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20d';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 
@@ -156,8 +156,8 @@ function renderSeverityReference() {
   const r = SEVERITY_RULES[g] || SEVERITY_RULES.G2;
   $('mtSeverityRef').innerHTML = `
     <div><strong>${r.label} — Vibración (mm/s):</strong> &lt;${r.vib.bueno} Bueno · ${r.vib.bueno}–${r.vib.satisf} Satisf. · ${r.vib.satisf}–${r.vib.insat} Insat. (<span class="text-amber-700 font-bold">A1</span>) · &gt;${r.vib.insat} Inacept. (<span class="text-rose-700 font-bold">A2</span>)</div>
-    <div><strong>CF+ (Cojinetes):</strong> 1–5 Bueno · 6–10 Satisf. · 11–15 Insat. (<span class="text-amber-700 font-bold">A1</span>) · &gt;15 Inacept. (<span class="text-rose-700 font-bold">A2</span>)</div>
-    <div><strong>Temperatura (°C):</strong> ≤36 Bueno · 36–46 Precaución · 46–66 Alerta (<span class="text-amber-700 font-bold">A1</span>) · &gt;66 Detención (<span class="text-rose-700 font-bold">A2</span>)</div>
+    <div><strong>CF+ (Cojinetes):</strong> 1–5 Bueno · 6–10 satisf. · 11–15 insat. (<span class="text-amber-700 font-bold">A1</span>) · &gt;15 inacept. (<span class="text-rose-700 font-bold">A2</span>)</div>
+    <div><strong>Temperatura (°C):</strong> ≤36 Bueno · 36–46 precaución · 46–66 alerta (<span class="text-amber-700 font-bold">A1</span>) · &gt;66 detención (<span class="text-rose-700 font-bold">A2</span>)</div>
   `;
 }
 
@@ -168,7 +168,7 @@ function buildDefaultSections() {
   return [
     {
       id: 'sec-pulleys',
-      title: 'Registro Vibraciones y Temperaturas — Pulleys / Descansos',
+      title: 'Registro vibraciones y temperaturas — pulleys / descansos',
       columns: [
         { key: 'item', group: '', label: 'N°', type: 'text', width: 'w-12' },
         { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
@@ -190,11 +190,11 @@ function buildDefaultSections() {
     },
     {
       id: 'sec-points',
-      title: 'Registro por Puntos — Motor y Reductor',
+      title: 'Registro por puntos — motor y reductor',
       columns: [
         { key: 'componente', group: '', label: 'Componente', type: 'text' },
         { key: 'punto', group: '', label: 'Punto', type: 'text' },
-        { key: 'vib', group: '', label: 'Valor Global (mm/s)', type: 'vib' },
+        { key: 'vib', group: '', label: 'Valor global (mm/s)', type: 'vib' },
         { key: 'temp', group: '', label: 'Temperatura (°C)', type: 'temp' },
         { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
         { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
@@ -214,7 +214,7 @@ function ensureSections(rec) {
   if (Array.isArray(rec.pulleys) && rec.pulleys.length) {
     sections.push({
       id: 'sec-pulleys',
-      title: 'Registro Vibraciones y Temperaturas — Pulleys / Descansos',
+      title: 'Registro vibraciones y temperaturas — pulleys / descansos',
       columns: [
         { key: 'item', group: '', label: 'N°', type: 'text', width: 'w-12' },
         { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
@@ -239,11 +239,11 @@ function ensureSections(rec) {
   if (Array.isArray(rec.points) && rec.points.length) {
     sections.push({
       id: 'sec-points',
-      title: 'Registro por Puntos — Motor y Reductor',
+      title: 'Registro por puntos — motor y reductor',
       columns: [
         { key: 'componente', group: '', label: 'Componente', type: 'text' },
         { key: 'punto', group: '', label: 'Punto', type: 'text' },
-        { key: 'vib', group: '', label: 'Valor Global (mm/s)', type: 'vib' },
+        { key: 'vib', group: '', label: 'Valor global (mm/s)', type: 'vib' },
         { key: 'temp', group: '', label: 'Temperatura (°C)', type: 'temp' },
         { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
         { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
@@ -367,7 +367,7 @@ function evaluateVerdict() {
   if (a2Count > 0) {
     banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-rose-900 mt-0.5';
-    title.textContent = 'AMERITA INFORME URGENTE — Aviso SAP A2';
+    title.textContent = 'AMERITA INFORME URGENTE — aviso SAP A2';
     sub.className = 'text-xs text-rose-700 mt-0.5';
     sub.textContent = `${a2Count} medición(es) en nivel Inaceptable/Detención${a1Count ? ` y ${a1Count} en nivel A1` : ''}. Emitir informe técnico OM y aviso A2.`;
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
@@ -375,7 +375,7 @@ function evaluateVerdict() {
   } else if (a1Count > 0 || sharpRiseCount > 0) {
     banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
-    title.textContent = 'AMERITA INFORME / SEGUIMIENTO — Aviso SAP A1';
+    title.textContent = 'AMERITA INFORME / SEGUIMIENTO — aviso SAP A1';
     sub.className = 'text-xs text-amber-800 mt-0.5';
     sub.textContent = `${a1Count} punto(s) en Insatisfactorio/Alerta${sharpRiseCount ? ` y ${sharpRiseCount} alza(s) brusca(s) ≥30%` : ''}. Evaluar informe OM y acotar ciclo.`;
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
@@ -602,7 +602,7 @@ function renderTables() {
         </div>
         <button type="button" data-add-row-sidx="${sIdx}" data-roles="administrador,analista"
           class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
-          <i class="fa-solid fa-plus mr-1"></i>Agregar Fila
+          <i class="fa-solid fa-plus mr-1"></i>Agregar fila
         </button>
       </div>
       <div class="overflow-x-auto">
@@ -719,7 +719,7 @@ function populateChartPointSelector() {
 
   const autoOpt = document.createElement('option');
   autoOpt.value = '__changed__';
-  autoOpt.textContent = '★ Puntos con variaciones vs. medición anterior (Multi-línea)';
+  autoOpt.textContent = '★ Puntos con variaciones vs. medición anterior (multi-línea)';
   sel.appendChild(autoOpt);
 
   (activeRecord.sections || []).forEach((sec, sIdx) => {
@@ -1482,7 +1482,7 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
         if (!secTitle) {
           const hasPulleys = rawCols.some((c) => /l\/a|l\/b|elemento|pulley|descanso/i.test(`${c.group} ${c.label}`));
           secTitle = hasPulleys
-            ? 'Registro Vibraciones y Temperaturas — Pulleys / Descansos'
+            ? 'Registro vibraciones y temperaturas — pulleys / descansos'
             : `Registro por Puntos (${sheetName || 'Excel'})`;
         }
         cur.sections.push({
@@ -1752,7 +1752,7 @@ async function exportTagPdf() {
   const statusText = a2Count > 0 ? 'INFORME URGENTE · A2' : a1Count > 0 ? 'AMERITA INFORME · A1' : 'SIN AVISO · NORMAL';
 
   sections.unshift({
-    heading: 'Veredicto Técnico',
+    heading: 'Veredicto técnico',
     tone: statusTone,
     paragraphs: [
       ($('mtVerdictTitle') && $('mtVerdictTitle').textContent.trim()) || statusText,
@@ -1763,7 +1763,7 @@ async function exportTagPdf() {
   if (trendChart && trendChart.canvas) {
     const ptLabel = $('mtChartPoint') && $('mtChartPoint').selectedOptions[0] ? $('mtChartPoint').selectedOptions[0].textContent : 'Punto';
     sections.push({
-      heading: 'Tendencia Histórica',
+      heading: 'Tendencia histórica',
       image: {
         dataUrl: trendChart.canvas.toDataURL('image/png'),
         width: trendChart.canvas.width,
@@ -1789,15 +1789,15 @@ async function exportTagPdf() {
         { label: 'Instrumento', value: activeRecord.instrumento || 'Fluke 805 FC / HIKMICRO G31' }
       ],
       kpis: [
-        { label: 'Puntos Evaluados', value: String(totalPoints), tone: 'navy' },
-        { label: 'Nivel A2 (Inacept.)', value: String(a2Count), tone: a2Count > 0 ? 'critical' : 'normal' },
-        { label: 'Nivel A1 (Insatisf.)', value: String(a1Count), tone: a1Count > 0 ? 'warning' : 'normal' },
+        { label: 'Puntos evaluados', value: String(totalPoints), tone: 'navy' },
+        { label: 'Nivel A2 (inacept.)', value: String(a2Count), tone: a2Count > 0 ? 'critical' : 'normal' },
+        { label: 'Nivel A1 (insatisf.)', value: String(a1Count), tone: a1Count > 0 ? 'warning' : 'normal' },
         { label: 'Norma ISO', value: groupLabel, tone: 'info' }
       ],
       sections
     });
   } catch (err) {
-    console.error('Error generando PDF Mediciones TAG:', err);
+    console.error('Error generando PDF mediciones TAG:', err);
     notify('No se pudo generar el PDF de Mediciones TAG.', 'error');
   }
 }

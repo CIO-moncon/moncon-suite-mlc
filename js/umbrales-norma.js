@@ -18,16 +18,16 @@ export const NIVELES_SEMAFORO = {
 
 export const LIMITES_ISO_20816 = {
   grupo2: {
-    rigido:   { ab: 1.4, bc: 2.8, cd: 4.5, norma: 'ISO 20816-3 (Grupo 2 · Soporte Rígido)' },
-    flexible: { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (Grupo 2 · Soporte Flexible)' }
+    rigido:   { ab: 1.4, bc: 2.8, cd: 4.5, norma: 'ISO 20816-3 (grupo 2 · soporte rígido)' },
+    flexible: { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (grupo 2 · soporte flexible)' }
   },
   grupo1: {
-    rigido:   { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (Grupo 1 · Soporte Rígido)' },
-    flexible: { ab: 3.5, bc: 7.1, cd: 11.0, norma: 'ISO 20816-3 (Grupo 1 · Soporte Flexible)' }
+    rigido:   { ab: 2.3, bc: 4.5, cd: 7.1, norma: 'ISO 20816-3 (grupo 1 · soporte rígido)' },
+    flexible: { ab: 3.5, bc: 7.1, cd: 11.0, norma: 'ISO 20816-3 (grupo 1 · soporte flexible)' }
   },
   reductor: {
-    rigido:   { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (Reductor / Caja de Engranajes)' },
-    flexible: { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (Reductor / HPGR)' }
+    rigido:   { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (reductor / caja de engranajes)' },
+    flexible: { ab: 2.8, bc: 4.5, cd: 7.5, norma: 'ISO 20816-9 (reductor / HPGR)' }
   }
 };
 
@@ -113,10 +113,10 @@ export function evaluarTermografiaNeta(deltaT) {
   if (!Number.isFinite(dt)) {
     return { nivel: 'SIN_DATO', valor: null, unidad: '°C', norma: 'ISO 18434-1 / NETA ΔT', detalle: 'Sin medición termográfica' };
   }
-  if (dt > 40) return { nivel: 'CRITICO', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 1', detalle: `ΔT ${dt.toFixed(1)} °C (> 40 °C · Acción inmediata)` };
-  if (dt > 20) return { nivel: 'ALERTA', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 2', detalle: `ΔT ${dt.toFixed(1)} °C (21–40 °C · Reparar pronto)` };
-  if (dt >= 10) return { nivel: 'PRECAUCION', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Prioridad 3', detalle: `ΔT ${dt.toFixed(1)} °C (10–20 °C · Monitorear)` };
-  return { nivel: 'NORMAL', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA Normal', detalle: `ΔT ${dt.toFixed(1)} °C (< 10 °C)` };
+  if (dt > 40) return { nivel: 'CRITICO', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA prioridad 1', detalle: `ΔT ${dt.toFixed(1)} °C (> 40 °C · Acción inmediata)` };
+  if (dt > 20) return { nivel: 'ALERTA', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA prioridad 2', detalle: `ΔT ${dt.toFixed(1)} °C (21–40 °C · Reparar pronto)` };
+  if (dt >= 10) return { nivel: 'PRECAUCION', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA prioridad 3', detalle: `ΔT ${dt.toFixed(1)} °C (10–20 °C · Monitorear)` };
+  return { nivel: 'NORMAL', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA normal', detalle: `ΔT ${dt.toFixed(1)} °C (< 10 °C)` };
 }
 
 export function normalizarSeveridadHallazgo(raw) {

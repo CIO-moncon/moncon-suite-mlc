@@ -8,7 +8,7 @@ import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
@@ -234,15 +234,15 @@ function buildCrossSeries(vibRecords, oilComponents) {
 
   const gVibPts = Object.entries(globalVibByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
   if (gVibPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_MAX__', label: '[VIB] Máximo Global del Equipo (mm/s)', unit: 'mm/s', source: 'vib', limit: 11.0, points: gVibPts });
+    series.push({ id: 'VIB::__GLOBAL_MAX__', label: '[VIB] máximo global del equipo (mm/s)', unit: 'mm/s', source: 'vib', limit: 11.0, points: gVibPts });
   }
   const gTempPts = Object.entries(globalTempByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
   if (gTempPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_TEMP__', label: '[TEMP] Máxima Global del Equipo (°C)', unit: '°C', source: 'vib', limit: 75, points: gTempPts });
+    series.push({ id: 'VIB::__GLOBAL_TEMP__', label: '[TEMP] máxima global del equipo (°C)', unit: '°C', source: 'vib', limit: 75, points: gTempPts });
   }
   const gCfPts = Object.entries(globalCfByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
   if (gCfPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_CF__', label: '[CF+] Máximo Global del Equipo (CF+)', unit: 'CF+', source: 'vib', limit: 15, points: gCfPts });
+    series.push({ id: 'VIB::__GLOBAL_CF__', label: '[CF+] máximo global del equipo (CF+)', unit: 'CF+', source: 'vib', limit: 15, points: gCfPts });
   }
 
   Object.values(vibBuckets).forEach((s) => {
@@ -471,7 +471,7 @@ function updateRangeDataSpanAndPills() {
     const sortedDates = Array.from(dates).sort();
     spanEl.textContent = sortedDates.length
       ? `Histórico: ${sortedDates[0]} → ${sortedDates[sortedDates.length - 1]} (${sortedDates.length} fechas)`
-      : 'Histórico: Sin fechas';
+      : 'Histórico: sin fechas';
   }
 
   const pillsBox = $('coRangePills');
@@ -704,7 +704,7 @@ function renderAllVarsTableOnly() {
       <thead>
         <tr class="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
           <th class="py-1.5 px-2">Técnica</th>
-          <th class="py-1.5 px-2">Variable / Punto</th>
+          <th class="py-1.5 px-2">Variable / punto</th>
           <th class="py-1.5 px-2 text-right">Último</th>
           <th class="py-1.5 px-2 text-right">Tendencia</th>
           <th class="py-1.5 px-2 text-right">Límite</th>
@@ -817,7 +817,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
         data: {
           labels: finalTopVars.map((r) => `${r.source === 'vib' ? 'VIB' : 'OIL'} · ${r.cleanLabel.slice(0, 26)}`),
           datasets: [{
-            label: '% del Límite Crítico',
+            label: '% del límite crítico',
             data: finalTopVars.map((r) => Math.min(200, r.pct)),
             backgroundColor: finalTopVars.map((r) => (r.pct >= 100 ? 'rgba(225,29,72,0.82)' : (r.pct >= 70 ? 'rgba(217,119,6,0.82)' : 'rgba(5,150,105,0.78)'))),
             borderColor: finalTopVars.map((r) => (r.pct >= 100 ? '#be123c' : (r.pct >= 70 ? '#b45309' : '#047857'))),
@@ -842,7 +842,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
             }
           },
           scales: {
-            x: { beginAtZero: true, suggestedMax: 110, title: { display: true, text: '% del Límite Crítico (100% = umbral falla)', font: { size: 10 } } },
+            x: { beginAtZero: true, suggestedMax: 110, title: { display: true, text: '% del límite crítico (100% = umbral falla)', font: { size: 10 } } },
             y: { ticks: { font: { size: 10 }, color: '#334155' } }
           }
         }
@@ -891,7 +891,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
         labels: ['Vibraciones (mm/s)', 'Temp. / CF+', 'Desgaste Aceite', 'Contam. Aceite', 'Hallazgos', 'SAP / Ciclo'],
         datasets: [
           {
-            label: 'Severidad Actual (% Límite)',
+            label: 'Severidad actual (% límite)',
             data: dims,
             backgroundColor: maxDim >= 100 ? 'rgba(225,29,72,0.22)' : (maxDim >= 70 ? 'rgba(217,119,6,0.22)' : 'rgba(2,132,199,0.22)'),
             borderColor: maxDim >= 100 ? '#e11d48' : (maxDim >= 70 ? '#d97706' : '#0284c7'),
@@ -899,7 +899,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
             pointRadius: 3.5
           },
           {
-            label: 'Umbral Límite (100%)',
+            label: 'Umbral límite (100%)',
             data: [100, 100, 100, 100, 100, 100],
             backgroundColor: 'transparent',
             borderColor: 'rgba(239,68,68,0.65)',
@@ -949,7 +949,7 @@ function evaluateAndRender360(data) {
   // Ficha activo
   $('coAssetMh').textContent = mh;
   $('coAssetArea').textContent = (asset && asset.area) || 'Área s/i';
-  $('coAssetDesc').textContent = (asset && (asset.descripcion || asset.nombre)) || 'Equipo registrado en MONCON Suite';
+  $('coAssetDesc').textContent = (asset && (asset.descripcion || asset.nombre)) || 'Equipo registrado en MONCON suite';
 
   // 1. Ciclo
   const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
@@ -1017,7 +1017,7 @@ function evaluateAndRender360(data) {
   const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66) || (maxCf !== null && maxCf > 15);
   const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46) || (maxCf !== null && maxCf > 10));
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
-  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : (resumenDynamoxSinValores(data) || 'Carga mediciones en Mediciones TAG');
+  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : (resumenDynamoxSinValores(data) || 'Carga mediciones en mediciones TAG');
   setBadge(
     'kpiVibBadge',
     !lastVib ? 'S/D' : (vibCrit ? 'CRÍTICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
@@ -1057,7 +1057,7 @@ function evaluateAndRender360(data) {
     });
   });
   $('kpiOilVal').textContent = oilComps.length ? (oilSummaryParts.length ? oilSummaryParts.slice(0, 2).join(' · ') : `${oilComps.length} comp. OK`) : 'Sin datos';
-  $('kpiOilSub').textContent = oilComps.length ? `Última muestra: ${lastOilDate || '—'}` : 'Carga Excel en Análisis Aceite';
+  $('kpiOilSub').textContent = oilComps.length ? `Última muestra: ${lastOilDate || '—'}` : 'Carga Excel en análisis aceite';
   setBadge(
     'kpiOilBadge',
     !oilComps.length ? 'S/D' : (oilCrit ? 'CRÍTICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
@@ -1298,7 +1298,7 @@ function evaluateAndRender360(data) {
         $('coRulMinSub').textContent = `Superado en ${superados.join(' + ')} (${winnerRul.lastVal} ≥ ${winnerRul.threshold})`;
       } else if (!Number.isFinite(winnerDays)) {
         $('coRulMinVal').textContent = 'Estable';
-        $('coRulMinSub').textContent = vibRul && oilRul ? 'Vib y Aceite sin alza en rango' : (winnerRul.slope < 0 ? 'Tendencia a la baja en rango' : 'Sin degradación activa');
+        $('coRulMinSub').textContent = vibRul && oilRul ? 'Vib y aceite sin alza en rango' : (winnerRul.slope < 0 ? 'Tendencia a la baja en rango' : 'Sin degradación activa');
       } else {
         const srcTag = winnerRul.series.source === 'vib' ? 'Vibración' : 'Tribología';
         const dVib = rulEffDays(vibRul);
@@ -1483,7 +1483,7 @@ function evaluateAndRender360(data) {
             fill: false
           },
           {
-            label: 'Límite Unificado de Falla / Colapso (100%)',
+            label: 'Límite unificado de falla / colapso (100%)',
             data: labels.map(() => 100),
             borderColor: '#EF4444',
             borderDash: [4, 4],
@@ -1526,7 +1526,7 @@ function evaluateAndRender360(data) {
                 beginAtZero: true,
                 ticks: { color: ctRul1.text, font: { size: Math.round(10 * ctRul1.scale) } },
                 grid: { color: ctRul1.grid },
-                title: { display: true, color: ctRul1.text, text: '% respecto al Límite Crítico (100% = Colapso)' }
+                title: { display: true, color: ctRul1.text, text: '% respecto al límite crítico (100% = colapso)' }
               }
             }
           }
@@ -1570,7 +1570,7 @@ function evaluateAndRender360(data) {
             fill: true
           },
           {
-            label: 'Proyección Lineal',
+            label: 'Proyección lineal',
             data: projLin,
             borderColor: '#F59E0B',
             borderDash: [6, 4],
@@ -1582,7 +1582,7 @@ function evaluateAndRender360(data) {
 
         if (projExp.slice(chartTarget.pts.length).some((v) => v !== null)) {
           datasets.push({
-            label: 'Proyección Exponencial',
+            label: 'Proyección exponencial',
             data: projExp,
             borderColor: '#9333EA',
             borderDash: [3, 3],
@@ -1757,7 +1757,7 @@ function evaluateAndRender360(data) {
 
   if (!hasVib && !hasOil && !hasPlantAlert) {
     correlations.push('<strong class="text-slate-700">Sin datos para analizar:</strong> El equipo no registra mediciones de Vibraciones ni muestras de Análisis de Aceite.');
-    actions.push('Cargar mediciones en <strong>Mediciones TAG</strong> o muestras en <strong>Análisis de Aceite</strong> para habilitar el diagnóstico 360°.');
+    actions.push('Cargar mediciones en <strong>Mediciones TAG</strong> o muestras en <strong>Análisis de aceite</strong> para habilitar el diagnóstico 360°.');
   } else if (!hasVib && !hasOil && hasPlantAlert) {
     score = hasPlantCrit ? 45 : 70;
     correlations.push(
@@ -1785,28 +1785,28 @@ function evaluateAndRender360(data) {
 
     // Reglas de cruce entre técnicas (Triángulo PdM)
     if (oilFeHigh && ((maxCf !== null && maxCf > 10) || vibCrit || vibWarn)) {
-      correlations.push(`<strong class="text-rose-700">Triángulo PdM · Falla de Rodamiento Etapa 2–3:</strong> Desgaste ferroso (${oilSummaryParts.filter((p) => /Fe|Ferro/i.test(p)).join(', ')}) combinado con impacto/vibración (${maxCf !== null ? `CF+ ${maxCf}` : `${maxVib ?? '—'} mm/s`}).`);
+      correlations.push(`<strong class="text-rose-700">Triángulo PdM · falla de rodamiento etapa 2–3:</strong> Desgaste ferroso (${oilSummaryParts.filter((p) => /Fe|Ferro/i.test(p)).join(', ')}) combinado con impacto/vibración (${maxCf !== null ? `CF+ ${maxCf}` : `${maxVib ?? '—'} mm/s`}).`);
       actions.push('Tomar espectro de envolvente / alta frecuencia y emitir <strong>Aviso SAP A2</strong>.');
     }
     if (oilSiHigh && oilFeHigh) {
-      correlations.push('<strong class="text-amber-700">Triángulo PdM · Contaminación Abrasiva:</strong> Silicio (Si) + Fierro elevados indican ingreso de polvo por sello o respiradero dañado.');
+      correlations.push('<strong class="text-amber-700">Triángulo PdM · contaminación abrasiva:</strong> Silicio (Si) + Fierro elevados indican ingreso de polvo por sello o respiradero dañado.');
       actions.push('Inspeccionar sellos, retenes y respiraderos; programar filtración o cambio de aceite.');
     }
     if (maxTemp !== null && maxTemp > 46 && (oilWaterHigh || oilCrit || oilWarn)) {
-      correlations.push(`<strong class="text-amber-700">Triángulo PdM · Estrés Térmico Lubricante:</strong> Temperatura elevada (${maxTemp}°C) con condición tribológica alterada.`);
+      correlations.push(`<strong class="text-amber-700">Triángulo PdM · estrés térmico lubricante:</strong> Temperatura elevada (${maxTemp}°C) con condición tribológica alterada.`);
       actions.push('Verificar nivel/viscosidad de lubricante, enfriamiento y carga del equipo.');
     }
 
     if ((oilCrit || oilWarn) && (vibCrit || vibWarn)) {
-      correlations.push('<strong class="text-rose-700">Cruce Aceite + Vibraciones:</strong> Desgaste/contaminación en lubricante confirmado por vibración/temperatura elevada. Alta probabilidad de falla mecánica activa (rodamiento/engranaje).');
+      correlations.push('<strong class="text-rose-700">Cruce aceite + vibraciones:</strong> Desgaste/contaminación en lubricante confirmado por vibración/temperatura elevada. Alta probabilidad de falla mecánica activa (rodamiento/engranaje).');
       actions.push('Emitir/escalar <strong>Aviso SAP A2</strong> y planificar intervención correctiva.');
       actions.push('Acotar ciclo de monitoreo a <strong>7 días</strong> e inspeccionar tapón magnético/filtros.');
     } else if (oilCrit || oilWarn) {
-      correlations.push(`<strong class="text-amber-700">Alerta Tribológica (Aceite):</strong> ${oilSummaryParts.join(', ') || 'Variables sobre límite'} ${hasVib ? 'sin confirmación severa aún en vibraciones' : '(sin datos de vibraciones para contrastar)'}.`);
+      correlations.push(`<strong class="text-amber-700">Alerta tribológica (aceite):</strong> ${oilSummaryParts.join(', ') || 'Variables sobre límite'} ${hasVib ? 'sin confirmación severa aún en vibraciones' : '(sin datos de vibraciones para contrastar)'}.`);
       actions.push('Realizar remuestreo de confirmación, revisar respiración/sellos y evaluar filtración o cambio de aceite.');
       actions.push('Reforzar medición de vibraciones en el componente afectado en el próximo ciclo.');
     } else if (vibCrit || vibWarn) {
-      correlations.push(`<strong class="text-amber-700">Alerta Vibración/Temperatura:</strong> Máx. ${maxVib ?? '—'} mm/s / ${maxTemp ?? '—'} °C ${hasOil ? 'con aceite en rango normal' : '(sin datos de aceite para contrastar)'} (sugiere desalineamiento, soltura mecánica, desbalanceo o falta de lubricación en descanso).`);
+      correlations.push(`<strong class="text-amber-700">Alerta vibración/Temperatura:</strong> Máx. ${maxVib ?? '—'} mm/s / ${maxTemp ?? '—'} °C ${hasOil ? 'con aceite en rango normal' : '(sin datos de aceite para contrastar)'} (sugiere desalineamiento, soltura mecánica, desbalanceo o falta de lubricación en descanso).`);
       actions.push('Inspeccionar alineamiento, fijaciones, poleas/descansos y emitir <strong>Aviso SAP A1</strong>.');
     }
 
@@ -1930,7 +1930,7 @@ function evaluateAndRender360(data) {
     autoEnrichTop360WithPancha(mh, { hasVib, hasOil, faltantes });
   } else {
     const pBox = $('coPanchaResult');
-    if (pBox) pBox.innerHTML = '<span class="text-slate-500">Sin datos de Vibraciones ni Aceite para analizar con Pancha.</span>';
+    if (pBox) pBox.innerHTML = '<span class="text-slate-500">Sin datos de vibraciones ni aceite para analizar con Pancha.</span>';
   }
 
   // Tablas consolidadas de Hallazgos y SAP
@@ -2159,10 +2159,10 @@ function renderBadActorsRanking() {
           <th>Equipo</th>
           <th>Área</th>
           <th>Ciclo</th>
-          <th>Hall. Activos (Crít.)</th>
+          <th>Hall. activos (crít.)</th>
           <th>Histórico</th>
           <th>SAP Pend.</th>
-          <th class="text-right">Índice Riesgo</th>
+          <th class="text-right">Índice riesgo</th>
         </tr>
       </thead>
       <tbody>
@@ -2324,7 +2324,7 @@ async function exportCoPdf() {
   const sections = [];
   if (correlations.length || actions.length) {
     sections.push({
-      heading: 'Diagnóstico Correlacionado 360° y Acciones',
+      heading: 'Diagnóstico correlacionado 360° y acciones',
       tone: statusTone,
       paragraphs: [
         ...correlations.map((c) => `Hallazgo / Correlación: ${c}`),
@@ -2337,7 +2337,7 @@ async function exportCoPdf() {
     const pCausas = Array.isArray(lastPancha360Diag.causasProbables) ? lastPancha360Diag.causasProbables : [];
     const pPuntos = Array.isArray(lastPancha360Diag.puntosVerificar) ? lastPancha360Diag.puntosVerificar : [];
     sections.push({
-      heading: 'Análisis IA Asistido · Pancha 360°',
+      heading: 'Análisis IA asistido · Pancha 360°',
       tone: /cr[ií]t|deten/i.test(String(lastPancha360Diag.severidadSugerida || '')) ? 'critical' : 'info',
       paragraphs: [
         `Severidad Sugerida IA: ${lastPancha360Diag.severidadSugerida || '—'}`,
@@ -2350,7 +2350,7 @@ async function exportCoPdf() {
 
   if (latestRulSummary) {
     sections.push({
-      heading: 'Proyección RUF / RUL Predictivo (Vibración × Aceite)',
+      heading: 'Proyección RUF / RUL predictivo (vibración × aceite)',
       tone: /0 d|superado/i.test(latestRulSummary.minVal) ? 'critical' : 'info',
       paragraphs: [
         `RUL Vibración: ${latestRulSummary.vibVal} (${latestRulSummary.vibSub})`,
@@ -2365,7 +2365,7 @@ async function exportCoPdf() {
     const dataUrl = canvasToWhitePngDataUrl(rulChart.canvas);
     if (dataUrl) {
       sections.push({
-        heading: 'Curva Predictiva RUF / RUL',
+        heading: 'Curva predictiva RUF / RUL',
         image: {
           dataUrl,
           width: rulChart.canvas.width,
@@ -2380,7 +2380,7 @@ async function exportCoPdf() {
     const dataUrl = canvasToWhitePngDataUrl(radarChart.canvas);
     if (dataUrl) {
       sections.push({
-        heading: 'Perfil de Severidad 360° (6 Dimensiones)',
+        heading: 'Perfil de severidad 360° (6 dimensiones)',
         image: {
           dataUrl,
           width: radarChart.canvas.width,
@@ -2395,7 +2395,7 @@ async function exportCoPdf() {
     const dataUrl = canvasToWhitePngDataUrl(varsBarChart.canvas);
     if (dataUrl) {
       sections.push({
-        heading: 'Ranking Top Variables Más Exigidas (% Límite)',
+        heading: 'Ranking top variables más exigidas (% límite)',
         image: {
           dataUrl,
           width: varsBarChart.canvas.width,
@@ -2415,7 +2415,7 @@ async function exportCoPdf() {
     const dataUrl = canvasToWhitePngDataUrl(crossChart.canvas);
     if (dataUrl) {
       sections.push({
-        heading: 'Tendencia Cruzada Multitécnica (Hasta 5 Variables)',
+        heading: 'Tendencia cruzada multitécnica (hasta 5 variables)',
         image: {
           dataUrl,
           width: crossChart.canvas.width,
@@ -2434,7 +2434,7 @@ async function exportCoPdf() {
       else if (r.pct >= 70) highlight[idx] = 'warning';
     });
     sections.push({
-      heading: 'Matriz de Variables Monitoreadas (Vibraciones & Aceite)',
+      heading: 'Matriz de variables monitoreadas (vibraciones & aceite)',
       note: `Mostrando las ${topRows.length} variables más relevantes de ${lastAllVarRows.length} totales (${rangePillTxt}).`,
       table: {
         headers: ['Técnica', 'Variable', 'Último', 'Límite', '% Uso', 'RUL / Fecha', 'Estado'],
@@ -2461,7 +2461,7 @@ async function exportCoPdf() {
       else if (!/cerrad|normaliz|resuelt/i.test(String(h.estado || ''))) hHi[i] = 'warning';
     });
     sections.push({
-      heading: 'Hallazgos del Equipo',
+      heading: 'Hallazgos del equipo',
       table: {
         headers: ['Fecha', 'Criticidad', 'Estado', 'Descripción'],
         rows: hRows.map((h) => [
@@ -2483,7 +2483,7 @@ async function exportCoPdf() {
       if (o.estadoSAP === 'PENDIENTE' || o.reprogramado) sHi[i] = 'warning';
     });
     sections.push({
-      heading: 'Órdenes SAP Asociadas',
+      heading: 'Órdenes SAP asociadas',
       table: {
         headers: ['Semana', 'N° Orden', 'Estado', 'Trabajo'],
         rows: sRows.map((o) => [
@@ -2501,28 +2501,28 @@ async function exportCoPdf() {
   try {
     await generateCorporatePdf({
       title: `Centro de Operaciones 360° · ${mh}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier Integral PdM × Tribología × SAP'}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'}`,
       fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
       reference: `CO360-${mh}-${dd}${mm}${yy}`,
       status: { text: statusLabel, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: mh },
-        { label: 'Área Planta', value: (asset && asset.area) || '—' },
-        { label: 'Fecha Emisión', value: stamp },
+        { label: 'Área planta', value: (asset && asset.area) || '—' },
+        { label: 'Fecha emisión', value: stamp },
         { label: 'Descripción', value: (asset && (asset.descripcion || asset.nombre)) || '—' },
-        { label: 'Ventana Analizada', value: rangePillTxt },
-        { label: 'Hitos / Cambios', value: hitosSummary, wide: true }
+        { label: 'Ventana analizada', value: rangePillTxt },
+        { label: 'Hitos / cambios', value: hitosSummary, wide: true }
       ],
       kpis: [
-        { label: 'Ciclo / Hallazgos', value: `${cycleDays}d · ${($('kpiHallVal') && $('kpiHallVal').textContent) || '0'}`, sub: `SAP: ${($('kpiSapVal') && $('kpiSapVal').textContent) || '—'}`, tone: statusTone },
+        { label: 'Ciclo / hallazgos', value: `${cycleDays}d · ${($('kpiHallVal') && $('kpiHallVal').textContent) || '0'}`, sub: `SAP: ${($('kpiSapVal') && $('kpiSapVal').textContent) || '—'}`, tone: statusTone },
         { label: 'Vibraciones / °C', value: ($('kpiVibVal') && $('kpiVibVal').textContent) || '—', sub: ($('kpiVibSub') && $('kpiVibSub').textContent) || '', tone: 'info' },
-        { label: 'Análisis Aceite', value: ($('kpiOilVal') && $('kpiOilVal').textContent) || '—', sub: ($('kpiOilSub') && $('kpiOilSub').textContent) || '', tone: 'navy' },
+        { label: 'Análisis aceite', value: ($('kpiOilVal') && $('kpiOilVal').textContent) || '—', sub: ($('kpiOilSub') && $('kpiOilSub').textContent) || '', tone: 'navy' },
         { label: 'RUL Estimado', value: ($('kpiRulVal') && $('kpiRulVal').textContent) || 'S/D', sub: ($('kpiRulSub') && $('kpiRulSub').textContent) || '', tone: /0 d|cr[ií]tico/i.test(($('kpiRulVal') && $('kpiRulVal').textContent) || '') ? 'critical' : 'normal' }
       ],
       sections
     });
   } catch (err) {
-    console.error('Error generando PDF Centro 360°:', err);
+    console.error('Error generando PDF centro 360°:', err);
     notify('No se pudo generar el PDF del equipo.', 'error');
   }
 }
@@ -2582,7 +2582,7 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
       const res = await analizarConPancha(
         {
           equipo: mh,
-          tecnica: esp === 'lubricantes' ? 'Lubricación / Análisis de Aceite' : 'Correlación 360° Vibraciones y Lubricantes',
+          tecnica: esp === 'lubricantes' ? 'Lubricación / análisis de aceite' : 'Correlación 360° vibraciones y lubricantes',
           descripcion: [
             `Análisis correlacionado 360° del equipo ${mh}.`,
             notaCobertura,
@@ -2684,7 +2684,7 @@ function bindPancha360() {
       const res = await analizarConPancha(
         {
           equipo: currentMh,
-          tecnica: 'Correlación 360° Vibraciones y Lubricantes',
+          tecnica: 'Correlación 360° vibraciones y lubricantes',
           descripcion: [
             `Análisis correlacionado 360° del equipo ${currentMh}.`,
             rangoTxt,
@@ -2749,7 +2749,7 @@ function bindPancha360() {
       const text = generarBorradorSapOm(currentMh, lastPancha360Diag);
       try {
         await navigator.clipboard.writeText(text);
-        notify('Borrador de Aviso SAP / Informe OM copiado al portapapeles.', 'success');
+        notify('Borrador de aviso SAP / informe OM copiado al portapapeles.', 'success');
       } catch (e) {
         notify('No se pudo copiar al portapapeles.', 'warning');
       }

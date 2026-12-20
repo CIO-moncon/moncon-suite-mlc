@@ -96,7 +96,7 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
         worker.terminate();
         const data = ev.data || {};
         if (!data.ok) {
-          reject(new Error(data.error || 'Error en Web Worker'));
+          reject(new Error(data.error || 'Error en web worker'));
           return;
         }
         resolve({
@@ -107,7 +107,7 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
       };
       worker.onerror = (err) => {
         worker.terminate();
-        reject(new Error(err.message || 'Fallo en Web Worker de Excel'));
+        reject(new Error(err.message || 'Fallo en web worker de Excel'));
       };
       worker.postMessage({ id, buffer, cellDates, raw }, [buffer]);
     };
