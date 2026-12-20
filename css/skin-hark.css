@@ -1507,3 +1507,60 @@ html[data-skin="hark"] .mp-section-label i[class*="fa-"],
 html[data-skin="hark"] :is(h2, h3) > i.fa-solid:first-child {
   display: none !important;
 }
+
+/* ============================================================================
+ * Móvil: títulos y subtítulos KPI en hasta 2 líneas (en vez de cortarlos con
+ * «…» a una línea) y filtros de fecha que envuelven sin desbordar la página.
+ * ============================================================================ */
+@media (max-width: 640px) {
+  html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: clip;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+    font-size: 14px !important;
+  }
+  html[data-skin="hark"] :is(.kpi-exec-card, .kpi-card, .mp-kpi, [class*="kpi-"]) :is([id$="Sub"], .truncate) {
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: clip !important;
+    line-height: 1.35 !important;
+  }
+  /* Ventana de tiempo (Centro de Operaciones) y filtros de fecha en general */
+  html[data-skin="hark"] #coGlobalRangeSection {
+    overflow-x: hidden;
+  }
+  html[data-skin="hark"] #coGlobalRangeSection .flex {
+    flex-wrap: wrap !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-skin="hark"] #coGlobalRangeSection :is(input, select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html[data-skin="hark"] #coGlobalRangeSection input[type="text"] {
+    width: 100% !important;
+  }
+  html[data-skin="hark"] input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* Grupos de botones que envuelven pero no encogen (shrink-0) desbordaban */
+  html[data-skin="hark"] .flex-wrap.shrink-0 {
+    flex-shrink: 1 !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
