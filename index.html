@@ -135,8 +135,8 @@
             </div>
 
             <h2 class="dia-titulo-editorial mt-2.5 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
-              <span id="welcomeGreeting">Bienvenido,</span>
-              <span id="welcomeName" class="text-sky-200">equipo</span>
+              <span id="welcomeGreeting">Bienvenido</span>
+              <span id="welcomeName" class="text-sky-200"></span>
             </h2>
 
             <p id="welcomeSummaryHallazgos" class="hidden"></p>
@@ -1304,19 +1304,18 @@
       const role = (detail && detail.role) || (window.MonconAuth && window.MonconAuth.role) || '';
       const labels = { administrador: 'Administrador', analista: 'Analista', usuario: 'Usuario' };
       const authUser = (detail && detail.user) || (window.MonconAuth && window.MonconAuth.user) || {};
-      const fullName = String(profile.nombre || authUser.displayName || '').trim();
-      const email = String(profile.email || authUser.email || '').trim();
-      const name = fullName || (email ? email.split('@')[0] : 'equipo');
-
-      const hour = new Date().getHours();
-      const greeting = hour < 12 ? 'Buenos días,' : (hour < 20 ? 'Buenas tardes,' : 'Buenas noches,');
+      // Saludo con el primer nombre del usuario con sesión (solo lectura de Firebase Auth):
+      // displayName → parte local del correo capitalizada → «Bienvenido» sin nombre.
+      const capitalizar = (t) => String(t || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, sp, c) => sp + c.toUpperCase());
+      const displayName = String(authUser.displayName || '').trim();
+      const email = String(authUser.email || profile.email || '').trim();
+      let prettyName = displayName ? capitalizar(displayName.split(/\s+/)[0]) : '';
+      if (!prettyName && email.includes('@')) {
+        prettyName = capitalizar(email.split('@')[0].replace(/[._+-]+/g, ' ').trim());
+      }
       const pmsNow = obtenerInfoSemanaPms(new Date()).code;
 
-      setText('welcomeGreeting', greeting);
-      const prettyName = String(name || 'equipo')
-        .replace(/[._-]+/g, ' ')
-        .trim()
-        .replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+      setText('welcomeGreeting', prettyName ? 'Bienvenido,' : 'Bienvenido');
       setText('welcomeName', prettyName);
       setText('welcomeDate', formatDateLong());
       setText('systemRole', labels[role] || '—');
