@@ -13,6 +13,7 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
   normalizarCodigoEquipo,
@@ -572,6 +573,7 @@ function renderCrossChart() {
 
   crossChart = new Chart(canvas, {
     type: 'line',
+    plugins: [pluginCursorSincronizado()],
     data: { labels, datasets },
     options: {
       responsive: true,
@@ -1492,6 +1494,7 @@ function evaluateAndRender360(data) {
         const ctRul1 = getChartTheme();
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
+          plugins: [pluginCursorSincronizado()],
           data: { labels, datasets },
           options: {
             responsive: true,
@@ -1600,6 +1603,7 @@ function evaluateAndRender360(data) {
         const ctRul2 = getChartTheme();
         rulChart = new Chart(ctxRul.getContext('2d'), {
           type: 'line',
+          plugins: [pluginCursorSincronizado()],
           data: { labels, datasets },
           options: {
             responsive: true,
