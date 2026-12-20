@@ -615,7 +615,7 @@ html[data-skin="hark"] body:has(.mp-hero) main {
   gap: 20px !important;
 }
 
-html[data-skin="hark"] .mp-hero .kpi-exec-card [id^="kpi"] {
+html[data-skin="hark"] .mp-hero .kpi-exec-card [id^="kpi"]:not(i) {
   font-family: var(--font-mono) !important;
   font-size: 40px !important;
   line-height: 1 !important;
@@ -1059,4 +1059,174 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
 
 html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg-sky-500, .bg-indigo-600):not(header *) :is(span, i) {
   color: var(--hark-fill-text) !important;
+}
+
+/* ============================================================================
+ * #8 MÓVIL (≤640 px): ENCABEZADO DE UNA LÍNEA, CHIPS EN CARRIL Y KPI 2×N
+ * - Portal: barra compacta «MONCON + punto de estado» con el selector de modo
+ *   convertido en botón ícono redondo de 44 px (mismo <select>, mismo
+ *   aria-label y mismo comportamiento; el sistema abre su lista nativa).
+ * - Módulos: sin subtítulo ni insignias; acciones con ícono quedan como
+ *   círculos de 44 px (el texto sigue disponible para lectores de pantalla) y
+ *   el encabezado deja de ser fijo para no tapar los datos al desplazarse.
+ * - Modo TV: botón ícono de 44 px y aire inferior para no tapar contenido.
+ * ============================================================================ */
+@media (max-width: 640px) {
+  html[data-skin="hark"] header.glass-header,
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+    margin: 8px 10px 0 !important;
+    padding: 6px 6px 6px 18px !important;
+    border-radius: 28px !important;
+  }
+
+  html[data-skin="hark"] header.glass-header h1 {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.01em;
+  }
+
+  /* Subtítulo e insignias (Mina, CMP, semana…) fuera de la barra móvil */
+  html[data-skin="hark"] header.glass-header p,
+  html[data-skin="hark"] header.glass-header h1 ~ span[class*="border"] {
+    display: none !important;
+  }
+
+  /* Título largo: oculto a la vista, legible para lectores de pantalla */
+  html[data-skin="hark"] .hdr-titulo-largo,
+  html[data-skin="hark"] header.glass-header :is(button, a):has(> i):has(> span) > span,
+  html[data-skin="hark"] #tvControls button > span {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  html[data-skin="hark"] header.glass-header :is(button, a):has(> i):has(> span) {
+    width: 44px;
+    min-width: 44px !important;
+    height: 44px;
+    padding: 0 !important;
+    justify-content: center !important;
+    gap: 0 !important;
+  }
+
+  /* Portal: una sola línea (marca + estado a la izquierda, modo a la derecha) */
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header > div {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header > div > div:first-child > div {
+    flex-wrap: nowrap !important;
+  }
+
+  /* Módulos: acciones en una fila que puede partirse; encabezado no fijo */
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header {
+    position: relative !important;
+    top: 0 !important;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div {
+    gap: 10px !important;
+    padding-right: 12px;
+  }
+  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child {
+    gap: 8px !important;
+  }
+
+  /* Selector de modo → botón ícono redondo de 44 px */
+  html[data-skin="hark"] header.glass-header #diaModoSelect {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 44px !important;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    border-radius: 999px !important;
+    color: transparent !important;
+    text-indent: -999px;
+    cursor: pointer;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: 20px 20px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 4a8 8 0 0 1 0 16z' fill='%23f5f5f7'/%3E%3C/svg%3E") !important;
+  }
+  html[data-skin="hark"][data-modo-tema="claro"] header.glass-header #diaModoSelect {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'/%3E%3C/svg%3E") !important;
+  }
+  html[data-skin="hark"][data-modo-tema="oscuro"] header.glass-header #diaModoSelect {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E") !important;
+  }
+  html[data-skin="hark"][data-modo-tema="turno-noche"] header.glass-header #diaModoSelect {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 15.5A6.5 6.5 0 0 1 8.5 7a6.5 6.5 0 1 0 8.5 8.5z'/%3E%3Cpath d='M18 3v4M16 5h4'/%3E%3C/svg%3E") !important;
+  }
+  html[data-skin="hark"] header.glass-header #diaModoSelect option {
+    color: #f5f5f7;
+  }
+
+  /* Fila de chips del portal: un solo carril con desplazamiento horizontal */
+  html[data-skin="hark"] .mp-hero .portal-chips {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: -24px;
+    padding: 2px 24px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+  }
+  html[data-skin="hark"] .mp-hero .portal-chips::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-skin="hark"] .mp-hero .portal-chips > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  /* El pronóstico de 5 días se abre al pasar el puntero; en el carril se recortaría */
+  html[data-skin="hark"] .mp-hero .portal-chips #welcomeWeatherPopup {
+    display: none !important;
+  }
+
+  /* KPI del portal en grilla de 2 columnas */
+  html[data-skin="hark"] .mp-hero .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  html[data-skin="hark"] .mp-hero .kpi-grid .kpi-exec-card {
+    padding: 14px !important;
+    min-height: 128px;
+  }
+  html[data-skin="hark"] .mp-hero .kpi-grid .kpi-exec-card > div:first-child {
+    align-items: flex-start !important;
+  }
+  html[data-skin="hark"] .mp-hero .kpi-grid .kpi-exec-card [id$="Sub"] {
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* Modo TV: ícono redondo de 44 px y aire inferior para no tapar contenido */
+  html[data-skin="hark"] #tvControls {
+    left: 12px !important;
+    bottom: 12px !important;
+  }
+  html[data-skin="hark"] #tvControls button {
+    width: 44px;
+    height: 44px;
+    padding: 0 !important;
+    justify-content: center;
+    gap: 0 !important;
+    font-size: 15px !important;
+    opacity: 0.92;
+  }
+  html[data-skin="hark"] body:has(#tvControls) {
+    padding-bottom: 72px;
+  }
 }

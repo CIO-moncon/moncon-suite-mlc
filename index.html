@@ -68,7 +68,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-19s5" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-19b" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-19s5" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20a" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
@@ -94,7 +94,7 @@
     <div class="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="min-w-0">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON · CENTRO DE OPERACIONES</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON<span class="hdr-titulo-largo"> · CENTRO DE OPERACIONES</span></h1>
           <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
           <div id="syncBadge" role="status" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 border border-white/15 cursor-help" title="Conectando a Firebase…" aria-label="Conectando a Firebase…">
@@ -135,7 +135,7 @@
             <p id="welcomeSummaryHallazgos" class="hidden"></p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold shrink-0">
+          <div class="portal-chips flex flex-wrap items-center gap-2 text-[11px] font-semibold shrink-0">
             <span id="welcomeRole" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/15 text-sky-200 border border-sky-400/30">
               <i class="fa-solid fa-user-shield text-[10px]"></i> Rol
             </span>
@@ -175,7 +175,7 @@
               <span class="hidden sm:inline text-blue-100/60 font-semibold normal-case tracking-normal">Haz clic en cualquier indicador para abrir su módulo</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               <!-- 1. Críticos Activos -->
               <a id="kpiCriticosCard" href="./mapa-planta.html" class="kpi-exec-card group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
@@ -237,7 +237,7 @@
               <span id="sapKpiPeriodLabel" class="text-blue-100/65 font-semibold normal-case tracking-normal mono tabular-nums">Semana SAP activa</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="kpi-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               <!-- 5. Adherencia PMS Semanal -->
               <a href="./control-sap.html" class="kpi-exec-card group" title="Abrir Control Gestión SAP (PMS & KPI)">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
