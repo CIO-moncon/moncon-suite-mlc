@@ -72,7 +72,7 @@ test('Widget: envía la conversación a /api/pancha/agente y no usa el formulari
   assert.match(src, /input\.focus\(\)/);
   // El formulario anterior solo lo usaba este widget (cargado desde js/ui.js)
   const ui = fs.readFileSync('js/ui.js', 'utf8');
-  assert.match(ui, /pancha-widget\.js\?v=2026-12-20e/);
+  assert.match(ui, /pancha-widget\.js\?v=2026-12-21a/);
 });
 
 test('Chat: historial corto para el agente (6 turnos, ~600 por turno, ~3.000 total, sin errores)', () => {

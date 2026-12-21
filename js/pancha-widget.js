@@ -36,32 +36,10 @@ let currentDetectedMh = '';
 let historial = [];
 const dismissedPrompts = new Set();
 
-const PANCHA_AVATAR_SVG = `
-<svg viewBox="0 0 64 64" class="w-7 h-7 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <!-- Antena -->
-  <line x1="32" y1="6" x2="32" y2="14" stroke="var(--mp-accent)" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="32" cy="5" r="3.2" fill="#EC4899"/>
-  <!-- Moños laterales (niña robot) -->
-  <circle cx="11" cy="27" r="7" fill="var(--mp-accent)" stroke="var(--mp-surface)" stroke-width="2"/>
-  <circle cx="53" cy="27" r="7" fill="var(--mp-accent)" stroke="var(--mp-surface)" stroke-width="2"/>
-  <!-- Lazo superior -->
-  <path d="M24 14L32 18L40 14L38 20L32 18L26 20L24 14Z" fill="#EC4899"/>
-  <!-- Cabeza -->
-  <rect x="14" y="16" width="36" height="32" rx="12" fill="var(--mp-surface)" stroke="var(--mp-accent)" stroke-width="2.5"/>
-  <!-- Visor facial -->
-  <rect x="19" y="22" width="26" height="19" rx="7" fill="var(--mp-surface-2)"/>
-  <!-- Ojos brillantes con pestañas -->
-  <circle cx="26.5" cy="30.5" r="3" fill="var(--mp-accent)"/>
-  <circle cx="37.5" cy="30.5" r="3" fill="var(--mp-accent)"/>
-  <path d="M22.5 27.5L24.5 28.8M39.5 28.8L41.5 27.5" stroke="var(--mp-accent)" stroke-width="1.6" stroke-linecap="round"/>
-  <!-- Mejillas y sonrisa -->
-  <circle cx="22.5" cy="35" r="1.8" fill="#EC4899" fill-opacity="0.7"/>
-  <circle cx="41.5" cy="35" r="1.8" fill="#EC4899" fill-opacity="0.7"/>
-  <path d="M28 36.2C29.5 38 34.5 38 36 36.2" stroke="var(--mp-text)" stroke-width="2" stroke-linecap="round"/>
-  <!-- Cuello / hombros -->
-  <path d="M23 50C23 47.5 27 46 32 46C37 46 41 47.5 41 50V55H23V50Z" fill="var(--mp-accent)" stroke="var(--mp-accent-border)" stroke-width="2"/>
-</svg>
-`;
+// Avatar de PanchItA: ilustración de la hija del autor (rulos, colitas con
+// coletes rojos y casco minero rosado). Imagen propia en assets/.
+const PANCHA_AVATAR_URL = new URL('../assets/pancha-avatar.webp', import.meta.url).href;
+const PANCHA_AVATAR_SVG = `<img src="${PANCHA_AVATAR_URL}" alt="" aria-hidden="true" width="28" height="28" class="w-7 h-7 shrink-0 rounded-full object-cover" decoding="async" />`;
 
 function guardarHistorial() {
   try { sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(historial)); } catch (e) {}
