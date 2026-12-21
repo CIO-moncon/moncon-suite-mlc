@@ -126,7 +126,15 @@ def main():
     r_leg, r_v2 = leer(NODO_LEGADO), leer(NODO_V2)
     r_leg.raise_for_status()
     r_v2.raise_for_status()
-    rutas, informe = plan_migracion(r_leg.json(), r_v2.json(), int(time.time() * 1000))
+    leg, v2 = r_leg.json() or {}, r_v2.json() or {}
+    rutas, informe = plan_migracion(leg, v2, int(time.time() * 1000))
+    leg_d = [o for o in (leg.values() if isinstance(leg, dict) else []) if isinstance(o, dict)]
+    v2_d = [o for o in (v2.values() if isinstance(v2, dict) else []) if isinstance(o, dict)]
+    print(f"Nodo antiguo: {len(leg_d)} órdenes ({sum(1 for o in leg_d if o.get('tipoManual'))} manuales). "
+          f"sap_ordenes_v2: {len(v2_d)} órdenes.")
+    ult = max((_ts(o.get('updatedAt')) for o in leg_d), default=0)
+    if ult:
+        print("Última edición en el nodo antiguo:", time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(ult / 1000)))
 
     print(f"Órdenes a actualizar: {sum(1 for i in informe if i[0] == 'actualizar')}")
     print(f"Órdenes manuales a crear: {sum(1 for i in informe if i[0] == 'crear')}")
