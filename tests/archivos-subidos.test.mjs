@@ -24,3 +24,10 @@ test('archivos subidos: Aceite y Mediciones TAG anotan cada Excel y tienen el bo
   assert.match(leer('../analisis-aceite.html'), /id="oilBtnArchivos"/);
   assert.match(leer('../mediciones-tag.html'), /id="mtBtnArchivos"/);
 });
+
+test('archivos subidos: la lista de equipos no baja el nodo completo (REST shallow) y tiene tiempo límite', () => {
+  const src = leer('../js/archivos-subidos.js');
+  assert.match(src, /shallow=true/);
+  assert.match(src, /conTiempo\(/);
+  assert.doesNotMatch(src, /get\(ref\(db, cfg\.nodoEquipos\)\)/);
+});

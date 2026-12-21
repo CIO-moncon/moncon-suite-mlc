@@ -133,6 +133,33 @@ export async function restaurarDePapelera(papeleraId) {
   return entries.length;
 }
 
+/**
+ * Lista solo los nombres de equipo del nodo (sin bajar sus datos), con la API REST
+ * "shallow" de Firebase. Bajar el nodo completo de Mediciones TAG dejaba la ventana
+ * en "Cargando…".
+ */
+export async function equiposDelNodo(nodo, { timeoutMs = 20000 } = {}) {
+  const base = String((db && db.app && db.app.options && db.app.options.databaseURL) || '').replace(/\/$/, '');
+  const user = auth && auth.currentUser;
+  if (!base || !user) throw new Error('Sin sesión iniciada.');
+  const token = await user.getIdToken();
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const resp = await fetch(`${base}/${nodo}.json?shallow=true&auth=${encodeURIComponent(token)}`, ctrl ? { signal: ctrl.signal } : {});
+    if (!resp.ok) throw new Error(`Firebase respondió ${resp.status}`);
+    const json = (await resp.json()) || {};
+    return Object.keys(json).filter((k) => /^MH\d{3,6}[A-Z]?$/.test(k)).sort();
+  } finally {
+    if (t) clearTimeout(t);
+  }
+}
+
+const conTiempo = (promesa, ms, msg) => Promise.race([
+  promesa,
+  new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))
+]);
+
 function contarEquipo(modulo, val) {
   if (!val || typeof val !== 'object') return { n: 0, detalle: '' };
   if (modulo === 'aceite') {
@@ -166,7 +193,8 @@ export async function abrirArchivosSubidos(modulo, { onCambio } = {}) {
   document.getElementById('monconArchivosSubidos')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'monconArchivosSubidos';
-  wrap.className = 'fixed inset-0 z-[80] bg-slate-900/50 flex items-start justify-center p-4 overflow-y-auto';
+  wrap.className = 'fixed inset-0 bg-slate-900/50 flex items-start justify-center p-4 overflow-y-auto';
+  wrap.style.zIndex = '9999';
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-modal', 'true');
   wrap.setAttribute('aria-label', `Archivos subidos — ${cfg.etiqueta}`);
@@ -188,18 +216,25 @@ export async function abrirArchivosSubidos(modulo, { onCambio } = {}) {
     cuerpo.textContent = 'Cargando…';
     let archivos = [];
     let papelera = [];
-    let equipos = {};
+    let listaEquipos = [];
+    let errorEquipos = '';
     try {
-      [archivos, papelera] = await Promise.all([listarPorModulo(`archivo_${modulo}`), listarPorModulo('papelera')]);
-      const snapEq = await get(ref(db, cfg.nodoEquipos));
-      equipos = (snapEq.exists() && snapEq.val()) || {};
+      [archivos, papelera] = await conTiempo(
+        Promise.all([listarPorModulo(`archivo_${modulo}`), listarPorModulo('papelera')]),
+        20000, 'Firebase tardó demasiado en responder.'
+      );
     } catch (e) {
       cuerpo.textContent = `No se pudo leer: ${e && e.message ? e.message : e}`;
       return;
     }
+    try {
+      listaEquipos = await equiposDelNodo(cfg.nodoEquipos);
+    } catch (e) {
+      errorEquipos = e && e.message ? e.message : String(e);
+    }
     archivos = archivos.filter((a) => !a.eliminado).sort((a, b) => Number(b.cuando || 0) - Number(a.cuando || 0));
     papelera = papelera.filter((p) => p.origen === modulo && !p.restaurada).sort((a, b) => Number(b.cuando || 0) - Number(a.cuando || 0));
-    const filasEq = Object.keys(equipos).sort().map((mh) => ({ mh, ...contarEquipo(modulo, equipos[mh]) })).filter((r) => r.n > 0);
+    const filasEq = listaEquipos.map((mh) => ({ mh, detalle: '' }));
 
     const btnDel = (attr) => puedeEliminar
       ? `<button type="button" ${attr} class="text-rose-700 hover:text-rose-900 font-bold">Eliminar</button>`
@@ -221,11 +256,12 @@ export async function abrirArchivosSubidos(modulo, { onCambio } = {}) {
       </section>
       <section>
         <h3 class="font-bold text-slate-900 mb-2">Equipos cargados (${filasEq.length})</h3>
-        <input type="search" data-filtro placeholder="Filtrar por equipo (ej. 2704)" class="mb-2 w-full sm:w-64 border border-slate-300 rounded-md px-2 py-1" aria-label="Filtrar equipos" />
+        ${errorEquipos ? `<p class="text-rose-700 mb-2">No se pudo leer la lista de equipos: ${esc(errorEquipos)}</p>` : ''}
+        <input type="search" data-filtro placeholder="Filtrar por equipo (ej. 2704)" class="mb-2 w-full max-w-xs border border-slate-300 rounded-md px-2 py-1" aria-label="Filtrar equipos" />
         <div class="overflow-x-auto max-h-72 overflow-y-auto"><table class="w-full text-left">
           <tbody>${filasEq.map((r) => `<tr class="border-b border-slate-100" data-fila-eq="${esc(r.mh)}">
             <td class="py-1.5 pr-2 font-semibold text-slate-900">${esc(r.mh)}</td>
-            <td class="pr-2">${esc(r.detalle)}</td>
+            <td class="pr-2 text-slate-500" data-detalle-eq="${esc(r.mh)}">${esc(r.detalle)}</td>
             <td class="text-right">${btnDel(`data-del-equipo="${esc(r.mh)}"`)}</td></tr>`).join('')}</tbody></table></div>
       </section>
       <section>
@@ -260,8 +296,12 @@ export async function abrirArchivosSubidos(modulo, { onCambio } = {}) {
 
     cuerpo.querySelectorAll('[data-del-equipo]').forEach((b) => b.addEventListener('click', async () => {
       const mh = b.getAttribute('data-del-equipo');
-      const fila = filasEq.find((x) => x.mh === mh);
-      if (!(await confirmar(`¿Eliminar todo ${mh} de ${cfg.etiqueta} (${fila ? fila.detalle : ''})? Queda en la papelera y se puede restaurar.`))) return;
+      let detalle = '';
+      try {
+        const snapUno = await get(ref(db, `${cfg.nodoEquipos}/${mh}`));
+        detalle = contarEquipo(modulo, snapUno.exists() ? snapUno.val() : null).detalle;
+      } catch { /* sin detalle */ }
+      if (!(await confirmar(`¿Eliminar todo ${mh} de ${cfg.etiqueta}${detalle ? ` (${detalle})` : ''}? Queda en la papelera y se puede restaurar.`))) return;
       b.disabled = true;
       try {
         const rutas = await rutasDeEquipo(modulo, mh);

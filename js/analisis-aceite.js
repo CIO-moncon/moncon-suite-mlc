@@ -23,7 +23,7 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
-import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21a';
+import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21b';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
