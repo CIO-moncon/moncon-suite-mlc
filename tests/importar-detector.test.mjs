@@ -44,3 +44,11 @@ test('Archivo desconocido no se asigna', () => {
   const r = detectarTipoExcel(libro({ Hoja1: [['Nombre', 'Teléfono'], ['Ana', '123']] }));
   assert.equal(r.modulo, null);
 });
+
+test('detector: export de órdenes SAP en español (Orden, Clase de orden, Estado de sistema) va a Control SAP', () => {
+  const fila = ['Orden', 'Clase de orden', 'Result', 'Fichero', 'Texto de mensaje', 'Cant Adj.', 'Fecha de inicio extrema', 'Fecha fin extrema', 'Estado de sistema', 'Ubicación técnica', 'Denominación de la ubicación técnica', 'Equipo', 'Denominación de objeto técnico'];
+  const datos = ['31737729', 'ZPM3', '', '', '', '0', '12/21/26', '12/21/26', 'LIB. KKMP NLIQ PREC', 'MH01-PLTA-PRODU-AR82-MH3105', 'BELT FEEDER A PRENSA MH3105', 'MH3105', 'BELT-FEEDER'];
+  const r = detectarTipoExcel({ sheetNames: ['Data'], sheets: { Data: [fila, datos] } });
+  assert.equal(r.modulo, 'sap');
+  assert.equal(r.confianza, 'alta');
+});

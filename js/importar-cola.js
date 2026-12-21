@@ -7,7 +7,7 @@
 // con la lógica de siempre (vista previa, campos cambiados, deshacer).
 // ============================================================================
 
-import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-20a';
+import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
 
 const DB_NAME = 'moncon_importar';
 const STORE = 'cola';

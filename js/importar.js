@@ -10,8 +10,8 @@
 // ============================================================================
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
-import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-20a';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21a';
+import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21w';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21u';
 
 const $ = (id) => document.getElementById(id);

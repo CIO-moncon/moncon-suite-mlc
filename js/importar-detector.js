@@ -28,7 +28,12 @@ const SAP_ALIAS = {
   aviso: ['aviso', 'notification', 'numeroaviso', 'naviso', 'nroaviso', 'avisosap', 'qmnum'],
   orden: ['orden', 'order', 'numeroorden', 'norden', 'nroorden', 'workorder', 'aufnr', 'ordensap'],
   texto: ['textobreve', 'shorttext', 'ktext', 'textodemensaje', 'denominaciondeobjetotecnico'],
-  status: ['statussistema', 'statusdelsistema', 'estatussistema', 'statususuario', 'sttxt', 'status']
+  status: ['statussistema', 'statusdelsistema', 'estatussistema', 'statususuario', 'sttxt', 'status', 'estadodesistema', 'estadosistema', 'estadodelsistema'],
+  // Columnas propias del export de órdenes SAP (IW38/IW39 en español)
+  clase: ['clasedeorden', 'claseorden', 'ordertype', 'auart'],
+  fechas: ['fechadeinicioextrema', 'fechainicioextrema', 'fechafinextrema', 'fechadefinextrema', 'iniciextremo', 'gstrp'],
+  ubicacion: ['ubicaciontecnica', 'functionallocation', 'tplnr'],
+  adjuntos: ['cantadj', 'cantidadadjuntos', 'adjuntos']
 };
 const DYN_ALIAS = {
   sensor: ['serial', 'serialnumber', 'serie', 'seriesensor', 'idsensor', 'dynalogger', 'dynaloggerserial', 'sensorserial', 'sensorid', 'codigosensor', 'mac', 'deviceid', 'sensor'],
@@ -90,6 +95,10 @@ export function detectarTipoExcel(libro = {}) {
       if (tieneAlguno(toks, SAP_ALIAS.orden)) sap += 2;
       if (tieneAlguno(toks, SAP_ALIAS.texto)) sap += 2;
       if (tieneAlguno(toks, SAP_ALIAS.status)) sap += 1;
+      if (tieneAlguno(toks, SAP_ALIAS.clase)) sap += 2;
+      if (tieneAlguno(toks, SAP_ALIAS.fechas)) sap += 2;
+      if (tieneAlguno(toks, SAP_ALIAS.ubicacion)) sap += 1;
+      if (tieneAlguno(toks, SAP_ALIAS.adjuntos)) sap += 1;
       if (crudas.some((c) => /\b(CTEC|LIB\.?|NOTI|CERR|PTBO)\b/.test(c))) sap += 1;
       if (sap > p.sap) { p.sap = sap; if (sap >= 3) nota('sap', 'columnas de aviso u orden SAP'); }
 
