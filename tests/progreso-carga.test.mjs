@@ -47,3 +47,10 @@ test('tema: el botón Solo lectura / Modo edición no queda oculto con el estilo
   assert.doesNotMatch(css, /html\[data-skin="hark"\] #themeToggleSlot,\s*#themeToggle \{\s*display: none/);
   assert.match(css, /#editModeToggle:not\(\.hidden\) \{ display: inline-flex !important/);
 });
+
+test('aceite: filas bajas y lectura actual del mismo tamaño que las anteriores; bloques abiertos', () => {
+  const a = leer('../js/analisis-aceite.js');
+  assert.match(a, /val-input oil-actual mono text-\[11px\]/);
+  assert.match(a, /sec\.open = soloFuera \|\| oilBloqueAbierto\(grp\.name, true\)/);
+  assert.match(leer('../css/skin-hark.css'), /input\.oil-actual \{/);
+});

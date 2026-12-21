@@ -1075,7 +1075,7 @@ function renderVariableTables() {
     const datosSec = document.createElement('details');
     datosSec.className = 'oil-datos bg-white border border-slate-200 rounded-2xl shadow-sm p-3 space-y-2';
     datosSec.dataset.oilBloque = '__datos__';
-    datosSec.open = oilBloqueAbierto('__datos__', !window.matchMedia('(max-width: 767px)').matches);
+    datosSec.open = oilBloqueAbierto('__datos__', true);
     const metaRows = [
       { label: 'Datos · N° de muestra', fn: (s) => s.muestraNro || '—' },
       { label: 'Datos · fecha muestreo', fn: (s) => s.fecha ? formatDisplayDate(s.fecha) : '—' },
@@ -1163,7 +1163,7 @@ function renderVariableTables() {
     const sec = document.createElement('details');
     sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-sm';
     sec.dataset.oilBloque = grp.name;
-    sec.open = soloFuera || oilBloqueAbierto(grp.name, alertas + criticas > 0);
+    sec.open = soloFuera || oilBloqueAbierto(grp.name, true);
     sec.style.setProperty('--oil-acento', (iconEntry && iconEntry[1].acento) || '#64748b');
     sec.setAttribute('aria-label', grp.name);
 
@@ -1177,25 +1177,25 @@ function renderVariableTables() {
       const sampleCells = last4.map((w) => {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
         if (w.isActual) {
-          return `<td class="py-1 px-1.5 text-center">
-            <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—"
-              class="val-input rounded-md bg-white border border-slate-300 px-1 py-0.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
+          return `<td class="oil-celda py-0.5 px-1 text-center">
+            <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual"
+              class="val-input oil-actual mono text-[11px] font-bold text-slate-900 text-center ${ev.cls}" />
           </td>`;
         }
-        return `<td class="py-1 px-1.5 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
+        return `<td class="oil-celda py-0.5 px-1 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
       }).join('');
 
       return `
         <tr class="hover:bg-slate-50/80">
-          <td class="py-1 px-2 font-semibold text-slate-800">
+          <td class="oil-celda py-0.5 px-1.5 font-semibold text-slate-800 text-[11px]">
             ${escapeHtml(v.name)}
             ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
           ${sampleCells}
-          <td class="py-1 px-1.5 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
-          <td class="py-1 px-1.5 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
-          <td class="py-1 px-1.5 text-center whitespace-nowrap">
-            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
+          <td class="oil-celda py-0.5 px-1 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
+          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
+          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">
+            <span class="inline-block px-1.5 py-0 rounded-full text-[10px] leading-4 border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
           </td>
         </tr>
       `;
