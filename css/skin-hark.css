@@ -2383,3 +2383,85 @@ html[data-skin="hark"][data-modo-tema="terreno"] :is(.glass-card, .mp-card, .dia
 @media print {
   html[data-skin="hark"], html[data-skin="hark"] body { background: #ffffff !important; }
 }
+
+/* ============================================================================
+ * VIDRIO SUTIL EN TARJETAS (2026-12-21, aprobado por el usuario con maqueta)
+ * Tarjetas grafito al 80 % con desenfoque leve, borde fino y brillo arriba.
+ * El fondo lleva un degradado radial muy suave para que el vidrio se note.
+ * Sin vidrio en Terreno, Modo TV, impresión y "reducir transparencia".
+ * Sólo forma y color: no cambia datos ni orden.
+ * ============================================================================ */
+html[data-skin="hark"] {
+  --sala-fondo: radial-gradient(1100px 620px at 12% -8%, rgba(255, 255, 255, 0.9), transparent 62%),
+    radial-gradient(900px 520px at 100% 6%, rgba(206, 212, 220, 0.55), transparent 58%),
+    var(--hark-bg);
+  --vidrio-bg: rgba(255, 255, 255, 0.72);
+  --vidrio-borde: rgba(21, 24, 28, 0.10);
+  --vidrio-brillo: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --vidrio-blur: 12px;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) {
+  --sala-fondo: radial-gradient(1100px 620px at 12% -8%, #262a31, transparent 62%),
+    radial-gradient(900px 520px at 100% 6%, #1d2127, transparent 58%),
+    var(--hark-bg);
+  --vidrio-bg: rgba(26, 29, 33, 0.80);
+  --vidrio-borde: rgba(255, 255, 255, 0.08);
+  --vidrio-brillo: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html[data-skin="hark"][data-modo-tema="turno-noche"][data-turno-noche-activo="true"] {
+  --sala-fondo: radial-gradient(1100px 620px at 12% -8%, #16181c, transparent 62%), var(--hark-bg);
+  --vidrio-bg: rgba(17, 19, 22, 0.82);
+  --vidrio-borde: rgba(255, 255, 255, 0.06);
+  --vidrio-brillo: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html[data-skin="hark"]:not([data-modo-tema="terreno"]),
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) body,
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) body.ciclo-dia-activo {
+  background: var(--sala-fondo) !important;
+  background-attachment: fixed !important;
+}
+
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
+  background-color: var(--vidrio-bg) !important;
+  box-shadow: var(--vidrio-brillo), 0 1px 2px rgba(0, 0, 0, 0.12) !important;
+  -webkit-backdrop-filter: blur(var(--vidrio-blur)) saturate(1.15) !important;
+  backdrop-filter: blur(var(--vidrio-blur)) saturate(1.15) !important;
+}
+/* Borde fino del vidrio. En .mp-card sólo los lados y abajo: el borde superior
+ * de 3 px es el semáforo ISA (info, ok, warn, caution, crit) y no se toca. */
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) :is(.glass-card:not(.mp-card), .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero:not(.mp-card)):not([class*="border-l-"]):not([class*="border-t-"]):not([class*="border-rose"]):not([class*="border-red"]):not([class*="border-amber"]):not([class*="border-yellow"]):not([class*="border-orange"]):not([class*="border-emerald"]):not([class*="border-green"]):not([data-severity]):not([class*="dia-tarjeta--"]) {
+  border-color: var(--vidrio-borde) !important;
+}
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) .mp-card {
+  border-left-color: var(--vidrio-borde);
+  border-right-color: var(--vidrio-borde);
+  border-bottom-color: var(--vidrio-borde);
+}
+/* Tablas dentro de tarjetas: fondo casi sólido para leer bien */
+html[data-skin="hark"]:not([data-modo-tema="terreno"]) :is(.glass-card, .mp-card, .card) table {
+  background-color: var(--mp-surface);
+}
+
+/* Sin vidrio: Modo TV, impresión y "reducir transparencia" */
+html[data-skin="hark"].tv-mode :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--mp-surface) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-skin="hark"] :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: var(--mp-surface) !important;
+  }
+}
+@media print {
+  html[data-skin="hark"], html[data-skin="hark"] body { background: #ffffff !important; }
+  html[data-skin="hark"] :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+  }
+}
