@@ -991,6 +991,42 @@ html[data-skin="hark"] header.glass-header :is(button, .dia-btn, .mp-btn):not(#s
   background: rgba(255, 255, 255, 0.2) !important;
 }
 
+/* Botón Salir: píldora como el resto de los controles de la barra */
+html[data-skin="hark"] header.glass-header #authLogout {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 40px;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+}
+
+/* Selector Automático / Claro / Oscuro: en escritorio, ancho según su texto */
+@media (min-width: 641px) {
+  html[data-skin="hark"] header.glass-header #diaModoSelect {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 190px !important;
+    height: 40px;
+    flex: 0 0 auto !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+}
+
+/* Tema oscuro: textos de estado oscuros (800/900) pasan a su tono claro para
+ * leerse sobre fondo oscuro. No toca insignias de fondo claro (-100/-200) ni la
+ * vista previa del PDF, que siempre es blanca. */
+html[data-theme="dark"] :is(.text-amber-800, .text-amber-900, .text-orange-800, .text-orange-900, .text-yellow-800, .text-yellow-900):not([class*="-100"]):not([class*="-200"]):not([role="dialog"][aria-label="Vista previa del PDF"] *) { color: #fcd34d !important; }
+html[data-theme="dark"] :is(.text-rose-800, .text-rose-900, .text-red-800, .text-red-900):not([class*="-100"]):not([class*="-200"]):not([role="dialog"][aria-label="Vista previa del PDF"] *) { color: #fda4af !important; }
+html[data-theme="dark"] :is(.text-emerald-800, .text-emerald-900, .text-green-800, .text-green-900):not([class*="-100"]):not([class*="-200"]):not([role="dialog"][aria-label="Vista previa del PDF"] *) { color: #6ee7b7 !important; }
+html[data-theme="dark"] :is(.text-sky-800, .text-sky-900, .text-blue-800, .text-blue-950, .text-gray-900, .text-gray-800, .text-gray-700, .text-neutral-900, .text-neutral-800, .text-stone-900, .text-stone-800, .text-zinc-900, .text-black):not([class*="-100"]):not([class*="-200"]):not([role="dialog"][aria-label="Vista previa del PDF"] *) { color: var(--hark-text, #f5f4f2) !important; }
+
 html[data-skin="hark"] header.glass-header .moncon-topnav {
   border-bottom-color: var(--hark-chrome-line) !important;
 }

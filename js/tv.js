@@ -91,8 +91,10 @@ function onThemeChange() {
             Object.values(inst.options.scales).forEach((scale) => {
               if (scale.ticks) scale.ticks.color = textColor;
               if (scale.title) scale.title.color = textColor;
+              if (scale.pointLabels) scale.pointLabels.color = textColor;
             });
           }
+          if (inst.options.plugins && inst.options.plugins.title) inst.options.plugins.title.color = textColor;
           if (inst.options.plugins && inst.options.plugins.legend && inst.options.plugins.legend.labels) {
             inst.options.plugins.legend.labels.color = textColor;
           }
@@ -104,6 +106,8 @@ function onThemeChange() {
 }
 
 document.addEventListener('moncon-theme-change', onThemeChange);
+// El selector Automático/Claro/Oscuro (tema-dia.js) avisa con su propio evento.
+document.addEventListener('moncon-tema-dia-change', onThemeChange);
 // Chart.js se carga bajo demanda (vendor-loader.js): aplicar defaults al llegar.
 document.addEventListener('moncon-chart-listo', applyChartDefaults);
 

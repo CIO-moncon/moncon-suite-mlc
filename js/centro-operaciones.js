@@ -26,6 +26,11 @@ import {
   registrosVibracionDynamox
 } from './dynamox-core.js?v=2026-12-20c';
 
+// Texto de gráficos según el tema: gris oscuro en claro, casi blanco en oscuro.
+function coTextoGrafico() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#e7e5e2' : '#334155';
+}
+
 function toggleChartEmpty90d(canvas, isEmpty, msg = 'Sin datos en los últimos 90 días') {
   if (!canvas || !canvas.parentElement) return;
   const parent = canvas.parentElement;
@@ -847,7 +852,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
           },
           scales: {
             x: { beginAtZero: true, suggestedMax: 110, title: { display: true, text: '% del límite crítico (100% = umbral falla)', font: { size: 10 } } },
-            y: { ticks: { font: { size: 10 }, color: '#334155' } }
+            y: { ticks: { font: { size: 10 }, color: coTextoGrafico() } }
           }
         }
       });
@@ -923,7 +928,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
             beginAtZero: true,
             suggestedMax: 120,
             ticks: { stepSize: 30, font: { size: 9 } },
-            pointLabels: { font: { size: 10, weight: 'bold' }, color: '#334155' }
+            pointLabels: { font: { size: 10, weight: 'bold' }, color: coTextoGrafico() }
           }
         }
       }
