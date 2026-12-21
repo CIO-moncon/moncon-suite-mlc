@@ -69,6 +69,61 @@ function avisarPadre(datos) {
   try { window.parent.postMessage({ fuente: 'moncon-embebido', ...datos }, location.origin); } catch { /* sin padre */ }
 }
 
+// Ciclos, Control SAP, Hallazgos y Dynamox no tienen barra propia: aquí se
+// traduce lo que hacen (vista previa, guardado, avisos) a la barra de Importar.
+const fasesGenericas = {};
+function seguirFasesGenericas(modulo, nombre) {
+  const etiqueta = (MODULOS_IMPORTACION[modulo] || {}).etiqueta || modulo;
+  const prog = (accion, datos = {}) => avisarPadre({ tipo: 'progreso', accion, titulo: `Importando en ${etiqueta}`, ...datos });
+  let fase = 'leyendo';
+  let fin = false;
+  let espera = null;
+  const terminar = (accion, datos) => { if (fin) return; fin = true; clearTimeout(espera); prog(accion, datos); };
+  prog('inicio');
+  prog('paso', { texto: `Leyendo «${nombre}»…`, fraccion: 0.25 });
+  fasesGenericas.mapeo = () => {
+    if (fase !== 'leyendo') return;
+    fase = 'mapeo';
+    prog('paso', { texto: 'Revisa las columnas y confirma.', fraccion: 0.4 });
+  };
+  window.addEventListener('moncon-import-fase', (ev) => {
+    const d = ev.detail || {};
+    clearTimeout(espera);
+    if (d.fase === 'vista-previa') { fase = 'vista'; prog('paso', { texto: 'Revisa la vista previa y confirma.', fraccion: 0.5 }); }
+    else if (d.fase === 'cancelado') terminar('cancelado', { texto: d.sinCambios ? 'No había datos nuevos ni cambios.' : 'Cancelado: no se guardó nada.' });
+    else if (d.fase === 'confirmado' || d.fase === 'guardando') { fase = 'guardando'; prog('paso', { texto: 'Guardando en la base…', fraccion: 0.75 }); }
+    else if (d.fase === 'guardado') terminar('terminar', { resumen: d.resumen || {} });
+    else if (d.fase === 'error') terminar('error', { texto: d.texto || 'No se pudo importar.' });
+  });
+  // Módulos que terminan con un aviso (Hallazgos) o que se detienen antes de la
+  // vista previa (archivo repetido, sin filas): el aviso cierra la barra.
+  const mirarAvisos = (stack) => {
+    new MutationObserver((muts) => {
+      muts.forEach((m) => m.addedNodes.forEach((n) => {
+        if (fin || !(n instanceof HTMLElement)) return;
+        if (fase !== 'leyendo') return;
+        const texto = (n.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!texto) return;
+        clearTimeout(espera);
+        espera = setTimeout(() => {
+          if (fase !== 'leyendo') return;
+          const malo = /error|no se pudo|no tiene|ya fue importado|solo lectura|no hay/i.test(texto);
+          terminar(malo ? 'error' : 'terminar', malo ? { texto } : { resumen: { texto } });
+        }, 1200);
+      }));
+    }).observe(stack, { childList: true, subtree: true });
+  };
+  const stack = document.getElementById('monconToasts');
+  if (stack) mirarAvisos(stack);
+  else {
+    const obs = new MutationObserver(() => {
+      const s = document.getElementById('monconToasts');
+      if (s) { obs.disconnect(); mirarAvisos(s); }
+    });
+    obs.observe(document.body, { childList: true });
+  }
+}
+
 function prepararEmbebido() {
   const st = document.createElement('style');
   st.id = 'monconEmbebidoEstilos';
@@ -80,17 +135,22 @@ function prepararEmbebido() {
     html.moncon-embebido body > #monconToasts { visibility: visible !important; }
     html.moncon-embebido body > #monconIncrementalPreviewModal *,
     html.moncon-embebido body > [data-ui-dialog] *,
-    html.moncon-embebido body > #monconToasts * { visibility: visible !important; }`;
+    html.moncon-embebido body > #monconToasts * { visibility: visible !important; }
+    html.moncon-embebido #mappingModal, html.moncon-embebido #mappingModal *,
+    html.moncon-embebido #packImportModal, html.moncon-embebido #packImportModal * { visibility: visible !important; }`;
   document.head.appendChild(st);
   document.documentElement.classList.add('moncon-embebido');
   // Avisar al padre cuando hay un cuadro que necesita clic (para dejar pasar el mouse)
-  const hayModal = () => Boolean(document.querySelector('body > #monconIncrementalPreviewModal, body > [data-ui-dialog]'));
+  const hayModal = () => Boolean(document.querySelector(
+    'body > #monconIncrementalPreviewModal, body > [data-ui-dialog], #mappingModal:not(.hidden), #packImportModal:not(.hidden)'));
   let antes = null;
   const revisar = () => {
     const ahora = hayModal();
     if (ahora !== antes) { antes = ahora; avisarPadre({ tipo: 'modal', abierto: ahora }); }
+    if (ahora && document.querySelector('#mappingModal:not(.hidden), #packImportModal:not(.hidden)')) fasesGenericas.mapeo?.();
   };
   new MutationObserver(revisar).observe(document.body, { childList: true });
+  setInterval(revisar, 300);
   revisar();
   window.addEventListener('message', (ev) => {
     if (ev.origin !== location.origin || !ev.data || ev.data.fuente !== 'moncon-importar') return;
@@ -168,7 +228,10 @@ async function entregarArchivoPendiente() {
     const dt = new DataTransfer();
     lote.forEach((it) => dt.items.add(aArchivo(it)));
     input.files = dt.files;
-    if (EMBEBIDO) avisarPadre({ tipo: 'entregado', modulo, archivos: lote.length, conProgreso: MODULOS_LOTE.has(modulo) });
+    if (EMBEBIDO) {
+      avisarPadre({ tipo: 'entregado', modulo, archivos: lote.length, conProgreso: true });
+      if (!MODULOS_LOTE.has(modulo)) seguirFasesGenericas(modulo, item.nombre);
+    }
     input.dispatchEvent(new Event('change', { bubbles: true }));
   } catch (err) {
     console.error('[importar-cola] No se pudo entregar el archivo:', err);

@@ -24,8 +24,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21u';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
+} from './import-incremental.js?v=2026-12-21v';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';

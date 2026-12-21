@@ -235,7 +235,32 @@ export async function actualizarUltimaMedicionResumen(fechasPorMh = {}) {
  * Graba SOLO las filas nuevas con update() multiruta en lotes de máximo 500.
  * Las llaves que ya existían no se tocan. Nunca se hace set() de un nodo.
  */
-export async function ejecutarImportacionIncremental({
+function avisarFaseImport(fase, datos = {}) {
+  try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }
+}
+
+/** Igual que antes, pero avisa "guardando / guardado / error" (lo usa la página Importar). */
+export async function ejecutarImportacionIncremental(opciones) {
+  avisarFaseImport('guardando');
+  try {
+    const res = await ejecutarImportacionIncrementalBase(opciones);
+    const d = opciones && opciones.diff ? opciones.diff : {};
+    avisarFaseImport('guardado', {
+      resumen: {
+        leidos: Number(d.totalLeidas || 0),
+        nuevos: Number(res.escritas || 0),
+        actualizados: Number(res.actualizadas || 0),
+        yaEstaban: Number(res.yaExistian || (d.yaExistian || d.sinCambios || []).length || 0)
+      }
+    });
+    return res;
+  } catch (err) {
+    avisarFaseImport('error', { texto: String(err && err.message || err) });
+    throw err;
+  }
+}
+
+async function ejecutarImportacionIncrementalBase({
   modulo,
   nodoRegistros,
   nodoHuellas,

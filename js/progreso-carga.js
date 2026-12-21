@@ -104,7 +104,8 @@ export function iniciarProgreso(titulo = 'Cargando datos') {
       }
     },
     /** resumen: { leidos, nuevos, actualizados, yaEstaban, unidad, extra } */
-    terminar({ leidos = 0, nuevos = 0, actualizados = 0, yaEstaban = 0, unidad = 'registros', extra = '' } = {}) {
+    terminar({ leidos = 0, nuevos = 0, actualizados = 0, yaEstaban = 0, unidad = 'registros', extra = '', texto: textoFijo = '' } = {}) {
+      if (textoFijo) { fin('#16a34a', '✓', 'Carga lista', textoFijo, 9000); return; }
       let texto;
       const fem = /(as|nes)$/i.test(unidad); // muestras, mediciones → femenino
       const o = fem ? 'a' : 'o';

@@ -58,8 +58,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21u';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
+} from './import-incremental.js?v=2026-12-21v';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-21u';

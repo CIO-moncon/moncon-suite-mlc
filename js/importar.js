@@ -11,9 +11,9 @@
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21y';
-import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21u';
-import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21b';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21z';
+import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21v';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 
 const $ = (id) => document.getElementById(id);
 let archivos = []; // { id, file, modulo, confianza, motivo }
@@ -218,7 +218,7 @@ function importarModuloEnMarco(marco, modulo) {
         acabar(0);
       } else if (d.tipo === 'entregado') {
         clearTimeout(vigilante);
-        if (!d.conProgreso) mostrarPagina(); // módulos sin aviso propio: se ve el módulo con un botón para volver
+        if (d.conProgreso === false) mostrarPagina(); // respaldo: se ve el módulo con un botón para volver
       } else if (d.tipo === 'progreso') {
         if (d.accion === 'inicio') { prog.cerrar(); prog = iniciarProgreso(d.titulo || `Importando en ${etiqueta}`); }
         else if (d.accion === 'paso') prog.paso(d.texto, d.fraccion);

@@ -26,3 +26,11 @@ test('importar: se queda en la página Importar (módulo en marco invisible) y e
   assert.match(leer('../js/importar-cola.js'), /function prepararEmbebido\(\)/);
   assert.match(leer('../js/progreso-carga.js'), /function progresoHaciaPadre\(titulo\)/);
 });
+
+test('importar: Ciclos, SAP, Hallazgos y Dynamox también muestran la barra en Importar', () => {
+  const cola = leer('../js/importar-cola.js');
+  assert.match(cola, /function seguirFasesGenericas\(modulo, nombre\)/);
+  assert.match(cola, /#mappingModal/);
+  assert.match(leer('../js/import-ui.js'), /avisarFase\('vista-previa'\)/);
+  assert.match(leer('../js/import-incremental.js'), /avisarFaseImport\('guardado'/);
+});

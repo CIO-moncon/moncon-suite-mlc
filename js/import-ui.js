@@ -7,7 +7,7 @@
 // - Ofrece botón "Deshacer última importación" por módulo.
 // ============================================================================
 
-import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-21u';
+import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-21v';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -15,7 +15,12 @@ function esc(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function avisarFase(fase, datos = {}) {
+  try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }
+}
+
 export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff }) {
+  avisarFase('vista-previa');
   return new Promise((resolve) => {
     const prev = document.getElementById('monconIncrementalPreviewModal');
     if (prev) prev.remove();
@@ -68,6 +73,7 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
 
     const close = (accepted) => {
       modal.remove();
+      avisarFase(accepted ? 'confirmado' : 'cancelado', { sinCambios: total === 0 });
       resolve(accepted);
     };
 
