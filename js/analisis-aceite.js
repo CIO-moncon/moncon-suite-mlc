@@ -825,7 +825,7 @@ function buildTribologyReport(comp, sampleIdx) {
     ? 'critico'
     : ((critCount > 0 || warnCount > 0) ? 'alerta' : 'normal');
   const fechaTxt = formatDisplayDate(sample.fecha);
-  const compTxt = comp.label || activeCompId;
+  const compTxt = etiquetaComponente(comp, currentMh) || activeCompId;
 
   // ==========================================================================
   // Motor de Correlación Tribológica (estándar ISO 18436-4 / Noria / Mobil Serv)
@@ -976,7 +976,7 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   if (effectiveState === 'critico') {
     banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-rose-900 mt-0.5';
-    title.textContent = `CONDICIÓN CRÍTICA — ${comp.label}`;
+    title.textContent = `CONDICIÓN CRÍTICA — ${etiquetaComponente(comp, currentMh)}`;
     sub.className = 'text-xs text-rose-700 mt-0.5';
     sub.textContent = mode === 'auto'
       ? `${rep.critCount} variable(s) sobre límite${rep.warnCount ? ` y ${rep.warnCount} en seguimiento` : ''}. Revisar análisis y recomendación.`
@@ -986,7 +986,7 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   } else if (effectiveState === 'alerta') {
     banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
-    title.textContent = `SEGUIMIENTO / ALERTA — ${comp.label}`;
+    title.textContent = `SEGUIMIENTO / ALERTA — ${etiquetaComponente(comp, currentMh)}`;
     sub.className = 'text-xs text-amber-800 mt-0.5';
     sub.textContent = mode === 'auto'
       ? `${rep.warnCount + rep.critCount} variable(s) a observar. Revisar análisis y recomendación.`
@@ -996,7 +996,7 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   } else {
     banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
-    title.textContent = `CONDICIÓN NORMAL — ${comp.label}`;
+    title.textContent = `CONDICIÓN NORMAL — ${etiquetaComponente(comp, currentMh)}`;
     sub.className = 'text-xs text-emerald-700 mt-0.5';
     sub.textContent = mode === 'auto'
       ? 'Variables dentro de los límites establecidos. Continuar monitoreo según programa.'
@@ -2148,7 +2148,7 @@ async function exportOilPdf() {
   try {
     await generateCorporatePdf({
       title: `Análisis de Aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${comp.label || activeCompId}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${etiquetaComponente(comp, currentMh) || activeCompId}`,
       fileName: `Aceite_${currentMh || 'MH'}_${comp.id || activeCompId}_${s.fecha || stamp}.pdf`,
       reference: `OIL-${(currentMh || 'MH').replace(/[^A-Z0-9]/gi, '')}-${dd}${mm}${yy}`,
       status: { text: statusText, tone: statusTone },
@@ -2312,7 +2312,7 @@ async function exportOilPdf() {
         <div class="flex items-center gap-2 min-w-0">
           <input type="checkbox" data-batch-uid="${escapeHtml(item.uid)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600" />
           <div class="min-w-0">
-            <div class="font-bold text-slate-800 truncate">${escapeHtml(item.mh)} · ${escapeHtml(item.comp.label || item.compId)} ${todayBadge}</div>
+            <div class="font-bold text-slate-800 truncate">${escapeHtml(item.mh)} · ${escapeHtml(etiquetaComponente(item.comp, item.mh) || item.compId)} ${todayBadge}</div>
             <div class="text-[10px] text-slate-500">Últ. muestra: ${escapeHtml(formatDisplayDate(item.sample.fecha))}${item.sample.muestraNro ? ` (#${escapeHtml(item.sample.muestraNro)})` : ''}</div>
           </div>
         </div>
@@ -2429,7 +2429,7 @@ async function exportOilPdf() {
 
       summaryRows.push([
         item.mh,
-        item.comp.label || item.compId,
+        etiquetaComponente(item.comp, item.mh) || item.compId,
         formatDisplayDate(item.sample.fecha),
         feVal,
         siVal,
@@ -2440,7 +2440,7 @@ async function exportOilPdf() {
       const analysisTxt = item.sample.diagAnalysis || item.rep.analysisText;
       const recTxt = item.sample.diagRecommendation || item.rep.recommendationText;
       detailSections.push({
-        heading: `${item.mh} — ${item.comp.label || item.compId} (${formatDisplayDate(item.sample.fecha)} · ${item.stateLabel})`,
+        heading: `${item.mh} — ${etiquetaComponente(item.comp, item.mh) || item.compId} (${formatDisplayDate(item.sample.fecha)} · ${item.stateLabel})`,
         tone: item.state === 'critico' ? 'critical' : item.state === 'alerta' ? 'warning' : 'normal',
         paragraphs: [
           `Análisis Técnico: ${analysisTxt}`,
@@ -2554,7 +2554,7 @@ async function exportOilPdf() {
       return `
         <tr class="hover:bg-slate-50/90">
           <td class="py-2 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(item.mh)}${todayTag}</td>
-          <td class="py-2 px-2.5 text-slate-700 font-semibold">${escapeHtml(item.comp.label || item.compId)}</td>
+          <td class="py-2 px-2.5 text-slate-700 font-semibold">${escapeHtml(etiquetaComponente(item.comp, item.mh) || item.compId)}</td>
           <td class="py-2 px-2 text-center text-slate-600 whitespace-nowrap">${escapeHtml(formatDisplayDate(item.sample.fecha))}</td>
           <td class="py-2 px-2 text-center font-mono text-[11px] text-slate-700 whitespace-nowrap">Fe:${escapeHtml(item.fe)} · Si:${escapeHtml(item.si)} · ISO:${escapeHtml(item.iso)}</td>
           <td class="py-2 px-2 text-center whitespace-nowrap">${actionBadge}</td>
@@ -2698,7 +2698,7 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
   const mySeq = ++panchaAutoSeq;
   const diagListEl = $('oilFindingsList');
   const resumenHallazgos = diagListEl ? String(diagListEl.innerText || '').trim().slice(0, 1400) : '';
-  const compLabel = comp.label || comp.nombre || comp.id || '';
+  const compLabel = etiquetaComponente(comp, currentMh) || comp.nombre || comp.id || '';
   const varNameMap = {};
   if (Array.isArray(comp.variables)) {
     comp.variables.forEach((v) => {

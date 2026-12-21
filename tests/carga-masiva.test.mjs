@@ -83,4 +83,5 @@ test('aceite: el nombre del componente se muestra con el número del equipo (RE2
   const src = leer('../js/analisis-aceite.js');
   assert.match(src, /function etiquetaComponente\(comp, mh\)/);
   assert.match(src, /etiquetaComponente\(componentsMap\[id\], currentMh\)/);
+  assert.doesNotMatch(src, /— \$\{comp\.label\}/);
 });
