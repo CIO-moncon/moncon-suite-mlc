@@ -34,3 +34,10 @@ test('importar: Ciclos, SAP, Hallazgos y Dynamox también muestran la barra en I
   assert.match(leer('../js/import-ui.js'), /avisarFase\('vista-previa'\)/);
   assert.match(leer('../js/import-incremental.js'), /avisarFaseImport\('guardado'/);
 });
+
+test('aceite: ficha compacta con bloques plegables y filtro "solo fuera de normal"', () => {
+  const a = leer('../js/analisis-aceite.js');
+  assert.match(a, /document\.createElement\('details'\)/);
+  assert.match(a, /data-oil-ver="fuera"/);
+  assert.match(a, /function oilSoloFueraDeNormal\(\)/);
+});

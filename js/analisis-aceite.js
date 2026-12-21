@@ -1052,6 +1052,15 @@ function getLast4SamplesWindow(comp, targetIdx) {
   })).filter((x) => Boolean(x.sample));
 }
 
+// Bloques plegables de la ficha (se recuerda lo que el usuario abrió o cerró mientras navega).
+const oilBloquesAbiertos = {};
+function oilBloqueAbierto(nombre, porDefecto) {
+  return Object.prototype.hasOwnProperty.call(oilBloquesAbiertos, nombre) ? oilBloquesAbiertos[nombre] : porDefecto;
+}
+function oilSoloFueraDeNormal() {
+  try { return localStorage.getItem('moncon_oil_solo_fuera') === '1'; } catch { return false; }
+}
+
 function renderVariableTables() {
   const container = $('oilGroupsContainer');
   const comp = componentsMap[activeCompId];
@@ -1063,8 +1072,10 @@ function renderVariableTables() {
 
   // Tarjeta superior: Datos · Últimas 4 Muestras (mismo formato del PDF oficial)
   if (last4.length) {
-    const datosSec = document.createElement('section');
-    datosSec.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
+    const datosSec = document.createElement('details');
+    datosSec.className = 'oil-datos bg-white border border-slate-200 rounded-2xl shadow-sm p-3 space-y-2';
+    datosSec.dataset.oilBloque = '__datos__';
+    datosSec.open = oilBloqueAbierto('__datos__', !window.matchMedia('(max-width: 767px)').matches);
     const metaRows = [
       { label: 'Datos · N° de muestra', fn: (s) => s.muestraNro || '—' },
       { label: 'Datos · fecha muestreo', fn: (s) => s.fecha ? formatDisplayDate(s.fecha) : '—' },
@@ -1074,12 +1085,12 @@ function renderVariableTables() {
       { label: 'Datos · N° aviso SAP', fn: (s) => s.avisoSap || '—' }
     ];
     datosSec.innerHTML = `
-      <div class="flex items-center justify-between">
+      <summary class="oil-plegable flex items-center justify-between gap-2 cursor-pointer select-none">
         <h2 class="text-sm font-extrabold text-slate-900">
-          <i class="fa-solid fa-table-columns text-sky-600 mr-1.5"></i>Resultados de Laboratorio · Últimas ${last4.length} Muestras
+          <i class="fa-solid fa-table-columns text-sky-600 mr-1.5"></i>Datos de las últimas ${last4.length} muestras
         </h2>
-        <span class="text-[11px] text-slate-400 font-semibold">Comparativo cronológico</span>
-      </div>
+        <span class="text-[11px] text-slate-500 font-semibold whitespace-nowrap">N° muestra, horas, aviso <i class="fa-solid fa-chevron-down oil-chevron ml-1"></i></span>
+      </summary>
       <div class="overflow-x-auto">
         <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
@@ -1091,8 +1102,8 @@ function renderVariableTables() {
           <tbody class="divide-y divide-slate-200">
             ${metaRows.map((mr) => `
               <tr class="hover:bg-slate-50/80">
-                <td class="py-1.5 px-2.5 font-semibold text-slate-700">${mr.label}</td>
-                ${last4.map((w) => `<td class="py-1.5 px-2 text-center mono text-[11px] ${w.isActual ? 'font-bold text-slate-900' : 'text-slate-600'}">${escapeHtml(mr.fn(w.sample))}</td>`).join('')}
+                <td class="py-1 px-2 font-semibold text-slate-700">${mr.label.replace('Datos · ', '')}</td>
+                ${last4.map((w) => `<td class="py-1 px-2 text-center mono text-[11px] ${w.isActual ? 'font-bold text-slate-900' : 'text-slate-600'}">${escapeHtml(mr.fn(w.sample))}</td>`).join('')}
               </tr>
             `).join('')}
           </tbody>
@@ -1117,16 +1128,46 @@ function renderVariableTables() {
   const ordenBloque = (nombre) => { const i = BLOQUES_ACEITE.indexOf(nombre); return i < 0 ? BLOQUES_ACEITE.length : i; };
   groups.sort((a, b) => ordenBloque(a.name) - ordenBloque(b.name));
 
+  // Barra compacta: ver todo o solo lo que está fuera de lo normal; abrir/cerrar todos.
+  const soloFuera = oilSoloFueraDeNormal();
+  const nivelDe = (v) => evalVariable(v, sample.values[v.key] ?? '').level;
+  const fueraTotal = comp.variables.filter((v) => nivelDe(v) >= 2).length;
+  const barra = document.createElement('div');
+  barra.className = 'oil-barra-compacta flex flex-wrap items-center gap-1.5 text-[11px]';
+  barra.innerHTML = `
+    <button type="button" data-oil-ver="todas" class="px-2.5 py-1 rounded-full border font-semibold ${soloFuera ? 'border-slate-300 text-slate-600' : 'border-blue-500 bg-blue-50 text-blue-700'}">Todas (${comp.variables.length})</button>
+    <button type="button" data-oil-ver="fuera" class="px-2.5 py-1 rounded-full border font-semibold ${soloFuera ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600'}">Solo fuera de normal (${fueraTotal})</button>
+    <span class="flex-1"></span>
+    <button type="button" data-oil-plegar="abrir" class="px-2 py-1 font-semibold text-slate-600 hover:underline">Abrir todo</button>
+    <button type="button" data-oil-plegar="cerrar" class="px-2 py-1 font-semibold text-slate-600 hover:underline">Cerrar todo</button>`;
+  container.appendChild(barra);
+  barra.querySelectorAll('[data-oil-ver]').forEach((b) => b.addEventListener('click', () => {
+    try { localStorage.setItem('moncon_oil_solo_fuera', b.dataset.oilVer === 'fuera' ? '1' : '0'); } catch { /* nada */ }
+    renderVariableTables();
+  }));
+  barra.querySelectorAll('[data-oil-plegar]').forEach((b) => b.addEventListener('click', () => {
+    const abrir = b.dataset.oilPlegar === 'abrir';
+    container.querySelectorAll('details[data-oil-bloque]').forEach((d) => { d.open = abrir; oilBloquesAbiertos[d.dataset.oilBloque] = abrir; });
+  }));
+
+  let ocultas = 0;
   groups.forEach((grp) => {
+    const varsVisibles = soloFuera ? grp.vars.filter((v) => nivelDe(v) >= 2) : grp.vars;
+    ocultas += grp.vars.length - varsVisibles.length;
+    if (!varsVisibles.length) return;
+    const alertas = grp.vars.filter((v) => nivelDe(v) === 2).length;
+    const criticas = grp.vars.filter((v) => nivelDe(v) >= 3).length;
     const iconEntry = Object.entries(GROUP_ICONS).find(([k]) => grp.name.toLowerCase().includes(k));
     const iconCls = iconEntry ? `${iconEntry[1].icon} ${iconEntry[1].color}` : 'fa-table text-slate-600';
 
-    const sec = document.createElement('section');
-    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
+    const sec = document.createElement('details');
+    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-sm';
+    sec.dataset.oilBloque = grp.name;
+    sec.open = soloFuera || oilBloqueAbierto(grp.name, alertas + criticas > 0);
     sec.style.setProperty('--oil-acento', (iconEntry && iconEntry[1].acento) || '#64748b');
     sec.setAttribute('aria-label', grp.name);
 
-    const rowsHtml = grp.vars.map((v) => {
+    const rowsHtml = varsVisibles.map((v) => {
       const curRaw = sample.values[v.key] ?? '';
       const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
       const ev = evalVariable(v, curRaw);
@@ -1136,24 +1177,24 @@ function renderVariableTables() {
       const sampleCells = last4.map((w) => {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
         if (w.isActual) {
-          return `<td class="py-1.5 px-2 text-center">
+          return `<td class="py-1 px-1.5 text-center">
             <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—"
-              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
+              class="val-input rounded-md bg-white border border-slate-300 px-1 py-0.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
           </td>`;
         }
-        return `<td class="py-1.5 px-2 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
+        return `<td class="py-1 px-1.5 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
       }).join('');
 
       return `
         <tr class="hover:bg-slate-50/80">
-          <td class="py-1.5 px-2.5 font-semibold text-slate-800">
+          <td class="py-1 px-2 font-semibold text-slate-800">
             ${escapeHtml(v.name)}
             ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
           ${sampleCells}
-          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
-          <td class="py-1.5 px-2 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
-          <td class="py-1.5 px-2 text-center whitespace-nowrap">
+          <td class="py-1 px-1.5 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
+          <td class="py-1 px-1.5 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
+          <td class="py-1 px-1.5 text-center whitespace-nowrap">
             <span class="inline-block px-2 py-0.5 rounded-full text-[10px] border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
           </td>
         </tr>
@@ -1161,14 +1202,20 @@ function renderVariableTables() {
     }).join('');
 
     sec.innerHTML = `
-      <div class="oil-grupo__cabecera flex items-center justify-between gap-3">
+      <summary class="oil-grupo__cabecera oil-plegable flex items-center justify-between gap-3 cursor-pointer select-none">
         <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">
           <i class="fa-solid ${iconCls} mr-1.5"></i>${escapeHtml(grp.name)}
           ${iconEntry && iconEntry[1].nota ? `<span class="oil-grupo__nota normal-case tracking-normal">${escapeHtml(iconEntry[1].nota)}</span>` : ''}
         </h2>
-        <span class="text-[11px] text-slate-500 font-semibold whitespace-nowrap">${grp.vars.length} variables</span>
-      </div>
-      <div class="overflow-x-auto">
+        <span class="flex items-center gap-1 text-[11px] text-slate-500 font-semibold whitespace-nowrap">
+          ${criticas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-critico">${criticas} crítico${criticas === 1 ? '' : 's'}</span>` : ''}
+          ${alertas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-alerta">${alertas} alerta${alertas === 1 ? '' : 's'}</span>` : ''}
+          ${!criticas && !alertas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-normal">normal</span>` : ''}
+          <span>${grp.vars.length} var.</span>
+          <i class="fa-solid fa-chevron-down oil-chevron ml-1"></i>
+        </span>
+      </summary>
+      <div class="oil-grupo__cuerpo overflow-x-auto">
         <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
             <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
@@ -1184,6 +1231,18 @@ function renderVariableTables() {
       </div>
     `;
     container.appendChild(sec);
+  });
+
+  if (soloFuera) {
+    const nota = document.createElement('p');
+    nota.className = 'text-[11px] text-slate-500 px-1';
+    nota.textContent = fueraTotal
+      ? `${ocultas} variable${ocultas === 1 ? '' : 's'} en rango normal oculta${ocultas === 1 ? '' : 's'}.`
+      : 'Todas las variables están en rango normal.';
+    container.appendChild(nota);
+  }
+  container.querySelectorAll('details[data-oil-bloque]').forEach((d) => {
+    d.addEventListener('toggle', () => { oilBloquesAbiertos[d.dataset.oilBloque] = d.open; });
   });
 
   container.querySelectorAll('input[data-vkey]').forEach((inp) => {
