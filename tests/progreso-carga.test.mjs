@@ -41,3 +41,9 @@ test('aceite: ficha compacta con bloques plegables y filtro "solo fuera de norma
   assert.match(a, /data-oil-ver="fuera"/);
   assert.match(a, /function oilSoloFueraDeNormal\(\)/);
 });
+
+test('tema: el botón Solo lectura / Modo edición no queda oculto con el estilo Hark', () => {
+  const css = leer('../css/skin-hark.css');
+  assert.doesNotMatch(css, /html\[data-skin="hark"\] #themeToggleSlot,\s*#themeToggle \{\s*display: none/);
+  assert.match(css, /#editModeToggle:not\(\.hidden\) \{ display: inline-flex !important/);
+});

@@ -854,11 +854,13 @@ html[data-skin="hark"] .moncon-nav-actions {
   flex-wrap: wrap !important;
 }
 
-/* Ocultar el botón duplicado "Modo Sala / Modo Terreno" cuando está activo el selector Automático */
-html[data-skin="hark"] #themeToggleSlot,
+/* Ocultar el botón duplicado "Modo Sala / Modo Terreno" cuando está activo el selector Automático.
+ * El espacio (#themeToggleSlot) queda visible: ahí vive el botón Solo lectura / Modo edición. */
 #themeToggle {
   display: none !important;
 }
+html[data-skin="hark"] #themeToggleSlot { display: flex !important; align-items: center; }
+html[data-skin="hark"] #editModeToggle:not(.hidden) { display: inline-flex !important; white-space: nowrap; }
 
 /* Ocultar barra superior redundante ("Portal operativo · CPF Ingeniería") */
 html[data-skin="hark"] .portal-topbar {
