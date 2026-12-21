@@ -49,3 +49,9 @@ test('aceite: siete bloques fijos en orden', () => {
   assert.match(src, /'Desgaste PPM',\s*'Contaminación PPM',\s*'Aditivos PPM',\s*'Partículas \(p\/ml\)',\s*'ISO 4406',\s*'Viscosidad',\s*'Ferrocheck'/);
   assert.match(src, /groups\.sort\(\(a, b\) => ordenBloque\(a\.name\) - ordenBloque\(b\.name\)\)/);
 });
+
+test('aceite PDF: una tabla por bloque, en el mismo orden que la pantalla', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /bloquesPdf\.sort\(\(a, b\) => ordenBloquePdf\(a\.nombre\) - ordenBloquePdf\(b\.nombre\)\)/);
+  assert.match(src, /\.\.\.bloquesPdf\.filter\(\(b\) => b\.rows\.length\)\.map/);
+});

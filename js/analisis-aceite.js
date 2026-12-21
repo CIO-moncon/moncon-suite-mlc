@@ -1938,7 +1938,22 @@ async function exportOilPdf() {
   ];
   metaPdfRows.forEach((r) => rows.push(r));
 
+  // Mismos 7 bloques que en pantalla, en el mismo orden: una tabla por bloque.
+  normalizarGruposComponente(comp);
+  const bloquesPdf = [];
+  const bloquePorNombre = {};
   comp.variables.forEach((v) => {
+    const nombre = v.group || 'General';
+    if (!bloquePorNombre[nombre]) {
+      bloquePorNombre[nombre] = { nombre, rows: [], highlight: {} };
+      bloquesPdf.push(bloquePorNombre[nombre]);
+    }
+  });
+  const ordenBloquePdf = (n) => { const i = BLOQUES_ACEITE.indexOf(n); return i < 0 ? BLOQUES_ACEITE.length : i; };
+  bloquesPdf.sort((a, b) => ordenBloquePdf(a.nombre) - ordenBloquePdf(b.nombre));
+
+  comp.variables.forEach((v) => {
+    const blq = bloquePorNombre[v.group || 'General'];
     const raw = s.values && s.values[v.key];
     const n = parseNum(raw);
     const lim = getVarLimit(v);
@@ -1947,16 +1962,16 @@ async function exportOilPdf() {
     else if (ev.level === 2) warnCount++;
 
     const stateLabel = ev.level === 3 ? 'CRÍTICO' : ev.level === 2 ? 'ALERTA' : ev.level === 1 ? 'PRECAUCIÓN' : 'NORMAL';
-    if (ev.level === 3) highlight[rows.length] = 'critical';
-    else if (ev.level === 2) highlight[rows.length] = 'warning';
+    if (ev.level === 3) blq.highlight[blq.rows.length] = 'critical';
+    else if (ev.level === 2) blq.highlight[blq.rows.length] = 'warning';
 
-    const varLabel = `${v.group || 'General'} · ${v.sublabel ? `${v.name} (${v.sublabel})` : v.name}`;
+    const varLabel = v.sublabel ? `${String(v.name).trim()} (${v.sublabel})` : String(v.name).trim();
     const limText = lim ? `${lim.warn} / ${lim.crit}` : '-';
     const vals4 = last4.map((w) => {
       const val = w.sample.values && w.sample.values[v.key];
       return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '-';
     });
-    rows.push([varLabel, ...vals4, limText, stateLabel]);
+    blq.rows.push([varLabel, ...vals4, limText, stateLabel]);
   });
 
   const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
@@ -1992,7 +2007,21 @@ async function exportOilPdf() {
         .map((ev) => `${formatDisplayDate(ev.fecha)} · ${(EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo}${ev.nota ? ` — ${ev.nota}` : ''}`)
     }] : []),
     {
-      heading: `Resultados de Laboratorio · Últimas ${last4.length} Muestras`,
+      heading: `Resultados de Laboratorio · Últimas ${last4.length} Muestras · Datos de la muestra`,
+      table: {
+        headers: [
+          'DATO',
+          ...last4.map((w) => `${w.isActual ? 'ACTUAL' : 'ANT.'} (${w.sample.fecha || '-'})`),
+          '-',
+          '-'
+        ],
+        rows,
+        widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
+        highlight
+      }
+    },
+    ...bloquesPdf.filter((b) => b.rows.length).map((b) => ({
+      heading: b.nombre,
       table: {
         headers: [
           'PARÁMETRO',
@@ -2000,11 +2029,11 @@ async function exportOilPdf() {
           'LÍM. ALERTA/CRÍT.',
           'ESTADO'
         ],
-        rows,
+        rows: b.rows,
         widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
-        highlight
+        highlight: b.highlight
       }
-    }
+    }))
   ];
 
   if (trendChart && trendChart.canvas) {
