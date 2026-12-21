@@ -2134,9 +2134,65 @@ html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data
   --mp-surface: #36322d; --mp-surface-2: #3e3a35; --mp-surface-elevated: #3e3a35;
   --mp-hero-bg: #36322d; --hark-data-bg: #36322d;
 }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] body,
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] body {
+/* El degradado va en <html> y el <body> queda transparente, para que las luces
+ * del fondo vivo (body::before, z-index -1) se vean entre el fondo y el contenido. */
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia],
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
   background: linear-gradient(160deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
   background-color: var(--dia-bg-mid) !important;
-  transition: background-color 1.2s ease;
+  min-height: 100%;
 }
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] body,
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] body,
+html[data-skin="hark"][data-fase-dia] body.ciclo-dia-activo,
+html[data-skin="hark"][data-fase-dia] body.mp-module {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* ============================================================================
+ * FONDO VIVO (2026-12-20)
+ * Luces cálidas y difusas que se desplazan lento detrás del contenido, con el
+ * color de la hora: sol suave en la mañana, arena en la tarde, ámbar y rosa
+ * al atardecer y un resplandor tenue de noche. Sin azul ni morado. No toca
+ * las tarjetas ni los colores de alarma; se apaga con "reducir movimiento".
+ * ============================================================================ */
+html[data-skin="hark"] {
+  --vivo-a: rgba(255, 214, 160, 0.55);
+  --vivo-b: rgba(255, 236, 200, 0.60);
+  --vivo-c: rgba(240, 200, 170, 0.40);
+}
+html[data-skin="hark"][data-fase-dia="amanecer"] { --vivo-a: rgba(255, 196, 160, 0.60); --vivo-b: rgba(255, 226, 190, 0.60); --vivo-c: rgba(246, 186, 170, 0.45); }
+html[data-skin="hark"][data-fase-dia="manana"]   { --vivo-a: rgba(255, 224, 170, 0.55); --vivo-b: rgba(255, 244, 214, 0.70); --vivo-c: rgba(250, 214, 180, 0.40); }
+html[data-skin="hark"][data-fase-dia="tarde"]    { --vivo-a: rgba(240, 206, 160, 0.50); --vivo-b: rgba(236, 222, 196, 0.55); --vivo-c: rgba(226, 190, 160, 0.40); }
+html[data-skin="hark"][data-fase-dia="atardecer"]{ --vivo-a: rgba(244, 170, 120, 0.55); --vivo-b: rgba(236, 160, 150, 0.45); --vivo-c: rgba(214, 150, 110, 0.45); }
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) { --vivo-a: rgba(196, 140, 90, 0.22); --vivo-b: rgba(160, 110, 80, 0.18); --vivo-c: rgba(120, 90, 70, 0.20); }
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="madrugada"] { --vivo-a: rgba(160, 110, 70, 0.14); --vivo-b: rgba(120, 90, 70, 0.12); --vivo-c: rgba(100, 80, 64, 0.14); }
+
+html[data-skin="hark"] body::before {
+  content: "";
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38vmax 38vmax at 18% 22%, var(--vivo-a), transparent 70%),
+    radial-gradient(42vmax 42vmax at 82% 30%, var(--vivo-b), transparent 70%),
+    radial-gradient(46vmax 46vmax at 55% 88%, var(--vivo-c), transparent 70%);
+  filter: blur(40px);
+  animation: hark-fondo-vivo 48s ease-in-out infinite alternate;
+  transition: opacity 2s ease;
+  will-change: transform;
+}
+@keyframes hark-fondo-vivo {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  33%  { transform: translate3d(4vmax, -3vmax, 0) rotate(8deg) scale(1.06); }
+  66%  { transform: translate3d(-3vmax, 3vmax, 0) rotate(-6deg) scale(0.97); }
+  100% { transform: translate3d(2vmax, 4vmax, 0) rotate(4deg) scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="hark"] body::before { animation: none; }
+}
+/* Modo TV e impresión: fondo quieto */
+html[data-skin="hark"].tv-mode body::before { animation: none; }
+@media print { html[data-skin="hark"] body::before { display: none; } }
