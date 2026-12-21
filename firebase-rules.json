@@ -188,7 +188,7 @@
     "ciclos_registros_v2": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
-      ".indexOn": ["e", "equipo", "fe", "s", "fechaIso"]
+      ".indexOn": ["e", "equipo", "fe", "s", "fechaIso", "actualizadoEn"]
     },
 
     "ciclos_huellas_v2": {
@@ -199,7 +199,7 @@
     "sap_ordenes_v2": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
-      ".indexOn": ["tagEquipo", "semanaPlanificada", "numeroOrden"]
+      ".indexOn": ["tagEquipo", "semanaPlanificada", "numeroOrden", "actualizadoEn", "updatedAt"]
     },
 
     "sap_huellas_v2": {
