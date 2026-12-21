@@ -1059,13 +1059,60 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       resumenPorEquipo
     });
 
+    // Primera importación a sap_ordenes_v2: la vista deja de leer el nodo antiguo, así que
+    // se copian también sus órdenes (las que no vienen en este Excel). El nodo antiguo no se toca.
+    let copiadasLegado = 0;
+    if (ordersFuente === 'legacy' && (res.escritas || 0) > 0) {
+      copiadasLegado = await copiarLegadoAV2(new Set(items.map((i) => i.llave)));
+    }
+
     const resumenTxt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    if (copiadasLegado > 0) {
+      logAudit('copiar_sap_legado_v2', COLLECTION_PATH, `${copiadasLegado} órdenes antiguas copiadas a ${NODE_SAP_V2}`);
+    }
     logAudit('importar_sap_incremental', fileName, `${resumenTxt} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`);
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
-    toast(`${prefix}: ${resumenTxt}.`, 'success');
+    toast(`${prefix}: ${resumenTxt}${copiadasLegado ? ` · ${copiadasLegado} órdenes antiguas incorporadas` : ''}.`, 'success');
   } catch (err) {
     console.error('Error en upsert SAP incremental:', err);
     toast('No se pudo guardar el reporte SAP en Firebase. Revisa las reglas publicadas.', 'error');
+  }
+}
+
+/**
+ * Copia a sap_ordenes_v2 las órdenes del nodo antiguo que no vienen en la importación,
+ * con la llave de la importación (OM_operación). No borra ni modifica el nodo antiguo,
+ * y nunca pisa una orden que ya exista en v2.
+ */
+async function copiarLegadoAV2(llavesImportadas) {
+  try {
+    const snap = await get(ref(db, COLLECTION_PATH));
+    const legado = (snap && snap.val()) || {};
+    const ahora = Date.now();
+    const candidatas = {};
+    Object.entries(legado).forEach(([k, o]) => {
+      if (!o || typeof o !== 'object' || !o.numeroOrden) return;
+      const llave = llaveSap(o);
+      if (!llave || llavesImportadas.has(llave)) return;
+      candidatas[llave] = { ...o, llave, actualizadoEn: ahora, migradoDesde: `${COLLECTION_PATH}/${k}` };
+    });
+    const llaves = Object.keys(candidatas);
+    let copiadas = 0;
+    for (let i = 0; i < llaves.length; i += 200) {
+      const tramo = llaves.slice(i, i + 200);
+      const existen = await Promise.all(tramo.map((l) => get(ref(db, `${NODE_SAP_V2}/${l}`)).then((s) => s.exists()).catch(() => true)));
+      const patch = {};
+      tramo.forEach((l, j) => { if (!existen[j]) patch[`${NODE_SAP_V2}/${l}`] = candidatas[l]; });
+      if (Object.keys(patch).length) {
+        await update(ref(db), patch);
+        copiadas += Object.keys(patch).length;
+      }
+    }
+    return copiadas;
+  } catch (err) {
+    console.error('No se pudieron copiar las órdenes antiguas a sap_ordenes_v2:', err);
+    toast('El reporte se importó, pero no se pudieron copiar las órdenes antiguas. Avisa al administrador.', 'warning');
+    return 0;
   }
 }
 

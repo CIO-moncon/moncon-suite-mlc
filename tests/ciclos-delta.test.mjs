@@ -45,3 +45,11 @@ test('Control SAP guarda ediciones en el nodo que muestra (v2) y marca actualiza
   const om = fs.readFileSync(new URL('../js/informes-om.js', import.meta.url), 'utf8');
   assert.match(om, /orderByChild\('numeroOrden'\), equalTo\(om\)/);
 });
+
+test('primera importación SAP copia el nodo antiguo a v2 sin borrarlo', () => {
+  const src = fs.readFileSync(new URL('../js/control-sap.js', import.meta.url), 'utf8');
+  assert.match(src, /async function copiarLegadoAV2\(/);
+  assert.match(src, /if \(ordersFuente === 'legacy' && \(res\.escritas \|\| 0\) > 0\)/);
+  const cuerpo = src.slice(src.indexOf('async function copiarLegadoAV2('), src.indexOf('async function downloadSampleSapExcel'));
+  assert.doesNotMatch(cuerpo, /remove\(|: null/);
+});
