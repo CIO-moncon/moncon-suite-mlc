@@ -198,6 +198,16 @@ export function aplicarTemaDia(modoOpcional = null, fecha = new Date()) {
   root.setAttribute('data-tema-efectivo', estado.temaEfectivo);
   root.setAttribute('data-turno-noche-activo', String(estado.turnoNocheActivo));
   root.setAttribute('data-theme', estado.temaEfectivo);
+  // Barra del sistema (celular) del color del cielo de arriba, como Hark.
+  try {
+    const colores = { manana: '#3f8fd4', tarde: '#1f4f7a', amanecer: '#3a4a7a', atardecer: '#3a4a7a', noche: '#0e1426', madrugada: '#0e1426' };
+    const color = estado.temaEfectivo === 'dark' ? '#0e1426' : (colores[estado.fase] || '#1f4f7a');
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
+    metas.forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', color); });
+    let meta = metas[0];
+    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
+    meta.setAttribute('content', color);
+  } catch (e) {}
   if (document.body) {
     document.body.classList.add('ciclo-dia-activo');
   }

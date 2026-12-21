@@ -2244,8 +2244,6 @@ html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data
   --hark-chrome-bg: rgba(24, 28, 48, 0.72);
   --hark-glass-bg: rgba(30, 35, 58, 0.72);
   --hark-glass-border: rgba(255, 255, 255, 0.08);
-  --hark-fill-86: rgba(24, 28, 48, 0.72);
-  --hark-fill-text: #f5f5f7;
 }
 
 /* Tarjetas: vidrio con desenfoque y esquinas de 28 px */
@@ -2409,4 +2407,52 @@ html[data-skin="hark"] main table thead th { color: var(--hark-text-muted) !impo
 @media (max-width: 640px) {
   html[data-skin="hark"] header.glass-header h1 { font-size: 19px !important; }
   html[data-skin="hark"] main { padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* ---------- Ajustes tras captura del Centro 360° (2026-12-21) ---------- */
+/* Las tarjetas van directo sobre el cielo: el <main> y las zonas de datos no
+ * pintan un panel de fondo (era la "tarjeta grande" detrás de todo). */
+html[data-skin="hark"] main,
+html[data-skin="hark"] [data-zona-datos],
+html[data-skin="hark"] body.ciclo-dia-activo [data-zona-datos="neutra"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+/* Encabezado oscuro como la barra de Hark: azul marino translúcido, sin borde */
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header {
+  background: rgba(22, 25, 42, 0.72) !important;
+  border-color: transparent !important;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(a, h1, p, span) { color: #f5f5f7 !important; }
+html[data-skin="hark"] header.glass-header :is(button, .dia-btn, .mp-btn, select):not(#syncBadge) {
+  border-color: transparent !important;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(button, .dia-btn, .mp-btn, select):not(#syncBadge) {
+  background: #23263a !important;
+  color: #f5f5f7 !important;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(button, .dia-btn, .mp-btn):not(#syncBadge):hover {
+  background: #2e3249 !important;
+  color: #f5f5f7 !important;
+}
+
+/* Botón lleno (activo, primario o de acción): todo su contenido toma su color */
+html[data-skin="hark"] main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) :is(*, i, span) {
+  color: inherit !important;
+}
+/* Botones de acción azules del diseño anterior: píldora blanca con ícono oscuro (oscuro) */
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main button:is([class~="bg-blue-600"], [class~="bg-blue-500"], [class~="bg-blue-700"], [class~="bg-sky-600"], [class~="bg-cyan-600"], [class~="bg-indigo-600"]) {
+  background-color: #f5f5f7 !important;
+  border-color: transparent !important;
+  color: #1d1d1f !important;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main button:is([class~="bg-blue-600"], [class~="bg-blue-500"], [class~="bg-blue-700"], [class~="bg-sky-600"], [class~="bg-cyan-600"], [class~="bg-indigo-600"]) * { color: inherit !important; }
+
+/* Chips y enlaces internos (Ciclos, Hallazgos, SAP...): píldoras sin borde */
+html[data-skin="hark"] main :is(a, span, button):is(.rounded, .rounded-md, .rounded-lg)[class*="border"]:not([class*="bg-rose"]):not([class*="bg-amber"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-green"]):not([class*="mp-chip--"]) {
+  border-color: transparent !important;
+  border-radius: 999px !important;
+  background-color: var(--hark-pill) !important;
 }
