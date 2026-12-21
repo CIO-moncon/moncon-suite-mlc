@@ -1276,6 +1276,9 @@ function isHeaderKeyword(cellText) {
 }
 
 function isTableHeaderRow(row) {
+  // "EQUIPO | MH2501 FIJO" es el nombre del lado, no una cabecera de tabla
+  const primeras = (row || []).map((c) => String(c ?? '').trim()).filter(Boolean);
+  if (primeras.length && /^equipo\s*:?$/i.test(primeras[0]) && primeras.some((c) => /MH\s*\d{3,6}/i.test(c))) return false;
   let hits = 0;
   let nonEmpty = 0;
   for (let c = 0; c < row.length; c++) {
@@ -1414,7 +1417,17 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
 
       // Título de sección: revisar la fila anterior si tenía texto corto no-metadato
       let secTitle = '';
-      if (i > 0) {
+      // Equipos con dos lados en la misma hoja (ej. "EQUIPO  MH2501 FIJO" y "EQUIPO  MH2501 MOVIL"):
+      // el nombre del lado va como título de la tabla, así cada lado queda como su propia sección.
+      for (let k = i - 1; k >= Math.max(0, i - 4); k--) {
+        const celdas = (grid[k] || []).map((c) => String(c ?? '').trim()).filter(Boolean);
+        if (celdas.length >= 2 && /^equipo\s*:?$/i.test(celdas[0])) {
+          const resto = celdas.slice(1).filter((c, idx, arr) => arr.indexOf(c) === idx && !/^equipo\s*:?$/i.test(c)).join(' ').trim();
+          if (resto && resto.length <= 60) secTitle = resto.toUpperCase();
+          break;
+        }
+      }
+      if (!secTitle && i > 0) {
         const prevJoined = (grid[i - 1] || []).map((c) => String(c ?? '').trim()).filter(Boolean).join(' ').trim();
         if (prevJoined && prevJoined.length <= 90 && !isMetadataRow(prevJoined) && !isTableHeaderRow(grid[i - 1])) {
           secTitle = prevJoined;
@@ -1433,12 +1446,20 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
       // Construir columnas dinámicas exactamente como vienen en el Excel
       const maxCols = Math.max(headerRow1.length, headerRow2 ? headerRow2.length : 0);
       const rawCols = [];
+      let firmaAnterior = '';
+      let idxAnterior = -2;
       for (let c = 0; c < maxCols; c++) {
         const h1 = headerRow1[c] || '';
         const h2 = headerRow2 ? (headerRow2[c] || '') : '';
         if (!h1 && !h2) continue;
+        // Celda combinada (ej. "Observaciones" de H a L): se repite al descombinar; queda una sola columna.
+        const firma = `${h1}|${h2}`;
+        const repetida = firma === firmaAnterior && c === idxAnterior + 1;
+        firmaAnterior = firma;
+        idxAnterior = c;
+        if (repetida) continue;
         // Ignorar columna "Esquema" puramente visual
-        if (/^esquema$/i.test(h1) && !h2) continue;
+        if (/^esquema\b/i.test(h1) && (!h2 || /^esquema\b/i.test(h2))) continue;
 
         let group = '';
         let label = '';

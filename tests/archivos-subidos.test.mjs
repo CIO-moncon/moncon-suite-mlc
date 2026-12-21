@@ -31,3 +31,10 @@ test('archivos subidos: la lista de equipos no baja el nodo completo (REST shall
   assert.match(src, /conTiempo\(/);
   assert.doesNotMatch(src, /get\(ref\(db, cfg\.nodoEquipos\)\)/);
 });
+
+test('mediciones TAG: lado FIJO y MOVIL del mismo equipo quedan como secciones separadas con su nombre', () => {
+  const src = leer('../js/mediciones-tag.js');
+  assert.match(src, /"EQUIPO \| MH2501 FIJO" es el nombre del lado, no una cabecera de tabla/);
+  assert.match(src, /el nombre del lado va como título de la tabla/);
+  assert.match(src, /Celda combinada \(ej\. "Observaciones" de H a L\)/);
+});
