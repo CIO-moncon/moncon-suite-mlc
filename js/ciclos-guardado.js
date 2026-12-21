@@ -8,7 +8,7 @@
 // Nunca borra filas: lo que no viene en la lista queda como está.
 // ============================================================================
 
-import { llaveCiclos, calcularHuellaRegistro } from './import-incremental-core.js?v=2026-12-20d';
+import { llaveCiclos, calcularHuellaRegistro } from './import-incremental-core.js?v=2026-12-21u';
 
 /** Registro sin los campos de control (llave, huella, actualizadoEn) que no entran a la huella. */
 export function registroSinControl(rec = {}) {

@@ -169,7 +169,7 @@ test('el resumen por equipo nunca retrocede la última medición', () => {
 
 test('motor e importadores: nuevas completas y existentes solo por campo, nunca set()', () => {
   const motor = fs.readFileSync('js/import-incremental.js', 'utf8');
-  assert.match(motor, /rutasSoloNuevas\(definitivo, nodoRegistros, nodoHuellas\)/);
+  assert.match(motor, /rutasSoloNuevas\(definitivo, nodoRegistros, nodoHuellas, Date\.now\(\)\)/);
   assert.match(motor, /rutasCambios\(definitivo, nodoRegistros, nodoHuellas\)/);
   assert.match(motor, /llavesExistentesEnNodo\(nodoRegistros/);
   assert.equal(/await set\(|\bset\(ref/.test(motor), false, 'el motor no usa set()');

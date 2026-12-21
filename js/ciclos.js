@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-21t';
+} from './ciclos-sync.js?v=2026-12-21u';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,7 +44,7 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-21t';
+} from './ciclos-indice.js?v=2026-12-21u';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -58,11 +58,11 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21t';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21t';
+} from './import-incremental.js?v=2026-12-21u';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
-import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
+import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-21u';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -488,7 +488,7 @@ function initFirebaseSync() {
   );
   // Copia local + sólo registros cambiados (actualizadoEn); ventana completa cada 6 h.
   suscribirVentanaDelta({
-    clave: 'rtdb_ciclos_ventana_v2',
+    clave: 'rtdb_ciclos_ventana_v3',
     ruta: NODE_RECORDS_V2,
     consultaCompleta: qCiclosVentana,
     ventana: (m) => aplicarVentanaRegistrosV2(m),
@@ -580,7 +580,7 @@ function initFirebaseSync() {
 
   // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)
   suscribirVentanaDelta({
-    clave: 'rtdb_sap_ventana_v2',
+    clave: 'rtdb_sap_ventana_v3',
     ruta: NODE_CONTROL_SAP_V2,
     consultaCompleta: query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)),
     ventana: (m) => ultimosPorClave(m, VENTANA_CICLOS.limiteSap),

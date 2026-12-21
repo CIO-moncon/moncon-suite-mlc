@@ -11,7 +11,7 @@ import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_
 import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
-import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20d';
+import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN

@@ -10,7 +10,7 @@
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21t';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21u';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
@@ -25,7 +25,7 @@ import {
   combinarHistorial,
   filtrarActivosPorCiclo,
   contarActivosPorCiclo
-} from './informes-om-core.js?v=2026-12-19b';
+} from './informes-om-core.js?v=2026-12-21u';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';

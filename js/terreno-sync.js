@@ -14,7 +14,7 @@ import {
   getDownloadURL
 } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21t';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21u';
 import {
   getPendingReports,
   recoverStuckSyncingReports,

@@ -10,7 +10,7 @@
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21t';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21u';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -24,8 +24,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21t';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21t';
+} from './import-incremental.js?v=2026-12-21u';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -2262,7 +2262,7 @@ function subscribeToFirebase() {
   const qSapVentana = query(ref(db, NODE_SAP_V2), limitToLast(600));
   // Copia local compartida + sólo órdenes cambiadas (actualizadoEn); ventana completa cada 6 h.
   suscribirVentanaDelta({
-    clave: 'rtdb_sap_ventana_v2',
+    clave: 'rtdb_sap_ventana_v3',
     ruta: NODE_SAP_V2,
     consultaCompleta: qSapVentana,
     ventana: (m) => ultimosPorClave(m, 600),

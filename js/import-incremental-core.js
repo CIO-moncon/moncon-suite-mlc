@@ -278,11 +278,12 @@ export function rutasCambios(diff, nodoRegistros, nodoHuellas, ahora = Date.now(
  * Rutas multiruta de una importación: SOLO las llaves nuevas (registro + su
  * huella). Nunca la raíz de un nodo ni una llave que ya existía.
  */
-export function rutasSoloNuevas(diff, nodoRegistros, nodoHuellas) {
+export function rutasSoloNuevas(diff, nodoRegistros, nodoHuellas, ahora = Date.now()) {
   const entries = [];
   (diff.nuevas || []).forEach((item) => {
     if (!item || !item.llave) return;
-    entries.push([`${nodoRegistros}/${item.llave}`, { ...item.registro, huella: item.huella }]);
+    // actualizadoEn: sin él, las pantallas que leen sólo cambios (delta) no ven las filas nuevas.
+    entries.push([`${nodoRegistros}/${item.llave}`, { ...item.registro, huella: item.huella, actualizadoEn: ahora }]);
     if (nodoHuellas) entries.push([`${nodoHuellas}/${item.llave}`, item.huella]);
   });
   return entries;

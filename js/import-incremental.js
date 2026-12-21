@@ -46,7 +46,7 @@ import {
   fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-20d';
+} from './import-incremental-core.js?v=2026-12-21u';
 
 export {
   sanearLlaveRtdb,
@@ -264,7 +264,7 @@ export async function ejecutarImportacionIncremental({
   });
 
   const entries = [
-    ...rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas),
+    ...rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas, Date.now()),
     ...rutasCambios(definitivo, nodoRegistros, nodoHuellas)
   ];
   if (!entries.length) {

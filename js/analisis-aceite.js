@@ -19,8 +19,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21t';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21t';
+} from './import-incremental.js?v=2026-12-21u';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 
 window.MonconAceiteOcr = {

@@ -676,7 +676,7 @@
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-21t';
+    } from './js/ciclos-sync.js?v=2026-12-21u';
     import {
       VENTANA_CICLOS,
       fechaDesdeVentanaCiclos,
@@ -686,8 +686,8 @@
       resumirKpisCiclos,
       aplicarVentanaRegistrosV2,
       ultimosDatosDesdeResumen
-    } from './js/ciclos-indice.js?v=2026-12-21t';
-    import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-19d';
+    } from './js/ciclos-indice.js?v=2026-12-21u';
+    import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-21u';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
     import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-18b';
     import { construirResumenMensual } from './js/informe-mensual.js?v=2026-12-18a';
@@ -1522,7 +1522,7 @@
       // Misma consulta y mismo respaldo al nodo legado si viene vacía.
       // Misma copia que Ciclos: ventana completa cada 6 h y entre medio sólo cambios (actualizadoEn).
       suscribirVentanaDelta({
-        clave: 'rtdb_ciclos_ventana_v2',
+        clave: 'rtdb_ciclos_ventana_v3',
         ruta: nodeCiclosRec,
         consultaCompleta: qCiclosVentana,
         ventana: (m) => aplicarVentanaRegistrosV2(m),
@@ -1581,7 +1581,7 @@
       // Misma ventana que Control SAP y Ciclos: últimas 600 órdenes de sap_ordenes_v2.
       // Misma copia que Control SAP, Ciclos y Centro: completa cada 6 h, entre medio sólo cambios.
       suscribirVentanaDelta({
-        clave: 'rtdb_sap_ventana_v2',
+        clave: 'rtdb_sap_ventana_v3',
         ruta: nodeControlSap,
         consultaCompleta: query(ref(db, nodeControlSap), limitToLast(VENTANA_CICLOS.limiteSap)),
         ventana: (m) => ultimosPorClave(m, VENTANA_CICLOS.limiteSap),
