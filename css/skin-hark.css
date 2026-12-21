@@ -2196,3 +2196,8 @@ html[data-skin="hark"] body::before {
 /* Modo TV e impresión: fondo quieto */
 html[data-skin="hark"].tv-mode body::before { animation: none; }
 @media print { html[data-skin="hark"] body::before { display: none; } }
+
+/* La carga de Excel vive en la página Importar: en cada módulo se ocultan los
+ * botones de carga y de plantilla (el <input> sigue en la página para que la
+ * cola de Importar le entregue el archivo). */
+html body :is(label, button, a, div).moncon-oculto-importar.moncon-oculto-importar { display: none !important; }

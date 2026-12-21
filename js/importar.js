@@ -12,6 +12,7 @@
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-20a';
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-20a';
+import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-20d';
 
 const $ = (id) => document.getElementById(id);
 let archivos = []; // { id, file, modulo, confianza, motivo }
@@ -203,6 +204,12 @@ function enlazar() {
   }
   $('impLimpiar')?.addEventListener('click', () => { archivos = []; estado(''); render(); });
   $('impIniciar')?.addEventListener('click', () => { iniciar().catch((err) => estado('No se pudo preparar la importación: ' + err.message)); });
+  document.querySelectorAll('[data-deshacer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.getAttribute('data-deshacer');
+      ejecutarDeshacerConConfirmacion(m, MODULOS_IMPORTACION[m].etiqueta);
+    });
+  });
   mostrarPendientes();
 }
 

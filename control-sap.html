@@ -44,7 +44,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20s" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20t" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -84,7 +84,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir reporte SAP IW38/IW39 o planilla interna (.xlsx, .xls, .csv)">
+        <label data-roles="administrador,analista" class="moncon-oculto-importar cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir reporte SAP IW38/IW39 o planilla interna (.xlsx, .xls, .csv)">
           <i class="fa-solid fa-file-excel"></i>
           <span>Cargar Excel SAP</span>
           <input type="file" id="sapFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
@@ -335,7 +335,7 @@
           <button id="btnResetMapping" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Olvidar el mapeo guardado para re-confirmar columnas en la próxima carga">
             <i class="fa-solid fa-sliders mr-1"></i>Cambiar mapeo
           </button>
-          <button id="btnDownloadSampleXlsx" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato SAP IW38 de ejemplo para probar hoy mismo">
+          <button id="btnDownloadSampleXlsx" type="button" class="moncon-oculto-importar px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato SAP IW38 de ejemplo para probar hoy mismo">
             <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel ejemplo SAP
           </button>
         </div>

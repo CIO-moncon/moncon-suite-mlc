@@ -26,7 +26,7 @@
   </script>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20s" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20t" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
   <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
   <script type="module" src="./js/ui.js?v=2026-12-20g"></script>
@@ -92,6 +92,17 @@
       </div>
     </section>
 
+    <section class="glass-card rounded-xl p-5" data-roles="administrador,analista">
+      <h2 class="text-sm font-bold text-slate-900">Deshacer la última importación</h2>
+      <p class="text-xs text-slate-500 mt-0.5 mb-3">Quita lo que agregó la última carga del módulo y devuelve lo que cambió a como estaba.</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-deshacer="ciclos" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Ciclos</button>
+        <button type="button" data-deshacer="sap" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Control SAP</button>
+        <button type="button" data-deshacer="aceite" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Análisis de aceite</button>
+        <button type="button" data-deshacer="dynamox" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Sensores Dynamox</button>
+      </div>
+    </section>
+
     <section class="glass-card rounded-xl p-5 hidden" data-roles="usuario">
       <p class="text-sm text-slate-700">Tu perfil es de solo lectura. Para importar archivos se necesita perfil de analista o administrador.</p>
     </section>
@@ -104,6 +115,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./js/importar.js?v=2026-12-20a"></script>
+  <script type="module" src="./js/importar.js?v=2026-12-20b"></script>
 </body>
 </html>
