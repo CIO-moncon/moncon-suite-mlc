@@ -10,10 +10,10 @@
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21u';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
-import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
+import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-21v';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
@@ -329,7 +329,13 @@ function parseFlexibleDate(raw) {
   return null;
 }
 
+// Semana 53 fusionada por la compañía en la 52, etc. (ver semana-pms.js)
 function normalizeWeekCode(raw) {
+  const code = normalizeWeekCodeBase(raw);
+  return SEMANAS_PMS_FUSIONADAS[code] || code;
+}
+
+function normalizeWeekCodeBase(raw) {
   const s = String(raw == null ? '' : raw).trim().toUpperCase();
   if (!s) return currentPmsCode();
 

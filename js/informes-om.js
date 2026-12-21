@@ -10,10 +10,10 @@
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21u';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
-import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
+import { hoySantiagoISO } from './semana-pms.js?v=2026-12-21v';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
 import {
   VENTANA_HISTORIAL_OM,

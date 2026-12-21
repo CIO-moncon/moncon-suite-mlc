@@ -1,3 +1,4 @@
+import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-21v';
 // ============================================================================
 // equipos-maestro.js — Maestro de equipos MH y conteo unificado (MONCON Suite)
 // ============================================================================
@@ -179,7 +180,8 @@ export function calcularHeatmap8Sem({
     if (!r || typeof r !== 'object') return;
     const mh = normalizarCodigoMh(r.e || r.equipo || r.mh);
     if (!mh) return;
-    const pms = String(r.pms || (r.s ? `PMS${String(r.s).padStart(2, '0')}-${String(r.fp || r.fe || '').slice(0, 4) || new Date().getFullYear()}` : '')).trim().toUpperCase();
+    const pmsBase = String(r.pms || (r.s ? `PMS${String(r.s).padStart(2, '0')}-${String(r.fp || r.fe || '').slice(0, 4) || new Date().getFullYear()}` : '')).trim().toUpperCase();
+    const pms = SEMANAS_PMS_FUSIONADAS[pmsBase] || pmsBase;
     if (semSet.size > 0 && !semSet.has(pms)) return;
     const area = normalizarArea(r.a || r.area || '', mh);
     if (!matriz[area]) matriz[area] = {};

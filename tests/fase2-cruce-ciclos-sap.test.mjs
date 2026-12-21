@@ -98,7 +98,7 @@ test('cruce: normaliza MH escrito distinto y areas heterogeneas (AR52 vs AREA 52
   assert.match(res.porEquipo.MH2712.area, /52/);
 });
 
-test('cruce: soporta semana 53 (PMS53-2026)', () => {
+test('cruce: la semana 53 fusionada cuenta como PMS52-2026', () => {
   const ciclos = [
     { s: '53', fp: '2026-12-28', fe: '2026-12-30', a: 'AR82', e: 'MH3471', om: '90001053', r: 1, m: '' }
   ];
@@ -107,7 +107,7 @@ test('cruce: soporta semana 53 (PMS53-2026)', () => {
   ];
 
   const res = cruzarCiclosSap(ciclos, sap, 'PMS53-2026', { fechaReferencia: '2026-12-31' });
-  assert.equal(res.semana, 'PMS53-2026');
+  assert.equal(res.semana, 'PMS52-2026');
   assert.equal(res.conteos.OK, 1);
   assert.equal(res.porEquipo.MH3471.diasDesdeUltimaMedicion, 1);
   assert.equal(res.porEquipo.MH3471.dentroCiclo28d, true);

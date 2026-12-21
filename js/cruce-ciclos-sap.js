@@ -9,12 +9,12 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-21v';
 import {
   calcularSemanaPms,
   normalizarCodigoPms,
   hoySantiagoISO
-} from './semana-pms.js?v=2026-12-17q';
+} from './semana-pms.js?v=2026-12-21v';
 
 export const ESTADOS_CRUCE_SAP = {
   OK: {
@@ -95,7 +95,7 @@ function extraerSemanaRegistroCiclo(rec, fallbackYear) {
           const info = calcularSemanaPms(refDate);
           year = info.year;
         }
-        return `PMS${String(w).padStart(2, '0')}-${year}`;
+        return normalizarCodigoPms(`PMS${String(w).padStart(2, '0')}-${year}`);
       }
     }
   }
@@ -115,7 +115,7 @@ function extraerSemanaOrdenSap(ord, fallbackYear) {
       if (w >= 1 && w <= 53) {
         const fp = normalizarFechaIso(ord.fechaProgramada || '');
         const y = fp ? calcularSemanaPms(fp).year : fallbackYear;
-        return `PMS${String(w).padStart(2, '0')}-${y}`;
+        return normalizarCodigoPms(`PMS${String(w).padStart(2, '0')}-${y}`);
       }
     }
   }

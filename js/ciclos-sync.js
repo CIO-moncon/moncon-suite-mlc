@@ -19,7 +19,7 @@ import {
   obtenerReglasArea,
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-20a';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-21v';
 import {
   llaveCiclos,
   calcularHuellaRegistro,
@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2026-12-21u';
+} from './ciclos-indice.js?v=2026-12-21v';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {

@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-21u';
+} from './ciclos-sync.js?v=2026-12-21v';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,9 +44,9 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-21u';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
+} from './ciclos-indice.js?v=2026-12-21v';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-21v';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {

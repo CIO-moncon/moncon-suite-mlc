@@ -26,11 +26,13 @@ test('semana-pms: calcula semana ISO-8601/SAP consistente en America/Santiago', 
   assert.equal(semanaPmsActiva('2026-12-07'), 'PMS50-2026');
   assert.equal(semanaPmsActiva('2026-12-14'), 'PMS51-2026');
   assert.equal(semanaPmsActiva('2026-12-17'), 'PMS51-2026');
-  // 2026 tiene 53 semanas ISO (31-12-2026 es jueves -> PMS53-2026)
+  // 2026 tiene 53 semanas ISO, pero la compañía fusionó la 52 y la 53 en PMS52-2026
   const w53 = calcularSemanaPms('2026-12-31');
-  assert.equal(w53.code, 'PMS53-2026');
-  assert.equal(w53.weekNumber, 53);
-  assert.equal(inicioSemanaPmsISO('PMS53-2026'), '2026-12-28');
+  assert.equal(w53.code, 'PMS52-2026');
+  assert.equal(w53.weekNumber, 52);
+  assert.equal(calcularSemanaPms('2027-01-03').code, 'PMS52-2026');
+  assert.equal(calcularSemanaPms('2027-01-04').code, 'PMS01-2027');
+  assert.equal(inicioSemanaPmsISO('PMS52-2026'), '2026-12-21');
 });
 
 test('semana-pms: frontera horaria UTC vs America/Santiago (madrugada UTC es dia anterior en Chile)', () => {
@@ -42,7 +44,8 @@ test('semana-pms: frontera horaria UTC vs America/Santiago (madrugada UTC es dia
 
 test('semana-pms: normalizarCodigoPms, compararSemanasPms y ultimasSemanasPms', () => {
   assert.equal(normalizarCodigoPms('pms5-2026'), 'PMS05-2026');
-  assert.equal(normalizarCodigoPms('53', '2026-12-17'), 'PMS53-2026');
+  assert.equal(normalizarCodigoPms('53', '2026-12-17'), 'PMS52-2026');
+  assert.equal(normalizarCodigoPms('PMS53-2026'), 'PMS52-2026');
   assert.ok(compararSemanasPms('PMS53-2026', 'PMS51-2026') > 0);
   const last8 = ultimasSemanasPms(8, '2026-12-17');
   assert.equal(last8.length, 8);

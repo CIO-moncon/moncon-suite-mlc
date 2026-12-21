@@ -14,9 +14,9 @@ import { auth, db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-21c';
-import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-17q';
+import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-21v';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-20f';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-21v';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,

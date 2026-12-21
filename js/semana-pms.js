@@ -7,6 +7,17 @@
 
 export const ZONA_HORARIA_PLANTA = 'America/Santiago';
 
+// Semanas que la compañía fusionó en el programa PMS (la de la izquierda deja de
+// existir y sus días cuentan en la de la derecha). Dic 2026: la 52 y la 53 se
+// juntaron como PMS52-2026 (21-12-2026 al 03-01-2027); la PMS01-2027 parte el 04-01-2027.
+export const SEMANAS_PMS_FUSIONADAS = Object.freeze({
+  'PMS53-2026': 'PMS52-2026'
+});
+
+function aplicarFusionPms(code) {
+  return SEMANAS_PMS_FUSIONADAS[code] || code;
+}
+
 export function obtenerPartesFechaSantiago(dateOrIso = new Date()) {
   if (typeof dateOrIso === 'string') {
     const clean = dateOrIso.trim();
@@ -54,9 +65,12 @@ export function calcularSemanaPms(dateOrIso = new Date(), prefijo = 'PMS') {
   const isoYear = utc.getUTCFullYear();
   const yearStart = Date.UTC(isoYear, 0, 1);
   const weekNumber = Math.ceil((((utc.getTime() - yearStart) / 86400000) + 1) / 7);
-  const week = String(weekNumber).padStart(2, '0');
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  return { week, weekNumber, year: isoYear, code: `${prefijo}${week}-${isoYear}`, isoDate };
+  const fusion = aplicarFusionPms(`PMS${String(weekNumber).padStart(2, '0')}-${isoYear}`).match(/^PMS(\d{2})-(\d{4})$/);
+  const wn = Number(fusion[1]);
+  const yr = Number(fusion[2]);
+  const week = String(wn).padStart(2, '0');
+  return { week, weekNumber: wn, year: yr, code: `${prefijo}${week}-${yr}`, isoDate };
 }
 
 export function semanaPmsActiva(dateOrIso = new Date(), prefijo = 'PMS') {
@@ -76,18 +90,29 @@ export function inicioSemanaPmsISO(pmsCode) {
   return `${mondayWeek1.getUTCFullYear()}-${String(mondayWeek1.getUTCMonth() + 1).padStart(2, '0')}-${String(mondayWeek1.getUTCDate()).padStart(2, '0')}`;
 }
 
+/** Último día (domingo) de una semana PMS, considerando semanas fusionadas. */
+export function finSemanaPmsISO(pmsCode) {
+  const code = String(pmsCode || '').trim().toUpperCase();
+  const inicio = inicioSemanaPmsISO(code);
+  if (!inicio) return '';
+  const extra = Object.entries(SEMANAS_PMS_FUSIONADAS).filter(([, destino]) => destino === code).length;
+  const [y, m, d] = inicio.split('-').map(Number);
+  const fin = new Date(Date.UTC(y, m - 1, d + 6 + extra * 7));
+  return `${fin.getUTCFullYear()}-${String(fin.getUTCMonth() + 1).padStart(2, '0')}-${String(fin.getUTCDate()).padStart(2, '0')}`;
+}
+
 export function normalizarCodigoPms(raw, fallbackDate = new Date()) {
   const txt = String(raw == null ? '' : raw).trim().toUpperCase();
   if (!txt) return semanaPmsActiva(fallbackDate);
   const mFull = txt.match(/PMS\s*0?(\d{1,2})\s*[-/]\s*(\d{4})/);
   if (mFull) {
     const w = Number(mFull[1]);
-    if (w >= 1 && w <= 53) return `PMS${String(w).padStart(2, '0')}-${mFull[2]}`;
+    if (w >= 1 && w <= 53) return aplicarFusionPms(`PMS${String(w).padStart(2, '0')}-${mFull[2]}`);
   }
   const mShort = txt.match(/^(?:PMS|SEM|S|W)\s*0?(\d{1,2})$/) || txt.match(/^0?(\d{1,2})$/);
   if (mShort) {
     const w = Number(mShort[1]);
-    if (w >= 1 && w <= 53) return `PMS${String(w).padStart(2, '0')}-${calcularSemanaPms(fallbackDate).year}`;
+    if (w >= 1 && w <= 53) return aplicarFusionPms(`PMS${String(w).padStart(2, '0')}-${calcularSemanaPms(fallbackDate).year}`);
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(txt) || /^\d{2}[-/]\d{2}[-/]\d{2,4}$/.test(txt)) return semanaPmsActiva(txt);
   return txt;
