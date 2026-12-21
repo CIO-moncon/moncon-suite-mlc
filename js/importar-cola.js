@@ -56,6 +56,49 @@ export function moduloDePagina(path = location.pathname) {
 // Módulos que aceptan varios archivos juntos (carga masiva con una sola revisión).
 export const MODULOS_LOTE = new Set(['aceite', 'mediciones']);
 
+// ---------------------------------------------------------------------------
+// Modo "embebido": la página Importar abre el módulo dentro de un marco
+// invisible (?embebido=1). Del módulo solo se ven la vista previa, las
+// confirmaciones y los avisos; el usuario se queda en Importar y ahí ve la
+// animación de carga y el resultado.
+// ---------------------------------------------------------------------------
+export const EMBEBIDO = typeof window !== 'undefined' && window.parent !== window &&
+  /[?&]embebido=1\b/.test(String(location.search || ''));
+
+function avisarPadre(datos) {
+  try { window.parent.postMessage({ fuente: 'moncon-embebido', ...datos }, location.origin); } catch { /* sin padre */ }
+}
+
+function prepararEmbebido() {
+  const st = document.createElement('style');
+  st.id = 'monconEmbebidoEstilos';
+  st.textContent = `
+    html.moncon-embebido, html.moncon-embebido body { background: transparent !important; }
+    html.moncon-embebido body > * { visibility: hidden !important; }
+    html.moncon-embebido body > #monconIncrementalPreviewModal,
+    html.moncon-embebido body > [data-ui-dialog],
+    html.moncon-embebido body > #monconToasts { visibility: visible !important; }
+    html.moncon-embebido body > #monconIncrementalPreviewModal *,
+    html.moncon-embebido body > [data-ui-dialog] *,
+    html.moncon-embebido body > #monconToasts * { visibility: visible !important; }`;
+  document.head.appendChild(st);
+  document.documentElement.classList.add('moncon-embebido');
+  // Avisar al padre cuando hay un cuadro que necesita clic (para dejar pasar el mouse)
+  const hayModal = () => Boolean(document.querySelector('body > #monconIncrementalPreviewModal, body > [data-ui-dialog]'));
+  let antes = null;
+  const revisar = () => {
+    const ahora = hayModal();
+    if (ahora !== antes) { antes = ahora; avisarPadre({ tipo: 'modal', abierto: ahora }); }
+  };
+  new MutationObserver(revisar).observe(document.body, { childList: true });
+  revisar();
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.fuente !== 'moncon-importar') return;
+    if (ev.data.tipo === 'mostrar-pagina') document.documentElement.classList.remove('moncon-embebido');
+  });
+  avisarPadre({ tipo: 'listo' });
+}
+
 function esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function esperarSesion(maxMs = 15000) {
@@ -97,7 +140,10 @@ async function entregarArchivoPendiente() {
   let cola;
   try { cola = await leerCola(); } catch { return; }
   const delModulo = cola.filter((it) => it.modulo === modulo);
-  if (!delModulo.length) return;
+  if (!delModulo.length) {
+    if (EMBEBIDO) avisarPadre({ tipo: 'sin-archivos', modulo });
+    return;
+  }
   const lote = MODULOS_LOTE.has(modulo) ? delModulo : [delModulo[0]];
   const item = lote[0];
 
@@ -122,18 +168,21 @@ async function entregarArchivoPendiente() {
     const dt = new DataTransfer();
     lote.forEach((it) => dt.items.add(aArchivo(it)));
     input.files = dt.files;
+    if (EMBEBIDO) avisarPadre({ tipo: 'entregado', modulo, archivos: lote.length, conProgreso: MODULOS_LOTE.has(modulo) });
     input.dispatchEvent(new Event('change', { bubbles: true }));
   } catch (err) {
     console.error('[importar-cola] No se pudo entregar el archivo:', err);
+    if (EMBEBIDO) { avisarPadre({ tipo: 'progreso', accion: 'error', texto: `No se pudo abrir «${item.nombre}» automáticamente.` }); return; }
     banner(`No se pudo abrir «${item.nombre}» automáticamente. Súbelo con el botón de importar de este módulo.`, restantes);
     return;
   }
+  if (EMBEBIDO) return;
   const nombre = lote.length > 1 ? `${lote.length} archivos` : `«${item.nombre}»`;
   banner(`Importando ${nombre} en ${MODULOS_IMPORTACION[modulo].etiqueta}. Revisa la vista previa y confirma.`, restantes);
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const inicio = () => { entregarArchivoPendiente().catch((e) => console.warn('[importar-cola]', e)); };
+  const inicio = () => { if (EMBEBIDO) prepararEmbebido(); entregarArchivoPendiente().catch((e) => console.warn('[importar-cola]', e)); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicio, { once: true });
   else inicio();
 }

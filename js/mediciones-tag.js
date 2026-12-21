@@ -14,7 +14,7 @@ import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-21c';
-import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21a';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21b';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

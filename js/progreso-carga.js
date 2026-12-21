@@ -26,7 +26,25 @@ function asegurarEstilos() {
  * Inicia el aviso. Devuelve { paso(texto, fraccion), terminar(resumen), error(msg), cerrar() }.
  * `fraccion` (0..1) muestra una barra determinada; sin ella, la barra corre sola.
  */
+const EMBEBIDO = typeof window !== 'undefined' && window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
+
+/** Dentro de Importar (marco invisible) el aviso se dibuja en la página Importar, no aquí. */
+function progresoHaciaPadre(titulo) {
+  const enviar = (accion, datos = {}) => {
+    try { window.parent.postMessage({ fuente: 'moncon-embebido', tipo: 'progreso', accion, titulo, ...datos }, location.origin); } catch { /* sin padre */ }
+  };
+  enviar('inicio');
+  return {
+    paso: (texto, fraccion) => enviar('paso', { texto, fraccion }),
+    terminar: (resumen = {}) => enviar('terminar', { resumen }),
+    cancelado: (texto) => enviar('cancelado', { texto }),
+    error: (texto) => enviar('error', { texto }),
+    cerrar: () => enviar('cerrar')
+  };
+}
+
 export function iniciarProgreso(titulo = 'Cargando datos') {
+  if (EMBEBIDO) return progresoHaciaPadre(titulo);
   asegurarEstilos();
   document.getElementById('monconProgresoBarra')?.remove();
   document.getElementById('monconProgresoCard')?.remove();

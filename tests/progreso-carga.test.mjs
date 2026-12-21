@@ -17,3 +17,12 @@ test('mediciones TAG: revisa duplicados con una sola consulta de llaves por equi
   assert.match(src, /async function existenMediciones\(mh, bloques\)/);
   assert.doesNotMatch(src, /unicos\.map\(\(b\) => existeMedicion\(/);
 });
+
+test('importar: se queda en la página Importar (módulo en marco invisible) y el avance se dibuja ahí', () => {
+  const imp = leer('../js/importar.js');
+  assert.match(imp, /async function procesarEnMarco\(\)/);
+  assert.match(imp, /\?embebido=1/);
+  assert.doesNotMatch(imp, /location\.href = `\.\/\$\{MODULOS_IMPORTACION\[listos\[0\]\.modulo\]\.pagina\}`/);
+  assert.match(leer('../js/importar-cola.js'), /function prepararEmbebido\(\)/);
+  assert.match(leer('../js/progreso-carga.js'), /function progresoHaciaPadre\(titulo\)/);
+});

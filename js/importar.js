@@ -4,15 +4,16 @@
 // 1. Lee solo las primeras filas de cada archivo (rápido) y reconoce su tipo.
 // 2. El usuario revisa o cambia el módulo de cada uno.
 // 3. "Importar en orden" deja los archivos en una cola local (IndexedDB) y abre
-//    el primer módulo; ese módulo importa con su lógica de siempre y un aviso
-//    lleva de vuelta aquí para seguir con el siguiente.
+//    cada módulo en un marco invisible dentro de esta página; el módulo importa
+//    con su lógica de siempre y el avance (barra y resumen) se ve aquí.
 // No escribe en Firebase: guardar lo hace cada módulo tras su vista previa.
 // ============================================================================
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21x';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21y';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21u';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21b';
 
 const $ = (id) => document.getElementById(id);
 let archivos = []; // { id, file, modulo, confianza, motivo }
@@ -147,7 +148,115 @@ async function iniciar() {
     file: a.file
   })));
   if (omitidos) estado(`${omitidos} archivo${omitidos === 1 ? '' : 's'} sin módulo no se importará${omitidos === 1 ? '' : 'n'}.`);
-  location.href = `./${MODULOS_IMPORTACION[listos[0].modulo].pagina}`;
+  await procesarEnMarco();
+}
+
+// ---------------------------------------------------------------------------
+// Importar sin salir de esta página: cada módulo se abre en un marco invisible
+// (?embebido=1), importa con su lógica de siempre y manda aquí su avance.
+// Solo su vista previa y sus confirmaciones aparecen encima de esta página.
+// ---------------------------------------------------------------------------
+function crearMarco() {
+  document.getElementById('impMarco')?.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'impMarco';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:10040;pointer-events:none;opacity:0;transition:opacity .15s;';
+  const f = document.createElement('iframe');
+  f.title = 'Importación en curso';
+  f.setAttribute('allowtransparency', 'true');
+  f.style.cssText = 'width:100%;height:100%;border:0;background:transparent;color-scheme:normal;';
+  wrap.appendChild(f);
+  document.body.appendChild(wrap);
+  return { wrap, f };
+}
+
+function botonVolver(onClick) {
+  document.getElementById('impVolverBtn')?.remove();
+  const b = document.createElement('button');
+  b.id = 'impVolverBtn';
+  b.type = 'button';
+  b.textContent = 'Listo, volver a Importar';
+  b.style.cssText = 'position:fixed;top:12px;right:12px;z-index:10050;padding:10px 16px;border-radius:999px;border:0;background:#1e293b;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;';
+  b.addEventListener('click', () => { b.remove(); onClick(); });
+  document.body.appendChild(b);
+}
+
+function importarModuloEnMarco(marco, modulo) {
+  const { wrap, f } = marco;
+  const etiqueta = MODULOS_IMPORTACION[modulo].etiqueta;
+  return new Promise((resolve) => {
+    let prog = iniciarProgreso(`Importando en ${etiqueta}`);
+    prog.paso(`Abriendo ${etiqueta}…`);
+    let terminado = false;
+    let vigilante = null;
+    const acabar = (demora = 0) => {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(vigilante);
+      window.removeEventListener('message', alMensaje);
+      setTimeout(resolve, demora);
+    };
+    const mostrarPagina = () => {
+      try { f.contentWindow.postMessage({ fuente: 'moncon-importar', tipo: 'mostrar-pagina' }, location.origin); } catch { /* nada */ }
+      wrap.style.opacity = '1';
+      wrap.style.pointerEvents = 'auto';
+      prog.cerrar();
+      botonVolver(() => acabar(0));
+    };
+    function alMensaje(ev) {
+      if (ev.origin !== location.origin || ev.source !== f.contentWindow) return;
+      const d = ev.data || {};
+      if (d.fuente !== 'moncon-embebido') return;
+      if (d.tipo === 'listo') {
+        wrap.style.opacity = '1';
+        // Si en 45 s el módulo no tomó el archivo, se muestra para que el usuario lo vea.
+        vigilante = setTimeout(mostrarPagina, 45000);
+      } else if (d.tipo === 'modal') {
+        wrap.style.pointerEvents = d.abierto ? 'auto' : 'none';
+      } else if (d.tipo === 'sin-archivos') {
+        prog.cerrar();
+        acabar(0);
+      } else if (d.tipo === 'entregado') {
+        clearTimeout(vigilante);
+        if (!d.conProgreso) mostrarPagina(); // módulos sin aviso propio: se ve el módulo con un botón para volver
+      } else if (d.tipo === 'progreso') {
+        if (d.accion === 'inicio') { prog.cerrar(); prog = iniciarProgreso(d.titulo || `Importando en ${etiqueta}`); }
+        else if (d.accion === 'paso') prog.paso(d.texto, d.fraccion);
+        else if (d.accion === 'terminar') { prog.terminar(d.resumen || {}); acabar(1500); }
+        else if (d.accion === 'cancelado') { prog.cancelado(d.texto); acabar(800); }
+        else if (d.accion === 'error') { prog.error(d.texto || 'No se pudo importar.'); acabar(1500); }
+      }
+    }
+    window.addEventListener('message', alMensaje);
+    wrap.style.opacity = '0';
+    wrap.style.pointerEvents = 'none';
+    f.src = `./${MODULOS_IMPORTACION[modulo].pagina}?embebido=1`;
+  });
+}
+
+async function procesarEnMarco() {
+  const btn = $('impIniciar');
+  if (btn) btn.disabled = true;
+  const marco = crearMarco();
+  try {
+    for (let vuelta = 0; vuelta < 12; vuelta++) {
+      let cola = [];
+      try { cola = await leerCola(); } catch { break; }
+      if (!cola.length) break;
+      const modulo = cola[0].modulo;
+      await importarModuloEnMarco(marco, modulo);
+      // Lo que el módulo no tomó (ej. no cargó) se saca para no repetir sin fin.
+      const resto = await leerCola().catch(() => []);
+      for (const it of resto.filter((x) => x.modulo === modulo)) await quitarDeCola(it.id).catch(() => {});
+    }
+  } finally {
+    marco.wrap.remove();
+    document.getElementById('impVolverBtn')?.remove();
+    archivos = [];
+    render();
+    if (btn) btn.disabled = false;
+    estado('Importación terminada.');
+  }
 }
 
 // Al volver desde un módulo: mostrar lo que queda en la cola y seguir.
