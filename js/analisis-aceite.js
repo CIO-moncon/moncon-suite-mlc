@@ -23,7 +23,8 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
-import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21b';
+import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21c';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21a';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -1796,7 +1797,11 @@ async function importarLoteAceite(files) {
   }
   const omitidos = [];
   const leidos = [];
+  const prog = iniciarProgreso(files.length > 1 ? `Cargando ${files.length} Excel de aceite` : 'Cargando Excel de aceite');
+  let nArchivo = 0;
   for (const file of files) {
+    nArchivo++;
+    prog.paso(`Leyendo ${file.name} (${nArchivo} de ${files.length})…`, (nArchivo - 1) / files.length * 0.6);
     try {
       const buf = await file.arrayBuffer();
       const archivoSha256 = await calcularSha256Hex(buf);
@@ -1819,6 +1824,7 @@ async function importarLoteAceite(files) {
     }
   }
   if (!leidos.length) {
+    prog.error(`No se importó ningún archivo. ${omitidos.join(' · ')}`);
     notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
     return;
   }
@@ -1853,13 +1859,16 @@ async function importarLoteAceite(files) {
   refreshSelectors();
 
   try {
+    prog.paso(`Comparando ${items.length.toLocaleString('es-CL')} muestras con la base…`, 0.7);
     const diff = await prepararVistaPreviaIncremental(items, NODE_OIL_HUELLAS_V2, NODE_OIL_V2);
+    prog.paso('Revisa la vista previa para guardar…', 0.8);
     const confirmar = await confirmarVistaPreviaIncremental({
       moduloLabel: leidos.length > 1 ? 'Análisis de Aceite (carga masiva)' : 'Análisis de Aceite',
       fileName: etiquetaLote,
       diff
     });
-    if (!confirmar) return;
+    if (!confirmar) { prog.cancelado(); return; }
+    prog.paso('Guardando en la base…', 0.85);
     for (const l of leidos) {
       await guardarFichaComponentes(l.mh, l.imported);
       l.fichasCreadas = guardarFichaComponentes.ultimosCreados || [];
@@ -1880,6 +1889,7 @@ async function importarLoteAceite(files) {
     if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
     if ((diff.nuevas.length + diff.modificadas.length) === 0) {
       await anotarArchivos();
+      prog.terminar({ leidos: items.length, nuevos: 0, yaEstaban: diff.yaExistian.length, unidad: 'muestras' });
       notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
       return;
     }
@@ -1893,10 +1903,19 @@ async function importarLoteAceite(files) {
       resumenPorEquipo: Object.keys(resumenPorEquipo).length ? resumenPorEquipo : null
     });
     await anotarArchivos();
+    prog.terminar({
+      leidos: items.length,
+      nuevos: res.escritas || 0,
+      actualizados: res.actualizadas || 0,
+      yaEstaban: diff.yaExistian.length + (res.yaExistian || 0),
+      unidad: 'muestras',
+      extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : ''
+    });
     const txt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
     notify(`Carga masiva de aceite (${equipos.length} equipos): ${txt}.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
   } catch (err) {
     console.error('Error en carga masiva de aceite:', err);
+    prog.error('Firebase rechazó guardar. Revisa permisos o conexión.');
     notify('Los archivos se leyeron, pero Firebase rechazó guardar. Revisa permisos o conexión.', 'warning');
   }
 }

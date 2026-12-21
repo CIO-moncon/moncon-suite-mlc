@@ -138,7 +138,12 @@ export async function restaurarDePapelera(papeleraId) {
  * "shallow" de Firebase. Bajar el nodo completo de Mediciones TAG dejaba la ventana
  * en "Cargando…".
  */
-export async function equiposDelNodo(nodo, { timeoutMs = 20000 } = {}) {
+export async function equiposDelNodo(nodo, opts = {}) {
+  return (await clavesDelNodo(nodo, opts)).filter((k) => /^MH\d{3,6}[A-Z]?$/.test(k)).sort();
+}
+
+/** Solo las claves hijas de una ruta (sin bajar sus datos). Una sola consulta. */
+export async function clavesDelNodo(nodo, { timeoutMs = 20000 } = {}) {
   const base = String((db && db.app && db.app.options && db.app.options.databaseURL) || '').replace(/\/$/, '');
   const user = auth && auth.currentUser;
   if (!base || !user) throw new Error('Sin sesión iniciada.');
@@ -149,7 +154,7 @@ export async function equiposDelNodo(nodo, { timeoutMs = 20000 } = {}) {
     const resp = await fetch(`${base}/${nodo}.json?shallow=true&auth=${encodeURIComponent(token)}`, ctrl ? { signal: ctrl.signal } : {});
     if (!resp.ok) throw new Error(`Firebase respondió ${resp.status}`);
     const json = (await resp.json()) || {};
-    return Object.keys(json).filter((k) => /^MH\d{3,6}[A-Z]?$/.test(k)).sort();
+    return Object.keys(json);
   } finally {
     if (t) clearTimeout(t);
   }

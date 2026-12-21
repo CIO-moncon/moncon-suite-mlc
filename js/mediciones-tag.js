@@ -13,7 +13,8 @@ import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
-import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21b';
+import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-21c';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1553,6 +1554,28 @@ function mhDeNombreArchivo(nombre) {
   return '';
 }
 
+/**
+ * Marca cuáles mediciones ya existen. Antes se hacía una consulta por medición
+ * (lento con muchas fechas); ahora una sola consulta con las llaves del equipo.
+ */
+async function existenMediciones(mh, bloques) {
+  let claves = null;
+  try {
+    claves = new Set(await clavesDelNodo(`${NODE_TAG}/${mh}`));
+  } catch (e) {
+    console.warn('Lectura rápida de llaves falló; se revisa una por una', e);
+  }
+  if (!claves) return Promise.all(bloques.map((b) => existeMedicion(mh, b)));
+  return bloques.map((b) => {
+    if (claves.has(b.id)) return true;
+    if (b._fechaOriginal) {
+      const idAntiguo = llaveMedicionTag({ ...b, equipo: mh, fecha: b._fechaOriginal });
+      if (idAntiguo !== b.id && claves.has(idAntiguo)) return true;
+    }
+    return false;
+  });
+}
+
 /** Existe la medición con su llave actual o con la llave antigua (fecha como serial de Excel). */
 async function existeMedicion(mh, b) {
   const snap = await get(ref(db, `${NODE_TAG}/${mh}/${b.id}`));
@@ -1625,13 +1648,17 @@ async function importarLoteMediciones(files) {
     return;
   }
   setLoading(true, `Leyendo ${files.length} archivos...`);
+  const prog = iniciarProgreso(`Cargando ${files.length} Excel de mediciones`);
   await new Promise((r) => setTimeout(r, 30));
   const omitidos = [];
+  let nArchivo = 0;
   const porEquipo = new Map();
   const archivoDeBloque = new Map(); // id de medición → archivo que la trajo
   let filasTotal = 0;
   try {
     for (const file of files) {
+      nArchivo++;
+      prog.paso(`Leyendo ${file.name} (${nArchivo} de ${files.length})…`, (nArchivo - 1) / files.length * 0.6);
       try {
         const { mh, bloques, filas } = await leerArchivoMediciones(file);
         if (!bloques.length) { omitidos.push(`${file.name} (sin tablas de medición)`); continue; }
@@ -1646,15 +1673,17 @@ async function importarLoteMediciones(files) {
       }
     }
     if (!porEquipo.size) {
+      prog.error(`No se importó ningún archivo. ${omitidos.join(' · ')}`);
       notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
       return;
     }
 
     setLoading(true, `Revisando ${porEquipo.size} equipos en Firebase...`);
+    prog.paso(`Comparando con la base (${porEquipo.size} equipos)…`, 0.7);
     const plan = [];
     for (const [mh, m] of porEquipo) {
       const unicos = Array.from(m.values());
-      const existe = await Promise.all(unicos.map((b) => existeMedicion(mh, b)));
+      const existe = await existenMediciones(mh, unicos);
       plan.push({ mh, nuevos: unicos.filter((_, i) => !existe[i]), yaExistian: existe.filter(Boolean).length });
     }
     const totalNuevos = plan.reduce((a, p) => a + p.nuevos.length, 0);
@@ -1663,6 +1692,7 @@ async function importarLoteMediciones(files) {
 
     const detalle = plan.map((p) => `${p.mh}: ${p.nuevos.length} nuevas, ${p.yaExistian} ya estaban`).join('\n');
     if (totalNuevos === 0) {
+      prog.terminar({ leidos: totalExist, nuevos: 0, unidad: 'mediciones' });
       notify(`Nada nuevo: las ${totalExist} mediciones ya estaban en la base.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'info');
       return;
     }
@@ -1674,9 +1704,10 @@ async function importarLoteMediciones(files) {
         confirmText: `Agregar ${totalNuevos}`
       })
       : window.confirm(`Agregar ${totalNuevos} mediciones nuevas de ${porEquipo.size} equipos?`);
-    if (!ok) return;
+    if (!ok) { prog.cancelado(); return; }
 
     setLoading(true, 'Guardando en Firebase...');
+    prog.paso(`Guardando ${totalNuevos.toLocaleString('es-CL')} mediciones…`, 0.85);
     for (const p of plan) {
       if (!p.nuevos.length) continue;
       const batch = {};
@@ -1699,6 +1730,7 @@ async function importarLoteMediciones(files) {
     plan.forEach((p) => { const f = fechaMasReciente(Array.from(porEquipo.get(p.mh).values())); if (f) fechas[p.mh] = f; });
     await marcarUltimaMedicion(fechas);
     setLoading(false);
+    prog.terminar({ leidos: totalNuevos + totalExist, nuevos: totalNuevos, yaEstaban: totalExist, unidad: 'mediciones', extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : '' });
     notify(`Carga masiva lista: ${totalNuevos} mediciones nuevas en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
     const ultimo = plan[plan.length - 1].mh;
     $('mtEquipoInput').value = ultimo;
@@ -1706,6 +1738,7 @@ async function importarLoteMediciones(files) {
   } catch (err) {
     console.error('Error en carga masiva de mediciones:', err);
     const denied = /permission/i.test(String(err && err.message || ''));
+    prog.error(denied ? 'Firebase rechazó guardar por permisos.' : 'Hubo un error al guardar en Firebase.');
     notify(denied ? 'Firebase rechazó guardar por permisos.' : 'Hubo un error al guardar la carga masiva en Firebase.', 'warning');
   } finally {
     setLoading(false);
@@ -1724,6 +1757,8 @@ async function handleCsvImport(e) {
   if (!file) return;
 
   setLoading(true, `Leyendo "${file.name}"...`);
+  const prog = iniciarProgreso('Cargando Excel de mediciones');
+  prog.paso(`Leyendo ${file.name}…`);
   // Dar un tick al navegador para pintar el ícono de cargando antes de parsear el Excel
   await new Promise((r) => setTimeout(r, 30));
 
@@ -1749,6 +1784,7 @@ async function handleCsvImport(e) {
         try {
           await ensureXLSX();
         } catch {
+          prog.error('La librería de Excel aún no cargó. Recarga la página.');
           notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
           return;
         }
@@ -1776,6 +1812,7 @@ async function handleCsvImport(e) {
       }
     } catch (err) {
       console.error('Error leyendo Excel/CSV:', err);
+      prog.error('No se pudo leer el archivo: ' + (err.message || ''));
       notify('No se pudo leer el archivo Excel/CSV: ' + (err.message || ''), 'error');
       return;
     }
@@ -1784,11 +1821,13 @@ async function handleCsvImport(e) {
     const blocksWithData = rawValidBlocks.filter((b) => countNumericValues(b) > 0);
     const validBlocks = blocksWithData.length ? blocksWithData : rawValidBlocks;
     if (!validBlocks.length) {
+      prog.error('No se encontraron tablas de mediciones en el archivo.');
       notify('No se detectaron tablas de mediciones válidas en el archivo. Verifica que el Excel tenga encabezados de columnas (Elemento/Componente, mm/s, °C, etc.).', 'warning');
       return;
     }
 
     if (!currentMh || !MH_RE.test(currentMh)) {
+      prog.error('Escribe el equipo (ej. MH2705) y vuelve a subir el Excel.');
       notify('Ingresa el código MH (ej. MH2705) en el campo Equipo y vuelve a subir el Excel.', 'warning');
       return;
     }
@@ -1808,13 +1847,14 @@ async function handleCsvImport(e) {
     loadRecordIntoForm(historyList[0]);
 
     setLoading(true, `Revisando ${validBlocks.length} medición(es) de ${currentMh} en Firebase...`);
+    prog.paso(`Comparando ${validBlocks.length.toLocaleString('es-CL')} mediciones de ${currentMh} con la base…`, 0.6);
     try {
       // Regla de Excel históricos: solo se agregan las mediciones cuya llave no existe.
       // Se leen solo esas llaves (no el nodo completo) y nunca se sobrescribe una existente.
       const porLlave = new Map();
       validBlocks.forEach((b) => { if (!porLlave.has(b.id)) porLlave.set(b.id, b); });
       const unicos = Array.from(porLlave.values());
-      const existe = await Promise.all(unicos.map((b) => existeMedicion(currentMh, b)));
+      const existe = await existenMediciones(currentMh, unicos);
       const nuevos = unicos.filter((_, idx) => !existe[idx]);
       const yaExistian = unicos.length - nuevos.length;
       if (nuevos.length) {
@@ -1831,10 +1871,12 @@ async function handleCsvImport(e) {
       }
       const fUlt = fechaMasReciente(unicos);
       if (fUlt) await marcarUltimaMedicion({ [currentMh]: fUlt });
+      prog.terminar({ leidos: unicos.length, nuevos: nuevos.length, yaEstaban: yaExistian, unidad: 'mediciones' });
       notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
       await selectEquipo(currentMh, bestImportedId);
     } catch (err) {
       console.error('Error guardando historial en Firebase:', err);
+      prog.error(/permission/i.test(String(err && err.message || '')) ? 'Firebase rechazó guardar por permisos.' : 'Hubo un error al guardar en Firebase.');
       const denied = /permission/i.test(String(err && err.message || ''));
       notify(
         denied
