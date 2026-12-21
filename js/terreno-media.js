@@ -3,7 +3,7 @@
 // Comprime fotos, genera miniaturas/posters y valida tamaño/duración de videos
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 
 const CFG = CONFIG_PLANTA.terreno || {
   maxAdjuntos: 5,

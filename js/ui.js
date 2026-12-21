@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import './pancha-widget.js?v=2026-12-20e';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -685,6 +685,7 @@ const MODULE_FRIENDLY_NAMES = {
   'informes-om.html': 'Informes OM',
   'espectros-ia.html': 'Diagnóstico Espectral IA',
   'mapa-planta.html': 'Mapa de planta',
+  'importar.html': 'Importar Excel',
   'biblioteca.html': 'Biblioteca técnica',
   'usuarios.html': 'Usuarios y Roles'
 };

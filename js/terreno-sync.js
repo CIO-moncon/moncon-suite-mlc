@@ -13,7 +13,7 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-20f';
 import {
   getPendingReports,

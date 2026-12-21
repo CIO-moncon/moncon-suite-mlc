@@ -10,7 +10,7 @@
 // - diagnosticarVacio(): razón legible cuando ninguna celda tiene datos.
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18b';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-18b';
 import {

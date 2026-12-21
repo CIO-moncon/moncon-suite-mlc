@@ -16,7 +16,7 @@ import { db, ref, get, onValue, query, orderByChild, startAt, endAt } from './fi
 // y podría quedar viejo en caché.
 import { orderByKey } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import {
   TTL_LECTURA,
   RANGO_CLAVES_MH,

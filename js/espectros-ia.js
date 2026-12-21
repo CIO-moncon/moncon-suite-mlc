@@ -10,7 +10,7 @@
 
 import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-17x';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';

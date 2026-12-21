@@ -1,0 +1,118 @@
+// ============================================================================
+// js/importar-detector.js — Reconoce qué tipo de Excel es cada archivo
+// ----------------------------------------------------------------------------
+// Módulo puro (sin DOM ni Firebase). Recibe las primeras filas de cada hoja y
+// puntúa cada módulo según sus encabezados reales. Lo usa importar.html para
+// mandar cada archivo al módulo que corresponde, donde se importa con su
+// propia lógica (nuevos completos, existentes solo campos cambiados, deshacer).
+// ============================================================================
+
+export const MODULOS_IMPORTACION = {
+  ciclos: { etiqueta: 'Ciclos', pagina: 'ciclos.html', input: 'excelFileInput' },
+  sap: { etiqueta: 'Control SAP', pagina: 'control-sap.html', input: 'sapFileInput' },
+  aceite: { etiqueta: 'Análisis de aceite', pagina: 'analisis-aceite.html', input: 'oilImportFile' },
+  dynamox: { etiqueta: 'Sensores Dynamox', pagina: 'sensores-dynamox.html', input: 'dynamoxFileInput' },
+  hallazgos: { etiqueta: 'Hallazgos', pagina: 'hallazgos.html', input: 'importFileInput' },
+  mediciones: { etiqueta: 'Mediciones TAG', pagina: 'mediciones-tag.html', input: 'mtImportCsv' }
+};
+
+export function normalizarCelda(v) {
+  return String(v == null ? '' : v)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+const SAP_ALIAS = {
+  aviso: ['aviso', 'notification', 'numeroaviso', 'naviso', 'nroaviso', 'avisosap', 'qmnum'],
+  orden: ['orden', 'order', 'numeroorden', 'norden', 'nroorden', 'workorder', 'aufnr', 'ordensap'],
+  texto: ['textobreve', 'shorttext', 'ktext', 'textodemensaje', 'denominaciondeobjetotecnico'],
+  status: ['statussistema', 'statusdelsistema', 'estatussistema', 'statususuario', 'sttxt', 'status']
+};
+const DYN_ALIAS = {
+  sensor: ['serial', 'serialnumber', 'serie', 'seriesensor', 'idsensor', 'dynalogger', 'dynaloggerserial', 'sensorserial', 'sensorid', 'codigosensor', 'mac', 'deviceid', 'sensor'],
+  gateway: ['gateway', 'gatewayname', 'gatewayid', 'lastgateway', 'ultimogateway', 'gatewayasociado', 'gw', 'antena'],
+  bateria: ['battery', 'batterylevel', 'batterypercent', 'bateria', 'nivelbateria', 'batterypercentage'],
+  sync: ['lastsync', 'lastsynchronization', 'lastcollection', 'lastreading', 'lastcommunication', 'lastseen', 'ultimasincronizacion', 'ultimadescarga', 'ultimarecoleccion', 'fechaultimadescarga', 'fechadescarga', 'syncdate', 'sincronizacion'],
+  spot: ['spot', 'spotname', 'point', 'pointname', 'puntomedicion', 'measuringpoint']
+};
+const HALLAZGOS_COLS = ['area', 'equipo', 'componente', 'tecnica', 'origen', 'severidad', 'avisosap', 'fechadeteccion', 'frecuenciadias', 'proximoseguimiento', 'descripcion', 'accionrecomendada', 'estado', 'fecharesuelto', 'notacierre'];
+
+function tieneAlguno(set, lista) {
+  return lista.some((a) => set.has(a));
+}
+
+/**
+ * @param {{ sheetNames: string[], sheets: Record<string, any[][]> }} libro primeras filas de cada hoja
+ * @returns {{ modulo: string|null, confianza: 'alta'|'media'|'baja', puntajes: Record<string, number>, motivo: string }}
+ */
+export function detectarTipoExcel(libro = {}) {
+  const sheetNames = Array.isArray(libro.sheetNames) ? libro.sheetNames : Object.keys(libro.sheets || {});
+  const sheets = libro.sheets || {};
+  const p = { ciclos: 0, sap: 0, aceite: 0, dynamox: 0, hallazgos: 0, mediciones: 0 };
+  const motivo = {};
+  const nota = (m, t) => { if (!motivo[m]) motivo[m] = t; };
+
+  // Nombres de hoja
+  const hojasSemana = sheetNames.filter((n) => /^\d{1,2}$/.test(String(n).trim())).length;
+  if (hojasSemana >= 2) { p.ciclos += 3; nota('ciclos', `${hojasSemana} hojas por semana`); }
+  if (sheetNames.some((n) => /equipos\s*criticos|consolidado|export sap/i.test(String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '')))) p.ciclos += 2;
+
+  let mejorFilaHallazgos = 0;
+  sheetNames.forEach((name) => {
+    const rows = (sheets[name] || []).slice(0, 40);
+    rows.forEach((row) => {
+      if (!Array.isArray(row)) return;
+      const crudas = row.map((c) => String(c == null ? '' : c).trim());
+      const toks = new Set(crudas.map(normalizarCelda).filter(Boolean));
+      if (!toks.size) return;
+
+      // Ciclos: encabezado con "Equipo" y "OM" exactos
+      if (crudas.includes('Equipo') && crudas.includes('OM')) { p.ciclos += 6; nota('ciclos', 'columnas Equipo y OM'); }
+
+      // Aceite: "FECHA MUESTRA" y parámetros de laboratorio
+      if ([...toks].some((t) => t.includes('fechamuestra'))) { p.aceite += 6; nota('aceite', 'columna Fecha muestra'); }
+      if (tieneAlguno(toks, ['viscosidad', 'iso4406', 'codigoiso', 'tan', 'pqindex', 'pq'])) p.aceite += 1;
+
+      // Mediciones TAG: columnas de vibración mm/s y elemento
+      const mms = crudas.filter((c) => /mm\s*\/\s*s/i.test(c)).length;
+      if (mms) { p.mediciones += Math.min(6, 2 + mms); nota('mediciones', 'columnas mm/s'); }
+      if (toks.has('elemento')) p.mediciones += 1;
+
+      // Hallazgos: columnas de la plantilla
+      const hits = HALLAZGOS_COLS.filter((c) => toks.has(c)).length;
+      if (hits > mejorFilaHallazgos) mejorFilaHallazgos = hits;
+
+      // SAP
+      let sap = 0;
+      if (tieneAlguno(toks, SAP_ALIAS.aviso)) sap += 3;
+      if (tieneAlguno(toks, SAP_ALIAS.orden)) sap += 2;
+      if (tieneAlguno(toks, SAP_ALIAS.texto)) sap += 2;
+      if (tieneAlguno(toks, SAP_ALIAS.status)) sap += 1;
+      if (crudas.some((c) => /\b(CTEC|LIB\.?|NOTI|CERR|PTBO)\b/.test(c))) sap += 1;
+      if (sap > p.sap) { p.sap = sap; if (sap >= 3) nota('sap', 'columnas de aviso u orden SAP'); }
+
+      // Dynamox
+      let dyn = 0;
+      if (tieneAlguno(toks, DYN_ALIAS.gateway)) dyn += 3;
+      if (tieneAlguno(toks, DYN_ALIAS.bateria)) dyn += 3;
+      if (tieneAlguno(toks, DYN_ALIAS.sync)) dyn += 2;
+      if (tieneAlguno(toks, DYN_ALIAS.sensor)) dyn += 1;
+      if (tieneAlguno(toks, DYN_ALIAS.spot)) dyn += 1;
+      if (dyn > p.dynamox) { p.dynamox = dyn; if (dyn >= 3) nota('dynamox', 'columnas de sensor, gateway o batería'); }
+    });
+  });
+  if (mejorFilaHallazgos >= 4) {
+    p.hallazgos = mejorFilaHallazgos + (mejorFilaHallazgos >= 6 ? 3 : 0);
+    nota('hallazgos', `${mejorFilaHallazgos} columnas de la plantilla de hallazgos`);
+  }
+
+  const orden = Object.entries(p).sort((a, b) => b[1] - a[1]);
+  const [primero, segundo] = orden;
+  if (!primero || primero[1] < 5) {
+    return { modulo: null, confianza: 'baja', puntajes: p, motivo: 'No se reconocen las columnas de ningún módulo' };
+  }
+  const confianza = primero[1] >= Math.max(8, segundo[1] * 2) ? 'alta' : primero[1] > segundo[1] ? 'media' : 'baja';
+  return { modulo: primero[0], confianza, puntajes: p, motivo: motivo[primero[0]] || '' };
+}

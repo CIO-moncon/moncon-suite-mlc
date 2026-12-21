@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Importar Excel | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <style>
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-20s" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-20g"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-20f"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-20a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Importar Excel</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Sube todos tus Excel juntos: cada uno se reconoce y va a su módulo</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1100px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5 flex-1">
+    <section class="glass-card rounded-xl p-5" data-roles="administrador,analista">
+      <label id="impDrop" for="impFiles" class="flex flex-col items-center justify-center gap-2 text-center rounded-xl border-2 border-dashed border-slate-300 px-6 py-10 cursor-pointer hover:border-slate-500 transition">
+        <i class="fa-solid fa-file-arrow-up text-2xl text-slate-500" aria-hidden="true"></i>
+        <span class="text-sm font-semibold text-slate-900">Arrastra aquí tus Excel o toca para elegirlos</span>
+        <span class="text-xs text-slate-500">Ciclos, Control SAP, Aceite, Dynamox, Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
+      </label>
+      <input id="impFiles" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" class="sr-only" />
+      <p id="impEstado" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="impListaWrap" class="glass-card rounded-xl p-5 hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-200">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Archivos reconocidos</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Revisa el módulo de cada archivo; puedes cambiarlo si no corresponde. Cada uno se abre en su módulo con la vista previa de siempre antes de guardar.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="impLimpiar" type="button" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Quitar todos</button>
+          <button id="impIniciar" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white">Importar en orden</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="text-left text-slate-500">
+              <th scope="col" class="py-2 pr-3 font-semibold">Archivo</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Módulo</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Seguridad</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Por qué</th>
+              <th scope="col" class="py-2 font-semibold"><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody id="impLista"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="glass-card rounded-xl p-5 hidden" data-roles="usuario">
+      <p class="text-sm text-slate-700">Tu perfil es de solo lectura. Para importar archivos se necesita perfil de analista o administrador.</p>
+    </section>
+  </main>
+
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/importar.js?v=2026-12-20a"></script>
+</body>
+</html>
