@@ -203,6 +203,12 @@ const MAPPING_FIELDS = [
 // Estado en memoria
 let ordersMap = {};
 let ordersList = [];
+// De dónde se leyeron las órdenes: 'v2' (sap_ordenes_v2) o 'legacy' (moncon_control_sap_v1).
+// Las ediciones manuales se guardan en el MISMO nodo que se está viendo.
+let ordersFuente = 'v2';
+function nodoOrdenes() {
+  return ordersFuente === 'legacy' ? COLLECTION_PATH : NODE_SAP_V2;
+}
 let ciclosByOm = new Set();
 let ciclosByWeekMh = new Set();
 let ciclosLoaded = false;
@@ -734,6 +740,13 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
   let skipped = 0;
   const userName = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '';
 
+  // En sap_ordenes_v2 la llave es OM_operación: se busca también por N° de orden.
+  const ordenesPorNumero = new Map();
+  Object.values(ordersMap || {}).forEach((o) => {
+    const n = o && typeof o === 'object' ? String(o.numeroOrden || '').trim().toUpperCase() : '';
+    if (n && !ordenesPorNumero.has(n)) ordenesPorNumero.set(n, o);
+  });
+
   dataRows.forEach((row) => {
     if (!Array.isArray(row) || row.every((c) => String(c == null ? '' : c).trim() === '')) return;
 
@@ -744,7 +757,7 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
       return;
     }
 
-    const existing = ordersMap[key] && typeof ordersMap[key] === 'object' ? ordersMap[key] : null;
+    const existing = ordersMap[key] && typeof ordersMap[key] === 'object' ? ordersMap[key] : (ordenesPorNumero.get(numeroOrden) || null);
     const tagFromExcel = extractTag(getCell(row, 'tagEquipo'));
     const tagEquipo = tagFromExcel || (existing && existing.tagEquipo) || '';
     if (!tagEquipo) {
@@ -2209,9 +2222,11 @@ function subscribeToFirebase() {
     ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
     alRecibir: async (rawRed) => {
     let raw = rawRed;
+    ordersFuente = 'v2';
     if (!raw || Object.keys(raw).length === 0) {
       const legacySnap = await get(ref(db, COLLECTION_PATH)).catch(() => null);
       raw = (legacySnap && legacySnap.val()) || {};
+      ordersFuente = 'legacy';
     }
     ordersMap = raw;
     ordersList = Object.entries(raw)
@@ -2291,10 +2306,12 @@ async function patchOrderField(key, patch, auditAction, auditDetail) {
     } else if (patch && patch.estadoSAP === 'NOTI') {
       extraDates.fechaNotificacion = formatDateLocal(new Date());
     }
-    await update(ref(db, `${COLLECTION_PATH}/${key}`), {
+    const ahora = Date.now();
+    await update(ref(db, `${nodoOrdenes()}/${key}`), {
       ...patch,
       ...extraDates,
-      updatedAt: Date.now(),
+      updatedAt: ahora,
+      actualizadoEn: ahora,
       updatedBy: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || ''
     });
     logAudit(auditAction, `${order.numeroOrden} · ${order.tagEquipo}`, auditDetail);
@@ -2322,7 +2339,12 @@ async function deleteOrder(key) {
   if (!ok) return;
 
   try {
-    await remove(ref(db, `${COLLECTION_PATH}/${key}`));
+    if (ordersFuente === 'legacy') {
+      await remove(ref(db, `${COLLECTION_PATH}/${key}`));
+    } else {
+      // v2: se borra también su huella, así una importación futura la vuelve a crear.
+      await update(ref(db), { [`${NODE_SAP_V2}/${key}`]: null, [`${NODE_SAP_HUELLAS_V2}/${key}`]: null });
+    }
     logAudit('eliminar', `${order.numeroOrden} · ${order.tagEquipo}`, `Semana ${order.semanaPlanificada}`);
     toast(`Orden ${order.numeroOrden} eliminada.`, 'success');
   } catch (err) {
@@ -2432,7 +2454,14 @@ async function handleOrderFormSubmit(event) {
     return;
   }
 
-  const newKey = sanitizeKey(numeroOrden);
+  const esV2 = ordersFuente !== 'legacy';
+  const previo = oldKey ? ordersMap[oldKey] : null;
+  // v2: misma llave que la importación (OM_operación); si la OM no cambió, se conserva la llave.
+  const newKey = !esV2
+    ? sanitizeKey(numeroOrden)
+    : (oldKey && previo && String(previo.numeroOrden || '').trim().toUpperCase() === numeroOrden
+      ? oldKey
+      : llaveSap({ numeroOrden, operacion: previo && previo.operacion }));
   const existing = oldKey ? ordersMap[oldKey] : ordersMap[newKey];
   const payload = {
     ...(existing && typeof existing === 'object' ? existing : {}),
@@ -2450,13 +2479,18 @@ async function handleOrderFormSubmit(event) {
     motivoDesviacion,
     reprogramado,
     updatedAt: Date.now(),
+    actualizadoEn: Date.now(),
     updatedBy: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || ''
   };
 
   try {
-    const batch = { [newKey]: payload };
-    if (oldKey && oldKey !== newKey) batch[oldKey] = null;
-    await update(ref(db, COLLECTION_PATH), batch);
+    const nodo = nodoOrdenes();
+    const batch = { [`${nodo}/${newKey}`]: payload };
+    if (oldKey && oldKey !== newKey) {
+      batch[`${nodo}/${oldKey}`] = null;
+      if (esV2) batch[`${NODE_SAP_HUELLAS_V2}/${oldKey}`] = null;
+    }
+    await update(ref(db), batch);
     logAudit(oldKey ? 'editar' : 'crear', `${numeroOrden} · ${tagEquipo}`, `${semanaPlanificada} · ${estadoSAP} · Adjunto:${tieneAdjunto ? 'SI' : 'NO'}`);
     closeModal('orderModal');
     toast(oldKey ? `Orden ${numeroOrden} actualizada.` : `Orden ${numeroOrden} creada.`, 'success');
@@ -2578,6 +2612,7 @@ async function confirmCloseWeek() {
     batch[`${key}/motivoDesviacion`] = motivoDesviacion;
     batch[`${key}/cerradoEnPeriodo`] = pInfo.label;
     batch[`${key}/updatedAt`] = nowTs;
+    batch[`${key}/actualizadoEn`] = nowTs;
     batch[`${key}/updatedBy`] = userName;
   });
 
@@ -2587,7 +2622,7 @@ async function confirmCloseWeek() {
     if (uploadedWeeks.length > 0) {
       pendingUploadedWeek = uploadedWeeks[0];
     }
-    await update(ref(db, COLLECTION_PATH), batch);
+    await update(ref(db, nodoOrdenes()), batch);
     logAudit('cierre_semanal', pInfo.label, `${selectedItems.length} PMS pendientes pasadas a REPROG`);
     closeModal('closeWeekModal');
     toast(`Cierre aplicado: ${selectedItems.length} orden(es) PMS marcadas como REPROG.`, 'success');

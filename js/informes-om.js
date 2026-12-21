@@ -29,6 +29,7 @@ import {
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
+const PATH_SAP_V2 = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2) || 'sap_ordenes_v2';
 const PATH_CONTROL_SAP = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.controlSap) || 'moncon_control_sap_v1';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
@@ -1742,15 +1743,32 @@ async function handleSaveAndEmit({ saveToDb = true } = {}) {
     let sapSynced = false;
     const autoSync = document.getElementById('autoSyncSapCheck') && document.getElementById('autoSyncSapCheck').checked;
     if (autoSync && report.numeroOrden) {
-      const omKey = sanitizeKey(report.numeroOrden);
-      const sapRef = ref(db, `${PATH_CONTROL_SAP}/${omKey}`);
-      const snap = await get(sapRef);
-      if (snap.exists()) {
-        await update(sapRef, {
-          tieneAdjunto: true,
-          updatedAt: Date.now()
+      // Primero sap_ordenes_v2 (lo que muestra Control SAP), buscando por N° de orden.
+      const om = String(report.numeroOrden).trim().toUpperCase();
+      const ahora = Date.now();
+      const snapV2 = await get(query(ref(db, PATH_SAP_V2), orderByChild('numeroOrden'), equalTo(om))).catch(() => null);
+      const v2 = (snapV2 && snapV2.val()) || {};
+      const llavesV2 = Object.keys(v2);
+      if (llavesV2.length) {
+        const patch = {};
+        llavesV2.forEach((k) => {
+          patch[`${PATH_SAP_V2}/${k}/tieneAdjunto`] = true;
+          patch[`${PATH_SAP_V2}/${k}/updatedAt`] = ahora;
+          patch[`${PATH_SAP_V2}/${k}/actualizadoEn`] = ahora;
         });
+        await update(ref(db), patch);
         sapSynced = true;
+      } else {
+        const omKey = sanitizeKey(report.numeroOrden);
+        const sapRef = ref(db, `${PATH_CONTROL_SAP}/${omKey}`);
+        const snap = await get(sapRef);
+        if (snap.exists()) {
+          await update(sapRef, {
+            tieneAdjunto: true,
+            updatedAt: ahora
+          });
+          sapSynced = true;
+        }
       }
     }
 

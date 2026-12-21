@@ -36,3 +36,12 @@ test('SAP: Control SAP, Ciclos, Centro y portal comparten la ventana con delta',
     assert.match(src, /clave: 'rtdb_sap_ventana_v2'/, f);
   }
 });
+
+test('Control SAP guarda ediciones en el nodo que muestra (v2) y marca actualizadoEn', () => {
+  const src = fs.readFileSync(new URL('../js/control-sap.js', import.meta.url), 'utf8');
+  assert.match(src, /function nodoOrdenes\(\)/);
+  assert.doesNotMatch(src, /update\(ref\(db, `\$\{COLLECTION_PATH\}\/\$\{key\}`\)/);
+  assert.match(src, /\[`\$\{NODE_SAP_HUELLAS_V2\}\/\$\{key\}`\]: null/);
+  const om = fs.readFileSync(new URL('../js/informes-om.js', import.meta.url), 'utf8');
+  assert.match(om, /orderByChild\('numeroOrden'\), equalTo\(om\)/);
+});
