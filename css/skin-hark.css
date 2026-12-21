@@ -2276,3 +2276,137 @@ html[data-skin="hark"] body > footer > div { border-color: rgba(255, 255, 255, 0
 @media print {
   html[data-skin="hark"][data-fase-dia] { background: #fff !important; }
 }
+
+/* ============================================================================
+ * REESTRUCTURA AL ESTILO HARK (2026-12-21, pedido con capturas del Inicio de Hark)
+ * - Tarjetas sin borde, sólo sombra suave; color azul marino casi opaco de noche.
+ * - Dentro de una tarjeta, las cajas y campos son "baldosas" más oscuras, sin
+ *   borde (como Nublado / Atardecer en Hark).
+ * - Botones y filtros: píldoras; la activa es blanca con texto oscuro.
+ * - Títulos de página y de sección con serif (Newsreader, OFL) como
+ *   «Invita a tus amigos»; el resto en Geist con pesos medios, no negritas.
+ * - Márgenes laterales de 16 px y aire entre tarjetas.
+ * ============================================================================ */
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./fonts/Newsreader-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+html[data-skin="hark"] { --hark-serif: 'Newsreader', Georgia, 'Times New Roman', serif; }
+
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] {
+  --mp-surface: rgba(34, 37, 56, 0.92);
+  --hark-data-bg: rgba(34, 37, 56, 0.92);
+  --mp-hero-bg: rgba(34, 37, 56, 0.92);
+  --mp-surface-2: #1c1e2c;
+  --hark-tile: #1c1e2c;
+  --hark-tile-hover: #24273a;
+  --hark-pill: rgba(255, 255, 255, 0.08);
+  --hark-pill-hover: rgba(255, 255, 255, 0.14);
+  --hark-text: #f5f5f7;
+  --hark-text-muted: #a3a6b8;
+  --mp-text: #f5f5f7;
+  --mp-text-muted: #a3a6b8;
+  --mp-border: transparent;
+  --mp-accent: #f5f5f7;
+  --mp-accent-text: #f5f5f7;
+  --mp-accent-bg: rgba(255, 255, 255, 0.10);
+  --mp-accent-border: rgba(255, 255, 255, 0.28);
+  --hark-card-shadow: 0 10px 30px rgba(4, 6, 18, 0.35);
+}
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
+  --mp-surface: rgba(255, 255, 255, 0.90);
+  --hark-data-bg: rgba(255, 255, 255, 0.92);
+  --hark-tile: rgba(240, 241, 245, 0.95);
+  --hark-tile-hover: #e8e9ee;
+  --hark-pill: rgba(20, 22, 34, 0.06);
+  --hark-pill-hover: rgba(20, 22, 34, 0.10);
+  --mp-border: transparent;
+  --hark-card-shadow: 0 10px 30px rgba(20, 30, 60, 0.12);
+}
+
+/* Tarjetas: sin borde, sombra suave */
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero, .rounded-2xl.bg-white, .rounded-xl.bg-white) {
+  border-color: transparent !important;
+  box-shadow: var(--hark-card-shadow) !important;
+}
+html[data-skin="hark"] main { padding-left: 16px !important; padding-right: 16px !important; }
+html[data-skin="hark"] main > * + * { margin-top: 16px; }
+
+/* Cajas dentro de tarjetas: baldosas sin borde */
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .card, .rounded-2xl, .rounded-xl) :is(.rounded-lg, .rounded-xl, .rounded-2xl)[class*="border"]:not(button):not([class*="bg-rose"]):not([class*="bg-amber"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-green"]) {
+  background-color: var(--hark-tile) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 20px !important;
+}
+
+/* Campos de texto, fecha y listas: baldosa sin borde */
+html[data-skin="hark"] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+  background-color: var(--hark-tile) !important;
+  border-color: transparent !important;
+  border-radius: 16px !important;
+  color: var(--hark-text) !important;
+  box-shadow: none !important;
+}
+html[data-skin="hark"] main :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--mp-accent-border) !important;
+  outline-offset: 1px;
+}
+html[data-skin="hark"] main :is(input, textarea)::placeholder { color: var(--hark-text-muted) !important; opacity: 1; }
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main input[type="date"] { color-scheme: dark; }
+
+/* Botones: píldoras translúcidas; activos en blanco */
+html[data-skin="hark"] main button:not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not(.mp-chip):not([role="switch"]):not([role="tab"]) {
+  border-radius: 999px !important;
+}
+html[data-skin="hark"] main button:is(.bg-white, [class*="bg-white/"], [class*="bg-slate-1"], [class*="bg-slate-5"], .mp-btn):not([aria-pressed="true"]):not(.is-active) {
+  background-color: var(--hark-pill) !important;
+  border-color: transparent !important;
+  color: var(--hark-text) !important;
+}
+html[data-skin="hark"] main button:is(.bg-white, [class*="bg-white/"], [class*="bg-slate-1"], [class*="bg-slate-5"], .mp-btn):not([aria-pressed="true"]):not(.is-active):hover {
+  background-color: var(--hark-pill-hover) !important;
+}
+html[data-skin="hark"] main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) {
+  background-color: #f5f5f7 !important;
+  border-color: #f5f5f7 !important;
+  color: #1d1d1f !important;
+}
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]) main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) {
+  background-color: #1d1d1f !important;
+  border-color: #1d1d1f !important;
+  color: #f5f5f7 !important;
+}
+html[data-skin="hark"] main :is(button, a)[aria-pressed="true"] * { color: inherit !important; }
+
+/* El acento ya no es café: textos con acento en blanco (oscuro) */
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) :is([class*="text-[var(--mp-accent)]"]) { color: #f5f5f7 !important; }
+
+/* Tipografía: serif en títulos, pesos medios en el resto */
+html[data-skin="hark"] header.glass-header h1,
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > h2:first-child,
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > div:first-child > h2,
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > div:first-child > div > h2,
+html[data-skin="hark"] .mp-hero h1,
+html[data-skin="hark"] .mp-hero h2 {
+  font-family: var(--hark-serif) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[data-skin="hark"] header.glass-header h1 { font-size: 24px !important; line-height: 1.15 !important; }
+html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) h2 { font-size: 20px !important; line-height: 1.25 !important; }
+html[data-skin="hark"] main :is(.font-extrabold, .font-black) { font-weight: 600 !important; }
+html[data-skin="hark"] main .font-bold:not(.mp-chip):not([class*="text-rose"]):not([class*="text-amber"]):not([class*="text-emerald"]) { font-weight: 600 !important; }
+html[data-skin="hark"] main :is(.uppercase) { text-transform: none !important; letter-spacing: 0 !important; }
+
+/* Tablas: filas separadas por línea muy suave, sin cajas */
+html[data-skin="hark"] main table :is(th, td) { border-color: var(--hark-line-soft) !important; }
+html[data-skin="hark"] main table thead th { color: var(--hark-text-muted) !important; font-weight: 500 !important; }
+@media (max-width: 640px) {
+  html[data-skin="hark"] header.glass-header h1 { font-size: 19px !important; }
+  html[data-skin="hark"] main { padding-left: 12px !important; padding-right: 12px !important; }
+}
