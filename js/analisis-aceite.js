@@ -67,10 +67,48 @@ const GROUP_ICONS = {
   'desgaste': { icon: 'fa-gears', color: 'text-slate-700', acento: '#475569', nota: 'Metales de desgaste' },
   'contaminaci': { icon: 'fa-droplet', color: 'text-cyan-700', acento: '#0e7490', nota: 'Ingreso de polvo, agua o refrigerante' },
   'aditivos': { icon: 'fa-flask', color: 'text-indigo-600', acento: '#4f46e5', nota: 'Paquete de aditivos del lubricante' },
+  'ferro': { icon: 'fa-magnet', color: 'text-zinc-700', acento: '#52525b', nota: 'Ferrocheck / partículas ferrosas' },
   'part': { icon: 'fa-braille', color: 'text-violet-600', acento: '#7c3aed', nota: 'Conteo y tipo de partículas' },
   'iso': { icon: 'fa-filter', color: 'text-sky-700', acento: '#0369a1', nota: 'Limpieza ISO 4406' },
   'viscosidad': { icon: 'fa-temperature-half', color: 'text-slate-600', acento: '#334155', nota: 'Viscosidad' }
 };
+
+// Encabezados de grupo del informe de laboratorio. Algunos Excel los traen sin
+// "Límites / L. Base" en la fila y quedaban como una variable más, mezclando
+// Partículas y Ferrocheck dentro de Aditivos.
+const RE_ENCABEZADO_GRUPO = /^(desgaste(\s+ppm)?|contaminaci[oó]n(\s+ppm)?|aditivos(\s+ppm)?|part[ií]culas(\s*\(.*\))?|ferro\s*check.*|ferrocheck.*|ferrograf[ií]a.*|iso(\s+4406)?|viscosidad(\s*\(.*\))?|propiedades.*|f[ií]sico\s*-?\s*qu[ií]mico.*)$/i;
+
+/**
+ * Corrige los grupos de un componente: una "variable" cuyo nombre es un
+ * encabezado de grupo y que no tiene valores en ninguna muestra pasa a ser el
+ * inicio de un grupo nuevo (y deja de mostrarse como fila). No toca valores.
+ */
+function normalizarGruposComponente(comp) {
+  if (!comp || !Array.isArray(comp.variables) || comp._gruposNormalizados) return comp;
+  const samples = Array.isArray(comp.samples) ? comp.samples.filter(Boolean) : Object.values(comp.samples || {});
+  const tieneValor = (key) => samples.some((sm) => {
+    const v = sm && sm.values ? sm.values[key] : undefined;
+    return v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== '\u00a0';
+  });
+  const out = [];
+  let grupoForzado = '';
+  let grupoOriginalForzado = '';
+  comp.variables.forEach((v) => {
+    if (!v) return;
+    const nombre = String(v.name || '').trim();
+    if (RE_ENCABEZADO_GRUPO.test(nombre) && !v.sublabel && !tieneValor(v.key)) {
+      grupoForzado = nombre;
+      grupoOriginalForzado = v.group;
+      return;
+    }
+    // El grupo forzado dura mientras el Excel no abra otro grupo propio
+    if (grupoForzado && v.group === grupoOriginalForzado) out.push({ ...v, group: grupoForzado });
+    else { if (v.group !== grupoOriginalForzado) grupoForzado = ''; out.push(v); }
+  });
+  comp.variables = out;
+  Object.defineProperty(comp, '_gruposNormalizados', { value: true, enumerable: false });
+  return comp;
+}
 
 let activosMap = {};
 let currentMh = '';
@@ -564,8 +602,8 @@ function parseOilSheet(ws, sheetName) {
     let foundBaseCol = -1;
     for (let c = labelColIdx + 1; c < firstSampleCol; c++) {
       const txt = String(row[c] ?? '').trim();
-      if (/^l[ií]mites$/i.test(txt)) foundLimitCol = c;
-      else if (/^l\.\s*base$/i.test(txt)) foundBaseCol = c;
+      if (/^l[ií]mites?$/i.test(txt)) foundLimitCol = c;
+      else if (/^l\.?\s*base$/i.test(txt)) foundBaseCol = c;
     }
     if (colA && (foundLimitCol >= 0 || foundBaseCol >= 0)) {
       currentGroup = colA;
@@ -1396,6 +1434,7 @@ function pickBestComponentId(compsObj) {
 }
 
 function refreshSelectors() {
+  Object.values(componentsMap || {}).forEach(normalizarGruposComponente);
   const compSel = $('oilCompSelect');
   compSel.innerHTML = '';
   const ids = Object.keys(componentsMap);
@@ -1615,6 +1654,8 @@ async function guardarFichaComponentes(mh, imported) {
     const existentes = Array.isArray(actual.samples) ? actual.samples.filter(Boolean) : Object.values(actual.samples || {});
     const mismasVariables = Array.isArray(actual.variables) && Array.isArray(c.variables) && actual.variables.length === c.variables.length;
     if (!mismasVariables) continue;
+    // Nombres y grupos de variables según el Excel (corrige grupos mal leídos antes)
+    await update(ref(db, ruta), JSON.parse(JSON.stringify({ variables: c.variables })));
     const llaveM = (s) => `${String(s.fecha || '').slice(0, 10)}|${String(s.muestraNro || '').trim()}`;
     const vistos = new Set(existentes.map(llaveM));
     const nuevas = (c.samples || []).filter((s) => !vistos.has(llaveM(s)));
@@ -2148,6 +2189,7 @@ async function exportOilPdf() {
         if (!MH_RE.test(mh) || !comps || typeof comps !== 'object') return;
         Object.entries(comps).forEach(([compId, comp]) => {
           if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
+          normalizarGruposComponente(comp);
           // Tomar la muestra más reciente y filtrar solo componentes con muestras 2026
           let lastIdx = -1;
           let maxDate = '';

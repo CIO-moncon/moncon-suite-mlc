@@ -36,3 +36,10 @@ test('fecha como serial de Excel en texto se convierte y "Valores normales." no 
   assert.ok(re.test('Valor Global mm/s'));
   assert.ok(!re.test('Valores normales.'));
 });
+
+test('aceite: Partículas y Ferrocheck sin "Límites" no quedan dentro de Aditivos', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /function normalizarGruposComponente\(comp\)/);
+  assert.match(src, /ferro\\s\*check/);
+  assert.match(src, /'ferro': \{ icon: 'fa-magnet'/);
+});
