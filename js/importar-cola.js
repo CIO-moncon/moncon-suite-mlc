@@ -87,6 +87,8 @@ function banner(texto, pendientes) {
   x.addEventListener('click', () => el.remove());
   el.append(p, a, x);
   document.body.appendChild(el);
+  // Solo se queda si faltan archivos por importar; si no, se va solo.
+  if (!pendientes) setTimeout(() => el.remove(), 5000);
 }
 
 async function entregarArchivoPendiente() {
