@@ -78,3 +78,9 @@ test('aceite: al cambiar de equipo sin copia local no quedan a la vista los comp
   const src = leer('../js/analisis-aceite.js');
   assert.match(src, /Sin copia local: limpiar al tiro/);
 });
+
+test('aceite: el nombre del componente se muestra con el número del equipo (RE2704 en el MH27204 → RE27204)', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /function etiquetaComponente\(comp, mh\)/);
+  assert.match(src, /etiquetaComponente\(componentsMap\[id\], currentMh\)/);
+});

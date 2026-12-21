@@ -1488,7 +1488,7 @@ function refreshSelectors() {
     opt.value = id;
     const latestD = getLatestSampleDate(componentsMap[id]);
     const latestTxt = latestD ? ` · últ. ${formatDisplayDate(latestD)}` : '';
-    opt.textContent = `${componentsMap[id].label} (${componentsMap[id].samples.length} muestras${latestTxt})`;
+    opt.textContent = `${etiquetaComponente(componentsMap[id], currentMh)} (${componentsMap[id].samples.length} muestras${latestTxt})`;
     compSel.appendChild(opt);
   });
   if (!activeCompId || !componentsMap[activeCompId]) activeCompId = pickBestComponentId(componentsMap);
@@ -1671,6 +1671,20 @@ async function saveCurrentComponent() {
 // (parseOilSheet), mismas llaves y misma regla: nuevas completas, existentes
 // solo campos cambiados.
 // ----------------------------------------------------------------------------
+/**
+ * Nombre a mostrar de un componente. El laboratorio a veces pone en el ID de muestra
+ * un número que no es el del equipo (ej. "RE2704" en el Excel del MH27204). Se muestra
+ * con el número del equipo; el ID original del Excel no se toca en la base.
+ */
+function etiquetaComponente(comp, mh) {
+  const base = String((comp && (comp.label || comp.id)) || '');
+  const num = String(mh || '').toUpperCase().replace(/^MH/, '').replace(/[A-Z]$/, '');
+  if (!num) return base;
+  const m = base.match(/^([A-Z]{1,4})(\d{4,6})\b/i);
+  if (!m || m[2] === num) return base;
+  return `${m[1]}${num}${base.slice(m[0].length)}`;
+}
+
 function mhDeNombreArchivoAceite(nombre) {
   const up = String(nombre || '').toUpperCase();
   const mFile = up.match(/MH\d{3,6}[A-Z]?/);
@@ -2140,7 +2154,7 @@ async function exportOilPdf() {
       status: { text: statusText, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: currentMh || comp.meta.tagEquipo || '—' },
-        { label: 'Componente', value: comp.label || activeCompId },
+        { label: 'Componente', value: etiquetaComponente(comp, currentMh) || activeCompId },
         { label: 'Fecha Muestra', value: s.fecha || '—' },
         { label: 'N° Muestra', value: s.muestraNro || '—' },
         { label: 'Lubricante / litros', value: `${comp.meta.lubricante || '—'} · ${comp.meta.litros || '—'}` },
