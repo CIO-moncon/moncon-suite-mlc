@@ -43,3 +43,9 @@ test('aceite: Partículas y Ferrocheck sin "Límites" no quedan dentro de Aditiv
   assert.match(src, /ferro\\s\*check/);
   assert.match(src, /'ferro': \{ icon: 'fa-magnet'/);
 });
+
+test('aceite: siete bloques fijos en orden', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /'Desgaste PPM',\s*'Contaminación PPM',\s*'Aditivos PPM',\s*'Partículas \(p\/ml\)',\s*'ISO 4406',\s*'Viscosidad',\s*'Ferrocheck'/);
+  assert.match(src, /groups\.sort\(\(a, b\) => ordenBloque\(a\.name\) - ordenBloque\(b\.name\)\)/);
+});

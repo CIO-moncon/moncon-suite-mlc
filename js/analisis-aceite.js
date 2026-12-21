@@ -105,9 +105,40 @@ function normalizarGruposComponente(comp) {
     if (grupoForzado && v.group === grupoOriginalForzado) out.push({ ...v, group: grupoForzado });
     else { if (v.group !== grupoOriginalForzado) grupoForzado = ''; out.push(v); }
   });
-  comp.variables = out;
+  comp.variables = out.map((v) => ({ ...v, group: bloqueAceite(v) }));
   Object.defineProperty(comp, '_gruposNormalizados', { value: true, enumerable: false });
   return comp;
+}
+
+// Siete bloques fijos del informe, siempre en este orden (pedido del usuario 2026-12-21).
+const BLOQUES_ACEITE = [
+  'Desgaste PPM',
+  'Contaminación PPM',
+  'Aditivos PPM',
+  'Partículas (p/ml)',
+  'ISO 4406',
+  'Viscosidad',
+  'Ferrocheck'
+];
+
+/** Bloque fijo al que pertenece una variable, por su nombre (y, si no basta, por el grupo del Excel). */
+function bloqueAceite(v) {
+  const n = String((v && v.name) || '').trim();
+  const g = String((v && v.group) || '').trim();
+  const t = `${n} ${(v && v.sublabel) || ''}`;
+  if (/ferro\s*-?\s*check|ferrograf|\bpq\b|pq\s*index/i.test(t) || /ferro/i.test(g)) return 'Ferrocheck';
+  if (/desgaste\s+(por|severo)|no\s+met[aá]lico|desconocido|part[ií]cul|p\s*\/\s*ml/i.test(n)) return 'Partículas (p/ml)';
+  if (/viscosidad|\bcst\b/i.test(t)) return 'Viscosidad';
+  if (/^\s*>\s*\d+/.test(n) || /iso\s*4406|c[oó]digo\s*iso/i.test(t) || /^iso/i.test(g)) return 'ISO 4406';
+  if (/\((fe|cr|pb|cu|sn|al|ni|ti|ag)\)|^(fierro|hierro|cromo|plomo|cobre|esta[ñn]o|aluminio|n[ií]quel|titanio|plata)\b/i.test(n)) return 'Desgaste PPM';
+  if (/\((si|b|na|v|k)\)|^(silicio|boro|sodio|vanadio|potasio)\b|agua|water|glicol|holl[ií]n/i.test(n)) return 'Contaminación PPM';
+  if (/\((mg|ca|ba|p|zn|mo|mn)\)|^(magnesio|calcio|bario|f[oó]sforo|zinc|molibdeno|manganeso)\b/i.test(n)) return 'Aditivos PPM';
+  if (/desgaste/i.test(g)) return 'Desgaste PPM';
+  if (/contaminaci/i.test(g)) return 'Contaminación PPM';
+  if (/aditivo/i.test(g)) return 'Aditivos PPM';
+  if (/part[ií]cul/i.test(g)) return 'Partículas (p/ml)';
+  if (/viscosidad/i.test(g)) return 'Viscosidad';
+  return g || 'General';
 }
 
 let activosMap = {};
@@ -1064,7 +1095,9 @@ function renderVariableTables() {
     container.appendChild(datosSec);
   }
 
-  // Agrupar variables manteniendo el orden exacto del Excel
+  // Agrupar en los 7 bloques fijos (Desgaste, Contaminación, Aditivos, Partículas,
+  // ISO 4406, Viscosidad, Ferrocheck), en ese orden; dentro de cada bloque, orden del Excel.
+  normalizarGruposComponente(comp);
   const groups = [];
   const groupMap = {};
   comp.variables.forEach((v) => {
@@ -1074,6 +1107,8 @@ function renderVariableTables() {
     }
     groupMap[v.group].vars.push(v);
   });
+  const ordenBloque = (nombre) => { const i = BLOQUES_ACEITE.indexOf(nombre); return i < 0 ? BLOQUES_ACEITE.length : i; };
+  groups.sort((a, b) => ordenBloque(a.name) - ordenBloque(b.name));
 
   groups.forEach((grp) => {
     const iconEntry = Object.entries(GROUP_ICONS).find(([k]) => grp.name.toLowerCase().includes(k));
