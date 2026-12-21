@@ -54,3 +54,7 @@ test('aceite: filas bajas y lectura actual del mismo tamaño que las anteriores;
   assert.match(a, /sec\.open = soloFuera \|\| oilBloqueAbierto\(grp\.name, true\)/);
   assert.match(leer('../css/skin-hark.css'), /input\.oil-actual \{/);
 });
+
+test('aceite: lecturas anteriores en alerta o crítico también se marcan con color', () => {
+  assert.match(leer('../js/analisis-aceite.js'), /const evAnt = evalVariable\(v, val\)/);
+});

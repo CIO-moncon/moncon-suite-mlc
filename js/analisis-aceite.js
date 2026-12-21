@@ -1182,7 +1182,10 @@ function renderVariableTables() {
               class="val-input oil-actual mono text-[11px] font-bold text-slate-900 text-center ${ev.cls}" />
           </td>`;
         }
-        return `<td class="oil-celda py-0.5 px-1 text-center text-slate-600 text-[11px] mono">${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—'}</td>`;
+        const evAnt = evalVariable(v, val);
+        const marca = evAnt.level >= 2 ? `<span class="oil-marca ${evAnt.cls}" title="${escapeHtml(evAnt.state)}">` : '';
+        const texto = val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—';
+        return `<td class="oil-celda py-0.5 px-1 text-center text-slate-600 text-[11px] mono">${marca ? `${marca}${texto}</span>` : texto}</td>`;
       }).join('');
 
       return `
