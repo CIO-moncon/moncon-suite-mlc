@@ -102,7 +102,9 @@ test('Etapa 4: contraste WCAG 2.2 AA en las 6 fases y los 4 modos', () => {
     for (const modo of MODOS_TEMA) {
       const eff = modo === 'auto'
         ? faseVars
-        : (modo === 'turno-noche' ? modeBlocks['turno-noche'] : modeBlocks[modo]);
+        : (modo === 'turno-noche' ? modeBlocks['turno-noche']
+          : modo === 'terreno' ? (['madrugada', 'noche'].includes(fase) ? modeBlocks.oscuro : modeBlocks.claro)
+          : modeBlocks[modo]);
 
       const bgMid = parseColor(eff['--dia-bg-mid']);
       const cardBg = blend(parseColor(eff['--dia-glass-bg']), bgMid);
@@ -140,6 +142,12 @@ test('Etapa 4: js/tema-dia.js calcula sol real de Vallenar y 6 fases válidas', 
   const turnoInactivo = resolverEstadoTema('turno-noche', new Date('2026-12-18T15:00:00Z'));
   assert.equal(turnoInactivo.turnoNocheActivo, false);
   assert.equal(turnoInactivo.temaEfectivo, 'light');
+
+
+  const terrenoDia = resolverEstadoTema('terreno', new Date(Date.UTC(2026, 11, 18, 15, 0))); // 12:00 Chile
+  assert.equal(terrenoDia.temaEfectivo, 'light');
+  const terrenoNoche = resolverEstadoTema('terreno', new Date(Date.UTC(2026, 11, 19, 4, 0))); // 01:00 Chile
+  assert.equal(terrenoNoche.temaEfectivo, 'dark');
 });
 
 test('Etapa 4: todas las páginas HTML enlazan tema-dia y tarjetas; vistas densas usan zona neutra', () => {

@@ -9,6 +9,7 @@
 //     * 'claro'       → claro fijo
 //     * 'oscuro'      → oscuro fijo
 //     * 'turno-noche' → oscuro de bajo brillo entre 21:00 y 07:00
+//     * 'terreno'     → alto contraste: blanco y negro de día, negro y ámbar de noche
 // - Se revisa cada 5 minutos y expone window.MonconTemaDia.
 // ============================================================================
 
@@ -18,7 +19,7 @@ export const ZONA_HORARIA = 'America/Santiago';
 export const STORAGE_KEY_MODO = 'moncon_tema_modo';
 
 export const FASES_DIA = ['madrugada', 'amanecer', 'manana', 'tarde', 'atardecer', 'noche'];
-export const MODOS_TEMA = ['auto', 'claro', 'oscuro', 'turno-noche'];
+export const MODOS_TEMA = ['auto', 'claro', 'oscuro', 'turno-noche', 'terreno'];
 
 const FASE_LABELS = {
   madrugada: 'Madrugada',
@@ -33,7 +34,8 @@ const MODO_LABELS = {
   auto: 'Automático',
   claro: 'Claro fijo',
   oscuro: 'Oscuro fijo',
-  'turno-noche': 'Turno noche (21–07 h)'
+  'turno-noche': 'Turno noche (21–07 h)',
+  terreno: 'Terreno (alto contraste)'
 };
 
 const RAD = Math.PI / 180;
@@ -198,15 +200,19 @@ export function aplicarTemaDia(modoOpcional = null, fecha = new Date()) {
   root.setAttribute('data-tema-efectivo', estado.temaEfectivo);
   root.setAttribute('data-turno-noche-activo', String(estado.turnoNocheActivo));
   root.setAttribute('data-theme', estado.temaEfectivo);
-  // Barra del sistema (celular) del color del cielo de arriba, como Hark.
+  // Barra del sistema (celular) del mismo color que el encabezado.
   try {
-    const colores = { manana: '#3f8fd4', tarde: '#1f4f7a', amanecer: '#3a4a7a', atardecer: '#3a4a7a', noche: '#0e1426', madrugada: '#0e1426' };
-    const color = estado.temaEfectivo === 'dark' ? '#0e1426' : (colores[estado.fase] || '#1f4f7a');
+    let color = estado.temaEfectivo === 'dark' ? '#16191c' : '#1f252c';
+    if (estado.modo === 'terreno') color = '#000000';
+    if (estado.turnoNocheActivo) color = '#0e1012';
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     metas.forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', color); });
-    let meta = metas[0];
-    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
-    meta.setAttribute('content', color);
+    if (!metas.length) {
+      const meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      meta.setAttribute('content', color);
+      document.head.appendChild(meta);
+    }
   } catch (e) {}
   if (document.body) {
     document.body.classList.add('ciclo-dia-activo');

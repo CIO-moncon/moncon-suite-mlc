@@ -2086,373 +2086,300 @@ html[data-skin="hark"] #areaComplianceGrid button.area-card {
   html[data-skin="hark"] header.glass-header > div > div:last-child > button[onclick^="resetToBaseHistory"] { order: 1; }
 }
 
-/* ============================================================================
- * FONDO QUE SIGUE LA HORA (2026-12-20)
- * Como el fondo de Hark: tonos cálidos y neutros (sin azul ni morado), más
- * claro en la mañana y oscureciéndose a lo largo del día. Leve degradado de
- * 160deg en vez de un color plano. Las tarjetas y los colores ISA no cambian.
- * ============================================================================ */
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="amanecer"] {
-  --dia-bg-top: #f8f0e6; --dia-bg-mid: #f3eade; --dia-bg-bot: #ece1d4;
-  --hark-bg: #f3eade; --mp-bg: #f3eade;
-}
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="manana"] {
-  --dia-bg-top: #fcfbf8; --dia-bg-mid: #f7f5f1; --dia-bg-bot: #f1ede7;
-  --hark-bg: #f7f5f1; --mp-bg: #f7f5f1;
-}
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="tarde"] {
-  --dia-bg-top: #f3f0eb; --dia-bg-mid: #ece8e1; --dia-bg-bot: #e5dfd6;
-  --hark-bg: #ece8e1; --mp-bg: #ece8e1;
-}
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="atardecer"] {
-  --dia-bg-top: #ece4da; --dia-bg-mid: #e4dacd; --dia-bg-bot: #dacdbe;
-  --hark-bg: #e4dacd; --mp-bg: #e4dacd;
-}
-/* Claro fijo de noche o madrugada: el tono de la tarde, sin encandilar */
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]):is([data-fase-dia="noche"], [data-fase-dia="madrugada"]) {
-  --dia-bg-top: #ebe7e0; --dia-bg-mid: #e5e0d8; --dia-bg-bot: #ddd7cd;
-  --hark-bg: #e5e0d8; --mp-bg: #e5e0d8;
-}
-
-/* Oscuro: noche cálida y suave (no negro); la madrugada es lo más oscuro.
- * Las tarjetas suben un tono para despegarse del fondo. */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] {
-  --dia-bg-top: #2b2825; --dia-bg-mid: #24211f; --dia-bg-bot: #1d1b19;
-  --hark-bg: #24211f; --mp-bg: #24211f;
-  --mp-surface: #2d2a27; --mp-surface-2: #35322e; --mp-surface-elevated: #35322e;
-  --mp-hero-bg: #2d2a27; --hark-data-bg: #2d2a27;
-}
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="madrugada"] {
-  --dia-bg-top: #221f1d; --dia-bg-mid: #1c1a18; --dia-bg-bot: #171514;
-  --hark-bg: #1c1a18; --mp-bg: #1c1a18;
-  --mp-surface: #262321; --mp-surface-2: #2e2b28; --mp-surface-elevated: #2e2b28;
-  --mp-hero-bg: #262321; --hark-data-bg: #262321;
-}
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="atardecer"] {
-  --dia-bg-top: #35302b; --dia-bg-mid: #2c2824; --dia-bg-bot: #24211e;
-  --hark-bg: #2c2824; --mp-bg: #2c2824;
-  --mp-surface: #36322d; --mp-surface-2: #3e3a35; --mp-surface-elevated: #3e3a35;
-  --mp-hero-bg: #36322d; --hark-data-bg: #36322d;
-}
-/* El degradado va en <html> y el <body> queda transparente, para que las luces
- * del fondo vivo (body::before, z-index -1) se vean entre el fondo y el contenido. */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia],
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
-  background: linear-gradient(160deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
-  background-color: var(--dia-bg-mid) !important;
-  min-height: 100%;
-}
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] body,
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] body,
-html[data-skin="hark"][data-fase-dia] body.ciclo-dia-activo,
-html[data-skin="hark"][data-fase-dia] body.mp-module {
-  background: transparent !important;
-  background-color: transparent !important;
-}
-
-/* ============================================================================
- * FONDO VIVO (2026-12-20)
- * Luces cálidas y difusas que se desplazan lento detrás del contenido, con el
- * color de la hora: sol suave en la mañana, arena en la tarde, ámbar y rosa
- * al atardecer y un resplandor tenue de noche. Sin azul ni morado. No toca
- * las tarjetas ni los colores de alarma; se apaga con "reducir movimiento".
- * ============================================================================ */
-html[data-skin="hark"] {
-  --vivo-a: rgba(255, 214, 160, 0.55);
-  --vivo-b: rgba(255, 236, 200, 0.60);
-  --vivo-c: rgba(240, 200, 170, 0.40);
-}
-html[data-skin="hark"][data-fase-dia="amanecer"] { --vivo-a: rgba(255, 196, 160, 0.60); --vivo-b: rgba(255, 226, 190, 0.60); --vivo-c: rgba(246, 186, 170, 0.45); }
-html[data-skin="hark"][data-fase-dia="manana"]   { --vivo-a: rgba(255, 224, 170, 0.55); --vivo-b: rgba(255, 244, 214, 0.70); --vivo-c: rgba(250, 214, 180, 0.40); }
-html[data-skin="hark"][data-fase-dia="tarde"]    { --vivo-a: rgba(240, 206, 160, 0.50); --vivo-b: rgba(236, 222, 196, 0.55); --vivo-c: rgba(226, 190, 160, 0.40); }
-html[data-skin="hark"][data-fase-dia="atardecer"]{ --vivo-a: rgba(244, 170, 120, 0.55); --vivo-b: rgba(236, 160, 150, 0.45); --vivo-c: rgba(214, 150, 110, 0.45); }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) { --vivo-a: rgba(196, 140, 90, 0.22); --vivo-b: rgba(160, 110, 80, 0.18); --vivo-c: rgba(120, 90, 70, 0.20); }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="madrugada"] { --vivo-a: rgba(160, 110, 70, 0.14); --vivo-b: rgba(120, 90, 70, 0.12); --vivo-c: rgba(100, 80, 64, 0.14); }
-
-html[data-skin="hark"] body::before {
-  content: "";
-  position: fixed;
-  inset: -20vmax;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(38vmax 38vmax at 18% 22%, var(--vivo-a), transparent 70%),
-    radial-gradient(42vmax 42vmax at 82% 30%, var(--vivo-b), transparent 70%),
-    radial-gradient(46vmax 46vmax at 55% 88%, var(--vivo-c), transparent 70%);
-  filter: blur(40px);
-  animation: hark-fondo-vivo 48s ease-in-out infinite alternate;
-  transition: opacity 2s ease;
-  will-change: transform;
-}
-@keyframes hark-fondo-vivo {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  33%  { transform: translate3d(4vmax, -3vmax, 0) rotate(8deg) scale(1.06); }
-  66%  { transform: translate3d(-3vmax, 3vmax, 0) rotate(-6deg) scale(0.97); }
-  100% { transform: translate3d(2vmax, 4vmax, 0) rotate(4deg) scale(1.04); }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-skin="hark"] body::before { animation: none; }
-}
-/* Modo TV e impresión: fondo quieto */
-html[data-skin="hark"].tv-mode body::before { animation: none; }
-@media print { html[data-skin="hark"] body::before { display: none; } }
-
 /* La carga de Excel vive en la página Importar: en cada módulo se ocultan los
  * botones de carga y de plantilla (el <input> sigue en la página para que la
  * cola de Importar le entregue el archivo). */
 html body :is(label, button, a, div).moncon-oculto-importar.moncon-oculto-importar { display: none !important; }
 
 /* ============================================================================
- * CIELO DE HARK (2026-12-20, pedido del usuario con captura de Hark)
- * Fondo fotográfico de cielo que cambia con la hora (mañana, tarde, atardecer,
- * noche) y tarjetas translúcidas con desenfoque encima, esquinas de 28 px.
- * Reemplaza el degradado cálido y las luces del "fondo vivo". Los colores de
- * alarma ISA-18.2 no cambian; las tablas quedan casi sólidas para leer bien.
+ * TEMA SALA DE CONTROL Y TERRENO (2026-12-21)
+ * ----------------------------------------------------------------------------
+ * Reemplaza los ensayos de cielo, fondo vivo y estilo Hark. Sólo cambia
+ * colores y forma; no mueve datos ni lógica. Criterio ISA-101 (HMI de alto
+ * rendimiento): fondo plano y neutro, color sólo para estados; los colores de
+ * alarma ISA-18.2 (rojo, ámbar, amarillo, verde) no se tocan.
+ *
+ *   Sala, oscuro .... grafito acero (#121417 / tarjetas #1a1d21)
+ *   Sala, claro ..... gris claro (#eceef1 / tarjetas blancas)
+ *   Turno noche ..... grafito de bajo brillo entre 21:00 y 07:00
+ *   Terreno, día .... blanco y negro de alto contraste, botones grandes
+ *   Terreno, noche .. negro con texto ámbar pálido (no encandila)
+ *
+ * Contrastes (WCAG 2.2) sobre la tarjeta de cada modo: texto ≥ 12:1,
+ * texto secundario ≥ 5:1.
  * ============================================================================ */
-html[data-skin="hark"] { --cielo-img: url("../assets/cielo-tarde.webp"); --cielo-velo: rgba(10, 14, 30, 0.10); }
-html[data-skin="hark"][data-fase-dia="manana"] { --cielo-img: url("../assets/cielo-manana.webp"); --cielo-velo: rgba(255, 255, 255, 0.06); }
-html[data-skin="hark"][data-fase-dia="tarde"] { --cielo-img: url("../assets/cielo-tarde.webp"); --cielo-velo: rgba(255, 255, 255, 0.04); }
-html[data-skin="hark"]:is([data-fase-dia="amanecer"], [data-fase-dia="atardecer"]) { --cielo-img: url("../assets/cielo-atardecer.webp"); --cielo-velo: rgba(20, 16, 30, 0.08); }
-html[data-skin="hark"]:is([data-fase-dia="noche"], [data-fase-dia="madrugada"]) { --cielo-img: url("../assets/cielo-noche.webp"); --cielo-velo: rgba(6, 10, 26, 0.18); }
-/* Oscuro fijo de día: también el cielo de noche */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) { --cielo-img: url("../assets/cielo-noche.webp"); --cielo-velo: rgba(6, 10, 26, 0.18); }
 
-html[data-skin="hark"][data-fase-dia],
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia],
+/* ---------- Sala, oscuro: grafito acero ---------- */
+html[data-skin="hark"][data-theme="dark"],
+html[data-skin="hark"][data-tema-efectivo="dark"],
+html[data-skin="hark"][data-theme="dark"][data-fase-dia],
+html[data-skin="hark"][data-tema-efectivo="dark"][data-fase-dia] {
+  --hark-bg: #121417;
+  --hark-text: #e6e8eb;
+  --hark-text-muted: #9ba1a8;
+  --hark-fill: #e6e8eb;
+  --hark-fill-text: #121417;
+  --hark-fill-86: rgba(230, 232, 235, 0.9);
+  --hark-tint: #262a30;
+  --hark-line: rgba(230, 232, 235, 0.12);
+  --hark-line-soft: rgba(230, 232, 235, 0.06);
+  --hark-glass-bg: #1a1d21;
+  --hark-glass-border: rgba(230, 232, 235, 0.08);
+  --hark-glass-shadow: none;
+  --hark-data-bg: #1a1d21;
+  --hark-chrome-bg: #16191c;
+  --hark-chrome-border: rgba(230, 232, 235, 0.08);
+  --hark-chrome-text: #e6e8eb;
+  --hark-chrome-text-muted: #9ba1a8;
+  --hark-chrome-tint: #22262b;
+  --hark-chrome-line: rgba(230, 232, 235, 0.16);
+  --hark-skel-a: rgba(230, 232, 235, 0.05);
+  --hark-skel-b: rgba(230, 232, 235, 0.11);
+
+  --dia-bg-top: #121417;
+  --dia-bg-mid: #121417;
+  --dia-bg-bot: #121417;
+  --dia-glass-bg: #1a1d21;
+  --dia-glass-border: rgba(230, 232, 235, 0.08);
+  --dia-glass-shadow: none;
+  --dia-glass-blur: 0px;
+  --dia-glass-radius: 12px;
+  --dia-text: #e6e8eb;
+  --dia-text-muted: #9ba1a8;
+  --dia-border-strong: rgba(230, 232, 235, 0.42);
+
+  --mp-bg: #121417;
+  --mp-surface: #1a1d21;
+  --mp-surface-2: #22262b;
+  --mp-surface-elevated: #22262b;
+  --mp-header-bg: #16191c;
+  --mp-hero-bg: #1a1d21;
+  --mp-shadow: none;
+  --mp-shadow-hover: 0 0 0 1px rgba(230, 232, 235, 0.14);
+  --mp-row-hover: rgba(230, 232, 235, 0.04);
+
+  /* Acento acero (sólo selección y foco, nunca un estado) */
+  --mp-accent: #3a4552;
+  --mp-accent-text: #c5d0db;
+  --mp-accent-bg: rgba(160, 178, 196, 0.12);
+  --mp-accent-border: rgba(160, 178, 196, 0.38);
+  --moncon-acento: #3a4552;
+
+  --chart-grid: rgba(230, 232, 235, 0.08);
+}
+
+/* ---------- Sala, claro ---------- */
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]),
 html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
-  background: linear-gradient(var(--cielo-velo), var(--cielo-velo)), var(--cielo-img) center / cover no-repeat fixed, #1b2238 !important;
-}
-html[data-skin="hark"] body::before { display: none !important; animation: none !important; }
+  --hark-bg: #eceef1;
+  --hark-text: #15181c;
+  --hark-text-muted: #56606b;
+  --hark-fill: #1f252c;
+  --hark-fill-text: #ffffff;
+  --hark-fill-86: rgba(31, 37, 44, 0.92);
+  --hark-tint: #e6e9ed;
+  --hark-line: rgba(21, 24, 28, 0.13);
+  --hark-line-soft: rgba(21, 24, 28, 0.06);
+  --hark-glass-bg: #ffffff;
+  --hark-glass-border: rgba(21, 24, 28, 0.10);
+  --hark-glass-shadow: none;
+  --hark-data-bg: #ffffff;
+  --hark-chrome-bg: #1f252c;
+  --hark-chrome-border: rgba(255, 255, 255, 0.08);
+  --hark-chrome-text: #f3f4f6;
+  --hark-chrome-text-muted: #b9c0c8;
+  --hark-chrome-tint: rgba(255, 255, 255, 0.10);
+  --hark-chrome-line: rgba(255, 255, 255, 0.18);
 
-/* Claro (día): tarjetas blancas translúcidas */
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
-  --mp-surface: rgba(255, 255, 255, 0.80);
-  --hark-data-bg: rgba(255, 255, 255, 0.86);
-  --mp-hero-bg: rgba(255, 255, 255, 0.80);
-  --hark-glass-border: rgba(255, 255, 255, 0.55);
-}
-/* Oscuro (noche): azul marino translúcido como Hark */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] {
-  --mp-surface: rgba(30, 35, 58, 0.78);
-  --mp-surface-2: rgba(40, 46, 72, 0.82);
-  --mp-surface-elevated: rgba(40, 46, 72, 0.90);
-  --mp-hero-bg: rgba(30, 35, 58, 0.78);
-  --hark-data-bg: rgba(30, 35, 58, 0.86);
-  --hark-tint: rgba(255, 255, 255, 0.08);
-  --hark-line: rgba(255, 255, 255, 0.12);
-  --hark-line-soft: rgba(255, 255, 255, 0.07);
-  --hark-chrome-bg: rgba(24, 28, 48, 0.72);
-  --hark-glass-bg: rgba(30, 35, 58, 0.72);
-  --hark-glass-border: rgba(255, 255, 255, 0.08);
-}
+  --dia-bg-top: #eceef1;
+  --dia-bg-mid: #eceef1;
+  --dia-bg-bot: #eceef1;
+  --dia-glass-bg: #ffffff;
+  --dia-glass-border: rgba(21, 24, 28, 0.10);
+  --dia-glass-shadow: none;
+  --dia-glass-blur: 0px;
+  --dia-glass-radius: 12px;
+  --dia-text: #15181c;
+  --dia-text-muted: #56606b;
+  --dia-border-strong: rgba(21, 24, 28, 0.45);
 
-/* Tarjetas: vidrio con desenfoque y esquinas de 28 px */
-html[data-skin="hark"] :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
-  border-radius: 28px !important;
-  -webkit-backdrop-filter: blur(24px) saturate(1.3) !important;
-  backdrop-filter: blur(24px) saturate(1.3) !important;
-}
-html[data-skin="hark"] main :is(.bg-white, .bg-slate-50).rounded-xl,
-html[data-skin="hark"] main :is(.bg-white, .bg-slate-50).rounded-2xl {
-  border-radius: 24px !important;
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  backdrop-filter: blur(24px) saturate(1.3);
-}
-/* Encabezado: píldora translúcida como la barra Inicio / Chat / Proyectos */
-html[data-skin="hark"] header.glass-header {
-  border-radius: 32px !important;
-  border-color: var(--hark-glass-border) !important;
-}
-/* Texto que va directo sobre el cielo (fuera de tarjetas): blanco con sombra suave */
-html[data-skin="hark"] body > div:first-child > a,
-html[data-skin="hark"] body > footer,
-html[data-skin="hark"] body > footer * {
-  color: rgba(255, 255, 255, 0.88) !important;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
-}
-html[data-skin="hark"] body > footer > div { border-color: rgba(255, 255, 255, 0.2) !important; }
-@media print {
-  html[data-skin="hark"][data-fase-dia] { background: #fff !important; }
+  --mp-bg: #eceef1;
+  --mp-surface: #ffffff;
+  --mp-surface-2: #f4f5f7;
+  --mp-surface-elevated: #ffffff;
+  --mp-header-bg: #1f252c;
+  --mp-hero-bg: #ffffff;
+  --mp-shadow: 0 1px 2px rgba(21, 24, 28, 0.05);
+  --mp-shadow-hover: 0 0 0 1px rgba(21, 24, 28, 0.16), 0 2px 6px rgba(21, 24, 28, 0.06);
+  --mp-row-hover: rgba(21, 24, 28, 0.035);
+
+  --mp-accent: #3d4f63;
+  --mp-accent-text: #2f3f51;
+  --mp-accent-bg: rgba(61, 79, 99, 0.08);
+  --mp-accent-border: rgba(61, 79, 99, 0.32);
+  --moncon-acento: #3d4f63;
+
+  --chart-grid: rgba(21, 24, 28, 0.08);
+  background-color: #eceef1;
 }
 
-/* ============================================================================
- * REESTRUCTURA AL ESTILO HARK (2026-12-21, pedido con capturas del Inicio de Hark)
- * - Tarjetas sin borde, sólo sombra suave; color azul marino casi opaco de noche.
- * - Dentro de una tarjeta, las cajas y campos son "baldosas" más oscuras, sin
- *   borde (como Nublado / Atardecer en Hark).
- * - Botones y filtros: píldoras; la activa es blanca con texto oscuro.
- * - Títulos de página y de sección con serif (Newsreader, OFL) como
- *   «Invita a tus amigos»; el resto en Geist con pesos medios, no negritas.
- * - Márgenes laterales de 16 px y aire entre tarjetas.
- * ============================================================================ */
-@font-face {
-  font-family: 'Newsreader';
-  src: url('./fonts/Newsreader-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-html[data-skin="hark"] { --hark-serif: 'Newsreader', Georgia, 'Times New Roman', serif; }
-
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] {
-  --mp-surface: rgba(34, 37, 56, 0.92);
-  --hark-data-bg: rgba(34, 37, 56, 0.92);
-  --mp-hero-bg: rgba(34, 37, 56, 0.92);
-  --mp-surface-2: #1c1e2c;
-  --hark-tile: #1c1e2c;
-  --hark-tile-hover: #24273a;
-  --hark-pill: rgba(255, 255, 255, 0.08);
-  --hark-pill-hover: rgba(255, 255, 255, 0.14);
-  --hark-text: #f5f5f7;
-  --hark-text-muted: #a3a6b8;
-  --mp-text: #f5f5f7;
-  --mp-text-muted: #a3a6b8;
-  --mp-border: transparent;
-  --mp-accent: #f5f5f7;
-  --mp-accent-text: #f5f5f7;
-  --mp-accent-bg: rgba(255, 255, 255, 0.10);
-  --mp-accent-border: rgba(255, 255, 255, 0.28);
-  --hark-card-shadow: 0 10px 30px rgba(4, 6, 18, 0.35);
-}
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
-  --mp-surface: rgba(255, 255, 255, 0.90);
-  --hark-data-bg: rgba(255, 255, 255, 0.92);
-  --hark-tile: rgba(240, 241, 245, 0.95);
-  --hark-tile-hover: #e8e9ee;
-  --hark-pill: rgba(20, 22, 34, 0.06);
-  --hark-pill-hover: rgba(20, 22, 34, 0.10);
-  --mp-border: transparent;
-  --hark-card-shadow: 0 10px 30px rgba(20, 30, 60, 0.12);
+/* ---------- Turno noche (21:00 a 07:00): grafito de bajo brillo ---------- */
+html[data-skin="hark"][data-modo-tema="turno-noche"][data-turno-noche-activo="true"],
+html[data-skin="hark"][data-modo-tema="turno-noche"][data-turno-noche-activo="true"][data-fase-dia] {
+  --hark-bg: #0a0b0d;
+  --hark-text: #c3c7cc;
+  --hark-text-muted: #868c93;
+  --hark-fill: #c3c7cc;
+  --hark-fill-text: #0a0b0d;
+  --hark-tint: #1b1e22;
+  --hark-line: rgba(195, 199, 204, 0.10);
+  --hark-line-soft: rgba(195, 199, 204, 0.05);
+  --hark-glass-bg: #111316;
+  --hark-data-bg: #111316;
+  --hark-chrome-bg: #0e1012;
+  --hark-chrome-text: #c3c7cc;
+  --hark-chrome-text-muted: #868c93;
+  --hark-chrome-tint: #1b1e22;
+  --dia-bg-top: #0a0b0d;
+  --dia-bg-mid: #0a0b0d;
+  --dia-bg-bot: #0a0b0d;
+  --dia-glass-bg: #111316;
+  --dia-text: #c3c7cc;
+  --dia-text-muted: #868c93;
+  --mp-bg: #0a0b0d;
+  --mp-surface: #111316;
+  --mp-surface-2: #171a1e;
+  --mp-surface-elevated: #171a1e;
+  --mp-header-bg: #0e1012;
+  --mp-hero-bg: #111316;
+  --mp-accent-text: #aab4bf;
+  --chart-grid: rgba(195, 199, 204, 0.06);
 }
 
-/* Tarjetas: sin borde, sombra suave */
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero, .rounded-2xl.bg-white, .rounded-xl.bg-white) {
-  border-color: transparent !important;
-  box-shadow: var(--hark-card-shadow) !important;
-}
-html[data-skin="hark"] main { padding-left: 16px !important; padding-right: 16px !important; }
-html[data-skin="hark"] main > * + * { margin-top: 16px; }
-
-/* Cajas dentro de tarjetas: baldosas sin borde */
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .card, .rounded-2xl, .rounded-xl) :is(.rounded-lg, .rounded-xl, .rounded-2xl)[class*="border"]:not(button):not([class*="bg-rose"]):not([class*="bg-amber"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-green"]) {
-  background-color: var(--hark-tile) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  border-radius: 20px !important;
-}
-
-/* Campos de texto, fecha y listas: baldosa sin borde */
-html[data-skin="hark"] main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
-  background-color: var(--hark-tile) !important;
-  border-color: transparent !important;
-  border-radius: 16px !important;
-  color: var(--hark-text) !important;
-  box-shadow: none !important;
-}
-html[data-skin="hark"] main :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--mp-accent-border) !important;
-  outline-offset: 1px;
-}
-html[data-skin="hark"] main :is(input, textarea)::placeholder { color: var(--hark-text-muted) !important; opacity: 1; }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main input[type="date"] { color-scheme: dark; }
-
-/* Botones: píldoras translúcidas; activos en blanco */
-html[data-skin="hark"] main button:not([class*="bg-rose"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not(.mp-chip):not([role="switch"]):not([role="tab"]) {
-  border-radius: 999px !important;
-}
-html[data-skin="hark"] main button:is(.bg-white, [class*="bg-white/"], [class*="bg-slate-1"], [class*="bg-slate-5"], .mp-btn):not([aria-pressed="true"]):not(.is-active) {
-  background-color: var(--hark-pill) !important;
-  border-color: transparent !important;
-  color: var(--hark-text) !important;
-}
-html[data-skin="hark"] main button:is(.bg-white, [class*="bg-white/"], [class*="bg-slate-1"], [class*="bg-slate-5"], .mp-btn):not([aria-pressed="true"]):not(.is-active):hover {
-  background-color: var(--hark-pill-hover) !important;
-}
-html[data-skin="hark"] main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) {
-  background-color: #f5f5f7 !important;
-  border-color: #f5f5f7 !important;
-  color: #1d1d1f !important;
-}
-html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]) main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) {
-  background-color: #1d1d1f !important;
-  border-color: #1d1d1f !important;
-  color: #f5f5f7 !important;
-}
-html[data-skin="hark"] main :is(button, a)[aria-pressed="true"] * { color: inherit !important; }
-
-/* El acento ya no es café: textos con acento en blanco (oscuro) */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) :is([class*="text-[var(--mp-accent)]"]) { color: #f5f5f7 !important; }
-
-/* Tipografía: serif en títulos, pesos medios en el resto */
-html[data-skin="hark"] header.glass-header h1,
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > h2:first-child,
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > div:first-child > h2,
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) > div:first-child > div > h2,
-html[data-skin="hark"] .mp-hero h1,
-html[data-skin="hark"] .mp-hero h2 {
-  font-family: var(--hark-serif) !important;
-  font-weight: 500 !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-}
-html[data-skin="hark"] header.glass-header h1 { font-size: 24px !important; line-height: 1.15 !important; }
-html[data-skin="hark"] main :is(.glass-card, .mp-card, .card) h2 { font-size: 20px !important; line-height: 1.25 !important; }
-html[data-skin="hark"] main :is(.font-extrabold, .font-black) { font-weight: 600 !important; }
-html[data-skin="hark"] main .font-bold:not(.mp-chip):not([class*="text-rose"]):not([class*="text-amber"]):not([class*="text-emerald"]) { font-weight: 600 !important; }
-html[data-skin="hark"] main :is(.uppercase) { text-transform: none !important; letter-spacing: 0 !important; }
-
-/* Tablas: filas separadas por línea muy suave, sin cajas */
-html[data-skin="hark"] main table :is(th, td) { border-color: var(--hark-line-soft) !important; }
-html[data-skin="hark"] main table thead th { color: var(--hark-text-muted) !important; font-weight: 500 !important; }
-@media (max-width: 640px) {
-  html[data-skin="hark"] header.glass-header h1 { font-size: 19px !important; }
-  html[data-skin="hark"] main { padding-left: 12px !important; padding-right: 12px !important; }
+/* ---------- Terreno, día: alto contraste para leer al sol ---------- */
+html[data-skin="hark"][data-modo-tema="terreno"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]),
+html[data-skin="hark"][data-modo-tema="terreno"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] {
+  --hark-bg: #f2f2f2;
+  --hark-text: #000000;
+  --hark-text-muted: #33383e;
+  --hark-fill: #000000;
+  --hark-fill-text: #ffffff;
+  --hark-tint: #e4e4e4;
+  --hark-line: rgba(0, 0, 0, 0.28);
+  --hark-line-soft: rgba(0, 0, 0, 0.14);
+  --hark-glass-bg: #ffffff;
+  --hark-data-bg: #ffffff;
+  --hark-chrome-bg: #000000;
+  --hark-chrome-text: #ffffff;
+  --hark-chrome-text-muted: #d0d0d0;
+  --dia-bg-top: #f2f2f2;
+  --dia-bg-mid: #f2f2f2;
+  --dia-bg-bot: #f2f2f2;
+  --dia-glass-bg: #ffffff;
+  --dia-text: #000000;
+  --dia-text-muted: #33383e;
+  --mp-bg: #f2f2f2;
+  --mp-surface: #ffffff;
+  --mp-surface-2: #f2f2f2;
+  --mp-header-bg: #000000;
+  --mp-hero-bg: #ffffff;
+  --mp-accent: #000000;
+  --mp-accent-text: #000000;
+  --mp-accent-bg: rgba(0, 0, 0, 0.08);
+  --mp-accent-border: rgba(0, 0, 0, 0.5);
+  --moncon-acento: #000000;
 }
 
-/* ---------- Ajustes tras captura del Centro 360° (2026-12-21) ---------- */
-/* Las tarjetas van directo sobre el cielo: el <main> y las zonas de datos no
- * pintan un panel de fondo (era la "tarjeta grande" detrás de todo). */
-html[data-skin="hark"] main,
-html[data-skin="hark"] [data-zona-datos],
+/* ---------- Terreno, noche: negro con texto ámbar pálido ---------- */
+html[data-skin="hark"][data-modo-tema="terreno"][data-theme="dark"],
+html[data-skin="hark"][data-modo-tema="terreno"][data-tema-efectivo="dark"][data-fase-dia] {
+  --hark-bg: #000000;
+  --hark-text: #f3dcb0;
+  --hark-text-muted: #c9a66b;
+  --hark-fill: #f3dcb0;
+  --hark-fill-text: #000000;
+  --hark-tint: #1a1712;
+  --hark-line: rgba(243, 220, 176, 0.22);
+  --hark-line-soft: rgba(243, 220, 176, 0.10);
+  --hark-glass-bg: #0c0c0c;
+  --hark-data-bg: #0c0c0c;
+  --hark-chrome-bg: #000000;
+  --hark-chrome-text: #f3dcb0;
+  --hark-chrome-text-muted: #c9a66b;
+  --hark-chrome-tint: #1a1712;
+  --dia-bg-top: #000000;
+  --dia-bg-mid: #000000;
+  --dia-bg-bot: #000000;
+  --dia-glass-bg: #0c0c0c;
+  --dia-text: #f3dcb0;
+  --dia-text-muted: #c9a66b;
+  --mp-bg: #000000;
+  --mp-surface: #0c0c0c;
+  --mp-surface-2: #161410;
+  --mp-surface-elevated: #161410;
+  --mp-header-bg: #000000;
+  --mp-hero-bg: #0c0c0c;
+  --mp-accent: #3a3224;
+  --mp-accent-text: #f3dcb0;
+  --mp-accent-bg: rgba(243, 220, 176, 0.10);
+  --mp-accent-border: rgba(243, 220, 176, 0.40);
+  --moncon-acento: #3a3224;
+  --chart-grid: rgba(243, 220, 176, 0.10);
+}
+
+/* ---------- Fondo plano en todos los modos ---------- */
+html[data-skin="hark"],
+html[data-skin="hark"] body,
+html[data-skin="hark"] body.ciclo-dia-activo,
+html[data-skin="hark"][data-theme="dark"] body,
+html[data-skin="hark"][data-tema-efectivo="dark"] body {
+  background: var(--hark-bg) !important;
+  background-color: var(--hark-bg) !important;
+}
 html[data-skin="hark"] body.ciclo-dia-activo [data-zona-datos="neutra"] {
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
 }
 
-/* Encabezado oscuro como la barra de Hark: azul marino translúcido, sin borde */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header {
-  background: rgba(22, 25, 42, 0.72) !important;
-  border-color: transparent !important;
+/* ---------- Forma: tarjetas planas, borde fino, radio 12 px ---------- */
+html[data-skin="hark"] :is(.glass-card, .mp-card, .dia-tarjeta, .card, .module-card, .kpi-exec-card, .mp-hero) {
+  border-radius: 12px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(a, h1, p, span) { color: #f5f5f7 !important; }
-html[data-skin="hark"] header.glass-header :is(button, .dia-btn, .mp-btn, select):not(#syncBadge) {
-  border-color: transparent !important;
+html[data-skin="hark"] :is(.glass-card:not(.mp-card), .dia-tarjeta, .card, .module-card, .kpi-exec-card) {
+  box-shadow: var(--mp-shadow) !important;
 }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(button, .dia-btn, .mp-btn, select):not(#syncBadge) {
-  background: #23263a !important;
-  color: #f5f5f7 !important;
+html[data-skin="hark"] header.glass-header {
+  border-radius: 12px !important;
+  background: var(--hark-chrome-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
 }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) header.glass-header :is(button, .dia-btn, .mp-btn):not(#syncBadge):hover {
-  background: #2e3249 !important;
-  color: #f5f5f7 !important;
+html[data-skin="hark"] .rounded-2xl { border-radius: 12px; }
+html[data-skin="hark"] .rounded-3xl { border-radius: 14px; }
+
+/* Números en datos: cifras de ancho fijo para que no salten al actualizar */
+html[data-skin="hark"] :is(td, .mp-kpi__value, .kpi-value, [class*="text-2xl"], [class*="text-3xl"]) {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Botón lleno (activo, primario o de acción): todo su contenido toma su color */
-html[data-skin="hark"] main :is(button, a, [role="tab"]):is([aria-pressed="true"], [aria-selected="true"], .is-active, .mp-btn--primary, [class~="bg-slate-800"], [class~="bg-slate-900"]) :is(*, i, span) {
-  color: inherit !important;
+/* ---------- Terreno: botones y campos grandes (con guantes) ---------- */
+html[data-skin="hark"][data-modo-tema="terreno"] { font-size: 17px; }
+html[data-skin="hark"][data-modo-tema="terreno"] main :is(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), a.mp-btn, .mp-btn) {
+  min-height: 48px;
 }
-/* Botones de acción azules del diseño anterior: píldora blanca con ícono oscuro (oscuro) */
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main button:is([class~="bg-blue-600"], [class~="bg-blue-500"], [class~="bg-blue-700"], [class~="bg-sky-600"], [class~="bg-cyan-600"], [class~="bg-indigo-600"]) {
-  background-color: #f5f5f7 !important;
-  border-color: transparent !important;
-  color: #1d1d1f !important;
+html[data-skin="hark"][data-modo-tema="terreno"] main :is(input[type="checkbox"], input[type="radio"]) {
+  width: 22px;
+  height: 22px;
 }
-html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"]) main button:is([class~="bg-blue-600"], [class~="bg-blue-500"], [class~="bg-blue-700"], [class~="bg-sky-600"], [class~="bg-cyan-600"], [class~="bg-indigo-600"]) * { color: inherit !important; }
+html[data-skin="hark"][data-modo-tema="terreno"] :is(.glass-card, .mp-card, .dia-tarjeta, .card, .kpi-exec-card) {
+  border-width: 1.5px !important;
+  border-color: var(--hark-line) !important;
+}
 
-/* Chips y enlaces internos (Ciclos, Hallazgos, SAP...): píldoras sin borde */
-html[data-skin="hark"] main :is(a, span, button):is(.rounded, .rounded-md, .rounded-lg)[class*="border"]:not([class*="bg-rose"]):not([class*="bg-amber"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-yellow"]):not([class*="bg-orange"]):not([class*="bg-green"]):not([class*="mp-chip--"]) {
-  border-color: transparent !important;
-  border-radius: 999px !important;
-  background-color: var(--hark-pill) !important;
+@media print {
+  html[data-skin="hark"], html[data-skin="hark"] body { background: #ffffff !important; }
 }
