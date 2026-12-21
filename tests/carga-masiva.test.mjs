@@ -66,3 +66,10 @@ test('aceite y mediciones: el equipo se abre al escribirlo y sin bajar todo el h
     assert.match(src, /timerAutoEquipo = setTimeout\(\(\) => selectEquipo\(candidato\)/);
   }
 });
+
+test('aceite: equipos parecidos de distinta área (MH2704 área 52 / MH27204 área 82) se resuelven por el área del informe', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /function mhDeArchivoAceite\(nombre, imported\)/);
+  assert.match(src, /digitosArea\(activosMap\[m\]\.area\) === areaInforme/);
+  assert.match(src, /mhCandidatos: Array\.from\(new Set\(mhCandidatos\)\)/);
+});

@@ -713,19 +713,22 @@ function parseOilSheet(ws, sheetName) {
 
   // Extraer MH del TAG componente, nombre de hoja o ID muestra
   let mh = '';
+  const mhCandidatos = [];
   const candidates = [meta.tagComponente, sheetName, meta.idMuestra, meta.idComponente];
   for (const cand of candidates) {
     const s = String(cand || '').toUpperCase();
     const mMh = s.match(/MH\d{3,6}[A-Z]?/);
-    if (mMh) { mh = mMh[0]; break; }
-    const mNum = s.match(/\b(\d{4,6})\b/);
-    if (mNum) { mh = `MH${mNum[1]}`; break; }
+    // "RE2704" / "AH2705": el número pegado a las letras del componente también cuenta
+    const mNum = s.match(/\b(\d{4,6})\b/) || s.match(/(?:^|[^0-9])(?:RE|AH|MO|CO|RD|BO)(\d{4,6})\b/);
+    const c = mMh ? mMh[0] : (mNum ? `MH${mNum[1]}` : '');
+    if (c) { mhCandidatos.push(c); if (!mh) mh = c; }
   }
 
   const cleanCompId = String(meta.idMuestra || sheetName || 'COMP').replace(/[.#$\[\]\/]/g, '-');
   return {
     id: cleanCompId,
     mh,
+    mhCandidatos: Array.from(new Set(mhCandidatos)),
     sheetName,
     label: `${meta.idMuestra || sheetName} — ${meta.idComponente || 'Componente'}`,
     meta,
@@ -1586,6 +1589,15 @@ async function selectEquipo(mh) {
   selectedExactIndices.clear();
   refreshSelectors();
 
+  // Aviso si lo guardado bajo este equipo dice otra área (ej. muestras del MH2704 área 52 guardadas en MH27204 área 82)
+  const areaEquipo = digitosArea(activosMap[clean] && activosMap[clean].area);
+  if (areaEquipo) {
+    const ajenos = Object.values(componentsMap || {}).filter((c) => c && c.meta && digitosArea(c.meta.area) && digitosArea(c.meta.area) !== areaEquipo);
+    if (ajenos.length) {
+      notify(`Ojo: ${ajenos.map((c) => c.id).join(', ')} dice área ${digitosArea(ajenos[0].meta.area)}, pero ${clean} es del área ${areaEquipo}. Puede ser de otro equipo.`, 'warning');
+    }
+  }
+
   if (!Object.keys(componentsMap).length) {
     let enV2 = 0;
     try {
@@ -1651,15 +1663,41 @@ async function saveCurrentComponent() {
 // (parseOilSheet), mismas llaves y misma regla: nuevas completas, existentes
 // solo campos cambiados.
 // ----------------------------------------------------------------------------
-function mhDeArchivoAceite(nombre, imported) {
-  let mh = (imported || []).find((c) => c.mh && MH_RE.test(c.mh))?.mh || '';
-  if (mh) return mh;
+function mhDeNombreArchivoAceite(nombre) {
   const up = String(nombre || '').toUpperCase();
   const mFile = up.match(/MH\d{3,6}[A-Z]?/);
   if (mFile && MH_RE.test(mFile[0])) return mFile[0];
   const mNum = String(nombre || '').match(/\b(\d{4,6})\b/);
   if (mNum && MH_RE.test(`MH${mNum[1]}`)) return `MH${mNum[1]}`;
   return '';
+}
+
+const digitosArea = (txt) => { const m = String(txt || '').match(/(\d{2,3})/); return m ? m[1] : ''; };
+
+/**
+ * Equipo (MH) de un Excel de aceite. Hay equipos parecidos en distintas áreas
+ * (MH2704 en área 52 y MH27204 en área 82), así que si el nombre del archivo,
+ * el TAG, la hoja y el ID de muestra no dicen lo mismo, gana el que calza con
+ * el área del informe (IDENTIFICACIÓN AREA) según el catálogo de equipos;
+ * si no se puede decidir, el nombre del archivo.
+ */
+function mhDeArchivoAceite(nombre, imported) {
+  const delArchivo = mhDeNombreArchivoAceite(nombre);
+  const internos = [];
+  (imported || []).forEach((c) => {
+    (Array.isArray(c.mhCandidatos) ? c.mhCandidatos : [c.mh]).forEach((m) => { if (m && MH_RE.test(m)) internos.push(m); });
+  });
+  const distintos = Array.from(new Set([delArchivo, ...internos].filter(Boolean)));
+  if (distintos.length <= 1) return distintos[0] || '';
+  const areaInforme = digitosArea((imported || []).map((c) => c.meta && c.meta.area).find(Boolean));
+  if (areaInforme) {
+    const calzan = distintos.filter((m) => activosMap[m] && digitosArea(activosMap[m].area) === areaInforme);
+    if (calzan.length === 1) return calzan[0];
+  }
+  if (delArchivo) return delArchivo;
+  const votos = {};
+  internos.forEach((m) => { votos[m] = (votos[m] || 0) + 1; });
+  return Object.entries(votos).sort((a, b) => b[1] - a[1])[0][0];
 }
 
 function itemsAceiteDeEquipo(mh, imported) {
