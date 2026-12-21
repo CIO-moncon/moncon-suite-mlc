@@ -73,3 +73,8 @@ test('aceite: equipos parecidos de distinta área (MH2704 área 52 / MH27204 ár
   assert.match(src, /digitosArea\(activosMap\[m\]\.area\) === areaInforme/);
   assert.match(src, /mhCandidatos: Array\.from\(new Set\(mhCandidatos\)\)/);
 });
+
+test('aceite: al cambiar de equipo sin copia local no quedan a la vista los componentes del anterior', () => {
+  const src = leer('../js/analisis-aceite.js');
+  assert.match(src, /Sin copia local: limpiar al tiro/);
+});

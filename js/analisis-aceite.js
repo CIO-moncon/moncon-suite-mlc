@@ -1573,6 +1573,14 @@ async function selectEquipo(mh) {
     activeSampleIdx = -1;
     selectedExactIndices.clear();
     refreshSelectors();
+  } else {
+    // Sin copia local: limpiar al tiro para no dejar a la vista los componentes del equipo anterior
+    // (antes, al pasar de MH2704 a MH27204 seguía viéndose RE2704 mientras llegaba Firebase).
+    componentsMap = {};
+    activeCompId = '';
+    activeSampleIdx = -1;
+    selectedExactIndices.clear();
+    refreshSelectors();
   }
   try {
     const snap = await get(ref(db, `${NODE_OIL}/${clean}`));
