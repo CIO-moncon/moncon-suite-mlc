@@ -13,6 +13,7 @@ import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
+import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1606,6 +1607,7 @@ async function importarLoteMediciones(files) {
   await new Promise((r) => setTimeout(r, 30));
   const omitidos = [];
   const porEquipo = new Map();
+  const archivoDeBloque = new Map(); // id de medición → archivo que la trajo
   let filasTotal = 0;
   try {
     for (const file of files) {
@@ -1615,7 +1617,7 @@ async function importarLoteMediciones(files) {
         if (!mh || !MH_RE.test(mh)) { omitidos.push(`${file.name} (sin código MH)`); continue; }
         if (!porEquipo.has(mh)) porEquipo.set(mh, new Map());
         const m = porEquipo.get(mh);
-        bloques.forEach((b) => { if (!m.has(b.id)) m.set(b.id, b); });
+        bloques.forEach((b) => { if (!m.has(b.id)) { m.set(b.id, b); archivoDeBloque.set(`${mh}/${b.id}`, file.name); } });
         filasTotal += filas;
       } catch (err) {
         console.warn('No se pudo leer', file && file.name, err);
@@ -1659,6 +1661,18 @@ async function importarLoteMediciones(files) {
       const batch = {};
       p.nuevos.forEach((b) => { batch[b.id] = paraGuardar(b); });
       await update(ref(db, `${NODE_TAG}/${p.mh}`), batch);
+    }
+    // Anotar cada Excel en "Archivos subidos" con las mediciones nuevas que trajo
+    const porArchivo = new Map();
+    plan.forEach((p) => p.nuevos.forEach((b) => {
+      const nombre = archivoDeBloque.get(`${p.mh}/${b.id}`) || 'archivo';
+      const k = `${nombre}|${p.mh}`;
+      if (!porArchivo.has(k)) porArchivo.set(k, { nombre, mh: p.mh, rutas: [] });
+      porArchivo.get(k).rutas.push(`${NODE_TAG}/${p.mh}/${b.id}`);
+    }));
+    for (const a of porArchivo.values()) {
+      await registrarArchivoSubido({ modulo: 'mediciones_tag', archivoNombre: a.nombre, mh: a.mh, rutas: a.rutas, resumen: `${a.rutas.length} medición(es) nueva(s)` })
+        .catch((err) => console.warn('No se pudo anotar el archivo subido', a.nombre, err));
     }
     const fechas = {};
     plan.forEach((p) => { const f = fechaMasReciente(Array.from(porEquipo.get(p.mh).values())); if (f) fechas[p.mh] = f; });
@@ -1788,6 +1802,11 @@ async function handleCsvImport(e) {
           batchUpdates[b.id] = paraGuardar(b);
         });
         await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
+        await registrarArchivoSubido({
+          modulo: 'mediciones_tag', archivoNombre: file.name, mh: currentMh,
+          rutas: nuevos.map((b) => `${NODE_TAG}/${currentMh}/${b.id}`),
+          resumen: `${nuevos.length} medición(es) nueva(s)`
+        }).catch((err) => console.warn('No se pudo anotar el archivo subido', file.name, err));
       }
       const fUlt = fechaMasReciente(unicos);
       if (fUlt) await marcarUltimaMedicion({ [currentMh]: fUlt });
@@ -1999,6 +2018,9 @@ async function exportTagPdf() {
 }
 
   $('mtBtnPdf').addEventListener('click', exportTagPdf);
+  if ($('mtBtnArchivos')) $('mtBtnArchivos').addEventListener('click', () => abrirArchivosSubidos('mediciones_tag', {
+    onCambio: () => { if (currentMh) selectEquipo(currentMh); }
+  }));
   if ($('mtChartRange')) $('mtChartRange').addEventListener('change', renderChart);
   if ($('mtChartFrom')) $('mtChartFrom').addEventListener('change', renderChart);
   if ($('mtChartTo')) $('mtChartTo').addEventListener('change', renderChart);

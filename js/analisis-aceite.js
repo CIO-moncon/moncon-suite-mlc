@@ -23,6 +23,7 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
+import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21a';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -1752,6 +1753,7 @@ function itemsAceiteDeEquipo(mh, imported) {
  */
 async function guardarFichaComponentes(mh, imported) {
   let escritos = 0;
+  const creados = []; // rutas de componentes que este archivo creó (para "Archivos subidos")
   for (const c of imported || []) {
     if (!c || !c.id) continue;
     const ruta = `${NODE_OIL}/${mh}/${c.id}`;
@@ -1759,6 +1761,7 @@ async function guardarFichaComponentes(mh, imported) {
     const actual = snap && snap.exists() ? snap.val() : null;
     if (!actual || !actual.variables) {
       await set(ref(db, ruta), JSON.parse(JSON.stringify({ ...(actual || {}), ...c, updatedAt: Date.now() })));
+      if (!actual) creados.push(ruta);
       escritos++;
       continue;
     }
@@ -1775,6 +1778,7 @@ async function guardarFichaComponentes(mh, imported) {
     await update(ref(db, ruta), JSON.parse(JSON.stringify({ samples, updatedAt: Date.now() })));
     escritos++;
   }
+  guardarFichaComponentes.ultimosCreados = creados;
   return escritos;
 }
 
@@ -1856,9 +1860,26 @@ async function importarLoteAceite(files) {
       diff
     });
     if (!confirmar) return;
-    for (const l of leidos) await guardarFichaComponentes(l.mh, l.imported);
+    for (const l of leidos) {
+      await guardarFichaComponentes(l.mh, l.imported);
+      l.fichasCreadas = guardarFichaComponentes.ultimosCreados || [];
+    }
+    // Anotar cada Excel en "Archivos subidos" con lo que creó (componentes nuevos y muestras nuevas)
+    const anotarArchivos = async () => {
+      const llavesNuevas = new Set((diff.nuevas || []).map((n) => n && n.llave).filter(Boolean));
+      for (const l of leidos) {
+        const llaves = itemsAceiteDeEquipo(l.mh, l.imported).items.map((it) => it.llave).filter((k) => llavesNuevas.has(k));
+        const rutas = [...(l.fichasCreadas || []), ...llaves.flatMap((k) => [`${NODE_OIL_V2}/${k}`, `${NODE_OIL_HUELLAS_V2}/${k}`])];
+        const comps = l.imported.map((c) => c.id).join(', ');
+        await registrarArchivoSubido({
+          modulo: 'aceite', archivoNombre: l.file.name, archivoSha256: l.archivoSha256, mh: l.mh, rutas,
+          resumen: `${comps} · ${llaves.length} muestra(s) nueva(s)`
+        }).catch((e) => console.warn('No se pudo anotar el archivo subido', l.file.name, e));
+      }
+    };
     if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
     if ((diff.nuevas.length + diff.modificadas.length) === 0) {
+      await anotarArchivos();
       notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
       return;
     }
@@ -1871,6 +1892,7 @@ async function importarLoteAceite(files) {
       diff,
       resumenPorEquipo: Object.keys(resumenPorEquipo).length ? resumenPorEquipo : null
     });
+    await anotarArchivos();
     const txt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
     notify(`Carga masiva de aceite (${equipos.length} equipos): ${txt}.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
   } catch (err) {
@@ -2490,6 +2512,12 @@ async function exportOilPdf() {
   }
 
   if ($('oilBtnBatchPdf')) $('oilBtnBatchPdf').addEventListener('click', openBatchPdfModal);
+  if ($('oilBtnArchivos')) $('oilBtnArchivos').addEventListener('click', () => abrirArchivosSubidos('aceite', {
+    onCambio: () => {
+      if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
+      if (currentMh) { if (historicoAceite) delete historicoAceite[currentMh]; selectEquipo(currentMh); }
+    }
+  }));
   if ($('oilBatchClose')) $('oilBatchClose').addEventListener('click', () => $('oilBatchPdfModal').classList.add('hidden'));
   if ($('oilBatchCancel')) $('oilBatchCancel').addEventListener('click', () => $('oilBatchPdfModal').classList.add('hidden'));
   if ($('oilBatchTodayBtn')) {
