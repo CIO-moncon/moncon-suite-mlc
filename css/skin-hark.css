@@ -2085,3 +2085,58 @@ html[data-skin="hark"] #areaComplianceGrid button.area-card {
   html[data-skin="hark"] header.glass-header > div > div:last-child:has(> button[onclick^="resetToBaseHistory"]) > :first-child { order: 0; }
   html[data-skin="hark"] header.glass-header > div > div:last-child > button[onclick^="resetToBaseHistory"] { order: 1; }
 }
+
+/* ============================================================================
+ * FONDO QUE SIGUE LA HORA (2026-12-20)
+ * Como el fondo de Hark: tonos cálidos y neutros (sin azul ni morado), más
+ * claro en la mañana y oscureciéndose a lo largo del día. Leve degradado de
+ * 160deg en vez de un color plano. Las tarjetas y los colores ISA no cambian.
+ * ============================================================================ */
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="amanecer"] {
+  --dia-bg-top: #f8f0e6; --dia-bg-mid: #f3eade; --dia-bg-bot: #ece1d4;
+  --hark-bg: #f3eade; --mp-bg: #f3eade;
+}
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="manana"] {
+  --dia-bg-top: #fcfbf8; --dia-bg-mid: #f7f5f1; --dia-bg-bot: #f1ede7;
+  --hark-bg: #f7f5f1; --mp-bg: #f7f5f1;
+}
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="tarde"] {
+  --dia-bg-top: #f3f0eb; --dia-bg-mid: #ece8e1; --dia-bg-bot: #e5dfd6;
+  --hark-bg: #ece8e1; --mp-bg: #ece8e1;
+}
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia="atardecer"] {
+  --dia-bg-top: #ece4da; --dia-bg-mid: #e4dacd; --dia-bg-bot: #dacdbe;
+  --hark-bg: #e4dacd; --mp-bg: #e4dacd;
+}
+/* Claro fijo de noche o madrugada: el tono de la tarde, sin encandilar */
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"]):is([data-fase-dia="noche"], [data-fase-dia="madrugada"]) {
+  --dia-bg-top: #ebe7e0; --dia-bg-mid: #e5e0d8; --dia-bg-bot: #ddd7cd;
+  --hark-bg: #e5e0d8; --mp-bg: #e5e0d8;
+}
+
+/* Oscuro: noche cálida y suave (no negro); la madrugada es lo más oscuro.
+ * Las tarjetas suben un tono para despegarse del fondo. */
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] {
+  --dia-bg-top: #2b2825; --dia-bg-mid: #24211f; --dia-bg-bot: #1d1b19;
+  --hark-bg: #24211f; --mp-bg: #24211f;
+  --mp-surface: #2d2a27; --mp-surface-2: #35322e; --mp-surface-elevated: #35322e;
+  --mp-hero-bg: #2d2a27; --hark-data-bg: #2d2a27;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="madrugada"] {
+  --dia-bg-top: #221f1d; --dia-bg-mid: #1c1a18; --dia-bg-bot: #171514;
+  --hark-bg: #1c1a18; --mp-bg: #1c1a18;
+  --mp-surface: #262321; --mp-surface-2: #2e2b28; --mp-surface-elevated: #2e2b28;
+  --mp-hero-bg: #262321; --hark-data-bg: #262321;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia="atardecer"] {
+  --dia-bg-top: #35302b; --dia-bg-mid: #2c2824; --dia-bg-bot: #24211e;
+  --hark-bg: #2c2824; --mp-bg: #2c2824;
+  --mp-surface: #36322d; --mp-surface-2: #3e3a35; --mp-surface-elevated: #3e3a35;
+  --mp-hero-bg: #36322d; --hark-data-bg: #36322d;
+}
+html[data-skin="hark"]:is([data-theme="dark"], [data-tema-efectivo="dark"])[data-fase-dia] body,
+html[data-skin="hark"]:not([data-theme="dark"]):not([data-tema-efectivo="dark"])[data-fase-dia] body {
+  background: linear-gradient(160deg, var(--dia-bg-top) 0%, var(--dia-bg-mid) 50%, var(--dia-bg-bot) 100%) fixed !important;
+  background-color: var(--dia-bg-mid) !important;
+  transition: background-color 1.2s ease;
+}
