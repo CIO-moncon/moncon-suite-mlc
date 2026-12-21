@@ -12,7 +12,8 @@ export const TTL_LECTURA = Object.freeze({
   sensoresDynamox: 15 * 60 * 1000,          // inventario Dynamox leído desde Ciclos y el portal
   historialCompleto: 6 * 60 * 60 * 1000,    // historial_informes completo: solo conteo y criticidad de respaldo en el portal
   resumenCompleto: 24 * 60 * 60 * 1000,     // equipos_resumen_v1: relectura completa 1 vez al día
-  portalVentanas: 10 * 60 * 1000            // portal: ventanas de Ciclos, SAP e informes (antes en vivo en cada visita)
+  portalVentanas: 10 * 60 * 1000,           // portal: ventanas de SAP e informes (antes en vivo en cada visita)
+  ciclosVentanaCompleta: 6 * 60 * 60 * 1000 // ciclos_registros_v2: relectura completa de la ventana; entre medio sólo cambios
 });
 
 /** Pestaña oculta más de este tiempo: se sueltan las escuchas en vivo y se reabren al volver. */

@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-21a';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-21b';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -40,7 +40,8 @@ import {
   normalizarRegistrosCiclos,
   construirRegistrosDerivadosEnVivo,
   combinarRegistrosCiclos,
-  resumirKpisCiclos
+  resumirKpisCiclos,
+  aplicarVentanaRegistrosV2
 } from './ciclos-indice.js?v=2026-12-20f';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -481,9 +482,15 @@ function initFirebaseSync() {
     startAt(desdeVentanaIso),
     limitToLast(VENTANA_CICLOS.limiteRegistros)
   );
-  escuchar(() => onValue(qCiclosVentana, async (snapshot) => {
+  // Copia local + sólo registros cambiados (actualizadoEn); ventana completa cada 6 h.
+  suscribirVentanaDelta({
+    clave: 'rtdb_ciclos_ventana_v2',
+    ruta: NODE_RECORDS_V2,
+    consultaCompleta: qCiclosVentana,
+    ventana: (m) => aplicarVentanaRegistrosV2(m),
+    ttlCompletoMs: TTL_LECTURA.ciclosVentanaCompleta,
+    alRecibir: async (dataV2) => {
     ciclosLoadedSources.records = true;
-    const dataV2 = snapshot.val();
     if (dataV2 && Object.keys(dataV2).length > 0) {
       huellasRegistrosV2 = huellasDesdeSnapshot(dataV2);
       const list = Object.values(dataV2);
@@ -505,13 +512,15 @@ function initFirebaseSync() {
     populateFilterDropdowns();
     applyInitialUrlFilters();
     scheduleRenderAll();
-  }, (error) => {
+    },
+    alError: (error) => {
     ciclosLoadedSources.records = true;
     console.error('Error sincronizando ciclos:', error);
     setSyncBadgeState('error', 'Error sincronizando ciclos');
     notifyUser('No se pudo leer el historial de ciclos desde Firebase: ' + error.message, 'error');
     scheduleRenderAll();
-  }));
+    }
+  });
 
   // #12: solo claves MH (orderByKey MH…MH\uf8ff); _ruf_rul y otras internas no se bajan.
   const qConfigMh = consultaClavesMh(NODE_CONFIG);

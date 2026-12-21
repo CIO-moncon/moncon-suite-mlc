@@ -683,7 +683,8 @@
       ultimosPorClave,
       ventanaHistorialOm,
       calcularEstadoCiclos,
-      resumirKpisCiclos
+      resumirKpisCiclos,
+      aplicarVentanaRegistrosV2
     } from './js/ciclos-indice.js?v=2026-12-20f';
     import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-19d';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-17q';
@@ -695,12 +696,13 @@
       leerConCache,
       escuchar,
       actualizarAhora,
+      suscribirVentanaDelta,
       consultaClavesMh,
       TTL_LECTURA,
       ESTADO_HALLAZGO_ACTIVO,
       fusionarHallazgos,
       unirHistorialOm
-    } from './js/rtdb-lectura.js?v=2026-12-21a';
+    } from './js/rtdb-lectura.js?v=2026-12-21b';
     import {
       agregadoHistorialValido,
       ultimoInformeDeMh,
@@ -1513,14 +1515,16 @@
         startAt(fechaDesdeVentanaCiclos()),
         limitToLast(VENTANA_CICLOS.limiteRegistros)
       );
-      // Antes en vivo en cada visita; ahora copia local con vigencia de 10 min
-      // (misma consulta y mismo respaldo al nodo legado si viene vacía).
-      leerConCache({
-        clave: 'portal_ciclos_ventana',
-        consulta: qCiclosVentana,
-        ttlMs: TTL_LECTURA.portalVentanas,
+      // Misma consulta y mismo respaldo al nodo legado si viene vacía.
+      // Misma copia que Ciclos: ventana completa cada 6 h y entre medio sólo cambios (actualizadoEn).
+      suscribirVentanaDelta({
+        clave: 'rtdb_ciclos_ventana_v2',
+        ruta: nodeCiclosRec,
+        consultaCompleta: qCiclosVentana,
+        ventana: (m) => aplicarVentanaRegistrosV2(m),
+        ttlCompletoMs: TTL_LECTURA.ciclosVentanaCompleta,
         alRecibir: async (valRed, info) => {
-          if (info && info.fuente === 'red') markOk(nodeCiclosRec);
+          if (info && info.fuente !== 'cache') markOk(nodeCiclosRec);
           let val = valRed;
           if (!val || Object.keys(val).length === 0) {
             const legacy = await get(ref(db, nodeCiclosRecLegacy)).catch(() => null);
@@ -1802,9 +1806,9 @@
       }
     })();
   </script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-21b"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-21c"></script>
   <script type="module" src="./js/kpi-tendencia-portal.js?v=2026-12-20b"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-21b"></script>
-  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-21b"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-21c"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-21c"></script>
 </body>
 </html>

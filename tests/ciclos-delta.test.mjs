@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { aplicarDeltaResumen, marcaMaximaResumen, TTL_LECTURA } from '../js/rtdb-lectura-core.js';
+import { aplicarVentanaRegistrosV2, VENTANA_CICLOS } from '../js/ciclos-indice.js';
+
+test('delta de ciclos: mezcla cambios y respeta la ventana de 90 días', () => {
+  const hoy = Date.UTC(2026, 11, 21);
+  const iso = (d) => new Date(hoy - d * 86400000).toISOString().slice(0, 10);
+  const base = { a: { fechaIso: iso(5), actualizadoEn: 100 }, b: { fechaIso: iso(10), actualizadoEn: 200 } };
+  const delta = { b: { fechaIso: iso(10), actualizadoEn: 300, x: 1 }, c: { fechaIso: iso(200), actualizadoEn: 400 }, d: { fechaIso: iso(1), actualizadoEn: 500 } };
+  const r = aplicarDeltaResumen(base, delta, marcaMaximaResumen(base));
+  const v = aplicarVentanaRegistrosV2(r.base, hoy);
+  assert.deepEqual(Object.keys(v).sort(), ['a', 'b', 'd']);
+  assert.equal(v.b.x, 1);
+  assert.equal(r.marca, 500);
+  assert.ok(VENTANA_CICLOS.limiteRegistros === 800);
+  assert.ok(TTL_LECTURA.ciclosVentanaCompleta === 6 * 60 * 60 * 1000);
+});
+
+test('ciclos y portal usan la ventana con delta y las reglas tienen el índice', () => {
+  const reglas = JSON.parse(fs.readFileSync(new URL('../firebase-rules.json', import.meta.url), 'utf8')).rules;
+  assert.ok(reglas.ciclos_registros_v2['.indexOn'].includes('actualizadoEn'));
+  const ciclos = fs.readFileSync(new URL('../js/ciclos.js', import.meta.url), 'utf8');
+  const portal = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const src of [ciclos, portal]) {
+    assert.match(src, /suscribirVentanaDelta\(\{\s*clave: 'rtdb_ciclos_ventana_v2'/);
+  }
+});

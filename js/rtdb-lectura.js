@@ -24,14 +24,14 @@ import {
   aplicarDeltaResumen,
   marcaMaximaResumen,
   PAUSA_OCULTA_MS
-} from './rtdb-lectura-core.js?v=2026-12-21a';
+} from './rtdb-lectura-core.js?v=2026-12-21b';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21a';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 
@@ -211,4 +211,69 @@ export function suscribirResumenEquipos(cb) {
     iniciarResumen();
   }
   return () => oyentesResumen.delete(cb);
+}
+
+// ---------------------------------------------------------------------------
+// Ventana con delta por actualizadoEn (Ciclos): copia local + sólo lo cambiado
+// ---------------------------------------------------------------------------
+/** Margen bajo la hora de lectura para la marca del delta (relojes de otros equipos). */
+const MARGEN_MARCA_MS = 10 * 60 * 1000;
+
+/**
+ * Muestra al tiro la copia local de la ventana; relee la ventana completa sólo si
+ * venció (ttlCompletoMs), si no hay copia o si se pidió «Actualizar». Luego escucha
+ * en vivo sólo los registros con actualizadoEn >= marca y los mezcla sobre la copia.
+ * Los borrados se reflejan en la próxima relectura completa.
+ * Requiere ".indexOn": ["actualizadoEn"] publicado en el nodo.
+ *
+ * @param {object} o
+ * @param {string} o.clave            copia local (compartida entre páginas)
+ * @param {string} o.ruta             nodo RTDB
+ * @param {object} o.consultaCompleta la misma consulta de ventana que se usaba en vivo
+ * @param {(mapa) => object} o.ventana  replica la ventana en memoria (filtro + límite)
+ * @param {number} o.ttlCompletoMs
+ * @param {(mapa, info) => void} o.alRecibir
+ * @param {(err) => void} [o.alError]
+ */
+export async function suscribirVentanaDelta({ clave, ruta, consultaCompleta, ventana, ttlCompletoMs, alRecibir, alError }) {
+  const recortar = (m) => { try { return ventana(m || {}) || {}; } catch (_) { return m || {}; } };
+  let mapa = null;
+  let marca = 0;
+  let tsCopia = 0;
+  const emitir = (fuente) => { try { alRecibir(mapa || {}, { fuente }); } catch (err) { console.warn(err); } };
+
+  try {
+    const copia = await leerInstantanea(clave);
+    if (copia && copia.valor && copia.valor.mapa) {
+      mapa = recortar(copia.valor.mapa);
+      marca = Number(copia.valor.marca) || 0;
+      tsCopia = Number(copia.ts) || 0;
+      emitir('cache');
+    }
+  } catch (_) {}
+
+  if (!mapa || forzarRed || marca <= 0 || debeRevalidar(tsCopia, ttlCompletoMs)) {
+    try {
+      const ahora = Date.now();
+      const snap = await get(consultaCompleta);
+      mapa = snap.val() || {};
+      marca = Math.max(marcaMaximaResumen(mapa), ahora - MARGEN_MARCA_MS);
+      emitir('red');
+      guardarInstantanea(clave, { mapa, marca }).catch(() => {});
+    } catch (err) {
+      if (typeof alError === 'function') alError(err);
+      if (!mapa) return;
+    }
+  }
+
+  const qDelta = query(ref(db, ruta), orderByChild('actualizadoEn'), startAt(marca));
+  escuchar(() => onValue(qDelta, (snap) => {
+    const delta = snap.val() || {};
+    if (!Object.keys(delta).length) return;
+    const r = aplicarDeltaResumen(mapa || {}, delta, marca);
+    mapa = recortar(r.base);
+    marca = Math.max(marca, r.marca);
+    emitir('delta');
+    guardarInstantanea(clave, { mapa, marca }).catch(() => {});
+  }, (err) => { if (typeof alError === 'function') alError(err); }));
 }

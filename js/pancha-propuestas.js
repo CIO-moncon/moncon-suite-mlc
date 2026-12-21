@@ -10,7 +10,7 @@
 
 import { auth, db, ref, onValue } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar } from './rtdb-lectura.js?v=2026-12-21a';
+import { escuchar } from './rtdb-lectura.js?v=2026-12-21b';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-17q';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 
