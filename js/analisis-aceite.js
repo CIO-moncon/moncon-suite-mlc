@@ -1535,7 +1535,140 @@ async function saveCurrentComponent() {
   }
 }
 
+// ----------------------------------------------------------------------------
+// Carga masiva: varios Excel históricos (uno por equipo/componente) en una sola
+// vista previa, una sola confirmación y un solo Deshacer. Misma lectura de hojas
+// (parseOilSheet), mismas llaves y misma regla: nuevas completas, existentes
+// solo campos cambiados.
+// ----------------------------------------------------------------------------
+function mhDeArchivoAceite(nombre, imported) {
+  let mh = (imported || []).find((c) => c.mh && MH_RE.test(c.mh))?.mh || '';
+  if (mh) return mh;
+  const up = String(nombre || '').toUpperCase();
+  const mFile = up.match(/MH\d{3,6}[A-Z]?/);
+  if (mFile && MH_RE.test(mFile[0])) return mFile[0];
+  const mNum = String(nombre || '').match(/\b(\d{4,6})\b/);
+  if (mNum && MH_RE.test(`MH${mNum[1]}`)) return `MH${mNum[1]}`;
+  return '';
+}
+
+function itemsAceiteDeEquipo(mh, imported) {
+  const items = [];
+  let ultimaFechaIso = '';
+  (imported || []).forEach((c) => {
+    (c.samples || []).forEach((s) => {
+      const fechaIso = normalizarFechaIso(s.fechaIso || s.fecha || '').slice(0, 10);
+      if (fechaIso && fechaIso > ultimaFechaIso) ultimaFechaIso = fechaIso;
+      const registro = {
+        mh,
+        compId: c.id,
+        compNombre: c.nombre || c.id,
+        idMuestra: s.idMuestra || s.sampleId || s.nroMuestra || '',
+        fechaIso,
+        muestra: s
+      };
+      items.push({ llave: llaveAceite(registro), registro });
+    });
+  });
+  return { items, ultimaFechaIso };
+}
+
+async function importarLoteAceite(files) {
+  try {
+    await ensureXLSX();
+  } catch {
+    notify('Librería Excel (SheetJS) aún no cargó. Recarga la página.', 'error');
+    return;
+  }
+  const omitidos = [];
+  const leidos = [];
+  for (const file of files) {
+    try {
+      const buf = await file.arrayBuffer();
+      const archivoSha256 = await calcularSha256Hex(buf);
+      if (await verificarArchivoDuplicado(archivoSha256, 'aceite')) {
+        omitidos.push(`${file.name} (ya importado)`);
+        continue;
+      }
+      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+      const imported = [];
+      wb.SheetNames.forEach((name) => {
+        const parsed = parseOilSheet(wb.Sheets[name], name);
+        if (parsed) imported.push(parsed);
+      });
+      if (!imported.length) { omitidos.push(`${file.name} (sin hojas de aceite)`); continue; }
+      const mh = mhDeArchivoAceite(file.name, imported);
+      if (!mh) { omitidos.push(`${file.name} (sin código MH)`); continue; }
+      leidos.push({ file, mh, imported });
+    } catch (err) {
+      console.warn('No se pudo leer', file && file.name, err);
+      omitidos.push(`${file.name} (no se pudo leer)`);
+    }
+  }
+  if (!leidos.length) {
+    notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
+    return;
+  }
+
+  const items = [];
+  const resumenPorEquipo = {};
+  leidos.forEach(({ mh, imported }) => {
+    const r = itemsAceiteDeEquipo(mh, imported);
+    items.push(...r.items);
+    if (r.ultimaFechaIso) {
+      const prev = resumenPorEquipo[mh];
+      const prevFecha = prev && prev.ultimaMedicion ? String(prev.ultimaMedicion) : '';
+      if (!prev || r.ultimaFechaIso > prevFecha) {
+        resumenPorEquipo[mh] = construirResumenEquipoPatch(mh, { ultimaMedicion: r.ultimaFechaIso });
+      }
+    }
+  });
+  const equipos = Array.from(new Set(leidos.map((l) => l.mh))).sort();
+  const etiquetaLote = `${leidos.length} archivos · ${equipos.length} equipos (${equipos.slice(0, 6).join(', ')}${equipos.length > 6 ? '…' : ''})`;
+
+  // Mostrar en pantalla el último equipo leído
+  const ultimo = leidos[leidos.length - 1];
+  componentsMap = {};
+  ultimo.imported.forEach((c) => { componentsMap[c.id] = c; });
+  currentMh = ultimo.mh;
+  $('oilEquipoInput').value = currentMh;
+  activeCompId = pickBestComponentId(componentsMap);
+  activeSampleIdx = -1;
+  selectedExactIndices.clear();
+  refreshSelectors();
+
+  try {
+    const diff = await prepararVistaPreviaIncremental(items, NODE_OIL_HUELLAS_V2, NODE_OIL_V2);
+    const confirmar = await confirmarVistaPreviaIncremental({
+      moduloLabel: 'Análisis de Aceite (carga masiva)',
+      fileName: etiquetaLote,
+      diff
+    });
+    if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) return;
+    const res = await ejecutarImportacionIncremental({
+      modulo: 'aceite',
+      nodoRegistros: NODE_OIL_V2,
+      nodoHuellas: NODE_OIL_HUELLAS_V2,
+      fileName: etiquetaLote,
+      archivoSha256: '',
+      diff,
+      resumenPorEquipo: Object.keys(resumenPorEquipo).length ? resumenPorEquipo : null
+    });
+    const txt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    notify(`Carga masiva de aceite (${equipos.length} equipos): ${txt}.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+  } catch (err) {
+    console.error('Error en carga masiva de aceite:', err);
+    notify('Los archivos se leyeron, pero Firebase rechazó guardar. Revisa permisos o conexión.', 'warning');
+  }
+}
+
 async function handleExcelImport(e) {
+  const lista = Array.from((e.target.files) || []);
+  if (lista.length > 1) {
+    e.target.value = '';
+    await importarLoteAceite(lista);
+    return;
+  }
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;

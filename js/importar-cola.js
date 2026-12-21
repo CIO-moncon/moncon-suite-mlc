@@ -53,6 +53,9 @@ export function moduloDePagina(path = location.pathname) {
   return Object.keys(MODULOS_IMPORTACION).find((k) => MODULOS_IMPORTACION[k].pagina === archivo) || null;
 }
 
+// Módulos que aceptan varios archivos juntos (carga masiva con una sola revisión).
+export const MODULOS_LOTE = new Set(['aceite', 'mediciones']);
+
 function esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function esperarSesion(maxMs = 15000) {
@@ -91,8 +94,10 @@ async function entregarArchivoPendiente() {
   if (!modulo || !('indexedDB' in window)) return;
   let cola;
   try { cola = await leerCola(); } catch { return; }
-  const item = cola.find((it) => it.modulo === modulo);
-  if (!item) return;
+  const delModulo = cola.filter((it) => it.modulo === modulo);
+  if (!delModulo.length) return;
+  const lote = MODULOS_LOTE.has(modulo) ? delModulo : [delModulo[0]];
+  const item = lote[0];
 
   await esperarSesion();
   const input = document.getElementById(MODULOS_IMPORTACION[modulo].input);
@@ -106,13 +111,14 @@ async function entregarArchivoPendiente() {
   }
   await esperar(600);
 
-  await quitarDeCola(item.id).catch(() => {});
-  const restantes = cola.filter((it) => it.id !== item.id).length;
+  for (const it of lote) await quitarDeCola(it.id).catch(() => {});
+  const ids = new Set(lote.map((it) => it.id));
+  const restantes = cola.filter((it) => !ids.has(it.id)).length;
 
-  const file = item.file instanceof File ? item.file : new File([item.file], item.nombre, { type: item.tipo || '' });
+  const aArchivo = (it) => (it.file instanceof File ? it.file : new File([it.file], it.nombre, { type: it.tipo || '' }));
   try {
     const dt = new DataTransfer();
-    dt.items.add(file);
+    lote.forEach((it) => dt.items.add(aArchivo(it)));
     input.files = dt.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   } catch (err) {
@@ -120,7 +126,8 @@ async function entregarArchivoPendiente() {
     banner(`No se pudo abrir «${item.nombre}» automáticamente. Súbelo con el botón de importar de este módulo.`, restantes);
     return;
   }
-  banner(`Importando «${item.nombre}» en ${MODULOS_IMPORTACION[modulo].etiqueta}. Revisa la vista previa y confirma.`, restantes);
+  const nombre = lote.length > 1 ? `${lote.length} archivos` : `«${item.nombre}»`;
+  banner(`Importando ${nombre} en ${MODULOS_IMPORTACION[modulo].etiqueta}. Revisa la vista previa y confirma.`, restantes);
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

@@ -1170,6 +1170,8 @@ async function saveCurrentRecord() {
 // ============================================================================
 function normalizeExcelDate(val) {
   if (val === null || val === undefined || val === '') return '';
+  // La grilla llega como texto: un serial de Excel ("45503") también es fecha.
+  if (typeof val === 'string' && /^\d{5}(\.\d+)?$/.test(val.trim())) val = Number(val.trim());
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
     return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
   }
@@ -1262,7 +1264,7 @@ function classifyColumnType(groupText, labelText) {
 function isHeaderKeyword(cellText) {
   const s = String(cellText || '').trim();
   if (!s || s.length > 45) return false;
-  return /^(item|n°|nro|#|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|equipo|tag|mm\/s|vib.*|vibraci[oó]n|valor.*|global|rms|°c|temp.*|temperatura|cf\+?|ge|l\/a.*|l\/b.*|lado.*|aviso.*|sap|estado|severidad|obs.*|observaciones|esquema|h|v|a)$/i.test(s);
+  return /^(item|n°|nro|#|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|equipo|tag|mm\/s|vib.*|vibraci[oó]n|valor(?!es\b).*|global|rms|°c|temp.*|temperatura|cf\+?|ge|l\/a.*|l\/b.*|lado.*|aviso.*|sap|estado|severidad|obs.*|observaciones|esquema|h|v|a)$/i.test(s);
 }
 
 function isTableHeaderRow(row) {
@@ -1350,7 +1352,11 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
       const fIdx = strRow.findIndex((c) => /Fecha(\s+Medici[oó]n)?/i.test(c));
       if (fIdx >= 0) {
         const rawF = nextNonEmpty(row, fIdx, 4);
-        if (rawF) cur.fecha = normalizeExcelDate(rawF);
+        if (rawF) {
+          cur.fecha = normalizeExcelDate(rawF);
+          // Antes el serial quedaba tal cual en la llave: se recuerda para no duplicar lo ya importado.
+          if (String(rawF).trim() !== cur.fecha) cur._fechaOriginal = String(rawF).trim();
+        }
       }
       const pIdx = strRow.findIndex((c) => /Programa|PMS/i.test(c));
       if (pIdx >= 0) {
@@ -1504,7 +1510,156 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
   return { blocks, detectedMh };
 }
 
+// ----------------------------------------------------------------------------
+// Carga masiva: varios Excel (uno por equipo, todas sus hojas por fecha) de una
+// vez. Misma lectura (extractBlocksFromGrid) y misma regla de siempre: solo se
+// agregan mediciones cuya llave no existe; nunca se sobrescribe una existente.
+// ----------------------------------------------------------------------------
+function mhDeNombreArchivo(nombre) {
+  const up = String(nombre || '').toUpperCase();
+  const mFile = up.match(/MH\d{3,6}[A-Z]?/);
+  if (mFile && MH_RE.test(mFile[0])) return mFile[0];
+  const mNum = String(nombre || '').match(/\b(\d{3,6})\b/);
+  if (mNum && MH_RE.test(`MH${mNum[1]}`)) return `MH${mNum[1]}`;
+  return '';
+}
+
+/** Existe la medición con su llave actual o con la llave antigua (fecha como serial de Excel). */
+async function existeMedicion(mh, b) {
+  const snap = await get(ref(db, `${NODE_TAG}/${mh}/${b.id}`));
+  if (snap.exists()) return true;
+  if (b._fechaOriginal) {
+    const idAntiguo = llaveMedicionTag({ ...b, equipo: mh, fecha: b._fechaOriginal });
+    if (idAntiguo !== b.id) {
+      const s2 = await get(ref(db, `${NODE_TAG}/${mh}/${idAntiguo}`));
+      if (s2.exists()) return true;
+    }
+  }
+  return false;
+}
+
+function paraGuardar(b) {
+  const out = JSON.parse(JSON.stringify(b));
+  delete out._fechaOriginal;
+  return out;
+}
+
+async function leerArchivoMediciones(file) {
+  let mh = mhDeNombreArchivo(file.name);
+  const allBlocks = [];
+  if (/\.(xlsx|xls)$/i.test(file.name)) {
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+    wb.SheetNames.forEach((sheetName) => {
+      const grid = sheetToUnmergedGrid(wb.Sheets[sheetName]);
+      const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, mh);
+      if (!mh && detectedMh && MH_RE.test(detectedMh)) mh = detectedMh;
+      blocks.forEach((b) => allBlocks.push(b));
+    });
+  } else {
+    const text = await file.text();
+    const grid = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+    const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, mh);
+    if (!mh && detectedMh && MH_RE.test(detectedMh)) mh = detectedMh;
+    blocks.forEach((b) => allBlocks.push(b));
+  }
+  const conSecciones = allBlocks.filter((b) => b.sections && b.sections.length > 0);
+  const conDatos = conSecciones.filter((b) => countNumericValues(b) > 0);
+  const bloques = conDatos.length ? conDatos : conSecciones;
+  const filas = bloques.reduce((acc, b) => acc + b.sections.reduce((sAcc, sec) => sAcc + sec.rows.length, 0), 0);
+  bloques.forEach((b) => {
+    b.equipo = mh;
+    b.id = llaveMedicionTag(b);
+  });
+  return { mh, bloques, filas };
+}
+
+async function importarLoteMediciones(files) {
+  try {
+    await ensureXLSX();
+  } catch {
+    notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
+    return;
+  }
+  setLoading(true, `Leyendo ${files.length} archivos...`);
+  await new Promise((r) => setTimeout(r, 30));
+  const omitidos = [];
+  const porEquipo = new Map();
+  let filasTotal = 0;
+  try {
+    for (const file of files) {
+      try {
+        const { mh, bloques, filas } = await leerArchivoMediciones(file);
+        if (!bloques.length) { omitidos.push(`${file.name} (sin tablas de medición)`); continue; }
+        if (!mh || !MH_RE.test(mh)) { omitidos.push(`${file.name} (sin código MH)`); continue; }
+        if (!porEquipo.has(mh)) porEquipo.set(mh, new Map());
+        const m = porEquipo.get(mh);
+        bloques.forEach((b) => { if (!m.has(b.id)) m.set(b.id, b); });
+        filasTotal += filas;
+      } catch (err) {
+        console.warn('No se pudo leer', file && file.name, err);
+        omitidos.push(`${file.name} (no se pudo leer)`);
+      }
+    }
+    if (!porEquipo.size) {
+      notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
+      return;
+    }
+
+    setLoading(true, `Revisando ${porEquipo.size} equipos en Firebase...`);
+    const plan = [];
+    for (const [mh, m] of porEquipo) {
+      const unicos = Array.from(m.values());
+      const existe = await Promise.all(unicos.map((b) => existeMedicion(mh, b)));
+      plan.push({ mh, nuevos: unicos.filter((_, i) => !existe[i]), yaExistian: existe.filter(Boolean).length });
+    }
+    const totalNuevos = plan.reduce((a, p) => a + p.nuevos.length, 0);
+    const totalExist = plan.reduce((a, p) => a + p.yaExistian, 0);
+    setLoading(false);
+
+    const detalle = plan.map((p) => `${p.mh}: ${p.nuevos.length} nuevas, ${p.yaExistian} ya estaban`).join('\n');
+    if (totalNuevos === 0) {
+      notify(`Nada nuevo: las ${totalExist} mediciones ya estaban en la base.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'info');
+      return;
+    }
+    const ui = window.MonconUI;
+    const ok = ui && typeof ui.confirm === 'function'
+      ? await ui.confirm({
+        title: `Carga masiva: ${porEquipo.size} equipos`,
+        message: `Se agregarán ${totalNuevos} mediciones nuevas (${totalExist} ya estaban y no se tocan).\n\n${detalle}${omitidos.length ? `\n\nOmitidos:\n${omitidos.join('\n')}` : ''}`,
+        confirmText: `Agregar ${totalNuevos}`
+      })
+      : window.confirm(`Agregar ${totalNuevos} mediciones nuevas de ${porEquipo.size} equipos?`);
+    if (!ok) return;
+
+    setLoading(true, 'Guardando en Firebase...');
+    for (const p of plan) {
+      if (!p.nuevos.length) continue;
+      const batch = {};
+      p.nuevos.forEach((b) => { batch[b.id] = paraGuardar(b); });
+      await update(ref(db, `${NODE_TAG}/${p.mh}`), batch);
+    }
+    setLoading(false);
+    notify(`Carga masiva lista: ${totalNuevos} mediciones nuevas en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+    const ultimo = plan[plan.length - 1].mh;
+    $('mtEquipoInput').value = ultimo;
+    await selectEquipo(ultimo);
+  } catch (err) {
+    console.error('Error en carga masiva de mediciones:', err);
+    const denied = /permission/i.test(String(err && err.message || ''));
+    notify(denied ? 'Firebase rechazó guardar por permisos.' : 'Hubo un error al guardar la carga masiva en Firebase.', 'warning');
+  } finally {
+    setLoading(false);
+  }
+}
+
 async function handleCsvImport(e) {
+  const lista = Array.from((e.target.files) || []);
+  if (lista.length > 1) {
+    e.target.value = '';
+    await importarLoteMediciones(lista);
+    return;
+  }
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;
@@ -1600,13 +1755,13 @@ async function handleCsvImport(e) {
       const porLlave = new Map();
       validBlocks.forEach((b) => { if (!porLlave.has(b.id)) porLlave.set(b.id, b); });
       const unicos = Array.from(porLlave.values());
-      const existe = await Promise.all(unicos.map((b) => get(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`)).then((snap) => snap.exists())));
+      const existe = await Promise.all(unicos.map((b) => existeMedicion(currentMh, b)));
       const nuevos = unicos.filter((_, idx) => !existe[idx]);
       const yaExistian = unicos.length - nuevos.length;
       if (nuevos.length) {
         const batchUpdates = {};
         nuevos.forEach((b) => {
-          batchUpdates[b.id] = JSON.parse(JSON.stringify(b));
+          batchUpdates[b.id] = paraGuardar(b);
         });
         await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
       }

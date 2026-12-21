@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const leer = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('Aceite y Mediciones TAG aceptan varios archivos con una sola revisión', () => {
+  assert.match(leer('../analisis-aceite.html'), /id="oilImportFile"[^>]*multiple/);
+  assert.match(leer('../mediciones-tag.html'), /id="mtImportCsv"[^>]*multiple/);
+  const aceite = leer('../js/analisis-aceite.js');
+  assert.match(aceite, /async function importarLoteAceite\(files\)/);
+  assert.match(aceite, /if \(lista\.length > 1\)/);
+  const med = leer('../js/mediciones-tag.js');
+  assert.match(med, /async function importarLoteMediciones\(files\)/);
+  assert.match(med, /async function existeMedicion\(mh, b\)/);
+  // Mediciones solo agregan: nunca set() sobre una medición existente en el lote
+  const lote = med.slice(med.indexOf('async function importarLoteMediciones'), med.indexOf('async function handleCsvImport'));
+  assert.doesNotMatch(lote, /[^.]\bset\(ref|remove\(ref/);
+});
+
+test('la cola de Importar entrega juntos los archivos de Aceite y Mediciones', async () => {
+  const cola = leer('../js/importar-cola.js');
+  assert.match(cola, /MODULOS_LOTE = new Set\(\['aceite', 'mediciones'\]\)/);
+});
+
+test('fecha como serial de Excel en texto se convierte y "Valores normales." no es cabecera', () => {
+  const med = leer('../js/mediciones-tag.js');
+  assert.match(med, /typeof val === 'string' && \/\^\\d\{5\}/);
+  assert.match(med, /valor\(\?!es\\b\)\.\*/);
+  const re = /^(valor(?!es\b).*)$/i;
+  assert.ok(re.test('Valor Global mm/s'));
+  assert.ok(!re.test('Valores normales.'));
+});
