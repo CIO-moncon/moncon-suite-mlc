@@ -5,7 +5,7 @@
 // evalúa límites y genera diagnóstico automático de desgaste/contaminación.
 // ============================================================================
 
-import { db, ref, onValue, set, get } from './firebase-config.js';
+import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -1476,8 +1476,12 @@ function refreshSelectors() {
 }
 
 async function selectEquipo(mh) {
-  const clean = String(mh || '').trim().toUpperCase();
-  if (!MH_RE.test(clean)) return;
+  let clean = String(mh || '').replace(/\s+/g, '').toUpperCase();
+  if (/^\d{3,6}[A-Z]?$/.test(clean)) clean = `MH${clean}`; // "2401" → MH2401
+  if (!MH_RE.test(clean)) {
+    notify('Escribe el equipo como MH2401 o solo el número (2401).', 'warning');
+    return;
+  }
   currentMh = clean;
   $('oilEquipoInput').value = clean;
   $('oilEquipoSuggest').classList.add('hidden');
@@ -1492,6 +1496,17 @@ async function selectEquipo(mh) {
   activeSampleIdx = -1;
   selectedExactIndices.clear();
   refreshSelectors();
+
+  if (!Object.keys(componentsMap).length) {
+    let enV2 = 0;
+    try {
+      const s2 = await get(query(ref(db, NODE_OIL_V2), orderByChild('mh'), equalTo(clean)));
+      enV2 = s2.exists() ? Object.keys(s2.val() || {}).length : 0;
+    } catch (_) { enV2 = 0; }
+    notify(enV2
+      ? `${clean} tiene ${enV2} muestras de una importación anterior, pero sin su ficha. Vuelve a subir su Excel en Importar y quedará consultable (no se duplica nada).`
+      : `${clean} no tiene análisis de aceite cargados todavía.`, enV2 ? 'warning' : 'info');
+  }
 }
 
 async function saveCurrentComponent() {
@@ -1578,6 +1593,44 @@ function itemsAceiteDeEquipo(mh, imported) {
   return { items, ultimaFechaIso };
 }
 
+/**
+ * Guarda la ficha del componente (nombres, grupos y límites de cada variable +
+ * muestras) en el nodo que lee el selector de equipo. Sin esto, lo importado
+ * quedaba solo en aceite_muestras_v2 (sin nombres de variables) y al escribir
+ * el equipo no aparecía nada. Nunca borra: si el componente ya existe, solo
+ * agrega las muestras que no estaban (misma fecha + N° de muestra).
+ */
+async function guardarFichaComponentes(mh, imported) {
+  let escritos = 0;
+  for (const c of imported || []) {
+    if (!c || !c.id) continue;
+    const ruta = `${NODE_OIL}/${mh}/${c.id}`;
+    const snap = await get(ref(db, ruta)).catch(() => null);
+    const actual = snap && snap.exists() ? snap.val() : null;
+    if (!actual || !actual.variables) {
+      await set(ref(db, ruta), JSON.parse(JSON.stringify({ ...(actual || {}), ...c, updatedAt: Date.now() })));
+      escritos++;
+      continue;
+    }
+    const existentes = Array.isArray(actual.samples) ? actual.samples.filter(Boolean) : Object.values(actual.samples || {});
+    const mismasVariables = Array.isArray(actual.variables) && Array.isArray(c.variables) && actual.variables.length === c.variables.length;
+    if (!mismasVariables) continue;
+    const llaveM = (s) => `${String(s.fecha || '').slice(0, 10)}|${String(s.muestraNro || '').trim()}`;
+    const vistos = new Set(existentes.map(llaveM));
+    const nuevas = (c.samples || []).filter((s) => !vistos.has(llaveM(s)));
+    if (!nuevas.length) continue;
+    const samples = existentes.concat(nuevas).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+    await update(ref(db, ruta), JSON.parse(JSON.stringify({ samples, updatedAt: Date.now() })));
+    escritos++;
+  }
+  return escritos;
+}
+
+async function fichaExiste(mh) {
+  const snap = await get(ref(db, `${NODE_OIL}/${mh}`)).catch(() => null);
+  return Boolean(snap && snap.exists());
+}
+
 async function importarLoteAceite(files) {
   try {
     await ensureXLSX();
@@ -1591,10 +1644,7 @@ async function importarLoteAceite(files) {
     try {
       const buf = await file.arrayBuffer();
       const archivoSha256 = await calcularSha256Hex(buf);
-      if (await verificarArchivoDuplicado(archivoSha256, 'aceite')) {
-        omitidos.push(`${file.name} (ya importado)`);
-        continue;
-      }
+      const duplicado = await verificarArchivoDuplicado(archivoSha256, 'aceite');
       const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
       const imported = [];
       wb.SheetNames.forEach((name) => {
@@ -1604,7 +1654,9 @@ async function importarLoteAceite(files) {
       if (!imported.length) { omitidos.push(`${file.name} (sin hojas de aceite)`); continue; }
       const mh = mhDeArchivoAceite(file.name, imported);
       if (!mh) { omitidos.push(`${file.name} (sin código MH)`); continue; }
-      leidos.push({ file, mh, imported });
+      // Ya importado: solo se vuelve a procesar si al equipo le falta su ficha (importación anterior incompleta).
+      if (duplicado && await fichaExiste(mh)) { omitidos.push(`${file.name} (ya importado)`); continue; }
+      leidos.push({ file, mh, imported, archivoSha256 });
     } catch (err) {
       console.warn('No se pudo leer', file && file.name, err);
       omitidos.push(`${file.name} (no se pudo leer)`);
@@ -1629,7 +1681,9 @@ async function importarLoteAceite(files) {
     }
   });
   const equipos = Array.from(new Set(leidos.map((l) => l.mh))).sort();
-  const etiquetaLote = `${leidos.length} archivos · ${equipos.length} equipos (${equipos.slice(0, 6).join(', ')}${equipos.length > 6 ? '…' : ''})`;
+  const etiquetaLote = leidos.length === 1
+    ? leidos[0].file.name
+    : `${leidos.length} archivos · ${equipos.length} equipos (${equipos.slice(0, 6).join(', ')}${equipos.length > 6 ? '…' : ''})`;
 
   // Mostrar en pantalla el último equipo leído
   const ultimo = leidos[leidos.length - 1];
@@ -1645,17 +1699,22 @@ async function importarLoteAceite(files) {
   try {
     const diff = await prepararVistaPreviaIncremental(items, NODE_OIL_HUELLAS_V2, NODE_OIL_V2);
     const confirmar = await confirmarVistaPreviaIncremental({
-      moduloLabel: 'Análisis de Aceite (carga masiva)',
+      moduloLabel: leidos.length > 1 ? 'Análisis de Aceite (carga masiva)' : 'Análisis de Aceite',
       fileName: etiquetaLote,
       diff
     });
-    if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) return;
+    if (!confirmar) return;
+    for (const l of leidos) await guardarFichaComponentes(l.mh, l.imported);
+    if ((diff.nuevas.length + diff.modificadas.length) === 0) {
+      notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+      return;
+    }
     const res = await ejecutarImportacionIncremental({
       modulo: 'aceite',
       nodoRegistros: NODE_OIL_V2,
       nodoHuellas: NODE_OIL_HUELLAS_V2,
       fileName: etiquetaLote,
-      archivoSha256: '',
+      archivoSha256: leidos.length === 1 ? leidos[0].archivoSha256 : '',
       diff,
       resumenPorEquipo: Object.keys(resumenPorEquipo).length ? resumenPorEquipo : null
     });
@@ -1669,128 +1728,10 @@ async function importarLoteAceite(files) {
 
 async function handleExcelImport(e) {
   const lista = Array.from((e.target.files) || []);
-  if (lista.length > 1) {
-    e.target.value = '';
-    await importarLoteAceite(lista);
-    return;
-  }
-  const file = e.target.files && e.target.files[0];
   e.target.value = '';
-  if (!file) return;
-
-  try {
-    await ensureXLSX();
-  } catch {
-    notify('Librería Excel (SheetJS) aún no cargó. Recarga la página.', 'error');
-    return;
-  }
-
-  let wb;
-  let archivoSha256 = '';
-  try {
-    const buf = await file.arrayBuffer();
-    archivoSha256 = await calcularSha256Hex(buf);
-    const duplicado = await verificarArchivoDuplicado(archivoSha256, 'aceite');
-    if (duplicado) {
-      notify(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
-      return;
-    }
-    wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
-  } catch (err) {
-    notify('No se pudo leer el archivo Excel: ' + (err.message || ''), 'error');
-    return;
-  }
-
-  const imported = [];
-  wb.SheetNames.forEach((name) => {
-    const parsed = parseOilSheet(wb.Sheets[name], name);
-    if (parsed) imported.push(parsed);
-  });
-
-  if (!imported.length) {
-    notify('No se detectaron hojas con formato de Análisis de Aceite ("FECHA MUESTRA").', 'warning');
-    return;
-  }
-
-  // Detectar siempre el TAG MH del Excel recién subido (hojas o nombre del archivo)
-  let foundMh = imported.find((c) => c.mh && MH_RE.test(c.mh))?.mh || '';
-  if (!foundMh) {
-    const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
-    if (mFile && MH_RE.test(mFile[0])) foundMh = mFile[0];
-    else {
-      const mNum = file.name.match(/\b(\d{4,6})\b/);
-      if (mNum) foundMh = `MH${mNum[1]}`;
-    }
-  }
-
-  if (foundMh && MH_RE.test(foundMh)) {
-    if (foundMh !== currentMh) {
-      // Cambió de equipo: limpiar componentes del equipo anterior para no mezclarlos
-      componentsMap = {};
-    }
-    currentMh = foundMh;
-    $('oilEquipoInput').value = currentMh;
-  }
-
-  imported.forEach((c) => {
-    componentsMap[c.id] = c;
-  });
-  // Seleccionar automáticamente la hoja/componente con la muestra más reciente (ej. 2026)
-  const importedMap = {};
-  imported.forEach((c) => { importedMap[c.id] = c; });
-  activeCompId = pickBestComponentId(importedMap);
-  activeSampleIdx = -1;
-  selectedExactIndices.clear();
-  refreshSelectors();
-
-  if (currentMh && MH_RE.test(currentMh)) {
-    try {
-      const items = [];
-      let ultimaFechaIso = '';
-      imported.forEach((c) => {
-        (c.samples || []).forEach((s) => {
-          const fechaIso = normalizarFechaIso(s.fechaIso || s.fecha || '').slice(0, 10);
-          if (fechaIso && fechaIso > ultimaFechaIso) ultimaFechaIso = fechaIso;
-          const registro = {
-            mh: currentMh,
-            compId: c.id,
-            compNombre: c.nombre || c.id,
-            idMuestra: s.idMuestra || s.sampleId || s.nroMuestra || '',
-            fechaIso,
-            muestra: s
-          };
-          items.push({ llave: llaveAceite(registro), registro });
-        });
-      });
-
-      const diff = await prepararVistaPreviaIncremental(items, NODE_OIL_HUELLAS_V2, NODE_OIL_V2);
-      const confirmar = await confirmarVistaPreviaIncremental({
-        moduloLabel: 'Análisis de Aceite',
-        fileName: file.name,
-        diff
-      });
-      if (!confirmar || (diff.nuevas.length + diff.modificadas.length) === 0) return;
-
-      const resumenPorEquipo = ultimaFechaIso
-        ? { [currentMh]: construirResumenEquipoPatch(currentMh, { ultimaMedicion: ultimaFechaIso }) }
-        : null;
-
-      const res = await ejecutarImportacionIncremental({
-        modulo: 'aceite',
-        nodoRegistros: NODE_OIL_V2,
-        nodoHuellas: NODE_OIL_HUELLAS_V2,
-        fileName: file.name,
-        archivoSha256,
-        diff,
-        resumenPorEquipo
-      });
-      notify(`Excel importado (${currentMh}): ${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}.`, 'success');
-    } catch (err) {
-      notify(`Excel leído en pantalla (${imported.length} componentes), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json.`, 'warning');
-    }
-  } else {
-    notify(`Excel leído (${imported.length} componentes). Ingresa un código MH para guardar en Firebase.`, 'info');
-  }
+  if (!lista.length) return;
+  // Uno o varios archivos: mismo camino (vista previa, Deshacer y ficha del equipo).
+  await importarLoteAceite(lista);
 }
 
 function initModule() {

@@ -1094,8 +1094,12 @@ function countNumericValues(rec) {
 }
 
 async function selectEquipo(mh, preferredRecordId = '') {
-  const clean = String(mh || '').trim().toUpperCase();
-  if (!MH_RE.test(clean)) return;
+  let clean = String(mh || '').replace(/\s+/g, '').toUpperCase();
+  if (/^\d{3,6}[A-Z]?$/.test(clean)) clean = `MH${clean}`; // "2703" → MH2703
+  if (!MH_RE.test(clean)) {
+    notify('Escribe el equipo como MH2703 o solo el número (2703).', 'warning');
+    return;
+  }
   currentMh = clean;
   $('mtEquipoInput').value = clean;
   $('mtEquipoSuggest').classList.add('hidden');

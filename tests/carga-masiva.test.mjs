@@ -9,7 +9,12 @@ test('Aceite y Mediciones TAG aceptan varios archivos con una sola revisión', (
   assert.match(leer('../mediciones-tag.html'), /id="mtImportCsv"[^>]*multiple/);
   const aceite = leer('../js/analisis-aceite.js');
   assert.match(aceite, /async function importarLoteAceite\(files\)/);
-  assert.match(aceite, /if \(lista\.length > 1\)/);
+  assert.match(aceite, /await importarLoteAceite\(lista\)/);
+  // La ficha del componente se guarda para que el equipo se pueda consultar después
+  assert.match(aceite, /async function guardarFichaComponentes\(mh, imported\)/);
+  assert.match(aceite, /for \(const l of leidos\) await guardarFichaComponentes\(l\.mh, l\.imported\)/);
+  // "2401" se entiende como MH2401
+  assert.match(aceite, /clean = `MH\$\{clean\}`/);
   const med = leer('../js/mediciones-tag.js');
   assert.match(med, /async function importarLoteMediciones\(files\)/);
   assert.match(med, /async function existeMedicion\(mh, b\)/);
