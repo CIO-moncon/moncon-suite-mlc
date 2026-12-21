@@ -1041,6 +1041,12 @@ html[data-skin="hark"] header.glass-header :focus-visible {
   html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header {
     border-radius: 36px !important;
   }
+  /* Portal: mismas esquinas y aire que los módulos para que el título y el
+   * subtítulo no queden apretados contra la curva de la píldora. */
+  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+    border-radius: 36px !important;
+    padding: 12px 28px 14px !important;
+  }
 }
 
 /* Acción principal del encabezado (subir Excel): píldora clara sobre grafito */
