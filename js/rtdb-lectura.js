@@ -24,14 +24,14 @@ import {
   aplicarDeltaResumen,
   marcaMaximaResumen,
   PAUSA_OCULTA_MS
-} from './rtdb-lectura-core.js?v=2026-12-21b';
+} from './rtdb-lectura-core.js?v=2026-12-21c';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21b';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 

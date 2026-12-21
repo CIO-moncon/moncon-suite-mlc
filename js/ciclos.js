@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-21b';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-21c';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -41,7 +41,8 @@ import {
   construirRegistrosDerivadosEnVivo,
   combinarRegistrosCiclos,
   resumirKpisCiclos,
-  aplicarVentanaRegistrosV2
+  aplicarVentanaRegistrosV2,
+  ultimosPorClave
 } from './ciclos-indice.js?v=2026-12-20f';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -569,17 +570,25 @@ function initFirebaseSync() {
   });
 
   // Escucha en vivo acotada de Control SAP (v2 incremental con respaldo a nodo legado)
-  escuchar(() => onValue(query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)), async (snapshot) => {
-    let val = snapshot.val();
-    if (!val || Object.keys(val).length === 0) {
-      const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);
-      val = (legacy && legacy.val()) || {};
+  suscribirVentanaDelta({
+    clave: 'rtdb_sap_ventana_v2',
+    ruta: NODE_CONTROL_SAP_V2,
+    consultaCompleta: query(ref(db, NODE_CONTROL_SAP_V2), limitToLast(VENTANA_CICLOS.limiteSap)),
+    ventana: (m) => ultimosPorClave(m, VENTANA_CICLOS.limiteSap),
+    ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
+    alRecibir: async (valRed) => {
+      let val = valRed;
+      if (!val || Object.keys(val).length === 0) {
+        const legacy = await get(ref(db, NODE_CONTROL_SAP)).catch(() => null);
+        val = (legacy && legacy.val()) || {};
+      }
+      controlSapMap = val;
+      scheduleRenderAll();
+    },
+    alError: (error) => {
+      console.warn('Lectura opcional de control SAP no disponible:', error);
     }
-    controlSapMap = val;
-    scheduleRenderAll();
-  }, (error) => {
-    console.warn('Lectura opcional de control SAP no disponible:', error);
-  }));
+  });
 }
 
 // ============================================================================

@@ -702,7 +702,7 @@
       ESTADO_HALLAZGO_ACTIVO,
       fusionarHallazgos,
       unirHistorialOm
-    } from './js/rtdb-lectura.js?v=2026-12-21b';
+    } from './js/rtdb-lectura.js?v=2026-12-21c';
     import {
       agregadoHistorialValido,
       ultimoInformeDeMh,
@@ -1569,13 +1569,15 @@
       });
 
       // Misma ventana que Control SAP y Ciclos: últimas 600 órdenes de sap_ordenes_v2.
-      // Antes en vivo en cada visita; ahora copia local con vigencia de 10 min.
-      leerConCache({
-        clave: 'portal_sap_ventana',
-        consulta: query(ref(db, nodeControlSap), limitToLast(VENTANA_CICLOS.limiteSap)),
-        ttlMs: TTL_LECTURA.portalVentanas,
+      // Misma copia que Control SAP, Ciclos y Centro: completa cada 6 h, entre medio sólo cambios.
+      suscribirVentanaDelta({
+        clave: 'rtdb_sap_ventana_v2',
+        ruta: nodeControlSap,
+        consultaCompleta: query(ref(db, nodeControlSap), limitToLast(VENTANA_CICLOS.limiteSap)),
+        ventana: (m) => ultimosPorClave(m, VENTANA_CICLOS.limiteSap),
+        ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
         alRecibir: async (valRed, info) => {
-          if (info && info.fuente === 'red') markOk(nodeControlSap);
+          if (info && info.fuente !== 'cache') markOk(nodeControlSap);
           let val = valRed;
           state.sapFuente = 'v2';
           if (!val || Object.keys(val).length === 0) {
@@ -1806,9 +1808,9 @@
       }
     })();
   </script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-21c"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-21d"></script>
   <script type="module" src="./js/kpi-tendencia-portal.js?v=2026-12-20b"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-21c"></script>
-  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-21c"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-21d"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-21d"></script>
 </body>
 </html>

@@ -27,3 +27,12 @@ test('ciclos y portal usan la ventana con delta y las reglas tienen el índice',
     assert.match(src, /suscribirVentanaDelta\(\{\s*clave: 'rtdb_ciclos_ventana_v2'/);
   }
 });
+
+test('SAP: Control SAP, Ciclos, Centro y portal comparten la ventana con delta', () => {
+  const reglas = JSON.parse(fs.readFileSync(new URL('../firebase-rules.json', import.meta.url), 'utf8')).rules;
+  assert.ok(reglas.sap_ordenes_v2['.indexOn'].includes('actualizadoEn'));
+  for (const f of ['../js/control-sap.js', '../js/ciclos.js', '../js/centro-operaciones.js', '../index.html']) {
+    const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.match(src, /clave: 'rtdb_sap_ventana_v2'/, f);
+  }
+});

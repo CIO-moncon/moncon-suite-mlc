@@ -9,7 +9,8 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar } from './rtdb-lectura.js?v=2026-12-21b';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-20f';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
@@ -2199,8 +2200,15 @@ function subscribeToFirebase() {
   const badge = document.getElementById('syncStatusBadge');
   // Prioridad 3 (ancho de banda): ventana acotada para Control SAP v2
   const qSapVentana = query(ref(db, NODE_SAP_V2), limitToLast(600));
-  escuchar(() => onValue(qSapVentana, async (snapshot) => {
-    let raw = snapshot.val();
+  // Copia local compartida + sólo órdenes cambiadas (actualizadoEn); ventana completa cada 6 h.
+  suscribirVentanaDelta({
+    clave: 'rtdb_sap_ventana_v2',
+    ruta: NODE_SAP_V2,
+    consultaCompleta: qSapVentana,
+    ventana: (m) => ultimosPorClave(m, 600),
+    ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
+    alRecibir: async (rawRed) => {
+    let raw = rawRed;
     if (!raw || Object.keys(raw).length === 0) {
       const legacySnap = await get(ref(db, COLLECTION_PATH)).catch(() => null);
       raw = (legacySnap && legacySnap.val()) || {};
@@ -2214,13 +2222,15 @@ function subscribeToFirebase() {
       badge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600"></i><span>Sincronizado con Firebase</span>';
     }
     renderAll();
-  }, (err) => {
+    },
+    alError: (err) => {
     console.error('Error leyendo control SAP:', err);
     if (badge) {
       badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-600"></i><span>Error de permisos o conexión Firebase</span>';
     }
     toast('No se pudo leer el nodo de Control SAP. Publica las reglas de moncon_control_sap_v1 en Firebase Console.', 'error');
-  }));
+    }
+  });
 
   // Cruce de solo lectura contra registros de Ciclos (ventana acotada v2 incremental)
   const qCiclosCruce = query(ref(db, CICLOS_RECORDS_V2_PATH), limitToLast(800));

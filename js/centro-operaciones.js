@@ -5,7 +5,8 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar } from './rtdb-lectura.js?v=2026-12-21b';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-21c';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-20f';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -2337,16 +2338,23 @@ function initModule() {
 
   // SAP: misma ventana que Control SAP y Ciclos (sap_ordenes_v2, limitToLast 600);
   // el nodo legado moncon_control_sap_v1 solo si v2 está vacío.
-  escuchar(() => onValue(query(ref(db, COL.sapOrdenesV2 || 'sap_ordenes_v2'), limitToLast(600)), async (snap) => {
-    let raw = snap.val();
-    if (!raw || Object.keys(raw).length === 0) {
-      const legacy = await get(ref(db, COL.controlSap || 'moncon_control_sap_v1')).catch(() => null);
-      raw = (legacy && legacy.val()) || {};
+  suscribirVentanaDelta({
+    clave: 'rtdb_sap_ventana_v2',
+    ruta: COL.sapOrdenesV2 || 'sap_ordenes_v2',
+    consultaCompleta: query(ref(db, COL.sapOrdenesV2 || 'sap_ordenes_v2'), limitToLast(600)),
+    ventana: (m) => ultimosPorClave(m, 600),
+    ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
+    alRecibir: async (rawRed) => {
+      let raw = rawRed;
+      if (!raw || Object.keys(raw).length === 0) {
+        const legacy = await get(ref(db, COL.controlSap || 'moncon_control_sap_v1')).catch(() => null);
+        raw = (legacy && legacy.val()) || {};
+      }
+      allSapOrders = Object.values(raw).filter(Boolean);
+      renderBadActorsRanking();
+      if (currentMh) loadEquipo360(currentMh);
     }
-    allSapOrders = Object.values(raw).filter(Boolean);
-    renderBadActorsRanking();
-    if (currentMh) loadEquipo360(currentMh);
-  }));
+  });
 
   // Configuración de ciclos: solo claves MH (sin _ruf_rul ni otras internas).
   escuchar(() => onValue(consultaClavesMh(COL.ciclosConfig || 'moncon_ciclos_config_v3'), (snap) => {
