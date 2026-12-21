@@ -9,7 +9,7 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar } from './rtdb-lectura.js?v=2026-12-19x';
+import { escuchar } from './rtdb-lectura.js?v=2026-12-21a';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';

@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-21a';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,

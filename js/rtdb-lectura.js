@@ -22,15 +22,16 @@ import {
   RANGO_CLAVES_MH,
   debeRevalidar,
   aplicarDeltaResumen,
-  marcaMaximaResumen
-} from './rtdb-lectura-core.js?v=2026-12-19x';
+  marcaMaximaResumen,
+  PAUSA_OCULTA_MS
+} from './rtdb-lectura-core.js?v=2026-12-21a';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-19x';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 
@@ -72,7 +73,48 @@ if (typeof window !== 'undefined') {
       if (e.activa && !e.unsub) { try { e.unsub = e.crear(); } catch (_) {} }
     });
   });
+  // Pestaña oculta más de PAUSA_OCULTA_MS: se sueltan las escuchas (Firebase deja de
+  // enviar cambios) y se reabren al volver; cada onValue reabierto entrega su valor actual.
+  let temporizadorPausa = null;
+  let enPausa = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      clearTimeout(temporizadorPausa);
+      temporizadorPausa = setTimeout(() => {
+        enPausa = true;
+        escuchas.forEach((e) => {
+          if (typeof e.unsub === 'function') { try { e.unsub(); } catch (_) {} }
+          e.unsub = null;
+        });
+      }, PAUSA_OCULTA_MS);
+    } else {
+      clearTimeout(temporizadorPausa);
+      if (!enPausa) return;
+      enPausa = false;
+      escuchas.forEach((e) => {
+        if (e.activa && !e.unsub) { try { e.unsub = e.crear(); } catch (_) {} }
+      });
+    }
+  });
   window.MonconEscuchas = { abiertas: escuchasAbiertas };
+}
+
+// ---------------------------------------------------------------------------
+// «Actualizar ahora»: la próxima carga ignora la vigencia de las copias locales
+// ---------------------------------------------------------------------------
+const MARCA_FORZAR = 'moncon_forzar_red';
+let forzarRed = false;
+try {
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(MARCA_FORZAR) === '1') {
+    forzarRed = true;
+    sessionStorage.removeItem(MARCA_FORZAR);
+  }
+} catch (_) {}
+
+/** Recarga la página pidiendo todo fresco a Firebase (sin usar copias vigentes). */
+export function actualizarAhora() {
+  try { sessionStorage.setItem(MARCA_FORZAR, '1'); } catch (_) {}
+  window.location.reload();
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +133,7 @@ export async function leerConCache({ clave, consulta, ttlMs, alRecibir, alError 
   try { copia = await leerInstantanea(clave); } catch (_) { copia = null; }
   if (copia && copia.valor !== undefined && copia.valor !== null) {
     try { alRecibir(copia.valor, { fuente: 'cache', edadMs: Date.now() - copia.ts }); } catch (err) { console.warn(err); }
-    if (!debeRevalidar(copia.ts, ttlMs)) return copia.valor;
+    if (!forzarRed && !debeRevalidar(copia.ts, ttlMs)) return copia.valor;
   }
   try {
     const snap = await get(consulta);
@@ -133,7 +175,7 @@ async function iniciarResumen() {
     }
   } catch (_) {}
 
-  if (!base || debeRevalidar(marcaLectura, TTL_LECTURA.resumenCompleto) || marca <= 0) {
+  if (!base || forzarRed || debeRevalidar(marcaLectura, TTL_LECTURA.resumenCompleto) || marca <= 0) {
     try {
       const snap = await get(ref(db, PATH_RESUMEN));
       base = snap.val() || {};

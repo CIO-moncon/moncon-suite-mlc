@@ -76,5 +76,5 @@ test('el portal usa el índice, es un combobox accesible y MiniSearch es MIT loc
   const vendor = fs.readFileSync(new URL('../js/vendor/minisearch.js', import.meta.url), 'utf8');
   assert.match(vendor.slice(0, 800), /MIT/);
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /portal-moncon-pro\.js\?v=2026-12-(19|20)[a-z]/);
+  assert.match(html, /portal-moncon-pro\.js\?v=2026-12-(19|20|21)[a-z]/);
 });

@@ -11,8 +11,12 @@ export const TTL_LECTURA = Object.freeze({
   hallazgosHistorico: 6 * 60 * 60 * 1000,   // solo para conteo histórico; los activos van en vivo
   sensoresDynamox: 15 * 60 * 1000,          // inventario Dynamox leído desde Ciclos y el portal
   historialCompleto: 6 * 60 * 60 * 1000,    // historial_informes completo: solo conteo y criticidad de respaldo en el portal
-  resumenCompleto: 24 * 60 * 60 * 1000      // equipos_resumen_v1: relectura completa 1 vez al día
+  resumenCompleto: 24 * 60 * 60 * 1000,     // equipos_resumen_v1: relectura completa 1 vez al día
+  portalVentanas: 10 * 60 * 1000            // portal: ventanas de Ciclos, SAP e informes (antes en vivo en cada visita)
 });
+
+/** Pestaña oculta más de este tiempo: se sueltan las escuchas en vivo y se reabren al volver. */
+export const PAUSA_OCULTA_MS = 5 * 60 * 1000;
 
 /** Rango de claves de equipo MH en nodos por equipo (excluye claves internas como _ruf_rul). */
 export const RANGO_CLAVES_MH = Object.freeze({ desde: 'MH', hasta: 'MH\uf8ff' });

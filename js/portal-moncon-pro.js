@@ -8,7 +8,7 @@
 import { db, ref, onValue } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-19a';
-import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-19x';
+import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-21a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -363,13 +363,13 @@ function startMonconPro() {
   mountPortalWidgets();
   // Prioridad 2 (ancho de banda): solo escuchamos nodos resumen livianos en tiempo real.
   // Evita descargar activos_criticos, ciclos_config, dynamox, historial_informes y hallazgos completos.
-  onValue(ref(db, COL.kpisPortal || 'kpis_portal_v1'), (s) => {
+  escuchar(() => onValue(ref(db, COL.kpisPortal || 'kpis_portal_v1'), (s) => {
     const k = s.val() || {};
     const avCount = document.getElementById('proAvoidedCount');
     const avHours = document.getElementById('proAvoidedHours');
     if (avCount && k.fallasEvitadas !== undefined) avCount.textContent = String(k.fallasEvitadas);
     if (avHours && k.horasEvitadas !== undefined) avHours.textContent = `${k.horasEvitadas} h`;
-  }, () => {});
+  }, () => {}));
   // #12: misma lectura compartida que portal-heatmap.js (copia local + delta por actualizadoEn).
   suscribirResumenEquipos((val) => {
     data.resumen = val || {};
