@@ -21,8 +21,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20f';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-21t';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21t';
 import {
   formatDateLocal,
   isValidCalendarDate,

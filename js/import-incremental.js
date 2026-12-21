@@ -210,6 +210,28 @@ async function escribirResumenSinSobrescribir(resumenPorEquipo, entries) {
 }
 
 /**
+ * Actualiza equipos_resumen_v1/{MH}/ultimaMedicion sin retroceder nunca la fecha
+ * (lo usa Mediciones TAG, que no pasa por ejecutarImportacionIncremental).
+ * @param {Record<string, string>} fechasPorMh  { MH2703: '2026-12-07', ... }
+ */
+export async function actualizarUltimaMedicionResumen(fechasPorMh = {}) {
+  const resumen = {};
+  Object.entries(fechasPorMh || {}).forEach(([mh, f]) => {
+    const fecha = String(f || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+    const p = construirResumenEquipoPatch(mh, { ultimaMedicion: fecha });
+    if (p) resumen[mh] = p;
+  });
+  const entries = [];
+  await escribirResumenSinSobrescribir(resumen, entries);
+  if (!entries.length) return 0;
+  for (const lote of partirEnLotes(entries, 500)) {
+    await update(ref(db), lote);
+  }
+  return entries.length;
+}
+
+/**
  * Graba SOLO las filas nuevas con update() multiruta en lotes de máximo 500.
  * Las llaves que ya existían no se tocan. Nunca se hace set() de un nodo.
  */

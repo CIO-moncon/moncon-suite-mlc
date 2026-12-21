@@ -8,6 +8,7 @@ import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-20d';
+import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21t';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
@@ -1538,6 +1539,20 @@ async function existeMedicion(mh, b) {
   return false;
 }
 
+/** Fecha más reciente (ISO) de una lista de mediciones. */
+function fechaMasReciente(bloques) {
+  return (bloques || []).map((b) => String(b.fecha || '').slice(0, 10)).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort().pop() || '';
+}
+
+/** Último dato del equipo en equipos_resumen_v1 (para el Stand By por antigüedad); nunca retrocede. */
+async function marcarUltimaMedicion(fechasPorMh) {
+  try {
+    await actualizarUltimaMedicionResumen(fechasPorMh);
+  } catch (err) {
+    console.warn('No se pudo actualizar el resumen del equipo:', err);
+  }
+}
+
 function paraGuardar(b) {
   const out = JSON.parse(JSON.stringify(b));
   delete out._fechaOriginal;
@@ -1639,6 +1654,9 @@ async function importarLoteMediciones(files) {
       p.nuevos.forEach((b) => { batch[b.id] = paraGuardar(b); });
       await update(ref(db, `${NODE_TAG}/${p.mh}`), batch);
     }
+    const fechas = {};
+    plan.forEach((p) => { const f = fechaMasReciente(Array.from(porEquipo.get(p.mh).values())); if (f) fechas[p.mh] = f; });
+    await marcarUltimaMedicion(fechas);
     setLoading(false);
     notify(`Carga masiva lista: ${totalNuevos} mediciones nuevas en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
     const ultimo = plan[plan.length - 1].mh;
@@ -1765,6 +1783,8 @@ async function handleCsvImport(e) {
         });
         await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
       }
+      const fUlt = fechaMasReciente(unicos);
+      if (fUlt) await marcarUltimaMedicion({ [currentMh]: fUlt });
       notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
       await selectEquipo(currentMh, bestImportedId);
     } catch (err) {

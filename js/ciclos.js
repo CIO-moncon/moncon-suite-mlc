@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-21c';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-21c';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-20f';
+} from './ciclos-sync.js?v=2026-12-21t';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -42,8 +42,9 @@ import {
   combinarRegistrosCiclos,
   resumirKpisCiclos,
   aplicarVentanaRegistrosV2,
-  ultimosPorClave
-} from './ciclos-indice.js?v=2026-12-20f';
+  ultimosPorClave,
+  ultimosDatosDesdeResumen
+} from './ciclos-indice.js?v=2026-12-21t';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -57,8 +58,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-20f';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-20d';
+} from './import-incremental.js?v=2026-12-21t';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21t';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-19y';
@@ -224,6 +225,8 @@ let records = [];
 let eqConfig = {};
 let activosCriticosMap = {};
 let historialInformesMap = {};
+// Último dato por equipo (aceite, vibración, ciclo) desde equipos_resumen_v1: Stand By por antigüedad.
+let ultimosDatosPorMh = {};
 let dynamoxSensorsMap = {};
 let controlSapMap = {};
 
@@ -523,6 +526,12 @@ function initFirebaseSync() {
     }
   });
 
+  // Último dato por equipo (copia local + solo cambios) para el Stand By por antigüedad.
+  suscribirResumenEquipos((val) => {
+    ultimosDatosPorMh = ultimosDatosDesdeResumen(val);
+    scheduleRenderAll();
+  });
+
   // #12: solo claves MH (orderByKey MH…MH\uf8ff); _ruf_rul y otras internas no se bajan.
   const qConfigMh = consultaClavesMh(NODE_CONFIG);
   escuchar(() => onValue(qConfigMh, (snapshot) => {
@@ -701,7 +710,8 @@ function getConsolidatedState() {
     configRaw: eqConfig,
     activosRaw: activosCriticosMap,
     extraEquipments,
-    refDateStr: refStr
+    refDateStr: refStr,
+    ultimosDatosPorMh
   });
 }
 
@@ -1097,7 +1107,9 @@ function renderConsolidadoTable(allEquipments) {
     let restBadge = '<span class="text-slate-500">—</span>';
 
     if (item.status === 'FUERA_DE_LINEA') {
-      badge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-500 border border-slate-300"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By / F/S</span>';
+      badge = item.standbyPorAntiguedad
+        ? `<span title="Sin datos de ciclo, aceite ni vibración desde ${escapeHtml(formatDateDisplay(item.ultimoDatoIso))} (más de 12 meses). Usa «En servicio» si está operando." class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-500 border border-slate-300"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By · sin datos &gt;12 m</span>`
+        : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-500 border border-slate-300"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By / F/S</span>';
       rowTint = 'bg-slate-50 text-slate-500 opacity-75 hover:opacity-100';
       restBadge = '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold mono text-[11px]">En pausa</span>';
     } else if (item.status === 'VENCIDO') {

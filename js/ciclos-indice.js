@@ -94,12 +94,31 @@ function diffDaysLocal(refIso, targetIso) {
  *   - moncon_ciclos_config_v3/{MH} (ciclos personalizados, standby y último cruce)
  *   - extraEquipments (opcional, ej. tags presentes en Dynamox)
  */
+/** Días sin ningún dato (vibración, aceite, ciclo) para asumir Stand By. */
+export const DIAS_STANDBY_SIN_DATOS = 365;
+
+/**
+ * Fecha ISO del último dato de un equipo según equipos_resumen_v1 (campo
+ * ultimaMedicion, que actualizan Ciclos, Aceite y Mediciones TAG sin retroceder).
+ */
+export function ultimosDatosDesdeResumen(resumen = {}) {
+  const out = {};
+  Object.entries(resumen || {}).forEach(([k, v]) => {
+    if (!v || typeof v !== 'object') return;
+    const mh = String(v.mh || k || '').trim().toUpperCase();
+    const f = String(v.ultimaMedicion || '').slice(0, 10);
+    if (mh && /^\d{4}-\d{2}-\d{2}$/.test(f) && (!out[mh] || f > out[mh])) out[mh] = f;
+  });
+  return out;
+}
+
 export function construirIndiceCiclosPorEquipo({
   recordsRaw = [],
   configRaw = {},
   activosRaw = {},
   extraEquipments = [],
-  refDateStr = hoyLocalISO()
+  refDateStr = hoyLocalISO(),
+  ultimosDatosPorMh = {}
 } = {}) {
   const refIso = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateStr || '')) ? refDateStr : hoyLocalISO();
   const refDate = new Date(`${refIso}T00:00:00`);
@@ -247,7 +266,13 @@ export function construirIndiceCiclosPorEquipo({
 
     const effectiveLastDate = cfg.overrideLastDate || item.lastEjecDate || '';
     const isCritico = cfg.critico !== undefined ? Boolean(cfg.critico) : Boolean(item.critico);
-    const isStandBy = cfg.standby !== undefined ? Boolean(cfg.standby) : Boolean(item.autoStandBy);
+    // Stand By por antigüedad: el último dato conocido (ciclo, aceite, vibración) tiene más
+    // de DIAS_STANDBY_SIN_DATOS. Lo marcado a mano en la configuración siempre manda.
+    const fechasDato = [effectiveLastDate, (ultimosDatosPorMh && ultimosDatosPorMh[eq]) || ''].filter((f) => /^\d{4}-\d{2}-\d{2}/.test(String(f)));
+    const ultimoDatoIso = fechasDato.length ? fechasDato.map((f) => String(f).slice(0, 10)).sort().pop() : '';
+    const diasSinDatos = ultimoDatoIso ? diffDaysLocal(refIso, ultimoDatoIso) : null;
+    const standbyPorAntiguedad = diasSinDatos !== null && diasSinDatos > DIAS_STANDBY_SIN_DATOS;
+    const isStandBy = cfg.standby !== undefined ? Boolean(cfg.standby) : (Boolean(item.autoStandBy) || standbyPorAntiguedad);
     const isSeguimiento = !isStandBy && cycleDays !== defaultCycle;
 
     let diasTranscurridos = null;
@@ -333,6 +358,9 @@ export function construirIndiceCiclosPorEquipo({
       reglasArea,
       critico: isCritico,
       isStandBy,
+      standbyPorAntiguedad: cfg.standby === undefined && !item.autoStandBy && standbyPorAntiguedad,
+      ultimoDatoIso,
+      diasSinDatos,
       cycleDays,
       defaultCycleDays: defaultCycle,
       isSeguimiento,
@@ -740,7 +768,8 @@ export function calcularEstadoCiclos({
   historialRaw = {},
   dynamoxRaw = {},
   sapRaw = {},
-  refDateStr = hoyLocalISO()
+  refDateStr = hoyLocalISO(),
+  ultimosDatosPorMh = {}
 } = {}) {
   const activos = limpiarActivosCiclos(activosRaw);
   const config = limpiarConfigCiclos(configRaw);
@@ -756,7 +785,8 @@ export function calcularEstadoCiclos({
     configRaw: config,
     activosRaw: activos,
     extraEquipments,
-    refDateStr
+    refDateStr,
+    ultimosDatosPorMh
   });
 }
 
