@@ -16,7 +16,7 @@
 import { db, ref, onValue, update } from './firebase-config.js';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-17x';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';

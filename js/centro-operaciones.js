@@ -8,7 +8,7 @@ import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-18b';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-18b';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';

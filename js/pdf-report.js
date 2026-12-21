@@ -263,16 +263,28 @@ export async function generateCorporatePdf(options) {
     ink([186, 230, 253]);
     txt(`Emitido ${now.day} · ${now.time}`, rightX, 19.5, { align: 'right' });
 
-    const titleSize = fitSize(options.title || 'Reporte', CW, 18, 13, 'bold');
-    font('bold', titleSize);
+    // Título: se achica hasta 13 pt; si aún no cabe, pasa a dos líneas.
+    const titleText = sanitizePdfText(options.title || 'Reporte');
+    const titleSize = fitSize(titleText, CW, 18, 13, 'bold');
+    let subY = 37;
     ink(C.white);
-    txt(options.title || 'Reporte', M, 30);
+    if (doc.getTextWidth(titleText) <= CW) {
+      txt(titleText, M, 30);
+    } else {
+      const two = doc.splitTextToSize(titleText, CW);
+      txt(two[0], M, 26.5);
+      const rest = fitLine(two.slice(1).join(' '), CW, titleSize, 11, 'bold');
+      font('bold', rest.size);
+      ink(C.white);
+      txt(rest.text, M, 32.2);
+      subY = 38;
+    }
 
     const sub = fitLine(options.subtitle || 'CPF Ingeniería Ltda · Mina Los Colorados', CW, 8.5, 7, 'normal');
     font('normal', sub.size);
     ink(C.sky);
-    txt(sub.text, M, 37);
-    const subEnd = 37;
+    txt(sub.text, M, subY);
+    const subEnd = subY;
 
     if (options.status) pill(options.status.text, M, subEnd + 3, options.status.tone || 'info');
   }
@@ -312,7 +324,8 @@ export async function generateCorporatePdf(options) {
     txt(String(sectionNo).padStart(2, '0'), M, y);
     font('bold', 10.5);
     ink(C.navy);
-    txt(title.toUpperCase(), M + 9, y);
+    const titleLines = doc.splitTextToSize(sanitizePdfText(title.toUpperCase()), CW - 9);
+    titleLines.forEach((l, k) => { if (k) y += 4.6; txt(l, M + 9, y); });
     draw(C.line);
     doc.setLineWidth(0.3);
     doc.line(M, y + 2.6, PAGE_W - M, y + 2.6);
@@ -341,21 +354,29 @@ export async function generateCorporatePdf(options) {
     });
     if (current.length) rows.push(current);
     rows.forEach((row) => {
-      ensure(h + gap);
       const w = (CW - gap * (row.length - 1)) / row.length;
-      row.forEach((item, col) => {
+      // El valor se achica hasta 8 pt y, si aún no cabe, pasa a varias líneas (nunca se corta).
+      const prepared = row.map((item) => {
+        const value = sanitizePdfText(item.value || '—');
+        const size = fitSize(value, w - 7, 11, 8, 'bold');
+        font('bold', size);
+        return { item, size, lines: doc.splitTextToSize(value, w - 7) };
+      });
+      const extra = Math.max(0, ...prepared.map((p) => (p.lines.length - 1) * (p.size * 0.42)));
+      const rowH = h + extra;
+      ensure(rowH + gap);
+      prepared.forEach(({ item, size, lines }, col) => {
         const x = M + col * (w + gap);
         fill(C.soft);
-        doc.roundedRect(x, y, w, h, 1.6, 1.6, 'F');
+        doc.roundedRect(x, y, w, rowH, 1.6, 1.6, 'F');
         fill(C.accent);
-        doc.rect(x, y + 2, 0.9, h - 4, 'F');
+        doc.rect(x, y + 2, 0.9, rowH - 4, 'F');
         caps(item.label, x + 4, y + 6.4);
-        const value = fitLine(item.value || '—', w - 7, 11, 8, 'bold');
-        font('bold', value.size);
+        font('bold', size);
         ink(C.ink);
-        txt(value.text, x + 4, y + 13);
+        lines.forEach((l, k) => txt(l, x + 4, y + 13 + k * size * 0.42));
       });
-      y += h + gap;
+      y += rowH + gap;
     });
     y += 2;
   }
@@ -368,9 +389,9 @@ export async function generateCorporatePdf(options) {
     // Altura según las líneas reales: evita espacio vacío cuando el valor cabe en una línea.
     const prepared = list.map((kpi) => {
       font('bold', 12.5);
-      const valueLines = doc.splitTextToSize(sanitizePdfText(kpi.value), w - 8).slice(0, 2);
+      const valueLines = doc.splitTextToSize(sanitizePdfText(kpi.value), w - 8);
       font('normal', 6.8);
-      const subLines = kpi.sub ? doc.splitTextToSize(sanitizePdfText(kpi.sub), w - 8).slice(0, 2) : [];
+      const subLines = kpi.sub ? doc.splitTextToSize(sanitizePdfText(kpi.sub), w - 8) : [];
       return { kpi, valueLines, subLines };
     });
 
@@ -406,28 +427,71 @@ export async function generateCorporatePdf(options) {
     });
     y += h + 4;
   }
+  // Anchos de columna según el contenido real: las columnas de texto largo
+  // (descripción, recomendación) reciben más espacio y ninguna queda bajo el ancho
+  // de su palabra más larga (hasta un tope), así el texto se ajusta en líneas.
+  function autoWidths(headers, rows, size) {
+    font('normal', size);
+    const pad = 4.8;
+    const stats = headers.map((h, i) => {
+      const vals = rows.map((r) => String(r[i] ?? ''));
+      const natural = vals.map((v) => Math.min(doc.getTextWidth(v), 140)).sort((a, b) => a - b);
+      const p90 = natural.length ? natural[Math.min(natural.length - 1, Math.floor(natural.length * 0.9))] : 0;
+      font(i === 0 ? 'bold' : 'normal', size);
+      const longestWord = Math.max(0, ...vals.flatMap((v) => v.split(/\s+/)).map((wd) => doc.getTextWidth(wd) + 1));
+      font('bold', 6.6);
+      const headWord = Math.max(0, ...String(h).toUpperCase().split(/\s+/).map((wd) => doc.getTextWidth(wd) * 1.05));
+      font('normal', size);
+      const min = Math.max(11, Math.min(Math.max(longestWord, headWord) + pad, 30));
+      return { min, want: Math.max(min, p90 + pad) };
+    });
+    const sumMin = stats.reduce((a, c) => a + c.min, 0);
+    if (sumMin >= CW) return stats.map((c) => (c.min / sumMin) * CW);
+    const sumWant = stats.reduce((a, c) => a + c.want, 0);
+    if (sumWant <= CW) return stats.map((c) => (c.want / sumWant) * CW);
+    const spare = CW - sumMin;
+    const sumGrow = stats.reduce((a, c) => a + (c.want - c.min), 0) || 1;
+    return stats.map((c) => c.min + ((c.want - c.min) / sumGrow) * spare);
+  }
+
   function drawTable(table, note) {
     const headers = table.headers.map((h) => sanitizePdfText(h));
-    const rows = table.rows.map((r) => r.map((c) => sanitizePdfText(c)));
+    const rows = table.rows.map((r) => headers.map((_, i) => sanitizePdfText(r[i] ?? '')));
+    const size = headers.length >= 8 ? 7 : 7.8;
+    const lineH = size * 0.47;
     const widths = table.widths
       ? table.widths.map((f) => (f / table.widths.reduce((a, b) => a + b, 0)) * CW)
-      : headers.map(() => CW / headers.length);
+      : autoWidths(headers, rows, size);
     const xs = widths.reduce((acc, w, i) => { acc.push(i === 0 ? M : acc[i - 1] + widths[i - 1]); return acc; }, []);
     const pad = 2.4;
 
+    // Cada celda se parte con la misma fuente con que se dibuja.
+    const wrapCell = (cell, i) => {
+      font(i === 0 ? 'bold' : 'normal', size);
+      return doc.splitTextToSize(cell || '—', widths[i] - pad * 2);
+    };
+    const wrapped = rows.map((row) => row.map(wrapCell));
+    // Columna corta (todo en una línea) va centrada; texto largo, a la izquierda.
+    const centered = headers.map((_, i) => i > 0 && wrapped.every((r) => r[i].length <= 1) && widths[i] < 40);
+
+    font('bold', 6.6);
+    doc.setCharSpace(0.15);
+    const headWrapped = headers.map((h, i) => doc.splitTextToSize(h.toUpperCase(), widths[i] - pad * 2));
+    doc.setCharSpace(0);
+    const headLines = Math.max(1, ...headWrapped.map((l) => l.length));
+
     const headerRow = () => {
-      ensure(9);
+      ensure(6 + headLines * 3 + lineH * 2);
       font('bold', 6.6);
-      headers.forEach((h, i) => {
+      headWrapped.forEach((lines, i) => {
         ink(C.muted);
         doc.setCharSpace(0.15);
-        const align = i === 0 ? 'left' : 'center';
+        const align = centered[i] ? 'center' : 'left';
         const tx = align === 'center' ? xs[i] + widths[i] / 2 : xs[i] + pad;
-        const wrapped = doc.splitTextToSize(h.toUpperCase(), widths[i] - pad * 2);
-        wrapped.slice(0, 2).forEach((line, k) => txt(line, tx, y + 4.2 + k * 3, { align }));
+        lines.forEach((line, k) => txt(line, tx, y + 4.2 + k * 3, { align }));
         doc.setCharSpace(0);
       });
-      y += 5.6 + (headers.some((h, i) => doc.splitTextToSize(h.toUpperCase(), widths[i] - pad * 2).length > 1) ? 3 : 0);
+      y += 5.6 + (headLines - 1) * 3;
       draw(C.navy);
       doc.setLineWidth(0.4);
       doc.line(M, y, PAGE_W - M, y);
@@ -438,37 +502,44 @@ export async function generateCorporatePdf(options) {
       font('normal', 7.4);
       ink(C.muted);
       const lines = doc.splitTextToSize(sanitizePdfText(note), CW);
-      ensure(lines.length * 3.6 + 2);
-      lines.forEach((l) => { txt(l, M, y + 2.5); y += 3.6; });
+      lines.forEach((l) => { ensure(3.6); txt(l, M, y + 2.5); y += 3.6; });
       y += 2;
     }
 
     headerRow();
-    rows.forEach((row, index) => {
-      const cells = row.map((cell, i) => doc.splitTextToSize(cell, widths[i] - pad * 2));
-      const lines = Math.max(1, ...cells.map((c) => c.length));
-      const rowH = lines * 3.7 + 3.4;
-      if (y + rowH > BODY_LIMIT) {
-        newPage();
-        headerRow();
-      }
+    wrapped.forEach((cells, index) => {
+      const total = Math.max(1, ...cells.map((c) => c.length));
       const tone = table.highlight && table.highlight[index];
-      if (tone) {
-        fill(tint(tone));
-        doc.rect(M, y, CW, rowH, 'F');
+      let from = 0;
+      // Una fila muy larga continúa en la hoja siguiente en vez de salirse del margen.
+      while (from < total) {
+        let fit = Math.floor((BODY_LIMIT - y - 3.4) / lineH);
+        if (fit < Math.min(total - from, 2)) {
+          newPage();
+          headerRow();
+          fit = Math.floor((BODY_LIMIT - y - 3.4) / lineH);
+        }
+        const count = Math.max(1, Math.min(total - from, fit));
+        const rowH = count * lineH + 3.4;
+        if (tone) {
+          fill(tint(tone));
+          doc.rect(M, y, CW, rowH, 'F');
+        }
+        cells.forEach((c, i) => {
+          ink(i === 0 ? C.ink : C.text);
+          font(i === 0 ? 'bold' : 'normal', size);
+          c.slice(from, from + count).forEach((l, k) => {
+            const ly = y + 4 + k * lineH;
+            if (centered[i]) txt(l, xs[i] + widths[i] / 2, ly, { align: 'center' });
+            else txt(l, xs[i] + pad, ly);
+          });
+        });
+        y += rowH;
+        from += count;
+        draw(C.line);
+        doc.setLineWidth(0.15);
+        if (from >= total) doc.line(M, y, PAGE_W - M, y);
       }
-      font('normal', 7.8);
-      cells.forEach((c, i) => {
-        ink(i === 0 ? C.ink : C.text);
-        font(i === 0 ? 'bold' : 'normal', 7.8);
-        const lineY = y + 4;
-        if (i === 0) c.forEach((l, k) => txt(l, xs[i] + pad, lineY + k * 3.7));
-        else c.forEach((l, k) => txt(l, xs[i] + widths[i] / 2, lineY + k * 3.7, { align: 'center' }));
-      });
-      y += rowH;
-      draw(C.line);
-      doc.setLineWidth(0.15);
-      doc.line(M, y, PAGE_W - M, y);
     });
     y += 5;
   }
@@ -487,8 +558,9 @@ export async function generateCorporatePdf(options) {
     if (image.caption) {
       font('normal', 7);
       ink(C.muted);
-      txt(image.caption, M, y - 2);
-      y += captionH - 2;
+      const cap = doc.splitTextToSize(sanitizePdfText(image.caption), CW);
+      cap.forEach((l, k) => { ensure(3.4); txt(l, M, y - 2 + k * 3.4); });
+      y += captionH - 2 + (cap.length - 1) * 3.4;
     }
   }
 
@@ -502,20 +574,30 @@ export async function generateCorporatePdf(options) {
       doc.splitTextToSize(sanitizePdfText(item.text), CW - 14).forEach((l) => lines.push({ text: l, bold: item.bold }));
       if (idx < items.length - 1) lines.push({ text: '', bold: false });
     });
-    const blockH = lines.length * 4.3 + 8;
-    if (y + blockH > BODY_LIMIT) newPage();
-    fill(bg);
-    doc.roundedRect(M, y, CW, blockH, 2, 2, 'F');
-    fill(bar);
-    doc.roundedRect(M, y, 1.4, blockH, 0.7, 0.7, 'F');
-    let ty = y + 5.4;
-    lines.forEach((line) => {
-      font(line.bold ? 'bold' : 'normal', 8.6);
-      ink(line.bold ? C.ink : C.text);
-      txt(line.text, M + 6, ty);
-      ty += 4.3;
-    });
-    y += blockH + 5;
+    // Un bloque largo sigue en la hoja siguiente en vez de salirse del margen.
+    let from = 0;
+    while (from < lines.length) {
+      let fit = Math.floor((BODY_LIMIT - y - 8) / 4.3);
+      if (fit < Math.min(lines.length - from, 3)) {
+        newPage();
+        fit = Math.floor((BODY_LIMIT - y - 8) / 4.3);
+      }
+      const chunk = lines.slice(from, from + Math.max(1, fit));
+      const blockH = chunk.length * 4.3 + 8;
+      fill(bg);
+      doc.roundedRect(M, y, CW, blockH, 2, 2, 'F');
+      fill(bar);
+      doc.roundedRect(M, y, 1.4, blockH, 0.7, 0.7, 'F');
+      let ty = y + 5.4;
+      chunk.forEach((line) => {
+        font(line.bold ? 'bold' : 'normal', 8.6);
+        ink(line.bold ? C.ink : C.text);
+        txt(line.text, M + 6, ty);
+        ty += 4.3;
+      });
+      from += chunk.length;
+      y += blockH + (from < lines.length ? 0 : 5);
+    }
   }
   const coverBottom = COVER_H + 1.2;
   doc.setPage(1);

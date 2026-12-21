@@ -13,7 +13,7 @@ import { escuchar } from './rtdb-lectura.js?v=2026-12-19x';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-18a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO } from './semana-pms.js?v=2026-12-17q';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-17q';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
