@@ -44,7 +44,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-21e" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-21f" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -307,8 +307,8 @@
       </div>
     </section>
 
-    <!-- ZONA DRAG & DROP: CARGA DIRECTA EXCEL SAP -->
-    <section data-roles="administrador,analista" class="glass-card rounded-xl p-4">
+    <!-- ZONA DRAG & DROP: CARGA DIRECTA EXCEL SAP (oculta: la carga se hace en Importar Excel) -->
+    <section data-roles="administrador,analista" class="moncon-oculto-importar glass-card rounded-xl p-4">
       <div id="sapDropzone" class="dropzone-sap rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 cursor-pointer">
         <div class="flex items-center gap-3.5 min-w-0">
           <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center text-base">
