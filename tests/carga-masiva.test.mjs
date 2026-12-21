@@ -55,3 +55,14 @@ test('aceite PDF: una tabla por bloque, en el mismo orden que la pantalla', () =
   assert.match(src, /bloquesPdf\.sort\(\(a, b\) => ordenBloquePdf\(a\.nombre\) - ordenBloquePdf\(b\.nombre\)\)/);
   assert.match(src, /\.\.\.bloquesPdf\.filter\(\(b\) => b\.rows\.length\)\.map/);
 });
+
+test('aceite y mediciones: el equipo se abre al escribirlo y sin bajar todo el histórico en vivo', () => {
+  const aceite = leer('../js/analisis-aceite.js');
+  const med = leer('../js/mediciones-tag.js');
+  assert.doesNotMatch(aceite, /onValue\(ref\(db, NODE_OIL\)/);
+  assert.match(aceite, /clave: 'rtdb_aceite_historico_v1'/);
+  for (const src of [aceite, med]) {
+    assert.match(src, /clave: 'rtdb_activos_criticos'/);
+    assert.match(src, /timerAutoEquipo = setTimeout\(\(\) => selectEquipo\(candidato\)/);
+  }
+});

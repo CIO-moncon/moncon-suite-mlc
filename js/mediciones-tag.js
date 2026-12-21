@@ -9,6 +9,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21u';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
@@ -1109,6 +1110,7 @@ async function selectEquipo(mh, preferredRecordId = '') {
 
   try {
     const snap = await get(ref(db, `${NODE_TAG}/${clean}`));
+    if (currentMh !== clean) return; // el usuario ya cambió de equipo
     const raw = snap.val() || {};
     historyList = Object.values(raw).filter((x) => x && x.id).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   } catch (e) {
@@ -1821,12 +1823,27 @@ function initModule() {
 
   renderSeverityReference();
 
-  onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (snap) => {
-    activosMap = snap.val() || {};
+  // Catálogo de equipos: copia local compartida con el resto de MONCON (6 h).
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, COL.activosCriticos || 'activos_criticos'),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (val) => { activosMap = val || {}; }
   });
 
+  // Al escribir un equipo completo (ej. 2703 o MH2703) se abre solo, sin Enter.
+  let timerAutoEquipo = null;
   $('mtEquipoInput').addEventListener('input', () => {
-    const q = ($('mtEquipoInput').value || '').trim().toUpperCase();
+    clearTimeout(timerAutoEquipo);
+    const crudo = ($('mtEquipoInput').value || '').replace(/\s+/g, '').toUpperCase();
+    const candidato = /^\d{3,6}[A-Z]?$/.test(crudo) ? `MH${crudo}` : crudo;
+    if (MH_RE.test(candidato) && candidato !== currentMh) {
+      const conocido = Boolean(activosMap[candidato]);
+      const otrosQueEmpiezan = Object.keys(activosMap).some((k) => k !== candidato && k.startsWith(candidato));
+      if (conocido && !otrosQueEmpiezan) timerAutoEquipo = setTimeout(() => selectEquipo(candidato), 250);
+      else if (conocido || /^MH\d{4,6}[A-Z]?$/.test(candidato)) timerAutoEquipo = setTimeout(() => selectEquipo(candidato), 900);
+    }
+    const q = crudo;
     const box = $('mtEquipoSuggest');
     if (q.length < 2) { box.classList.add('hidden'); return; }
     const matches = Object.keys(activosMap)

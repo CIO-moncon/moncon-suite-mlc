@@ -21,6 +21,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21u';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21u';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 
 window.MonconAceiteOcr = {
@@ -142,6 +143,7 @@ function bloqueAceite(v) {
 }
 
 let activosMap = {};
+let historicoAceite = null; // copia de moncon_analisis_aceite_v1 para abrir un equipo al instante
 let currentMh = '';
 let componentsMap = {}; // { compId: { id, sheetName, meta, variables, samples } }
 let activeCompId = '';
@@ -1560,11 +1562,24 @@ async function selectEquipo(mh) {
   $('oilEquipoInput').value = clean;
   $('oilEquipoSuggest').classList.add('hidden');
 
+  // Primero lo que ya hay en la copia local (instantáneo); luego se confirma con Firebase.
+  const local = historicoAceite && historicoAceite[clean];
+  if (local && typeof local === 'object') {
+    componentsMap = JSON.parse(JSON.stringify(local));
+    activeCompId = '';
+    activeSampleIdx = -1;
+    selectedExactIndices.clear();
+    refreshSelectors();
+  }
   try {
     const snap = await get(ref(db, `${NODE_OIL}/${clean}`));
-    componentsMap = snap.val() || {};
+    if (currentMh !== clean) return; // el usuario ya cambió de equipo
+    const fresco = snap.val() || {};
+    if (local && JSON.stringify(fresco) === JSON.stringify(local)) return;
+    componentsMap = fresco;
   } catch (e) {
-    componentsMap = {};
+    if (!local) componentsMap = {};
+    else return;
   }
   activeCompId = '';
   activeSampleIdx = -1;
@@ -1618,6 +1633,7 @@ async function saveCurrentComponent() {
       window.MonconAudit.log('analisis_aceite', 'guardar_muestra', currentMh, `${comp.id} · ${s ? s.fecha : ''}`);
     }
     notify(`Análisis de aceite de ${currentMh} (${comp.id}) guardado en Firebase.`, 'success');
+    if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
   } catch (err) {
     console.error('Error guardando análisis de aceite:', err);
     const msg = err && err.code === 'PERMISSION_DENIED'
@@ -1781,6 +1797,7 @@ async function importarLoteAceite(files) {
     });
     if (!confirmar) return;
     for (const l of leidos) await guardarFichaComponentes(l.mh, l.imported);
+    if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
     if ((diff.nuevas.length + diff.modificadas.length) === 0) {
       notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
       return;
@@ -1811,12 +1828,30 @@ async function handleExcelImport(e) {
 }
 
 function initModule() {
-  onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (snap) => {
-    activosMap = snap.val() || {};
+  // Catálogo de equipos: copia local compartida con el resto de MONCON (6 h).
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, COL.activosCriticos || 'activos_criticos'),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (val) => { activosMap = val || {}; }
   });
 
+  // Al escribir un equipo completo (ej. 2401 o MH2401) se abre solo, sin Enter.
+  let timerAutoEquipo = null;
   $('oilEquipoInput').addEventListener('input', () => {
-    const q = ($('oilEquipoInput').value || '').trim().toUpperCase();
+    clearTimeout(timerAutoEquipo);
+    const crudo = ($('oilEquipoInput').value || '').replace(/\s+/g, '').toUpperCase();
+    const candidato = /^\d{3,6}[A-Z]?$/.test(crudo) ? `MH${crudo}` : crudo;
+    if (MH_RE.test(candidato) && candidato !== currentMh) {
+      const conocido = Boolean(activosMap[candidato] || (historicoAceite && historicoAceite[candidato]));
+      const otrosQueEmpiezan = Object.keys(activosMap).some((k) => k !== candidato && k.startsWith(candidato));
+      if (conocido && !otrosQueEmpiezan) {
+        timerAutoEquipo = setTimeout(() => selectEquipo(candidato), 250);
+      } else if (conocido || /^MH\d{4,6}[A-Z]?$/.test(candidato)) {
+        timerAutoEquipo = setTimeout(() => selectEquipo(candidato), 900);
+      }
+    }
+    const q = crudo;
     const box = $('oilEquipoSuggest');
     if (q.length < 2) { box.classList.add('hidden'); return; }
     const matches = Object.keys(activosMap)
@@ -2503,8 +2538,11 @@ async function exportOilPdf() {
     });
   }
 
-  onValue(ref(db, NODE_OIL), (snap) => {
-    const allData = snap.val() || {};
+  // Histórico completo: copia local (15 min) en vez de escucha en vivo de todo el nodo,
+  // que era lo que demoraba la página y la apertura del equipo. Se relee al guardar/importar.
+  const procesarHistorico = (allData) => {
+    historicoAceite = allData;
+
     const list = [];
     const findVal = (comp, sample, re) => {
       const v = (comp.variables || []).find((x) => re.test(String(x.name || '')));
@@ -2556,6 +2594,15 @@ async function exportOilPdf() {
     list.sort((a, b) => (b.priority - a.priority) || (b.maxDate || '').localeCompare(a.maxDate || ''));
     histBoardItems = list;
     renderHistoryBoard();
+  };
+  window.__monconRefrescarHistoricoAceite = () => get(ref(db, NODE_OIL))
+    .then((snap) => procesarHistorico(snap.val() || {}))
+    .catch(() => {});
+  leerConCache({
+    clave: 'rtdb_aceite_historico_v1',
+    consulta: ref(db, NODE_OIL),
+    ttlMs: 15 * 60 * 1000,
+    alRecibir: (val) => procesarHistorico(val || {})
   });
 }
 
