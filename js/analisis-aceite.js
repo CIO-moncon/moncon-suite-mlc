@@ -61,13 +61,15 @@ const DEFAULT_LIMITS = {
   'ferrocheck ppm': { warn: 200, crit: 500 }
 };
 
+// Cada grupo del informe con su ícono y un acento propio (tonos neutros/fríos:
+// rojo, ámbar y verde quedan reservados para los estados ISA).
 const GROUP_ICONS = {
-  'desgaste': { icon: 'fa-gears', color: 'text-rose-600' },
-  'contaminaci': { icon: 'fa-droplet', color: 'text-amber-600' },
-  'aditivos': { icon: 'fa-flask', color: 'text-blue-600' },
-  'part': { icon: 'fa-braille', color: 'text-purple-600' },
-  'iso': { icon: 'fa-filter', color: 'text-sky-600' },
-  'viscosidad': { icon: 'fa-temperature-half', color: 'text-emerald-600' }
+  'desgaste': { icon: 'fa-gears', color: 'text-slate-700', acento: '#475569', nota: 'Metales de desgaste' },
+  'contaminaci': { icon: 'fa-droplet', color: 'text-cyan-700', acento: '#0e7490', nota: 'Ingreso de polvo, agua o refrigerante' },
+  'aditivos': { icon: 'fa-flask', color: 'text-indigo-600', acento: '#4f46e5', nota: 'Paquete de aditivos del lubricante' },
+  'part': { icon: 'fa-braille', color: 'text-violet-600', acento: '#7c3aed', nota: 'Conteo y tipo de partículas' },
+  'iso': { icon: 'fa-filter', color: 'text-sky-700', acento: '#0369a1', nota: 'Limpieza ISO 4406' },
+  'viscosidad': { icon: 'fa-temperature-half', color: 'text-slate-600', acento: '#334155', nota: 'Viscosidad' }
 };
 
 let activosMap = {};
@@ -1040,7 +1042,9 @@ function renderVariableTables() {
     const iconCls = iconEntry ? `${iconEntry[1].icon} ${iconEntry[1].color}` : 'fa-table text-slate-600';
 
     const sec = document.createElement('section');
-    sec.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
+    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5';
+    sec.style.setProperty('--oil-acento', (iconEntry && iconEntry[1].acento) || '#64748b');
+    sec.setAttribute('aria-label', grp.name);
 
     const rowsHtml = grp.vars.map((v) => {
       const curRaw = sample.values[v.key] ?? '';
@@ -1077,11 +1081,12 @@ function renderVariableTables() {
     }).join('');
 
     sec.innerHTML = `
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-extrabold text-slate-900">
+      <div class="oil-grupo__cabecera flex items-center justify-between gap-3">
+        <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">
           <i class="fa-solid ${iconCls} mr-1.5"></i>${escapeHtml(grp.name)}
+          ${iconEntry && iconEntry[1].nota ? `<span class="oil-grupo__nota normal-case tracking-normal">${escapeHtml(iconEntry[1].nota)}</span>` : ''}
         </h2>
-        <span class="text-[11px] text-slate-400 font-semibold">${grp.vars.length} variables</span>
+        <span class="text-[11px] text-slate-500 font-semibold whitespace-nowrap">${grp.vars.length} variables</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
