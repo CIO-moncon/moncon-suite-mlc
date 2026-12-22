@@ -17,7 +17,7 @@ import { db, ref, onValue, update, query, orderByChild, equalTo } from './fireba
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-20a';
 import { getChartTheme } from './utils.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';

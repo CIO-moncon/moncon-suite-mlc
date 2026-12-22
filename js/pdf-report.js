@@ -25,7 +25,6 @@ const CW = PAGE_W - M * 2;
 const COVER_H = 50;
 const BODY_TOP = 26;
 const BODY_LIMIT = PAGE_H - 26;
-const BACKGROUND_URL = './assets/login-industrial.jpg';
 
 // Paleta 100% fija: el PDF nunca lee getComputedStyle() ni variables CSS del
 // tema activo (Modo Sala / Modo Terreno). Fondo #FFFFFF, texto oscuro
@@ -174,7 +173,8 @@ export async function generateCorporatePdf(options) {
   const now = stampOf(new Date());
   const reference = options.reference || `MON-${now.day.replace(/-/g, '')}`;
   const logoUrl = options.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
-  const bgUrl = new URL(BACKGROUND_URL, import.meta.url).href;
+  // Literal para que Vite la incluya en dist/; antes apuntaba a js/assets/ (no existía) y la portada salía sin foto.
+  const bgUrl = new URL('../assets/login-industrial.jpg', import.meta.url).href;
   const [logo, background] = await Promise.all([
     loadLogo(logoUrl),
     options.background === false ? Promise.resolve(null) : loadCoverBackground(bgUrl)
