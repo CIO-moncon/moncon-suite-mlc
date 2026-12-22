@@ -14,7 +14,8 @@
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
   <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
   <style>
@@ -911,7 +912,7 @@
           badge.title = tooltip || 'Desconectado de Firebase RTDB';
           badge.setAttribute('aria-label', badge.title);
         }
-        dot.className = 'fa-solid fa-circle-xmark text-rose-400 text-[11px]';
+        dot.className = 'fa-solid fa-circle-exclamation text-rose-400 text-[11px]';
         txt.textContent = etiqueta || 'Desconectado';
         txt.className = 'text-rose-200';
       }
@@ -950,7 +951,6 @@
         : `Error al conectar con ${node}. Revisa tu conexión a internet.`;
       setSyncBadgeState('error', denied ? 'Sin permisos' : 'Desconectado', tip);
       txt.title = tip;
-        : `No se pudo leer ${node}. Revisa la conexión a Internet.`;
       const st = document.getElementById('systemStatus');
       if (st) {
         st.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700';
