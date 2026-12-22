@@ -53,6 +53,7 @@ export const CONFIG_PLANTA = {
     { id: 'centro-operaciones', href: './centro-operaciones.html', etiqueta: 'Centro 360° MH', icono: 'fa-satellite-dish', roles: [] },
     { id: 'espectros-ia', href: './espectros-ia.html', etiqueta: 'Espectros IA', icono: 'fa-brain', roles: [] },
     { id: 'mapa-planta', href: './mapa-planta.html', etiqueta: 'Mapa de Planta', icono: 'fa-map-location-dot', roles: [] },
+    { id: 'activos', href: './activos.html', etiqueta: 'Árbol de activos', icono: 'fa-sitemap', roles: [] },
     { id: 'importar', href: './importar.html', etiqueta: 'Importar Excel', icono: 'fa-file-arrow-up', roles: ['administrador', 'analista'] },
     { id: 'biblioteca', href: './biblioteca.html', etiqueta: 'Biblioteca', icono: 'fa-book-open-reader', roles: [] },
     { id: 'usuarios', href: './usuarios.html', etiqueta: 'Usuarios', icono: 'fa-users-gear', roles: ['administrador'] }

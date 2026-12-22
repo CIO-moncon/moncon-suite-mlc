@@ -22,7 +22,8 @@ export default defineConfig({
         mapaPlanta: resolve(__dirname, 'mapa-planta.html'),
         biblioteca: resolve(__dirname, 'biblioteca.html'),
         usuarios: resolve(__dirname, 'usuarios.html'),
-        importar: resolve(__dirname, 'importar.html')
+        importar: resolve(__dirname, 'importar.html'),
+        activos: resolve(__dirname, 'activos.html')
       }
     }
   },

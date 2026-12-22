@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Árbol de activos | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <style>
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+    .arbol-nodo > summary { list-style: none; }
+    .arbol-nodo > summary::-webkit-details-marker { display: none; }
+    .arbol-nodo > summary::before { content: '▸'; display: inline-block; width: 12px; opacity: .55; transition: transform .15s; }
+    .arbol-nodo[open] > summary::before { transform: rotate(90deg); }
+    .arbol-fila { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .arbol-fila:hover { background: var(--mp-surface-2, rgba(148,163,184,.08)); }
+    .arbol-hoja { cursor: default; padding-left: 18px; }
+    .arbol-hijos { margin-left: 14px; padding-left: 8px; border-left: 1px solid var(--mp-border, rgba(148,163,184,.25)); }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-21l" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-17p"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22b"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-21b"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-20a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Árbol de activos</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Faena, área, equipo y componente, con el peor estado de cada rama</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1100px] w-full mx-auto px-4 lg:px-8 py-6 space-y-4 flex-1">
+    <section class="glass-card rounded-xl p-4">
+      <div class="flex flex-wrap items-center gap-3 mb-3">
+        <label for="arbolBuscar" class="sr-only">Buscar equipo, componente o área</label>
+        <input id="arbolBuscar" type="search" autocomplete="off" placeholder="Buscar equipo, componente o área" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-transparent" />
+        <span id="arbolTotal" class="text-[11px] text-slate-500" role="status"></span>
+      </div>
+      <div id="arbolHost"></div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/arbol-activos.js?v=2026-12-22a"></script>
+</body>
+</html>
