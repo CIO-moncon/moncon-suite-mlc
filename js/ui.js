@@ -10,6 +10,7 @@
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import './pancha-widget.js?v=2026-12-21a';
+import { iniciarPaleta } from './paleta-comandos.js?v=2026-12-22a';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -541,7 +542,7 @@ function tagWriteControls(root = document) {
   if (!root || !root.querySelectorAll) return;
   const nodes = root.querySelectorAll('button, input[type="submit"], [data-write-action="1"]');
   nodes.forEach((el) => {
-    if (el.id === 'editModeToggle' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
+    if (el.id === 'editModeToggle' || el.id === 'paletaComandosBtn' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
     if (el.closest('#authGate') || el.closest('#monconConfirmBackdrop')) return;
     if (el.getAttribute('data-write-action') === '1') {
       el.setAttribute('data-moncon-write', '1');
@@ -1580,3 +1581,6 @@ window.MonconUI = {
   else setup();
   document.addEventListener('moncon-auth-ready', setup);
 })();
+
+// Buscador rápido (Ctrl+K / lupa de la cabecera)
+try { iniciarPaleta((CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href)); } catch (e) { console.warn('[paleta]', e); }
