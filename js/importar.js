@@ -192,7 +192,7 @@ function botonVolver(onClick) {
   document.body.appendChild(b);
 }
 
-function importarModuloEnMarco(marco, modulo) {
+function importarModuloEnMarco(marco, modulo, vuelta = 0) {
   const { wrap, f } = marco;
   const etiqueta = MODULOS_IMPORTACION[modulo].etiqueta;
   return new Promise((resolve) => {
@@ -241,7 +241,7 @@ function importarModuloEnMarco(marco, modulo) {
     window.addEventListener('message', alMensaje);
     wrap.style.opacity = '0';
     wrap.style.pointerEvents = 'none';
-    f.src = `./${MODULOS_IMPORTACION[modulo].pagina}?embebido=1`;
+    f.src = `./${MODULOS_IMPORTACION[modulo].pagina}?embebido=1&run=${vuelta}_${Date.now()}`;
   });
 }
 
@@ -250,15 +250,21 @@ async function procesarEnMarco() {
   if (btn) btn.disabled = true;
   const marco = crearMarco();
   try {
-    for (let vuelta = 0; vuelta < 12; vuelta++) {
+    const inicial = await leerCola().catch(() => []);
+    const maxVueltas = Math.max(50, inicial.length * 2 + 5);
+    for (let vuelta = 0; vuelta < maxVueltas; vuelta++) {
       let cola = [];
       try { cola = await leerCola(); } catch { break; }
       if (!cola.length) break;
-      const modulo = cola[0].modulo;
-      await importarModuloEnMarco(marco, modulo);
-      // Lo que el módulo no tomó (ej. no cargó) se saca para no repetir sin fin.
+      const actual = cola[0];
+      const modulo = actual.modulo;
+      await importarModuloEnMarco(marco, modulo, vuelta);
+      // Solo quitar el archivo actual si el módulo no alcanzó a tomarlo (evita bucle infinito
+      // sin borrar el resto de los archivos del mismo módulo que aún esperan en la cola).
       const resto = await leerCola().catch(() => []);
-      for (const it of resto.filter((x) => x.modulo === modulo)) await quitarDeCola(it.id).catch(() => {});
+      if (resto.some((x) => x.id === actual.id)) {
+        await quitarDeCola(actual.id).catch(() => {});
+      }
     }
   } finally {
     marco.wrap.remove();
@@ -308,8 +314,9 @@ function enlazar() {
   const input = $('impFiles');
   const drop = $('impDrop');
   input?.addEventListener('change', (e) => {
-    agregarArchivos(e.target.files);
+    const seleccionados = Array.from(e.target.files || []);
     e.target.value = '';
+    if (seleccionados.length) agregarArchivos(seleccionados);
   });
   if (drop) {
     ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
@@ -320,7 +327,10 @@ function enlazar() {
       e.preventDefault();
       drop.classList.remove('border-slate-500');
     }));
-    drop.addEventListener('drop', (e) => agregarArchivos(e.dataTransfer && e.dataTransfer.files));
+    drop.addEventListener('drop', (e) => {
+      const soltados = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (soltados.length) agregarArchivos(soltados);
+    });
   }
   $('impLimpiar')?.addEventListener('click', () => { archivos = []; estado(''); render(); });
   $('impIniciar')?.addEventListener('click', () => { iniciar().catch((err) => estado('No se pudo preparar la importación: ' + err.message)); });
