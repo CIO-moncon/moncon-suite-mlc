@@ -150,11 +150,13 @@
     },
 
     "pancha_propuestas": {
+      ".indexOn": ["estado", "creadoEn"],
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": false
     },
 
     "pancha_acciones": {
+      ".indexOn": ["timestamp", "estado"],
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": false
     },
