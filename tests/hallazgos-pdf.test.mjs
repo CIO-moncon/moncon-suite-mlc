@@ -1,0 +1,63 @@
+// PDF de hallazgos: selección por período/estado/severidad y estructura común.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { semanaDe, rangoPeriodo, filtrarParaPdf, opcionesPdfHallazgos } from '../js/hallazgos-pdf-core.js';
+import { colorCssARgb, paletaDesdePagina } from '../js/pdf-report.js';
+
+const H = [
+  { id: 'a', equipo: 'MH2702', area: 'AR50', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-21', proximoSeg: '2026-12-20', descripcion: 'Fisura', accion: 'Cambiar' },
+  { id: 'b', equipo: 'MH3323', area: 'AR82', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-16', proximoSeg: '2026-12-30' },
+  { id: 'c', equipo: 'MH3304', area: 'AR52', severidad: 'MEDIA', estado: 'RESUELTO', fechaDeteccion: '2026-12-14', fechaResuelto: '2026-12-18', notaCierre: 'OK' },
+  { id: 'd', equipo: 'MH3306', area: 'AR52', severidad: 'ALTA', estado: 'DESCARTADO', fechaDeteccion: '2026-12-21' },
+  { id: 'e', equipo: 'MH3307', area: 'AR52', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '' }
+];
+
+test('la semana va de lunes a domingo', () => {
+  assert.deepEqual(semanaDe('2026-12-22'), { desde: '2026-12-21', hasta: '2026-12-27' });
+  assert.deepEqual(semanaDe('2026-12-27'), { desde: '2026-12-21', hasta: '2026-12-27' });
+});
+
+test('rango: todos, día, semana y entre fechas (invertidas se ordenan)', () => {
+  assert.equal(rangoPeriodo({ periodo: 'todos' }), null);
+  assert.equal(rangoPeriodo({ periodo: 'dia', fecha: '2026-12-21' }).hasta, '2026-12-21');
+  assert.equal(rangoPeriodo({ periodo: 'rango', desde: '2026-12-20', hasta: '2026-12-10' }).desde, '2026-12-10');
+});
+
+test('filtra por día, semana, estado y severidad; nunca descartados', () => {
+  assert.deepEqual(filtrarParaPdf(H, { periodo: 'todos' }).map((f) => f.id), ['a', 'b', 'c', 'e']);
+  assert.deepEqual(filtrarParaPdf(H, { periodo: 'dia', fecha: '2026-12-21' }).map((f) => f.id), ['a']);
+  assert.deepEqual(filtrarParaPdf(H, { periodo: 'semana', fecha: '2026-12-17' }).map((f) => f.id), ['b', 'c']);
+  assert.deepEqual(filtrarParaPdf(H, { estado: 'resueltos' }).map((f) => f.id), ['c']);
+  assert.deepEqual(filtrarParaPdf(H, { estado: 'activos', severidades: ['ALTA'] }).map((f) => f.id), ['b']);
+});
+
+test('el PDF lleva la estructura común: datos, 4 KPI y 3 secciones', () => {
+  const lista = filtrarParaPdf(H, { periodo: 'todos' });
+  const o = opcionesPdfHallazgos(lista, { hoy: '2026-12-22', sel: { periodo: 'todos' } });
+  assert.equal(o.kpis.length, 4);
+  assert.equal(o.kpis[1].value, '1');           // un crítico activo
+  assert.equal(o.kpis[2].value, '1');           // a tiene el seguimiento vencido
+  assert.equal(o.kpis[3].value, '1');           // c resuelto
+  assert.equal(o.status.tone, 'critical');
+  assert.deepEqual(o.sections.map((s) => s.heading), ['Resumen por área', 'Hallazgos seleccionados', 'Detalle y seguimiento']);
+  assert.equal(o.sections[1].table.rows.length, 4);
+  assert.equal(o.sections[1].table.highlight[0], 'critical');
+  assert.match(o.fileName, /^Hallazgos_todos_22-12-26\.pdf$/);
+  const vacio = opcionesPdfHallazgos([], { hoy: '2026-12-22' });
+  assert.equal(vacio.sections[0].heading, 'Sin hallazgos');
+});
+
+test('el PDF toma los colores de la barra y el acento de la página', () => {
+  assert.deepEqual(colorCssARgb('#0B2545'), [11, 37, 69]);
+  assert.deepEqual(colorCssARgb('rgba(29, 29, 31, 0.86)'), [29, 29, 31]);
+  const vars = { '--mp-header-bg': '#0B2545', '--mp-accent': '#3b6e8f' };
+  const p = paletaDesdePagina((n) => vars[n]);
+  assert.deepEqual(p.navy, [11, 37, 69]);
+  assert.deepEqual(p.accent, [59, 110, 143]);
+  // Barra clara (no sirve para texto blanco): vuelve a la paleta fija.
+  const fija = paletaDesdePagina((n) => ({ '--mp-header-bg': '#ffffff' })[n]);
+  assert.deepEqual(fija.navy, [29, 29, 31]);
+  // Acento muy claro: usa el color de la barra.
+  const p2 = paletaDesdePagina((n) => ({ '--mp-header-bg': '#111827', '--mp-accent': '#9cc3dc' })[n]);
+  assert.deepEqual(p2.accent, [17, 24, 39]);
+});

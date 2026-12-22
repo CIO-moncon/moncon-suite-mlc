@@ -10,7 +10,8 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
+import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo } from './hallazgos-pdf-core.js?v=2026-12-22a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-22j';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';
@@ -2320,44 +2321,122 @@ function fmtDateVal(val) {
   return '';
 }
 
-async function exportPdfReport() {
-  const body = document.getElementById('historicoTableBody');
-  const table = body.closest('table');
-  const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.replace(/\s+/g, ' ').trim());
-  const keep = headers.map((h, i) => (/acci/i.test(h) ? -1 : i)).filter((i) => i >= 0);
-  const rows = Array.from(body.querySelectorAll('tr'))
-    .map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.replace(/\s+/g, ' ').trim()))
-    .filter((cells) => cells.length === headers.length)
-    .map((cells) => keep.map((i) => cells[i] || '—'));
+// ---------------------------------------------------------------------------
+// PDF de hallazgos: primero se elige qué entra (período por fecha de detección,
+// estado, severidad y casilla por hallazgo) y después se arma con la misma
+// estructura corporativa de los demás módulos (hallazgos-pdf-core.js).
+// ---------------------------------------------------------------------------
+const pdfSel = { excluidos: new Set(), enlazado: false, visibles: [] };
+const SEV_TXT_PDF = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Media' };
 
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
-  const kpi = (id) => (document.getElementById(id) ? document.getElementById(id).textContent.trim() : '—');
-  const critical = Number(kpi('kpiCriticos')) || 0;
+function leerSeleccionPdf() {
+  const periodo = (document.querySelector('input[name="pdfSelPeriodo"]:checked') || {}).value || 'todos';
+  return {
+    periodo,
+    fecha: document.getElementById('pdfSelFecha').value,
+    desde: document.getElementById('pdfSelDesde').value,
+    hasta: document.getElementById('pdfSelHasta').value,
+    estado: document.getElementById('pdfSelEstado').value,
+    severidades: Array.from(document.querySelectorAll('input[name="pdfSelSev"]:checked')).map((el) => el.value)
+  };
+}
 
-  await generateCorporatePdf({
-    title: 'Registro de hallazgos',
-    subtitle: 'Histórico de condiciones y seguimiento',
-    reference: `HAL-${dd}${mm}${yy}`,
-    status: { text: critical > 0 ? `${critical} CRÍTICO(S) ACTIVO(S)` : 'SIN CRÍTICOS', tone: critical > 0 ? 'critical' : 'normal' },
-    meta: [
-      { label: 'Fecha de emisión', value: stamp },
-      { label: 'Registros en tabla', value: String(rows.length) }
-    ],
-    kpis: [
-      { label: 'Activos', value: kpi('kpiActivos'), tone: 'navy' },
-      { label: 'Críticos', value: kpi('kpiCriticos'), tone: 'critical' },
-      { label: 'Seguimiento vencido', value: kpi('kpiSegVencido'), tone: 'warning' },
-      { label: 'Resueltos', value: kpi('kpiResueltos'), tone: 'normal' }
-    ],
-    sections: [
-      { heading: 'Histórico de hallazgos', table: { headers: keep.map((i) => headers[i]), rows } }
-    ],
-    fileName: `Hallazgos_${stamp}.pdf`
+function pintarListaPdf() {
+  const sel = leerSeleccionPdf();
+  const fechaBox = document.getElementById('pdfSelFechaBox');
+  const rangoBox = document.getElementById('pdfSelRangoBox');
+  fechaBox.classList.toggle('hidden', !(sel.periodo === 'dia' || sel.periodo === 'semana'));
+  rangoBox.classList.toggle('hidden', sel.periodo !== 'rango');
+  document.getElementById('pdfSelFechaLabel').textContent = sel.periodo === 'semana' ? 'Cualquier día de la semana' : 'Día';
+  const r = sel.periodo === 'semana' ? rangoPeriodo(sel) : null;
+  document.getElementById('pdfSelSemanaTxt').textContent = r ? r.texto : '';
+
+  const lista = filtrarParaPdf(findings.filter((f) => f && isValidMhCode(f.equipo)), sel);
+  pdfSel.visibles = lista;
+  const ul = document.getElementById('pdfSelLista');
+  if (!lista.length) {
+    ul.innerHTML = '<li class="px-3 py-4 text-center text-slate-500">No hay hallazgos con esta selección.</li>';
+  } else {
+    ul.innerHTML = lista.map((f) => {
+      const id = String(f.id);
+      const marcado = !pdfSel.excluidos.has(id);
+      const cerrado = ['RESUELTO', 'CERRADO', 'MITIGADO'].includes(String(f.estado || '').toUpperCase());
+      const sevCls = f.severidad === 'CRITICA' ? 'text-rose-700' : (f.severidad === 'ALTA' ? 'text-amber-700' : 'text-sky-700');
+      return `<li class="px-3 py-2"><label class="flex items-start gap-2 cursor-pointer">
+        <input type="checkbox" class="mt-0.5" data-pdf-id="${escapeHtml(id)}" ${marcado ? 'checked' : ''} />
+        <span class="min-w-0"><span class="font-semibold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
+        <span class="text-slate-500"> · ${escapeHtml(f.area || '—')} · </span><span class="font-semibold ${sevCls}">${escapeHtml(SEV_TXT_PDF[f.severidad] || f.severidad || '—')}</span>
+        <span class="text-slate-500 mono"> · ${escapeHtml(f.fechaDeteccion || 's/f')}${cerrado ? ' · resuelto' : ''}</span>
+        <span class="block text-slate-600 truncate">${escapeHtml(f.componente || '')}${f.componente && f.descripcion ? ': ' : ''}${escapeHtml(f.descripcion || '')}</span></span>
+      </label></li>`;
+    }).join('');
+  }
+  actualizarConteoPdf();
+}
+
+function actualizarConteoPdf() {
+  const n = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id))).length;
+  document.getElementById('pdfSelConteo').textContent = `${n} de ${pdfSel.visibles.length} hallazgo(s) en el PDF`;
+  const btn = document.getElementById('pdfSelGenerar');
+  btn.disabled = n === 0;
+  btn.textContent = n ? `Generar PDF (${n})` : 'Generar PDF';
+}
+
+function enlazarSeleccionPdf() {
+  if (pdfSel.enlazado) return;
+  pdfSel.enlazado = true;
+  const modal = document.getElementById('pdfSelModal');
+  modal.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el && el.dataset && el.dataset.pdfId !== undefined) {
+      if (el.checked) pdfSel.excluidos.delete(el.dataset.pdfId);
+      else pdfSel.excluidos.add(el.dataset.pdfId);
+      actualizarConteoPdf();
+      return;
+    }
+    pintarListaPdf();
   });
+  document.getElementById('pdfSelTodos').addEventListener('click', () => {
+    pdfSel.visibles.forEach((f) => pdfSel.excluidos.delete(String(f.id)));
+    pintarListaPdf();
+  });
+  document.getElementById('pdfSelNinguno').addEventListener('click', () => {
+    pdfSel.visibles.forEach((f) => pdfSel.excluidos.add(String(f.id)));
+    pintarListaPdf();
+  });
+  document.getElementById('pdfSelGenerar').addEventListener('click', generarPdfSeleccion);
+}
+
+function exportPdfReport() {
+  enlazarSeleccionPdf();
+  const hoy = document.getElementById('todayRefInput').value || todayISO();
+  const fecha = document.getElementById('pdfSelFecha');
+  if (!fecha.value) fecha.value = hoy;
+  pintarListaPdf();
+  document.getElementById('pdfSelModal').classList.remove('hidden');
+}
+
+async function generarPdfSeleccion() {
+  const sel = leerSeleccionPdf();
+  const elegidos = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id)));
+  if (!elegidos.length) return;
+  const btn = document.getElementById('pdfSelGenerar');
+  btn.disabled = true;
+  try {
+    const hoy = document.getElementById('todayRefInput').value || todayISO();
+    const opciones = opcionesPdfHallazgos(elegidos, {
+      hoy,
+      sel,
+      etiquetaOrigen: (f) => origenLabel(f.origen || 'TERRENO')
+    });
+    closeModal('pdfSelModal');
+    await generateCorporatePdf(opciones);
+  } catch (err) {
+    console.error('PDF de hallazgos:', err);
+    notifyUser('No se pudo generar el PDF: ' + (err && err.message ? err.message : err));
+  } finally {
+    actualizarConteoPdf();
+  }
 }
 window.exportPdfReport = exportPdfReport;
 
