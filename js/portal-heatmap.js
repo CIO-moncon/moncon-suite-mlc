@@ -16,12 +16,13 @@ import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-17o';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-21c';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-21v';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-21v';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-22a';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
-  agruparAlarmasPorEquipo
-} from './alarmas-isa18.js?v=2026-12-20f';
+  agruparAlarmasPorEquipo,
+  duracionCorta
+} from './alarmas-isa18.js?v=2026-12-22a';
 
 async function postWorkerAlarma(path, payload) {
   const cfg = await obtenerConfigPancha();
@@ -168,7 +169,8 @@ function renderPortalHeatmapAndAlarms() {
   }
 
   if (alHost) {
-    const { activas, conteos } = agruparAlarmasPorEquipo(eventosAlarmas, cache.alarmasEstado);
+    const { activas, suprimidas, conteos } = agruparAlarmasPorEquipo(eventosAlarmas, cache.alarmasEstado);
+    const ahora = Date.now();
     const badgeEl = document.getElementById('portalAlarmsBadge');
     if (badgeEl) {
       badgeEl.textContent = `${conteos.totalActivas} activas · ${conteos.criticasSinReconocer} sin reconocer`;
@@ -179,7 +181,7 @@ function renderPortalHeatmapAndAlarms() {
       : activas.slice(0, 10);
 
     if (!listToShow.length) {
-      alHost.innerHTML = '<div class="text-xs text-[var(--mp-text-muted)] py-4 text-center">Sin alarmas activas fuera de rango.</div>';
+      alHost.innerHTML = '<div class="text-xs text-[var(--mp-text-muted)] py-4 text-center">Sin alarmas activas fuera de rango.</div>' + htmlSuprimidas(suprimidas, ahora);
       return;
     }
 
@@ -193,7 +195,7 @@ function renderPortalHeatmapAndAlarms() {
         ? `<button type="button" data-suppress-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]" title="Suprimir temporalmente (ISA-18.2)">Suprimir</button>`
         : '';
       const ackInfo = al.reconocida
-        ? `<span class="text-[10px] text-[var(--mp-text-muted)]">Reconocida por ${esc(al.reconocidaPor)}</span>${suppressBtn}`
+        ? `<span class="text-[10px] text-[var(--mp-text-muted)]" title="${esc(new Date(Number(al.reconocidaEn) || 0).toLocaleString('es-CL'))}">Reconocida por ${esc(al.reconocidaPor)} hace ${duracionCorta(ahora - (Number(al.reconocidaEn) || ahora))}</span>${suppressBtn}`
         : (editable
           ? `<button type="button" data-ack-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]">Reconocer</button>${suppressBtn}`
           : '<span class="text-[10px] text-[var(--mp-text-muted)]">Pendiente</span>');
@@ -204,15 +206,16 @@ function renderPortalHeatmapAndAlarms() {
               ${chip}
               <a href="./centro-operaciones.html?mh=${encodeURIComponent(al.mh)}" class="font-extrabold text-xs mono text-[var(--mp-accent-text)] hover:underline">${esc(al.mh)}</a>
               <span class="text-[11px] text-[var(--mp-text-muted)]">${esc(al.area)}</span>
-              ${al.puntosEnAlarma > 1 ? `<span class="text-[10px] text-[var(--mp-text-muted)]">(${al.puntosEnAlarma} eventos agrupados)</span>` : ''}
+              ${al.reactivada ? '<span class="text-[10px] font-bold text-[var(--mp-text)]" title="Hubo un evento nuevo después del último reconocimiento">Volvió a alarmar</span>' : ''}
             </div>
             <div class="text-[11px] text-[var(--mp-text)] truncate mt-0.5">${esc(al.detallePrincipal)}</div>
+            ${al.puntosEnAlarma > 1 ? `<details class="mt-0.5"><summary class="text-[10px] text-[var(--mp-text-muted)] cursor-pointer">${al.puntosEnAlarma} eventos agrupados</summary><ul class="mt-1 space-y-0.5">${al.eventos.slice(0, 12).map((ev) => `<li class="text-[10px] text-[var(--mp-text-muted)] truncate">${esc(ev.nivel)} · ${esc(ev.detalle || '')}</li>`).join('')}</ul></details>` : ''}
             <div class="text-[10px] text-[var(--mp-text-muted)]">${esc(al.norma)}</div>
           </div>
           <div class="shrink-0 flex items-center gap-1.5">${ackInfo}</div>
         </div>
       `;
-    }).join('');
+    }).join('') + htmlSuprimidas(suprimidas, ahora);
 
     alHost.querySelectorAll('[data-ack-alarm]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -242,6 +245,19 @@ function renderPortalHeatmapAndAlarms() {
       });
     });
   }
+}
+
+function htmlSuprimidas(suprimidas, ahora) {
+  if (!suprimidas || !suprimidas.length) return '';
+  return `<details class="mt-2 rounded-lg border border-[var(--mp-border)] px-3 py-2">
+    <summary class="text-[11px] font-semibold text-[var(--mp-text-muted)] cursor-pointer">${suprimidas.length} silenciada${suprimidas.length === 1 ? '' : 's'} temporalmente</summary>
+    <ul class="mt-1.5 space-y-1">${suprimidas.map((al) => `
+      <li class="text-[11px] flex flex-wrap gap-x-2">
+        <a href="./centro-operaciones.html?mh=${encodeURIComponent(al.mh)}" class="mono font-bold text-[var(--mp-accent-text)] hover:underline">${esc(al.mh)}</a>
+        <span class="text-[var(--mp-text-muted)]">${esc(al.motivoSupresion)}</span>
+        <span class="text-[var(--mp-text-muted)]">· vuelve en ${duracionCorta((al.suprimidaHasta || ahora) - ahora)}${al.suprimidaPor ? ` · por ${esc(al.suprimidaPor)}` : ''}</span>
+      </li>`).join('')}</ul>
+  </details>`;
 }
 
 function bindHeatmapControls() {

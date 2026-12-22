@@ -50,11 +50,13 @@ export function agruparAlarmasPorEquipo(eventos = [], estadosGuardados = {}, aho
         norma: ev.norma || '',
         detallePrincipal: ev.detalle || '',
         puntosEnAlarma: 1,
+        ultimoEventoMs: Number(ev.fechaMs) || 0,
         eventos: [ev]
       });
     } else {
       prev.puntosEnAlarma += 1;
       prev.eventos.push(ev);
+      prev.ultimoEventoMs = Math.max(prev.ultimoEventoMs, Number(ev.fechaMs) || 0);
       if (peso > NIVELES_SEMAFORO[prev.nivel].peso) {
         prev.nivel = nivel;
         prev.prioridad = PRIORIDADES_ISA18[nivel];
@@ -72,16 +74,22 @@ export function agruparAlarmasPorEquipo(eventos = [], estadosGuardados = {}, aho
     const st = estadosGuardados[al.id] || {};
     const suprimidaHasta = Number(st.suprimidaHasta || 0);
     const estaSuprimida = suprimidaHasta > ahoraMs && Boolean(st.motivoSupresion);
-    const reconocida = Boolean(st.reconocidaEn && st.reconocidaPor);
+    const reconocidaEn = Number(st.reconocidaEn) || 0;
+    // Idea de Alertmanager: un evento nuevo después del reconocimiento vuelve
+    // a dejar la alarma sin reconocer (re-alarma), sin escribir nada en la base.
+    const reactivada = Boolean(st.reconocidaPor) && reconocidaEn > 0 && al.ultimoEventoMs > reconocidaEn;
+    const reconocida = Boolean(st.reconocidaEn && st.reconocidaPor) && !reactivada;
 
     const enriched = {
       ...al,
       reconocida,
+      reactivada,
       reconocidaPor: st.reconocidaPor || '',
       reconocidaEn: st.reconocidaEn || null,
       suprimida: estaSuprimida,
       suprimidaHasta: estaSuprimida ? suprimidaHasta : null,
       motivoSupresion: estaSuprimida ? String(st.motivoSupresion) : '',
+      suprimidaPor: estaSuprimida ? String(st.suprimidaPor || '') : '',
       // Solo las críticas activas sin reconocer parpadean (ISA-18.2)
       debeParpadear: !estaSuprimida && al.nivel === 'CRITICO' && !reconocida
     };
@@ -96,6 +104,8 @@ export function agruparAlarmasPorEquipo(eventos = [], estadosGuardados = {}, aho
     return a.mh.localeCompare(b.mh);
   });
 
+  suprimidas.sort((a, b) => (a.suprimidaHasta || 0) - (b.suprimidaHasta || 0));
+
   return {
     activas,
     suprimidas,
@@ -108,4 +118,13 @@ export function agruparAlarmasPorEquipo(eventos = [], estadosGuardados = {}, aho
       suprimidas: suprimidas.length
     }
   };
+}
+
+/** Texto corto de tiempo restante o transcurrido: "3 h", "2 d", "15 min". */
+export function duracionCorta(ms) {
+  const m = Math.max(0, Math.round(Math.abs(Number(ms) || 0) / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} h`;
+  return `${Math.round(h / 24)} d`;
 }

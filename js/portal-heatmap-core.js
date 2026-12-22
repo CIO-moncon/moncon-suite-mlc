@@ -136,7 +136,8 @@ export function construirMatrizHeatmap({
       eventosAlarmas.push({
         mh, area, nivel, tecnica,
         norma: tecnica === 'VIBRACION' ? lim.norma : (tecnica === 'ACEITE' ? 'ISO 4406 / ASTM D7720' : 'ISO 18434-1 / NETA ΔT'),
-        detalle: String(h.descripcion || h.titulo || `Hallazgo ${nivel}`).slice(0, 95)
+        detalle: String(h.descripcion || h.titulo || `Hallazgo ${nivel}`).slice(0, 95),
+        fechaMs: iso ? (Date.parse(iso) || 0) : 0
       });
     }
   }
