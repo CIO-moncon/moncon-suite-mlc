@@ -9,7 +9,7 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-21c';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-22a';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';

@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
+import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
@@ -1066,6 +1067,7 @@ async function saveCurrentAssetStructure(silent = false) {
       componentes: serializeComponentsForDb(workingComponents),
       updatedAt: Date.now()
     });
+    refrescarActivo(PATH_ACTIVOS, currentMh);
     logAudit('guardar_activo', currentMh, `Área ${area} · ${workingComponents.length} componentes`);
     if (!silent) notify(`Estructura de ${currentMh} guardada en activos_criticos.`, 'success');
     return true;
@@ -1126,6 +1128,7 @@ async function handleCloneSubmit(e) {
       clonadoDe: sourceMh,
       updatedAt: Date.now()
     });
+    refrescarActivo(PATH_ACTIVOS, targetMh);
     logAudit('clonar_activo', targetMh, `Clonado desde ${sourceMh} (${clonedComponents.length} componentes)`);
     closeModal('cloneModal');
     notify(`Equipo ${targetMh} clonado desde ${sourceMh} con ${clonedComponents.length} componentes.`, 'success');
@@ -1285,6 +1288,7 @@ async function handleReplacementSubmit(e) {
       usuario,
       timestamp: nowTs
     });
+    refrescarActivo(PATH_ACTIVOS, currentMh);
 
     logAudit('cambio_componente', `${currentMh} · ${comp.nombre}`, `Nueva línea base desde ${fecha} · OM ${om}`);
     closeModal('replacementModal');
@@ -2274,10 +2278,11 @@ async function startFirebaseSync() {
     return;
   }
 
-  const unsubActivos = onValue(ref(db, PATH_ACTIVOS), (snap) => {
+  // Copia local de 15 min (antes escucha del nodo completo); tras guardar se relee solo el equipo.
+  const unsubActivos = escucharActivosCriticos(PATH_ACTIVOS, (rawActivos) => {
     activosLoaded = true;
     if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
-    const raw = snap.val() || {};
+    const raw = rawActivos || {};
     const next = {};
     Object.entries(raw).forEach(([mhKey, val]) => {
       const mh = String(mhKey || '').trim().toUpperCase();

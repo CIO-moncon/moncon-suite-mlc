@@ -8,6 +8,7 @@
 /** Vigencia de cada lectura cacheada (ms). Catálogos casi fijos viven más. */
 export const TTL_LECTURA = Object.freeze({
   activosCriticos: 6 * 60 * 60 * 1000,      // catálogo de equipos: cambia muy poco
+  activosEdicion: 15 * 60 * 1000,          // módulos que editan activos (Espectros, Informes OM, Mapa): copia más fresca
   hallazgosHistorico: 6 * 60 * 60 * 1000,   // solo para conteo histórico; los activos van en vivo
   sensoresDynamox: 15 * 60 * 1000,          // inventario Dynamox leído desde Ciclos y el portal
   historialCompleto: 6 * 60 * 60 * 1000,    // historial_informes completo: solo conteo y criticidad de respaldo en el portal

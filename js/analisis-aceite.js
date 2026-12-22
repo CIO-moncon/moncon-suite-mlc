@@ -21,7 +21,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';

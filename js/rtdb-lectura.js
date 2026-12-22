@@ -24,14 +24,14 @@ import {
   aplicarDeltaResumen,
   marcaMaximaResumen,
   PAUSA_OCULTA_MS
-} from './rtdb-lectura-core.js?v=2026-12-21c';
+} from './rtdb-lectura-core.js?v=2026-12-22a';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-21c';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-22a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 
@@ -276,4 +276,53 @@ export async function suscribirVentanaDelta({ clave, ruta, consultaCompleta, ven
     emitir('delta');
     guardarInstantanea(clave, { mapa, marca }).catch(() => {});
   }, (err) => { if (typeof alError === 'function') alError(err); }));
+}
+
+// ---------------------------------------------------------------------------
+// activos_criticos para módulos que también escriben ahí (Espectros IA,
+// Informes OM, Mapa de Planta): copia local de 15 min en vez de escucha del
+// nodo completo. Tras guardar, refrescarActivo(mh) relee solo ese equipo.
+// ---------------------------------------------------------------------------
+const copiasActivos = new Map();
+
+function emitirActivos(e, info) {
+  e.oyentes.forEach((fn) => { try { fn(e.raw || {}, info); } catch (err) { console.warn(err); } });
+}
+
+/** alRecibir(mapaActivos, { fuente }) con la copia local, la de red y cada refresco propio. Devuelve cómo dejar de escuchar. */
+export function escucharActivosCriticos(ruta, alRecibir, alError) {
+  let e = copiasActivos.get(ruta);
+  if (!e) {
+    e = { raw: null, oyentes: new Set() };
+    copiasActivos.set(ruta, e);
+    e.oyentes.add(alRecibir);
+    leerConCache({
+      clave: `rtdb_${ruta}`,
+      consulta: ref(db, ruta),
+      ttlMs: TTL_LECTURA.activosEdicion,
+      alRecibir: (val, info) => { e.raw = val || {}; emitirActivos(e, info); },
+      alError
+    });
+    return () => e.oyentes.delete(alRecibir);
+  }
+  e.oyentes.add(alRecibir);
+  if (e.raw) alRecibir(e.raw, { fuente: 'cache' });
+  return () => e.oyentes.delete(alRecibir);
+}
+
+/** Relee un equipo después de escribirlo y avisa a la página (una lectura chica). */
+export async function refrescarActivo(ruta, mh) {
+  const e = copiasActivos.get(ruta);
+  if (!e || !mh) return;
+  try {
+    const snap = await get(ref(db, `${ruta}/${mh}`));
+    const v = snap.val();
+    const raw = { ...(e.raw || {}) };
+    if (v === null || v === undefined) delete raw[mh]; else raw[mh] = v;
+    e.raw = raw;
+    emitirActivos(e, { fuente: 'propio' });
+    guardarInstantanea(`rtdb_${ruta}`, raw).catch(() => {});
+  } catch (err) {
+    console.warn('No se pudo refrescar el activo', mh, err);
+  }
 }

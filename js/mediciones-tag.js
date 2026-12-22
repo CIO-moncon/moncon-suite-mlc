@@ -9,7 +9,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21v';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';

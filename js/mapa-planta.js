@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-21c';
+import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-20a';
 import { getChartTheme } from './utils.js?v=2026-12-22a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -978,6 +978,7 @@ async function handleMapClick(ev) {
   try {
     // Escritura estrictamente no destructiva sobre activos_criticos/{MH}/ubicacion
     await update(ref(db, `${PATH_ACTIVOS}/${mh}/ubicacion`), payload);
+    refrescarActivo(PATH_ACTIVOS, mh);
     const coordTxt = targetLevel === 0
       ? `Lat ${payload.lat}, Lng ${payload.lng}`
       : `X ${payload.x}, Y ${payload.y}`;
@@ -1346,6 +1347,7 @@ async function saveQuickCriticality() {
       criticidad: val,
       updatedAt: Date.now()
     });
+    refrescarActivo(PATH_ACTIVOS, selectedMh);
     logAudit('actualizar_criticidad', selectedMh, `Criticidad asignada: ${val}`);
     notify(`Criticidad de ${selectedMh} actualizada a ${CRIT_META[val].label}.`, 'success');
   } catch (err) {
@@ -1881,9 +1883,10 @@ function startFirebaseSubscriptions() {
 
   const badge = document.getElementById('syncStatusBadge');
 
-  onValue(ref(db, PATH_ACTIVOS), (snap) => {
+  // Copia local de 15 min (antes escucha del nodo completo); tras guardar se relee solo el equipo.
+  escucharActivosCriticos(PATH_ACTIVOS, (valActivos) => {
     mapaLoadedSources.activos = true;
-    rawActivos = snap.val() || {};
+    rawActivos = valActivos || {};
     refreshAllViews();
 
     if (badge) {
