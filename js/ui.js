@@ -848,7 +848,7 @@ function tryStartPresence() {
     console.warn('Lectura de presencia no disponible:', err && err.message ? err.message : err);
   });
 
-  // Latido cada 25 segundos + barrido de inactivos (> 60s), pausado si la pestaña está oculta
+  // Latido cada 90 s + barrido de inactivos (> 3 min), pausado si la pestaña está oculta
   heartbeatTimer = setInterval(() => {
     if (document.visibilityState === 'hidden') return;
     publishPresence();
@@ -1375,25 +1375,47 @@ window.MonconUI = {
 (function initAutoGrowTextareas() {
   if (typeof document === 'undefined' || typeof HTMLTextAreaElement === 'undefined') return;
 
-  function resizeOne(el) {
-    if (!el || el.tagName !== 'TEXTAREA' || el.dataset.noAutogrow === '1') return;
-    if (el.offsetParent === null && el.getBoundingClientRect().height === 0) return;
+  const esAjustable = (el) => el && el.tagName === 'TEXTAREA' && el.dataset.noAutogrow !== '1';
 
-    const maxH = el.id === 'panchaDescInput' ? 160 : 680;
-    const minH = Number(el.dataset.minHeight) || el.getBoundingClientRect().height || 64;
-    if (!el.dataset.minHeight && minH >= 40) {
-      el.dataset.minHeight = String(Math.round(minH));
-    }
-    const baseMin = Number(el.dataset.minHeight) || 64;
+  // Ajusta varios cuadros en lote: primero todas las escrituras, luego todas las
+  // lecturas y al final las alturas. Así la página se recalcula 2 veces en total,
+  // no 2 veces por cuadro (en Ciclos con tablas grandes costaba ~0,5 s).
+  function resizeMany(lista) {
+    const els = Array.from(lista).filter(esAjustable);
+    if (!els.length) return;
+    const visibles = els.filter((el) => el.getClientRects().length > 0);
+    const datos = visibles.map((el) => {
+      if (!el.dataset.minHeight) {
+        const h = el.getBoundingClientRect().height;
+        if (h >= 40) el.dataset.minHeight = String(Math.round(h));
+      }
+      return { el, maxH: el.id === 'panchaDescInput' ? 160 : 680, baseMin: Number(el.dataset.minHeight) || 64 };
+    });
+    datos.forEach((d) => { d.el.style.height = 'auto'; });
+    datos.forEach((d) => { d.sh = d.el.scrollHeight; });
+    datos.forEach((d) => {
+      d.el.style.height = `${Math.min(d.maxH, Math.max(d.baseMin, d.sh + 4))}px`;
+      d.el.style.overflowY = d.sh + 4 > d.maxH ? 'auto' : 'hidden';
+    });
+  }
 
-    el.style.height = 'auto';
-    const next = Math.min(maxH, Math.max(baseMin, el.scrollHeight + 4));
-    el.style.height = `${next}px`;
-    el.style.overflowY = el.scrollHeight + 4 > maxH ? 'auto' : 'hidden';
+  function resizeOne(el) { resizeMany([el]); }
+
+  const pendientes = new Set();
+  let frame = 0;
+  function encolar(el) {
+    pendientes.add(el);
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const lote = Array.from(pendientes);
+      pendientes.clear();
+      resizeMany(lote);
+    });
   }
 
   function resizeAll() {
-    document.querySelectorAll('textarea').forEach(resizeOne);
+    resizeMany(document.querySelectorAll('textarea'));
   }
 
   // Detectar asignación programática .value = "..." (ej. Pancha / regenerar)
@@ -1408,7 +1430,7 @@ window.MonconUI = {
         },
         set(val) {
           desc.set.call(this, val);
-          requestAnimationFrame(() => resizeOne(this));
+          encolar(this);
         }
       });
       HTMLTextAreaElement.prototype.__monconAutoGrowPatched = true;

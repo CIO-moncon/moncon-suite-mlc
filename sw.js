@@ -37,7 +37,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-20a',
   './js/auth.js?v=2026-12-22a',
-  './js/ui.js?v=2026-12-22b',
+  './js/ui.js?v=2026-12-22c',
   './js/tema-dia.js?v=2026-12-22a',
   './js/tarjetas.js?v=2026-12-18a',
   './js/cache-local.js?v=2026-12-19w'
