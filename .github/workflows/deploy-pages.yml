@@ -1,6 +1,11 @@
 name: Build y Deploy GitHub Pages (dist/)
 
+# Publica la versión compilada y minificada (Vite) en cada push a main.
+# Antes de publicar abre los 16 módulos compilados en Chromium con un Firebase
+# falso; si alguno falla, no se publica y el sitio sigue con la versión anterior.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -10,12 +15,12 @@ permissions:
 
 concurrency:
   group: pages-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  build-y-lighthouse:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +34,26 @@ jobs:
         run: |
           test ! -d dist/worker-pancha
           test ! -f dist/wrangler.toml
+          test -f dist/sw.js
+          test -f dist/js/vendor/hark.js
+      - name: Instalar Playwright y Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Prueba de humo de los 16 módulos compilados
+        run: SITIO=dist node tests/e2e/humo.mjs
       - name: Subir artifact dist/ para Pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
