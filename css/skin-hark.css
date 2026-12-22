@@ -2489,7 +2489,10 @@ html body #oilGroupsContainer table { font-size: 11px; line-height: 1.25; }
 html body #oilGroupsContainer thead th { padding-top: 3px !important; padding-bottom: 3px !important; }
 html body #oilGroupsContainer td.oil-celda { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; }
 html body #oilGroupsContainer input.oil-actual { width: 100%; min-width: 3.2rem; max-width: 5.5rem; height: auto; padding: 0 2px; margin: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; font-size: 11px; line-height: 1.25; box-shadow: none; }
-html body #oilGroupsContainer .oil-marca { display: inline-block; min-width: 3.2rem; padding: 0 4px; border: 1px solid; border-radius: 4px; }
+html body #oilGroupsContainer td.oil-celda, html body #oilGroupsContainer td.oil-celda * { font-size: 10px !important; line-height: 1.25 !important; }
+html body #oilGroupsContainer td.oil-celda-actual { font-weight: 700; }
+html body #oilGroupsContainer .oil-marca input.oil-actual { color: inherit !important; }
+html body #oilGroupsContainer .oil-marca { display: inline-block; min-width: 2.6rem; padding: 0 4px; border: 1px solid; border-radius: 4px; }
 html body #oilGroupsContainer input.oil-actual:hover { border-color: rgba(100,116,139,.35); }
 html body #oilGroupsContainer input.oil-actual:focus { outline: none; border-color: #3b82f6; background: #fff; }
 html body .oil-plegable { list-style: none; }

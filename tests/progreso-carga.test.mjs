@@ -50,7 +50,7 @@ test('tema: el botón Solo lectura / Modo edición no queda oculto con el estilo
 
 test('aceite: filas bajas y lectura actual del mismo tamaño que las anteriores; bloques abiertos', () => {
   const a = leer('../js/analisis-aceite.js');
-  assert.match(a, /val-input oil-actual mono text-\[11px\]/);
+  assert.match(a, /class="val-input oil-actual" style="\$\{estiloActual\}"/);
   assert.match(a, /sec\.open = soloFuera \|\| oilBloqueAbierto\(grp\.name, true\)/);
   assert.match(leer('../css/skin-hark.css'), /input\.oil-actual \{/);
 });

@@ -1177,10 +1177,9 @@ function renderVariableTables() {
       const sampleCells = last4.map((w) => {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
         if (w.isActual) {
-          return `<td class="oil-celda py-0.5 px-1 text-center">
-            <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual"
-              class="val-input oil-actual mono text-[11px] font-bold text-slate-900 text-center ${ev.cls}" />
-          </td>`;
+          const estiloActual = 'all:unset !important;box-sizing:border-box !important;display:inline-block !important;width:100% !important;min-width:2.6rem !important;max-width:4.5rem !important;text-align:center !important;font:inherit !important;font-size:10px !important;line-height:1.25 !important;color:inherit !important;background:transparent !important;border:0 !important;padding:0 !important;margin:0 !important;height:auto !important;min-height:0 !important;cursor:text !important;';
+          const campo = `<input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual" class="val-input oil-actual" style="${estiloActual}" />`;
+          return `<td class="oil-celda oil-celda-actual py-0.5 px-1 text-center text-slate-600 mono">${ev.level >= 2 ? `<span class="oil-marca ${ev.cls}" title="${escapeHtml(ev.state)}">${campo}</span>` : campo}</td>`;
         }
         const evAnt = evalVariable(v, val);
         const marca = evAnt.level >= 2 ? `<span class="oil-marca ${evAnt.cls}" title="${escapeHtml(evAnt.state)}">` : '';
