@@ -76,3 +76,25 @@ test('un registro por día con el máximo de cada eje; llaves estables y leídas
   assert.equal(reg[1].points[0].vib, 130);
   assert.deepEqual(lecturasDiariasTendencia(filas, { sensor: SENSOR, metrica: 'nada' }), []);
 });
+
+test('nombre de archivo listo para Importar se reconoce de vuelta', async () => {
+  const { nombreArchivoListo } = await import('../js/dynamox-tendencias-core.js');
+  const nombre = nombreArchivoListo(SENSOR, 'velocidad');
+  assert.equal(nombre, 'MH3304_01_vel.csv');
+  assert.deepEqual(pistasDelNombre(nombre), { mh: 'MH3304', punto: '01' });
+  assert.equal(sugerirMetrica(nombreArchivoListo(SENSOR, 'aceleracion'), []).metrica, 'aceleracion');
+  assert.equal(nombreArchivoListo({ tagEquipo: 'PP7530', puntoMedicion: 'Motor' }, 'temperatura'), 'PP7530_temp.csv');
+});
+
+test('días con el equipo detenido se marcan y no entran a 360°', () => {
+  const { filas } = leerCsvTendencia(TENDENCIA);
+  const extra = [...filas, { dia: '2025-02-10', iso: '2025-02-10T01:00:00', x: 0.5, y: 0.6, z: 0.7 }];
+  const lect = lecturasDiariasTendencia(extra, { sensor: SENSOR, metrica: 'velocidad' });
+  const det = lect.filter((l) => l.equipoDetenido);
+  assert.equal(det.length, 1);
+  assert.equal(det[0].rms, undefined);
+  const reg = registrosVibracionDynamox(lect.map((l) => construirLecturaDynamox(l).registro), [SENSOR]);
+  assert.equal(reg.length, lect.length - 1);
+  const temp = lecturasDiariasTendencia([{ dia: '2025-01-01', iso: '', x: 2, y: 2, z: 2 }, { dia: '2025-01-02', iso: '', x: 40, y: 40, z: 40 }, { dia: '2025-01-03', iso: '', x: 41, y: 41, z: 41 }], { sensor: SENSOR, metrica: 'temperatura' });
+  assert.ok(!temp.some((l) => l.equipoDetenido), 'la temperatura no marca detenciones');
+});

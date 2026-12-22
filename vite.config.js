@@ -52,7 +52,8 @@ export default defineConfig({
         usuarios: resolve(__dirname, 'usuarios.html'),
         importar: resolve(__dirname, 'importar.html'),
         activos: resolve(__dirname, 'activos.html'),
-        orbitas: resolve(__dirname, 'orbitas.html')
+        orbitas: resolve(__dirname, 'orbitas.html'),
+        dynamoxPrueba: resolve(__dirname, 'dynamox-prueba.html')
       }
     }
   },

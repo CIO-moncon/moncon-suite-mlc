@@ -22,7 +22,7 @@ const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
 const PAGINAS = (process.env.PAGINAS || [
   'index.html', 'ciclos.html', 'hallazgos.html', 'terreno.html', 'sensores-dynamox.html', 'control-sap.html',
   'informes-om.html', 'mediciones-tag.html', 'analisis-aceite.html', 'centro-operaciones.html?mh=MH2704',
-  'espectros-ia.html', 'mapa-planta.html', 'biblioteca.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html'
+  'espectros-ia.html', 'mapa-planta.html', 'biblioteca.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html', 'dynamox-prueba.html'
 ].join(',')).split(',');
 // Escrituras normales al abrir: presencia en línea y bitácora de auditoría.
 const ESCRITURA_PERMITIDA = /^(moncon_presencia_v1|moncon_auditoria_v1|historial_visitas|moncon_visitas)/;

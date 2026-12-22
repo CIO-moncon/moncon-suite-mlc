@@ -14,7 +14,7 @@ import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21z';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21v';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
-import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-22a';
+import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-22c';
 
 const $ = (id) => document.getElementById(id);
 let archivos = []; // { id, file, modulo, confianza, motivo }

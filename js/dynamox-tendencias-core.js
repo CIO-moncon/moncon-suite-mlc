@@ -162,6 +162,8 @@ export function candidatosSensor(sensores = [], pistas = {}) {
   return conPunto.length ? conPunto : delEquipo;
 }
 
+export const UMBRAL_DETENIDO = 0.1;
+
 function maxNulo(a, b) {
   if (a === null || a === undefined) return b;
   if (b === null || b === undefined) return a;
@@ -174,7 +176,8 @@ function redondear(v, d = 3) {
 /**
  * Filas del CSV → lecturas diarias para dynamox_lecturas_v2 (antes de la
  * llave). Un registro por día: máximo de cada eje y cantidad de muestras.
- * Velocidad deja `rms` (el valor que leen 360°/RUL) = máximo de los 3 ejes;
+ * Velocidad deja `rms` (el valor que leen 360°/RUL) = máximo de los 3 ejes,
+ * salvo los días con el equipo detenido (`equipoDetenido`);
  * temperatura deja `temperatura`; aceleración deja `aceleracionRms`.
  */
 export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario = '', archivo = '' } = {}) {
@@ -190,10 +193,16 @@ export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario 
     if (f.iso > d.ultima) d.ultima = f.iso;
     porDia.set(f.dia, d);
   });
-  return Array.from(porDia.values())
-    .sort((a, b) => a.dia.localeCompare(b.dia))
+  const dias = Array.from(porDia.values()).sort((a, b) => a.dia.localeCompare(b.dia));
+  // Días con el equipo detenido: vibración bajo el 10 % de la mediana del
+  // archivo. Se guardan marcados y sin `rms`, para no ensuciar 360° ni la RUL.
+  const peores = dias.map((d) => maxNulo(maxNulo(d.x, d.y), d.z)).filter((v) => v !== null).sort((a, b) => a - b);
+  const mediana = peores.length ? peores[Math.floor(peores.length / 2)] : null;
+  const umbralDetenido = metrica !== 'temperatura' && mediana ? mediana * UMBRAL_DETENIDO : null;
+  return dias
     .map((d) => {
       const peor = redondear(maxNulo(maxNulo(d.x, d.y), d.z));
+      const detenido = umbralDetenido !== null && peor !== null && peor < umbralDetenido;
       const base = {
         idSensor: String(sensor.idSensor).toUpperCase(),
         tagEquipo: String(sensor.tagEquipo || '').toUpperCase(),
@@ -211,9 +220,23 @@ export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario 
         archivo: String(archivo || ''),
         updatedBy: usuario
       };
-      if (metrica === 'velocidad') base.rms = peor;
+      if (detenido) base.equipoDetenido = true;
+      if (metrica === 'velocidad' && !detenido) base.rms = peor;
       if (metrica === 'temperatura') base.temperatura = peor;
       if (metrica === 'aceleracion') base.aceleracionRms = peor;
       return base;
     });
+}
+
+const SUFIJO_ARCHIVO = { velocidad: 'vel', aceleracion: 'acel', temperatura: 'temp' };
+
+/**
+ * Nombre con el que el archivo se reconoce solo en Importar:
+ * MH3304_01_vel.csv (equipo, número del punto si lo tiene, métrica).
+ */
+export function nombreArchivoListo(sensor = {}, metrica = '') {
+  const mh = String(sensor.tagEquipo || 'SIN-EQUIPO').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const n = (String(sensor.puntoMedicion || '').trim().match(/^(\d{1,2})\b/) || [])[1];
+  const punto = n ? `_${String(Number(n)).padStart(2, '0')}` : '';
+  return `${mh}${punto}_${SUFIJO_ARCHIVO[metrica] || 'dato'}.csv`;
 }

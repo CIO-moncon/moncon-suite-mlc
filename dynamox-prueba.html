@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+  <title>Prueba Dynamox | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
+  <style>
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+    .dp-input { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid rgb(203 213 225); font-size: 13px; background: transparent; }
+    .dp-canvas { width: 100%; height: 280px; display: block; border-radius: 10px; }
+    .dp-ok { color: #059669; } .dp-mal { color: #dc2626; } .dp-aviso { color: #b45309; }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22c"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./importar.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver a Importar
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Prueba Dynamox</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Sin escribir en la base</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Revisa un chart.csv de Dynamox de punta a punta antes de subirlo</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="dpEjemplo" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg border border-white/15"><i class="fa-solid fa-flask"></i> Ejemplo real MH3304</button>
+        <label for="dpArchivo" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg cursor-pointer"><i class="fa-solid fa-file-csv"></i> Abrir CSV</label>
+        <input id="dpArchivo" type="file" accept=".csv" class="sr-only" />
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1400px] w-full mx-auto px-4 lg:px-8 py-6 space-y-4 flex-1">
+    <section class="glass-card rounded-xl p-4" aria-labelledby="dpPasosTitulo">
+      <h2 id="dpPasosTitulo" class="text-sm font-bold mb-2">Chequeo paso a paso</h2>
+      <div role="status" aria-live="polite">
+        <ol id="dpPasos" class="text-xs space-y-1.5">
+          <li class="text-slate-500">Abre un CSV bajado de Dynamox o usa el ejemplo real.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="dpAsocTitulo">
+      <h2 id="dpAsocTitulo" class="text-sm font-bold mb-3">Punto y métrica</h2>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <label class="text-xs font-semibold text-slate-600 md:col-span-2">Punto Dynamox del inventario
+          <input id="dpSensor" class="dp-input mt-1" list="dpSensores" placeholder="Escribe el MH o el punto" autocomplete="off" />
+          <datalist id="dpSensores"></datalist>
+        </label>
+        <label class="text-xs font-semibold text-slate-600">Métrica
+          <select id="dpMetrica" class="dp-input mt-1"></select>
+        </label>
+        <label class="text-xs font-semibold text-slate-600">Línea de alerta (opcional)
+          <input id="dpAlerta" type="number" step="any" class="dp-input mono mt-1" placeholder="ej. 240" />
+        </label>
+      </div>
+      <p id="dpInventario" class="text-[11px] text-slate-500 mt-2"></p>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="dpGrafTitulo">
+      <h2 id="dpGrafTitulo" class="text-sm font-bold mb-2">Tendencia diaria (máximo por eje) <span style="color:#2563eb">● X horizontal</span> · <span style="color:#d97706">● Y axial</span> · <span style="color:#059669">● Z vertical</span></h2>
+      <canvas id="dpGrafico" class="dp-canvas" width="1200" height="280" role="img" aria-label="Tendencia diaria por eje"></canvas>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="dpTablaTitulo">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h2 id="dpTablaTitulo" class="text-sm font-bold">Lo que se guardaría</h2>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="dpComparar" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700" disabled>Comparar con la base (solo lectura)</button>
+          <button type="button" id="dpDescargar" class="px-3 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white" disabled>Descargar CSV con nombre listo</button>
+        </div>
+      </div>
+      <p id="dpComparacion" class="text-xs text-slate-600 mb-2" role="status" aria-live="polite"></p>
+      <div class="overflow-x-auto"><table class="w-full text-xs" id="dpTabla"></table></div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/dynamox-prueba.js?v=2026-12-22b"></script>
+</body>
+</html>
