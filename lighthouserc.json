@@ -1,9 +1,12 @@
 {
   "ci": {
     "collect": {
-      "staticDistDir": "./dist",
+      "staticDistDir": ".",
+      "numberOfRuns": 1,
       "url": [
         "http://localhost/index.html",
+        "http://localhost/analisis-aceite.html",
+        "http://localhost/importar.html",
         "http://localhost/ciclos.html",
         "http://localhost/control-sap.html",
         "http://localhost/centro-operaciones.html"
@@ -11,14 +14,17 @@
       "settings": {
         "throttlingMethod": "simulate",
         "formFactor": "mobile",
-        "screenEmulation": { "mobile": true }
+        "screenEmulation": { "mobile": true },
+        "onlyCategories": ["performance"]
       }
     },
     "assert": {
       "assertions": {
-        "largest-contentful-paint": ["error", { "maxNumericValue": 3000 }],
-        "resource-summary:script:size": ["error", { "maxNumericValue": 307200 }]
+        "largest-contentful-paint": ["warn", { "maxNumericValue": 3000 }],
+        "total-blocking-time": ["warn", { "maxNumericValue": 600 }],
+        "resource-summary:script:size": ["warn", { "maxNumericValue": 307200 }]
       }
-    }
+    },
+    "upload": { "target": "filesystem", "outputDir": "./.lighthouseci-informes" }
   }
 }

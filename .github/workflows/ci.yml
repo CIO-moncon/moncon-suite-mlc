@@ -38,3 +38,35 @@ jobs:
         run: |
           npm install --no-save axe-core jsdom
           node tests/axe-check.mjs
+
+  # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
+  # Por ahora solo avisa: junta una línea base antes de bloquear el CI.
+  velocidad-lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Lighthouse CI (móvil, solo rendimiento)
+        run: npx --yes @lhci/cli@0.14.0 autorun
+      - name: Resumen de tiempos
+        if: always()
+        run: |
+          node -e '
+            const fs=require("fs"),p=".lighthouseci-informes/manifest.json";
+            if(!fs.existsSync(p)){console.log("sin informes");process.exit(0);}
+            const m=JSON.parse(fs.readFileSync(p,"utf8"));
+            let t="| Página | Puntaje | LCP (s) | Bloqueo (ms) |\n|---|---|---|---|\n";
+            for(const r of m){const j=JSON.parse(fs.readFileSync(r.jsonPath,"utf8")),a=j.audits;
+              t+=`| ${r.url.replace("http://localhost/","")} | ${Math.round(r.summary.performance*100)} | ${(a["largest-contentful-paint"].numericValue/1000).toFixed(1)} | ${Math.round(a["total-blocking-time"].numericValue)} |\n`;}
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,t);console.log(t);'
+      - name: Guardar informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-informes
+          path: .lighthouseci-informes
+          if-no-files-found: ignore
