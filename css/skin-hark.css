@@ -543,7 +543,7 @@ html[data-skin="hark"] header.glass-header .moncon-menu-btn {
  * flotante común a toda la suite (ver bloque #7 al final del archivo).
  * ============================================================================ */
 
-html[data-skin="hark"] body:has(.mp-hero) .mp-hero {
+html[data-skin="hark"] body.con-hero .mp-hero {
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
@@ -618,7 +618,7 @@ html[data-skin="hark"] .mp-hero .kpi-exec-card .text-white\/80 {
 }
 
 /* Ritmo editorial Hark: ancho calmado, cifras 40px Geist (dígitos tabulares) y contraste nítido */
-html[data-skin="hark"] body:has(.mp-hero) main {
+html[data-skin="hark"] body.con-hero main {
   max-width: 1240px !important;
   gap: 20px !important;
 }
@@ -925,7 +925,7 @@ html[data-skin="hark"][data-tema-efectivo="dark"] {
 }
 
 html[data-skin="hark"] header.glass-header,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+html[data-skin="hark"] body.con-hero header.glass-header {
   position: sticky !important;
   top: 8px !important;
   z-index: 40 !important;
@@ -942,7 +942,7 @@ html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
 
 @media (min-width: 1024px) {
   html[data-skin="hark"] header.glass-header,
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+  html[data-skin="hark"] body.con-hero header.glass-header {
     margin: 12px auto 0 !important;
     max-width: min(1500px, calc(100% - 24px));
     top: 12px !important;
@@ -954,12 +954,12 @@ html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
 /* Todo el texto del encabezado en #f5f5f7, incluidas utilidades Tailwind
  * (text-white, text-blue-100, text-sky-200…) que antes quedaban sobre claro. */
 html[data-skin="hark"] header.glass-header :is(h1, h2, a, button, span, label, strong, i),
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header :is(h1, h2, a, button, span, label, strong, i) {
+html[data-skin="hark"] body.con-hero header.glass-header :is(h1, h2, a, button, span, label, strong, i) {
   color: var(--hark-chrome-text) !important;
 }
 
 html[data-skin="hark"] header.glass-header p,
-html[data-skin="hark"] body:has(.mp-hero) header.glass-header p {
+html[data-skin="hark"] body.con-hero header.glass-header p {
   color: var(--hark-chrome-text-muted) !important;
 }
 
@@ -1040,12 +1040,12 @@ html[data-skin="hark"] header.glass-header :focus-visible {
 /* En los módulos el encabezado ocupa dos filas (título + acciones): mismo
  * vidrio oscuro con radio 36px para que las esquinas no recorten botones. */
 @media (min-width: 1024px) {
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header {
     border-radius: 36px !important;
   }
   /* Portal: mismas esquinas y aire que los módulos para que el título y el
    * subtítulo no queden apretados contra la curva de la píldora. */
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+  html[data-skin="hark"] body.con-hero header.glass-header {
     border-radius: 36px !important;
     padding: 12px 28px 14px !important;
   }
@@ -1126,7 +1126,7 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
  * ============================================================================ */
 @media (max-width: 640px) {
   html[data-skin="hark"] header.glass-header,
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header {
+  html[data-skin="hark"] body.con-hero header.glass-header {
     margin: 8px 10px 0 !important;
     padding: 6px 6px 6px 18px !important;
     border-radius: 28px !important;
@@ -1214,41 +1214,41 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
     font-size: 15px !important;
   }
   html[data-skin="hark"] header.glass-header:has(#monconTopNav) > div > .min-w-0 #syncBadge {
     pointer-events: auto;
   }
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header:has(#monconTopNav) > div {
+  html[data-skin="hark"] body.con-hero header.glass-header:has(#monconTopNav) > div {
     display: block !important;
   }
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header:has(#monconTopNav) > div > div:not(.min-w-0) {
+  html[data-skin="hark"] body.con-hero header.glass-header:has(#monconTopNav) > div > div:not(.min-w-0) {
     display: none !important;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > div:last-child {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header:has(#monconTopNav) > div > div:last-child {
     padding: 0 8px 4px;
   }
 
   /* Portal: una sola línea (marca + estado a la izquierda, modo a la derecha) */
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header > div {
+  html[data-skin="hark"] body.con-hero header.glass-header > div {
     flex-wrap: nowrap !important;
     gap: 8px !important;
   }
-  html[data-skin="hark"] body:has(.mp-hero) header.glass-header > div > div:first-child > div {
+  html[data-skin="hark"] body.con-hero header.glass-header > div > div:first-child > div {
     flex-wrap: nowrap !important;
   }
 
   /* Módulos: acciones en una fila que puede partirse; encabezado no fijo */
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header {
     position: relative !important;
     top: 0 !important;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header > div {
     gap: 10px !important;
     padding-right: 12px;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header > div > div:last-child {
     gap: 8px !important;
   }
 
@@ -1341,7 +1341,7 @@ html[data-skin="hark"] :is(button, label.cursor-pointer, a):is(.bg-blue-500, .bg
     font-size: 15px !important;
     opacity: 0.92;
   }
-  html[data-skin="hark"] body:has(#tvControls) {
+  html[data-skin="hark"] body.con-tv-controles {
     padding-bottom: 72px;
   }
 }
@@ -1568,7 +1568,7 @@ html[data-skin="hark"] :is(h2, h3) > i.fa-solid:first-child {
     line-height: 1.2 !important;
     overflow-wrap: anywhere;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header:has(#monconTopNav) > div > .min-w-0 h1 {
     font-size: 14px !important;
   }
   html[data-skin="hark"] :is(.kpi-exec-card, .kpi-card, .mp-kpi, [class*="kpi-"]) :is([id$="Sub"], .truncate) {
@@ -2062,10 +2062,10 @@ html[data-skin="hark"] #areaComplianceGrid button.area-card {
     border-radius: 999px !important;
   }
   /* Acciones del módulo en una fila: íconos de 40 px */
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header > div > div:last-child {
     gap: 6px !important;
   }
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child > :is(button, label, a):not(:has(span:not(.sr-only):not(.hidden))) {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header > div > div:last-child > :is(button, label, a):not(:has(span:not(.sr-only):not(.hidden))) {
     width: 40px !important;
     min-width: 40px !important;
     height: 40px !important;
@@ -2082,7 +2082,7 @@ html[data-skin="hark"] #areaComplianceGrid button.area-card {
   }
 }
 @media (max-width: 640px) {
-  html[data-skin="hark"] body:not(:has(.mp-hero)) header.glass-header > div > div:last-child > :is(button, label, a):has(span:not(.sr-only):not(.hidden)) {
+  html[data-skin="hark"] body:not(.con-hero) header.glass-header > div > div:last-child > :is(button, label, a):has(span:not(.sr-only):not(.hidden)) {
     padding-left: 14px !important;
     padding-right: 14px !important;
   }

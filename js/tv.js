@@ -220,6 +220,8 @@ function mountToggle() {
 
   const wrap = document.createElement('div');
   wrap.id = 'tvControls';
+  // Clase en body en vez de body:has(#tvControls): :has en body recalcula estilos en cada cambio de la página.
+  document.body.classList.add('con-tv-controles');
   wrap.className = 'fixed bottom-4 left-4 z-[9000] flex flex-wrap items-center gap-2 print:hidden';
 
   const btn = document.createElement('button');
