@@ -30,7 +30,7 @@ const APP_SHELL_URLS = [
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',
   './css/tema-dia.css?v=2026-12-20a',
-  './assets/logo-cpf.png',
+  './assets/logo-cpf.png?v=2026-12-22a',
   './assets/pancha-avatar.webp',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
