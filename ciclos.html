@@ -88,6 +88,12 @@
           <span class="hidden md:inline">Reporte WhatsApp</span>
         </button>
 
+        <!-- Informe de gestión mensual (26 al 25) -->
+        <button type="button" onclick="abrirInformeGestion()" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Informe de gestión mensual: cumplimiento, emergentes y no realizadas">
+          <i class="fa-solid fa-file-invoice"></i>
+          <span class="hidden md:inline">Informe de gestión</span>
+        </button>
+
         <!-- Exportar Consolidado -->
         <button onclick="exportPdfReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Generar PDF corporativo del consolidado">
           <i class="fa-regular fa-file-pdf"></i><span>PDF</span>
@@ -637,6 +643,7 @@
   </div>
 
   <script type="module" src="./js/ciclos.js?v=2026-12-21zn"></script>
+  <script type="module" src="./js/informe-gestion.js?v=2026-12-22a"></script>
   <script type="module" src="./js/importar-cola.js?v=2026-12-21z"></script>
 </body>
 </html>

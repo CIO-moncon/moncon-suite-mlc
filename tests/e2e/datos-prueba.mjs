@@ -15,6 +15,7 @@ export const DATOS_PRUEBA = {
     h1: { equipo: 'MH2704', area: 'AREA 52', criticidad: 'ALERTA', descripcion: 'Vibración alta en reductor', fecha: hoy, estado: 'ACTIVO', tecnica: 'VIBRACION' }
   },
   ciclos_registros_v2: {
-    r1: { e: 'MH2704', a: 'AREA 52', fe: hoy, r: 1, actualizadoEn: Date.now() }
+    r1: { e: 'MH2704', a: 'AREA 52', fp: hoy, fechaIso: hoy, fe: hoy, r: 1, tp: 'Programada', ac: 'Medir vibraciones', actualizadoEn: Date.now() },
+    r2: { e: 'MH2501', a: 'AREA 51', fp: hoy, fechaIso: hoy, fe: '', r: 0, tp: 'Programada', ac: 'END a ejes', m: 'Se reprogramará', actualizadoEn: Date.now() }
   }
 };

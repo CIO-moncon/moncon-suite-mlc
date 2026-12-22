@@ -65,6 +65,12 @@ for (const pagina of PAGINAS) {
     await page.waitForFunction(() => !document.documentElement.classList.contains('auth-pending'), null, { timeout: 15000 })
       .catch(() => errores.push('la sesión no se abrió (sigue la puerta de login)'));
     await page.waitForTimeout(2500);
+    if (pagina.startsWith('ciclos.html')) {
+      // Informe de gestión: abre, lee el mes y muestra los indicadores.
+      await page.evaluate(() => window.abrirInformeGestion && window.abrirInformeGestion());
+      await page.waitForSelector('#informeGestionCuerpo .grid, #informeGestionCuerpo p', { timeout: 5000 })
+        .catch(() => errores.push('el informe de gestión no se abrió'));
+    }
   } catch (e) {
     errores.push(`no cargó: ${e.message.split('\n')[0]}`);
   }
