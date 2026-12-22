@@ -21,7 +21,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      tipo: ${{ steps.tipo.outputs.tipo }}
     steps:
+      - name: ¿Pages publica desde Actions?
+        id: tipo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tipo=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo desconocido)
+          echo "tipo=$tipo" >> "$GITHUB_OUTPUT"
+          if [ "$tipo" != "workflow" ]; then
+            echo "::notice::Pages todavía publica desde la rama ($tipo). Cambiar en Settings > Pages > Source: GitHub Actions para usar dist/."
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -49,6 +61,7 @@ jobs:
 
   deploy:
     needs: build
+    if: needs.build.outputs.tipo == 'workflow'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
