@@ -10,7 +10,7 @@ import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21v';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';

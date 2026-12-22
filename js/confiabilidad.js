@@ -20,7 +20,7 @@ import {
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';

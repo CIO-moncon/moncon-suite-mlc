@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22f';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22p';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -14,7 +14,8 @@
 //       { heading, paragraphs: ['...'], tone: 'critical' | 'warning' | 'normal' | 'info' }
 //     ],
 //     background: true | false,   // foto de planta sutil en la portada (por defecto true)
-//     preview: true | false       // vista previa antes de descargar (por defecto true)
+//     preview: true | false,      // vista previa antes de descargar (por defecto true)
+//     colores: 'pagina' | 'fijos' // franja y acentos con los colores de la página (por defecto)
 //   });
 // ============================================================================
 
@@ -28,9 +29,9 @@ const COVER_H = 50;
 const BODY_TOP = 26;
 const BODY_LIMIT = PAGE_H - 26;
 
-// Paleta 100% fija: el PDF nunca lee getComputedStyle() ni variables CSS del
-// tema activo (Modo Sala / Modo Terreno). Fondo #FFFFFF, texto oscuro
-// #0F172A / #334155, siempre.
+// Paleta base. Fondo #FFFFFF y texto oscuro #0F172A / #334155 siempre; la
+// franja y los acentos se reemplazan por los colores de la página (ver
+// paletaDesdePagina más abajo).
 const PDF_HEX = {
   navy: '#1d1d1f',
   navyLight: '#2a2a2d',
@@ -59,9 +60,72 @@ function hexToRgb(hex) {
 }
 
 // jsPDF recibe tripletas RGB; se derivan de los hexadecimales fijos de arriba.
-const C = Object.fromEntries(
+const C_BASE = Object.fromEntries(
   Object.entries(PDF_HEX).map(([key, hex]) => [key, hexToRgb(hex)])
 );
+
+// ---------------------------------------------------------------------------
+// Colores de la página web en el PDF
+// ---------------------------------------------------------------------------
+// La franja de portada, el encabezado de cada hoja y los acentos toman el color
+// de la barra superior (--mp-header-bg) y el acento (--mp-accent) del estilo que
+// se está viendo (Hark, Industrial, claro u oscuro). El cuerpo sigue en fondo
+// blanco con texto oscuro y los colores de estado (crítico, alerta, normal) no
+// cambian, para que el informe se lea igual impreso.
+
+/** '#0B2545' | 'rgb(11, 37, 69)' | 'rgba(29,29,31,0.86)' → [r, g, b] o null. */
+export function colorCssARgb(valor) {
+  const v = String(valor || '').trim();
+  if (!v) return null;
+  let m = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (m) {
+    const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+    return hexToRgb(h);
+  }
+  m = v.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if (m) return [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
+  return null;
+}
+
+function luminancia([r, g, b]) {
+  const lin = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function mezclar(a, b, t) {
+  return a.map((c, i) => Math.round(c + (b[i] - c) * t));
+}
+
+/**
+ * Paleta del PDF a partir de los colores de la página. Si un color no se puede
+ * leer o es demasiado claro para llevar texto blanco encima, se usa la paleta fija.
+ * leer(nombre) devuelve el valor de la variable CSS (inyectable en pruebas).
+ */
+export function paletaDesdePagina(leer) {
+  const base = { navy: C_BASE.navy, navyLight: C_BASE.navyLight, accent: C_BASE.accent, sky: C_BASE.sky, skySoft: [186, 230, 253] };
+  let get = leer;
+  if (typeof get !== 'function') {
+    try {
+      const cs = getComputedStyle(document.documentElement);
+      get = (n) => cs.getPropertyValue(n);
+    } catch (_) {
+      return base;
+    }
+  }
+  const barra = colorCssARgb(get('--mp-header-bg'));
+  if (!barra || luminancia(barra) > 0.18) return base;
+  let acento = colorCssARgb(get('--mp-accent'));
+  // El acento va sobre blanco (números de sección, líneas): debe verse sobre papel.
+  if (!acento || luminancia(acento) > 0.35) acento = barra;
+  const blanco = [255, 255, 255];
+  return {
+    navy: barra,
+    navyLight: mezclar(barra, blanco, 0.12),
+    accent: acento,
+    sky: mezclar(barra, blanco, 0.62),
+    skySoft: mezclar(barra, blanco, 0.82)
+  };
+}
 
 const TINT = {
   critical: [255, 241, 244],
@@ -171,6 +235,8 @@ function stampOf(date) {
 
 export async function generateCorporatePdf(options) {
   const JsPDF = await getJsPdf();
+  // Paleta de esta exportación: colores fijos + los de la página que se está viendo.
+  const C = { ...C_BASE, ...(options.colores === 'fijos' ? {} : paletaDesdePagina()) };
   const doc = new JsPDF({ unit: 'mm', format: 'a4', compress: true });
   const now = stampOf(new Date());
   const reference = options.reference || `MON-${now.day.replace(/-/g, '')}`;
@@ -262,7 +328,7 @@ export async function generateCorporatePdf(options) {
     ink(C.white);
     txt(reference, rightX, 15, { align: 'right' });
     font('normal', 7);
-    ink([186, 230, 253]);
+    ink(C.skySoft || [186, 230, 253]);
     txt(`Emitido ${now.day} · ${now.time}`, rightX, 19.5, { align: 'right' });
 
     // Título: se achica hasta 13 pt; si aún no cabe, pasa a dos líneas.

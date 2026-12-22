@@ -12,7 +12,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import { debounce } from './utils.js?v=2026-12-22f';
 import {
