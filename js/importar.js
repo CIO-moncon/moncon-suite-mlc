@@ -14,6 +14,7 @@ import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-21z';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-21v';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
+import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-22a';
 
 const $ = (id) => document.getElementById(id);
 let archivos = []; // { id, file, modulo, confianza, motivo }
@@ -38,7 +39,17 @@ async function leerPrimerasFilas(file) {
 }
 
 async function agregarArchivos(lista) {
-  const nuevos = Array.from(lista || []).filter((f) => /\.(xlsx|xls|xlsm|csv)$/i.test(f.name));
+  let nuevos = Array.from(lista || []).filter((f) => /\.(xlsx|xls|xlsm|csv)$/i.test(f.name));
+  // Los CSV de gráficos de Dynamox (chart.csv) van a la sección Tendencias Dynamox.
+  const csvDynamox = [];
+  for (const f of nuevos) {
+    try { if (await esCsvDynamox(f)) csvDynamox.push(f); } catch { /* se trata como Excel */ }
+  }
+  if (csvDynamox.length) {
+    agregarCsvTendencias(csvDynamox);
+    nuevos = nuevos.filter((f) => !csvDynamox.includes(f));
+    if (!nuevos.length) return;
+  }
   if (!nuevos.length) {
     estado('Solo se aceptan archivos Excel (.xlsx, .xls) o CSV.');
     return;

@@ -63,7 +63,7 @@
       <label id="impDrop" for="impFiles" class="flex flex-col items-center justify-center gap-2 text-center rounded-xl border-2 border-dashed border-slate-300 px-6 py-10 cursor-pointer hover:border-slate-500 transition">
         <i class="fa-solid fa-file-arrow-up text-2xl text-slate-500" aria-hidden="true"></i>
         <span class="text-sm font-semibold text-slate-900">Arrastra aquí tus Excel o toca para elegirlos</span>
-        <span class="text-xs text-slate-500">Ciclos, Control SAP, Aceite, Dynamox, Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
+        <span class="text-xs text-slate-500">Ciclos, Control SAP, Aceite, Dynamox (Excel y CSV de tendencias), Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
       </label>
       <input id="impFiles" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" class="sr-only" />
       <p id="impEstado" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite"></p>
@@ -96,6 +96,68 @@
       </div>
     </section>
 
+    <section class="glass-card rounded-xl p-5" aria-labelledby="guiaTitulo">
+      <h2 id="guiaTitulo" class="text-sm font-bold text-slate-900">Qué subir, siempre los mismos archivos</h2>
+      <p class="text-xs text-slate-500 mt-0.5 mb-3">Cada archivo se reconoce por sus columnas. Si cambias el formato de origen, deja de reconocerse.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="text-left text-slate-500">
+              <th scope="col" class="py-2 pr-3 font-semibold">Módulo</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Archivo</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Columnas con que se reconoce</th>
+              <th scope="col" class="py-2 font-semibold">Cada cuánto</th>
+            </tr>
+          </thead>
+          <tbody class="text-slate-700">
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Ciclos</td><td class="py-2 pr-3">Planilla interna de ciclos, con una hoja por semana</td><td class="py-2 pr-3">Equipo y OM</td><td class="py-2">Diario</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Control SAP</td><td class="py-2 pr-3">Export de avisos u órdenes de SAP</td><td class="py-2 pr-3">Aviso, Orden, Texto breve, Status sistema</td><td class="py-2">Diario o semanal</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Análisis de aceite</td><td class="py-2 pr-3">Excel del laboratorio</td><td class="py-2 pr-3">Fecha muestra, viscosidad, ISO 4406</td><td class="py-2">Cuando llega el informe</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Sensores Dynamox</td><td class="py-2 pr-3">Excel de estado de sensores de Dynamox</td><td class="py-2 pr-3">Asset, Spot, Serial, Gateway, Last Sync, Battery</td><td class="py-2">Semanal</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Tendencias Dynamox</td><td class="py-2 pr-3">chart.csv de cada gráfico de Telemetry (pasos abajo)</td><td class="py-2 pr-3">DateTime, Horizontal (X), Axial (Y), Vertical (Z)</td><td class="py-2">Semanal, últimos 30 días</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Hallazgos</td><td class="py-2 pr-3">Plantilla de hallazgos de MONCON</td><td class="py-2 pr-3">Área, Equipo, Componente, Técnica, Severidad, Estado</td><td class="py-2">Cuando haya cambios</td></tr>
+            <tr class="border-t border-slate-200 align-top"><td class="py-2 pr-3 font-semibold text-slate-900">Mediciones TAG</td><td class="py-2 pr-3">Planilla de mediciones de ruta</td><td class="py-2 pr-3">Elemento y columnas en mm/s</td><td class="py-2">Tras cada ruta</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tendSeccion" class="glass-card rounded-xl p-5" data-roles="administrador,analista" aria-labelledby="tendTitulo">
+      <h2 id="tendTitulo" class="text-sm font-bold text-slate-900">Tendencias Dynamox (CSV de gráficos)</h2>
+      <ol class="text-xs text-slate-700 mt-2 mb-3 list-decimal pl-5 space-y-1">
+        <li>En Dynamox, abre la máquina y el punto, y entra a la pestaña <strong>Telemetry</strong>.</li>
+        <li>Elige el rango de fechas, por ejemplo los últimos 30 días. Si no hay datos en el rango, el gráfico sale vacío.</li>
+        <li>En cada gráfico (<strong>Velocity RMS</strong>, <strong>Acceleration RMS</strong> y <strong>Temperature</strong>) abre el menú ≡ y elige <strong>Download data as CSV</strong>.</li>
+        <li>Opcional: renombra el archivo como <span class="mono">MH3304_01_vel.csv</span>, <span class="mono">_acel</span> o <span class="mono">_temp</span>. Así el punto y la métrica se completan solos.</li>
+        <li>Arrástralos aquí o al recuadro de arriba. El CSV de espectro no va aquí: súbelo en Espectros IA.</li>
+      </ol>
+      <p class="text-xs text-slate-500 mb-3">Se guarda un valor por día: el máximo de cada eje. La velocidad alimenta la tendencia 360° y la RUL del equipo. Lo que ya está en la base no se repite, y se deshace con el botón Sensores Dynamox.</p>
+      <label for="tendFiles" class="inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700 cursor-pointer">
+        <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Elegir CSV de Dynamox
+      </label>
+      <input id="tendFiles" type="file" multiple accept=".csv" class="sr-only" />
+      <datalist id="tendSensores"></datalist>
+      <div id="tendTablaWrap" class="hidden mt-4">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-left text-slate-500">
+                <th scope="col" class="py-2 pr-3 font-semibold">Archivo</th>
+                <th scope="col" class="py-2 pr-3 font-semibold">Punto Dynamox</th>
+                <th scope="col" class="py-2 pr-3 font-semibold">Métrica</th>
+                <th scope="col" class="py-2 font-semibold"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody id="tendLista"></tbody>
+          </table>
+        </div>
+        <div class="flex justify-end mt-3">
+          <button id="tendSubir" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white" disabled>Revisar y subir</button>
+        </div>
+      </div>
+      <p id="tendEstado" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite"></p>
+    </section>
+
     <section class="glass-card rounded-xl p-5" data-roles="administrador,analista">
       <h2 class="text-sm font-bold text-slate-900">Deshacer la última importación</h2>
       <p class="text-xs text-slate-500 mt-0.5 mb-3">Quita lo que agregó la última carga del módulo y devuelve lo que cambió a como estaba.</p>
@@ -119,6 +181,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./js/importar.js?v=2026-12-21zn"></script>
+  <script type="module" src="./js/importar.js?v=2026-12-22a"></script>
 </body>
 </html>

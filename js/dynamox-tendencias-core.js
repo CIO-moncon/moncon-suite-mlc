@@ -1,0 +1,219 @@
+// ============================================================================
+// js/dynamox-tendencias-core.js — CSV de tendencias exportados desde Dynamox
+// ----------------------------------------------------------------------------
+// Módulo puro (sin DOM ni Firebase). En la plataforma Dynamox, cada gráfico de
+// la pestaña Telemetry (Velocity RMS, Acceleration RMS, Temperature) se baja
+// con el menú ≡ → "Download data as CSV". Ese archivo trae SOLO:
+//   "DateTime","Horizontal (X)","Axial (Y)","Vertical (Z)"
+// sin equipo, punto ni métrica, y siempre se llama chart.csv. Por eso cada
+// archivo se asocia a un sensor del inventario y a una métrica antes de
+// guardar. Los valores se resumen a UN registro por día y métrica (máximo de
+// cada eje, como se lee una tendencia de condición), para no inflar la base.
+// El CSV del espectro ("Frequency (CPM)") se reconoce y se rechaza aquí.
+// ============================================================================
+
+export const METRICAS_TENDENCIA = {
+  velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },
+  aceleracion: { etiqueta: 'Aceleración RMS', unidad: 'g', tipoDato: 'TENDENCIA_ACELERACION_RMS', sufijos: ['acel', 'aceleracion', 'acc', 'acceleration', 'a'] },
+  temperatura: { etiqueta: 'Temperatura', unidad: '°C', tipoDato: 'TENDENCIA_TEMPERATURA', sufijos: ['temp', 'temperatura', 'temperature', 't'] }
+};
+
+function normal(s) {
+  return String(s == null ? '' : s)
+    .replace(/^\uFEFF/, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/** Separa una línea CSV respetando comillas. */
+export function partirLineaCsv(linea, sep = ',') {
+  const out = [];
+  let cur = '';
+  let q = false;
+  for (let i = 0; i < linea.length; i += 1) {
+    const c = linea[i];
+    if (q) {
+      if (c === '"' && linea[i + 1] === '"') { cur += '"'; i += 1; } else if (c === '"') q = false; else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/**
+ * Tipo de CSV de Dynamox según su encabezado.
+ * @returns {'tendencia'|'espectro'|null}
+ */
+export function tipoCsvDynamox(encabezado = []) {
+  const t = (encabezado || []).map(normal);
+  const tieneEjes = t.some((c) => c.startsWith('horizontal')) && t.some((c) => c.startsWith('axial')) && t.some((c) => c.startsWith('vertical'));
+  if (!tieneEjes) return null;
+  if (t[0] === 'datetime' || t[0] === 'fecha' || t[0] === 'fechahora' || t[0] === 'date') return 'tendencia';
+  if (t[0].startsWith('frequency') || t[0].startsWith('frecuencia')) return 'espectro';
+  return null;
+}
+
+function numero(v) {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  if (!s) return null;
+  const n = Number(s.replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** "2025-01-01 00:00:17" | "2025-01-01T00:00:17Z" | "01/07/2025 09:30" → {dia, iso} */
+export function fechaCsv(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s]?(\d{2})?:?(\d{2})?:?(\d{2})?/);
+  if (m) {
+    const dia = `${m[1]}-${m[2]}-${m[3]}`;
+    return { dia, iso: m[4] ? `${dia}T${m[4]}:${m[5] || '00'}:${m[6] || '00'}` : dia };
+  }
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    const dia = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return { dia, iso: m[4] ? `${dia}T${m[4].padStart(2, '0')}:${m[5]}:${m[6] || '00'}` : dia };
+  }
+  const n = Number(s);
+  if (Number.isFinite(n) && n > 1e11) {
+    const d = new Date(n);
+    const iso = d.toISOString().slice(0, 19);
+    return { dia: iso.slice(0, 10), iso };
+  }
+  return null;
+}
+
+/**
+ * Lee el texto de un CSV de tendencia Dynamox.
+ * @returns {{ tipo: 'tendencia'|'espectro'|null, filas: {dia,iso,x,y,z}[], descartadas: number }}
+ */
+export function leerCsvTendencia(texto = '') {
+  const lineas = String(texto).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() !== '');
+  if (!lineas.length) return { tipo: null, filas: [], descartadas: 0 };
+  const sep = lineas[0].includes(';') && !lineas[0].includes(',') ? ';' : ',';
+  const enc = partirLineaCsv(lineas[0], sep);
+  const tipo = tipoCsvDynamox(enc);
+  if (tipo !== 'tendencia') return { tipo, filas: [], descartadas: 0 };
+  const t = enc.map(normal);
+  const ix = t.findIndex((c) => c.startsWith('horizontal'));
+  const iy = t.findIndex((c) => c.startsWith('axial'));
+  const iz = t.findIndex((c) => c.startsWith('vertical'));
+  const filas = [];
+  let descartadas = 0;
+  for (let i = 1; i < lineas.length; i += 1) {
+    const c = partirLineaCsv(lineas[i], sep);
+    const f = fechaCsv(c[0]);
+    const x = numero(c[ix]);
+    const y = numero(c[iy]);
+    const z = numero(c[iz]);
+    if (!f || (x === null && y === null && z === null)) { descartadas += 1; continue; }
+    filas.push({ dia: f.dia, iso: f.iso, x, y, z });
+  }
+  return { tipo, filas, descartadas };
+}
+
+/**
+ * Sugerencia de métrica por el nombre del archivo y, si no dice nada, por la
+ * magnitud de los valores. Es solo una sugerencia: el usuario la confirma.
+ */
+export function sugerirMetrica(nombreArchivo = '', filas = []) {
+  const base = String(nombreArchivo).toLowerCase().replace(/\.[a-z0-9]+$/, '');
+  const partes = base.split(/[^a-z0-9áéíóú]+/).map(normal).filter(Boolean);
+  for (const [k, m] of Object.entries(METRICAS_TENDENCIA)) {
+    if (partes.some((p) => m.sufijos.includes(p) && p.length > 1)) return { metrica: k, motivo: 'nombre del archivo' };
+  }
+  const vals = filas.flatMap((f) => [f.x, f.y, f.z]).filter((v) => v !== null);
+  if (!vals.length) return { metrica: '', motivo: '' };
+  const max = Math.max(...vals);
+  const min = Math.min(...vals);
+  if (min >= 5 && max <= 120 && max - min < 60) return { metrica: 'temperatura', motivo: 'valores parecidos a °C' };
+  if (max <= 20) return { metrica: '', motivo: 'valores bajos: puede ser aceleración (g) o velocidad baja' };
+  return { metrica: 'velocidad', motivo: 'valores parecidos a mm/s' };
+}
+
+/** Saca del nombre del archivo un código MH y un serial de sensor si vienen. */
+export function pistasDelNombre(nombreArchivo = '') {
+  const s = String(nombreArchivo).toUpperCase();
+  const mh = (s.match(/(?:^|[^A-Z0-9])((?:MH|PP)[\s_-]?\d{3,6}[A-Z]?)(?=[^A-Z0-9]|$)/) || [])[1];
+  const sinMh = mh ? s.replace(mh, ' ') : s;
+  const punto = (sinMh.match(/(?:^|[_\s-])(?:P|PTO|SPOT)?[_\s-]?(\d{1,2})(?=[_\s.-]|$)/) || [])[1];
+  return {
+    mh: mh ? mh.replace(/[\s_-]/g, '') : '',
+    punto: punto ? String(Number(punto)).padStart(2, '0') : ''
+  };
+}
+
+/**
+ * Candidatos del inventario para el archivo, según las pistas del nombre.
+ * `sensores` son registros normalizados (idSensor, tagEquipo, puntoMedicion).
+ */
+export function candidatosSensor(sensores = [], pistas = {}) {
+  if (!pistas.mh) return [];
+  const delEquipo = sensores.filter((s) => String(s.tagEquipo || '').toUpperCase() === pistas.mh);
+  if (!pistas.punto) return delEquipo;
+  const conPunto = delEquipo.filter((s) => {
+    const p = String(s.puntoMedicion || '').trim();
+    const n = (p.match(/^(\d{1,2})\b/) || [])[1];
+    return n && String(Number(n)).padStart(2, '0') === pistas.punto;
+  });
+  return conPunto.length ? conPunto : delEquipo;
+}
+
+function maxNulo(a, b) {
+  if (a === null || a === undefined) return b;
+  if (b === null || b === undefined) return a;
+  return Math.max(a, b);
+}
+function redondear(v, d = 3) {
+  return v === null || v === undefined ? null : Math.round(v * 10 ** d) / 10 ** d;
+}
+
+/**
+ * Filas del CSV → lecturas diarias para dynamox_lecturas_v2 (antes de la
+ * llave). Un registro por día: máximo de cada eje y cantidad de muestras.
+ * Velocidad deja `rms` (el valor que leen 360°/RUL) = máximo de los 3 ejes;
+ * temperatura deja `temperatura`; aceleración deja `aceleracionRms`.
+ */
+export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario = '', archivo = '' } = {}) {
+  const m = METRICAS_TENDENCIA[metrica];
+  if (!m || !sensor || !sensor.idSensor) return [];
+  const porDia = new Map();
+  filas.forEach((f) => {
+    const d = porDia.get(f.dia) || { dia: f.dia, x: null, y: null, z: null, n: 0, ultima: '' };
+    d.x = maxNulo(d.x, f.x);
+    d.y = maxNulo(d.y, f.y);
+    d.z = maxNulo(d.z, f.z);
+    d.n += 1;
+    if (f.iso > d.ultima) d.ultima = f.iso;
+    porDia.set(f.dia, d);
+  });
+  return Array.from(porDia.values())
+    .sort((a, b) => a.dia.localeCompare(b.dia))
+    .map((d) => {
+      const peor = redondear(maxNulo(maxNulo(d.x, d.y), d.z));
+      const base = {
+        idSensor: String(sensor.idSensor).toUpperCase(),
+        tagEquipo: String(sensor.tagEquipo || '').toUpperCase(),
+        puntoMedicion: String(sensor.puntoMedicion || ''),
+        fechaHoraDescarga: d.dia,
+        tipoDato: m.tipoDato,
+        metrica,
+        unidad: m.unidad,
+        ejeX: redondear(d.x),
+        ejeY: redondear(d.y),
+        ejeZ: redondear(d.z),
+        maximo: peor,
+        muestras: d.n,
+        origen: 'dynamox_csv_tendencia',
+        archivo: String(archivo || ''),
+        updatedBy: usuario
+      };
+      if (metrica === 'velocidad') base.rms = peor;
+      if (metrica === 'temperatura') base.temperatura = peor;
+      if (metrica === 'aceleracion') base.aceleracionRms = peor;
+      return base;
+    });
+}
