@@ -1,0 +1,362 @@
+// ============================================================================
+// js/paradas.js — Controlador de Paradas de Planta & Certificación Post-Partida
+// ============================================================================
+
+import { db, ref, onValue, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import {
+  leerConCache,
+  suscribirVentanaDelta,
+  escuchar,
+  TTL_LECTURA,
+  ESTADO_HALLAZGO_ACTIVO,
+  fusionarHallazgos
+} from './rtdb-lectura.js?v=2026-12-22j';
+import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
+import { construirAlcanceParada, resumirEstadoParada } from './paradas-core.js?v=2026-12-22l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+
+const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
+const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
+const CACHE_PARADAS_LOCAL = 'moncon_paradas_local_v1';
+
+const state = {
+  hallazgosHistorico: {},
+  hallazgosActivos: {},
+  activos: {},
+  predictivos: {},
+  sapOrdenes: [],
+  certificaciones: {},
+  ventanas: ['Parada Próxima', 'Mantención Mayor', 'Parada Eléctrica'],
+  items: [],
+  filtered: [],
+  certItemId: ''
+};
+
+function canWrite() {
+  const r = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
+  return r === 'administrador' || r === 'analista';
+}
+
+function sanearKey(id) {
+  return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
+}
+
+function recomputar() {
+  const hallazgos = fusionarHallazgos(state.hallazgosHistorico, state.hallazgosActivos);
+  const ventanaSel = document.getElementById('paradaVentanaSelect')?.value || 'TODAS';
+
+  state.items = construirAlcanceParada({
+    hallazgos,
+    activos: state.activos,
+    predictivos: state.predictivos,
+    sapOrdenes: state.sapOrdenes,
+    certificaciones: state.certificaciones,
+    ventanaFiltro: 'TODAS'
+  });
+
+  // Poblar selector de ventanas y áreas
+  const ventSet = new Set(state.ventanas);
+  const areaSet = new Set();
+  for (const it of state.items) {
+    if (it.ventanaParada && it.ventanaParada !== 'Sin asignar') ventSet.add(it.ventanaParada);
+    if (it.area) areaSet.add(it.area);
+  }
+  const vSel = document.getElementById('paradaVentanaSelect');
+  if (vSel) {
+    const prev = vSel.value || 'TODAS';
+    const opts = ['<option value="TODAS">Todas las ventanas</option>', '<option value="Sin asignar">Sin asignar</option>']
+      .concat(Array.from(ventSet).sort().map((v) => `<option value="${esc(v)}">${esc(v)}</option>`));
+    vSel.innerHTML = opts.join('');
+    if (Array.from(vSel.options).some((o) => o.value === prev)) vSel.value = prev;
+  }
+  const aSel = document.getElementById('paradaAreaFilter');
+  if (aSel) {
+    const prev = aSel.value || 'TODAS';
+    aSel.innerHTML = ['<option value="TODAS">Todas las áreas</option>']
+      .concat(Array.from(areaSet).sort().map((a) => `<option value="${esc(a)}">${esc(a)}</option>`))
+      .join('');
+    if (Array.from(aSel.options).some((o) => o.value === prev)) aSel.value = prev;
+  }
+
+  aplicarFiltros(ventanaSel);
+}
+
+function aplicarFiltros() {
+  const ventana = document.getElementById('paradaVentanaSelect')?.value || 'TODAS';
+  const q = String(document.getElementById('paradaSearch')?.value || '').trim().toLowerCase();
+  const area = document.getElementById('paradaAreaFilter')?.value || 'TODAS';
+  const prio = document.getElementById('paradaPrioFilter')?.value || 'TODAS';
+  const cert = document.getElementById('paradaCertFilter')?.value || 'TODOS';
+
+  state.filtered = state.items.filter((it) => {
+    if (ventana !== 'TODAS' && it.ventanaParada !== ventana) return false;
+    if (area !== 'TODAS' && it.area !== area) return false;
+    if (prio !== 'TODAS' && it.riesgo.codigo !== prio) return false;
+    if (cert !== 'TODOS' && it.certificacionEstado !== cert) return false;
+    if (q) {
+      const hay = `${it.mh} ${it.area} ${it.componente} ${it.modoFalla} ${it.descripcion} ${it.avisoSap}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  render();
+}
+
+function render() {
+  const k = resumirEstadoParada(state.filtered);
+  const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  setT('kpiParadaTotal', k.total);
+  setT('kpiParadaP1', k.p1);
+  setT('kpiParadaCert', `${k.certificados}/${k.total}`);
+  setT('kpiParadaCertSub', `${k.pendientes} pendiente(s) de verificación`);
+  setT('kpiParadaConformidad', k.certificados > 0 ? `${k.tasaConformidadPct}%` : '—');
+  setT('paradaTablaCount', `${state.filtered.length} ítem${state.filtered.length === 1 ? '' : 's'}`);
+
+  const tbody = document.getElementById('paradaTableBody');
+  if (!tbody) return;
+  if (!state.filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-[var(--mp-text-muted)]">Sin ítems en el alcance de parada con los filtros actuales.</td></tr>';
+    return;
+  }
+
+  const editable = canWrite();
+  tbody.innerHTML = state.filtered.map((it) => {
+    const prioCls = it.riesgo.codigo === 'P1' ? 'mp-chip--crit' : (it.riesgo.codigo === 'P2' ? 'mp-chip--warn' : 'mp-chip--caution');
+    const certChip = it.certificacionEstado === 'CONFORME_AB'
+      ? `<span class="mp-chip mp-chip--ok text-[10px]">Conforme ${esc(it.zonaIso ? `Zona ${it.zonaIso}` : 'A/B')}</span>`
+      : (it.certificacionEstado === 'OBSERVADO_CD'
+        ? `<span class="mp-chip mp-chip--crit text-[10px]">Observado ${esc(it.zonaIso ? `Zona ${it.zonaIso}` : 'C/D')}</span>`
+        : '<span class="mp-chip mp-chip--neutral text-[10px]">Pendiente</span>');
+
+    return `
+      <tr>
+        <td class="px-3 py-2.5 whitespace-nowrap"><span class="mp-chip ${prioCls} text-[10px]">${esc(it.riesgo.codigo)}</span><div class="text-[10px] text-[var(--mp-text-muted)] mt-0.5">Proc. ${esc(it.criticidadProceso)}</div></td>
+        <td class="px-3 py-2.5 whitespace-nowrap">
+          <a href="./centro-operaciones.html?mh=${encodeURIComponent(it.mh)}" class="font-extrabold mono text-[var(--mp-accent-text)] hover:underline">${esc(it.mh)}</a>
+          <div class="text-[10px] text-[var(--mp-text-muted)]">${esc(it.componente)}</div>
+        </td>
+        <td class="px-3 py-2.5 whitespace-nowrap mono">${esc(it.area)}</td>
+        <td class="px-3 py-2.5 max-w-[300px]">
+          <div class="font-semibold text-[var(--mp-text)]">${esc(it.modoFalla)}</div>
+          <div class="text-[11px] text-[var(--mp-text-muted)] truncate">${esc(it.descripcion)}</div>
+        </td>
+        <td class="px-3 py-2.5 whitespace-nowrap mono text-[11px]">
+          ${it.avisoSap ? `<div>${esc(it.avisoSap)}</div>` : ''}
+          ${it.rulDias !== null ? `<div class="text-rose-600 font-bold">RUL ${it.rulDias} d</div>` : ''}
+          ${!it.avisoSap && it.rulDias === null ? '—' : ''}
+        </td>
+        <td class="px-3 py-2.5 whitespace-nowrap"><span class="text-[11px] font-semibold">${esc(it.ventanaParada)}</span></td>
+        <td class="px-3 py-2.5">
+          ${certChip}
+          ${(it.asFound || it.asLeft) ? `<div class="text-[10px] mono text-[var(--mp-text-muted)] mt-0.5">${esc(it.asFound || '—')} → ${esc(it.asLeft || '—')}</div>` : ''}
+        </td>
+        <td class="px-3 py-2.5 text-right whitespace-nowrap" data-mandante-hide="1">
+          ${editable ? `
+            <div class="inline-flex items-center gap-1">
+              <button type="button" data-parada-assign="${esc(it.id)}" class="mp-btn py-1 px-2 text-[10px]" title="Asignar ventana de parada"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+              <button type="button" data-parada-cert="${esc(it.id)}" class="mp-btn mp-btn--primary py-1 px-2 text-[10px]"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Certificar</button>
+            </div>
+          ` : '—'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function persistirCertificacion(itemId, data) {
+  const key = sanearKey(itemId);
+  state.certificaciones[key] = data;
+  await guardarInstantanea(CACHE_PARADAS_LOCAL, {
+    ventanas: state.ventanas,
+    certificaciones: state.certificaciones
+  });
+  try {
+    await update(ref(db, `${NODE_PARADAS}/certificaciones`), { [key]: data });
+    if (window.MonconAudit?.log) window.MonconAudit.log('paradas', 'certificar_post_partida', data.mh || key, `${data.estado} Zona ${data.zonaIso || ''}`);
+  } catch (err) {
+    window.MonconUI?.toast('Guardado localmente (publica firebase-rules.json para sincronizar moncon_paradas_v1).', { type: 'warning' });
+  }
+  recomputar();
+}
+
+function abrirModalCertificar(itemId) {
+  const item = state.items.find((x) => x.id === itemId);
+  if (!item) return;
+  state.certItemId = itemId;
+  document.getElementById('certSubtitle').textContent = `${item.mh} (${item.area}) · ${item.componente} · ${item.modoFalla}`;
+  document.getElementById('certAsFound').value = item.asFound || '';
+  document.getElementById('certAsLeft').value = item.asLeft || '';
+  document.getElementById('certZonaIso').value = item.zonaIso || 'A';
+  document.getElementById('certEstado').value = item.certificacionEstado === 'OBSERVADO_CD' ? 'OBSERVADO_CD' : 'CONFORME_AB';
+  document.getElementById('certNota').value = item.notaCertificacion || '';
+  document.getElementById('certificarModal').classList.remove('hidden');
+}
+
+function cerrarModalCertificar() {
+  document.getElementById('certificarModal').classList.add('hidden');
+  state.certItemId = '';
+}
+
+function bindEvents() {
+  ['paradaVentanaSelect', 'paradaAreaFilter', 'paradaPrioFilter', 'paradaCertFilter'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', aplicarFiltros);
+  });
+  document.getElementById('paradaSearch')?.addEventListener('input', debounce(aplicarFiltros, 150));
+
+  document.getElementById('certCerrarBtn')?.addEventListener('click', cerrarModalCertificar);
+  document.getElementById('certCancelarBtn')?.addEventListener('click', cerrarModalCertificar);
+  document.getElementById('certGuardarBtn')?.addEventListener('click', async () => {
+    const item = state.items.find((x) => x.id === state.certItemId);
+    if (!item) return;
+    const payload = {
+      id: item.id,
+      mh: item.mh,
+      ventanaParada: item.ventanaParada,
+      asFound: document.getElementById('certAsFound').value.trim(),
+      asLeft: document.getElementById('certAsLeft').value.trim(),
+      zonaIso: document.getElementById('certZonaIso').value,
+      estado: document.getElementById('certEstado').value,
+      nota: document.getElementById('certNota').value.trim(),
+      actualizadoEn: Date.now()
+    };
+    cerrarModalCertificar();
+    await persistirCertificacion(item.id, payload);
+    window.MonconUI?.toast(`Certificación guardada para ${item.mh}.`, { type: 'success' });
+  });
+
+  document.getElementById('btnNuevaVentana')?.addEventListener('click', async () => {
+    const nombre = window.MonconUI?.prompt
+      ? await window.MonconUI.prompt({ title: 'Nueva ventana de parada', message: 'Ej. Parada Planta Ene 2027:', placeholder: 'Nombre de la ventana…', confirmText: 'Crear' })
+      : '';
+    if (!nombre || !nombre.trim()) return;
+    const clean = nombre.trim();
+    if (!state.ventanas.includes(clean)) state.ventanas.push(clean);
+    await guardarInstantanea(CACHE_PARADAS_LOCAL, { ventanas: state.ventanas, certificaciones: state.certificaciones });
+    try {
+      await update(ref(db, NODE_PARADAS), { ventanas: state.ventanas });
+    } catch (_) {}
+    recomputar();
+    window.MonconUI?.toast(`Ventana "${clean}" agregada.`, { type: 'success' });
+  });
+
+  document.getElementById('paradaTableBody')?.addEventListener('click', async (ev) => {
+    const certBtn = ev.target.closest('[data-parada-cert]');
+    if (certBtn) {
+      abrirModalCertificar(certBtn.getAttribute('data-parada-cert'));
+      return;
+    }
+    const assignBtn = ev.target.closest('[data-parada-assign]');
+    if (assignBtn) {
+      const id = assignBtn.getAttribute('data-parada-assign');
+      const item = state.items.find((x) => x.id === id);
+      if (!item) return;
+      const ventana = window.MonconUI?.prompt
+        ? await window.MonconUI.prompt({ title: `Asignar parada · ${item.mh}`, message: 'Ingresa el nombre de la ventana de parada:', placeholder: state.ventanas[0] || 'Parada Próxima', defaultValue: item.ventanaParada !== 'Sin asignar' ? item.ventanaParada : (state.ventanas[0] || ''), confirmText: 'Asignar' })
+        : '';
+      if (!ventana || !ventana.trim()) return;
+      await persistirCertificacion(id, {
+        ...(state.certificaciones[sanearKey(id)] || {}),
+        id,
+        mh: item.mh,
+        ventanaParada: ventana.trim(),
+        estado: item.certificacionEstado || 'PENDIENTE',
+        actualizadoEn: Date.now()
+      });
+      window.MonconUI?.toast(`${item.mh} asignado a "${ventana.trim()}".`, { type: 'success' });
+    }
+  });
+
+  document.getElementById('btnParadaPdf')?.addEventListener('click', async () => {
+    const k = resumirEstadoParada(state.filtered);
+    const ventana = document.getElementById('paradaVentanaSelect')?.value || 'TODAS';
+    try {
+      await generateCorporatePdf({
+        title: 'Lista Maestra de Alcance MONCON — Parada de Planta',
+        subtitle: `${CONFIG_PLANTA.identidad.planta} · Ventana: ${ventana}`,
+        kpis: [
+          { label: 'Alcance total', value: String(k.total) },
+          { label: 'Prioridad P1', value: String(k.p1) },
+          { label: 'Certificados', value: `${k.certificados}/${k.total}` },
+          { label: 'Conformidad A/B', value: k.certificados ? `${k.tasaConformidadPct}%` : '—' }
+        ],
+        sections: [{
+          title: 'Equipos y Certificación Post-Partida',
+          columns: ['Prio', 'Equipo', 'Área', 'Modo de falla', 'Ventana', 'As-Found → As-Left', 'Estado'],
+          rows: state.filtered.slice(0, 80).map((it) => [
+            it.riesgo.codigo,
+            it.mh,
+            it.area,
+            it.modoFalla,
+            it.ventanaParada,
+            `${it.asFound || '—'} → ${it.asLeft || '—'}`,
+            it.certificacionEstado
+          ])
+        }]
+      });
+    } catch (err) {
+      window.MonconUI?.toast(`Error generando PDF: ${err.message}`, { type: 'error' });
+    }
+  });
+}
+
+async function initParadas() {
+  bindEvents();
+
+  const local = await leerInstantanea(CACHE_PARADAS_LOCAL).catch(() => null);
+  if (local && local.valor) {
+    if (Array.isArray(local.valor.ventanas)) state.ventanas = local.valor.ventanas;
+    if (local.valor.certificaciones) state.certificaciones = local.valor.certificaciones;
+  }
+
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, COL.activosCriticos || 'activos_criticos'),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (val) => { state.activos = val || {}; recomputar(); }
+  });
+
+  const nodoHall = COL.hallazgos || 'moncon_hallazgos_v4';
+  escuchar(() => onValue(query(ref(db, nodoHall), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+    state.hallazgosActivos = snap.val() || {};
+    recomputar();
+  }, () => {}));
+
+  leerConCache({
+    clave: 'rtdb_hallazgos_historico',
+    consulta: ref(db, nodoHall),
+    ttlMs: TTL_LECTURA.hallazgosHistorico,
+    alRecibir: (val) => { state.hallazgosHistorico = val || {}; recomputar(); }
+  });
+
+  suscribirVentanaDelta({
+    clave: 'rtdb_sap_ventana_v3',
+    ruta: COL.sapOrdenesV2 || 'sap_ordenes_v2',
+    consultaCompleta: query(ref(db, COL.sapOrdenesV2 || 'sap_ordenes_v2'), limitToLast(600)),
+    ventana: (m) => m || {},
+    ttlCompletoMs: TTL_LECTURA.sapVentanaCompleta,
+    alRecibir: (val) => { state.sapOrdenes = Object.values(val || {}); recomputar(); }
+  });
+
+  leerConCache({
+    clave: 'rtdb_predictivos_paradas',
+    consulta: ref(db, 'resultados_predictivos_v1'),
+    ttlMs: 15 * 60 * 1000,
+    alRecibir: (val) => { state.predictivos = val || {}; recomputar(); }
+  });
+
+  escuchar(() => onValue(ref(db, NODE_PARADAS), (snap) => {
+    const val = snap.val() || {};
+    if (Array.isArray(val.ventanas) && val.ventanas.length) state.ventanas = val.ventanas;
+    if (val.certificaciones && typeof val.certificaciones === 'object') state.certificaciones = val.certificaciones;
+    recomputar();
+  }, () => {}));
+}
+
+if (window.MonconAuth && window.MonconAuth.user) {
+  initParadas();
+} else {
+  document.addEventListener('moncon-auth-ready', initParadas, { once: true });
+}

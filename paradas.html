@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+  <title>Paradas de Planta y Puesta en Marcha | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+  </style>
+  <script>(function(){try{document.documentElement.classList.add('auth-pending');}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Paradas de Planta y Puesta en Marcha</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Lista maestra de alcance MONCON · Priorización P1/P2/P3 · Certificación As-Found → As-Left ISO 20816</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnNuevaVentana" type="button" data-roles="administrador,analista" data-write-action="1" data-mandante-hide="1" class="mp-btn py-2 px-3 text-xs bg-white/10 text-white border border-white/20 hover:bg-white/20">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nueva ventana</span>
+        </button>
+        <button id="btnParadaPdf" type="button" class="mp-btn mp-btn--primary py-2 px-3.5 text-xs">
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Lista Maestra PDF</span>
+        </button>
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main data-zona-datos="neutra" class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <!-- KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Alcance total</div>
+        <div id="kpiParadaTotal" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Hallazgos + RUL ≤ 30d + SAP</div>
+      </div>
+      <div class="mp-card p-4 border-l-4 border-l-rose-500">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Prioridad P1 (Crítica)</div>
+        <div id="kpiParadaP1" class="text-2xl font-extrabold mono tabular-nums text-rose-600 mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Parada obligatoria / riesgo alto</div>
+      </div>
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Certificados post-partida</div>
+        <div id="kpiParadaCert" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-accent-text)] mt-1">—</div>
+        <div id="kpiParadaCertSub" class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Pendientes de verificación</div>
+      </div>
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Conformidad Zona A/B</div>
+        <div id="kpiParadaConformidad" class="text-2xl font-extrabold mono tabular-nums text-emerald-600 mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Post-intervención ISO 20816</div>
+      </div>
+    </section>
+
+    <!-- Filtros -->
+    <section class="mp-card p-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div>
+          <label for="paradaVentanaSelect" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Ventana de parada</label>
+          <select id="paradaVentanaSelect" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-2 text-xs text-[var(--mp-text)]">
+            <option value="TODAS">Todas las ventanas</option>
+          </select>
+        </div>
+        <div>
+          <label for="paradaSearch" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Buscar equipo / falla</label>
+          <input id="paradaSearch" type="text" placeholder="Ej. MH2709, rodamiento, A2…" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-2 text-xs text-[var(--mp-text)]" />
+        </div>
+        <div>
+          <label for="paradaAreaFilter" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Área</label>
+          <select id="paradaAreaFilter" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-2 text-xs text-[var(--mp-text)]">
+            <option value="TODAS">Todas las áreas</option>
+          </select>
+        </div>
+        <div>
+          <label for="paradaPrioFilter" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Prioridad riesgo</label>
+          <select id="paradaPrioFilter" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-2 text-xs text-[var(--mp-text)]">
+            <option value="TODAS">Todas (P1/P2/P3)</option>
+            <option value="P1">P1 · Inmediata</option>
+            <option value="P2">P2 · Próxima parada</option>
+            <option value="P3">P3 · Programada</option>
+          </select>
+        </div>
+        <div>
+          <label for="paradaCertFilter" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Certificación post-partida</label>
+          <select id="paradaCertFilter" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-2 text-xs text-[var(--mp-text)]">
+            <option value="TODOS">Todos</option>
+            <option value="PENDIENTE">Pendiente</option>
+            <option value="CONFORME_AB">Conforme (Zona A/B)</option>
+            <option value="OBSERVADO_CD">Observado (Zona C/D)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabla Lista Maestra -->
+    <section class="mp-card overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--mp-border)] flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+          <i class="fa-solid fa-calendar-check text-[var(--mp-accent-text)]" aria-hidden="true"></i>
+          <span>Lista maestra de alcance MONCON</span>
+        </h2>
+        <span id="paradaTablaCount" class="mp-chip mp-chip--neutral text-[11px]">0 ítems</span>
+      </div>
+      <div class="table-wrap overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr>
+              <th class="px-3 py-2.5">Prioridad</th>
+              <th class="px-3 py-2.5">Equipo</th>
+              <th class="px-3 py-2.5">Área</th>
+              <th class="px-3 py-2.5">Modo de falla / Alcance</th>
+              <th class="px-3 py-2.5">SAP / RUL</th>
+              <th class="px-3 py-2.5">Ventana</th>
+              <th class="px-3 py-2.5">Certificación (As-Found → As-Left)</th>
+              <th class="px-3 py-2.5 text-right" data-mandante-hide="1">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="paradaTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Certificación Post-Partida -->
+  <div id="certificarModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="mp-card max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[var(--mp-border)] pb-2.5">
+        <h3 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-600" aria-hidden="true"></i>
+          <span>Certificación Post-Partida</span>
+        </h3>
+        <button id="certCerrarBtn" type="button" aria-label="Cerrar" class="text-[var(--mp-text-muted)] hover:text-[var(--mp-text)]">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p id="certSubtitle" class="text-xs text-[var(--mp-text-muted)]"></p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="certAsFound" class="block text-[11px] font-semibold text-[var(--mp-text-muted)] mb-1">As-Found (antes)</label>
+          <input id="certAsFound" type="text" placeholder="Ej. 11.2 mm/s" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs mono text-[var(--mp-text)]" />
+        </div>
+        <div>
+          <label for="certAsLeft" class="block text-[11px] font-semibold text-[var(--mp-text-muted)] mb-1">As-Left (después)</label>
+          <input id="certAsLeft" type="text" placeholder="Ej. 1.7 mm/s" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs mono text-[var(--mp-text)]" />
+        </div>
+        <div>
+          <label for="certZonaIso" class="block text-[11px] font-semibold text-[var(--mp-text-muted)] mb-1">Zona ISO 20816</label>
+          <select id="certZonaIso" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]">
+            <option value="A">Zona A (Excelente)</option>
+            <option value="B">Zona B (Aceptable)</option>
+            <option value="C">Zona C (Alerta)</option>
+            <option value="D">Zona D (Crítico)</option>
+          </select>
+        </div>
+        <div>
+          <label for="certEstado" class="block text-[11px] font-semibold text-[var(--mp-text-muted)] mb-1">Resultado</label>
+          <select id="certEstado" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]">
+            <option value="CONFORME_AB">Conforme (Zona A/B)</option>
+            <option value="OBSERVADO_CD">Observado (Zona C/D)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="certNota" class="block text-[11px] font-semibold text-[var(--mp-text-muted)] mb-1">Observación técnica post-partida</label>
+        <textarea id="certNota" rows="2" placeholder="Ej. Equipo alineado y operando normal a plena carga." class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-2 text-xs text-[var(--mp-text)]"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-[var(--mp-border)]">
+        <button id="certCancelarBtn" type="button" class="mp-btn py-1.5 px-3 text-xs">Cancelar</button>
+        <button id="certGuardarBtn" type="button" class="mp-btn mp-btn--primary py-1.5 px-3 text-xs">Guardar certificación</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/paradas.js?v=2026-12-22l"></script>
+</body>
+</html>

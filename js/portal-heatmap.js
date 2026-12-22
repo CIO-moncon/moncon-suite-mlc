@@ -11,12 +11,13 @@
 // ============================================================================
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22a';
-import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22h';
+import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-22a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
 import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-22a';
+import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
@@ -31,11 +32,11 @@ async function postWorkerAlarma(path, payload) {
   const user = auth.currentUser || (window.MonconAuth && window.MonconAuth.user);
   if (!user || typeof user.getIdToken !== 'function') throw new Error('Sesión no válida.');
   const token = await user.getIdToken();
-  const res = await fetch(`${workerUrl}${path}`, {
+  const res = await fetchWithTimeout(`${workerUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload)
-  });
+  }, 12000);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) throw new Error(data.errorCode || `HTTP_${res.status}`);
   return data;
@@ -55,11 +56,7 @@ const cache = {
   alarmasEstado: {}
 };
 
-function esc(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
+// escapeHtml importado desde utils.js como esc
 
 function canAckAlarms() {
   const role = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
@@ -216,34 +213,6 @@ function renderPortalHeatmapAndAlarms() {
         </div>
       `;
     }).join('') + htmlSuprimidas(suprimidas, ahora);
-
-    alHost.querySelectorAll('[data-ack-alarm]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-ack-alarm');
-        try {
-          await postWorkerAlarma('/api/pancha/alarmas/reconocer', { id });
-          window.MonconUI?.toast(`Alarma ${id} reconocida en el servidor.`, { type: 'success' });
-        } catch (err) {
-          window.MonconUI?.toast(`No se pudo reconocer la alarma: ${err.message}`, { type: 'error' });
-        }
-      });
-    });
-
-    alHost.querySelectorAll('[data-suppress-alarm]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-suppress-alarm');
-        const motivo = window.prompt('Motivo de supresión temporal (ISA-18.2):', 'Equipo en mantención programada');
-        if (!motivo || !motivo.trim()) return;
-        const horasStr = window.prompt('Horas de supresión (1 a 168):', '24');
-        const horas = Math.max(1, Math.min(168, Number(horasStr || 24)));
-        try {
-          await postWorkerAlarma('/api/pancha/alarmas/suprimir', { id, motivo: motivo.trim(), horas });
-          window.MonconUI?.toast(`Alarma ${id} suprimida por ${horas} h.`, { type: 'info' });
-        } catch (err) {
-          window.MonconUI?.toast(`No se pudo suprimir la alarma: ${err.message}`, { type: 'error' });
-        }
-      });
-    });
   }
 }
 
@@ -261,6 +230,44 @@ function htmlSuprimidas(suprimidas, ahora) {
 }
 
 function bindHeatmapControls() {
+  const alHost = document.getElementById('portalAlarmsContainer');
+  if (alHost && !alHost.dataset.delegated) {
+    alHost.dataset.delegated = '1';
+    alHost.addEventListener('click', async (ev) => {
+      const ackBtn = ev.target.closest('[data-ack-alarm]');
+      if (ackBtn) {
+        const id = ackBtn.getAttribute('data-ack-alarm');
+        try {
+          await postWorkerAlarma('/api/pancha/alarmas/reconocer', { id });
+          window.MonconUI?.toast(`Alarma ${id} reconocida en el servidor.`, { type: 'success' });
+        } catch (err) {
+          window.MonconUI?.toast(`No se pudo reconocer la alarma: ${err.message}`, { type: 'error' });
+        }
+        return;
+      }
+      const supBtn = ev.target.closest('[data-suppress-alarm]');
+      if (supBtn) {
+        const id = supBtn.getAttribute('data-suppress-alarm');
+        const ask = window.MonconUI?.prompt;
+        const motivo = ask
+          ? await ask({ title: 'Suprimir alarma (ISA-18.2)', message: `Motivo de supresión temporal para ${id}:`, defaultValue: 'Equipo en mantención programada', confirmText: 'Siguiente' })
+          : window.prompt('Motivo de supresión temporal (ISA-18.2):', 'Equipo en mantención programada');
+        if (!motivo || !motivo.trim()) return;
+        const horasStr = ask
+          ? await ask({ title: 'Duración de supresión', message: 'Horas de supresión (1 a 168):', defaultValue: '24', inputType: 'number', confirmText: 'Suprimir' })
+          : window.prompt('Horas de supresión (1 a 168):', '24');
+        if (horasStr === null) return;
+        const horas = Math.max(1, Math.min(168, Number(horasStr || 24)));
+        try {
+          await postWorkerAlarma('/api/pancha/alarmas/suprimir', { id, motivo: motivo.trim(), horas });
+          window.MonconUI?.toast(`Alarma ${id} suprimida por ${horas} h.`, { type: 'info' });
+        } catch (err) {
+          window.MonconUI?.toast(`No se pudo suprimir la alarma: ${err.message}`, { type: 'error' });
+        }
+      }
+    });
+  }
+
   document.querySelectorAll('[data-hm-tech]').forEach((btn) => {
     btn.addEventListener('click', () => {
       filtroTecnica = btn.getAttribute('data-hm-tech') || 'TODAS';
@@ -272,67 +279,95 @@ function bindHeatmapControls() {
     });
   });
 
-  // Rotación automática por área en Modo TV
-  if (!tvRotationTimer) {
+  // Rotación automática por área en Modo TV (solo con pestaña visible y limpieza en pagehide)
+  const iniciarRotacionTv = () => {
+    if (tvRotationTimer) return;
     tvRotationTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       if (document.documentElement.classList.contains('tv-mode')) {
         tvRotationIdx += 1;
         renderPortalHeatmapAndAlarms();
       }
     }, 12000);
-  }
+  };
+  iniciarRotacionTv();
+  window.addEventListener('pagehide', () => {
+    if (tvRotationTimer) { clearInterval(tvRotationTimer); tvRotationTimer = null; }
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted) iniciarRotacionTv();
+  });
 }
 
 function initPortalHeatmap() {
   if (!document.getElementById('portalHeatmapContainer')) return;
   bindHeatmapControls();
 
-  // Prioridad 2 (ancho de banda): eliminadas escuchas duplicadas a nodos completos
-  // (activos_criticos, moncon_hallazgos_v4, historial_informes).
-  // El portal mantiene tiempo real usando solo nodos resumen livianos.
-  escuchar(() => onValue(ref(db, COL.heatmap8Sem || 'heatmap_8sem_v1'), (s) => {
-    const hm = s.val();
-    if (hm && hm.areas && Object.keys(hm.areas).length > 0) {
-      cache.heatmap8Sem = hm;
+  let iniciado = false;
+  const iniciarSuscripciones = () => {
+    if (iniciado) return;
+    iniciado = true;
+
+    // Prioridad 2 (ancho de banda): eliminadas escuchas duplicadas a nodos completos
+    // (activos_criticos, moncon_hallazgos_v4, historial_informes).
+    // El portal mantiene tiempo real usando solo nodos resumen livianos.
+    escuchar(() => onValue(ref(db, COL.heatmap8Sem || 'heatmap_8sem_v1'), (s) => {
+      const hm = s.val();
+      if (hm && hm.areas && Object.keys(hm.areas).length > 0) {
+        cache.heatmap8Sem = hm;
+        renderPortalHeatmapAndAlarms();
+      }
+    }, () => {}));
+
+    // #12: equipos_resumen_v1 desde copia local + solo filas cambiadas (actualizadoEn),
+    // compartido con portal-moncon-pro.js (una sola lectura por página).
+    // Toda fila con ultimaMedicion cuenta como medición (antes solo DENTRO_CICLO).
+    suscribirResumenEquipos((val) => {
+      datosRecibidos = true;
+      cache.ciclos = val && Object.keys(val).length ? resumenAFilasCiclo(val) : [];
       renderPortalHeatmapAndAlarms();
-    }
-  }, () => {}));
+    });
 
-  // #12: equipos_resumen_v1 desde copia local + solo filas cambiadas (actualizadoEn),
-  // compartido con portal-moncon-pro.js (una sola lectura por página).
-  // Toda fila con ultimaMedicion cuenta como medición (antes solo DENTRO_CICLO).
-  suscribirResumenEquipos((val) => {
-    datosRecibidos = true;
-    cache.ciclos = val && Object.keys(val).length ? resumenAFilasCiclo(val) : [];
-    renderPortalHeatmapAndAlarms();
-  });
+    // Activos (área por equipo), hallazgos, informes y registros de ciclos (8+ semanas)
+    // que el portal ya baja en startSync: se reutilizan sin lecturas extra a la RTDB.
+    const tomarDatosPortal = (d) => {
+      if (!d || typeof d !== 'object') return;
+      datosRecibidos = true;
+      if (d.activos) cache.activos = d.activos;
+      if (d.hallazgos) cache.hallazgos = d.hallazgos;
+      if (d.informes) cache.informes = d.informes;
+      if (d.ciclos) cache.ciclosRegistros = Array.isArray(d.ciclos) ? d.ciclos : Object.values(d.ciclos);
+      renderPortalHeatmapAndAlarms();
+    };
+    document.addEventListener('moncon-portal-datos', (ev) => tomarDatosPortal(ev.detail));
+    if (window.__monconPortalDatos) tomarDatosPortal(window.__monconPortalDatos);
 
-  // Activos (área por equipo), hallazgos, informes y registros de ciclos (8+ semanas)
-  // que el portal ya baja en startSync: se reutilizan sin lecturas extra a la RTDB.
-  const tomarDatosPortal = (d) => {
-    if (!d || typeof d !== 'object') return;
-    datosRecibidos = true;
-    if (d.activos) cache.activos = d.activos;
-    if (d.hallazgos) cache.hallazgos = d.hallazgos;
-    if (d.informes) cache.informes = d.informes;
-    if (d.ciclos) cache.ciclosRegistros = Array.isArray(d.ciclos) ? d.ciclos : Object.values(d.ciclos);
-    renderPortalHeatmapAndAlarms();
+    // Si en 10 s no llegó nada (sin red o sin permiso), mostrar la razón en vez del esqueleto.
+    setTimeout(() => { if (!datosRecibidos) renderPortalHeatmapAndAlarms(); }, 10000);
+
+    escuchar(() => onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
+      let val = s.val();
+      if (!val || Object.keys(val).length === 0) {
+        const legacy = await get(ref(db, PATH_ALARMAS_ESTADO_LEGACY)).catch(() => null);
+        val = (legacy && legacy.val()) || {};
+      }
+      cache.alarmasEstado = val;
+      renderPortalHeatmapAndAlarms();
+    }, () => {}));
   };
-  document.addEventListener('moncon-portal-datos', (ev) => tomarDatosPortal(ev.detail));
-  if (window.__monconPortalDatos) tomarDatosPortal(window.__monconPortalDatos);
 
-  // Si en 10 s no llegó nada (sin red o sin permiso), mostrar la razón en vez del esqueleto.
-  setTimeout(() => { if (!datosRecibidos) renderPortalHeatmapAndAlarms(); }, 10000);
-
-  escuchar(() => onValue(ref(db, PATH_ALARMAS_ESTADO), async (s) => {
-    let val = s.val();
-    if (!val || Object.keys(val).length === 0) {
-      const legacy = await get(ref(db, PATH_ALARMAS_ESTADO_LEGACY)).catch(() => null);
-      val = (legacy && legacy.val()) || {};
-    }
-    cache.alarmasEstado = val;
-    renderPortalHeatmapAndAlarms();
-  }, () => {}));
+  // En el portal, el Monitor Operativo está colapsado por defecto (<details id="portalDetalleOperativo">):
+  // diferimos las lecturas pesadas hasta que el usuario lo abra (salvo en Modo TV).
+  const detalle = document.getElementById('portalDetalleOperativo');
+  const esTv = document.documentElement.classList.contains('tv-mode');
+  if (!detalle || detalle.open || esTv) {
+    if (detalle && esTv) detalle.open = true;
+    iniciarSuscripciones();
+  } else {
+    detalle.addEventListener('toggle', () => {
+      if (detalle.open) iniciarSuscripciones();
+    });
+  }
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

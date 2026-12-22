@@ -5,17 +5,18 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21v';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
-import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-21c';
+import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-22a';
+import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -999,7 +1000,7 @@ function renderCbmDiagBar(canvas, datasets, rules) {
 // Carga / Guardado Firebase
 // ============================================================================
 function loadRecordIntoForm(rec) {
-  activeRecord = JSON.parse(JSON.stringify(rec));
+  activeRecord = deepClone(rec);
   ensureSections(activeRecord);
 
   const idx = historyList.findIndex((r) => r.id === rec.id);
@@ -1153,7 +1154,7 @@ async function saveCurrentRecord() {
 
   const cleanId = String(activeRecord.id).replace(/[.#$\[\]\/]/g, '-');
   activeRecord.id = cleanId;
-  const cleanPayload = JSON.parse(JSON.stringify(activeRecord));
+  const cleanPayload = stripUndefined(activeRecord);
 
   const btn = $('mtBtnSave');
   if (btn) btn.disabled = true;
@@ -1606,7 +1607,7 @@ async function marcarUltimaMedicion(fechasPorMh) {
 }
 
 function paraGuardar(b) {
-  const out = JSON.parse(JSON.stringify(b));
+  const out = deepClone(b);
   delete out._fechaOriginal;
   return out;
 }

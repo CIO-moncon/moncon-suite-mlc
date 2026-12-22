@@ -11,7 +11,7 @@ import { db, ref, get, set, query, orderByChild, equalTo } from './firebase-conf
 // runTransaction sale del mismo módulo del SDK que usa firebase-config.js (misma URL =
 // misma instancia). Se importa aquí para no tocar firebase-config.js.
 import { runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import {
   registrarAltasHistorial,
   registrarBajasHistorial,

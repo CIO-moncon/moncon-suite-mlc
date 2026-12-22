@@ -9,13 +9,13 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-22a';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-22j';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -25,8 +25,9 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
+import { debounce } from './utils.js?v=2026-12-22f';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -3335,7 +3336,7 @@ function bindEvents() {
 
   document.getElementById('tabBtnSapOrdenes')?.addEventListener('click', () => switchSapMainTab('ordenes'));
   document.getElementById('tabBtnCruceCiclosSap')?.addEventListener('click', () => switchSapMainTab('cruce'));
-  document.getElementById('cruceSearchInput')?.addEventListener('input', () => renderCruceCiclosSap());
+  document.getElementById('cruceSearchInput')?.addEventListener('input', debounce(() => renderCruceCiclosSap(), 160));
   document.getElementById('cruceEstadoFilter')?.addEventListener('change', () => renderCruceCiclosSap());
   document.getElementById('cruceAreaFilter')?.addEventListener('change', () => renderCruceCiclosSap());
   document.getElementById('btnExportCruceExcel')?.addEventListener('click', () => exportCruceCiclosSapExcel());

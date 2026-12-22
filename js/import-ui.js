@@ -8,12 +8,9 @@
 // ============================================================================
 
 import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-21v';
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
-function esc(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
+// esc centralizado en ./utils.js
 
 function avisarFase(fase, datos = {}) {
   try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }

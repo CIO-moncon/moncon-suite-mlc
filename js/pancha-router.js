@@ -7,12 +7,12 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import {
   resolverEspecialista,
   construirPromptUsuario,
   parsearYValidarRespuesta
-} from './pancha-especialistas.js?v=2026-12-17o';
+} from './pancha-especialistas.js?v=2026-12-22h';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';
@@ -230,7 +230,21 @@ export async function enriquecerHallazgoAsync(findingId, findingPayload, options
   if (!cleanId) return { ok: false, userMessage: MENSAJE_FALLO_TOTAL };
   const res = await analizarConPancha(findingPayload, options);
   const panchaNode = res.ok
-    ? { estado: 'listo', especialista: res.data.especialista, especialistaNombre: res.data.especialistaNombre, severidadSugerida: res.data.severidadSugerida, causasProbables: res.data.causasProbables, puntosVerificar: res.data.puntosVerificar, recomendacion: res.data.recomendacion, indicadoresClave: res.data.indicadoresClave || [], generadoEn: res.data.generadoEn }
+    ? {
+        estado: 'listo',
+        especialista: res.data.especialista,
+        especialistaNombre: res.data.especialistaNombre,
+        severidadSugerida: res.data.severidadSugerida,
+        confianzaPct: res.data.confianzaPct ?? null,
+        datosFaltantes: res.data.datosFaltantes || [],
+        causasProbables: res.data.causasProbables,
+        puntosVerificar: res.data.puntosVerificar,
+        recomendacion: res.data.recomendacion,
+        indicadoresClave: res.data.indicadoresClave || [],
+        guiaAnalista: res.data.guiaAnalista || null,
+        resumenMandante: res.data.resumenMandante || null,
+        generadoEn: res.data.generadoEn
+      }
     : { estado: 'error', especialista: res.especialista || 'vibraciones', mensaje: MENSAJE_FALLO_TOTAL, actualizadoEn: Date.now() };
   try { await update(ref(db, `${NODE_HALLAZGOS}/${cleanId}`), { pancha: panchaNode }); } catch (_) {}
   return { ...res, pancha: panchaNode };

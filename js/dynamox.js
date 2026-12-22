@@ -9,11 +9,12 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
-import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
+import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { debounce } from './utils.js?v=2026-12-22f';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -22,7 +23,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -1921,7 +1922,7 @@ function subscribeToFirebase() {
 
   // Suscripción de solo lectura a hallazgos activos para cruce por MH.
   // #12: solo estado == ACTIVO (índice "estado" ya publicado), no el nodo completo.
-  onValue(query(ref(db, HALLAZGOS_PATH), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+  escuchar(() => onValue(query(ref(db, HALLAZGOS_PATH), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
     const rawH = snap.val() || {};
     const counts = {};
     Object.values(rawH).forEach((h) => {
@@ -1934,7 +1935,7 @@ function subscribeToFirebase() {
     });
     activeFindingsByMh = counts;
     if (sensorsList.length) renderTable();
-  }, () => {});
+  }, () => {}));
 }
 
 async function markDownloadedToday(key) {
@@ -2612,7 +2613,7 @@ function bindEvents() {
     renderTable();
   });
   bindKpiCard('kpiCardAvance', openGapModal);
-  document.getElementById('gapSearchInput')?.addEventListener('input', renderGapModalList);
+  document.getElementById('gapSearchInput')?.addEventListener('input', debounce(renderGapModalList, 160));
 
   // Delegación de acciones de fila
   document.getElementById('sensorsTableBody')?.addEventListener('click', (event) => {

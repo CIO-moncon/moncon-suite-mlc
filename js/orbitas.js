@@ -5,16 +5,17 @@
 // órbitas superpuestas en canvas, resultados, diagnóstico, guardado local por
 // equipo, PDF corporativo y CSV. No escribe en la base de datos.
 // ============================================================================
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
 import {
   UNIDADES, TOLERANCIAS, EXTREMOS, calcularPunto, trayectoria, analizarHarnero, elipse, aGPico, omega, G0
 } from './orbitas-core.js?v=2026-12-22a';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const CLAVE = 'moncon_orbitas_v1';
 const LADOS = [{ id: 'izq', nombre: 'Izquierda', color: '#dc2626' }, { id: 'der', nombre: 'Derecha', color: '#059669' }];
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
 const hoyIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
 
@@ -291,8 +292,9 @@ function ejemplo() {
 
 function iniciar() {
   montarEntradas();
-  $('orbEntradas').addEventListener('input', recalcular);
-  ['orbVel', 'orbVelUnidad', 'orbUnidad', 'orbMagnitud', 'orbEjes', 'tolCarrera', 'tolAngulo', 'tolG', 'tolLineal'].forEach((id) => $(id).addEventListener('input', recalcular));
+  const recalcularDebounced = debounce(recalcular, 140);
+  $('orbEntradas').addEventListener('input', recalcularDebounced);
+  ['orbVel', 'orbVelUnidad', 'orbUnidad', 'orbMagnitud', 'orbEjes', 'tolCarrera', 'tolAngulo', 'tolG', 'tolLineal'].forEach((id) => $(id).addEventListener('input', recalcularDebounced));
   ['orbMagnitud', 'orbEjes', 'orbVelUnidad', 'orbUnidad'].forEach((id) => $(id).addEventListener('change', recalcular));
   $('orbEquipo').addEventListener('change', pintarHistorial);
   $('orbEjemplo').addEventListener('click', ejemplo);

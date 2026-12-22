@@ -8,6 +8,8 @@
 // repo público en GitHub (sin claves) y los muestra como lista de cambios.
 // ============================================================================
 
+import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
+
 const REPO = 'CIO-moncon/moncon-suite-mlc';
 const CLAVE_VISTO = 'moncon_recorrido_portal_v1';
 const CLAVE_NOVEDADES = 'moncon_novedades_cache_v1';
@@ -22,7 +24,7 @@ export const PASOS_PORTAL = [
   { sel: '#portalAlarmsContainer', titulo: 'Alarmas', texto: 'Alarmas activas ordenadas por prioridad.' }
 ];
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// escapeHtml importado desde utils.js como esc
 
 function visible(el) {
   if (!el) return false;
@@ -40,11 +42,11 @@ export function iniciarRecorrido(pasos = PASOS_PORTAL) {
   if (!lista.length) return;
   let i = 0;
   const foco = document.createElement('div');
-  foco.style.cssText = 'position:fixed;z-index:9998;border-radius:10px;box-shadow:0 0 0 9999px rgba(2,6,23,.62);outline:2px solid #94a3b8;transition:all .2s;pointer-events:none';
+  foco.className = 'moncon-tour-focus';
   const globo = document.createElement('div');
+  globo.className = 'moncon-tour-popover';
   globo.setAttribute('role', 'dialog');
   globo.setAttribute('aria-live', 'polite');
-  globo.style.cssText = 'position:fixed;z-index:9999;max-width:320px;padding:12px 14px;border-radius:10px;background:var(--hk-surface,#111827);color:inherit;border:1px solid rgba(148,163,184,.3);box-shadow:0 12px 30px rgba(0,0,0,.4);font-size:13px';
   document.body.append(foco, globo);
   const terminar = () => {
     foco.remove(); globo.remove();
@@ -59,12 +61,12 @@ export function iniciarRecorrido(pasos = PASOS_PORTAL) {
     const r = el.getBoundingClientRect();
     Object.assign(foco.style, { top: `${r.top - 6}px`, left: `${r.left - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
     globo.innerHTML = `
-      <div style="font-size:11px;opacity:.6">${i + 1} de ${lista.length}</div>
-      <div style="font-weight:700;margin:2px 0 4px">${esc(p.titulo)}</div>
-      <div style="opacity:.85;line-height:1.4">${esc(p.texto)}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-        <button type="button" data-r="saltar" style="font-size:12px;opacity:.7;padding:4px 8px">Saltar</button>
-        <button type="button" data-r="sig" style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;border:1px solid rgba(148,163,184,.4)">${i === lista.length - 1 ? 'Listo' : 'Siguiente'}</button>
+      <div class="moncon-tour-step">${i + 1} de ${lista.length}</div>
+      <div class="moncon-tour-title">${esc(p.titulo)}</div>
+      <div class="moncon-tour-body">${esc(p.texto)}</div>
+      <div class="moncon-tour-actions">
+        <button type="button" data-r="saltar" class="moncon-tour-skip">Saltar</button>
+        <button type="button" data-r="sig" class="moncon-tour-next">${i === lista.length - 1 ? 'Listo' : 'Siguiente'}</button>
       </div>`;
     const abajo = r.bottom + 12 + 150 < innerHeight;
     const top = abajo ? r.bottom + 12 : Math.max(8, r.top - 12 - globo.offsetHeight);
@@ -93,7 +95,7 @@ async function leerCommits() {
     const c = JSON.parse(localStorage.getItem(CLAVE_NOVEDADES) || 'null');
     if (c && Date.now() - c.t < 3600000 && Array.isArray(c.items)) return c.items;
   } catch (_) { /* nada */ }
-  const r = await fetch(`https://api.github.com/repos/${REPO}/commits?sha=main&per_page=20`, { headers: { Accept: 'application/vnd.github+json' } });
+  const r = await fetchWithTimeout(`https://api.github.com/repos/${REPO}/commits?sha=main&per_page=20`, { headers: { Accept: 'application/vnd.github+json' } }, 8000);
   if (!r.ok) throw new Error(`GitHub respondió ${r.status}`);
   const items = (await r.json()).map((x) => ({ sha: x.sha.slice(0, 7), fecha: x.commit && x.commit.author && x.commit.author.date, titulo: tituloCommit(x.commit && x.commit.message) }))
     .filter((x) => x.titulo && !/^merge /i.test(x.titulo));
@@ -103,14 +105,14 @@ async function leerCommits() {
 
 export async function abrirNovedades() {
   const fondo = document.createElement('div');
+  fondo.className = 'moncon-novedades-backdrop';
   fondo.setAttribute('role', 'dialog');
   fondo.setAttribute('aria-modal', 'true');
   fondo.setAttribute('aria-label', 'Novedades del sistema');
-  fondo.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:10vh 12px 12px;background:rgba(2,6,23,.55)';
-  fondo.innerHTML = `<div style="width:100%;max-width:560px;max-height:75vh;overflow:auto;border-radius:12px;background:var(--hk-surface,#111827);border:1px solid rgba(148,163,184,.25);padding:14px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>Novedades</strong>
-    <button type="button" data-cerrar style="margin-left:auto;font-size:12px;opacity:.7">Cerrar</button></div>
-    <div data-lista style="font-size:13px;opacity:.85">Cargando…</div></div>`;
+  fondo.innerHTML = `<div class="moncon-novedades-dialog">
+    <div class="moncon-novedades-head"><strong>Novedades</strong>
+    <button type="button" data-cerrar class="moncon-novedades-close" aria-label="Cerrar novedades">Cerrar</button></div>
+    <div data-lista class="moncon-novedades-list">Cargando…</div></div>`;
   document.body.appendChild(fondo);
   const cerrar = () => fondo.remove();
   fondo.addEventListener('click', (ev) => { if (ev.target === fondo || ev.target.closest('[data-cerrar]')) cerrar(); });
@@ -119,11 +121,11 @@ export async function abrirNovedades() {
     const items = await leerCommits();
     let vista = 0;
     try { vista = Number(localStorage.getItem(CLAVE_ULTIMA_VISTA) || 0); } catch (_) { /* nada */ }
-    cont.innerHTML = `<ul style="list-style:none;margin:0;padding:0">${items.map((x) => {
+    cont.innerHTML = `<ul class="moncon-novedades-ul">${items.map((x) => {
       const t = Date.parse(x.fecha) || 0;
-      const nuevo = t > vista ? '<span style="font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;border:1px solid rgba(148,163,184,.5);margin-right:6px">NUEVO</span>' : '';
+      const nuevo = t > vista ? '<span class="moncon-novedades-badge">NUEVO</span>' : '';
       const f = t ? new Date(t).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-      return `<li style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,.15)"><div style="font-size:11px;opacity:.6">${esc(f)}</div><div>${nuevo}${esc(x.titulo)}</div></li>`;
+      return `<li class="moncon-novedades-item"><div class="moncon-novedades-date">${esc(f)}</div><div>${nuevo}${esc(x.titulo)}</div></li>`;
     }).join('')}</ul>`;
     try { localStorage.setItem(CLAVE_ULTIMA_VISTA, String(Date.now())); } catch (_) { /* nada */ }
   } catch (e) {

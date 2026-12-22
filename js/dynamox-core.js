@@ -9,7 +9,7 @@
 // No importa Firebase ni toca el DOM.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { hashCortoDeterminista } from './import-incremental-core.js?v=2026-12-21u';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};

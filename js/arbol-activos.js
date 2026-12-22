@@ -1,12 +1,13 @@
 // arbol-activos.js — Página Árbol de activos (solo lectura)
 import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22j';
 import { renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
 import { construirArbol, filtrarArbol } from './arbol-activos-core.js?v=2026-12-22a';
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const estado = { activos: {}, resumen: {}, texto: '' };
 const host = document.getElementById('arbolHost');

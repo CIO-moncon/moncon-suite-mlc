@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
@@ -12,9 +13,7 @@
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
-  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
   <style>
@@ -36,14 +35,14 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22a" />
-  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
-  <script type="module" src="./js/auth.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-22c"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
 </head>
 <body class="mp-module min-h-screen flex flex-col">
@@ -84,6 +83,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./js/arbol-activos.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/arbol-activos.js?v=2026-12-22f"></script>
 </body>
 </html>

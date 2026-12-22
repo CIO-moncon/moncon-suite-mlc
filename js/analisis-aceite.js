@@ -6,10 +6,10 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
   verificarArchivoDuplicado,
@@ -20,12 +20,13 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
-import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21c';
+import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-22a';
+import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -1632,7 +1633,7 @@ async function selectEquipo(mh) {
   // Primero lo que ya hay en la copia local (instantáneo); luego se confirma con Firebase.
   const local = historicoAceite && historicoAceite[clean];
   if (local && typeof local === 'object') {
-    componentsMap = JSON.parse(JSON.stringify(local));
+    componentsMap = deepClone(local);
     activeCompId = '';
     activeSampleIdx = -1;
     selectedExactIndices.clear();
@@ -1707,7 +1708,7 @@ async function saveCurrentComponent() {
     s.diagRecommendation = $('oilDiagRecommendation') ? $('oilDiagRecommendation').value.trim() : '';
   }
   comp.updatedAt = Date.now();
-  const cleanPayload = JSON.parse(JSON.stringify(comp));
+  const cleanPayload = stripUndefined(comp);
 
   const btn = $('oilBtnSave');
   if (btn) btn.disabled = true;
@@ -1823,7 +1824,7 @@ async function guardarFichaComponentes(mh, imported) {
     const snap = await get(ref(db, ruta)).catch(() => null);
     const actual = snap && snap.exists() ? snap.val() : null;
     if (!actual || !actual.variables) {
-      await set(ref(db, ruta), JSON.parse(JSON.stringify({ ...(actual || {}), ...c, updatedAt: Date.now() })));
+      await set(ref(db, ruta), stripUndefined({ ...(actual || {}), ...c, updatedAt: Date.now() }));
       if (!actual) creados.push(ruta);
       escritos++;
       continue;
@@ -1832,13 +1833,13 @@ async function guardarFichaComponentes(mh, imported) {
     const mismasVariables = Array.isArray(actual.variables) && Array.isArray(c.variables) && actual.variables.length === c.variables.length;
     if (!mismasVariables) continue;
     // Nombres y grupos de variables según el Excel (corrige grupos mal leídos antes)
-    await update(ref(db, ruta), JSON.parse(JSON.stringify({ variables: c.variables })));
+    await update(ref(db, ruta), stripUndefined({ variables: c.variables }));
     const llaveM = (s) => `${String(s.fecha || '').slice(0, 10)}|${String(s.muestraNro || '').trim()}`;
     const vistos = new Set(existentes.map(llaveM));
     const nuevas = (c.samples || []).filter((s) => !vistos.has(llaveM(s)));
     if (!nuevas.length) continue;
     const samples = existentes.concat(nuevas).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
-    await update(ref(db, ruta), JSON.parse(JSON.stringify({ samples, updatedAt: Date.now() })));
+    await update(ref(db, ruta), stripUndefined({ samples, updatedAt: Date.now() }));
     escritos++;
   }
   guardarFichaComponentes.ultimosCreados = creados;
@@ -2027,7 +2028,13 @@ function initModule() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between text-xs';
-      btn.innerHTML = `<span class="font-bold text-slate-900">${mh}</span><span class="text-slate-500 truncate ml-2">${(activosMap[mh] && activosMap[mh].area) || ''}</span>`;
+      const mhSpan = document.createElement('span');
+      mhSpan.className = 'font-bold text-slate-900';
+      mhSpan.textContent = mh;
+      const areaSpan = document.createElement('span');
+      areaSpan.className = 'text-slate-500 truncate ml-2';
+      areaSpan.textContent = (activosMap[mh] && activosMap[mh].area) || '';
+      btn.append(mhSpan, areaSpan);
       btn.addEventListener('click', () => selectEquipo(mh));
       box.appendChild(btn);
     });

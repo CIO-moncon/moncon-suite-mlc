@@ -1278,20 +1278,50 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const voto = String(body.voto || '').toLowerCase(); // 'util' | 'no_util' | 'corregir'
       const mh = sanitizeRtdbKey(body.mh || '').toUpperCase();
       const correccion = String(body.correccion || '').trim().slice(0, 400);
+      const resultadoRaw = String(body.resultadoIntervencion || '').trim().toLowerCase();
+      const RESULTADOS_VALIDOS = new Set(['confirmada', 'falsa_alarma', 'otro_modo_falla']);
+      const resultadoIntervencion = RESULTADOS_VALIDOS.has(resultadoRaw) ? resultadoRaw : '';
+      const faenaId = sanitizeRtdbKey(body.faenaId || 'mlc').toLowerCase() || 'mlc';
+      const accionId = sanitizeRtdbKey(body.accionId || body.propuestaId || '');
+      const modoFallaReal = String(body.modoFallaReal || '').trim().slice(0, 200);
+
       const metricaActual = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
-      const { metrica, evaluacion } = registrarResultadoDecision(metricaActual || {}, voto === 'util');
+      const esAcierto = resultadoIntervencion ? resultadoIntervencion === 'confirmada' : voto === 'util';
+      const { metrica, evaluacion } = registrarResultadoDecision(metricaActual || {}, esAcierto);
+
+      if (resultadoIntervencion) {
+        const prevPt = (metricaActual && metricaActual.precisionTerreno) || {};
+        const confirmadas = Number(prevPt.confirmadas || 0) + (resultadoIntervencion === 'confirmada' ? 1 : 0);
+        const falsasAlarmas = Number(prevPt.falsasAlarmas || 0) + (resultadoIntervencion === 'falsa_alarma' ? 1 : 0);
+        const otroModoFalla = Number(prevPt.otroModoFalla || 0) + (resultadoIntervencion === 'otro_modo_falla' ? 1 : 0);
+        const total = confirmadas + falsasAlarmas + otroModoFalla;
+        metrica.precisionTerreno = {
+          total,
+          confirmadas,
+          falsasAlarmas,
+          otroModoFalla,
+          tasaAciertoPct: total > 0 ? Number(((confirmadas / total) * 100).toFixed(1)) : 0
+        };
+      } else if (metricaActual && metricaActual.precisionTerreno) {
+        metrica.precisionTerreno = metricaActual.precisionTerreno;
+      }
+
       await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'PUT', metrica);
-      if (mh && correccion) {
+      if (mh && (correccion || resultadoIntervencion)) {
         const memId = sanitizeRtdbKey(`fb_${nowFn()}`);
         await rtdbRequest(env, `pancha_memoria/${mh}/${memId}`, 'PUT', {
-          tipo: 'correccion',
-          voto,
+          tipo: resultadoIntervencion ? 'post_intervencion' : 'correccion',
+          voto: voto || (esAcierto ? 'util' : 'no_util'),
+          resultadoIntervencion: resultadoIntervencion || null,
+          modoFallaReal: modoFallaReal || null,
+          faenaId,
+          accionId: accionId || null,
           correccion,
           autor: authInfo.email || authInfo.uid,
           cuando: { '.sv': 'timestamp' }
         });
       }
-      return jsonResponse({ ok: true, metrica, evaluacion }, 200, origin);
+      return jsonResponse({ ok: true, metrica, evaluacion, resultadoIntervencion: resultadoIntervencion || null }, 200, origin);
     }
     if (request.method === 'POST' && url.pathname === '/api/pancha/ciclo-autonomo') {
       const authInfo = await verifyFirebaseAuth(request, env);

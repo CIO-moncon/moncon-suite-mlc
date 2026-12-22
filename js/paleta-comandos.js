@@ -5,6 +5,7 @@
 // "aceite" y abres el módulo. Recuerda los últimos equipos en localStorage.
 // ============================================================================
 import { sugerenciasPaleta, codigoEquipoDesdeTexto } from './paleta-comandos-core.js?v=2026-12-22a';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const CLAVE_RECIENTES = 'moncon_paleta_recientes_v1';
 let modulos = [];
@@ -17,7 +18,7 @@ function guardarReciente(mh) {
   if (!mh) return;
   try { localStorage.setItem(CLAVE_RECIENTES, JSON.stringify([mh, ...leerRecientes().filter((x) => x !== mh)].slice(0, 8))); } catch (_) { /* nada */ }
 }
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function construir() {
   caja = document.createElement('div');
@@ -59,7 +60,7 @@ function construir() {
     }
     location.href = it.href;
   };
-  input.addEventListener('input', () => { activo = 0; pintar(); });
+  input.addEventListener('input', debounce(() => { activo = 0; pintar(); }, 80));
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowDown') { activo = Math.min(items.length - 1, activo + 1); pintar(); ev.preventDefault(); }
     else if (ev.key === 'ArrowUp') { activo = Math.max(0, activo - 1); pintar(); ev.preventDefault(); }

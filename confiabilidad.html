@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+  <title>Confiabilidad, Bad Actors y ROI | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+  </style>
+  <script>(function(){try{document.documentElement.classList.add('auth-pending');}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Confiabilidad, Bad Actors y ROI</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Pareto ISO 14224 · MTBF por familia · Fallas evitadas (Valor MONCON) · Salud tribológica</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="confPeriodoSelect" aria-label="Período de análisis" class="rounded-md bg-white/10 border border-white/25 text-white text-xs px-2.5 py-1.5">
+          <option value="90">Últimos 90 días</option>
+          <option value="365" selected>Últimos 365 días</option>
+          <option value="all">Todo el histórico</option>
+        </select>
+        <select id="confAreaSelect" aria-label="Filtrar por área" class="rounded-md bg-white/10 border border-white/25 text-white text-xs px-2.5 py-1.5">
+          <option value="TODAS">Todas las áreas</option>
+        </select>
+        <button id="btnRoiTarifas" type="button" data-roles="administrador,analista" data-write-action="1" data-mandante-hide="1" class="mp-btn py-2 px-3 text-xs bg-white/10 text-white border border-white/20 hover:bg-white/20">
+          <i class="fa-solid fa-wrench" aria-hidden="true"></i><span>Tarifas USD/h</span>
+        </button>
+        <button id="btnConfPdf" type="button" class="mp-btn mp-btn--primary py-2 px-3.5 text-xs">
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Informe ROI PDF</span>
+        </button>
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main data-zona-datos="neutra" class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <!-- KPIs SMRP / ROI -->
+    <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Fallas evitadas</div>
+        <div id="kpiRoiCasos" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Intervenciones planificadas</div>
+      </div>
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Horas evitadas</div>
+        <div id="kpiRoiHoras" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-accent-text)] mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Detención no programada</div>
+      </div>
+      <div class="mp-card p-4 border-l-4 border-l-emerald-500">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Valor estimado (USD)</div>
+        <div id="kpiRoiUsd" class="text-2xl font-extrabold mono tabular-nums text-emerald-600 mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Horas × tarifa área</div>
+      </div>
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Anticipación P–F</div>
+        <div id="kpiLeadTime" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Promedio detección → cierre</div>
+      </div>
+      <div class="mp-card p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Tasa de cierre</div>
+        <div id="kpiTasaCierre" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div>
+        <div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Hallazgos resueltos</div>
+      </div>
+    </section>
+
+    <!-- Gráficos Pareto & Modos de Falla -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="mp-card p-4 space-y-2">
+        <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+          <i class="fa-solid fa-chart-column text-[var(--mp-accent-text)]" aria-hidden="true"></i>
+          <span>Top 10 Bad Actors (Reincidencia por equipo)</span>
+        </h2>
+        <div class="relative h-64">
+          <canvas id="chartBadActors"></canvas>
+        </div>
+      </div>
+      <div class="mp-card p-4 space-y-2">
+        <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-[var(--mp-accent-text)]" aria-hidden="true"></i>
+          <span>Pareto de Modos de Falla (ISO 14224)</span>
+        </h2>
+        <div class="relative h-64">
+          <canvas id="chartModosFalla"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navegación de pestañas -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap gap-2" role="tablist">
+        <button type="button" data-conf-tab="tabBadActors" class="mp-btn mp-btn--primary py-2 px-3.5 text-xs">Bad Actors &amp; MTBF</button>
+        <button type="button" data-conf-tab="tabRoi" class="mp-btn py-2 px-3.5 text-xs">Fallas Evitadas (ROI)</button>
+        <button type="button" data-conf-tab="tabTribologia" class="mp-btn py-2 px-3.5 text-xs">Salud Tribológica</button>
+      </div>
+
+      <!-- Tab 1: Bad Actors & MTBF -->
+      <div id="tabBadActors" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="mp-card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--mp-border)] font-extrabold text-sm text-[var(--mp-text)]">Top 10 Equipos Reincidentes</div>
+          <div class="table-wrap overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr><th class="px-3 py-2">Equipo</th><th class="px-3 py-2">Área</th><th class="px-3 py-2">Total</th><th class="px-3 py-2">Críticos</th><th class="px-3 py-2">Modo principal</th></tr></thead>
+              <tbody id="badActorsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mp-card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--mp-border)] font-extrabold text-sm text-[var(--mp-text)]">MTBF Estimado por Familia</div>
+          <div class="table-wrap overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead><tr><th class="px-3 py-2">Familia</th><th class="px-3 py-2">Equipos</th><th class="px-3 py-2">Eventos</th><th class="px-3 py-2">MTBF (días)</th></tr></thead>
+              <tbody id="mtbfBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Fallas Evitadas (ROI) -->
+      <div id="tabRoi" class="hidden mp-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-[var(--mp-border)] font-extrabold text-sm text-[var(--mp-text)]">Registro auditable de Fallas Evitadas</div>
+        <div class="table-wrap overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr>
+                <th class="px-3 py-2">Equipo</th>
+                <th class="px-3 py-2">Área</th>
+                <th class="px-3 py-2">Modo de falla</th>
+                <th class="px-3 py-2">Aviso SAP</th>
+                <th class="px-3 py-2">P–F (días)</th>
+                <th class="px-3 py-2">As-Found → As-Left</th>
+                <th class="px-3 py-2 text-right">Horas</th>
+                <th class="px-3 py-2 text-right">Ahorro USD</th>
+              </tr>
+            </thead>
+            <tbody id="roiBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Salud Tribológica -->
+      <div id="tabTribologia" class="hidden mp-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-[var(--mp-border)] font-extrabold text-sm text-[var(--mp-text)]">Salud Tribológica y Contaminación por Área (ISO 4406 / ASTM D7720)</div>
+        <div class="table-wrap overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead><tr><th class="px-3 py-2">Área</th><th class="px-3 py-2">Muestras</th><th class="px-3 py-2">Críticos</th><th class="px-3 py-2">Alertas</th><th class="px-3 py-2">Normales</th><th class="px-3 py-2">Alertas principales</th></tr></thead>
+            <tbody id="tribologiaBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Tarifas USD/h -->
+  <div id="tarifasModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="mp-card max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[var(--mp-border)] pb-2.5">
+        <h3 class="text-sm font-extrabold text-[var(--mp-text)]">Configurar tarifas de detención (USD/h)</h3>
+        <button id="tarifasCerrarBtn" type="button" aria-label="Cerrar" class="text-[var(--mp-text-muted)] hover:text-[var(--mp-text)]">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="col-span-2">
+          <label for="tarifaDefault" class="block font-semibold text-[var(--mp-text-muted)] mb-1">Tarifa por defecto (USD/h)</label>
+          <input id="tarifaDefault" type="number" min="0" step="100" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 mono text-[var(--mp-text)]" />
+        </div>
+        <div><label for="tarifaA51" class="block font-semibold text-[var(--mp-text-muted)] mb-1">AREA 51</label><input id="tarifaA51" type="number" min="0" step="100" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 mono text-[var(--mp-text)]" /></div>
+        <div><label for="tarifaA52" class="block font-semibold text-[var(--mp-text-muted)] mb-1">AREA 52</label><input id="tarifaA52" type="number" min="0" step="100" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 mono text-[var(--mp-text)]" /></div>
+        <div><label for="tarifaA53" class="block font-semibold text-[var(--mp-text-muted)] mb-1">AREA 53</label><input id="tarifaA53" type="number" min="0" step="100" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 mono text-[var(--mp-text)]" /></div>
+        <div><label for="tarifaA61" class="block font-semibold text-[var(--mp-text-muted)] mb-1">AREA 61</label><input id="tarifaA61" type="number" min="0" step="100" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 mono text-[var(--mp-text)]" /></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-[var(--mp-border)]">
+        <button id="tarifasCancelarBtn" type="button" class="mp-btn py-1.5 px-3 text-xs">Cancelar</button>
+        <button id="tarifasGuardarBtn" type="button" class="mp-btn mp-btn--primary py-1.5 px-3 text-xs">Guardar tarifas</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/confiabilidad.js?v=2026-12-22l"></script>
+</body>
+</html>

@@ -75,3 +75,95 @@ export function getChartTheme() {
     }
   };
 }
+
+export function debounce(fn, wait = 180) {
+  let timer = null;
+  return function debounced(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), wait);
+  };
+}
+
+export function throttle(fn, wait = 150) {
+  let last = 0;
+  let timer = null;
+  return function throttled(...args) {
+    const now = Date.now();
+    const rem = wait - (now - last);
+    if (rem <= 0) {
+      clearTimeout(timer);
+      timer = null;
+      last = now;
+      fn.apply(this, args);
+    } else if (!timer) {
+      timer = setTimeout(() => {
+        last = Date.now();
+        timer = null;
+        fn.apply(this, args);
+      }, rem);
+    }
+  };
+}
+
+export function deepClone(value) {
+  if (value === null || typeof value !== 'object') return value;
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch (_) {
+      // Fallback para objetos con funciones/proxies no clonables
+    }
+  }
+  return JSON.parse(JSON.stringify(value));
+}
+
+export function stripUndefined(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === undefined ? null : stripUndefined(item)));
+  }
+  if (value !== null && typeof value === 'object') {
+    if (value instanceof Date) return value.toISOString();
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) out[k] = stripUndefined(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+export async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  if (options && options.signal) {
+    return fetch(url, options);
+  }
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function safeStorageGet(storage, key, fallback = null) {
+  try {
+    if (!storage) return fallback;
+    const raw = storage.getItem(key);
+    return raw == null ? fallback : raw;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+export function safeStorageSet(storage, key, value) {
+  try {
+    if (!storage) return false;
+    storage.setItem(key, value);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

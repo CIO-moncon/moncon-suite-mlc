@@ -18,7 +18,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-22a';
+} from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-21u';
 

@@ -92,6 +92,184 @@ export function calcularSeveridadNetaDeltaT(deltaT) {
 
 const SEV_RANK = { SIN_DATOS: 0, NORMAL: 1, ALERTA: 2, CRITICO: 3 };
 
+const ESTADOS_DETENIDOS = new Set([
+  'DETENIDO',
+  'DETENIDA',
+  'STANDBY',
+  'STAND BY',
+  'STAND-BY',
+  'FUERA DE SERVICIO',
+  'FUERA DE LINEA',
+  'FUERA DE LÍNEA',
+  'PARADA',
+  'PARADO',
+  'OFF'
+]);
+
+/**
+ * Auditoría determinista de calidad del dato e instrumentación antes de emitir
+ * cualquier alarma mecánica o llamar al LLM.
+ */
+export function auditarCalidadDato(input = {}) {
+  const estadoRaw = String(input.estadoOperacional || input.condicion || '').trim().toUpperCase();
+  const rpmNum = input.rpm !== undefined && input.rpm !== null && input.rpm !== '' ? Number(input.rpm) : NaN;
+  const equipoDetenido = Boolean(input.equipoDetenido)
+    || ESTADOS_DETENIDOS.has(estadoRaw)
+    || (Number.isFinite(rpmNum) && rpmNum === 0);
+
+  let antiguedadDias = null;
+  if (input.antiguedadDias !== undefined && input.antiguedadDias !== null && input.antiguedadDias !== '' && Number.isFinite(Number(input.antiguedadDias))) {
+    antiguedadDias = Math.max(0, Number(input.antiguedadDias));
+  } else if (input.fechaUltimaMedicion) {
+    const ms = Date.parse(String(input.fechaUltimaMedicion));
+    if (Number.isFinite(ms)) {
+      const refMs = Number.isFinite(Number(input.ahoraMs)) ? Number(input.ahoraMs) : Date.now();
+      antiguedadDias = Math.max(0, Math.floor((refMs - ms) / 86400000));
+    }
+  }
+  const datoObsoleto = antiguedadDias !== null && antiguedadDias > 60;
+
+  const bateriaPct = input.bateriaPct !== undefined && input.bateriaPct !== null && input.bateriaPct !== '' ? Number(input.bateriaPct) : NaN;
+  const diasSinDescarga = input.diasSinDescarga !== undefined && input.diasSinDescarga !== null && input.diasSinDescarga !== '' ? Number(input.diasSinDescarga) : NaN;
+  const fallaSensor = Boolean(input.fallaSensor)
+    || Boolean(input.sinGateway)
+    || (Number.isFinite(bateriaPct) && bateriaPct < 15)
+    || (Number.isFinite(diasSinDescarga) && diasSinDescarga >= 30);
+
+  const alertasCalidad = [];
+  const datosFaltantes = [];
+
+  if (fallaSensor) {
+    if (input.sinGateway) alertasCalidad.push('Sensor sin gateway activo');
+    if (Number.isFinite(bateriaPct) && bateriaPct < 15) alertasCalidad.push(`Batería crítica de sensor (${bateriaPct}%)`);
+    if (Number.isFinite(diasSinDescarga) && diasSinDescarga >= 30) alertasCalidad.push(`Sensor con ${diasSinDescarga} días sin descarga`);
+    if (input.fallaSensor && !alertasCalidad.length) alertasCalidad.push('Anomalía de instrumentación/sensor reportada');
+    datosFaltantes.push('Validar estado de sensor/gateway antes de diagnosticar falla mecánica');
+  }
+
+  if (equipoDetenido) {
+    alertasCalidad.push(Number.isFinite(rpmNum) && rpmNum === 0 ? 'Equipo detenido (0 RPM)' : `Equipo en condición ${estadoRaw || 'DETENIDO'}`);
+    datosFaltantes.push('Confirmar medición con equipo en marcha y carga representativa');
+  }
+
+  if (datoObsoleto) {
+    alertasCalidad.push(`Última medición obsoleta (${antiguedadDias} días > 60 días)`);
+    datosFaltantes.push(`Actualizar medición en terreno (última hace ${antiguedadDias} días)`);
+  }
+
+  let estado = 'VALIDO';
+  if (fallaSensor) estado = 'ANOMALIA_INSTRUMENTACION';
+  else if (equipoDetenido) estado = 'EQUIPO_DETENIDO';
+  else if (datoObsoleto) estado = 'DATO_OBSOLETO';
+
+  const suprimirAlarmaMecanica = Boolean(equipoDetenido || fallaSensor);
+  const penalizacionConfianza = fallaSensor ? 45 : (equipoDetenido ? 40 : (datoObsoleto ? 25 : 0));
+
+  return {
+    valido: estado === 'VALIDO',
+    estado,
+    equipoDetenido,
+    datoObsoleto,
+    antiguedadDias,
+    fallaSensor,
+    suprimirAlarmaMecanica,
+    penalizacionConfianza,
+    alertasCalidad,
+    datosFaltantes
+  };
+}
+
+/**
+ * Correlación determinista multitécnica (Vibraciones ISO 20816 + Aceite ISO 4406/ASTM D7720
+ * + Termografía NETA ΔT + tendencia) con cálculo explícito de confianza %.
+ */
+export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {}) {
+  const iso20816 = hechosParciales.iso20816 !== undefined
+    ? hechosParciales.iso20816
+    : (input.vibracionRms !== undefined && input.vibracionRms !== null
+      ? calcularZonaIso20816(input.vibracionRms, { grupo: input.isoGrupo, base: input.isoBase })
+      : null);
+  const aceite = hechosParciales.aceite !== undefined
+    ? hechosParciales.aceite
+    : ((input.iso4406 || input.fePpm !== undefined || input.siPpm !== undefined || input.aguaPct !== undefined)
+      ? calcularIso4406YAstmD7720(input)
+      : null);
+  const neta = hechosParciales.neta !== undefined
+    ? hechosParciales.neta
+    : (input.deltaT !== undefined && input.deltaT !== null
+      ? calcularSeveridadNetaDeltaT(input.deltaT)
+      : null);
+  const calidadDato = hechosParciales.calidadDato || auditarCalidadDato(input);
+
+  const entradas = [
+    { id: 'vibraciones', obj: iso20816 },
+    { id: 'aceite', obj: aceite },
+    { id: 'termografia', obj: neta }
+  ].filter((t) => Boolean(t.obj));
+
+  const tecnicasPresentes = entradas.map((t) => t.id);
+  const tecnicasEnAlarma = entradas
+    .filter((t) => t.obj.severidad === 'ALERTA' || t.obj.severidad === 'CRITICO')
+    .map((t) => t.id);
+
+  const tendenciaAcelerada = Boolean(input.pendienteAcelerada)
+    || /aceler|alza|crecient|subiend|empeor/i.test(String(input.tendencia30d || ''))
+    || /aceler|alza|crecient|subiend|empeor/i.test(String(input.tendencia60d || ''))
+    || /aceler|alza|crecient|subiend|empeor/i.test(String(input.tendencia90d || ''));
+
+  const todasTecnicas = ['vibraciones', 'aceite', 'termografia'];
+  let tecnicaComplementariaSugerida = null;
+  if (tecnicasEnAlarma.length === 1) {
+    const unica = tecnicasEnAlarma[0];
+    if (unica === 'vibraciones') tecnicaComplementariaSugerida = tecnicasPresentes.includes('aceite') ? 'termografia' : 'aceite';
+    else if (unica === 'aceite') tecnicaComplementariaSugerida = tecnicasPresentes.includes('vibraciones') ? 'termografia' : 'vibraciones';
+    else tecnicaComplementariaSugerida = todasTecnicas.find((t) => !tecnicasPresentes.includes(t)) || 'vibraciones';
+  }
+
+  let nivel = 'SIN_DATOS';
+  let esConvergente = false;
+  let resumen = 'Sin evidencia técnica suficiente para correlacionar.';
+
+  if (calidadDato.suprimirAlarmaMecanica) {
+    nivel = 'ANOMALIA_DATO';
+    resumen = calidadDato.fallaSensor
+      ? 'No corresponde alarma mecánica: anomalía de instrumentación/sensor detectada.'
+      : 'No corresponde alarma mecánica: equipo detenido o en Stand By.';
+  } else if (tecnicasEnAlarma.length >= 2) {
+    nivel = 'ALTA';
+    esConvergente = true;
+    resumen = `Convergencia multitécnica en ${tecnicasEnAlarma.join(' + ')}${tendenciaAcelerada ? ' con tendencia acelerada' : ''}.`;
+  } else if (tecnicasEnAlarma.length === 1) {
+    nivel = 'MEDIA';
+    resumen = `Hallazgo aislado en ${tecnicasEnAlarma[0]}. Se recomienda cruzar con ${tecnicaComplementariaSugerida}.`;
+  } else if (tecnicasPresentes.length > 0) {
+    nivel = 'NORMAL';
+    resumen = `Sin alarmas convergentes en ${tecnicasPresentes.join(', ')}.`;
+  }
+
+  const medicionesCount = Number(input.medicionesCount ?? 0);
+  let confianzaPct = 0;
+  if (medicionesCount > 0 || tecnicasPresentes.length > 0) {
+    confianzaPct = medicionesCount < 3 ? 35 : (medicionesCount < 6 ? 65 : 78);
+    if (tecnicasEnAlarma.length >= 2) confianzaPct += 12;
+    else if (tecnicasPresentes.length >= 2) confianzaPct += 5;
+    if (input.tendencia30d) confianzaPct += 5;
+    confianzaPct -= calidadDato.penalizacionConfianza;
+    confianzaPct = Math.max(10, Math.min(98, Math.round(confianzaPct)));
+  }
+
+  return {
+    nivel,
+    esConvergente,
+    tecnicasPresentes,
+    tecnicasEnAlarma,
+    tendenciaAcelerada,
+    tecnicaComplementariaSugerida,
+    confianzaPct,
+    resumen
+  };
+}
+
 export function calcularHechosNormativos(input = {}) {
   const isoVib = input.vibracionRms !== undefined && input.vibracionRms !== null
     ? calcularZonaIso20816(input.vibracionRms, { grupo: input.isoGrupo, base: input.isoBase })
@@ -111,17 +289,31 @@ export function calcularHechosNormativos(input = {}) {
     }
   }
 
+  const calidadDato = auditarCalidadDato(input);
+  const correlacion = evaluarCorrelacionMultitecnica(input, { iso20816: isoVib, aceite, neta, calidadDato });
+
   const medicionesCount = Number(input.medicionesCount ?? 0);
-  const confianza = medicionesCount < 3 ? 'BAJA' : (list.length > 0 ? 'ALTA' : 'MEDIA');
+  let confianza = medicionesCount < 3 ? 'BAJA' : (list.length > 0 ? 'ALTA' : 'MEDIA');
+
+  if (calidadDato.suprimirAlarmaMecanica) {
+    severidad = list.length > 0 ? 'NORMAL' : 'SIN_DATOS';
+    confianza = 'BAJA';
+  } else if (calidadDato.datoObsoleto) {
+    confianza = 'BAJA';
+  }
 
   return {
     severidad_calculada: severidad,
     confianza_calculada: confianza,
+    confianzaPct: correlacion.confianzaPct,
     medicionesCount,
     iso20816: isoVib,
     aceite,
     neta,
-    tendencia30d: input.tendencia30d ?? null
+    tendencia30d: input.tendencia30d ?? null,
+    calidadDato,
+    correlacion,
+    datosFaltantes: calidadDato.datosFaltantes
   };
 }
 

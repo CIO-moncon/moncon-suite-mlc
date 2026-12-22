@@ -6,14 +6,15 @@
 // correo para copiar. Lee solo el mes elegido (índice fechaIso); no escribe.
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-22j';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hoyIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const sumarDias = (iso, d) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };

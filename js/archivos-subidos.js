@@ -11,7 +11,8 @@
 //   antes de existir este registro (ej. un equipo que ya no existe).
 // =============================================================================
 import { db, auth, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_IMPORTACIONES = COL.importaciones || 'importaciones';
@@ -31,7 +32,7 @@ const usuarioActual = () =>
   (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) ||
   'analista';
 const rolActual = () => String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fechaHora = (ms) => {
   const n = Number(ms);
   if (!n) return '—';

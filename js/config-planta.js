@@ -16,11 +16,41 @@
 // js/biblioteca-contenido.js (MACHINES, KNOWLEDGE, ARTICLES, GLOSSARY).
 // ============================================================================
 
+import {
+  FAENA_ACTIVA,
+  esCodigoEquipoValido,
+  normalizarCodigoEquipoFaena,
+  tenantPath,
+  tenantCacheKey,
+  esModuloActivo,
+  obtenerUbicacionFaena,
+  obtenerCatalogoProblemas
+} from './faena-context.js?v=2026-12-22g';
+
+export {
+  FAENA_ACTIVA,
+  esCodigoEquipoValido,
+  normalizarCodigoEquipoFaena,
+  tenantPath,
+  tenantCacheKey,
+  esModuloActivo,
+  obtenerUbicacionFaena,
+  obtenerCatalogoProblemas
+};
+
+const _FAENA_UBI = obtenerUbicacionFaena(FAENA_ACTIVA);
+const _FAENA_COD = FAENA_ACTIVA.codigoEquipo || {};
+
 export const CONFIG_PLANTA = {
-  version: '2026-12-09a',
+  version: '2026-12-22g',
+  faenaId: FAENA_ACTIVA.id || 'mlc',
+  firebaseNamespace: FAENA_ACTIVA.firebaseNamespace || '',
+  ubicacion: _FAENA_UBI,
+  modulosActivos: FAENA_ACTIVA.modulosActivos ?? '*',
+  catalogoProblemas: obtenerCatalogoProblemas(FAENA_ACTIVA),
 
   // ---------------------------------------------------------------------------
-  // Identidad del sitio
+  // Identidad del sitio (leída desde el perfil de la faena activa)
   // ---------------------------------------------------------------------------
   identidad: {
     planta: 'Mina Los Colorados',
@@ -32,7 +62,8 @@ export const CONFIG_PLANTA = {
     lema: 'Suite predictiva CMP',
     equipo: 'Equipo de Monitoreo de Condiciones Planta',
     desarrollador: 'Francisco Leiva',
-    dominioCorreo: '@ndtcpf.cl'
+    dominioCorreo: '@ndtcpf.cl',
+    ...(FAENA_ACTIVA.identidad || {})
   },
 
   // ---------------------------------------------------------------------------
@@ -55,6 +86,8 @@ export const CONFIG_PLANTA = {
     { id: 'mapa-planta', href: './mapa-planta.html', etiqueta: 'Mapa de Planta', icono: 'fa-map-location-dot', roles: [] },
     { id: 'activos', href: './activos.html', etiqueta: 'Árbol de activos', icono: 'fa-sitemap', roles: [] },
     { id: 'orbitas', href: './orbitas.html', etiqueta: 'Órbitas de harneros', icono: 'fa-circle-nodes', roles: [] },
+    { id: 'paradas', href: './paradas.html', etiqueta: 'Paradas de Planta', icono: 'fa-calendar-check', roles: [] },
+    { id: 'confiabilidad', href: './confiabilidad.html', etiqueta: 'Confiabilidad y ROI', icono: 'fa-ranking-star', roles: [] },
     { id: 'importar', href: './importar.html', etiqueta: 'Importar Excel', icono: 'fa-file-arrow-up', roles: ['administrador', 'analista'] },
     { id: 'biblioteca', href: './biblioteca.html', etiqueta: 'Biblioteca', icono: 'fa-book-open-reader', roles: [] },
     { id: 'usuarios', href: './usuarios.html', etiqueta: 'Usuarios', icono: 'fa-users-gear', roles: ['administrador'] }
@@ -85,6 +118,21 @@ export const CONFIG_PLANTA = {
     { codigo: 'SEPT', etiqueta: 'SEPT', proceso: 'Subestación / Tap-Off Eléctrico', alias: ['SEP', 'SEP TAP-OFF', 'TAP-OFF'], subareas: [] }
   ],
   areaPorDefecto: 'PLANTA',
+
+  // Catálogo central de modos de falla (ISO 14224) para Hallazgos, Paradas y Confiabilidad
+  modosFallaIso14224: [
+    'Rodamiento / Descanso',
+    'Desalineación',
+    'Desbalanceo',
+    'Soltura mecánica',
+    'Lubricación / Contaminación',
+    'Sobrecalentamiento eléctrico',
+    'Engranaje / Transmisión',
+    'Cavitación / Flujo',
+    'Desgaste estructural / Correas',
+    'Instrumentación / Sensor',
+    'Otro'
+  ],
 
   // ---------------------------------------------------------------------------
   // Reglas operativas dinámicas por Área Real
@@ -448,62 +496,9 @@ export const CONFIG_PLANTA = {
     }
   },
 
-  // Mapa equipo -> área real canónica. Si activos_criticos/{MH}.area existe en
-  // Firebase, siempre prevalece sobre este respaldo estático.
-  areaPorEquipo: {
-    MH3121: 'AREA 61', MH3471: 'AREA 82', MH3479: 'AREA 82', MH2716: 'AREA 53', MH2717: 'AREA 53',
-    MH27100A: 'AREA 61', MH27100B: 'AREA 61', MH3410: 'AREA 53', MH3403: 'AREA 53', MH2793: 'AREA 61',
-    MH2709: 'AREA 52', MH3411: 'AREA 53', MH3412: 'AREA 53', MH3421: 'AREA 53', MH3422: 'AREA 53',
-    MH3423: 'AREA 53', MH3020: 'AREA 84', MH3321: 'AREA 82', MH3322: 'AREA 82', MH3323: 'AREA 82',
-    MH3324: 'AREA 82', MH3003: 'AREA 54', MH2713: 'AREA 52', MH2728: 'AREA 54', MH3280: 'AREA 61',
-    MH2726: 'AREA 54', MH2724: 'AREA 54', MH27155: 'AREA 54', MH2421: 'AREA 82', MH27203: 'AREA 82',
-    MH27206: 'AREA 82', MH27207: 'AREA 82', MH27210: 'AREA 82', MH27153: 'AREA 54', MH3443: 'AREA 61',
-    MH3442: 'AREA 61', MH3444: 'AREA 61', MH3445: 'AREA 61', MH3446: 'AREA 61', MH3447: 'AREA 61',
-    MH27306: 'AREA 84', MH3448: 'AREA 61', MH3449: 'AREA 61', MH3450: 'AREA 61', MH3451: 'AREA 61',
-    MH27138: 'AREA 54', MH27136: 'AREA 54', MH27144: 'AREA 54', MH27143: 'AREA 54', MH2702: 'AREA 50',
-    MH3472: 'AREA 82', MH3473: 'AREA 82', MH3474: 'AREA 82', MH3475: 'AREA 82', MH3476: 'AREA 82',
-    MH3477: 'AREA 82', MH3478: 'AREA 82', MH3480: 'AREA 82', MH27100: 'AREA 61', MH27101: 'AREA 61',
-    MH3120: 'AREA 61', MH3481: 'AREA 82', MH3482: 'AREA 82', MH3483: 'AREA 82', MH3484: 'AREA 82',
-    MH3485: 'AREA 82', MH3486: 'AREA 82', MH27501: 'AREA 84', MH27502: 'AREA 84', MH27504: 'AREA 84',
-    MH27505: 'AREA 84', MH3103: 'AREA 52', MH2401: 'AREA 51', MH2701: 'AREA 51', MH2730: 'AREA 54',
-    MH2727: 'AREA 54', MH2501: 'AREA 52', MH2708: 'AREA 52', MH2710: 'AREA 52', MH2712: 'AREA 52',
-    MH2714: 'AREA 52', MH27141: 'AREA 54', MH2729: 'AREA 54', MH2798: 'AREA 61', AR52: 'AREA 52',
-    AR82: 'AREA 82', MH2720: 'AREA 52', MH2721: 'AREA 52', MH27401: 'AREA 55', MH27402: 'AREA 55',
-    MH27403: 'AREA 55', MH27404: 'AREA 55', MH27405: 'AREA 55', MH27406: 'AREA 55', MH27407: 'AREA 55',
-    MH27408: 'AREA 55', MH3141: 'AREA 55', MH3142: 'AREA 55', MH2741: 'AREA 55', MH3401: 'AREA 53',
-    MH3402: 'AREA 53', MH3404: 'AREA 53', MH3405: 'AREA 53', MH3406: 'AREA 53', MH3407: 'AREA 53',
-    MH3408: 'AREA 53', MH3409: 'AREA 53', MH3424: 'AREA 53', MH27133: 'AREA 54', MH27134: 'AREA 54',
-    MH27135: 'AREA 54', MH2718A: 'AREA 49', MH2718: 'AREA 49', MH2718B: 'AREA 49', MH2703: 'AREA 52',
-    MH2704: 'AREA 52', MH2705: 'AREA 52', MH2706: 'AREA 52', MH2711: 'AREA 52', MH27204: 'AREA 52',
-    MH27205: 'AREA 52', MH3102: 'AREA 52', MH27208: 'AREA 82', MH27211: 'AREA 82', MH27213: 'AREA 82',
-    MH27214: 'AREA 82', MH27215: 'AREA 82', MH27216: 'AREA 82', MH27219: 'AREA 82', MH27220: 'AREA 82',
-    MH3105: 'AREA 82', MH27302: 'AREA 84', MH27303: 'AREA 84', MH27304: 'AREA 84', MH27305: 'AREA 84',
-    MH2790: 'AREA 61', MH2791: 'AREA 61', MH27310: 'AREA 84', MH3130: 'AREA 84', MH27150: 'AREA 61',
-    MH27151: 'AREA 61', MH2780: 'AREA 61', MH2781: 'AREA 61', MH2782: 'AREA 61', MH2783: 'AREA 61',
-    MH2785: 'AREA 61', MH2786: 'AREA 61', MH2787: 'AREA 61', MH2788: 'AREA 61', MH2715: 'AREA 52',
-    MH3104: 'AREA 82', MH4044: 'AREA 82', MH4045: 'AREA 82', MH2784: 'AREA 61', MH2792: 'AREA 61',
-    MH2794: 'AREA 61', MH2795: 'AREA 61', MH2796: 'AREA 61', MH2797: 'AREA 61', MH2799: 'AREA 61',
-    MH3101: 'AREA 51', MH3413: 'AREA 53', MH3414: 'AREA 53', MH3415: 'AREA 53', MH3416: 'AREA 53',
-    MH3417: 'AREA 53', MH3418: 'AREA 53', MH3419: 'AREA 53', MH3420: 'AREA 53', MH3002: 'AREA 54',
-    MH27209: 'AREA 82', MH27212: 'AREA 82', MH2402: 'AREA 52', MH2502: 'AREA 82', MH8005C: 'SSEE',
-    MH8005D: 'SSEE', MH8100: 'SSEE', MH27503: 'AREA 54', MH81100: 'SSEE',
-    MH8005B: 'LINEA ELECTRICA', MH4004: 'AREA 50', MH4043: 'AREA 82', MH8001: 'SSEE',
-    MH8004B: 'LITR', MH2723: 'AREA 54', MH8005A: 'LINEA ELECTRICA', MH4041: 'AREA 82',
-    MH3256: 'AREA 61', MH3257: 'AREA 61', MH3258: 'AREA 61', MH3259: 'AREA 61', MH3260: 'AREA 61',
-    MH3261: 'AREA 61', MH3262: 'AREA 61', MH3263: 'AREA 61', MH3264: 'AREA 61', MH3265: 'AREA 61',
-    MH3266: 'AREA 61', MH3267: 'AREA 61', MH3268: 'AREA 61', MH3269: 'AREA 61', MH3270: 'AREA 61',
-    MH3271: 'AREA 61', MH3001: 'AREA 54', MH27137: 'AREA 54', MH27120: 'AREA 61', MH27148: 'AREA 61',
-    MH27149: 'AREA 61', MH3212: 'AREA 53', MH3213: 'AREA 53', MH3216: 'AREA 53', MH3217: 'AREA 53',
-    MH3218: 'AREA 53', MH3219: 'AREA 53', MH3220: 'AREA 53', MH3221: 'AREA 53', MH3222: 'AREA 53',
-    MH3223: 'AREA 53', MH3252: 'AREA 61', MH3253: 'AREA 61', MH3254: 'AREA 61', MH3255: 'AREA 61',
-    MH4042: 'AREA 82', MH3201: 'AREA 50', MH3202: 'AREA 50', MH3203: 'AREA 50', MH3204: 'AREA 50',
-    MH3205: 'AREA 50', MH4001: 'AREA 51', MH4005: 'AREA 52', MH27142: 'AREA 54', MH4069: 'AREA 49',
-    M22402: 'AREA 52', MH3287: 'AREA 82', MH3288: 'AREA 82', AR55: 'AREA 55', AR84: 'AREA 84',
-    AR49: 'AREA 49', AR53: 'AREA 53', MH3290: 'AREA 82', MH3293: 'AREA 82', MH3294: 'AREA 82',
-    MH3295: 'AREA 82', MH3296: 'AREA 82', MH3297: 'AREA 82', MH3291: 'AREA 82', MH3292: 'AREA 82',
-    MH3207: 'AREA 52', MH3208: 'AREA 52', MH3209: 'AREA 52', MH3210: 'AREA 52', MH3289: 'AREA 82',
-    MH27147: 'AREA 61'
-  },
+  // Mapa equipo -> área real canónica (cargado desde el perfil de la faena activa).
+  // Si activos_criticos/{codigo}.area existe en Firebase, siempre prevalece.
+  areaPorEquipo: FAENA_ACTIVA.areaPorEquipo || {},
 
   // ---------------------------------------------------------------------------
   // Técnicas de Monitoreo de Condición y equipos de medición asociados
@@ -668,6 +663,8 @@ export const CONFIG_PLANTA = {
       configuracionIa: 'configuracion_ia',
       presencia: 'moncon_presencia_v1',
       auditoria: 'moncon_auditoria_v1',
+      paradasPlanta: 'moncon_paradas_v1',
+      roiConfig: 'moncon_roi_config_v1',
       usuarios: 'usuarios',
       roles: 'roles',
       solicitudes: 'solicitudes'
@@ -684,9 +681,11 @@ export const CONFIG_PLANTA = {
     },
     roles: ['administrador', 'analista', 'usuario'],
     reglaMh: {
-      patron: '^MH\\d{3,6}[A-Z]?$',
-      expresion: /^MH\d{3,6}[A-Z]?$/,
-      descripcion: 'MH + 3 a 6 dígitos + letra opcional'
+      prefijo: _FAENA_COD.prefijo || 'MH',
+      patron: _FAENA_COD.patron || '^MH\\d{3,6}[A-Z]?$',
+      expresion: _FAENA_COD.expresion instanceof RegExp ? _FAENA_COD.expresion : new RegExp(_FAENA_COD.patron || '^MH\\d{3,6}[A-Z]?$'),
+      ejemplo: _FAENA_COD.ejemplo || 'MH2704',
+      descripcion: _FAENA_COD.descripcion || 'MH + 3 a 6 dígitos + letra opcional'
     },
     saneamientoId: /[.#$\[\]\/]/g
   },
@@ -746,7 +745,7 @@ export const CONFIG_PLANTA = {
     periodosAnalisis: ['ALL', '12', '6', '3'],
     prefijos: { hallazgo: 'H-', avisoSap: 'A1 ', pms: 'PMS', cicloReporte: 'CIC-', rul: 'RUL-', dynamox: 'DYN-', sap: 'SAP-', informeOm: 'INF-OM-', espectroIa: 'ESP-IA-', mapaPlanta: 'MAPA-' },
     mapaPlanta: {
-      centro: [-28.29083, -70.81222],
+      centro: [_FAENA_UBI.lat, _FAENA_UBI.lon],
       zoomInicial: 17,
       zoomMax: 20,
       niveles: [
@@ -1045,7 +1044,14 @@ Object.assign(CONFIG_PLANTA, {
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
-  obtenerCatalogoAreas
+  obtenerCatalogoAreas,
+  esCodigoEquipoValido,
+  normalizarCodigoEquipoFaena,
+  tenantPath,
+  tenantCacheKey,
+  esModuloActivo,
+  obtenerUbicacionFaena,
+  obtenerCatalogoProblemas
 });
 
 if (typeof window !== 'undefined') {

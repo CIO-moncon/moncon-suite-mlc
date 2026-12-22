@@ -778,7 +778,7 @@ header .moncon-nav-link {
   font-size: 0.72rem !important;
   font-weight: 600 !important;
   text-decoration: none !important;
-  transition: all 0.15s ease !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
 }
 
 html .moncon-nav-link i,
@@ -827,7 +827,7 @@ html #themeToggle {
   font-size: 0.6875rem !important;
   font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
   white-space: nowrap !important;
 }
 
@@ -1515,7 +1515,8 @@ html.tv-mode .chart-box {
   height: 100%;
   border-radius: 999px;
   background: var(--mp-accent);
-  transition: width 0.25s ease;
+  transition: transform 0.25s ease;
+  transform-origin: left center;
 }
 [data-theme="dark"] .mp-days-bar__fill { background: var(--mp-accent-text); }
 
@@ -1675,4 +1676,581 @@ html .moncon-nav-brand > :is(span, small) { min-width: 0; overflow: hidden; text
   }
   .mp-rango input { width: 100%; min-width: 0; min-height: 44px; }
   .mp-rango > button { grid-column: 1 / -1; min-height: 44px; }
+}
+
+/* =============================================================================
+   ANIMACIONES UI, MENÚ DE MÓDULOS, COLA, RECORRIDO Y ACCESIBILIDAD
+   (Migrados desde JS inline para cumplir arquitectura centralizada)
+   ============================================================================= */
+@keyframes ui-toast-in { from { opacity: 0; transform: translateX(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes ui-toast-out { to { opacity: 0; transform: translateX(16px) scale(0.98); } }
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { to { opacity: 0; } }
+@keyframes ui-pop-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes ui-pop-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes ui-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes ui-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.ui-toast-in { animation: ui-toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ui-toast-out { animation: ui-toast-out 0.2s ease-in both; }
+.ui-fade-in { animation: ui-fade-in 0.18s ease-out both; }
+.ui-fade-out { animation: ui-fade-out 0.16s ease-in both; }
+.ui-pop-in { animation: ui-pop-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ui-pop-out { animation: ui-pop-out 0.16s ease-in both; }
+.ui-progress { transform-origin: left center; animation: ui-progress linear both; }
+.ui-shake { animation: ui-shake 0.32s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast-in, .ui-toast-out, .ui-fade-in, .ui-fade-out, .ui-pop-in, .ui-pop-out, .ui-shake { animation-duration: 1ms; }
+  .ui-progress { animation: none; }
+}
+
+/* Auto-crecimiento nativo de textareas (sin forced reflow JS) */
+html.has-field-sizing textarea:not([data-no-autogrow="1"]) {
+  field-sizing: content;
+  min-height: 4rem;
+  max-height: 42rem;
+}
+html.has-field-sizing textarea#panchaDescInput { max-height: 10rem; }
+
+/* Enlace de salto para navegación por teclado */
+.mp-skip-link {
+  position: fixed;
+  top: -100%;
+  left: 1rem;
+  z-index: 10002;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: #0369a1;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+.mp-skip-link:focus {
+  top: 0.75rem;
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Avisos (toast) y confirmación en Modo Oscuro */
+html[data-theme="dark"] [data-ui-toast] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65); }
+html[data-theme="dark"] [data-ui-toast] p { color: var(--mp-text); }
+html[data-theme="dark"] [data-ui-toast] p.uppercase { color: var(--mp-text-muted); }
+html[data-theme="dark"] [data-ui-toast] > button { color: var(--mp-text-muted); }
+html[data-theme="dark"] [data-ui-toast] > button:hover { color: var(--mp-text); background-color: var(--mp-surface-2); }
+html[data-theme="dark"] [data-ui-dialog] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85); }
+html[data-theme="dark"] [data-ui-dialog] h2 { color: var(--mp-text); }
+html[data-theme="dark"] [data-ui-dialog] [data-ui-message] { color: var(--mp-text-muted); }
+html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel] { background-color: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text-muted); }
+html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel]:hover { background-color: var(--mp-surface-2); color: var(--mp-text); }
+
+/* Cajón desplegable global de módulos */
+.moncon-modules-wrap { position: relative; z-index: 60; }
+.moncon-modules-panel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  min-width: 248px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--mp-surface, #131c2e);
+  color: var(--mp-text, #f1f5f9);
+  border: 1px solid var(--mp-border, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  display: none;
+  gap: 2px;
+  z-index: 9999;
+}
+.moncon-modules-panel.is-open { display: grid; }
+html[data-skin="hark"] .moncon-modules-panel {
+  border-radius: 20px;
+  background: var(--hark-data-bg, rgba(29, 29, 31, 0.92));
+  backdrop-filter: blur(28px) saturate(1.5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+}
+.moncon-modules-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--mp-text, #f1f5f9);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.moncon-modules-item:hover { background: var(--mp-surface-2, rgba(148, 163, 184, 0.16)); }
+.moncon-modules-item i { width: 16px; text-align: center; opacity: 0.85; }
+.moncon-modules-item.is-active {
+  font-weight: 700;
+  background: var(--mp-accent-bg, rgba(2, 132, 199, 0.18));
+  color: var(--mp-accent-text, #38bdf8);
+}
+.moncon-modules-skin-toggle {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mp-border, rgba(148, 163, 184, 0.25));
+  font-size: 0.78rem;
+  color: var(--mp-text-muted, #94a3b8);
+}
+
+/* Botón Vista Mandante */
+.mp-mandante-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.72rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.mp-mandante-btn:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+.mp-mandante-btn.is-active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* Banner de cola de importación */
+.moncon-cola-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(560px, 92vw);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.moncon-cola-banner__text { flex: 1 1 240px; }
+.moncon-cola-banner__link {
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: #0284c7;
+  color: #ffffff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.moncon-cola-banner__close { background: transparent; border: 0; color: inherit; font-size: 18px; cursor: pointer; padding: 0 4px; }
+
+/* Recorrido guiado y panel de novedades */
+.moncon-tour-focus {
+  position: fixed;
+  z-index: 9998;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.62);
+  outline: 2px solid #38bdf8;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  pointer-events: none;
+}
+.moncon-tour-popover {
+  position: fixed;
+  z-index: 9999;
+  max-width: 320px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mp-surface, #131c2e);
+  color: var(--mp-text, #f1f5f9);
+  border: 1px solid var(--mp-border, #334155);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+.moncon-tour-step { font-size: 11px; color: var(--mp-text-muted, #94a3b8); }
+.moncon-tour-title { font-weight: 700; margin: 2px 0 4px; }
+.moncon-tour-body { opacity: 0.9; line-height: 1.4; }
+.moncon-tour-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.moncon-tour-skip { font-size: 12px; opacity: 0.75; padding: 4px 8px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.moncon-tour-next { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: #0284c7; color: #fff; border: 0; cursor: pointer; }
+
+.moncon-novedades-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 12px 12px;
+  background: rgba(2, 6, 23, 0.58);
+}
+.moncon-novedades-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: 75vh;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--mp-surface, #131c2e);
+  color: var(--mp-text, #f1f5f9);
+  border: 1px solid var(--mp-border, #334155);
+  padding: 14px 16px;
+}
+.moncon-novedades-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.moncon-novedades-close { margin-left: auto; font-size: 12px; opacity: 0.8; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.moncon-novedades-list { font-size: 13px; }
+.moncon-novedades-ul { list-style: none; margin: 0; padding: 0; }
+.moncon-novedades-item { padding: 8px 0; border-bottom: 1px solid var(--mp-border, rgba(148, 163, 184, 0.2)); }
+.moncon-novedades-date { font-size: 11px; color: var(--mp-text-muted, #94a3b8); }
+.moncon-novedades-badge { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; border: 1px solid #38bdf8; color: #38bdf8; margin-right: 6px; }
+
+/* =============================================================================
+   TEMA INDUSTRIAL PRECISION ISA-101 (Por defecto: data-skin="industrial")
+   Superficies mate neutras, alto contraste WCAG, cero blur pesado en datos,
+   color reservado exclusivamente al semáforo ISO 20816 / ISA-18.2.
+   Mayor especificidad que css/tema-dia.css para ganar siempre en cascada.
+   ============================================================================= */
+html[data-skin="industrial"] {
+  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --dia-glass-blur: 0px;
+  --dia-glass-radius: 8px;
+}
+
+html[data-skin="industrial"][data-theme="dark"],
+html[data-skin="industrial"][data-tema-efectivo="dark"],
+html[data-skin="industrial"][data-fase-dia][data-theme="dark"],
+html[data-skin="industrial"][data-modo-tema][data-theme="dark"] {
+  --mp-bg: #070d19;
+  --mp-surface: #0f1a2e;
+  --mp-surface-2: #16243d;
+  --mp-surface-elevated: #1b2c4a;
+  --mp-border: #1f3354;
+  --mp-border-soft: rgba(148, 163, 184, 0.16);
+  --mp-text: #f1f5f9;
+  --mp-text-muted: #94a3b8;
+  --mp-accent: #0284c7;
+  --mp-accent-text: #38bdf8;
+  --mp-accent-bg: rgba(2, 132, 199, 0.18);
+  --mp-accent-border: rgba(56, 189, 248, 0.48);
+  --dia-bg-top: #070d19;
+  --dia-bg-mid: #070d19;
+  --dia-bg-bot: #070d19;
+  --dia-glass-bg: #0f1a2e;
+  --dia-glass-border: #1f3354;
+  --dia-text: #f1f5f9;
+  --dia-text-muted: #94a3b8;
+  --dia-border-strong: #475569;
+  --mp-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 8px 24px -16px rgba(0, 0, 0, 0.8);
+}
+
+html[data-skin="industrial"][data-theme="light"],
+html[data-skin="industrial"][data-tema-efectivo="light"],
+html[data-skin="industrial"][data-fase-dia][data-theme="light"],
+html[data-skin="industrial"][data-modo-tema][data-theme="light"] {
+  --mp-bg: #e2e8f0;
+  --mp-surface: #ffffff;
+  --mp-surface-2: #f1f5f9;
+  --mp-surface-elevated: #ffffff;
+  --mp-border: #cbd5e1;
+  --mp-border-soft: #e2e8f0;
+  --mp-text: #0f172a;
+  --mp-text-muted: #475569;
+  --mp-accent: #0369a1;
+  --mp-accent-text: #0369a1;
+  --mp-accent-bg: rgba(3, 105, 161, 0.1);
+  --mp-accent-border: rgba(3, 105, 161, 0.4);
+  --dia-bg-top: #e2e8f0;
+  --dia-bg-mid: #e2e8f0;
+  --dia-bg-bot: #e2e8f0;
+  --dia-glass-bg: #ffffff;
+  --dia-glass-border: #cbd5e1;
+  --dia-text: #0f172a;
+  --dia-text-muted: #475569;
+  --dia-border-strong: #64748b;
+  --mp-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px -8px rgba(15, 23, 42, 0.14);
+}
+
+html[data-skin="industrial"] body,
+html[data-skin="industrial"] body.ciclo-dia-activo {
+  background: var(--mp-bg) !important;
+  background-image: none !important;
+  color: var(--mp-text) !important;
+  font-family: var(--font-sans);
+}
+
+/* Cabecera sólida de precisión industrial con línea de acento cian */
+html[data-skin="industrial"] header.glass-header {
+  position: sticky !important;
+  top: 0 !important;
+  background: #0b1526 !important;
+  border: 0 !important;
+  border-bottom: 2px solid #0ea5e9 !important;
+  border-radius: 0 !important;
+  margin-top: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 4px 18px -6px rgba(2, 6, 23, 0.65) !important;
+  color: #f8fafc !important;
+}
+html[data-skin="industrial"] header.glass-header #monconMobileNavBtn,
+html[data-skin="industrial"] header.glass-header #diaModoSelect,
+html[data-skin="industrial"] header.glass-header #themeToggle {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #f8fafc;
+  border-radius: 6px;
+}
+html[data-skin="industrial"] header.glass-header #monconMobileNavBtn:hover,
+html[data-skin="industrial"] header.glass-header #themeToggle:hover {
+  background: rgba(14, 165, 233, 0.2);
+  border-color: #38bdf8;
+}
+html[data-skin="industrial"] header.glass-header #diaModoSelect option {
+  background: #0b1526;
+  color: #f8fafc;
+}
+
+/* Tarjetas industriales de precisión (planas, nítidas, radio 8px, sin blur) */
+html[data-skin="industrial"] :is(.mp-card, .glass-card, .dia-tarjeta) {
+  background: var(--mp-surface) !important;
+  border: 1px solid var(--mp-border) !important;
+  border-radius: 8px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: var(--mp-shadow) !important;
+  color: var(--mp-text);
+}
+html[data-skin="industrial"] .mp-card--interactive {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+html[data-skin="industrial"] .mp-card--interactive:hover {
+  transform: translateY(-2px);
+  border-color: #0ea5e9 !important;
+}
+
+/* Normalización de utilidades Tailwind claras dentro de tarjetas en Modo Sala (oscuro) */
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card, .moncon-modules-panel) .text-slate-900,
+html[data-skin="industrial"][data-theme="dark"] h2.text-slate-900 {
+  color: #f1f5f9 !important;
+}
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .text-slate-700,
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .text-slate-500,
+html[data-skin="industrial"][data-theme="dark"] p.text-slate-500 {
+  color: #94a3b8 !important;
+}
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .bg-white,
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .bg-slate-50,
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .bg-slate-100,
+html[data-skin="industrial"][data-theme="dark"] span.bg-white {
+  background-color: #16243d !important;
+  color: #cbd5e1 !important;
+  border-color: #1f3354 !important;
+}
+html[data-skin="industrial"][data-theme="dark"] :is(.mp-card, .glass-card) .border-slate-200,
+html[data-skin="industrial"][data-theme="dark"] .portal-footer {
+  border-color: #1f3354 !important;
+}
+html[data-skin="industrial"][data-theme="dark"] .glass-card input[type="text"],
+html[data-skin="industrial"][data-theme="dark"] .glass-card input[type="search"] {
+  background-color: #0b1526 !important;
+  color: #f1f5f9 !important;
+  border-color: #263d63 !important;
+}
+
+/* Hero técnico con grilla sutil de ingeniería 24x24 */
+html[data-skin="industrial"] .mp-hero {
+  background-color: #0b1526 !important;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(135deg, #0b1526 0%, #12233d 100%) !important;
+  background-size: 24px 24px, 24px 24px, 100% 100% !important;
+  border: 1px solid #1f3354 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 28px -16px rgba(2, 6, 23, 0.72) !important;
+}
+html[data-skin="industrial"] .kpi-exec-card {
+  background: rgba(15, 26, 46, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-left: 3px solid #0ea5e9 !important;
+  border-radius: 8px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-skin="industrial"] .kpi-exec-card:hover {
+  background: rgba(22, 36, 61, 0.95) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  border-left-color: #38bdf8 !important;
+}
+html[data-skin="industrial"] .kpi-exec-card--crit {
+  border-left: 4px solid var(--status-crit, #ef4444) !important;
+}
+html[data-skin="industrial"] .kpi-exec-card > div:nth-child(2) {
+  font-family: var(--font-mono);
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  letter-spacing: -0.02em;
+}
+
+/* Barra compacta de Buscador 360° */
+.portal-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 1rem;
+}
+.portal-search-bar__field {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+.portal-search-bar__stats {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.75rem;
+  color: var(--mp-text-muted);
+}
+
+/* Acordeón colapsable del Monitor Operativo Avanzado */
+.mp-ops-details {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.mp-ops-details__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.15rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  color: var(--mp-text);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.mp-ops-details__summary::-webkit-details-marker { display: none; }
+.mp-ops-details__summary:hover { background: var(--mp-surface-2); }
+.mp-ops-details__chev { transition: transform 0.16s ease; }
+.mp-ops-details[open] .mp-ops-details__chev { transform: rotate(180deg); }
+.mp-ops-details__body {
+  padding: 1rem 1.15rem 1.15rem;
+  border-top: 1px solid var(--mp-border);
+}
+
+/* Franja compacta de Triage "Acción Hoy" */
+.portal-triage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  background: rgba(15, 26, 46, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.portal-triage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.portal-triage-item:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(56, 189, 248, 0.5); }
+.portal-triage-item strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: #ffffff; }
+.portal-triage-item--crit { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.16); }
+.portal-triage-item--warn { border-color: rgba(249, 115, 22, 0.45); background: rgba(249, 115, 22, 0.14); }
+
+/* Tablas densas ISA-101 */
+html[data-skin="industrial"] table thead th {
+  background: var(--mp-surface-2);
+  color: var(--mp-text-muted);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--mp-border);
+}
+html[data-skin="industrial"] table tbody td {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--mp-border-soft);
+}
+html[data-skin="industrial"] table tbody tr:hover {
+  background: var(--mp-row-hover, rgba(56, 189, 248, 0.08));
+}
+
+/* Botones industriales */
+html[data-skin="industrial"] .mp-btn {
+  border-radius: 6px;
+  font-weight: 600;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+html[data-skin="industrial"] .mp-btn--primary {
+  background: var(--mp-accent);
+  border-color: var(--mp-accent);
+  color: #ffffff;
+}
+
+/* Contraste AAA en pantalla de login #authGate */
+html[data-skin="industrial"] #authGate input:focus,
+html[data-skin="industrial"] #authGate input:focus-visible {
+  outline: none;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25);
+}
+html[data-skin="industrial"] #authGate button[type="submit"] {
+  background: #0369a1;
+  color: #ffffff;
+  border-radius: 6px;
+  min-height: 44px;
+  font-weight: 700;
+}
+html[data-skin="industrial"] #authGate button[type="submit"]:hover {
+  background: #0284c7;
+}
+html[data-skin="industrial"] #authGate a,
+html[data-skin="industrial"] #authGate button[type="button"]:not(#authToggle) {
+  color: #0369a1;
+}
+
+/* Modo Vista Mandante: presentación ejecutiva limpia sin controles de edición */
+html.mandante-view #editModeToggle,
+html.mandante-view [data-moncon-write="1"],
+html.mandante-view [data-mandante-hide="1"],
+html.mandante-view #panchaFloatingRoot {
+  display: none !important;
+}
+
+/* Reducción de blur en dispositivos móviles para mejor FPS y batería */
+@media (max-width: 768px) {
+  html[data-skin="hark"] .glass-card,
+  html[data-skin="hark"] .mp-card,
+  html[data-skin="hark"] .moncon-modules-panel {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }

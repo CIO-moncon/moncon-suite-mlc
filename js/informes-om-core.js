@@ -13,7 +13,7 @@
 // indexado).
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-22l';
 import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-21u';
 
 export const VENTANA_HISTORIAL_OM = 400;

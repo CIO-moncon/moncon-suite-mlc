@@ -10,7 +10,7 @@ import {
   set
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
 import {
   getPendingReports,
@@ -212,6 +212,9 @@ export async function syncSingleReport(reportId) {
       tecnica: report.tecnica || 'Inspección Visual',
       criticidad: report.criticidad || 'ALERTA',
       condicion: report.condicion || 'ACTIVO',
+      condicionOperacional: report.condicionOperacional || 'Plena carga',
+      modoFalla: report.modoFalla || '',
+      valorAntes: report.valorAntes || '',
       estado: 'ACTIVO',
       fecha: report.fecha,
       hora: report.hora || '',

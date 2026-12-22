@@ -8,8 +8,8 @@
 // bajar el CSV con el nombre que Importar reconoce solo.
 // ============================================================================
 import { db, ref } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-21u';
 import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-21v';
 import {
@@ -17,6 +17,7 @@ import {
   lecturasDiariasTendencia, nombreArchivoListo
 } from './dynamox-tendencias-core.js?v=2026-12-22c';
 import { EJEMPLO_MH3304_CSV, EJEMPLO_MH3304_NOMBRE } from './dynamox-prueba-ejemplo.js?v=2026-12-22a';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_SENSORES = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';
@@ -25,7 +26,7 @@ const NODO_HUELLAS = COL.dynamoxHuellasV2 || 'dynamox_huellas_v2';
 const EJES = [['ejeX', 'X horizontal', '#2563eb'], ['ejeY', 'Y axial', '#d97706'], ['ejeZ', 'Z vertical', '#059669']];
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
 
 let sensores = [];
@@ -259,7 +260,7 @@ function enlazar() {
     $('dpSensor').setAttribute('aria-invalid', actual.sensor || !t ? 'false' : 'true');
     evaluar();
   });
-  $('dpAlerta').addEventListener('input', () => dibujar((actual && actual.lecturas) || []));
+  $('dpAlerta').addEventListener('input', debounce(() => dibujar((actual && actual.lecturas) || []), 140));
   $('dpComparar').addEventListener('click', comparar);
   $('dpDescargar').addEventListener('click', descargar);
   dibujar([]);

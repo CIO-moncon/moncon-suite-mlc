@@ -7,8 +7,9 @@
 // ============================================================================
 
 import { db, ref, set, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-22h';
+import { escapeHtml } from './utils.js?v=2026-12-22f';
 
 const PATH_PANCHA_CFG = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseConfig) || 'configuracion_ia/pancha';
 
@@ -16,9 +17,7 @@ function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
 }
 
-function escapeHtml(str) {
-  return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+// escapeHtml centralizado en ./utils.js
 
 function badgeClaseEstado(estado) {
   const s = String(estado || '').toUpperCase();

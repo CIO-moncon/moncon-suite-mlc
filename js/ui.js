@@ -8,10 +8,8 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import './pancha-widget.js?v=2026-12-21a';
-import { iniciarPaleta } from './paleta-comandos.js?v=2026-12-22b';
-import { iniciarRecorridoYNovedades } from './recorrido-novedades.js?v=2026-12-22a';
+import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-22l';
+import { escapeHtml as escapeText } from './utils.js?v=2026-12-22f';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -50,85 +48,8 @@ const TONES = {
 const DURATIONS = { success: 3600, info: 4200, warning: 6000, error: 7000 };
 
 function injectStyles() {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    @keyframes ui-toast-in { from { opacity: 0; transform: translateX(16px) scale(0.98); } to { opacity: 1; transform: none; } }
-    @keyframes ui-toast-out { to { opacity: 0; transform: translateX(16px) scale(0.98); } }
-    @keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes ui-fade-out { to { opacity: 0; } }
-    @keyframes ui-pop-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
-    @keyframes ui-pop-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
-    @keyframes ui-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-    @keyframes ui-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-    .ui-toast-in { animation: ui-toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-    .ui-toast-out { animation: ui-toast-out 0.2s ease-in both; }
-    .ui-fade-in { animation: ui-fade-in 0.18s ease-out both; }
-    .ui-fade-out { animation: ui-fade-out 0.16s ease-in both; }
-    .ui-pop-in { animation: ui-pop-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-    .ui-pop-out { animation: ui-pop-out 0.16s ease-in both; }
-    .ui-progress { transform-origin: left center; animation: ui-progress linear both; }
-    .ui-shake { animation: ui-shake 0.32s ease-in-out; }
-    @media (prefers-reduced-motion: reduce) {
-      .ui-toast-in, .ui-toast-out, .ui-fade-in, .ui-fade-out, .ui-pop-in, .ui-pop-out, .ui-shake { animation-duration: 1ms; }
-      .ui-progress { animation: none; }
-    }
-
-    /* Restricción infalible para logos de cabecera */
-    header img, .glass-header img, img[src*="logo-cpf"] { max-height: 44px !important; width: auto !important; object-fit: contain !important; }
-    .moncon-topnav { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important; gap: 0.5rem 1rem !important; width: 100% !important; order: -1 !important; padding-bottom: 0.6rem !important; margin-bottom: 0.35rem !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; }
-    .moncon-nav-brand { display: flex !important; align-items: center !important; gap: 0.6rem !important; min-width: 0 !important; margin-right: auto !important; }
-    .moncon-nav-brand img { max-height: 28px !important; height: 28px !important; width: auto !important; flex: 0 0 auto !important; object-fit: contain !important; padding: 0.15rem !important; border-radius: 0.375rem !important; background: #FFFFFF !important; }
-    .moncon-nav-brand span { color: #F8FAFC !important; font-size: 0.8125rem !important; font-weight: 800 !important; letter-spacing: 0.04em !important; white-space: nowrap !important; }
-    .moncon-nav-brand small { color: #94A3B8 !important; font-size: 0.6875rem !important; white-space: nowrap !important; }
-    .moncon-nav-controls { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 0.5rem 0.75rem !important; }
-    .moncon-nav-links { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 0.35rem !important; }
-    .moncon-nav-link { display: inline-flex !important; align-items: center !important; gap: 0.4rem !important; padding: 0.3rem 0.65rem !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; border-radius: 0.5rem !important; color: #F8FAFC !important; background: rgba(255, 255, 255, 0.08) !important; font-size: 0.72rem !important; font-weight: 600 !important; text-decoration: none !important; transition: all 0.15s ease !important; }
-    .moncon-nav-link i { color: #7DD3FC !important; font-size: 0.75rem !important; }
-    .moncon-nav-link:hover { color: #FFFFFF !important; background: rgba(255, 255, 255, 0.18) !important; border-color: rgba(255, 255, 255, 0.35) !important; }
-    .moncon-nav-link.is-active { color: #FFFFFF !important; background: #0284C7 !important; border-color: #38BDF8 !important; font-weight: 700 !important; box-shadow: 0 0 14px rgba(2, 132, 199, 0.45) !important; }
-    .moncon-nav-link.is-active i { color: #FFFFFF !important; }
-    .moncon-nav-actions, #themeToggleSlot { display: flex !important; align-items: center !important; gap: 0.35rem !important; }
-    #themeToggle { display: inline-flex !important; align-items: center !important; gap: 0.4rem !important; padding: 0.3rem 0.75rem !important; border-radius: 9999px !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; background: rgba(255, 255, 255, 0.10) !important; color: #F8FAFC !important; font-size: 0.6875rem !important; font-weight: 600 !important; cursor: pointer !important; transition: all 0.15s ease !important; white-space: nowrap !important; }
-    #themeToggle:hover { background: rgba(255, 255, 255, 0.20) !important; border-color: rgba(255, 255, 255, 0.35) !important; color: #FFFFFF !important; }
-
-    /* Avisos (toast) y confirmación en Modo Sala de Control: siguen los tokens del tema.
-       Solo aplican con data-theme="dark"; el Modo Terreno conserva su estilo original. */
-    html[data-theme="dark"] [data-ui-toast] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65); }
-    html[data-theme="dark"] [data-ui-toast] p { color: var(--mp-text); }
-    html[data-theme="dark"] [data-ui-toast] p.uppercase { color: var(--mp-text-muted); }
-    html[data-theme="dark"] [data-ui-toast] > button { color: var(--mp-text-muted); }
-    html[data-theme="dark"] [data-ui-toast] > button:hover { color: var(--mp-text); background-color: var(--mp-surface-2); }
-    html[data-theme="dark"] [data-ui-toast-tone="success"] .bg-emerald-500 { background-color: var(--status-ok); }
-    html[data-theme="dark"] [data-ui-toast-tone="info"] .bg-blue-600 { background-color: var(--status-info); }
-    html[data-theme="dark"] [data-ui-toast-tone="warning"] .bg-amber-500 { background-color: var(--status-warn); }
-    html[data-theme="dark"] [data-ui-toast-tone="error"] .bg-rose-500 { background-color: var(--status-crit); }
-    html[data-theme="dark"] [data-ui-toast-tone="success"] .bg-emerald-50 { background-color: var(--status-ok-bg); border-color: var(--status-ok-border); }
-    html[data-theme="dark"] [data-ui-toast-tone="success"] .text-emerald-600 { color: var(--status-ok); }
-    html[data-theme="dark"] [data-ui-toast-tone="info"] .bg-blue-50 { background-color: var(--status-info-bg); border-color: var(--status-info-border); }
-    html[data-theme="dark"] [data-ui-toast-tone="info"] .text-blue-700 { color: var(--status-info); }
-    html[data-theme="dark"] [data-ui-toast-tone="warning"] .bg-amber-50 { background-color: var(--status-warn-bg); border-color: var(--status-warn-border); }
-    html[data-theme="dark"] [data-ui-toast-tone="warning"] .text-amber-700 { color: var(--status-warn); }
-    html[data-theme="dark"] [data-ui-toast-tone="error"] .bg-rose-50 { background-color: var(--status-crit-bg); border-color: var(--status-crit-border); }
-    html[data-theme="dark"] [data-ui-toast-tone="error"] .text-rose-600 { color: var(--status-crit); }
-    html[data-theme="dark"] [data-ui-dialog] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85); }
-    html[data-theme="dark"] [data-ui-dialog] h2 { color: var(--mp-text); }
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-message] { color: var(--mp-text-muted); }
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel] { background-color: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text-muted); }
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel]:hover { background-color: var(--mp-surface-2); color: var(--mp-text); }
-    html[data-theme="dark"] [data-ui-dialog] .border-t-blue-600 { border-top-color: var(--status-info); }
-    html[data-theme="dark"] [data-ui-dialog] .border-t-rose-500 { border-top-color: var(--status-crit); }
-    html[data-theme="dark"] [data-ui-dialog] .text-blue-700 { color: var(--status-info); }
-    html[data-theme="dark"] [data-ui-dialog] .text-rose-600 { color: var(--status-crit); }
-    html[data-theme="dark"] [data-ui-dialog] .bg-blue-50 { background-color: var(--status-info-bg); border-color: var(--status-info-border); }
-    html[data-theme="dark"] [data-ui-dialog] .bg-rose-50 { background-color: var(--status-crit-bg); border-color: var(--status-crit-border); }
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-blue-600,
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-blue-600:hover { background-color: var(--status-info); color: #FFFFFF; }
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-rose-600,
-    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-rose-600:hover { background-color: var(--status-crit); color: #FFFFFF; }
-  `;
-  document.head.appendChild(style);
+  // Los estilos viven centralizados en css/theme.css (Industrial Precision UI).
+  return;
 }
 
 function toastStack() {
@@ -293,13 +214,76 @@ function confirmDialog(options = {}) {
   });
 }
 
-function escapeText(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function promptDialog(options = {}) {
+  injectStyles();
+  if (openDialog) openDialog.resolve(null);
+
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.dataset.uiDialog = '1';
+    overlay.className = 'fixed inset-0 z-[10001] bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
+    const inputType = options.inputType === 'number' ? 'number' : 'text';
+    overlay.innerHTML = `
+      <div role="dialog" aria-modal="true" aria-labelledby="uiPromptTitle" class="w-full max-w-md rounded-2xl bg-white border border-slate-200 border-t-4 border-t-blue-600 shadow-[0_30px_80px_-20px_rgba(2,6,23,0.55)] p-6 ui-pop-in">
+        <div class="space-y-2">
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Entrada requerida</p>
+          <h2 id="uiPromptTitle" class="text-base font-extrabold text-slate-900 leading-tight"></h2>
+          <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line" data-ui-message></p>
+          <input data-ui-input type="${inputType}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+        </div>
+        <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-ui-cancel class="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition">
+            ${escapeText(options.cancelText || 'Cancelar')}
+          </button>
+          <button type="button" data-ui-confirm class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition">
+            ${escapeText(options.confirmText || 'Aceptar')}
+          </button>
+        </div>
+      </div>
+    `;
+
+    overlay.querySelector('#uiPromptTitle').textContent = options.title || 'Ingresar valor';
+    overlay.querySelector('[data-ui-message]').textContent = options.message || '';
+    const input = overlay.querySelector('[data-ui-input]');
+    input.value = options.defaultValue == null ? '' : String(options.defaultValue);
+    if (options.placeholder) input.placeholder = String(options.placeholder);
+
+    const dialogBox = overlay.firstElementChild;
+    const cancelBtn = overlay.querySelector('[data-ui-cancel]');
+    const confirmBtn = overlay.querySelector('[data-ui-confirm]');
+
+    const finish = (result) => {
+      if (!openDialog || openDialog.overlay !== overlay) return;
+      openDialog = null;
+      document.removeEventListener('keydown', onKey, true);
+      dialogBox.classList.remove('ui-pop-in');
+      dialogBox.classList.add('ui-pop-out');
+      overlay.classList.remove('ui-fade-in');
+      overlay.classList.add('ui-fade-out');
+      setTimeout(() => overlay.remove(), 160);
+      resolve(result);
+    };
+
+    const onKey = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); finish(null); }
+      if (event.key === 'Enter' && document.activeElement !== cancelBtn) { event.preventDefault(); finish(input.value); }
+    };
+
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) finish(null);
+    });
+    cancelBtn.addEventListener('click', () => finish(null));
+    confirmBtn.addEventListener('click', () => finish(input.value));
+    document.addEventListener('keydown', onKey, true);
+
+    document.body.appendChild(overlay);
+    openDialog = { overlay, resolve: finish };
+    input.focus();
+    input.select();
+  });
 }
+
+// escapeHtml importado desde utils.js como escapeText
 
 // ============================================================================
 // CABECERA Y NAVEGACIÓN ÚNICAS
@@ -365,23 +349,9 @@ function buildNav() {
   sub.textContent = identidad.subtitulo;
   brand.append(logo, name, sub);
 
-  // Fila de controles alineados: enlaces de navegación + botón de tema juntos
+  // Fila de controles alineados; las pestañas de módulos viven en el cajón "Menú"
   const controls = document.createElement('div');
   controls.className = 'moncon-nav-controls';
-
-  const links = document.createElement('div');
-  links.className = 'moncon-nav-links';
-  CONFIG_PLANTA.navegacion.forEach((item) => {
-    const link = document.createElement('a');
-    link.href = item.href;
-    link.dataset.nav = item.id;
-    link.className = 'moncon-nav-link';
-    link.innerHTML = `<i class="fa-solid ${item.icono}" aria-hidden="true"></i><span>${escapeText(item.etiqueta)}</span>`;
-    if (Array.isArray(item.roles) && item.roles.length) {
-      link.setAttribute('data-roles', item.roles.join(','));
-    }
-    links.appendChild(link);
-  });
 
   const actions = document.createElement('div');
   actions.className = 'moncon-nav-actions';
@@ -393,7 +363,6 @@ function buildNav() {
   slot.className = 'flex items-center gap-1.5';
   actions.append(presenceSlot, slot);
 
-  // Todas las pestañas de módulos viven en el cajón "Menú" para mantener la barra superior compacta
   controls.append(actions);
   nav.append(brand, controls);
   return nav;
@@ -491,6 +460,9 @@ function setTheme(theme) {
   try { localStorage.setItem(THEME_KEY, value); } catch (e) {}
   if (currentTheme() !== value) applyTheme(value);
   else updateThemeToggle();
+  if (window.MonconTemaDia && typeof window.MonconTemaDia.aplicarTemaDia === 'function') {
+    window.MonconTemaDia.aplicarTemaDia(value === 'dark' ? 'oscuro' : 'claro');
+  }
   return value;
 }
 
@@ -498,29 +470,69 @@ function toggleTheme() {
   return setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
 }
 
+const MANDANTE_KEY = 'moncon_mandante_view_v1';
+
+function isMandanteView() {
+  try { return sessionStorage.getItem(MANDANTE_KEY) === '1'; } catch (_) { return false; }
+}
+
+function updateMandanteToggle() {
+  const active = isMandanteView();
+  document.documentElement.classList.toggle('mandante-view', active);
+  const btn = document.getElementById('mandanteViewToggle');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', String(active));
+  btn.title = active
+    ? 'Salir de Vista Mandante (mostrar herramientas de edición y módulos)'
+    : 'Activar Vista Mandante (pantalla ejecutiva limpia para reuniones con CMP)';
+  btn.innerHTML = active
+    ? '<i class="fa-solid fa-eye-slash" aria-hidden="true"></i><span>Salir Mandante</span>'
+    : '<i class="fa-solid fa-tv" aria-hidden="true"></i><span>Vista Mandante</span>';
+  btn.classList.toggle('is-active', active);
+}
+
+function setMandanteView(on) {
+  try { sessionStorage.setItem(MANDANTE_KEY, on ? '1' : '0'); } catch (_) {}
+  if (on && isEditMode()) setEditMode(false);
+  updateMandanteToggle();
+  document.dispatchEvent(new CustomEvent('moncon-mandante-change', { detail: { active: !!on } }));
+  toast(on ? 'Vista Mandante activada (solo lectura ejecutiva).' : 'Vista operativa restaurada.', { type: 'info' });
+  return !!on;
+}
+
+function toggleMandanteView() {
+  return setMandanteView(!isMandanteView());
+}
+
+function mountMandanteToggle() {
+  const slot = document.getElementById('themeToggleSlot');
+  if (!slot) return;
+  if (!document.getElementById('mandanteViewToggle')) {
+    const btn = document.createElement('button');
+    btn.id = 'mandanteViewToggle';
+    btn.type = 'button';
+    btn.className = 'mp-mandante-btn';
+    btn.addEventListener('click', () => toggleMandanteView());
+    slot.appendChild(btn);
+  }
+  updateMandanteToggle();
+}
+
 function mountThemeToggle() {
   const existing = document.getElementById('themeToggle');
   if (existing) existing.remove();
-  mountEditModeToggle();
-  return;
-  if (false) {
-    updateThemeToggle();
-    return;
-  }
   const slot = document.getElementById('themeToggleSlot');
-  if (!slot) return;
-
-  const btn = document.createElement('button');
-  btn.id = 'themeToggle';
-  btn.type = 'button';
-  btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-sm cursor-pointer select-none';
-  btn.addEventListener('click', () => { toggleTheme(); });
-  // En skin Hark el selector Automático ya cubre claro/oscuro; no duplicar "Modo Sala / Modo Terreno"
-  if (document.documentElement.getAttribute('data-skin') !== 'hark') {
+  if (slot) {
+    const btn = document.createElement('button');
+    btn.id = 'themeToggle';
+    btn.type = 'button';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition';
+    btn.addEventListener('click', () => toggleTheme());
     slot.appendChild(btn);
     updateThemeToggle();
   }
   mountEditModeToggle();
+  mountMandanteToggle();
 }
 
 // ============================================================================
@@ -541,9 +553,13 @@ function isEditMode() {
 
 function tagWriteControls(root = document) {
   if (!root || !root.querySelectorAll) return;
-  const nodes = root.querySelectorAll('button, input[type="submit"], [data-write-action="1"]');
+  const selector = 'button:not([data-moncon-write-checked]), input[type="submit"]:not([data-moncon-write-checked]), [data-write-action="1"]:not([data-moncon-write-checked])';
+  const nodes = root.matches && root.matches(selector)
+    ? [root, ...root.querySelectorAll(selector)]
+    : root.querySelectorAll(selector);
   nodes.forEach((el) => {
-    if (el.id === 'editModeToggle' || el.id === 'paletaComandosBtn' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
+    el.setAttribute('data-moncon-write-checked', '1');
+    if (el.id === 'editModeToggle' || el.id === 'mandanteViewToggle' || el.id === 'paletaComandosBtn' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
     if (el.closest('#authGate') || el.closest('#monconConfirmBackdrop')) return;
     if (el.getAttribute('data-write-action') === '1') {
       el.setAttribute('data-moncon-write', '1');
@@ -629,23 +645,8 @@ document.addEventListener('click', (ev) => {
   toast('Modo solo lectura activo. Activa "Modo edición" en la barra superior para modificar datos.', { type: 'warning' });
 }, true);
 
-if (typeof MutationObserver !== 'undefined') {
-  let writeTagTimer = null;
-  const writeObs = new MutationObserver(() => {
-    if (writeTagTimer) return;
-    writeTagTimer = setTimeout(() => {
-      writeTagTimer = null;
-      tagWriteControls(document);
-    }, 250);
-  });
-  if (document.body) {
-    writeObs.observe(document.body, { childList: true, subtree: true });
-  } else {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (document.body) writeObs.observe(document.body, { childList: true, subtree: true });
-    }, { once: true });
-  }
-}
+// El observador unificado (controles de escritura + paginación + data-label)
+// vive más abajo en initUnifiedDomObserver().
 
 // ============================================================================
 // PRESENCIA MULTIUSUARIO EN TIEMPO REAL (estilo OneDrive / Google Docs)
@@ -1157,12 +1158,6 @@ onAuthStateChanged(auth, (user) => {
   tryStartPresence();
 });
 
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && presenceSessionRef) {
-    publishPresence();
-  }
-});
-
 const handlePageUnload = () => {
   if (presenceSessionRef) {
     try { remove(presenceSessionRef); } catch (e) {}
@@ -1187,12 +1182,16 @@ if (document.readyState === 'loading') {
 window.MonconUI = {
   toast,
   confirm: confirmDialog,
+  prompt: promptDialog,
   getTheme: currentTheme,
   setTheme,
   toggleTheme,
   isEditMode,
   setEditMode,
   toggleEditMode,
+  isMandanteView,
+  setMandanteView,
+  toggleMandanteView,
   renderShell,
   markActiveNav,
   marcarEdicion,
@@ -1202,17 +1201,43 @@ window.MonconUI = {
 };
 
 // ============================================================================
-// Paginación progresiva automática para tablas extensas (rendimiento DOM)
-// Oculta filas excedentes (> 60) con botón "Mostrar 50 más" sin romper filtros
+// Observador DOM unificado (controles de escritura + paginación + data-label)
+// Reemplaza los múltiples MutationObserver globales en document.body por uno
+// solo incremental con limpieza en pagehide.
 // ============================================================================
-(function initAutoTablePagination() {
+(function initUnifiedDomObserver() {
   const PAGE_SIZE = 50;
   const THRESHOLD = 60;
+  const TABLE_TAGS = /^(TABLE|THEAD|TBODY|TR)$/;
   const tableLimits = new WeakMap();
+  const pendingWriteRoots = new Set();
   let scanTimer = null;
+  let writeTimer = null;
+  let unifiedObs = null;
+
+  function applyResponsiveLabels(table) {
+    if (!table || !table.closest || !table.closest('.table-wrap')) return;
+    const thead = table.tHead;
+    if (!thead || !thead.rows.length) return;
+    const names = Array.from(thead.rows[0].cells).map((th) => (th.textContent || '').trim());
+    if (!names.length) return;
+    Array.from(table.tBodies || []).forEach((tb) => {
+      Array.from(tb.rows || []).forEach((tr) => {
+        Array.from(tr.cells || []).forEach((td, i) => {
+          if (td.tagName !== 'TD') return;
+          if (!td.textContent.trim() && !td.querySelector('img, svg, i, button')) {
+            td.classList.add('is-empty');
+          } else if (names[i] && !td.hasAttribute('data-label')) {
+            td.setAttribute('data-label', names[i]);
+          }
+        });
+      });
+    });
+  }
 
   function applyPaginationToTable(table) {
     if (!table || table.dataset.noAutoPaginate === 'true') return;
+    applyResponsiveLabels(table);
     const tbody = table.tBodies && table.tBodies[0];
     if (!tbody) return;
     const rows = Array.from(tbody.rows || []);
@@ -1285,57 +1310,74 @@ window.MonconUI = {
     scanTimer = setTimeout(scanTables, 180);
   }
 
-  const TABLE_TAGS = /^(TABLE|THEAD|TBODY|TR)$/;
-
-  function hasTableNode(nodes) {
-    for (let i = 0; i < nodes.length; i++) {
-      const node = nodes[i];
-      if (node.nodeType !== 1) continue;
-      if (TABLE_TAGS.test(node.tagName) || node.querySelector('table, tr')) return true;
-    }
-    return false;
+  function scheduleWriteTag(node) {
+    if (node) pendingWriteRoots.add(node);
+    if (writeTimer) return;
+    writeTimer = setTimeout(() => {
+      writeTimer = null;
+      const roots = Array.from(pendingWriteRoots);
+      pendingWriteRoots.clear();
+      roots.forEach((r) => {
+        if (r && r.isConnected) tagWriteControls(r);
+      });
+    }, 220);
   }
 
-  function onTableMutations(mutations) {
+  function onMutations(mutations) {
+    let touchedTable = false;
     for (let i = 0; i < mutations.length; i++) {
       const m = mutations[i];
-      if (m.target.nodeType === 1 && TABLE_TAGS.test(m.target.tagName)) return scheduleScan();
-      if (hasTableNode(m.addedNodes) || hasTableNode(m.removedNodes)) return scheduleScan();
+      if (m.target && m.target.nodeType === 1 && TABLE_TAGS.test(m.target.tagName)) touchedTable = true;
+      for (let j = 0; j < m.addedNodes.length; j++) {
+        const node = m.addedNodes[j];
+        if (node.nodeType !== 1) continue;
+        if (!touchedTable && (TABLE_TAGS.test(node.tagName) || (node.querySelector && node.querySelector('table, tr')))) {
+          touchedTable = true;
+        }
+        if (node.tagName === 'BUTTON' || node.tagName === 'INPUT' || node.hasAttribute('data-write-action') || (node.querySelector && node.querySelector('button, input[type="submit"], [data-write-action="1"]'))) {
+          scheduleWriteTag(node);
+        }
+      }
+      if (!touchedTable) {
+        for (let k = 0; k < m.removedNodes.length; k++) {
+          const rnode = m.removedNodes[k];
+          if (rnode.nodeType === 1 && (TABLE_TAGS.test(rnode.tagName) || (rnode.querySelector && rnode.querySelector('table, tr')))) {
+            touchedTable = true;
+            break;
+          }
+        }
+      }
     }
+    if (touchedTable) scheduleScan();
+  }
+
+  function startObserver() {
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+    scanTables();
+    if (!unifiedObs) unifiedObs = new MutationObserver(onMutations);
+    unifiedObs.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      scanTables();
-      const obs = new MutationObserver(onTableMutations);
-      obs.observe(document.body, { childList: true, subtree: true });
-    });
+    document.addEventListener('DOMContentLoaded', startObserver, { once: true });
   } else {
-    scanTables();
-    const obs = new MutationObserver(onTableMutations);
-    obs.observe(document.body, { childList: true, subtree: true });
+    startObserver();
   }
+  window.addEventListener('pagehide', () => {
+    if (unifiedObs) unifiedObs.disconnect();
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted && unifiedObs && document.body) {
+      unifiedObs.observe(document.body, { childList: true, subtree: true });
+    }
+  });
 })();
 
 // ============================================================================
-// Preconnect a Firebase/CDNs + Prefetch inteligente al pasar el puntero
+// Prefetch inteligente al pasar el puntero (preconnect vive estático en <head>)
 // Hace que el cambio entre módulos de la suite se sienta casi instantáneo
 // ============================================================================
 (function initModernNavPerformance() {
-  const preconnectHosts = [
-    'https://www.gstatic.com',
-    'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com',
-    'https://cdnjs.cloudflare.com'
-  ];
-  preconnectHosts.forEach((origin) => {
-    if (document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'preconnect';
-    link.href = origin;
-    link.crossOrigin = 'anonymous';
-    document.head.appendChild(link);
-  });
-
   // Respetar modo ahorro de datos en móviles
   if (navigator.connection && navigator.connection.saveData) return;
 
@@ -1370,16 +1412,19 @@ window.MonconUI = {
 })();
 
 // ============================================================================
-// AUTO-CRECIMIENTO GLOBAL DE TEXTAREAS (escritura manual o rellenado por IA)
+// AUTO-CRECIMIENTO GLOBAL DE TEXTAREAS (field-sizing nativo + fallback rAF)
 // ============================================================================
 (function initAutoGrowTextareas() {
   if (typeof document === 'undefined' || typeof HTMLTextAreaElement === 'undefined') return;
 
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content')) {
+    document.documentElement.classList.add('has-field-sizing');
+    return;
+  }
+
   const esAjustable = (el) => el && el.tagName === 'TEXTAREA' && el.dataset.noAutogrow !== '1';
 
-  // Ajusta varios cuadros en lote: primero todas las escrituras, luego todas las
-  // lecturas y al final las alturas. Así la página se recalcula 2 veces en total,
-  // no 2 veces por cuadro (en Ciclos con tablas grandes costaba ~0,5 s).
+  // Ajusta varios cuadros en lote dentro de requestAnimationFrame (sin reflow por tecla).
   function resizeMany(lista) {
     const els = Array.from(lista).filter(esAjustable);
     if (!els.length) return;
@@ -1399,11 +1444,10 @@ window.MonconUI = {
     });
   }
 
-  function resizeOne(el) { resizeMany([el]); }
-
   const pendientes = new Set();
   let frame = 0;
   function encolar(el) {
+    if (!esAjustable(el)) return;
     pendientes.add(el);
     if (frame) return;
     frame = requestAnimationFrame(() => {
@@ -1418,35 +1462,16 @@ window.MonconUI = {
     resizeMany(document.querySelectorAll('textarea'));
   }
 
-  // Detectar asignación programática .value = "..." (ej. Pancha / regenerar)
-  try {
-    const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
-    if (desc && desc.set && desc.get && !HTMLTextAreaElement.prototype.__monconAutoGrowPatched) {
-      Object.defineProperty(HTMLTextAreaElement.prototype, 'value', {
-        configurable: true,
-        enumerable: desc.enumerable,
-        get() {
-          return desc.get.call(this);
-        },
-        set(val) {
-          desc.set.call(this, val);
-          encolar(this);
-        }
-      });
-      HTMLTextAreaElement.prototype.__monconAutoGrowPatched = true;
-    }
-  } catch (e) {}
-
   document.addEventListener('input', (e) => {
-    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+    if (e.target && e.target.tagName === 'TEXTAREA') encolar(e.target);
   }, true);
 
   document.addEventListener('change', (e) => {
-    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+    if (e.target && e.target.tagName === 'TEXTAREA') encolar(e.target);
   }, true);
 
   document.addEventListener('focus', (e) => {
-    if (e.target && e.target.tagName === 'TEXTAREA') resizeOne(e.target);
+    if (e.target && e.target.tagName === 'TEXTAREA') encolar(e.target);
   }, true);
 
   if (document.readyState === 'loading') {
@@ -1498,9 +1523,7 @@ window.MonconUI = {
     if (!anchor || document.getElementById('monconMobileNavBtn')) return;
 
     const wrap = document.createElement('div');
-    wrap.className = 'relative inline-block';
-    wrap.style.position = 'relative';
-    wrap.style.zIndex = '60';
+    wrap.className = 'relative inline-block moncon-modules-wrap';
 
     const btn = document.createElement('button');
     btn.id = 'monconMobileNavBtn';
@@ -1508,65 +1531,58 @@ window.MonconUI = {
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-label', 'Abrir menú de módulos');
-    btn.className = 'dia-btn inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold';
-    btn.style.cursor = 'pointer';
+    btn.className = 'dia-btn inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold cursor-pointer';
     btn.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i><span>Menú</span>';
 
     const panel = document.createElement('div');
     panel.id = 'monconModulesDropdown';
+    panel.className = 'moncon-modules-panel';
     panel.setAttribute('role', 'menu');
     panel.hidden = true;
-    panel.style.cssText = [
-      'position:absolute',
-      'left:0',
-      'top:calc(100% + 8px)',
-      'min-width:240px',
-      'max-height:70vh',
-      'overflow-y:auto',
-      'padding:8px',
-      'border-radius:20px',
-      'background:var(--hark-data-bg, rgba(29,29,31,0.92))',
-      'backdrop-filter:blur(40px) saturate(1.6)',
-      '-webkit-backdrop-filter:blur(40px) saturate(1.6)',
-      'border:1px solid var(--hark-glass-border, rgba(255,255,255,0.16))',
-      'box-shadow:0 18px 48px rgba(0,0,0,0.32)',
-      'display:grid',
-      'gap:2px',
-      'z-index:9999'
-    ].join(';');
 
     const currentPage = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    const items = Array.isArray(CONFIG_PLANTA.navegacion) ? CONFIG_PLANTA.navegacion : [];
+    const items = (Array.isArray(CONFIG_PLANTA.navegacion) ? CONFIG_PLANTA.navegacion : [])
+      .filter((item) => item && esModuloActivo(item.id));
     items.forEach((item) => {
       const a = document.createElement('a');
       a.href = item.href;
       a.setAttribute('role', 'menuitem');
+      a.className = 'moncon-modules-item';
       const isCurrent = String(item.href || '').toLowerCase().endsWith(currentPage);
       if (isCurrent) {
         a.classList.add('is-active');
         a.setAttribute('aria-current', 'page');
       }
-      a.style.cssText = [
-        'display:flex',
-        'align-items:center',
-        'gap:10px',
-        'padding:10px 14px',
-        'border-radius:14px',
-        'font-size:14px',
-        'font-weight:' + (isCurrent ? '600' : '500'),
-        'text-decoration:none'
-      ].join(';');
-      a.innerHTML = `<i class="fa-solid ${item.icono}" aria-hidden="true" style="width:16px;text-align:center;"></i><span>${escapeText(item.etiqueta)}</span>`;
+      a.innerHTML = `<i class="fa-solid ${item.icono}" aria-hidden="true"></i><span>${escapeText(item.etiqueta)}</span>`;
       if (Array.isArray(item.roles) && item.roles.length) {
         a.setAttribute('data-roles', item.roles.join(','));
       }
       panel.appendChild(a);
     });
 
+    // Opción discreta para alternar entre Tema Industrial ISA-101 y Skin Hark
+    const curSkin = document.documentElement.getAttribute('data-skin') || 'industrial';
+    const nextSkin = curSkin === 'hark' ? 'industrial' : 'hark';
+    const skinBtn = document.createElement('button');
+    skinBtn.type = 'button';
+    skinBtn.setAttribute('role', 'menuitem');
+    skinBtn.className = 'moncon-modules-item moncon-modules-skin-toggle';
+    skinBtn.innerHTML = `<i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Cambiar a ${nextSkin === 'industrial' ? 'Industrial ISA-101' : 'Estilo Hark'}</span>`;
+    skinBtn.addEventListener('click', () => {
+      try {
+        localStorage.setItem('moncon_skin_v2', nextSkin);
+        localStorage.setItem('moncon_skin', nextSkin);
+      } catch (_) {}
+      const url = new URL(location.href);
+      url.searchParams.set('skin', nextSkin);
+      location.href = url.toString();
+    });
+    panel.appendChild(skinBtn);
+
     const toggle = (open) => {
       const next = typeof open === 'boolean' ? open : panel.hidden;
       panel.hidden = !next;
-      panel.style.display = next ? 'grid' : 'none';
+      panel.classList.toggle('is-open', next);
       btn.setAttribute('aria-expanded', next ? 'true' : 'false');
     };
     toggle(false);
@@ -1605,12 +1621,67 @@ window.MonconUI = {
   document.addEventListener('moncon-auth-ready', setup);
 })();
 
-// Buscador rápido (Ctrl+K / lupa de la cabecera)
-try {
-  iniciarPaleta([
-    ...(CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href),
+// Carga diferida de widgets secundarios (PanchItA, buscador Ctrl+K y recorrido)
+// tras validar sesión, para no inflar el arranque inicial ni el login.
+(function initWidgetsDiferidos() {
+  let paletaPromise = null;
+  let widgetsIniciados = false;
+  const itemsPaleta = () => [
+    ...(CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href && esModuloActivo(m.id)),
     { id: 'novedades', href: '#novedades', etiqueta: 'Novedades del sistema', icono: 'fa-bullhorn' },
     { id: 'recorrido ayuda', href: '#recorrido', etiqueta: 'Ver recorrido guiado', icono: 'fa-route' }
-  ]);
-  iniciarRecorridoYNovedades();
-} catch (e) { console.warn('[paleta]', e); }
+  ];
+
+  function asegurarPaleta() {
+    if (!paletaPromise) {
+      paletaPromise = import('./paleta-comandos.js?v=2026-12-22f')
+        .then((mod) => {
+          if (typeof mod.iniciarPaleta === 'function') mod.iniciarPaleta(itemsPaleta());
+          return mod;
+        })
+        .catch((e) => {
+          paletaPromise = null;
+          console.warn('[paleta]', e);
+          return null;
+        });
+    }
+    return paletaPromise;
+  }
+
+  function cargarWidgetsDiferidos() {
+    if (widgetsIniciados) return;
+    widgetsIniciados = true;
+    const arrancar = () => {
+      import('./pancha-widget.js?v=2026-12-21a').catch((e) => console.warn('[pancha]', e));
+      asegurarPaleta();
+      import('./recorrido-novedades.js?v=2026-12-22f')
+        .then((mod) => {
+          if (typeof mod.iniciarRecorridoYNovedades === 'function') mod.iniciarRecorridoYNovedades();
+        })
+        .catch((e) => console.warn('[recorrido]', e));
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(arrancar, { timeout: 1500 });
+    } else {
+      setTimeout(arrancar, 400);
+    }
+  }
+
+  // Atajo temprano: si el usuario pulsa Ctrl+K / Cmd+K antes del idle callback
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || String(e.key || '').toLowerCase() !== 'k') return;
+    if (!window.MonconAuth || !window.MonconAuth.user) return;
+    if (document.getElementById('monconPaleta')) return;
+    e.preventDefault();
+    asegurarPaleta().then(() => {
+      const btn = document.getElementById('paletaComandosBtn');
+      if (btn) btn.click();
+    });
+  });
+
+  if (window.MonconAuth && window.MonconAuth.user) {
+    cargarWidgetsDiferidos();
+  } else {
+    document.addEventListener('moncon-auth-ready', cargarWidgetsDiferidos, { once: true });
+  }
+})();

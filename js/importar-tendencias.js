@@ -9,8 +9,8 @@
 // ============================================================================
 
 import { db, ref, auth } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-21u';
 import {
   prepararVistaPreviaIncremental,
@@ -18,7 +18,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import {
   METRICAS_TENDENCIA,
   leerCsvTendencia,

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
@@ -12,9 +14,7 @@
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
   <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
-  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
   <style>
@@ -74,10 +74,10 @@
       border-left-color: var(--status-crit, #EF4444);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22a" />
-  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -88,13 +88,15 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-22c"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
 </head>
 <body class="con-hero min-h-screen flex flex-col">
+
+  <a href="#mainContent" class="mp-skip-link">Saltar al contenido principal</a>
 
   <div id="authAccessSlot" class="flex items-center gap-2"></div>
 
@@ -107,7 +109,7 @@
           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
           <div id="syncBadge" role="status" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/10 border border-white/15 cursor-help" title="Conectando a Firebase…" aria-label="Conectando a Firebase…">
             <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
-            <span id="syncText" class="sr-only" style="display:none !important">Conectando a Firebase…</span>
+            <span id="syncText" class="sr-only">Conectando a Firebase…</span>
           </div>
         </div>
         <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Monitoreo de condiciones y confiabilidad de activos</p>
@@ -119,14 +121,12 @@
     </div>
   </header>
 
-  <main class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 py-6 space-y-6 flex-1">
+  <main id="mainContent" class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 py-6 space-y-6 flex-1">
 
     <!-- HERO / PANEL DE CONTROL EJECUTIVO -->
     <section class="mp-hero relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 hero-shadow">
-      <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
-      <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
 
-      <div class="relative space-y-6">
+      <div class="relative space-y-5">
         <!-- Encabezado y Saludo Ejecutivo -->
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-5 border-b border-white/10">
           <div class="max-w-3xl">
@@ -175,6 +175,25 @@
               <i class="fa-solid fa-rotate-right text-[10px]" aria-hidden="true"></i> Actualizar
             </button>
           </div>
+        </div>
+
+        <!-- FRANJA DE TRIAGE "ACCIÓN HOY" (ISA-101) -->
+        <div id="portalTriageBar" class="portal-triage-bar" role="region" aria-label="Resumen operativo prioritario">
+          <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300 mr-1">
+            <i class="fa-solid fa-bolt text-sky-400 mr-1" aria-hidden="true"></i>Acción hoy
+          </span>
+          <a href="./mapa-planta.html" class="portal-triage-item portal-triage-item--crit">
+            <span>Críticos activos</span>
+            <strong id="triageCriticos">—</strong>
+          </a>
+          <a href="./ciclos.html" class="portal-triage-item portal-triage-item--warn">
+            <span>Fuera de ciclo</span>
+            <strong id="triageCiclos">—</strong>
+          </a>
+          <a href="./control-sap.html" class="portal-triage-item">
+            <span>SAP sin adjunto</span>
+            <strong id="triageSap">—</strong>
+          </a>
         </div>
 
         <!-- GRILLA DE 8 TARJETAS KPI EJECUTIVAS (2 FILAS x 4 COLUMNAS) -->
@@ -275,78 +294,11 @@
       </div>
     </section>
 
-    <!-- NIVEL 1 ISA-101: MAPA DE CALOR (ÁREA × 8 SEMANAS PMS) + ALARMAS ISA-18.2 + PROPUESTAS PANCHA -->
-    <section id="portalIsa101Section" class="space-y-4">
-      <div class="mp-card space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
-              <i class="fa-solid fa-table-cells text-[var(--mp-accent-text)]"></i>
-              <span>Mapa de calor · área × últimas 8 semanas PMS</span>
-            </h2>
-            <p class="text-xs text-[var(--mp-text-muted)] mt-0.5">
-              Celdas normales en tono neutro para que las anomalías salten a la vista (ANSI/ISA-101.01). Pasa el cursor para ver el peor equipo y su norma ISO.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtro por técnica">
-            <button type="button" data-hm-tech="TODAS" class="mp-btn mp-btn--primary py-1.5 px-2.5 text-xs">Todas</button>
-            <button type="button" data-hm-tech="VIBRACION" class="mp-btn py-1.5 px-2.5 text-xs">Vibración</button>
-            <button type="button" data-hm-tech="ACEITE" class="mp-btn py-1.5 px-2.5 text-xs">Aceite</button>
-            <button type="button" data-hm-tech="TERMOGRAFIA" class="mp-btn py-1.5 px-2.5 text-xs">Termografía</button>
-          </div>
-        </div>
+    <!-- SLOT DEL BUSCADOR RÁPIDO 360° (js/portal-moncon-pro.js) -->
+    <div id="portalSearchSlot"></div>
 
-        <div id="portalHeatmapContainer" class="min-h-[160px]">
-          <div class="mp-skeleton w-full h-36"></div>
-        </div>
-
-        <!-- Leyenda normativa del semáforo único -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--mp-border)] text-[11px] text-[var(--mp-text-muted)]">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="mp-chip mp-chip--ok" data-severity="normal">Normal (zona A)</span>
-            <span class="mp-chip mp-chip--caution" data-severity="precaucion">Precaución (zona B / MEDIA)</span>
-            <span class="mp-chip mp-chip--warn" data-severity="alerta">Alerta (zona C / ALTA)</span>
-            <span class="mp-chip mp-chip--crit" data-severity="critico">Crítico (zona D / A2)</span>
-            <span class="mp-chip mp-chip--nodata" data-severity="sin-dato">Sin dato / detenido</span>
-          </div>
-          <span class="text-[10px]">ISO 20816-3/9 · ISO 4406 / ASTM D7720 · ISO 18434-1 / NETA ΔT</span>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- Lista de Alarmas ISA-18.2 / IEC 62682 -->
-        <div class="mp-card lg:col-span-2 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-extrabold text-[var(--mp-text)]">Alarmas activas por prioridad (ISA-18.2)</h3>
-              <p class="text-[11px] text-[var(--mp-text-muted)]">Agrupadas por equipo MH (anti-avalancha). Solo las críticas sin reconocer parpadean.</p>
-            </div>
-            <span id="portalAlarmsBadge" class="mp-chip mp-chip--neutral" data-skel="chip"></span>
-          </div>
-          <div id="portalAlarmsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-            <div class="mp-skeleton w-full h-14"></div>
-            <div class="mp-skeleton w-full h-14"></div>
-          </div>
-        </div>
-
-        <!-- Tarjeta Propuestas de Pancha (lista para FASE 5) -->
-        <div class="mp-card space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
-              <i class="fa-solid fa-robot text-[var(--mp-accent-text)]"></i>
-              <span>Propuestas de Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
-            </h3>
-            <span id="panchaPropuestasCount" class="mp-chip mp-chip--neutral">0 pendientes</span>
-          </div>
-          <div id="portalPanchaPropuestas" class="text-xs text-[var(--mp-text-muted)] space-y-2">
-            <p>Las propuestas preparadas por los agentes de Pancha aparecerán aquí para tu aprobación con un clic (Nivel 2–3, trazabilidad completa).</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- MÓDULOS -->
-    <section class="space-y-3">
+    <!-- MÓDULOS (arriba del pliegue para navegación inmediata; oculto en Vista Mandante) -->
+    <section class="space-y-3" data-mandante-hide="1">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Módulos de trabajo</h2>
@@ -527,6 +479,48 @@
           </div>
         </a>
 
+        <a href="./paradas.html" class="glass-card mp-card mp-card--interactive mp-card--warn rounded-2xl p-5 hover:border-amber-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 text-lg group-hover:bg-amber-600 group-hover:text-white transition">
+                <i class="fa-solid fa-calendar-check"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Paradas de Planta</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Lista maestra de alcance P1/P2/P3 y certificación post-partida (As-Found → As-Left ISO 20816).</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">Shut-Down</span>
+            <span class="rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 font-semibold text-amber-700">Post-Partida</span>
+          </div>
+        </a>
+
+        <a href="./confiabilidad.html" class="glass-card mp-card mp-card--interactive mp-card--ok rounded-2xl p-5 hover:border-emerald-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 text-lg group-hover:bg-emerald-600 group-hover:text-white transition">
+                <i class="fa-solid fa-ranking-star"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Confiabilidad y ROI</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Pareto de Bad Actors, modos de falla ISO 14224, MTBF, fallas evitadas (USD) y salud tribológica.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">ISO 14224</span>
+            <span class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1.5 font-semibold text-emerald-700">Valor USD</span>
+          </div>
+        </a>
+
         <a href="./usuarios.html" data-roles="administrador" class="glass-card mp-card mp-card--interactive rounded-2xl p-5 hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
@@ -579,86 +573,103 @@
       </a>
     </section>
 
-    <!-- ESTADO + FLUJO + ACCESOS -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="glass-card mp-card rounded-2xl p-5">
-        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Estado del sistema</h3>
-          <span id="systemStatus" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700">
+    <!-- NIVEL 1 ISA-101 COLAPSABLE BAJO DEMANDA: MAPA DE CALOR + ALARMAS ISA-18.2 + PROPUESTAS PANCHA -->
+    <section id="portalIsa101Section">
+      <details id="portalDetalleOperativo" class="mp-card mp-ops-details">
+        <summary class="mp-ops-details__summary">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <i class="fa-solid fa-table-cells text-[var(--mp-accent-text)]" aria-hidden="true"></i>
+            <span>Monitor operativo avanzado · Mapa de calor, Alarmas ISA-18.2 y Propuestas Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="panchaPropuestasCount" class="mp-chip mp-chip--neutral">0 pendientes</span>
+            <span id="portalAlarmsBadge" class="mp-chip mp-chip--neutral" data-skel="chip"></span>
+            <span class="text-[11px] font-normal text-[var(--mp-text-muted)] hidden sm:inline">Haz clic para desplegar y cargar detalle en vivo</span>
+            <i class="fa-solid fa-chevron-down text-xs text-[var(--mp-text-muted)] mp-ops-details__chev" aria-hidden="true"></i>
+          </div>
+        </summary>
+        <div class="mp-ops-details__body space-y-4">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+                  <i class="fa-solid fa-table-cells text-[var(--mp-accent-text)]"></i>
+                  <span>Mapa de calor · área × últimas 8 semanas PMS</span>
+                </h2>
+                <p class="text-xs text-[var(--mp-text-muted)] mt-0.5">
+                  Celdas normales en tono neutro para que las anomalías salten a la vista (ANSI/ISA-101.01). Pasa el cursor para ver el peor equipo y su norma ISO.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtro por técnica">
+                <button type="button" data-hm-tech="TODAS" class="mp-btn mp-btn--primary py-1.5 px-2.5 text-xs">Todas</button>
+                <button type="button" data-hm-tech="VIBRACION" class="mp-btn py-1.5 px-2.5 text-xs">Vibración</button>
+                <button type="button" data-hm-tech="ACEITE" class="mp-btn py-1.5 px-2.5 text-xs">Aceite</button>
+                <button type="button" data-hm-tech="TERMOGRAFIA" class="mp-btn py-1.5 px-2.5 text-xs">Termografía</button>
+              </div>
+            </div>
+
+            <div id="portalHeatmapContainer" class="min-h-[160px]">
+              <div class="mp-skeleton w-full h-36"></div>
+            </div>
+
+            <!-- Leyenda normativa del semáforo único -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--mp-border)] text-[11px] text-[var(--mp-text-muted)]">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="mp-chip mp-chip--ok" data-severity="normal">Normal (zona A)</span>
+                <span class="mp-chip mp-chip--caution" data-severity="precaucion">Precaución (zona B / MEDIA)</span>
+                <span class="mp-chip mp-chip--warn" data-severity="alerta">Alerta (zona C / ALTA)</span>
+                <span class="mp-chip mp-chip--crit" data-severity="critico">Crítico (zona D / A2)</span>
+                <span class="mp-chip mp-chip--nodata" data-severity="sin-dato">Sin dato / detenido</span>
+              </div>
+              <span class="text-[10px]">ISO 20816-3/9 · ISO 4406 / ASTM D7720 · ISO 18434-1 / NETA ΔT</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2 border-t border-[var(--mp-border)]">
+            <!-- Lista de Alarmas ISA-18.2 / IEC 62682 -->
+            <div class="lg:col-span-2 space-y-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-[var(--mp-text)]">Alarmas activas por prioridad (ISA-18.2)</h3>
+                <p class="text-[11px] text-[var(--mp-text-muted)]">Agrupadas por equipo MH (anti-avalancha). Solo las críticas sin reconocer parpadean.</p>
+              </div>
+              <div id="portalAlarmsContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                <div class="mp-skeleton w-full h-14"></div>
+                <div class="mp-skeleton w-full h-14"></div>
+              </div>
+            </div>
+
+            <!-- Tarjeta Propuestas de Pancha -->
+            <div class="space-y-3">
+              <h3 class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+                <i class="fa-solid fa-robot text-[var(--mp-accent-text)]"></i>
+                <span>Propuestas de Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
+              </h3>
+              <div id="portalPanchaPropuestas" class="text-xs text-[var(--mp-text-muted)] space-y-2">
+                <p>Las propuestas preparadas por los agentes de Pancha aparecerán aquí para tu aprobación con un clic (Nivel 2–3, trazabilidad completa).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ESTADO DEL SISTEMA + INFORME MENSUAL EJECUTIVO -->
+    <section class="glass-card mp-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-bold uppercase tracking-wider text-[10px] text-[var(--mp-text-muted)]">Estado del sistema</span>
+          <span id="systemStatus" class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Validando
           </span>
         </div>
-        <div class="mt-3 space-y-2.5 text-[11px]">
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-slate-500">Sincronización</span>
-            <span class="font-semibold text-slate-700">Firebase realtime DB</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-slate-500">Autenticación</span>
-            <span class="font-semibold text-slate-700">Firebase Auth</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-slate-500">Rol actual</span>
-            <span id="systemRole" class="font-semibold text-blue-700">—</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-slate-500">Última lectura</span>
-            <span id="systemUpdated" class="font-semibold text-slate-700 mono">—</span>
-          </div>
-        </div>
+        <div class="text-[var(--mp-text-muted)]">Rol: <strong id="systemRole" class="text-[var(--mp-text)]">—</strong></div>
+        <div class="text-[var(--mp-text-muted)]">Última lectura: <strong id="systemUpdated" class="text-[var(--mp-text)] mono">—</strong></div>
       </div>
-
-      <div class="glass-card mp-card rounded-2xl p-5">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Flujo de trabajo</h3>
-        <ol class="mt-3 space-y-3 text-[11px]">
-          <li class="flex gap-2.5">
-            <span class="w-5 h-5 shrink-0 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold flex items-center justify-center mono">1</span>
-            <div><strong class="text-slate-800">Planifica</strong><p class="text-slate-500 mt-0.5">Revisa ciclos y proyección PMS por equipo.</p></div>
-          </li>
-          <li class="flex gap-2.5">
-            <span class="w-5 h-5 shrink-0 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold flex items-center justify-center mono">2</span>
-            <div><strong class="text-slate-800">Registra</strong><p class="text-slate-500 mt-0.5">Documenta hallazgos, fotos y seguimientos.</p></div>
-          </li>
-          <li class="flex gap-2.5">
-            <span class="w-5 h-5 shrink-0 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700 text-[10px] font-bold flex items-center justify-center mono">3</span>
-            <div><strong class="text-slate-800">Anticipa</strong><p class="text-slate-500 mt-0.5">Analiza RUF/RUL y comparte reportes.</p></div>
-          </li>
-        </ol>
-      </div>
-
-      <div class="glass-card mp-card rounded-2xl p-5">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Accesos rápidos</h3>
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <a href="./ciclos.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition">
-            <i class="fa-solid fa-gauge-high text-blue-600"></i> Ciclos
-          </a>
-          <a href="./hallazgos.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-sky-700 transition">
-            <i class="fa-solid fa-clipboard-check text-sky-600"></i> Hallazgos
-          </a>
-          <a href="./centro-operaciones.html#coRulSection" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-cyan-50 border border-slate-200 hover:border-cyan-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-cyan-700 transition">
-            <i class="fa-solid fa-chart-line text-cyan-600"></i> 360° / RUL
-          </a>
-          <a href="./sensores-dynamox.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-sky-700 transition">
-            <i class="fa-solid fa-tower-broadcast text-sky-600"></i> Dynamox
-          </a>
-          <a href="./control-sap.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-emerald-700 transition">
-            <i class="fa-solid fa-clipboard-list text-emerald-600"></i> Control SAP
-          </a>
-          <a href="./informes-om.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition">
-            <i class="fa-solid fa-file-shield text-blue-600"></i> Informes OM
-          </a>
-          <a href="./mapa-planta.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-rose-700 transition">
-            <i class="fa-solid fa-map-location-dot text-rose-600"></i> Mapa planta
-          </a>
-          <a href="./usuarios.html" data-roles="administrador" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
-            <i class="fa-solid fa-users-gear text-slate-600"></i> Usuarios
-          </a>
-          <a href="./biblioteca.html" class="col-span-2 flex items-center gap-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-2 text-[11px] font-semibold text-indigo-700 transition">
-            <i class="fa-solid fa-book-open-reader text-indigo-600"></i> Biblioteca técnica y simulador
-            <i class="fa-solid fa-arrow-right text-[9px] ml-auto"></i>
-          </a>
-        </div>
-        <p class="mt-3 text-[10px] text-slate-400 leading-relaxed">Los permisos de escritura se validan en Firebase según tu rol.</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnInformeMensual" type="button" class="mp-btn mp-btn--primary py-2 px-3.5 text-xs">
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+          <span>Informe mensual ejecutivo</span>
+        </button>
       </div>
     </section>
   </main>
@@ -672,7 +683,7 @@
 
   <script type="module">
     import { db, ref, onValue, get, query, orderByChild, startAt, equalTo, limitToLast } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-22a';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-22l';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
@@ -692,21 +703,20 @@
     import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-21u';
     import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-21v';
     import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-21v';
-    import { construirResumenMensual } from './js/informe-mensual.js?v=2026-12-18a';
-    import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22a';
-    import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './js/cache-local.js?v=2026-12-19w';
+    import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './js/cache-local.js?v=2026-12-22j';
     import {
       leerConCache,
       escuchar,
       actualizarAhora,
       suscribirVentanaDelta,
       suscribirResumenEquipos,
+      suscribirKpisPortal,
       consultaClavesMh,
       TTL_LECTURA,
       ESTADO_HALLAZGO_ACTIVO,
       fusionarHallazgos,
       unirHistorialOm
-    } from './js/rtdb-lectura.js?v=2026-12-22a';
+    } from './js/rtdb-lectura.js?v=2026-12-22j';
     import {
       agregadoHistorialValido,
       ultimoInformeDeMh,
@@ -717,7 +727,9 @@
       if (!k || typeof k !== 'object') return;
       const age = suffixAge ? ` · ${suffixAge}` : '';
       if (!state.loaded.activos && k.criticosActivos) {
-        setText('kpiCriticosActivos', Number(k.criticosActivos.valor || 0).toLocaleString('es-CL'));
+        const valCrit = Number(k.criticosActivos.valor || 0);
+        setText('kpiCriticosActivos', valCrit.toLocaleString('es-CL'));
+        setText('triageCriticos', valCrit.toLocaleString('es-CL'));
         setText('kpiCriticosActivosSub', `${k.criticosActivos.enAlerta || 0} en alerta · ${k.criticosActivos.etiqueta || 'activos críticos'}${age}`);
       }
       if (!state.loaded.hallazgos && k.hallazgosActivos) {
@@ -727,8 +739,15 @@
       // Solo se pinta el valor precalculado si viene con la misma regla que Ciclos (js/ciclos-indice.js);
       // los valores antiguos usaban equipos_resumen_v1 y no cuadraban con el módulo.
       if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.regla === 'ciclos-indice' && k.equiposCiclo.valor > 0) {
-        setText('kpiEquiposCiclo', Number(k.equiposCiclo.valor).toLocaleString('es-CL'));
-        setText('kpiEquiposCicloSub', `${k.equiposCiclo.fueraCiclo || 0} fuera de ciclo · universo Ciclos: ${k.equiposCiclo.valor} equipos${age}`);
+        const valCiclo = Number(k.equiposCiclo.valor);
+        const valFuera = Number(k.equiposCiclo.fueraCiclo || 0);
+        setText('kpiEquiposCiclo', valCiclo.toLocaleString('es-CL'));
+        setText('triageCiclos', valFuera.toLocaleString('es-CL'));
+        setText('kpiEquiposCicloSub', `${valFuera} fuera de ciclo · universo Ciclos: ${valCiclo} equipos${age}`);
+      }
+      if (!state.loaded.dynamox && k.dynamox && Number.isFinite(Number(k.dynamox.sensores))) {
+        setText('kpiDynamoxAlerta', Number(k.dynamox.sensores).toLocaleString('es-CL'));
+        setText('kpiDynamoxAlertaSub', `${k.dynamox.sinGateway || 0} sin gateway · ${k.dynamox.criticos30d || 0} ≥ 30 d sin descarga · ${k.dynamox.equipos || 0} equipos MH${age}`);
       }
     }
 
@@ -736,6 +755,10 @@
     if (btnMensual) {
       btnMensual.addEventListener('click', async () => {
         try {
+          const [{ construirResumenMensual }, { generateCorporatePdf }] = await Promise.all([
+            import('./js/informe-mensual.js?v=2026-12-18a'),
+            import('./js/pdf-report.js?v=2026-12-22f')
+          ]);
           const resumen = construirResumenMensual({
             activos: state.activosRaw || {},
             hallazgos: state.hallazgosRaw || {},
@@ -758,7 +781,7 @@
             ]
           });
         } catch (err) {
-          if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(`Error generando informe mensual: ${err.message}`, 'error');
+          if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(`Error generando informe mensual: ${err.message}`, { type: 'error' });
         }
       });
     }
@@ -1134,6 +1157,7 @@
 
         if (critCard) critCard.classList.toggle('kpi-exec-card--crit', criticosCount > 0);
         setText('kpiCriticosActivos', criticosCount.toLocaleString('es-CL'));
+        setText('triageCriticos', criticosCount.toLocaleString('es-CL'));
         setText(
           'kpiCriticosActivosSub',
           activosEntries.length > 0
@@ -1195,6 +1219,7 @@
           : '';
         if (kc.total > 0) {
           setText('kpiEquiposCiclo', kc.total.toLocaleString('es-CL'));
+          setText('triageCiclos', kc.fueraDeCiclo.toLocaleString('es-CL'));
           const subCiclo = `${kc.fueraDeCiclo} fuera de ciclo · ${kc.sinMedicion} sin medición · universo Ciclos: ${kc.total} equipos${sapOkSuffix}`;
           setText('kpiEquiposCicloSub', subCiclo);
           const subEl = document.getElementById('kpiEquiposCicloSub');
@@ -1307,6 +1332,7 @@
       const sinAdjDisplay = notiSinAdjWeek > 0 ? notiSinAdjWeek : notiSinAdjGlobal;
 
       setText('kpiSapSinAdjunto', sinAdjDisplay.toLocaleString('es-CL'));
+      setText('triageSap', sinAdjDisplay.toLocaleString('es-CL'));
       setText(
         'kpiSapSinAdjuntoSub',
         notiSinAdjWeek !== notiSinAdjGlobal
@@ -1359,7 +1385,7 @@
       setText('welcomeName', prettyName);
       setText('welcomeDate', formatDateLong());
       setText('systemRole', labels[role] || '—');
-      setText('moduleCountBadge', role === 'administrador' ? '9 módulos' : '8 módulos');
+      setText('moduleCountBadge', role === 'administrador' ? '11 módulos' : '10 módulos');
 
       const weekBadge = document.getElementById('welcomeWeekBadge');
       if (weekBadge) {
@@ -1393,14 +1419,11 @@
 
       // #11: la copia local de KPI ya se pintó al cargar el módulo (pintarKpisPortalGuardados).
 
-      // historial_informes: en vivo solo los 400 más recientes por fechaInspeccion
-      // (misma ventana que Ciclos, js/ciclos-indice.js). El total de informes y el
-      // último informe por equipo (criticidad de respaldo) vienen del nodo chico
-      // kpis_portal_v1/historial_informes, que Informes OM mantiene al día con
-      // transacciones. Solo si ese nodo falta o no es válido se recurre UNA vez a la
-      // lectura completa (copia local 6 h) como antes.
-      let historialHistorico = {};
+      let kpisResumenOk = false;
+      let detalleIniciado = false;
       let respaldoHistorialIniciado = false;
+      let historialHistorico = {};
+
       const refrescarHistorial = () => {
         const usarAgregado = agregadoHistorialValido(state.historialAgregado);
         state.historialRaw = unirHistorialOm(usarAgregado ? {} : historialHistorico, state.historialVentanaRaw, {
@@ -1411,6 +1434,7 @@
       };
       const respaldoHistorialCompleto = () => {
         if (respaldoHistorialIniciado) return;
+        if (!detalleIniciado) return;
         respaldoHistorialIniciado = true;
         leerConCache({
           clave: 'rtdb_historial_informes',
@@ -1423,171 +1447,32 @@
         });
       };
 
-      escuchar(() => onValue(ref(db, nodeKpisPortal), (snap) => {
-        const k = snap.val();
+      // FASE 1 INMEDIATA (2 lecturas livianas): kpis_portal_v1 + ventana SAP.
+      suscribirKpisPortal((k) => {
         const agregado = k && typeof k === 'object' ? k.historial_informes : null;
         if (agregadoHistorialValido(agregado)) {
           state.historialAgregado = agregado;
-          refrescarHistorial();
+          if (detalleIniciado) refrescarHistorial();
         } else {
-          state.historialAgregado = false; // false = la red respondió sin nodo válido
-          respaldoHistorialCompleto();
-          refrescarHistorial();
+          state.historialAgregado = false;
+          if (detalleIniciado) {
+            respaldoHistorialCompleto();
+            refrescarHistorial();
+          }
         }
         if (!k || typeof k !== 'object') return;
+        if (k.criticosActivos || k.hallazgosActivos || (k.equiposCiclo && k.equiposCiclo.regla === 'ciclos-indice')) {
+          kpisResumenOk = true;
+          markOk(nodeKpisPortal);
+        }
         paintPortalKpisObject(k);
         guardarRegistrosCache('portal_kpis', { kpis: k }).catch(() => {});
       }, () => {
         state.historialAgregado = false;
-        respaldoHistorialCompleto();
-      }));
-
-      // Mayor consumo RTDB del portal: antes bajaba completos activos_criticos,
-      // historial_informes, moncon_hallazgos_v4, sap_ordenes_v2, Dynamox y la
-      // configuración de ciclos en cada visita. Ahora usa las MISMAS consultas
-      // acotadas y copias locales (con vigencia) que Ciclos, Centro y Control SAP,
-      // así los KPI siguen cuadrando con cada módulo.
-
-      // activos_criticos: catálogo casi fijo, copia local compartida (6 h).
-      leerConCache({
-        clave: 'rtdb_activos_criticos',
-        consulta: ref(db, nodeActivos),
-        ttlMs: TTL_LECTURA.activosCriticos,
-        alRecibir: (val, info) => {
-          if (info && info.fuente === 'red') markOk(nodeActivos);
-          state.activosRaw = val || {};
-          state.loaded.activos = true;
-          scheduleKpiRender(renderPlantHealthKpis);
-        },
-        alError: (err) => markError(nodeActivos, err)
+        cargarDetalleOperativo();
       });
 
-      // historial_informes en vivo (ventana de 400); total y último por equipo: ver
-      // kpis_portal_v1/historial_informes más arriba.
-      const qHistorialVentana = query(
-        ref(db, nodeHistorial),
-        orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm),
-        limitToLast(VENTANA_CICLOS.limiteHistorialOm)
-      );
-      // Antes en vivo en cada visita; ahora copia local con vigencia de 10 min.
-      leerConCache({
-        clave: 'portal_historial_ventana',
-        consulta: qHistorialVentana,
-        ttlMs: TTL_LECTURA.portalVentanas,
-        alRecibir: (val, info) => {
-          if (info && info.fuente === 'red') markOk(nodeHistorial);
-          state.historialVentanaRaw = val || {};
-          state.loaded.historial = true;
-          refrescarHistorial();
-        },
-        alError: (err) => markError(nodeHistorial, err)
-      });
-      // Hallazgos: los ACTIVOS en vivo (índice "estado") y el histórico (resueltos,
-      // solo para el resumen de bienvenida) desde la copia local compartida con Centro (6 h).
-      let hallazgosHistorico = {};
-      let hallazgosActivosVivo = {};
-      const refrescarHallazgos = () => {
-        const lista = fusionarHallazgos(hallazgosHistorico, hallazgosActivosVivo);
-        state.hallazgosRaw = Object.fromEntries(lista.map((h, i) => [String(h.id || `h${i}`), h]));
-        scheduleKpiRender(renderPlantHealthKpis);
-        try {
-          const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
-          const totalH = allH.length;
-          const activosH = allH.filter((h) => {
-            const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
-            return st !== 'RESUELTO' && st !== 'CERRADO';
-          }).length;
-          const resueltosH = Math.max(0, totalH - activosH);
-          const sumEl = document.getElementById('welcomeSummaryHallazgos');
-          if (sumEl) {
-            sumEl.innerHTML = `<i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Resumen de hallazgos: <strong class="text-white">${totalH} encontrados</strong> en total (<strong class="text-amber-200">${activosH} activos</strong> en seguimiento · ${resueltosH} cerrados).`;
-          }
-        } catch (e) {}
-      };
-      escuchar(() => onValue(query(ref(db, nodeHallazgos), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
-        markOk(nodeHallazgos);
-        hallazgosActivosVivo = snap.val() || {};
-        state.loaded.hallazgos = true;
-        refrescarHallazgos();
-      }, (err) => markError(nodeHallazgos, err)));
-      leerConCache({
-        clave: 'rtdb_hallazgos_historico',
-        consulta: ref(db, nodeHallazgos),
-        ttlMs: TTL_LECTURA.hallazgosHistorico,
-        alRecibir: (val) => {
-          hallazgosHistorico = val || {};
-          refrescarHallazgos();
-        }
-      });
-
-      // Misma consulta que ciclos.html: ventana de 90 días por fechaIso, máximo 800 registros
-      const qCiclosVentana = query(
-        ref(db, nodeCiclosRec),
-        orderByChild('fechaIso'),
-        startAt(fechaDesdeVentanaCiclos()),
-        limitToLast(VENTANA_CICLOS.limiteRegistros)
-      );
-      // Misma consulta y mismo respaldo al nodo legado si viene vacía.
-      // Misma copia que Ciclos: ventana completa cada 6 h y entre medio sólo cambios (actualizadoEn).
-      suscribirVentanaDelta({
-        clave: 'rtdb_ciclos_ventana_v3',
-        ruta: nodeCiclosRec,
-        consultaCompleta: qCiclosVentana,
-        ventana: (m) => aplicarVentanaRegistrosV2(m),
-        ttlCompletoMs: TTL_LECTURA.ciclosVentanaCompleta,
-        alRecibir: async (valRed, info) => {
-          if (info && info.fuente !== 'cache') markOk(nodeCiclosRec);
-          let val = valRed;
-          if (!val || Object.keys(val).length === 0) {
-            const legacy = await get(ref(db, nodeCiclosRecLegacy)).catch(() => null);
-            val = legacy && legacy.val();
-          }
-          state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-          state.loaded.ciclos = true;
-          scheduleKpiRender(renderPlantHealthKpis);
-        },
-        alError: (err) => markError(nodeCiclosRec, err)
-      });
-
-      // Último dato por equipo para el Stand By por antigüedad (misma copia que Ciclos y el portal).
-      suscribirResumenEquipos((val) => {
-        state.ultimosDatosPorMh = ultimosDatosDesdeResumen(val);
-        scheduleKpiRender(renderPlantHealthKpis);
-      });
-
-      // Solo claves MH (igual que Ciclos); _ruf_rul y otras internas no se bajan.
-      leerConCache({
-        clave: 'portal_ciclos_config_mh',
-        consulta: consultaClavesMh(nodeCiclosCfg),
-        ttlMs: TTL_LECTURA.portalVentanas,
-        alRecibir: (val, info) => {
-          if (info && info.fuente === 'red') markOk(nodeCiclosCfg);
-          state.ciclosConfigRaw = val || {};
-          state.loaded.config = true;
-          scheduleKpiRender(renderPlantHealthKpis);
-        },
-        alError: (err) => {
-          state.loaded.config = true;
-          markError(nodeCiclosCfg, err);
-        }
-      });
-
-      // Inventario Dynamox: copia local compartida con Ciclos (15 min) en vez de escucha completa.
-      leerConCache({
-        clave: 'rtdb_sensores_dynamox',
-        consulta: ref(db, nodeDynamox),
-        ttlMs: TTL_LECTURA.sensoresDynamox,
-        alRecibir: (val, info) => {
-          if (info && info.fuente === 'red') markOk(nodeDynamox);
-          state.dynamoxRaw = val || {};
-          state.loaded.dynamox = true;
-          scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
-        },
-        alError: (err) => markError(nodeDynamox, err)
-      });
-
-      // Misma ventana que Control SAP y Ciclos: últimas 600 órdenes de sap_ordenes_v2.
-      // Misma copia que Control SAP, Ciclos y Centro: completa cada 6 h, entre medio sólo cambios.
+      // Misma ventana que Control SAP y Ciclos: últimas 600 órdenes de sap_ordenes_v2 (primero caché local).
       suscribirVentanaDelta({
         clave: 'rtdb_sap_ventana_v3',
         ruta: nodeControlSap,
@@ -1610,15 +1495,176 @@
         alError: (err) => markError(nodeControlSap, err)
       });
 
-      if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
-        // Datos personales: sin copia local; sólo en vivo y en pausa con la pestaña oculta.
-        escuchar(() => onValue(ref(db, nodeUsuarios), (snap) => {
-          const list = snap.val() || {};
-          const count = Object.keys(list).length;
-          setText('statUsuariosTotal', count);
-          setText('statUsuariosLabel', count === 1 ? 'registrado' : 'registrados');
-        }, (err) => markError(nodeUsuarios, err)));
+      // FASE 2 DIFERIDA: las lecturas pesadas (catálogos, hallazgos, ciclos, dynamox, usuarios)
+      // solo se ejecutan al abrir #portalDetalleOperativo, en Modo TV, o como respaldo si kpis_portal_v1 falta.
+      function cargarDetalleOperativo() {
+        if (detalleIniciado) return;
+        detalleIniciado = true;
+
+        if (state.historialAgregado === false) {
+          respaldoHistorialCompleto();
+        }
+
+        // activos_criticos: catálogo casi fijo, copia local compartida (6 h).
+        leerConCache({
+          clave: 'rtdb_activos_criticos',
+          consulta: ref(db, nodeActivos),
+          ttlMs: TTL_LECTURA.activosCriticos,
+          alRecibir: (val, info) => {
+            if (info && info.fuente === 'red') markOk(nodeActivos);
+            state.activosRaw = val || {};
+            state.loaded.activos = true;
+            scheduleKpiRender(renderPlantHealthKpis);
+          },
+          alError: (err) => markError(nodeActivos, err)
+        });
+
+        // historial_informes ventana de 400 (copia local 10 min).
+        const qHistorialVentana = query(
+          ref(db, nodeHistorial),
+          orderByChild(VENTANA_CICLOS.campoOrdenHistorialOm),
+          limitToLast(VENTANA_CICLOS.limiteHistorialOm)
+        );
+        leerConCache({
+          clave: 'portal_historial_ventana',
+          consulta: qHistorialVentana,
+          ttlMs: TTL_LECTURA.portalVentanas,
+          alRecibir: (val, info) => {
+            if (info && info.fuente === 'red') markOk(nodeHistorial);
+            state.historialVentanaRaw = val || {};
+            state.loaded.historial = true;
+            refrescarHistorial();
+          },
+          alError: (err) => markError(nodeHistorial, err)
+        });
+
+        // Hallazgos: ACTIVOS en vivo (índice "estado") + histórico en caché local (6 h).
+        let hallazgosHistorico = {};
+        let hallazgosActivosVivo = {};
+        const refrescarHallazgos = () => {
+          const lista = fusionarHallazgos(hallazgosHistorico, hallazgosActivosVivo);
+          state.hallazgosRaw = Object.fromEntries(lista.map((h, i) => [String(h.id || `h${i}`), h]));
+          scheduleKpiRender(renderPlantHealthKpis);
+          try {
+            const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
+            const totalH = allH.length;
+            const activosH = allH.filter((h) => {
+              const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
+              return st !== 'RESUELTO' && st !== 'CERRADO';
+            }).length;
+            const resueltosH = Math.max(0, totalH - activosH);
+            const sumEl = document.getElementById('welcomeSummaryHallazgos');
+            if (sumEl) {
+              sumEl.innerHTML = `<i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Resumen de hallazgos: <strong class="text-white">${totalH} encontrados</strong> en total (<strong class="text-amber-200">${activosH} activos</strong> en seguimiento · ${resueltosH} cerrados).`;
+            }
+          } catch (e) {}
+        };
+        escuchar(() => onValue(query(ref(db, nodeHallazgos), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+          markOk(nodeHallazgos);
+          hallazgosActivosVivo = snap.val() || {};
+          state.loaded.hallazgos = true;
+          refrescarHallazgos();
+        }, (err) => markError(nodeHallazgos, err)));
+        leerConCache({
+          clave: 'rtdb_hallazgos_historico',
+          consulta: ref(db, nodeHallazgos),
+          ttlMs: TTL_LECTURA.hallazgosHistorico,
+          alRecibir: (val) => {
+            hallazgosHistorico = val || {};
+            refrescarHallazgos();
+          }
+        });
+
+        // Misma consulta que ciclos.html: ventana de 90 días por fechaIso, máximo 800 registros.
+        const qCiclosVentana = query(
+          ref(db, nodeCiclosRec),
+          orderByChild('fechaIso'),
+          startAt(fechaDesdeVentanaCiclos()),
+          limitToLast(VENTANA_CICLOS.limiteRegistros)
+        );
+        suscribirVentanaDelta({
+          clave: 'rtdb_ciclos_ventana_v3',
+          ruta: nodeCiclosRec,
+          consultaCompleta: qCiclosVentana,
+          ventana: (m) => aplicarVentanaRegistrosV2(m),
+          ttlCompletoMs: TTL_LECTURA.ciclosVentanaCompleta,
+          alRecibir: async (valRed, info) => {
+            if (info && info.fuente !== 'cache') markOk(nodeCiclosRec);
+            let val = valRed;
+            if (!val || Object.keys(val).length === 0) {
+              const legacy = await get(ref(db, nodeCiclosRecLegacy)).catch(() => null);
+              val = legacy && legacy.val();
+            }
+            state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+            state.loaded.ciclos = true;
+            scheduleKpiRender(renderPlantHealthKpis);
+          },
+          alError: (err) => markError(nodeCiclosRec, err)
+        });
+
+        // Último dato por equipo para el Stand By por antigüedad.
+        suscribirResumenEquipos((val) => {
+          state.ultimosDatosPorMh = ultimosDatosDesdeResumen(val);
+          scheduleKpiRender(renderPlantHealthKpis);
+        });
+
+        // Solo claves MH (igual que Ciclos).
+        leerConCache({
+          clave: 'portal_ciclos_config_mh',
+          consulta: consultaClavesMh(nodeCiclosCfg),
+          ttlMs: TTL_LECTURA.portalVentanas,
+          alRecibir: (val, info) => {
+            if (info && info.fuente === 'red') markOk(nodeCiclosCfg);
+            state.ciclosConfigRaw = val || {};
+            state.loaded.config = true;
+            scheduleKpiRender(renderPlantHealthKpis);
+          },
+          alError: (err) => {
+            state.loaded.config = true;
+            markError(nodeCiclosCfg, err);
+          }
+        });
+
+        // Inventario Dynamox: copia local compartida (15 min).
+        leerConCache({
+          clave: 'rtdb_sensores_dynamox',
+          consulta: ref(db, nodeDynamox),
+          ttlMs: TTL_LECTURA.sensoresDynamox,
+          alRecibir: (val, info) => {
+            if (info && info.fuente === 'red') markOk(nodeDynamox);
+            state.dynamoxRaw = val || {};
+            state.loaded.dynamox = true;
+            scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
+          },
+          alError: (err) => markError(nodeDynamox, err)
+        });
+
+        if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
+          escuchar(() => onValue(ref(db, nodeUsuarios), (snap) => {
+            const list = snap.val() || {};
+            const count = Object.keys(list).length;
+            setText('statUsuariosTotal', count);
+            setText('statUsuariosLabel', count === 1 ? 'registrado' : 'registrados');
+          }, (err) => markError(nodeUsuarios, err)));
+        }
       }
+
+      const detalleEl = document.getElementById('portalDetalleOperativo');
+      const esTv = document.documentElement.classList.contains('tv-mode');
+      if (detalleEl) {
+        if (detalleEl.open || esTv) {
+          detalleEl.open = true;
+          cargarDetalleOperativo();
+        } else {
+          detalleEl.addEventListener('toggle', () => {
+            if (detalleEl.open) cargarDetalleOperativo();
+          });
+        }
+      }
+      // Respaldo automático: si en 1.5 s kpis_portal_v1 no entregó datos válidos, cargar el detalle para no dejar guiones "—".
+      setTimeout(() => {
+        if (!kpisResumenOk) cargarDetalleOperativo();
+      }, 1500);
     }
 
     // #11: KPI guardados en el dispositivo, pintados al cargar el módulo (antes se
@@ -1654,181 +1700,10 @@
       }, { once: true });
     }
   </script>
-  <script>
-    (function initPortalClockAndWeather() {
-      function updateClock() {
-        var now = new Date();
-        var timeEl = document.getElementById('welcomeTime');
-        if (timeEl) {
-          var hh = String(now.getHours()).padStart(2, '0');
-          var mm = String(now.getMinutes()).padStart(2, '0');
-          timeEl.innerHTML = '<i class="fa-regular fa-clock text-[10px]"></i> ' + hh + ':' + mm;
-        }
-        var dateEl = document.getElementById('welcomeDate');
-        if (dateEl) {
-          var dd = String(now.getDate()).padStart(2, '0');
-          var mo = String(now.getMonth() + 1).padStart(2, '0');
-          var yyyy = now.getFullYear();
-          dateEl.innerHTML = '<i class="fa-regular fa-calendar text-[10px]"></i> ' + dd + '-' + mo + '-' + yyyy;
-        }
-      }
-
-      function weatherIconForCode(code) {
-        if (code === 0) return 'fa-sun text-amber-300';
-        if (code <= 3) return 'fa-cloud-sun text-amber-200';
-        if (code <= 48) return 'fa-smog text-slate-300';
-        if (code <= 67) return 'fa-cloud-rain text-sky-300';
-        if (code <= 77) return 'fa-snowflake text-cyan-200';
-        if (code <= 82) return 'fa-cloud-showers-heavy text-sky-300';
-        return 'fa-cloud-bolt text-amber-300';
-      }
-
-      function formatDayLabel(isoDate, idx) {
-        if (idx === 0) return 'Hoy';
-        if (idx === 1) return 'Mañana';
-        var parts = String(isoDate).split('-');
-        if (parts.length !== 3) return isoDate;
-        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        var dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-        return dias[d.getDay()] + ' ' + parts[2] + '/' + parts[1];
-      }
-
-      function renderWeather(data) {
-        var el = document.getElementById('welcomeWeather');
-        var daysEl = document.getElementById('welcomeWeatherDays');
-        if (el && data && typeof data.temp === 'number') {
-          el.innerHTML = '<i class="fa-solid ' + weatherIconForCode(data.code) + ' text-[10px]"></i> ' + data.temp + '°C';
-        }
-        if (daysEl && data && Array.isArray(data.days) && data.days.length) {
-          daysEl.innerHTML = data.days.map(function (d, idx) {
-            return '<div class="flex items-center justify-between gap-2">'
-              + '<span class="text-slate-300 w-20">' + formatDayLabel(d.date, idx) + '</span>'
-              + '<i class="fa-solid ' + weatherIconForCode(d.code) + ' text-xs"></i>'
-              + '<span class="mono tabular-nums text-right text-slate-200">' + d.min + '° / <strong>' + d.max + '°</strong></span>'
-              + '</div>';
-          }).join('');
-        }
-      }
-
-      function loadPlantWeather() {
-        var CACHE_KEY = 'moncon_mlc_weather_5d_v1';
-        try {
-          var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-          if (cached && (Date.now() - cached.ts) < 15 * 60 * 1000) {
-            renderWeather(cached);
-            return;
-          }
-        } catch (e) {}
-
-        if (!navigator.onLine) return;
-        fetch('https://api.open-meteo.com/v1/forecast?latitude=-28.29&longitude=-70.82&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=America/Santiago')
-          .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (json) {
-            if (!json || !json.current) return;
-            var days = [];
-            if (json.daily && Array.isArray(json.daily.time)) {
-              for (var i = 0; i < Math.min(5, json.daily.time.length); i++) {
-                days.push({
-                  date: json.daily.time[i],
-                  code: Number((json.daily.weather_code || [])[i] || 0),
-                  max: Math.round((json.daily.temperature_2m_max || [])[i] || 0),
-                  min: Math.round((json.daily.temperature_2m_min || [])[i] || 0)
-                });
-              }
-            }
-            var payload = {
-              temp: Math.round(json.current.temperature_2m),
-              code: Number(json.current.weather_code || 0),
-              days: days,
-              ts: Date.now()
-            };
-            renderWeather(payload);
-            try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
-          })
-          .catch(function () {});
-      }
-
-      updateClock();
-      loadPlantWeather();
-      setInterval(function () {
-        if (document.visibilityState === 'hidden') return;
-        updateClock();
-      }, 30000);
-
-      // Resumen de Turno (1 clic: copiar WhatsApp/Correo o imprimir)
-      var turnoBtn = document.getElementById('btnTurnoSummary');
-      if (turnoBtn) {
-        turnoBtn.addEventListener('click', function () {
-          var getTxt = function (id) {
-            var el = document.getElementById(id);
-            return (el && el.textContent.trim().replace(/\s+/g, ' ')) || '—';
-          };
-          var pms = getTxt('welcomeWeekBadge');
-          var fecha = getTxt('welcomeDate');
-          var hora = getTxt('welcomeTime');
-          var clima = getTxt('welcomeWeather');
-          var criticos = getTxt('kpiCriticosActivos');
-          var criticosSub = getTxt('kpiCriticosActivosSub');
-          var hallazgos = getTxt('kpiHallazgosActivos');
-          var hallazgosSub = getTxt('kpiHallazgosActivosSub');
-          var ciclos = getTxt('kpiEquiposCiclo');
-          var ciclosSub = getTxt('kpiEquiposCicloSub');
-          var dynamox = getTxt('kpiDynamoxAlerta');
-          var sapAdh = getTxt('kpiSapAdherencia');
-          var sapAdhSub = getTxt('kpiSapAdherenciaSub');
-          var sapReprog = getTxt('kpiSapReprog');
-          var sapEmerg = getTxt('kpiSapEmergentes');
-
-          var text = [
-            '*RESUMEN DE TURNO — MONCON SUITE (MINA LOS COLORADOS)*',
-            'Fecha: ' + fecha + ' | Hora: ' + hora + ' | ' + pms + ' | Clima: ' + clima,
-            '',
-            '*Salud y Condición de Planta:*',
-            '- Críticos activos: ' + criticos + ' (' + criticosSub + ')',
-            '- Hallazgos activos: ' + hallazgos + ' (' + hallazgosSub + ')',
-            '- Equipos MH / Ciclos: ' + ciclos + ' (' + ciclosSub + ')',
-            '- Sensores Dynamox: ' + dynamox + ' (' + getTxt('kpiDynamoxAlertaSub') + ')',
-            '',
-            '*Gestión SAP y Respaldos OM:*',
-            '- Adherencia PMS Semanal: ' + sapAdh + ' (' + sapAdhSub + ')',
-            '- Para reprogramar (REPROG): ' + sapReprog,
-            '- Emergentes semana: ' + sapEmerg
-          ].join('\n');
-
-          var existing = document.getElementById('turnoSummaryModal');
-          if (existing) existing.remove();
-          var modal = document.createElement('div');
-          modal.id = 'turnoSummaryModal';
-          modal.className = 'fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
-          modal.innerHTML =
-            '<div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl" onclick="event.stopPropagation()">'
-            + '<div class="flex items-center justify-between border-b border-slate-800 pb-2.5">'
-            + '<h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-file-lines mr-1.5"></i>Resumen de Turno</h3>'
-            + '<button type="button" id="tsClose" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>'
-            + '</div>'
-            + '<textarea id="tsText" rows="12" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs text-slate-200 font-mono leading-relaxed"></textarea>'
-            + '<div class="flex items-center justify-end gap-2">'
-            + '<button type="button" id="tsCopy" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-regular fa-copy mr-1.5"></i>Copiar para WhatsApp / Correo</button>'
-            + '</div></div>';
-          modal.addEventListener('click', function () { modal.remove(); });
-          document.body.appendChild(modal);
-          document.getElementById('tsText').value = text;
-          document.getElementById('tsClose').addEventListener('click', function () { modal.remove(); });
-          document.getElementById('tsCopy').addEventListener('click', function () {
-            var val = document.getElementById('tsText').value;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(val).then(function () {
-                if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Resumen copiado al portapapeles.', 'success');
-              });
-            }
-          });
-        });
-      }
-    })();
-  </script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-21d"></script>
+  <script type="module" src="./js/portal-clima-reloj.js?v=2026-12-22g"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-22j"></script>
   <script type="module" src="./js/kpi-tendencia-portal.js?v=2026-12-20b"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-22j"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-22j"></script>
 </body>
 </html>

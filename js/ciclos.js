@@ -15,14 +15,14 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22a';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22j';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-22a';
+} from './config-planta.js?v=2026-12-22l';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,
@@ -47,9 +47,9 @@ import {
 } from './ciclos-indice.js?v=2026-12-21v';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -60,8 +60,8 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
-import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
+import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-21u';
 
@@ -360,7 +360,7 @@ function bindUiListeners() {
   document.getElementById('realizadoFilter')?.addEventListener('change', renderHistorial);
   document.getElementById('proyeccionWeekSelect')?.addEventListener('change', () => renderProyeccionPms());
   document.getElementById('proyeccionIncludeOverdue')?.addEventListener('change', () => renderProyeccionPms());
-  document.getElementById('proyeccionMaxInput')?.addEventListener('input', () => renderProyeccionPms());
+  document.getElementById('proyeccionMaxInput')?.addEventListener('input', debounce(() => renderProyeccionPms(), 160));
   document.getElementById('excelFileInput')?.addEventListener('change', handleExcelUpload);
 
   const nmEq = document.getElementById('nmEquipo');

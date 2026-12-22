@@ -249,7 +249,8 @@ export function montarSelectorModo(contenedorId = 'diaSelectorSlot') {
   const modoActual = leerModoGuardado();
   const wrap = document.createElement('label');
   wrap.className = 'dia-selector';
-  wrap.title = 'Modo visual ciclo del día (Vallenar)';
+  const ciudad = (typeof window !== 'undefined' && window.CONFIG_PLANTA?.ubicacion?.ciudad) || 'Vallenar';
+  wrap.title = `Modo visual ciclo del día (${ciudad})`;
   wrap.innerHTML = `<span class="sr-only">Modo visual</span>`;
 
   const sel = document.createElement('select');
@@ -272,18 +273,27 @@ export function iniciarTemaDia() {
   if (typeof document === 'undefined') return;
   const aplicar = () => {
     aplicarTemaDia();
-    montarSelectorModo();
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', aplicar, { once: true });
   } else {
     aplicar();
   }
-  // Re-montar si ui.js inserta la cabecera después
-  document.addEventListener('moncon-auth-ready', () => montarSelectorModo(), { once: true });
 
-  if (timerRevision) clearInterval(timerRevision);
-  timerRevision = setInterval(() => aplicarTemaDia(), 5 * 60 * 1000);
+  const iniciarTimer = () => {
+    if (timerRevision) clearInterval(timerRevision);
+    timerRevision = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      aplicarTemaDia();
+    }, 5 * 60 * 1000);
+  };
+  iniciarTimer();
+  window.addEventListener('pagehide', () => {
+    if (timerRevision) { clearInterval(timerRevision); timerRevision = null; }
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted) { aplicarTemaDia(); iniciarTimer(); }
+  });
 }
 
 if (typeof window !== 'undefined') {

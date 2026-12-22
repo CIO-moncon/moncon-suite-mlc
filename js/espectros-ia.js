@@ -9,12 +9,13 @@
 // ============================================================================
 
 import { db, auth, ref, onValue, update } from './firebase-config.js';
-import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
+import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22j';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';
+import { escapeHtml } from './utils.js?v=2026-12-22f';
 
 window.MonconEspectrosMarcadores = generarMarcadoresEspectro;
 
@@ -65,14 +66,7 @@ function logAudit(accion, entidad, detalle) {
   }
 }
 
-function escapeHtml(str) {
-  return String(str == null ? '' : str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+// escapeHtml centralizado en ./utils.js
 
 function todayLocalISO() {
   const dt = new Date();

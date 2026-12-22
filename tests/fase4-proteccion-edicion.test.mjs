@@ -32,8 +32,8 @@ test('FASE 4: confirmaciones con conteo de registros en cierre semanal SAP e imp
   assert.ok(ciclosJs.includes('confirmarVistaPreviaIncremental'), 'Importación Excel Ciclos muestra vista previa y pide confirmación');
   assert.ok(ciclosJs.includes('diff.nuevas.length') && ciclosJs.includes('diff.yaExistian.length'), 'Importación Excel muestra cuántos registros son nuevos y cuántos ya existían');
 
-  const usuariosHtml = fs.readFileSync(path.join(ROOT, 'usuarios.html'), 'utf8');
-  assert.ok(usuariosHtml.includes('data-action="reset" data-write-action="1"'), 'Restablecer clave protegido por Modo edición');
+  const usuariosJs = fs.readFileSync(path.join(ROOT, 'js', 'usuarios-admin.js'), 'utf8');
+  assert.ok(usuariosJs.includes('data-action="reset" data-write-action="1"'), 'Restablecer clave protegido por Modo edición');
 
   const mapaHtml = fs.readFileSync(path.join(ROOT, 'mapa-planta.html'), 'utf8');
   assert.ok(mapaHtml.includes('id="btnSaveQuickCrit" type="button" data-write-action="1"'), 'Guardar criticidad protegido por Modo edición');

@@ -15,8 +15,8 @@ import { db, ref, get, onValue, query, orderByChild, startAt, endAt } from './fi
 // misma instancia). Se importa aquí para no tocar firebase-config.js, que no lleva ?v=
 // y podría quedar viejo en caché.
 import { orderByKey } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-19w';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
+import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-22l';
 import {
   TTL_LECTURA,
   RANGO_CLAVES_MH,
@@ -150,7 +150,7 @@ export async function leerConCache({ clave, consulta, ttlMs, alRecibir, alError 
 // ---------------------------------------------------------------------------
 // equipos_resumen_v1 con delta por actualizadoEn (una sola escucha por página)
 // ---------------------------------------------------------------------------
-const PATH_RESUMEN = COL.equiposResumen || 'equipos_resumen_v1';
+const PATH_RESUMEN = tenantPath(COL.equiposResumen || 'equipos_resumen_v1');
 const CLAVE_RESUMEN = 'rtdb_equipos_resumen_v1';
 const oyentesResumen = new Set();
 let resumenActual = null;
@@ -211,6 +211,45 @@ export function suscribirResumenEquipos(cb) {
     iniciarResumen();
   }
   return () => oyentesResumen.delete(cb);
+}
+
+// ---------------------------------------------------------------------------
+// kpis_portal_v1 (una sola escucha compartida por página)
+// ---------------------------------------------------------------------------
+const PATH_KPIS_PORTAL = tenantPath(COL.kpisPortal || 'kpis_portal_v1');
+const oyentesKpisPortal = new Set();
+const erroresKpisPortal = new Set();
+let kpisPortalActual = undefined;
+let kpisPortalIniciado = false;
+
+function iniciarKpisPortal() {
+  escuchar(() => onValue(ref(db, PATH_KPIS_PORTAL), (snap) => {
+    kpisPortalActual = snap.val();
+    oyentesKpisPortal.forEach((fn) => {
+      try { fn(kpisPortalActual); } catch (err) { console.warn(err); }
+    });
+  }, (err) => {
+    erroresKpisPortal.forEach((fn) => {
+      try { fn(err); } catch (_) {}
+    });
+  }));
+}
+
+/** cb(valor) comparte una única escucha RTDB sobre kpis_portal_v1. */
+export function suscribirKpisPortal(cb, alError) {
+  if (typeof cb === 'function') oyentesKpisPortal.add(cb);
+  if (typeof alError === 'function') erroresKpisPortal.add(alError);
+  if (kpisPortalActual !== undefined && typeof cb === 'function') {
+    try { cb(kpisPortalActual); } catch (err) { console.warn(err); }
+  }
+  if (!kpisPortalIniciado) {
+    kpisPortalIniciado = true;
+    iniciarKpisPortal();
+  }
+  return () => {
+    if (typeof cb === 'function') oyentesKpisPortal.delete(cb);
+    if (typeof alError === 'function') erroresKpisPortal.delete(alError);
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -4,8 +4,8 @@
 // registrar hallazgos en terreno (offline-first, voz, atajos, tips, multimedia)
 // ============================================================================
 
-import { db, ref, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { db, ref, get, update } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import {
   saveReportWithMedia,
   listReports,
@@ -13,22 +13,25 @@ import {
   saveCatalogCache,
   getCatalogCache
 } from './terreno-db.js?v=2026-12-19w';
-import { processSelectedFiles, formatBytes } from './terreno-media.js?v=2026-12-09a';
+import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-22m';
 import {
   syncPendingQueue,
   syncSingleReport,
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-22a';
+} from './terreno-sync.js?v=2026-12-22m';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-18a';
 
 window.MonconTermografiaUniversal = leerTermografiaUniversal;
 
 const MH_REGEX = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 const CFG_TERRENO = CONFIG_PLANTA.terreno || {};
+const DRAFT_KEY = 'moncon_terreno_draft_v1';
+const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 
 let currentCriticidad = 'ALERTA';
+let currentCondOp = 'Plena carga';
 let stagedMedia = [];
 let currentGps = null;
 let activosMap = {};
@@ -37,6 +40,9 @@ let speechRecognition = null;
 let isRecordingVoice = false;
 let terrenoMap = null;
 let leafletLoadingPromise = null;
+let wakeLockSentinel = null;
+let wakeLockWanted = false;
+let draftTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -112,6 +118,239 @@ function populateAreas() {
       sel.appendChild(opt);
     });
   });
+}
+
+function populateModosFalla() {
+  const sel = $('tModoFalla');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Sin especificar</option>';
+  const modos = Array.isArray(CONFIG_PLANTA.modosFallaIso14224) ? CONFIG_PLANTA.modosFallaIso14224 : [];
+  modos.forEach((m) => {
+    const opt = document.createElement('option');
+    const code = typeof m === 'string' ? m : (m.codigo || m.id || m.nombre || '');
+    const label = typeof m === 'string' ? m : (m.etiqueta || m.nombre || code);
+    opt.value = code;
+    opt.textContent = label;
+    sel.appendChild(opt);
+  });
+}
+
+function saveDraftDebounced() {
+  if (draftTimer) clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    try {
+      const payload = {
+        equipo: ($('tEquipo')?.value || '').trim(),
+        tipoEquipo: ($('tTipoEquipo')?.value || '').trim(),
+        area: $('tArea')?.value || '',
+        tecnica: $('tTecnica')?.value || 'Inspección Visual',
+        componente: ($('tComponente')?.value || '').trim(),
+        criticidad: currentCriticidad,
+        condicionOperacional: currentCondOp,
+        modoFalla: $('tModoFalla')?.value || '',
+        valorAntes: ($('tValorAntes')?.value || '').trim(),
+        descripcion: ($('tDescripcion')?.value || '').trim(),
+        savedAt: Date.now()
+      };
+      const hasData = Boolean(payload.equipo || payload.descripcion || payload.valorAntes || payload.componente);
+      if (hasData) {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch (e) {}
+  }, 350);
+}
+
+function clearDraft(resetForm = false) {
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  const banner = $('tDraftBanner');
+  if (banner) banner.classList.add('hidden');
+  if (resetForm && $('terrenoForm')) {
+    $('terrenoForm').reset();
+    currentCriticidad = 'ALERTA';
+    currentCondOp = 'Plena carga';
+    document.querySelectorAll('#tCritGroup .crit-btn').forEach((b) => {
+      b.dataset.active = b.dataset.crit === 'ALERTA' ? 'true' : 'false';
+    });
+    document.querySelectorAll('#tCondOpGroup .cond-btn').forEach((b) => {
+      b.dataset.active = b.dataset.condOp === 'Plena carga' ? 'true' : 'false';
+    });
+    updateContextualTip();
+  }
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (!d || (!d.equipo && !d.descripcion && !d.valorAntes)) return;
+    if ($('tEquipo') && d.equipo) $('tEquipo').value = d.equipo;
+    if ($('tTipoEquipo') && d.tipoEquipo) $('tTipoEquipo').value = d.tipoEquipo;
+    if ($('tArea') && d.area) $('tArea').value = d.area;
+    if ($('tTecnica') && d.tecnica) $('tTecnica').value = d.tecnica;
+    if ($('tComponente') && d.componente) $('tComponente').value = d.componente;
+    if ($('tModoFalla') && d.modoFalla) $('tModoFalla').value = d.modoFalla;
+    if ($('tValorAntes') && d.valorAntes) $('tValorAntes').value = d.valorAntes;
+    if ($('tDescripcion') && d.descripcion) $('tDescripcion').value = d.descripcion;
+    if (d.criticidad) {
+      currentCriticidad = d.criticidad;
+      document.querySelectorAll('#tCritGroup .crit-btn').forEach((b) => {
+        b.dataset.active = b.dataset.crit === currentCriticidad ? 'true' : 'false';
+      });
+    }
+    if (d.condicionOperacional) {
+      currentCondOp = d.condicionOperacional;
+      document.querySelectorAll('#tCondOpGroup .cond-btn').forEach((b) => {
+        b.dataset.active = b.dataset.condOp === currentCondOp ? 'true' : 'false';
+      });
+    }
+    const banner = $('tDraftBanner');
+    if (banner) banner.classList.remove('hidden');
+  } catch (e) {}
+}
+
+function updateWakeLockBtn() {
+  const btn = $('tWakeLockBtn');
+  if (!btn) return;
+  const active = Boolean(wakeLockSentinel && !wakeLockSentinel.released);
+  btn.dataset.active = active ? 'true' : 'false';
+  btn.classList.toggle('bg-emerald-600/30', active);
+  btn.classList.toggle('text-emerald-300', active);
+  btn.classList.toggle('border-emerald-500/50', active);
+  btn.title = active ? 'Pantalla siempre encendida (activa)' : 'Mantener pantalla encendida en ruta';
+}
+
+async function toggleWakeLock() {
+  if (!('wakeLock' in navigator)) {
+    notify('Tu navegador no soporta mantener la pantalla encendida.', 'info');
+    return;
+  }
+  if (wakeLockSentinel && !wakeLockSentinel.released) {
+    wakeLockWanted = false;
+    try { await wakeLockSentinel.release(); } catch (e) {}
+    wakeLockSentinel = null;
+    updateWakeLockBtn();
+    notify('Pantalla siempre encendida desactivada.', 'info');
+    return;
+  }
+  try {
+    wakeLockWanted = true;
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => { updateWakeLockBtn(); });
+    updateWakeLockBtn();
+    notify('Pantalla siempre encendida activada para ruta en terreno.', 'success');
+  } catch (e) {
+    wakeLockWanted = false;
+    notify('No se pudo activar pantalla encendida.', 'warning');
+  }
+}
+
+async function updateStorageBar(reports = []) {
+  const infoEl = $('tStorageInfo');
+  const netEl = $('tNetTypeInfo');
+  if (netEl) {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const eff = conn && conn.effectiveType ? String(conn.effectiveType).toUpperCase() : (navigator.onLine ? 'Online' : 'Offline');
+    netEl.textContent = isSlowConnection() ? `Red: ${eff} (compresión alta)` : `Red: ${eff}`;
+  }
+  if (!infoEl) return;
+  const pendingBytes = reports
+    .filter((r) => r.status !== 'sent')
+    .reduce((acc, r) => acc + (Number(r.totalMediaBytes) || 0), 0);
+  try {
+    if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
+      const quotaMB = est.quota ? ((est.quota || 0) / (1024 * 1024)).toFixed(0) : '—';
+      infoEl.innerHTML = `<i class="fa-solid fa-hard-drive mr-1.5 text-sky-400"></i>Cola: <strong>${formatBytes(pendingBytes)}</strong> · Uso local: ${usedMB} / ${quotaMB} MB`;
+      return;
+    }
+  } catch (e) {}
+  infoEl.innerHTML = `<i class="fa-solid fa-hard-drive mr-1.5 text-sky-400"></i>Peso pendiente en cola: <strong>${formatBytes(pendingBytes)}</strong>`;
+}
+
+async function openAsLeftModal() {
+  const modal = $('tAsLeftModal');
+  const sel = $('tAsLeftSelect');
+  if (!modal || !sel) return;
+  modal.classList.remove('hidden');
+  if (!navigator.onLine) {
+    sel.innerHTML = '<option value="">Requiere conexión para cargar hallazgos activos</option>';
+    return;
+  }
+  sel.innerHTML = '<option value="">Cargando hallazgos activos...</option>';
+  try {
+    const snap = await get(ref(db, NODE_HALLAZGOS));
+    const data = snap.exists() ? snap.val() : {};
+    const activos = Object.entries(data || {})
+      .map(([id, h]) => ({ id, ...(h || {}) }))
+      .filter((h) => h.equipo && String(h.estado || 'ACTIVO').toUpperCase() !== 'RESUELTO')
+      .sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
+    if (!activos.length) {
+      sel.innerHTML = '<option value="">No hay hallazgos activos pendientes</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">Seleccionar hallazgo activo...</option>';
+    activos.forEach((h) => {
+      const opt = document.createElement('option');
+      opt.value = h.id;
+      const desc = String(h.descripcion || h.sintoma || '').slice(0, 48);
+      opt.textContent = `${h.equipo} (${h.criticidad || 'ALERTA'}) — ${desc}`;
+      sel.appendChild(opt);
+    });
+  } catch (err) {
+    sel.innerHTML = '<option value="">Error al cargar hallazgos activos</option>';
+  }
+}
+
+async function handleAsLeftSubmit(e) {
+  e.preventDefault();
+  const id = ($('tAsLeftSelect')?.value || '').trim();
+  const valorDespues = ($('tAsLeftValor')?.value || '').trim();
+  const resultadoIntervencion = $('tAsLeftResultado')?.value || 'confirmada';
+  const fallaEvitada = Boolean($('tAsLeftFallaEvitada')?.checked);
+  const horasEvitadas = Number($('tAsLeftHoras')?.value || 0) || 0;
+  const notaCierre = ($('tAsLeftNota')?.value || '').trim();
+
+  if (!id || !valorDespues) {
+    notify('Selecciona un hallazgo e ingresa la lectura As-Left.', 'warning');
+    return;
+  }
+  if (!navigator.onLine) {
+    notify('Necesitas conexión para guardar la certificación Post-Partida.', 'warning');
+    return;
+  }
+  const btn = $('tAsLeftSubmitBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const authApi = window.MonconAuth || {};
+    const user = authApi.user || {};
+    const profile = authApi.profile || {};
+    const ahora = new Date();
+    await update(ref(db, `${NODE_HALLAZGOS}/${id}`), {
+      estado: 'RESUELTO',
+      condicion: 'RESUELTO',
+      valorDespues,
+      resultadoIntervencion,
+      fallaEvitada,
+      horasEvitadas,
+      comentarioCierre: notaCierre,
+      fechaCierre: formatLocalDateDDMMYY(ahora),
+      resueltoEn: ahora.getTime(),
+      resueltoPor: profile.nombre || user.displayName || user.email || 'Técnico Terreno',
+      origenCierre: 'pwa_terreno'
+    });
+    notify('Certificación Post-Partida (As-Left) guardada.', 'success');
+    $('tAsLeftForm')?.reset();
+    $('tAsLeftModal')?.classList.add('hidden');
+  } catch (err) {
+    console.error(err);
+    notify('No se pudo guardar la certificación As-Left.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function saveQuickOkInspection(mh, area, tipoEquipo) {
@@ -519,6 +758,7 @@ function statusBadgeHtml(rep) {
 
 async function renderQueue() {
   const reports = await listReports();
+  updateStorageBar(reports);
   const pendingCount = reports.filter((r) => r.status === 'offline' || r.status === 'error' || r.status === 'syncing').length;
 
   const badge = $('tPendingCountBadge');
@@ -570,7 +810,7 @@ async function renderQueue() {
             <span class="font-bold text-sm text-white">${rep.equipo}</span>
             <span class="text-[11px] text-slate-400">${rep.area}</span>
           </div>
-          <p class="text-[11px] text-slate-400">${rep.fecha} ${rep.hora || ''} · ${rep.criticidad} · ${rep.mediaCount || 0} adj.</p>
+          <p class="text-[11px] text-slate-400">${rep.fecha} ${rep.hora || ''} · ${rep.criticidad} · ${rep.mediaCount || 0} adj.${rep.totalMediaBytes ? ` (${formatBytes(rep.totalMediaBytes)})` : ''}</p>
         </div>
         ${statusBadgeHtml(rep)}
       </div>
@@ -652,6 +892,7 @@ async function handleSubmit(e) {
   const profile = authApi.profile || {};
 
   const reportId = `TER-${now.getTime()}-${equipo}`;
+  const totalMediaBytes = stagedMedia.reduce((acc, m) => acc + (Number(m.sizeBytes) || 0), 0);
   const report = {
     id: reportId,
     equipo,
@@ -661,6 +902,9 @@ async function handleSubmit(e) {
     componente,
     criticidad: currentCriticidad,
     condicion: 'ACTIVO',
+    condicionOperacional: currentCondOp,
+    modoFalla: ($('tModoFalla')?.value || '').trim(),
+    valorAntes: ($('tValorAntes')?.value || '').trim(),
     fecha: formatLocalDateDDMMYY(now),
     hora: formatLocalTimeHHMM(now),
     descripcion,
@@ -669,6 +913,7 @@ async function handleSubmit(e) {
     autorEmail: user.email || profile.email || '',
     autorUid: user.uid || '',
     mediaCount: stagedMedia.length,
+    totalMediaBytes,
     status: 'offline',
     progress: 0,
     retries: 0,
@@ -680,8 +925,8 @@ async function handleSubmit(e) {
   try {
     await saveReportWithMedia(report, stagedMedia);
 
-    // Reset formulario
-    $('terrenoForm').reset();
+    // Reset formulario y limpiar borrador
+    clearDraft(true);
     stagedMedia = [];
     currentGps = null;
     $('tGpsStatus').textContent = 'Sin coordenadas capturadas';
@@ -876,7 +1121,38 @@ function bindEvents() {
         b.dataset.active = b === btn ? 'true' : 'false';
       });
       updateContextualTip();
+      saveDraftDebounced();
     });
+  });
+
+  document.querySelectorAll('#tCondOpGroup .cond-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentCondOp = btn.dataset.condOp || 'Plena carga';
+      document.querySelectorAll('#tCondOpGroup .cond-btn').forEach((b) => {
+        b.dataset.active = b === btn ? 'true' : 'false';
+      });
+      saveDraftDebounced();
+    });
+  });
+
+  if ($('terrenoForm')) {
+    $('terrenoForm').addEventListener('input', saveDraftDebounced);
+    $('terrenoForm').addEventListener('change', saveDraftDebounced);
+  }
+  if ($('tClearDraftBtn')) $('tClearDraftBtn').addEventListener('click', () => clearDraft(true));
+  if ($('tWakeLockBtn')) $('tWakeLockBtn').addEventListener('click', toggleWakeLock);
+  if ($('tOpenAsLeftBtn')) $('tOpenAsLeftBtn').addEventListener('click', openAsLeftModal);
+  if ($('tAsLeftCloseBtn')) $('tAsLeftCloseBtn').addEventListener('click', () => $('tAsLeftModal').classList.add('hidden'));
+  if ($('tAsLeftModal')) $('tAsLeftModal').addEventListener('click', () => $('tAsLeftModal').classList.add('hidden'));
+  if ($('tAsLeftForm')) $('tAsLeftForm').addEventListener('submit', handleAsLeftSubmit);
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && wakeLockWanted && (!wakeLockSentinel || wakeLockSentinel.released)) {
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        updateWakeLockBtn();
+      } catch (e) {}
+    }
   });
 
   window.addEventListener('online', () => {
@@ -903,6 +1179,8 @@ function startApp(authDetail) {
     userLabel.textContent = `${nombre} · ${CONFIG_PLANTA.identidad.planta}`;
   }
   populateAreas();
+  populateModosFalla();
+  restoreDraft();
   renderShortcuts();
   updateContextualTip();
   updateNetworkBadge();
@@ -913,6 +1191,12 @@ function startApp(authDetail) {
   initAutoSync();
   loadActivosCatalog();
   renderQueue();
+  try {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (tabParam === 'route' || tabParam === 'queue' || tabParam === 'new') {
+      switchTab(tabParam);
+    }
+  } catch (e) {}
   if (navigator.onLine) {
     syncPendingQueue();
   }

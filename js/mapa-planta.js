@@ -14,11 +14,11 @@
 // ============================================================================
 
 import { db, ref, onValue, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
-import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22a';
-import { getChartTheme } from './utils.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
+import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22l';
+import { getChartTheme } from './utils.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -1945,13 +1945,13 @@ function startFirebaseSubscriptions() {
     alRecibir: (val) => { hallazgosHistorico = val || {}; aplicarHallazgosMapa(); },
     alError: () => { hallazgosHistorico = hallazgosHistorico || {}; aplicarHallazgosMapa(); }
   });
-  onValue(query(ref(db, PATH_HALLAZGOS), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+  escuchar(() => onValue(query(ref(db, PATH_HALLAZGOS), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
     hallazgosActivos = snap.val() || {};
     aplicarHallazgosMapa();
   }, () => {
     hallazgosActivos = hallazgosActivos || {};
     aplicarHallazgosMapa();
-  });
+  }));
 
   // Inventario Dynamox: copia local de 15 min (la misma de Ciclos).
   leerConCache({

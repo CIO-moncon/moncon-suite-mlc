@@ -10,9 +10,11 @@
 
 import { auth, db, ref, onValue, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar } from './rtdb-lectura.js?v=2026-12-22a';
+import { escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
-import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22a';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22h';
+import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
+import { FAENA_ACTIVA } from './faena-context.js?v=2026-12-22g';
 
 const PATH_PROPUESTAS = 'pancha_propuestas';
 const PATH_ACCIONES = 'pancha_acciones';
@@ -26,11 +28,7 @@ const state = {
   autonomiaActiva: true
 };
 
-function esc(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
+// escapeHtml importado desde utils.js como esc
 
 async function postWorkerPancha(path, payload) {
   const cfg = await obtenerConfigPancha();
@@ -43,14 +41,14 @@ async function postWorkerPancha(path, payload) {
     throw new Error('Sesión no válida para autorizar la acción.');
   }
   const token = await user.getIdToken();
-  const res = await fetch(`${workerUrl}${path}`, {
+  const res = await fetchWithTimeout(`${workerUrl}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`
     },
     body: JSON.stringify(payload)
-  });
+  }, 12000);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
     throw new Error(data.errorCode || `HTTP_${res.status}`);
@@ -65,6 +63,29 @@ function getRole() {
 function canApprove() {
   const r = getRole();
   return r === 'administrador' || r === 'analista';
+}
+
+export function formatearResumenConfianza(p = {}) {
+  const num = p.confianzaPct !== undefined && p.confianzaPct !== null ? Number(p.confianzaPct) : NaN;
+  if (Number.isFinite(num)) {
+    const pct = Math.max(0, Math.min(100, Math.round(num)));
+    return { texto: `Confianza ${pct}%`, clase: pct >= 80 ? 'mp-chip--ok' : (pct >= 55 ? 'mp-chip--caution' : 'mp-chip--neutral') };
+  }
+  const c = String(p.confianza || '').trim().toUpperCase();
+  if (c === 'ALTA') return { texto: 'Confianza alta', clase: 'mp-chip--ok' };
+  if (c === 'MEDIA') return { texto: 'Confianza media', clase: 'mp-chip--caution' };
+  if (c === 'BAJA') return { texto: 'Confianza baja', clase: 'mp-chip--neutral' };
+  return null;
+}
+
+function getFaenaId() {
+  return String((FAENA_ACTIVA && FAENA_ACTIVA.id) || 'mlc').toLowerCase();
+}
+
+function extraerMhAccion(a = {}) {
+  if (a.mh) return String(a.mh).trim().toUpperCase();
+  const match = String(a.rutaDestino || '').toUpperCase().match(/\b[A-Z]{2,4}[-_]?\d{3,6}[A-Z]?\b/);
+  return match ? match[0] : '';
 }
 
 function renderBandeja() {
@@ -109,13 +130,28 @@ function renderBandeja() {
   ` : '';
 
   const listHtml = pendientes.length
-    ? pendientes.slice(0, 5).map((p) => `
+    ? pendientes.slice(0, 5).map((p) => {
+      const confChip = formatearResumenConfianza(p);
+      const nivel = p.nivelAutonomia || 'N2';
+      const esConvergente = Boolean(p.correlacion && p.correlacion.esConvergente);
+      const evidenciaList = Array.isArray(p.evidencia) ? p.evidencia.slice(0, 3) : [];
+      return `
       <div class="rounded-lg border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-2.5 space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-extrabold text-xs mono text-[var(--mp-accent-text)]">${esc(p.mh || 'PLANTA')}</span>
           <span class="text-[10px] text-[var(--mp-text-muted)]">${esc(p.norma || 'ISO 13374')}</span>
         </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mp-chip mp-chip--neutral text-[10px]"><i class="fa-solid fa-shield-halved mr-1"></i>${esc(nivel)} · Requiere aprobación</span>
+          ${confChip ? `<span class="mp-chip ${confChip.clase} text-[10px]">${esc(confChip.texto)}</span>` : ''}
+          ${esConvergente ? '<span class="mp-chip mp-chip--crit text-[10px]"><i class="fa-solid fa-layer-group mr-1"></i>Convergencia</span>' : ''}
+        </div>
         <div class="text-[11px] text-[var(--mp-text)]">${esc(p.motivo || p.tipo)}</div>
+        ${evidenciaList.length ? `
+          <ul class="text-[10px] text-[var(--mp-text-muted)] space-y-0.5 pl-3 list-disc">
+            ${evidenciaList.map((e) => `<li>${esc(e.dato || 'Evidencia')}: <strong>${esc(e.valor || '')}</strong></li>`).join('')}
+          </ul>
+        ` : ''}
         ${canApprove() ? `
           <div class="flex flex-wrap items-center gap-1.5 pt-1">
             <button type="button" data-prop-approve="${esc(p.id)}" data-write-action="1" class="mp-btn mp-btn--primary py-1 px-2 text-[11px]">Aprobar</button>
@@ -126,48 +162,67 @@ function renderBandeja() {
           </div>
         ` : ''}
       </div>
-    `).join('')
+    `;
+    }).join('')
     : '<p class="text-[11px] text-[var(--mp-text-muted)]">Sin propuestas pendientes de aprobación. Los agentes de Nivel 2 dejarán aquí sus borradores con citas de norma.</p>';
 
   const undoHtml = aplicadas.length && canApprove() ? `
-    <div class="pt-2 mt-2 border-t border-[var(--mp-border)] space-y-1.5">
-      <div class="text-[10px] font-bold uppercase text-[var(--mp-text-muted)]">Últimas acciones aplicadas</div>
-      ${aplicadas.map((a) => `
-        <div class="flex items-center justify-between gap-2 text-[11px]">
-          <span class="truncate text-[var(--mp-text)]">${esc(a.rutaDestino)}</span>
-          <button type="button" data-acc-undo="${esc(a.id)}" data-write-action="1" class="mp-btn py-0.5 px-2 text-[10px]">Deshacer</button>
+    <div class="pt-2 mt-2 border-t border-[var(--mp-border)] space-y-2">
+      <div class="text-[10px] font-bold uppercase text-[var(--mp-text-muted)]">Últimas acciones aplicadas · Resultado en terreno</div>
+      ${aplicadas.map((a) => {
+        const mhAcc = extraerMhAccion(a);
+        const tipoAcc = a.tipo || 'general';
+        return `
+        <div class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="truncate text-[var(--mp-text)]">${esc(a.rutaDestino)}</span>
+            <button type="button" data-acc-undo="${esc(a.id)}" data-write-action="1" class="mp-btn py-0.5 px-2 text-[10px]"><i class="fa-solid fa-rotate-left mr-1"></i>Deshacer</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" data-acc-outcome="confirmada" data-acc-id="${esc(a.id)}" data-acc-mh="${esc(mhAcc)}" data-acc-tipo="${esc(tipoAcc)}" class="mp-btn py-0.5 px-1.5 text-[10px]"><i class="fa-solid fa-circle-check mr-1"></i>Confirmada</button>
+            <button type="button" data-acc-outcome="falsa_alarma" data-acc-id="${esc(a.id)}" data-acc-mh="${esc(mhAcc)}" data-acc-tipo="${esc(tipoAcc)}" class="mp-btn py-0.5 px-1.5 text-[10px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falsa alarma</button>
+            <button type="button" data-acc-outcome="otro_modo_falla" data-acc-id="${esc(a.id)}" data-acc-mh="${esc(mhAcc)}" data-acc-tipo="${esc(tipoAcc)}" class="mp-btn py-0.5 px-1.5 text-[10px]"><i class="fa-solid fa-wrench mr-1"></i>Otro modo</button>
+          </div>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   ` : '';
 
   host.innerHTML = `${killSwitchHtml}${resumenHtml}<div class="space-y-2">${listHtml}</div>${undoHtml}`;
+}
 
-  host.querySelector('#btnPanchaKillSwitch')?.addEventListener('click', async () => {
-    const next = !state.autonomiaActiva;
-    try {
-      await postWorkerPancha('/api/pancha/autonomia', { autonomiaActiva: next });
-      window.MonconUI?.toast(next ? 'Autonomía de Pancha reactivada.' : 'Autonomía de Pancha apagada al instante.', { type: next ? 'success' : 'warning' });
-    } catch (err) {
-      window.MonconUI?.toast(`Error actualizando autonomía: ${err.message}`, { type: 'error' });
+function bindBandejaDelegation(host) {
+  if (!host || host.dataset.delegated) return;
+  host.dataset.delegated = '1';
+  host.addEventListener('click', async (ev) => {
+    const ksBtn = ev.target.closest('#btnPanchaKillSwitch');
+    if (ksBtn) {
+      const next = !state.autonomiaActiva;
+      try {
+        await postWorkerPancha('/api/pancha/autonomia', { autonomiaActiva: next });
+        window.MonconUI?.toast(next ? 'Autonomía de Pancha reactivada.' : 'Autonomía de Pancha apagada al instante.', { type: next ? 'success' : 'warning' });
+      } catch (err) {
+        window.MonconUI?.toast(`Error actualizando autonomía: ${err.message}`, { type: 'error' });
+      }
+      return;
     }
-  });
 
-  host.querySelectorAll('[data-prop-reject]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-prop-reject');
+    const rejBtn = ev.target.closest('[data-prop-reject]');
+    if (rejBtn) {
+      const id = rejBtn.getAttribute('data-prop-reject');
       try {
         await postWorkerPancha('/api/pancha/propuestas/rechazar', { id });
         window.MonconUI?.toast('Propuesta rechazada.', { type: 'info' });
       } catch (err) {
         window.MonconUI?.toast(`No se pudo rechazar: ${err.message}`, { type: 'error' });
       }
-    });
-  });
+      return;
+    }
 
-  host.querySelectorAll('[data-prop-approve]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-prop-approve');
+    const appBtn = ev.target.closest('[data-prop-approve]');
+    if (appBtn) {
+      const id = appBtn.getAttribute('data-prop-approve');
       const ok = window.MonconUI?.confirm
         ? await window.MonconUI.confirm({ title: 'Aprobar propuesta de Pancha', message: '¿Confirmas aprobar esta propuesta? Quedará trazada en pancha_acciones con opción de Deshacer.', confirmText: 'Aprobar', tone: 'warning' })
         : true;
@@ -178,31 +233,73 @@ function renderBandeja() {
       } catch (err) {
         window.MonconUI?.toast(`No se pudo aprobar: ${err.message}`, { type: 'error' });
       }
-    });
-  });
+      return;
+    }
 
-  host.querySelectorAll('[data-prop-fb]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const voto = btn.getAttribute('data-prop-fb');
-      const tipo = btn.getAttribute('data-prop-tipo') || 'general';
-      const mh = btn.getAttribute('data-prop-mh') || '';
+    const fbBtn = ev.target.closest('[data-prop-fb]');
+    if (fbBtn) {
+      const voto = fbBtn.getAttribute('data-prop-fb');
+      const tipo = fbBtn.getAttribute('data-prop-tipo') || 'general';
+      const mh = fbBtn.getAttribute('data-prop-mh') || '';
       let correccion = '';
       if (voto === 'corregir') {
-        correccion = window.prompt(`Corrección para memoria de ${mh || 'planta'}:`, '') || '';
+        const val = window.MonconUI?.prompt
+          ? await window.MonconUI.prompt({ title: 'Corregir criterio de PanchItA', message: `Corrección para memoria de ${mh || 'planta'}:`, placeholder: 'Describe el criterio correcto…', confirmText: 'Guardar' })
+          : '';
+        correccion = val || '';
         if (!correccion.trim()) return;
       }
       try {
-        await postWorkerPancha('/api/pancha/feedback', { voto, tipo, mh, correccion });
+        await postWorkerPancha('/api/pancha/feedback', { voto, tipo, mh, correccion, faenaId: getFaenaId() });
         window.MonconUI?.toast('Feedback registrado para aprendizaje de Panchita.', { type: 'success' });
       } catch (err) {
         window.MonconUI?.toast(`Error registrando feedback: ${err.message}`, { type: 'error' });
       }
-    });
-  });
+      return;
+    }
 
-  host.querySelectorAll('[data-acc-undo]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-acc-undo');
+    const outBtn = ev.target.closest('[data-acc-outcome]');
+    if (outBtn) {
+      const resultadoIntervencion = outBtn.getAttribute('data-acc-outcome');
+      const accionId = outBtn.getAttribute('data-acc-id') || '';
+      const mh = outBtn.getAttribute('data-acc-mh') || '';
+      const tipo = outBtn.getAttribute('data-acc-tipo') || 'general';
+      let modoFallaReal = '';
+      let correccion = '';
+      if (resultadoIntervencion === 'otro_modo_falla') {
+        const val = window.MonconUI?.prompt
+          ? await window.MonconUI.prompt({
+              title: 'Registrar modo de falla real',
+              message: `Describe el modo de falla encontrado en ${mh || 'terreno'}:`,
+              placeholder: 'Ej. Desalineamiento en acople, fuga de sello…',
+              confirmText: 'Guardar'
+            })
+          : '';
+        modoFallaReal = (val || '').trim();
+        if (!modoFallaReal) return;
+        correccion = `Modo real en terreno: ${modoFallaReal}`;
+      }
+      try {
+        await postWorkerPancha('/api/pancha/feedback', {
+          tipo,
+          voto: resultadoIntervencion === 'confirmada' ? 'util' : 'no_util',
+          resultadoIntervencion,
+          mh,
+          accionId,
+          modoFallaReal,
+          correccion,
+          faenaId: getFaenaId()
+        });
+        window.MonconUI?.toast('Resultado post-intervención registrado en la memoria de PanchItA.', { type: 'success' });
+      } catch (err) {
+        window.MonconUI?.toast(`Error registrando resultado: ${err.message}`, { type: 'error' });
+      }
+      return;
+    }
+
+    const undoBtn = ev.target.closest('[data-acc-undo]');
+    if (undoBtn) {
+      const id = undoBtn.getAttribute('data-acc-undo');
       const ok = window.MonconUI?.confirm
         ? await window.MonconUI.confirm({ title: 'Deshacer acción de Pancha', message: '¿Confirmas revertir esta acción aplicada?', confirmText: 'Deshacer', tone: 'warning' })
         : true;
@@ -213,35 +310,52 @@ function renderBandeja() {
       } catch (err) {
         window.MonconUI?.toast(`No se pudo deshacer: ${err.message}`, { type: 'error' });
       }
-    });
+    }
   });
 }
 
 function initPanchaPropuestas() {
-  if (!document.getElementById('portalPanchaPropuestas')) return;
+  const host = document.getElementById('portalPanchaPropuestas');
+  if (!host) return;
+  bindBandejaDelegation(host);
 
-  // Solo las pendientes (índice estado) y las últimas 20 acciones (índice timestamp):
-  // la bandeja no muestra más que eso y los nodos crecen con cada ronda de Pancha.
+  // Escucha liviana siempre activa: solo propuestas PENDIENTE (para mantener al día el contador del <summary>).
   escuchar(() => onValue(query(ref(db, PATH_PROPUESTAS), orderByChild('estado'), equalTo('PENDIENTE')), (s) => {
     state.propuestas = s.val() || {};
     renderBandeja();
   }, () => {}));
 
-  escuchar(() => onValue(query(ref(db, PATH_ACCIONES), orderByChild('timestamp'), limitToLast(20)), (s) => {
-    state.acciones = s.val() || {};
-    renderBandeja();
-  }, () => {}));
+  let detalleIniciado = false;
+  const iniciarDetalle = () => {
+    if (detalleIniciado) return;
+    detalleIniciado = true;
 
-  escuchar(() => onValue(ref(db, `${PATH_RESUMEN}/${hoySantiagoISO()}`), (s) => {
-    state.resumenHoy = s.val() || null;
-    renderBandeja();
-  }, () => {}));
+    escuchar(() => onValue(query(ref(db, PATH_ACCIONES), orderByChild('timestamp'), limitToLast(20)), (s) => {
+      state.acciones = s.val() || {};
+      renderBandeja();
+    }, () => {}));
 
-  escuchar(() => onValue(ref(db, PATH_AUTONOMIA), (s) => {
-    const val = s.val();
-    state.autonomiaActiva = val && typeof val.autonomiaActiva === 'boolean' ? val.autonomiaActiva : true;
-    renderBandeja();
-  }, () => {}));
+    escuchar(() => onValue(ref(db, `${PATH_RESUMEN}/${hoySantiagoISO()}`), (s) => {
+      state.resumenHoy = s.val() || null;
+      renderBandeja();
+    }, () => {}));
+
+    escuchar(() => onValue(ref(db, PATH_AUTONOMIA), (s) => {
+      const val = s.val();
+      state.autonomiaActiva = val && typeof val.autonomiaActiva === 'boolean' ? val.autonomiaActiva : true;
+      renderBandeja();
+    }, () => {}));
+  };
+
+  const detalle = document.getElementById('portalDetalleOperativo');
+  const esTv = document.documentElement.classList.contains('tv-mode');
+  if (!detalle || detalle.open || esTv) {
+    iniciarDetalle();
+  } else {
+    detalle.addEventListener('toggle', () => {
+      if (detalle.open) iniciarDetalle();
+    });
+  }
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

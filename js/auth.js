@@ -18,10 +18,10 @@ import {
   updateProfile,
   deleteUser,
   signOut,
-  onAuthStateChanged,
-  setPersistence,
-  browserLocalPersistence
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { escapeHtml } from './utils.js?v=2026-12-22f';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
 const ROLE_LABELS = {
   administrador: 'Administrador',
@@ -69,10 +69,12 @@ function saveSessionCache(user, profile, role) {
 
 function readSessionCache() {
   try {
-    const raw = sessionStorage.getItem(SESSION_CACHE_KEY) || localStorage.getItem(OFFLINE_AUTH_KEY);
+    const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
     if (!raw) return null;
     const cache = JSON.parse(raw);
-    return cache && cache.uid && cache.profile && cache.role ? cache : null;
+    if (!cache || !cache.uid || !cache.profile || !cache.role) return null;
+    if (Date.now() - Number(cache.savedAt || 0) > 30 * 60 * 1000) return null;
+    return cache;
   } catch (e) {
     return null;
   }
@@ -106,14 +108,7 @@ function roleLabel(role) {
   return ROLE_LABELS[role] || 'Sin rol';
 }
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+// escapeHtml centralizado en ./utils.js
 
 function loginErrorText(err) {
   const code = String(err && err.code || '');
@@ -136,9 +131,17 @@ function loginErrorText(err) {
 }
 
 function gateShell(content) {
+  const idCfg = CONFIG_PLANTA.identidad || {};
+  const plantaTxt = escapeHtml(idCfg.planta || 'Planta');
+  const orgTxt = escapeHtml(idCfg.organizacion || 'Organización');
+  const unidadTxt = escapeHtml(idCfg.unidad || '');
+  const logoSrc = escapeHtml(idCfg.logo || './assets/logo-cpf.png');
+  const devTxt = escapeHtml(idCfg.desarrollador || '');
+  const equipoTxt = escapeHtml(idCfg.equipo || 'Equipo de Monitoreo de Condiciones');
   return `
     <div class="relative min-h-screen w-full overflow-hidden bg-[#06152B]">
-      <img src="./assets/login-industrial.jpg" alt="" aria-hidden="true"
+      <img src="./assets/login-industrial.webp" alt="" aria-hidden="true" decoding="async"
+        onerror="this.onerror=null;this.src='./assets/login-industrial.jpg'"
         class="absolute inset-0 h-full w-full object-cover object-center opacity-40 blur-[2px] scale-105" />
       <div class="absolute inset-0 bg-gradient-to-r from-[#04101F]/97 via-[#06152B]/93 to-[#06152B]/45"></div>
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(14,165,233,0.16),transparent_45%)]"></div>
@@ -147,12 +150,12 @@ function gateShell(content) {
         <div class="w-full max-w-6xl grid lg:grid-cols-[1.15fr_0.85fr] items-center gap-10 lg:gap-16">
           <div class="hidden lg:block text-white">
             <div class="inline-flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-2xl ring-1 ring-white/30">
-              <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="h-14 w-auto" />
+              <img src="${logoSrc}" alt="${orgTxt}" width="160" height="56" decoding="async" class="h-14 w-auto" />
             </div>
 
             <div class="mt-9 flex items-center gap-3">
               <span class="h-px w-10 bg-sky-400/70"></span>
-              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-sky-300">Mina Los Colorados · Gestión de activos</p>
+              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-sky-300">${plantaTxt} · Gestión de activos</p>
             </div>
 
             <h2 class="mt-4 max-w-[640px] text-4xl xl:text-[2.55rem] font-extrabold tracking-tight leading-[1.1]">
@@ -160,7 +163,7 @@ function gateShell(content) {
             </h2>
 
             <p class="mt-4 max-w-lg text-sm leading-relaxed text-slate-100">
-              Suite integral de monitoreo de condiciones y confiabilidad de Mina Los Colorados.
+              Suite integral de monitoreo de condiciones y confiabilidad de ${plantaTxt}.
               Conecta la captura en terreno (App móvil offline) con la Sala de Monitoreo, análisis predictivo,
               telemetría y control de gestión SAP para anticipar fallas y sostener la disponibilidad de planta.
             </p>
@@ -216,23 +219,23 @@ function gateShell(content) {
               </span>
             </div>
 
-            <p class="mt-10 text-[11px] text-blue-100/80">© 2026 CPF Ingeniería Ltda · Equipo de Monitoreo de Condiciones</p>
-          <p class="mt-1 text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">Francisco Leiva</strong></p>
+            <p class="mt-10 text-[11px] text-blue-100/80">© 2026 ${orgTxt} · ${equipoTxt}</p>
+          ${devTxt ? `<p class="mt-1 text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">${devTxt}</strong></p>` : ''}
           </div>
 
           <div class="w-full max-w-md mx-auto lg:ml-auto">
             <div class="lg:hidden text-center mb-6">
               <div class="inline-flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-2xl">
-                <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="h-12 w-auto" />
+                <img src="${logoSrc}" alt="${orgTxt}" width="137" height="48" decoding="async" class="h-12 w-auto" />
               </div>
-              <p class="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">Mina Los Colorados · CMP</p>
+              <p class="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">${plantaTxt}${unidadTxt ? ` · ${unidadTxt}` : ''}</p>
               <p class="mt-1 text-xs text-blue-100/75 max-w-xs mx-auto">Ciclos · Hallazgos · RUF/RUL · Reportes</p>
               <p class="mt-2 text-[11px] text-blue-100/85 max-w-xs mx-auto leading-relaxed">Monitoreo de condiciones, seguimiento y prognosis en una sola suite.</p>
             </div>
             ${content}
             <p class="mt-4 text-center text-[11px] text-blue-100/85">
-              <span class="inline-block rounded-full bg-black/35 px-3 py-1 backdrop-blur-sm">CPF Ingeniería Ltda · Mina Los Colorados</span>
-              <span class="mt-2 block text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">Francisco Leiva</strong></span>
+              <span class="inline-block rounded-full bg-black/35 px-3 py-1 backdrop-blur-sm">${orgTxt} · ${plantaTxt}</span>
+              ${devTxt ? `<span class="mt-2 block text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">${devTxt}</strong></span>` : ''}
             </p>
           </div>
         </div>
@@ -241,13 +244,27 @@ function gateShell(content) {
   `;
 }
 
+function setBackgroundInert(flag) {
+  if (typeof document === 'undefined' || !document.body) return;
+  Array.from(document.body.children).forEach((el) => {
+    if (el.id === 'authGate' || el.id === 'monconToasts') return;
+    if ('inert' in el) el.inert = !!flag;
+    else if (flag) el.setAttribute('inert', '');
+    else el.removeAttribute('inert');
+  });
+}
+
 function removeGate() {
   const gate = document.getElementById('authGate');
   if (gate) gate.remove();
+  setBackgroundInert(false);
 }
 
 function mountCheckingGate() {
-  if (document.getElementById('authGate')) return;
+  if (document.getElementById('authGate')) {
+    setBackgroundInert(true);
+    return;
+  }
   const gate = document.createElement('div');
   gate.id = 'authGate';
   gate.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-[#071A33]';
@@ -264,6 +281,7 @@ function mountCheckingGate() {
   `);
   document.body.appendChild(gate);
   document.documentElement.classList.add('auth-pending');
+  setBackgroundInert(true);
 }
 
 function mountLoginGate(errorMessage = '') {
@@ -337,7 +355,7 @@ function mountLoginGate(errorMessage = '') {
           </div>
         </div>
 
-        <p id="authError" class="${errorMessage ? '' : 'hidden'} text-xs text-rose-600 font-semibold">${errorMessage || ''}</p>
+        <p id="authError" class="hidden text-xs text-rose-600 font-semibold"></p>
 
         <button type="submit" id="authSubmit"
           class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition shadow-lg shadow-blue-600/25 disabled:opacity-60 disabled:cursor-wait flex items-center justify-center gap-2">
@@ -371,6 +389,7 @@ function mountLoginGate(errorMessage = '') {
   `);
   document.body.appendChild(gate);
   document.documentElement.classList.add('auth-pending');
+  setBackgroundInert(true);
 
   const form = document.getElementById('authForm');
   const email = document.getElementById('authEmail');
@@ -502,7 +521,7 @@ function mountSignupGate() {
       </div>
 
       <p class="text-xs leading-relaxed text-slate-500">
-        Usa tu correo corporativo <strong class="text-slate-700">@ndtcpf.cl</strong>. Un administrador
+        Usa tu correo corporativo <strong class="text-slate-700">${escapeHtml(CONFIG_PLANTA.identidad?.dominioCorreo || '@empresa.cl')}</strong>. Un administrador
         revisará tu solicitud y asignará tu rol antes de habilitar el acceso.
       </p>
 
@@ -523,7 +542,7 @@ function mountSignupGate() {
             <i class="fa-regular fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
             <input id="signupEmail" type="email" required autocomplete="username"
               class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-              placeholder="nombre@ndtcpf.cl" />
+              placeholder="nombre${escapeHtml(CONFIG_PLANTA.identidad?.dominioCorreo || '@empresa.cl')}" />
           </div>
         </div>
 
@@ -569,6 +588,7 @@ function mountSignupGate() {
   `);
   document.body.appendChild(gate);
   document.documentElement.classList.add('auth-pending');
+  setBackgroundInert(true);
 
   const form = document.getElementById('signupForm');
   const nameEl = document.getElementById('signupName');
@@ -601,8 +621,17 @@ function mountSignupGate() {
       nameEl.focus();
       return;
     }
-    if (!/^[^@\s]+@ndtcpf\.cl$/i.test(email)) {
-      showError('Debes usar un correo corporativo terminado en @ndtcpf.cl.');
+    const dominioCfg = String(CONFIG_PLANTA.identidad?.dominioCorreo || '').trim().toLowerCase();
+    if (dominioCfg) {
+      const domEsc = dominioCfg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const domRe = new RegExp(`^[^@\\s]+${domEsc}$`, 'i');
+      if (!domRe.test(email)) {
+        showError(`Debes usar un correo corporativo terminado en ${dominioCfg}.`);
+        emailEl.focus();
+        return;
+      }
+    } else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      showError('Ingresa un correo electrónico válido.');
       emailEl.focus();
       return;
     }
@@ -784,6 +813,7 @@ function mountPendingGate(user, request) {
   `);
   document.body.appendChild(gate);
   document.documentElement.classList.add('auth-pending');
+  setBackgroundInert(true);
 
   const info = document.getElementById('pendingInfo');
   const refresh = document.getElementById('pendingRefresh');
@@ -900,6 +930,7 @@ function addAccessUi() {
       : confirm('¿Cerrar la sesión en este navegador?');
     if (!ok) return;
     try {
+      clearSessionCache();
       await signOut(auth);
       window.location.replace('./index.html');
     } catch (err) {
@@ -993,6 +1024,14 @@ function startGuardsObserver() {
     if (hasRoleGuardNodes(mutations)) scheduleGuards();
   });
   guardsObserver.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('pagehide', () => {
+    if (guardsObserver) guardsObserver.disconnect();
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted && guardsObserver && document.body) {
+      guardsObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  });
 }
 
 function buildApi() {
@@ -1008,6 +1047,7 @@ function buildApi() {
     },
     applyGuards: applyRoleGuards,
     logout() {
+      clearSessionCache();
       return signOut(auth);
     }
   };
@@ -1071,6 +1111,8 @@ function activateSession(user, profile, role) {
         return;
       }
     } catch (e) {}
+  } else {
+    try { sessionStorage.removeItem('moncon_auth_next'); } catch (e) {}
   }
 
   removeGate();
@@ -1116,28 +1158,82 @@ function handleNoUser() {
   window.location.replace(`./index.html${suffix}`);
 }
 
-function initAuth() {
+async function initAuth() {
   try { localStorage.removeItem('moncon_auth_v2'); } catch (e) {}
 
-  // Con sesión validada previamente en esta pestaña, la página abre de inmediato
-  // y la verificación con Firebase se hace en segundo plano.
-  const cached = readSessionCache();
-  if (cached) {
-    activateSession({ uid: cached.uid, email: cached.email, displayName: cached.displayName }, cached.profile, cached.role);
-  } else {
+  const cachedInicial = readSessionCache();
+  const hasValidSessionCache = Boolean(
+    cachedInicial && cachedInicial.uid && cachedInicial.profile && cachedInicial.profile.activo === true && cachedInicial.role
+  );
+
+  // En modo sin conexión real se usa el respaldo local para PWA terreno.
+  // En cualquier página (incluido el portal index.html) con sesión en caché no montamos #authGate
+  // para evitar mostrar el login al navegar entre módulos o volver al portal.
+  if (!navigator.onLine) {
+    const offline = readOfflineAuthCache();
+    if (offline && offline.profile && offline.profile.activo === true) {
+      activateSession({ uid: offline.uid, email: offline.email, displayName: offline.displayName }, offline.profile, offline.role);
+    } else {
+      mountCheckingGate();
+    }
+  } else if (!hasValidSessionCache) {
     mountCheckingGate();
   }
 
-  setPersistence(auth, browserLocalPersistence).catch(err => {
-    console.warn('No se pudo fijar la persistencia de sesión:', err);
-  });
+  // Firebase v10 ya usa [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence].
+  // Llamar setPersistence() sin await competía con onAuthStateChanged y provocaba emisiones transitorias null.
+  if (typeof auth.authStateReady === 'function') {
+    try {
+      await auth.authStateReady();
+    } catch (e) {
+      console.warn('Error esperando authStateReady():', e);
+    }
+  }
+
+  // Si ya hay usuario hidratado y caché válida para ese mismo uid, abrir la interfaz de inmediato.
+  const cachedTrasReady = readSessionCache();
+  if (auth.currentUser && cachedTrasReady && cachedTrasReady.uid === auth.currentUser.uid && cachedTrasReady.profile && cachedTrasReady.profile.activo === true) {
+    activateSession(auth.currentUser, cachedTrasReady.profile, cachedTrasReady.role);
+  }
+
+  let reintentoNoUserTimer = null;
 
   onAuthStateChanged(auth, async (user) => {
     if (signupFlow) return;
 
     if (!user) {
-      handleNoUser();
-      return;
+      if (auth.currentUser) {
+        user = auth.currentUser;
+      } else {
+        const tieneCacheSesion = Boolean(readSessionCache());
+        if (tieneCacheSesion) {
+          if (reintentoNoUserTimer) clearTimeout(reintentoNoUserTimer);
+          await new Promise((resolve) => {
+            reintentoNoUserTimer = setTimeout(resolve, 250);
+          });
+          reintentoNoUserTimer = null;
+          if (!auth.currentUser) {
+            await new Promise((resolve) => {
+              reintentoNoUserTimer = setTimeout(resolve, 350);
+            });
+            reintentoNoUserTimer = null;
+          }
+          if (auth.currentUser) {
+            user = auth.currentUser;
+          } else {
+            handleNoUser();
+            return;
+          }
+        } else {
+          handleNoUser();
+          return;
+        }
+      }
+    }
+
+    if (reintentoNoUserTimer) {
+      clearTimeout(reintentoNoUserTimer);
+      reintentoNoUserTimer = null;
     }
 
     if (!navigator.onLine) {
@@ -1155,15 +1251,45 @@ function initAuth() {
       }
     }
 
-    try {
-      await loadAccess(user);
-    } catch (err) {
+    // Si ya hay caché válida en sessionStorage para este MISMO uid autenticado,
+    // abrimos la interfaz de inmediato mientras loadAccess() revalida en segundo plano.
+    const cached = readSessionCache();
+    if (cached && cached.uid === user.uid && cached.profile && cached.profile.activo === true) {
+      activateSession(user, cached.profile, cached.role);
+    }
+
+    const intentarLoadAccess = async () => {
+      try {
+        await loadAccess(user);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, err };
+      }
+    };
+
+    let res = await intentarLoadAccess();
+    if (!res.ok) {
+      const msg1 = String(res.err && res.err.message || '');
+      const esPermisoONet = /permission|denied|network|offline|unavailable|timeout/i.test(msg1);
+      if (esPermisoONet && typeof user.getIdToken === 'function') {
+        try {
+          await user.getIdToken(true);
+        } catch (_) {}
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        res = await intentarLoadAccess();
+      }
+    }
+
+    if (!res.ok) {
+      const err = res.err;
       console.error('Error cargando perfil/rol:', err);
-      const denied = /permission/i.test(String(err && err.message || ''));
+      const denied = /permission|denied/i.test(String(err && err.message || ''));
       if (!denied) {
-        const offlineCache = readOfflineAuthCache(user.uid);
-        if (offlineCache && offlineCache.profile && offlineCache.profile.activo === true) {
-          activateSession(user, offlineCache.profile, offlineCache.role);
+        const validCache = (cached && cached.uid === user.uid && cached.profile && cached.profile.activo === true)
+          ? cached
+          : readOfflineAuthCache(user.uid);
+        if (validCache && validCache.profile && validCache.profile.activo === true) {
+          activateSession(user, validCache.profile, validCache.role);
           return;
         }
       }

@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-22r';
+const CACHE_VERSION = 'moncon-suite-v2026-12-22ad';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
 const CDN_CACHE = 'moncon-cdn-v1';
@@ -25,26 +25,29 @@ const APP_SHELL_URLS = [
   './importar.html',
   './activos.html',
   './orbitas.html',
+  './paradas.html',
+  './confiabilidad.html',
   './dynamox-prueba.html',
   './manifest.webmanifest',
-  './css/theme.css?v=2026-12-20g',
-  './css/skin-hark.css?v=2026-12-22a',
+  './css/theme.css?v=2026-12-22i',
+  './css/skin-hark.css?v=2026-12-22d',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',
   './css/tema-dia.css?v=2026-12-20a',
   './css/fa/fa.css?v=2026-12-22a',
   './css/fa/fa-solid-900.woff2?v=2026-12-22a',
   './assets/logo-cpf.png?v=2026-12-22a',
+  './assets/login-industrial.webp',
   './assets/pancha-avatar.webp',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-22a',
-  './js/auth.js?v=2026-12-22a',
-  './js/ui.js?v=2026-12-22c',
-  './js/tema-dia.js?v=2026-12-22a',
-  './js/tarjetas.js?v=2026-12-18a',
-  './js/cache-local.js?v=2026-12-19w'
+  './js/config-planta.js?v=2026-12-22l',
+  './js/auth.js?v=2026-12-22k',
+  './js/ui.js?v=2026-12-22i',
+  './js/tema-dia.js?v=2026-12-22g',
+  './js/tarjetas.js?v=2026-12-22f',
+  './js/cache-local.js?v=2026-12-22j'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)
@@ -136,7 +139,8 @@ self.addEventListener('fetch', (event) => {
       caches.open(CDN_CACHE).then((cache) => cache.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
         return res;
-      })))
+      }).catch(() => new Response('', { status: 503, statusText: 'Offline' }))))
+        .catch(() => new Response('', { status: 503, statusText: 'Offline' }))
     );
     return;
   }

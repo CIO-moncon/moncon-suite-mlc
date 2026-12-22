@@ -149,9 +149,28 @@ function prepararEmbebido() {
     if (ahora !== antes) { antes = ahora; avisarPadre({ tipo: 'modal', abierto: ahora }); }
     if (ahora && document.querySelector('#mappingModal:not(.hidden), #packImportModal:not(.hidden)')) fasesGenericas.mapeo?.();
   };
-  new MutationObserver(revisar).observe(document.body, { childList: true });
-  setInterval(revisar, 300);
+  const modalesObservados = new WeakSet();
+  const classObs = new MutationObserver(revisar);
+  const conectarModales = () => {
+    ['mappingModal', 'packImportModal'].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m && !modalesObservados.has(m)) {
+        modalesObservados.add(m);
+        classObs.observe(m, { attributes: true, attributeFilter: ['class'] });
+      }
+    });
+  };
+  const bodyObs = new MutationObserver(() => {
+    conectarModales();
+    revisar();
+  });
+  bodyObs.observe(document.body, { childList: true });
+  conectarModales();
   revisar();
+  window.addEventListener('pagehide', () => {
+    bodyObs.disconnect();
+    classObs.disconnect();
+  }, { once: true });
   window.addEventListener('message', (ev) => {
     if (ev.origin !== location.origin || !ev.data || ev.data.fuente !== 'moncon-importar') return;
     if (ev.data.tipo === 'mostrar-pagina') document.documentElement.classList.remove('moncon-embebido');
@@ -173,20 +192,20 @@ async function esperarSesion(maxMs = 15000) {
 function banner(texto, pendientes) {
   const el = document.createElement('div');
   el.id = 'importarColaBanner';
+  el.className = 'moncon-cola-banner';
   el.setAttribute('role', 'status');
-  el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:min(560px,92vw);display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-radius:18px;background:var(--hark-fill,#1d1d1f);color:var(--hark-fill-text,#f5f5f7);box-shadow:0 12px 32px rgba(0,0,0,.25);font-size:13px;line-height:1.35';
   const p = document.createElement('span');
+  p.className = 'moncon-cola-banner__text';
   p.textContent = texto;
-  p.style.flex = '1 1 240px';
   const a = document.createElement('a');
+  a.className = 'moncon-cola-banner__link';
   a.href = './importar.html';
   a.textContent = pendientes ? `Seguir con ${pendientes} archivo${pendientes === 1 ? '' : 's'}` : 'Volver a Importar';
-  a.style.cssText = 'font-weight:600;padding:8px 14px;border-radius:999px;background:var(--hark-fill-text,#f5f5f7);color:var(--hark-fill,#1d1d1f);text-decoration:none;white-space:nowrap';
   const x = document.createElement('button');
   x.type = 'button';
+  x.className = 'moncon-cola-banner__close';
   x.setAttribute('aria-label', 'Cerrar aviso');
   x.textContent = '×';
-  x.style.cssText = 'background:transparent;border:0;color:inherit;font-size:18px;cursor:pointer;padding:0 4px';
   x.addEventListener('click', () => el.remove());
   el.append(p, a, x);
   document.body.appendChild(el);

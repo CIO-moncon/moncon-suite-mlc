@@ -38,11 +38,17 @@ const VENDORS = {
 };
 
 const pendingLoads = new Map();
+const failedAt = new Map();
+const RETRY_COOLDOWN_MS = 30000;
 
 export function loadVendor(name) {
   const cfg = VENDORS[name];
   if (window[cfg.global]) return Promise.resolve(window[cfg.global]);
   if (pendingLoads.has(name)) return pendingLoads.get(name);
+  const lastFail = failedAt.get(name) || 0;
+  if (lastFail && Date.now() - lastFail < RETRY_COOLDOWN_MS) {
+    return Promise.reject(new Error(`La librería ${cfg.global} falló recientemente; reintenta en unos segundos.`));
+  }
 
   const promise = new Promise((resolve, reject) => {
     if (cfg.cssUrl && !document.querySelector(`link[href="${cfg.cssUrl}"]`)) {
@@ -57,9 +63,13 @@ export function loadVendor(name) {
       script.integrity = cfg.integrity;
       script.crossOrigin = 'anonymous';
     }
-    script.onload = () => resolve(window[cfg.global]);
+    script.onload = () => {
+      failedAt.delete(name);
+      resolve(window[cfg.global]);
+    };
     script.onerror = () => {
       pendingLoads.delete(name);
+      failedAt.set(name, Date.now());
       script.remove();
       reject(new Error(`No se pudo cargar la librería ${cfg.global}. Revisa la conexión a Internet.`));
     };

@@ -5,14 +5,14 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-22a';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-22j';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
-import { getChartTheme } from './utils.js?v=2026-12-22a';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-17o';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { getChartTheme } from './utils.js?v=2026-12-22f';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-20a';
 import { renderChipSemaforo, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-20f';
@@ -2048,7 +2048,14 @@ async function loadEquipo360(mhRaw) {
   ];
   const sensoresPromise = sensoresDynamoxRaw
     ? Promise.resolve(sensoresDynamoxRaw)
-    : safeGet(COL.sensoresDynamox || 'moncon_sensores_dynamox_v1');
+    : leerConCache({
+        clave: 'rtdb_sensores_dynamox',
+        consulta: ref(db, COL.sensoresDynamox || 'moncon_sensores_dynamox_v1'),
+        ttlMs: TTL_LECTURA.sensoresDynamox,
+        alRecibir: (val) => {
+          sensoresDynamoxRaw = val || {};
+        }
+      });
 
   const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
@@ -2109,6 +2116,7 @@ async function loadEquipo360(mhRaw) {
     salud,
     hallazgos,
     sapOrders,
+    sapDesdeV2: sapV2List.length > 0,
     vibRecords,
     oilComponents,
     dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length }
@@ -2301,6 +2309,50 @@ function initModule() {
     }
   });
   // #12 (ancho de banda RTDB): ninguna escucha baja un nodo completo en cada visita.
+  let badActorsTimer = 0;
+  const programarBadActors = () => {
+    if (badActorsTimer) clearTimeout(badActorsTimer);
+    badActorsTimer = setTimeout(() => {
+      badActorsTimer = 0;
+      renderBadActorsRanking();
+    }, 120);
+  };
+
+  let refrescoMemoriaTimer = 0;
+  const refrescarDatosEnMemoriaEquipo = () => {
+    if (!currentMh || !currentData || currentData.mh !== currentMh) return;
+    if (refrescoMemoriaTimer) clearTimeout(refrescoMemoriaTimer);
+    refrescoMemoriaTimer = setTimeout(() => {
+      refrescoMemoriaTimer = 0;
+      if (!currentMh || !currentData || currentData.mh !== currentMh) return;
+      const mh = currentMh;
+      const hallazgos = allHallazgos.filter((h) => String(h.equipo || h.tag || '').toUpperCase() === mh);
+      const sapOrders = currentData.sapDesdeV2
+        ? currentData.sapOrders
+        : allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
+      const cicloCfg = allCiclosCfg[mh] || currentData.cicloCfg;
+      const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
+        ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
+        : 30;
+      const maxVib = (currentData.vibRecords || []).reduce((m, r) => Math.max(m, Number(r.rms ?? r.velocidad ?? 0) || 0), 0);
+      currentData.asset = activosMap[mh] || currentData.asset;
+      currentData.cicloCfg = cicloCfg;
+      currentData.hallazgos = hallazgos;
+      currentData.sapOrders = sapOrders;
+      currentData.salud = calcularIndiceSaludEquipo({
+        mh,
+        vibracionRms: maxVib || null,
+        hallazgosActivos: hallazgos.filter((h) => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase())).length,
+        diasSinMedir
+      });
+      evaluateAndRender360(currentData);
+      try {
+        timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
+        renderTimeline();
+      } catch (e) { console.warn('Hoja de vida:', e); }
+    }, 120);
+  };
+
   // activos_criticos: catálogo casi fijo, copia local compartida con vigencia de 6 h.
   leerConCache({
     clave: 'rtdb_activos_criticos',
@@ -2308,7 +2360,8 @@ function initModule() {
     ttlMs: TTL_LECTURA.activosCriticos,
     alRecibir: (val) => {
       activosMap = val || {};
-      renderBadActorsRanking();
+      programarBadActors();
+      refrescarDatosEnMemoriaEquipo();
     }
   });
 
@@ -2318,8 +2371,8 @@ function initModule() {
   let hallazgosActivos = {};
   const refrescarHallazgos = () => {
     allHallazgos = fusionarHallazgos(hallazgosHistorico, hallazgosActivos);
-    renderBadActorsRanking();
-    if (currentMh) loadEquipo360(currentMh);
+    programarBadActors();
+    refrescarDatosEnMemoriaEquipo();
   };
   const nodoHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
   escuchar(() => onValue(query(ref(db, nodoHallazgos), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
@@ -2351,16 +2404,22 @@ function initModule() {
         raw = (legacy && legacy.val()) || {};
       }
       allSapOrders = Object.values(raw).filter(Boolean);
-      renderBadActorsRanking();
-      if (currentMh) loadEquipo360(currentMh);
+      programarBadActors();
+      refrescarDatosEnMemoriaEquipo();
     }
   });
 
-  // Configuración de ciclos: solo claves MH (sin _ruf_rul ni otras internas).
-  escuchar(() => onValue(consultaClavesMh(COL.ciclosConfig || 'moncon_ciclos_config_v3'), (snap) => {
-    allCiclosCfg = snap.val() || {};
-    renderBadActorsRanking();
-  }));
+  // Configuración de ciclos: copia local compartida (10 min), solo claves MH.
+  leerConCache({
+    clave: 'portal_ciclos_config_mh',
+    consulta: consultaClavesMh(COL.ciclosConfig || 'moncon_ciclos_config_v3'),
+    ttlMs: TTL_LECTURA.portalVentanas,
+    alRecibir: (val) => {
+      allCiclosCfg = val || {};
+      programarBadActors();
+      refrescarDatosEnMemoriaEquipo();
+    }
+  });
 
   $('coEquipoInput').addEventListener('input', () => {
     const q = ($('coEquipoInput').value || '').trim().toUpperCase();
@@ -2378,7 +2437,13 @@ function initModule() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between text-xs';
-      btn.innerHTML = `<span class="font-bold text-slate-900">${mh}</span><span class="text-slate-500 truncate ml-2">${(activosMap[mh] && activosMap[mh].area) || ''}</span>`;
+      const mhSpan = document.createElement('span');
+      mhSpan.className = 'font-bold text-slate-900';
+      mhSpan.textContent = mh;
+      const areaSpan = document.createElement('span');
+      areaSpan.className = 'text-slate-500 truncate ml-2';
+      areaSpan.textContent = (activosMap[mh] && activosMap[mh].area) || '';
+      btn.append(mhSpan, areaSpan);
       btn.addEventListener('click', () => loadEquipo360(mh));
       box.appendChild(btn);
     });
@@ -2673,6 +2738,55 @@ async function exportCoPdf() {
 
 let lastPancha360Diag = null;
 let pancha360Seq = 0;
+const pancha360Cache = new Map();
+const PANCHA_360_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function renderPancha360Diag(mh, d, { corrList, actList, box, copyBtn }) {
+  lastPancha360Diag = d;
+  if (copyBtn) copyBtn.classList.remove('hidden');
+
+  const causas = Array.isArray(d.causasProbables) ? d.causasProbables : [];
+  const puntos = Array.isArray(d.puntosVerificar) ? d.puntosVerificar : [];
+
+  if (corrList && causas.length && !corrList.querySelector('[data-pancha-enrich="1"]')) {
+    const iaCorrHtml = `<li data-pancha-enrich="1" class="text-cyan-700 font-medium"><strong>Pancha (${escapeHtml(d.severidadSugerida)}):</strong> ${escapeHtml(causas.join(' · '))}</li>`;
+    corrList.insertAdjacentHTML('beforeend', iaCorrHtml);
+  }
+  if (actList && (d.recomendacion || puntos.length) && !actList.querySelector('[data-pancha-enrich="1"]')) {
+    const iaRecHtml = [
+      d.recomendacion ? `<li data-pancha-enrich="1" class="text-cyan-700 font-medium"><strong>Pancha:</strong> ${escapeHtml(d.recomendacion)}</li>` : '',
+      puntos.length ? `<li data-pancha-enrich="1" class="text-slate-600"><strong>Verificar:</strong> ${escapeHtml(puntos.slice(0, 3).join(' · '))}</li>` : ''
+    ].filter(Boolean).join('');
+    if (iaRecHtml) actList.insertAdjacentHTML('beforeend', iaRecHtml);
+  }
+
+  if (box) {
+    box.innerHTML = `
+      <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3.5 space-y-2.5 text-xs text-[var(--mp-text)]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-[var(--mp-accent-bg)] border border-[var(--mp-accent-border)] text-[var(--mp-accent)] font-bold">Severidad sugerida: ${escapeHtml(d.severidadSugerida)}</span>
+            <span class="text-[11px] text-[var(--mp-text-muted)] font-semibold">${escapeHtml(mh)} · Correlación 360°</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-co-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-ok-border)] text-[11px] font-semibold">👍 Útil</button>
+            <button type="button" data-co-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-warn-border)] text-[11px] font-semibold">✏️ Ajustar</button>
+          </div>
+        </div>
+        ${causas.length ? `<div><div class="font-bold mb-1">Causas probables</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
+        ${puntos.length ? `<div><div class="font-bold mb-1">Puntos a verificar</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${puntos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>` : ''}
+        ${d.recomendacion ? `<div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5"><span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}</div>` : ''}
+      </div>
+    `;
+    box.querySelectorAll('[data-co-fb]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const voto = b.getAttribute('data-co-fb');
+        registrarFeedbackPancha(mh, 'correlacion_360', voto);
+        notify(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
+      });
+    });
+  }
+}
 
 function autoEnrichTop360WithPancha(mh, cobertura = {}) {
   if (!mh) return;
@@ -2700,6 +2814,13 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
       const { from, to } = getActiveDateFilter();
       const rangoTxt = (from || to) ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.` : '';
 
+      const cacheKey = `${mh}|${esp}|${resumen360.slice(0, 300)}|${rangoTxt}`;
+      const hit = pancha360Cache.get(cacheKey);
+      if (hit && Date.now() - hit.ts < PANCHA_360_CACHE_TTL_MS) {
+        renderPancha360Diag(mh, hit.data, { corrList, actList, box, copyBtn });
+        return;
+      }
+
       const res = await analizarConPancha(
         {
           equipo: mh,
@@ -2723,54 +2844,10 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
         return;
       }
 
-      const d = res.data;
-      lastPancha360Diag = d;
-      if (copyBtn) copyBtn.classList.remove('hidden');
-
-      const causas = Array.isArray(d.causasProbables) ? d.causasProbables : [];
-      const puntos = Array.isArray(d.puntosVerificar) ? d.puntosVerificar : [];
-
-      // Enriquecer bloque superior (Correlación Detectada + Recomendaciones Accionables)
-      if (corrList && causas.length) {
-        const iaCorrHtml = `<li class="text-cyan-700 font-medium"><strong>Pancha (${escapeHtml(d.severidadSugerida)}):</strong> ${escapeHtml(causas.join(' · '))}</li>`;
-        corrList.insertAdjacentHTML('beforeend', iaCorrHtml);
-      }
-      if (actList && (d.recomendacion || puntos.length)) {
-        const iaRecHtml = [
-          d.recomendacion ? `<li class="text-cyan-700 font-medium"><strong>Pancha:</strong> ${escapeHtml(d.recomendacion)}</li>` : '',
-          puntos.length ? `<li class="text-slate-600"><strong>Verificar:</strong> ${escapeHtml(puntos.slice(0, 3).join(' · '))}</li>` : ''
-        ].filter(Boolean).join('');
-        if (iaRecHtml) actList.insertAdjacentHTML('beforeend', iaRecHtml);
-      }
-
-      if (box) {
-        box.innerHTML = `
-          <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3.5 space-y-2.5 text-xs text-[var(--mp-text)]">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md bg-[var(--mp-accent-bg)] border border-[var(--mp-accent-border)] text-[var(--mp-accent)] font-bold">Severidad sugerida: ${escapeHtml(d.severidadSugerida)}</span>
-                <span class="text-[11px] text-[var(--mp-text-muted)] font-semibold">${escapeHtml(mh)} · Correlación 360°</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-co-fb="util" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-ok-border)] text-[11px] font-semibold">👍 Útil</button>
-                <button type="button" data-co-fb="ajustar" class="px-2 py-1 rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] hover:border-[var(--status-warn-border)] text-[11px] font-semibold">✏️ Ajustar</button>
-              </div>
-            </div>
-            ${causas.length ? `<div><div class="font-bold mb-1">Causas probables</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
-            ${puntos.length ? `<div><div class="font-bold mb-1">Puntos a verificar</div><ul class="list-disc pl-4 space-y-0.5 text-[var(--mp-text-muted)]">${puntos.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>` : ''}
-            ${d.recomendacion ? `<div class="rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-accent-border)] p-2.5"><span class="font-bold text-[var(--mp-accent)]">Recomendación: </span>${escapeHtml(d.recomendacion)}</div>` : ''}
-          </div>
-        `;
-        box.querySelectorAll('[data-co-fb]').forEach((b) => {
-          b.addEventListener('click', () => {
-            const voto = b.getAttribute('data-co-fb');
-            registrarFeedbackPancha(mh, 'correlacion_360', voto);
-            notify(voto === 'util' ? 'Gracias, feedback registrado.' : 'Feedback registrado para ajustar criterio.', 'info');
-          });
-        });
-      }
+      pancha360Cache.set(cacheKey, { ts: Date.now(), data: res.data });
+      renderPancha360Diag(mh, res.data, { corrList, actList, box, copyBtn });
     } catch (e) {}
-  }, 150);
+  }, 500);
 }
 
 function bindPancha360() {

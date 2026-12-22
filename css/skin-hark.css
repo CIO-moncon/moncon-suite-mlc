@@ -782,25 +782,45 @@ html[data-skin="hark"] body > div:has(> a[href="./index.html"]) {
 #authGate input:focus,
 #authGate input:focus-visible {
   outline: none !important;
-  border-color: rgba(245, 245, 247, 0.90) !important;
-  box-shadow: 0 0 0 4px rgba(245, 245, 247, 0.38) !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25) !important;
 }
 
+html[data-skin="hark"] #authGate a,
+html[data-skin="hark"] #authGate button[type="button"],
 #authGate a,
 #authGate button[type="button"] {
-  color: rgba(245, 245, 247, 0.88) !important;
+  color: #1d4ed8 !important;
 }
 
+html[data-skin="hark"] #authGate button#authToggle,
+#authGate button#authToggle {
+  color: #475569 !important;
+}
+
+html[data-skin="hark"] #authGate button#authToggle:hover,
+#authGate button#authToggle:hover {
+  color: #0f172a !important;
+}
+
+html[data-skin="hark"] #authGate button[type="submit"],
 #authGate button[type="submit"] {
   border-radius: 100px !important;
   min-height: 46px !important;
-  background: #f5f5f7 !important;
-  color: #1d1d1f !important;
-  font-weight: 600 !important;
+  background: #0f172a !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
+html[data-skin="hark"] #authGate button[type="submit"] :is(span, i),
+#authGate button[type="submit"] :is(span, i) {
+  color: #ffffff !important;
+}
+
+html[data-skin="hark"] #authGate button[type="submit"]:hover,
 #authGate button[type="submit"]:hover {
-  opacity: 0.92;
+  background: #1e293b !important;
+  opacity: 1 !important;
 }
 
 #monconModulesDropdown a[role="menuitem"] i {

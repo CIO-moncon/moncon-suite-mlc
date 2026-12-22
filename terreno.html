@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es" class="auth-pending">
 <head>
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
@@ -83,14 +84,50 @@
     body.terreno-bg .bg-blue-600:hover {
       filter: brightness(1.08);
     }
-    /* Ergonomía táctil en campo / tablet (mínimo 44px de alto) */
+    /* Ergonomía táctil en campo / tablet con guantes (mínimo 48px de alto + safe-area) */
+    body.terreno-bg {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    }
     body.terreno-bg button,
     body.terreno-bg .crit-btn,
+    body.terreno-bg .cond-btn,
     body.terreno-bg .chip-btn,
     body.terreno-bg label.cursor-pointer,
     body.terreno-bg select,
-    body.terreno-bg input[type="text"] {
-      min-height: 44px;
+    body.terreno-bg input[type="text"],
+    body.terreno-bg input[type="number"] {
+      min-height: 48px;
+    }
+    .cond-btn[data-active="true"] {
+      background-color: var(--mp-accent, #0284c7) !important;
+      border-color: var(--mp-accent, #0284c7) !important;
+      color: #ffffff !important;
+      font-weight: 700;
+    }
+    html[data-theme="light"] body.terreno-bg .cond-btn[data-active="false"] {
+      background-color: #f2f2f4 !important;
+      color: #1d1d1f !important;
+      border-color: #a1a1a6 !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tDraftBanner {
+      background-color: #eff6ff !important;
+      border-color: #60a5fa !important;
+      color: #1e3a8a !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tStorageBar {
+      background-color: #ffffff !important;
+      border-color: #d1d1d6 !important;
+      color: #1d1d1f !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tWakeLockBtn {
+      background-color: #f7f7f8 !important;
+      color: #1d1d1f !important;
+      border-color: #a1a1a6 !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tWakeLockBtn[data-active="true"] {
+      background-color: #d1fae5 !important;
+      color: #065f46 !important;
+      border-color: #10b981 !important;
     }
     /* Adaptación de alto contraste bajo luz solar ([data-theme="light"]) */
     html[data-theme="light"] {
@@ -261,19 +298,17 @@
   </style>
 
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
-  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22a" />
-  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
-  <script type="module" src="./js/auth.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-22c"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-22a"></script>
-  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="terreno-bg text-slate-100 min-h-screen pb-24">
@@ -298,6 +333,9 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>En línea</span>
         </span>
+        <button id="tWakeLockBtn" type="button" data-active="false" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="Mantener pantalla encendida en ruta">
+          <i class="fa-solid fa-sun"></i>
+        </button>
         <div id="themeToggleSlot" class="flex items-center"></div>
         <button id="tInstallBtn" type="button" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">
           <i class="fa-solid fa-download mr-1"></i>Instalar
@@ -338,6 +376,17 @@
 
     <!-- VISTA 1: FORMULARIO RÁPIDO DE HALLAZGO -->
     <section id="viewNewReport" class="space-y-4">
+      <!-- Banner de borrador recuperado + acceso rápido Post-Partida As-Left -->
+      <div id="tDraftBanner" class="hidden rounded-xl border border-blue-500/40 bg-blue-500/10 p-3 flex items-center justify-between gap-2 text-xs text-blue-200">
+        <span><i class="fa-solid fa-floppy-disk mr-1.5"></i>Borrador recuperado automáticamente.</span>
+        <button id="tClearDraftBtn" type="button" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Limpiar</button>
+      </div>
+      <div class="flex justify-end">
+        <button id="tOpenAsLeftBtn" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-clipboard-check"></i>
+          <span>Certificar Post-Partida (As-Left)</span>
+        </button>
+      </div>
       <form id="terrenoForm" class="space-y-4" novalidate>
 
         <!-- Equipo MH + Buscador + Tipo + Área -->
@@ -417,6 +466,31 @@
           <div id="tTipBox" class="rounded-xl bg-blue-500/10 border border-blue-500/30 p-3 text-xs text-blue-200 flex items-start gap-2.5">
             <i class="fa-solid fa-lightbulb text-amber-300 mt-0.5 shrink-0"></i>
             <span id="tTipText">Selecciona criticidad y técnica para ver recomendaciones de registro en terreno.</span>
+          </div>
+
+          <!-- Condición operacional (1 toque) + Modo de falla ISO 14224 + Lectura As-Found -->
+          <div class="pt-2 border-t border-slate-800 space-y-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Condición operacional del equipo</label>
+              <div class="grid grid-cols-3 gap-1.5" id="tCondOpGroup">
+                <button type="button" data-cond-op="Plena carga" data-active="true" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Plena carga</button>
+                <button type="button" data-cond-op="Parcial" data-active="false" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Parcial</button>
+                <button type="button" data-cond-op="Stand By" data-active="false" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Stand By</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="tModoFalla" class="block text-xs font-semibold text-slate-300 mb-1">Modo de falla (ISO 14224)</label>
+                <select id="tModoFalla" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                  <option value="">Sin especificar</option>
+                </select>
+              </div>
+              <div>
+                <label for="tValorAntes" class="block text-xs font-semibold text-slate-300 mb-1">Lectura rápida As-Found</label>
+                <input id="tValorAntes" type="text" placeholder="Ej: 7.4 mm/s · 82 °C"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -528,11 +602,15 @@
 
     <!-- VISTA 3: BANDEJA DE REPORTES (ESTADOS OFFLINE / SYNC / ENVIADO / ERROR) -->
     <section id="viewQueue" class="hidden space-y-3">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-slate-200">Historial local y cola de envío</h2>
         <button id="tSyncQueueBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">
           <i class="fa-solid fa-rotate mr-1"></i>Sincronizar pendientes
         </button>
+      </div>
+      <div id="tStorageBar" class="terreno-card rounded-xl border border-slate-700/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span id="tStorageInfo"><i class="fa-solid fa-hard-drive mr-1.5 text-sky-400"></i>Calculando almacenamiento local...</span>
+        <span id="tNetTypeInfo" class="font-semibold text-slate-400">Red: —</span>
       </div>
       <div id="tQueueList" class="space-y-2.5"></div>
     </section>
@@ -561,6 +639,61 @@
     </div>
   </div>
 
-  <script type="module" src="./js/terreno.js?v=2026-12-22a"></script>
+  <!-- Modal Certificación Post-Partida (As-Left) desde Terreno -->
+  <div id="tAsLeftModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="terreno-card bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-white truncate"><i class="fa-solid fa-clipboard-check text-emerald-400 mr-1.5"></i>Certificar Post-Partida (As-Left)</h3>
+          <p class="text-[11px] text-slate-400 truncate">Cierra un hallazgo activo directo desde planta</p>
+        </div>
+        <button id="tAsLeftCloseBtn" type="button" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="tAsLeftForm" class="p-4 space-y-3 overflow-y-auto">
+        <div>
+          <label for="tAsLeftSelect" class="block text-xs font-semibold text-slate-300 mb-1">Hallazgo activo a certificar <span class="text-rose-400">*</span></label>
+          <select id="tAsLeftSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" required>
+            <option value="">Cargando hallazgos activos...</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="tAsLeftValor" class="block text-xs font-semibold text-slate-300 mb-1">Lectura Post-Partida (As-Left) <span class="text-rose-400">*</span></label>
+            <input id="tAsLeftValor" type="text" placeholder="Ej: 1.8 mm/s · 48 °C" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" required />
+          </div>
+          <div>
+            <label for="tAsLeftResultado" class="block text-xs font-semibold text-slate-300 mb-1">Resultado diagnóstico</label>
+            <select id="tAsLeftResultado" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white">
+              <option value="confirmada">Falla confirmada y corregida</option>
+              <option value="otro_modo_falla">Otro modo de falla encontrado</option>
+              <option value="falsa_alarma">Falsa alarma / sin daño</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 items-center">
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+            <input id="tAsLeftFallaEvitada" type="checkbox" class="w-5 h-5 rounded accent-emerald-500" />
+            <span>¿Falla mayor evitada?</span>
+          </label>
+          <div>
+            <label for="tAsLeftHoras" class="block text-[11px] font-semibold text-slate-400 mb-1">Horas detención evitadas</label>
+            <input id="tAsLeftHoras" type="number" min="0" step="0.5" placeholder="Ej: 12" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+          </div>
+        </div>
+        <div>
+          <label for="tAsLeftNota" class="block text-xs font-semibold text-slate-300 mb-1">Observación de cierre (opcional)</label>
+          <textarea id="tAsLeftNota" rows="2" placeholder="Ej: Cambio de rodamiento LA, vibración normalizada en zona A ISO 20816." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"></textarea>
+        </div>
+        <button id="tAsLeftSubmitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check-double"></i>
+          <span>Guardar certificación As-Left</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/terreno.js?v=2026-12-22m"></script>
 </body>
 </html>

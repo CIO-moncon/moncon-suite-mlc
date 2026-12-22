@@ -14,9 +14,10 @@ import {
   FALLAS_POR_TIPO,
   TIPOS_EQUIPO
 } from './biblioteca-componentes.js?v=2026-12-20b';
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const $ = (id) => document.getElementById(id);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// esc centralizado en ./utils.js => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v, d = 2) => Number(v).toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const NOMBRES = { '1X': '1X (giro)', BPFO: 'BPFO pista exterior', BPFI: 'BPFI pista interior', BSF: 'BSF elemento rodante', FTF: 'FTF jaula' };

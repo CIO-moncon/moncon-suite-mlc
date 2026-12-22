@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=...';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22f';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -17,6 +17,8 @@
 //     preview: true | false       // vista previa antes de descargar (por defecto true)
 //   });
 // ============================================================================
+
+import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 
 const PAGE_W = 210;
 const PAGE_H = 297;
@@ -88,7 +90,7 @@ export function sanitizePdfText(value) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-import { ensureJsPDF } from './vendor-loader.js?v=2026-12-19v';
+import { ensureJsPDF } from './vendor-loader.js?v=2026-12-22j';
 
 async function getJsPdf() {
   // jsPDF se descarga recién al exportar (antes iba en <script> en 10 páginas).
@@ -111,7 +113,7 @@ function blobToDataUrl(blob) {
 
 async function loadLogo(url) {
   try {
-    const response = await fetch(url);
+    const response = await fetchWithTimeout(url, {}, 8000);
     if (!response.ok) return null;
     const dataUrl = await blobToDataUrl(await response.blob());
     const size = await new Promise((resolve, reject) => {

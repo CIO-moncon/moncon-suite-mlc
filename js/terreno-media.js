@@ -3,7 +3,7 @@
 // Comprime fotos, genera miniaturas/posters y valida tamaño/duración de videos
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
 const CFG = CONFIG_PLANTA.terreno || {
   maxAdjuntos: 5,
@@ -57,12 +57,26 @@ function resizeToCanvas(source, width, height, maxSide) {
   return canvas;
 }
 
+export function isSlowConnection() {
+  try {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!conn) return false;
+    if (conn.saveData) return true;
+    return ['slow-2g', '2g', '3g'].includes(String(conn.effectiveType || '').toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function processImageFile(file) {
   const img = await loadImage(file);
-  const mainCanvas = resizeToCanvas(img, img.naturalWidth, img.naturalHeight, CFG.maxFotoPx || 1600);
+  const slowNet = isSlowConnection();
+  const maxPx = slowNet ? Math.min(1024, CFG.maxFotoPx || 1600) : (CFG.maxFotoPx || 1600);
+  const quality = slowNet ? Math.min(0.65, CFG.fotoCalidad || 0.80) : (CFG.fotoCalidad || 0.80);
+  const mainCanvas = resizeToCanvas(img, img.naturalWidth, img.naturalHeight, maxPx);
   const thumbCanvas = resizeToCanvas(img, img.naturalWidth, img.naturalHeight, CFG.thumbPx || 320);
 
-  const blob = await canvasToBlob(mainCanvas, 'image/jpeg', CFG.fotoCalidad || 0.80);
+  const blob = await canvasToBlob(mainCanvas, 'image/jpeg', quality);
   const thumbBlob = await canvasToBlob(thumbCanvas, 'image/jpeg', 0.72);
   // Uso exclusivo para vista previa local en Terreno (nunca persistir Base64 en RTDB)
   const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.65);

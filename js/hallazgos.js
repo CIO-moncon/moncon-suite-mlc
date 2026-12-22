@@ -8,11 +8,13 @@
   }
 import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22a';
-import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-19v';
+import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
+import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-22j';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
+import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';
+import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -341,6 +343,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('origenFilter').addEventListener('change', renderAll);
   document.getElementById('sevFilter').addEventListener('change', renderAll);
   document.getElementById('techFilter').addEventListener('change', renderAll);
+  const sortEl = document.getElementById('sortFilter');
+  if (sortEl) sortEl.addEventListener('change', renderAll);
   document.getElementById('importFileInput').addEventListener('change', handleImportFile);
 });
 
@@ -611,11 +615,50 @@ function applyCommonFilters(list) {
   });
 }
 
+function getFindingTimestamp(f) {
+  const num = Number(f.creadoEn || f.sincronizadoEn || f.createdAt || f.timestamp || 0);
+  if (Number.isFinite(num) && num > 0) return num;
+  const idMatch = String(f.id || '').match(/(\d{13})/);
+  if (idMatch) return Number(idMatch[1]);
+  const parsed = Date.parse(String(f.fechaDeteccion || f.fecha || ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function getSeverityRank(f) {
+  const sev = String(f.severidad || f.criticidad || '').toUpperCase();
+  if (sev === 'CRITICA' || sev === 'CRITICO') return 3;
+  if (sev === 'ALTA' || sev === 'ALERTA') return 2;
+  if (sev === 'MEDIA') return 1;
+  return 0;
+}
+
+function getProcessCritRank(f) {
+  const cp = String(f.criticidadProceso || '').toUpperCase();
+  if (cp === 'A') return 3;
+  if (cp === 'B') return 2;
+  if (cp === 'C') return 1;
+  return 0;
+}
+
 function renderActivosCards(activos, todayStr) {
   const filtered = applyCommonFilters(activos);
+  const sortMode = (document.getElementById('sortFilter')?.value || 'RECIENTES').toUpperCase();
 
-  // Ordenar por próximo seguimiento más urgente primero, luego severidad
-  filtered.sort((a, b) => (a.proximoSeg || '9999').localeCompare(b.proximoSeg || '9999'));
+  if (sortMode === 'CRITICIDAD') {
+    filtered.sort((a, b) =>
+      (getSeverityRank(b) - getSeverityRank(a)) ||
+      (getProcessCritRank(b) - getProcessCritRank(a)) ||
+      (getFindingTimestamp(b) - getFindingTimestamp(a))
+    );
+  } else if (sortMode === 'SEGUIMIENTO') {
+    filtered.sort((a, b) => (a.proximoSeg || '9999').localeCompare(b.proximoSeg || '9999'));
+  } else {
+    // Por defecto: orden de subida / creación (más recientes primero)
+    filtered.sort((a, b) =>
+      (getFindingTimestamp(b) - getFindingTimestamp(a)) ||
+      String(b.fechaDeteccion || '').localeCompare(String(a.fechaDeteccion || ''))
+    );
+  }
 
   const grid = document.getElementById('activosGrid');
   if (filtered.length === 0) {
@@ -653,6 +696,8 @@ function renderActivosCards(activos, todayStr) {
 
     // Contar cuántas veces ha fallado este equipo en total
     const totalHistEq = findings.filter(x => x.equipo === f.equipo).length;
+    const riesgo = calcularPrioridadRiesgo(f.severidad, f.criticidadProceso || 'B');
+    const prioBadge = `<span class="mp-chip mp-chip--${riesgo.tono === 'crit' ? 'crit' : (riesgo.tono === 'warn' ? 'warn' : 'neutral')} text-[9px]" title="${escapeHtml(riesgo.etiqueta)}">${riesgo.codigo}</span>`;
     const lastSeg = lastFollowup(f);
     const lastSegText = lastSeg && lastSeg.nota.length > 160 ? lastSeg.nota.slice(0, 160) + '…' : (lastSeg ? lastSeg.nota : '');
 
@@ -666,6 +711,7 @@ function renderActivosCards(activos, todayStr) {
             <span class="px-1 py-0 rounded bg-slate-100 text-slate-500 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
             <span class="text-xs font-extrabold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
             ${sevBadge}
+            ${prioBadge}
             <span class="ml-auto inline-flex items-center gap-1 text-[9px] text-slate-400 whitespace-nowrap">
               <i class="fa-solid fa-clock-rotate-left"></i>${totalHistEq}
               <i class="fa-solid fa-chevron-right text-[8px] text-sky-600"></i>
@@ -673,12 +719,13 @@ function renderActivosCards(activos, todayStr) {
           </div>
           <div class="text-[10px] text-amber-700 truncate leading-tight mt-0.5">
             <i class="fa-solid fa-cog mr-0.5 text-[9px]"></i>${escapeHtml(f.componente)}
-            <span class="text-slate-400 mx-0.5">·</span><span class="text-slate-500 font-normal">${escapeHtml(f.tecnica)}</span>
+            <span class="text-slate-400 mx-0.5">·</span><span class="text-slate-500 font-normal">${escapeHtml(f.modoFalla || f.tecnica)}</span>
           </div>
           <p class="text-[10px] text-slate-600 leading-tight line-clamp-1 mt-0.5">${escapeHtml(f.descripcion)}</p>
           <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 text-[9px] text-slate-400 leading-tight mt-0.5">
             <span class="mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(f.fechaDeteccion)}</span>
             ${f.aviso ? `<span class="text-blue-600 font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
+            ${f.ventanaParada ? `<span class="text-sky-700 font-semibold"><i class="fa-solid fa-calendar-check mr-0.5"></i>${escapeHtml(f.ventanaParada)}</span>` : ''}
             ${f.syncCiclos !== false ? `<span class="text-purple-600 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
             ${segBadge}
           </div>
@@ -788,12 +835,26 @@ function openFindingDetail(id) {
 
     ${f.estado === 'RESUELTO' && f.notaCierre ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-1">Cierre (${escapeHtml(f.fechaResuelto || '')})</h4><p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 leading-relaxed">${escapeHtml(f.notaCierre)}</p></div>` : ''}
 
+    ${(f.valorAntes || f.valorDespues || f.fallaEvitada !== undefined) ? `
+      <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+        <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500">Verificación As-Found → As-Left &amp; ROI</div>
+        <div class="flex flex-wrap items-center gap-3 mono">
+          <span>Antes: <strong>${escapeHtml(f.valorAntes || '—')}</strong></span>
+          <span>→</span>
+          <span>Después: <strong class="text-emerald-700">${escapeHtml(f.valorDespues || '—')}</strong></span>
+          ${f.fallaEvitada ? `<span class="mp-chip mp-chip--ok text-[10px]">Falla evitada · ${Number(f.horasEvitadas || 0)} h</span>` : ''}
+        </div>
+      </div>
+    ` : ''}
+
     <div>
       <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Memoria de seguimiento (${seguimientos.length})</h4>
       <div class="space-y-2 max-h-48 overflow-y-auto pr-1">${seguimientosHtml}</div>
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200">
+      <a href="./centro-operaciones.html?mh=${encodeURIComponent(f.equipo)}" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold"><i class="fa-solid fa-satellite-dish mr-1"></i>Centro 360°</a>
+      <button onclick="copiarResumenMandanteHallazgo(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-regular fa-copy mr-1"></i>Resumen mandante</button>
       <button onclick="openEquipmentHistory(${jsArg(f.equipo)})" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial equipo</button>
       <button onclick="editFindingFromDetail(${jsArg(f.id)})" data-roles="administrador,analista" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
       <span data-roles="administrador,analista" class="contents">${actions}</span>
@@ -1374,6 +1435,11 @@ function openNewFindingModal() {
   recalcNextFollowup();
   document.getElementById('fDescripcion').value = '';
   document.getElementById('fAccion').value = '';
+  if (document.getElementById('fModoFalla')) document.getElementById('fModoFalla').value = '';
+  if (document.getElementById('fCriticidadProceso')) document.getElementById('fCriticidadProceso').value = 'B';
+  if (document.getElementById('fVentanaParada')) document.getElementById('fVentanaParada').value = '';
+  if (document.getElementById('fCondicionOp')) document.getElementById('fCondicionOp').value = 'PLENA_CARGA';
+  if (document.getElementById('fValorAntes')) document.getElementById('fValorAntes').value = '';
   clearCurrentPhoto();
 
   document.getElementById('findingModal').classList.remove('hidden');
@@ -1424,6 +1490,11 @@ function openEditFindingModal(id) {
   document.getElementById('fProximoSeg').value = item.proximoSeg || '';
   document.getElementById('fDescripcion').value = item.descripcion;
   document.getElementById('fAccion').value = item.accion || '';
+  if (document.getElementById('fModoFalla')) document.getElementById('fModoFalla').value = item.modoFalla || '';
+  if (document.getElementById('fCriticidadProceso')) document.getElementById('fCriticidadProceso').value = item.criticidadProceso || 'B';
+  if (document.getElementById('fVentanaParada')) document.getElementById('fVentanaParada').value = item.ventanaParada || '';
+  if (document.getElementById('fCondicionOp')) document.getElementById('fCondicionOp').value = item.condicionOp || 'PLENA_CARGA';
+  if (document.getElementById('fValorAntes')) document.getElementById('fValorAntes').value = item.valorAntes || '';
 
   renderMediaPreviewList();
 
@@ -1695,6 +1766,11 @@ async function saveFinding() {
   const proximoSeg = document.getElementById('fProximoSeg').value || addDaysISO(fechaDeteccion, freqDias);
   const descripcion = document.getElementById('fDescripcion').value.trim();
   const accion = document.getElementById('fAccion').value.trim();
+  const modoFalla = document.getElementById('fModoFalla')?.value || '';
+  const criticidadProceso = document.getElementById('fCriticidadProceso')?.value || 'B';
+  const ventanaParada = document.getElementById('fVentanaParada')?.value.trim() || '';
+  const condicionOp = document.getElementById('fCondicionOp')?.value || 'PLENA_CARGA';
+  const valorAntes = document.getElementById('fValorAntes')?.value.trim() || '';
 
   if (!isValidMhCode(equipo)) {
     notifyUser('El Código de Equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
@@ -1723,6 +1799,7 @@ async function saveFinding() {
         ...findings[idx],
         equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
         fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
+        modoFalla, criticidadProceso, ventanaParada, condicionOp, valorAntes,
         foto: coverPhoto,
         adjuntos
       };
@@ -1733,6 +1810,7 @@ async function saveFinding() {
       id: targetId,
       equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
       fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
+      modoFalla, criticidadProceso, ventanaParada, condicionOp, valorAntes,
       foto: coverPhoto,
       adjuntos,
       estado: 'ACTIVO',
@@ -1885,6 +1963,13 @@ function openResolveModal(id) {
   document.getElementById('resolveSubtitle').textContent = `Equipo ${item.equipo} (${item.area}) · ${item.componente}: "${item.descripcion}"`;
   document.getElementById('rFechaSolucion').value = document.getElementById('todayRefInput').value || todayISO();
   document.getElementById('rNotaCierre').value = '';
+  if (document.getElementById('rValorAntes')) document.getElementById('rValorAntes').value = item.valorAntes || '';
+  if (document.getElementById('rValorDespues')) document.getElementById('rValorDespues').value = '';
+  if (document.getElementById('rResultadoDiag')) document.getElementById('rResultadoDiag').value = 'confirmada';
+  if (document.getElementById('rFallaEvitada')) document.getElementById('rFallaEvitada').checked = item.severidad !== 'MEDIA';
+  if (document.getElementById('rHorasEvitadas')) {
+    document.getElementById('rHorasEvitadas').value = item.severidad === 'CRITICA' ? 8 : (item.severidad === 'ALTA' ? 4 : 2);
+  }
   document.getElementById('resolveModal').classList.remove('hidden');
 }
 
@@ -1892,6 +1977,11 @@ async function confirmResolveFinding() {
   if (!resolvingId) return;
   const fechaSol = document.getElementById('rFechaSolucion').value || todayISO();
   const nota = document.getElementById('rNotaCierre').value.trim() || 'Condición normalizada y verificada en terreno.';
+  const valorAntes = document.getElementById('rValorAntes')?.value.trim() || '';
+  const valorDespues = document.getElementById('rValorDespues')?.value.trim() || '';
+  const resultadoIntervencion = document.getElementById('rResultadoDiag')?.value || 'confirmada';
+  const fallaEvitada = Boolean(document.getElementById('rFallaEvitada')?.checked);
+  const horasEvitadas = Math.max(0, Number(document.getElementById('rHorasEvitadas')?.value || 0));
 
   const idx = findings.findIndex(f => f.id === resolvingId);
   const equipo = idx !== -1 ? findings[idx].equipo : '';
@@ -1899,6 +1989,11 @@ async function confirmResolveFinding() {
     findings[idx].estado = 'RESUELTO';
     findings[idx].fechaResuelto = fechaSol;
     findings[idx].notaCierre = nota;
+    if (valorAntes) findings[idx].valorAntes = valorAntes;
+    findings[idx].valorDespues = valorDespues;
+    findings[idx].resultadoIntervencion = resultadoIntervencion;
+    findings[idx].fallaEvitada = fallaEvitada;
+    findings[idx].horasEvitadas = horasEvitadas;
   }
 
   saveFindings();
@@ -2687,7 +2782,27 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+async function copiarResumenMandanteHallazgo(id) {
+  const f = findings.find(x => x.id === id);
+  if (!f) return;
+  const texto = generarResumenMandante(f.equipo, {
+    especialista: /aceite|lubric/i.test(f.tecnica || '') ? 'lubricantes' : (/termo/i.test(f.tecnica || '') ? 'termografia' : 'vibraciones'),
+    severidadSugerida: f.severidad === 'CRITICA' ? 'CRITICO' : (f.severidad === 'ALTA' ? 'ALERTA' : 'NORMAL'),
+    confianzaPct: f.pancha && f.pancha.confianzaPct ? f.pancha.confianzaPct : (f.valorAntes ? 85 : 70),
+    causasProbables: [f.descripcion || f.modoFalla || 'Condición detectada en monitoreo'],
+    recomendacion: f.accion || 'Mantener seguimiento y ejecutar intervención en ventana planificada.',
+    resumenMandante: f.pancha && f.pancha.resumenMandante ? f.pancha.resumenMandante : undefined
+  });
+  try {
+    await navigator.clipboard.writeText(texto);
+    showToast('Resumen ejecutivo para mandante copiado.');
+  } catch (_) {
+    notifyUser('No se pudo copiar automáticamente al portapapeles.');
+  }
+}
+
 Object.assign(window, {
+  copiarResumenMandanteHallazgo,
   removeMediaItem,
   openNewFindingModal,
   downloadExcelTemplate,

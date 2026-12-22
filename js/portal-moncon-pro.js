@@ -5,10 +5,10 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
-import { db, ref, onValue } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-21u';
-import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22a';
+import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -35,82 +35,47 @@ function indiceEquipos() {
   return indiceCache;
 }
 
-function esc(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+// esc centralizado en ./utils.js
 
 function mountPortalWidgets() {
   if (document.getElementById('monconProSection')) return;
 
-  // Insertar justo después del primer <section> principal del portal
+  const slot = document.getElementById('portalSearchSlot');
   const main = document.querySelector('main') || document.body;
   const firstSection = main.querySelector('section');
 
   const section = document.createElement('section');
   section.id = 'monconProSection';
-  section.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 mb-2';
+  section.className = 'mp-card portal-search-bar';
   section.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- 1. Buscador 360° Hoja de Vida -->
-      <div class="glass-card mp-card rounded-2xl bg-white border border-slate-200 p-4 text-slate-800 shadow-sm flex flex-col justify-between gap-3">
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-blue-700">
-              <i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Hoja de vida 360° del equipo
-            </h3>
-            <span class="text-[10px] text-slate-500">Vista unificada</span>
-          </div>
-          <p class="text-[11px] text-slate-500 mb-2.5">Busca un equipo MH y abre su Centro 360°: ciclo, hallazgos, sensores Dynamox, informes OM y RUL.</p>
-          <div class="relative">
-            <label for="proMhSearch" class="sr-only">Buscar equipo MH para abrir su Centro 360°</label>
-            <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar MH (ej. 2712, MH-2712 o 5101)..."
-              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proMhResults"
-              class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
-            <div id="proMhResults" role="listbox" aria-label="Equipos encontrados" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
-            <p id="proMhStatus" class="sr-only" role="status" aria-live="polite"></p>
-          </div>
-        </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="w-8 h-8 rounded-md flex items-center justify-center bg-sky-500/15 text-[var(--mp-accent-text)] border border-sky-500/30">
+        <i class="fa-solid fa-magnifying-glass-chart text-xs" aria-hidden="true"></i>
+      </span>
+      <div class="leading-tight">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[var(--mp-text)]">Buscador 360°</div>
+        <div class="text-[10px] text-[var(--mp-text-muted)]">Abrir hoja de vida del equipo</div>
       </div>
-
-      <!-- 2. Top Bad Actors (Equipos Reincidentes) -->
-      <div class="glass-card mp-card rounded-2xl bg-white border border-rose-200 p-4 text-slate-800 shadow-sm">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700">
-            <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>Bad actors (reincidentes)
-          </h3>
-          <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">—</span>
-        </div>
-        <div id="proBadActorsList" class="space-y-1.5 text-xs text-slate-600">Analizando reincidencia...</div>
-      </div>
-
-      <!-- 3. Valor MONCON: Fallas Evitadas -->
-      <div class="glass-card mp-card rounded-2xl bg-white border border-emerald-200 p-4 text-slate-800 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            <i class="fa-solid fa-shield-halved mr-1.5"></i>Valor MONCON · fallas evitadas
-          </h3>
-          <span class="text-[10px] text-emerald-700 font-semibold">Confiabilidad</span>
-        </div>
-        <div class="flex items-baseline gap-4 my-1">
-          <div>
-            <div id="proAvoidedCount" class="text-2xl font-extrabold text-slate-900 tabular-nums">—</div>
-            <div class="text-[11px] text-slate-500">Intervenciones planificadas</div>
-          </div>
-          <div class="border-l border-slate-200 pl-4">
-            <div id="proAvoidedHours" class="text-2xl font-extrabold text-emerald-600 tabular-nums">—</div>
-            <div class="text-[11px] text-slate-500">Detención estimada evitada</div>
-          </div>
-        </div>
-        <p class="text-[11px] text-slate-500 mt-1">Calculado desde hallazgos críticos/alerta cerrados y marcados como falla evitada.</p>
-      </div>
+    </div>
+    <div class="portal-search-bar__field">
+      <label for="proMhSearch" class="sr-only">Buscar equipo MH para abrir su Centro 360°</label>
+      <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar equipo (ej. 2712, MH-2712 o 5101)…"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proMhResults"
+        class="w-full rounded-md bg-[var(--mp-surface-2)] border border-[var(--mp-border)] px-3 py-2 text-xs font-bold uppercase text-[var(--mp-text)] focus:outline-none focus:border-sky-500" />
+      <div id="proMhResults" role="listbox" aria-label="Equipos encontrados" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-md bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+      <p id="proMhStatus" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+    <div class="portal-search-bar__stats shrink-0" title="Calculado desde hallazgos críticos/alerta cerrados y marcados como falla evitada">
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 font-semibold text-[11px]">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>Fallas evitadas: <strong id="proAvoidedCount" class="tabular-nums">—</strong> (<span id="proAvoidedHours" class="tabular-nums">—</span>)</span>
+      </span>
     </div>
   `;
 
-  if (firstSection && firstSection.parentNode) {
+  if (slot) {
+    slot.replaceWith(section);
+  } else if (firstSection && firstSection.parentNode) {
     firstSection.insertAdjacentElement('afterend', section);
   } else {
     main.prepend(section);
@@ -173,7 +138,7 @@ function mountPortalWidgets() {
     window.location.href = url;
   };
 
-  input.addEventListener('input', () => {
+  input.addEventListener('input', debounce(() => {
     opciones = buscarEquipos(indiceEquipos(), input.value, 10);
     if (!opciones.length) {
       results.innerHTML = '';
@@ -203,7 +168,7 @@ function mountPortalWidgets() {
     input.setAttribute('aria-expanded', 'true');
     marcar(0);
     if (estado) estado.textContent = `${opciones.length} equipo${opciones.length === 1 ? '' : 's'}. Usa flechas y Enter para abrir el Centro 360°.`;
-  });
+  }, 120));
 
   input.addEventListener('keydown', (e) => {
     const abierta = !results.classList.contains('hidden') && opciones.length > 0;
@@ -361,21 +326,32 @@ function renderMonconProAnalytics() {
 
 function startMonconPro() {
   mountPortalWidgets();
-  // Prioridad 2 (ancho de banda): solo escuchamos nodos resumen livianos en tiempo real.
-  // Evita descargar activos_criticos, ciclos_config, dynamox, historial_informes y hallazgos completos.
-  escuchar(() => onValue(ref(db, COL.kpisPortal || 'kpis_portal_v1'), (s) => {
-    const k = s.val() || {};
+  // Prioridad 2 (ancho de banda): solo escuchamos el nodo resumen liviano kpis_portal_v1.
+  // Reutiliza la misma suscripción compartida que el portal (0 lecturas extra).
+  suscribirKpisPortal((val) => {
+    const k = val || {};
     const avCount = document.getElementById('proAvoidedCount');
     const avHours = document.getElementById('proAvoidedHours');
     if (avCount && k.fallasEvitadas !== undefined) avCount.textContent = String(k.fallasEvitadas);
     if (avHours && k.horasEvitadas !== undefined) avHours.textContent = `${k.horasEvitadas} h`;
-  }, () => {}));
-  // #12: misma lectura compartida que portal-heatmap.js (copia local + delta por actualizadoEn).
-  suscribirResumenEquipos((val) => {
-    data.resumen = val || {};
-    indiceCache = null;
-    renderMonconProAnalytics();
   });
+
+  // Diferimos equipos_resumen_v1 hasta que el usuario enfoque el buscador 360°;
+  // mientras tanto el buscador responde al instante usando CONFIG_PLANTA.areaPorEquipo.
+  let resumenIniciado = false;
+  const input = document.getElementById('proMhSearch');
+  const activarResumen = () => {
+    if (resumenIniciado) return;
+    resumenIniciado = true;
+    suscribirResumenEquipos((val) => {
+      data.resumen = val || {};
+      indiceCache = null;
+      renderMonconProAnalytics();
+    });
+  };
+  if (input) {
+    input.addEventListener('focus', activarResumen, { once: true });
+  }
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

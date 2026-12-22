@@ -8,12 +8,12 @@
 // ============================================================================
 
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
-import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
+import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22f';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-22j';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
 import {
@@ -2307,7 +2307,7 @@ async function startFirebaseSync() {
   // Prioridad 3 (ancho de banda): ventana acotada para historial y Control SAP
   // Ventana por FECHA (no por clave): la clave empieza con el MH, así que
   // limitToLast por clave dejaba fuera a los equipos de número bajo.
-  const unsubHistorial = onValue(query(ref(db, PATH_HISTORIAL), orderByChild(CAMPO_ORDEN_HISTORIAL), limitToLast(VENTANA_HISTORIAL_OM)), (snap) => {
+  const unsubHistorial = escuchar(() => onValue(query(ref(db, PATH_HISTORIAL), orderByChild(CAMPO_ORDEN_HISTORIAL), limitToLast(VENTANA_HISTORIAL_OM)), (snap) => {
     historialLoaded = true;
     if (activosLoaded && historialLoaded) { clearTimeout(firebaseTimeoutHandle); clearFirebaseErrorBanner(); }
     historialVentanaMap = snap.val() || {};
@@ -2319,12 +2319,12 @@ async function startFirebaseSync() {
   }, (err) => {
     clearTimeout(firebaseTimeoutHandle);
     showFirebaseErrorBanner(`Error leyendo ${PATH_HISTORIAL}: ${err.message}`);
-  });
+  }));
 
-  const unsubSap = onValue(query(ref(db, PATH_CONTROL_SAP), limitToLast(400)), (snap) => {
+  const unsubSap = escuchar(() => onValue(query(ref(db, PATH_CONTROL_SAP), limitToLast(400)), (snap) => {
     sapOrdersMap = snap.val() || {};
     populateOmSuggestionsForMh(currentMh);
-  }, () => {});
+  }, () => {}));
 
   activeUnsubscribers = [unsubActivos, unsubHistorial, unsubSap];
   if (currentMh) cargarHistorialEquipo(currentMh);

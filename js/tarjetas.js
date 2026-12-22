@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // ============================================================================
 // js/tarjetas.js — Etapa 4: Biblioteca única de tarjetas (sin framework)
 // ----------------------------------------------------------------------------
@@ -9,14 +10,7 @@
 //   5. Resumen plegable.
 // ============================================================================
 
-function esc(v) {
-  return String(v == null ? '' : v)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+// esc centralizado en ./utils.js
 
 function claseSeveridad(sev) {
   const s = String(sev || '').toUpperCase();

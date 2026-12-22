@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { ARTICLES, GLOSSARY, MACHINES, KNOWLEDGE, LEVELS } from './biblioteca-contenido.js?v=2026-12-07g';
+import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const LEVEL_LABEL = { basico: 'Básico', intermedio: 'Intermedio', avanzado: 'Avanzado' };
 const BLOCK_STYLE = {
@@ -32,13 +33,7 @@ function norm(value) {
     .trim();
 }
 
-function esc(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+// esc centralizado en ./utils.js
 
 function openSearch(query) {
   document.dispatchEvent(new CustomEvent('biblioteca-open-search', { detail: { query } }));
@@ -96,10 +91,10 @@ function renderConceptos() {
     </div>
   `;
 
-  document.getElementById('artFilter').addEventListener('input', (e) => {
+  document.getElementById('artFilter').addEventListener('input', debounce((e) => {
     articleFilter = e.target.value;
     paintArticleList();
-  });
+  }, 150));
   paintArticleList();
   paintReader();
 }
@@ -235,7 +230,7 @@ function renderGlosario() {
     document.querySelectorAll('#glosList [data-glos-art]').forEach((btn) => btn.addEventListener('click', () => openArticle(btn.dataset.glosArt)));
     document.querySelectorAll('#glosList [data-see]').forEach((btn) => btn.addEventListener('click', () => openSearch(btn.dataset.see)));
   };
-  document.getElementById('glosFilter').addEventListener('input', (e) => paint(e.target.value));
+  document.getElementById('glosFilter').addEventListener('input', debounce((e) => paint(e.target.value), 150));
   paint('');
 }
 
@@ -415,7 +410,7 @@ function renderSearch(query = lastQuery) {
   `;
 
   const input = document.getElementById('kbInput');
-  input.addEventListener('input', () => renderResults(input.value));
+  input.addEventListener('input', debounce(() => renderResults(input.value), 150));
   bindResultActions(root);
   renderResults(query);
 }

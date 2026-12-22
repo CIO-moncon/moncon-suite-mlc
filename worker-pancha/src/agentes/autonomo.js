@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { ACCIONES_PROHIBIDAS_AUTO } from './herramientas-mcp.js';
+import { auditarCalidadDato } from './normas-calculo.js';
 
 export const ACCIONES_NIVEL_4_PERMITIDAS = new Set([
   'armar_ruta_riesgo',
@@ -103,10 +104,33 @@ export async function ejecutarCicloAutonomo({
     const rulDias = pred.rulDias ?? (pred.pronostico && pred.pronostico.diasCD && pred.pronostico.diasCD.probable);
     const anomalia = Boolean(pred.anomalia && pred.anomalia.anomalia);
 
+    const calidad = auditarCalidadDato({
+      estadoOperacional: activo.estadoOperacional || activo.condicion || activo.estado,
+      equipoDetenido: crit === 'DETENIDO' || activo.detenido === true,
+      rpm: activo.rpm,
+      fallaSensor: Boolean(pred.fallaSensor || activo.fallaSensor),
+      sinGateway: Boolean(pred.sinGateway || activo.sinGateway),
+      bateriaPct: pred.bateriaPct ?? activo.bateriaPct,
+      diasSinDescarga: pred.diasSinDescarga ?? activo.diasSinDescarga
+    });
+
+    if (calidad.suprimirAlarmaMecanica) {
+      rutaRiesgo.push({
+        mh,
+        area: activo.area || 'SIN ÁREA',
+        riesgoScore: 0,
+        crit,
+        rulDias: null,
+        calidadDato: calidad.estado
+      });
+      continue;
+    }
+
     let riesgoScore = crit === 'CRITICO' ? 100 : (crit === 'ALERTA' ? 70 : (crit === 'PRECAUCION' ? 40 : 10));
     if (rulDias != null && rulDias <= 14) riesgoScore += 25;
     if (anomalia) riesgoScore += 15;
-    rutaRiesgo.push({ mh, area: activo.area || 'SIN ÁREA', riesgoScore, crit, rulDias });
+    if (pred.correlacion && pred.correlacion.esConvergente) riesgoScore += 20;
+    rutaRiesgo.push({ mh, area: activo.area || 'SIN ÁREA', riesgoScore, crit, rulDias, calidadDato: calidad.estado });
 
     // Regla: Ciclo dinámico (14 o 7 días) si tendencia acelera, en nodo separado ciclos_dinamicos_v1
     if (disponibles > 0 && rulDias != null && rulDias <= 14) {
@@ -131,12 +155,28 @@ export async function ejecutarCicloAutonomo({
     const yaPedida = yaPendientes instanceof Set && yaPendientes.has(`pedir_remedicion:${mh}`);
     if (disponibles > 0 && anomalia && !yaPedida) {
       const propId = `prop_rem_${mh}_${Date.now()}`;
+      const evidencia = [];
+      if (pred.anomalia && pred.anomalia.score !== undefined) {
+        evidencia.push({ dato: 'Score anomalía', valor: String(pred.anomalia.score), fuente: 'resultados_predictivos_v1' });
+      }
+      if (rulDias != null) {
+        evidencia.push({ dato: 'RUL estimado', valor: `${rulDias} d`, fuente: 'pronostico_rul' });
+      }
+      const confianzaPct = Number.isFinite(Number(pred.confianzaPct))
+        ? Number(pred.confianzaPct)
+        : (pred.correlacion && Number.isFinite(Number(pred.correlacion.confianzaPct))
+          ? Number(pred.correlacion.confianzaPct)
+          : (calidad.datoObsoleto ? 45 : 70));
       const prop = {
         id: propId,
         tipo: 'pedir_remedicion',
         mh,
         motivo: `Anomalía estadística detectada en ${mh} (score ${pred.anomalia.score || '3σ'}). Confirmar con remedición.`,
         norma: 'ASTM D7720 / ISO 13374',
+        nivelAutonomia: 'N2',
+        confianzaPct,
+        correlacion: pred.correlacion || null,
+        evidencia,
         estado: 'PENDIENTE',
         creadoEn: Date.now()
       };
