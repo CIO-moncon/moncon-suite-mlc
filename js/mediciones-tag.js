@@ -11,7 +11,7 @@ import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21v';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-17o';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-21c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';

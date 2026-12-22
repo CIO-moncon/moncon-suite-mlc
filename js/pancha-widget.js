@@ -12,7 +12,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
-import { consultarAgentePancha } from './pancha-router.js?v=2026-12-20e';
+import { consultarAgentePancha } from './pancha-router.js?v=2026-12-22a';
 import {
   CHAT_STORAGE_KEY,
   CHAT_MAX_CARACTERES,
