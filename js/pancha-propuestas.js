@@ -8,7 +8,7 @@
 // - Incluye interruptor general de autonomía (Kill Switch) para administradores.
 // ============================================================================
 
-import { auth, db, ref, onValue } from './firebase-config.js';
+import { auth, db, ref, onValue, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar } from './rtdb-lectura.js?v=2026-12-21c';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
@@ -220,12 +220,14 @@ function renderBandeja() {
 function initPanchaPropuestas() {
   if (!document.getElementById('portalPanchaPropuestas')) return;
 
-  escuchar(() => onValue(ref(db, PATH_PROPUESTAS), (s) => {
+  // Solo las pendientes (índice estado) y las últimas 20 acciones (índice timestamp):
+  // la bandeja no muestra más que eso y los nodos crecen con cada ronda de Pancha.
+  escuchar(() => onValue(query(ref(db, PATH_PROPUESTAS), orderByChild('estado'), equalTo('PENDIENTE')), (s) => {
     state.propuestas = s.val() || {};
     renderBandeja();
   }, () => {}));
 
-  escuchar(() => onValue(ref(db, PATH_ACCIONES), (s) => {
+  escuchar(() => onValue(query(ref(db, PATH_ACCIONES), orderByChild('timestamp'), limitToLast(20)), (s) => {
     state.acciones = s.val() || {};
     renderBandeja();
   }, () => {}));
