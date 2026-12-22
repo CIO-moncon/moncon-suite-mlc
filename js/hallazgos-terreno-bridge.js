@@ -8,6 +8,9 @@ import {
   db,
   ref,
   onValue,
+  query,
+  orderByChild,
+  equalTo,
   update,
   storage,
   storageRef,
@@ -15,6 +18,7 @@ import {
   getDownloadURL
 } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-21c';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
@@ -467,9 +471,26 @@ function startRealtimeBridge() {
   mountUiElements();
   patchOpenPhotoViewer();
 
-  onValue(ref(db, NODE_HALLAZGOS), (snap) => {
+  // Antes bajaba el nodo completo de hallazgos en cada visita. Ahora: histórico
+  // desde la copia local de 6 h (la misma de la bitácora) y en vivo solo los
+  // ACTIVOS, que es donde llega todo reporte nuevo de terreno.
+  let historico = {};
+  leerConCache({
+    clave: 'rtdb_hallazgos_historico',
+    consulta: ref(db, NODE_HALLAZGOS),
+    ttlMs: TTL_LECTURA.hallazgosHistorico,
+    alRecibir: (val) => {
+      historico = val || {};
+      latestFindingsMap = { ...historico, ...activosVivo };
+      updateMigrateButtonVisibility();
+    }
+  });
+  let activosVivo = {};
+
+  escuchar(() => onValue(query(ref(db, NODE_HALLAZGOS), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
     const data = snap.val() || {};
-    latestFindingsMap = data;
+    activosVivo = data;
+    latestFindingsMap = { ...historico, ...data };
     updateMigrateButtonVisibility();
     const ids = Object.keys(data);
 
@@ -503,7 +524,7 @@ function startRealtimeBridge() {
         }
       }
     });
-  });
+  }, () => {}));
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

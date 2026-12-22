@@ -13,7 +13,8 @@
 //   - moncon_hallazgos_v4    (solo lectura, respaldo de criticidad y expediente)
 // ============================================================================
 
-import { db, ref, onValue, update } from './firebase-config.js';
+import { db, ref, onValue, update, query, orderByChild, equalTo } from './firebase-config.js';
+import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-21c';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-20a';
 import { getChartTheme } from './utils.js?v=2026-12-16h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -1904,35 +1905,65 @@ function startFirebaseSubscriptions() {
     renderKpisAndStats();
   });
 
-  // Lectura complementaria (no destructiva) para respaldo de criticidad y expediente
-  onValue(ref(db, PATH_HISTORIAL), (snap) => {
-    mapaLoadedSources.historial = true;
-    rawHistorial = snap.val() || {};
-    if (Object.keys(rawActivos).length) refreshAllViews();
-    else renderKpisAndStats();
-  }, () => {
-    mapaLoadedSources.historial = true;
-    renderKpisAndStats();
-  });
-
-  onValue(ref(db, PATH_HALLAZGOS), (snap) => {
-    mapaLoadedSources.hallazgos = true;
-    rawHallazgos = snap.val() || {};
-    if (Object.keys(rawActivos).length) refreshAllViews();
-    else renderKpisAndStats();
-  }, () => {
-    mapaLoadedSources.hallazgos = true;
-    renderKpisAndStats();
-  });
-
-  onValue(ref(db, PATH_DYNAMOX), (snap) => {
-    dynamoxByMh = buildDynamoxIndex(snap.val() || {});
-    if (Object.keys(rawActivos).length) {
-      renderVerticalLevelRail();
-      renderMarkers();
-      if (selectedMh) renderDetailPanel();
+  // Lectura complementaria (no destructiva) para respaldo de criticidad y expediente.
+  // historial_informes completo desde la copia local de 6 h (compartida con el portal).
+  leerConCache({
+    clave: 'rtdb_historial_completo',
+    consulta: ref(db, PATH_HISTORIAL),
+    ttlMs: TTL_LECTURA.historialCompleto,
+    alRecibir: (val) => {
+      mapaLoadedSources.historial = true;
+      rawHistorial = val || {};
+      if (Object.keys(rawActivos).length) refreshAllViews();
+      else renderKpisAndStats();
+    },
+    alError: () => {
+      mapaLoadedSources.historial = true;
+      renderKpisAndStats();
     }
-  }, () => {});
+  });
+
+  // Hallazgos: histórico desde la copia local y en vivo solo los ACTIVOS.
+  let hallazgosHistorico = null;
+  let hallazgosActivos = null;
+  const aplicarHallazgosMapa = () => {
+    if (hallazgosHistorico === null || hallazgosActivos === null) return;
+    mapaLoadedSources.hallazgos = true;
+    const obj = {};
+    fusionarHallazgos(hallazgosHistorico, hallazgosActivos).forEach((h, i) => { obj[h.id || `h${i}`] = h; });
+    rawHallazgos = obj;
+    if (Object.keys(rawActivos).length) refreshAllViews();
+    else renderKpisAndStats();
+  };
+  leerConCache({
+    clave: 'rtdb_hallazgos_historico',
+    consulta: ref(db, PATH_HALLAZGOS),
+    ttlMs: TTL_LECTURA.hallazgosHistorico,
+    alRecibir: (val) => { hallazgosHistorico = val || {}; aplicarHallazgosMapa(); },
+    alError: () => { hallazgosHistorico = hallazgosHistorico || {}; aplicarHallazgosMapa(); }
+  });
+  onValue(query(ref(db, PATH_HALLAZGOS), orderByChild('estado'), equalTo(ESTADO_HALLAZGO_ACTIVO)), (snap) => {
+    hallazgosActivos = snap.val() || {};
+    aplicarHallazgosMapa();
+  }, () => {
+    hallazgosActivos = hallazgosActivos || {};
+    aplicarHallazgosMapa();
+  });
+
+  // Inventario Dynamox: copia local de 15 min (la misma de Ciclos).
+  leerConCache({
+    clave: 'rtdb_sensores_dynamox',
+    consulta: ref(db, PATH_DYNAMOX),
+    ttlMs: TTL_LECTURA.sensoresDynamox,
+    alRecibir: (val) => {
+      dynamoxByMh = buildDynamoxIndex(val || {});
+      if (Object.keys(rawActivos).length) {
+        renderVerticalLevelRail();
+        renderMarkers();
+        if (selectedMh) renderDetailPanel();
+      }
+    }
+  });
 }
 
 // ============================================================================

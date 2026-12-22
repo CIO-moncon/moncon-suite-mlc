@@ -9,7 +9,7 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-21c';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-21v';
@@ -2328,10 +2328,16 @@ function subscribeToFirebase() {
     renderCruceCiclosSap();
   }, () => {}));
 
-  escuchar(() => onValue(ref(db, ACTIVOS_PATH), (snap) => {
-    activosCriticosRaw = snap.val() || {};
-    renderCruceCiclosSap();
-  }, () => {}));
+  // Catálogo de equipos: copia local de 6 h compartida con Ciclos y Centro 360°.
+  leerConCache({
+    clave: 'rtdb_activos_criticos',
+    consulta: ref(db, ACTIVOS_PATH),
+    ttlMs: TTL_LECTURA.activosCriticos,
+    alRecibir: (val) => {
+      activosCriticosRaw = val || {};
+      renderCruceCiclosSap();
+    }
+  });
 
   // Lectura liviana y acotada de Hallazgos (moncon_hallazgos_v4) para cruce diario en Reporte WhatsApp
   const qHallazgosVentana = query(ref(db, HALLAZGOS_PATH), limitToLast(300));
