@@ -3,7 +3,10 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-22i';
+const CACHE_VERSION = 'moncon-suite-v2026-12-22j';
+// Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
+// Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
+const CDN_CACHE = 'moncon-cdn-v1';
 const APP_SHELL_URLS = [
   './index.html',
   './ciclos.html',
@@ -32,16 +35,18 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-18b',
-  './js/auth.js?v=2026-12-17p',
-  './js/ui.js?v=2026-12-21x',
-  './js/tema-dia.js?v=2026-12-20f',
+  './js/config-planta.js?v=2026-12-20a',
+  './js/auth.js?v=2026-12-22a',
+  './js/ui.js?v=2026-12-22b',
+  './js/tema-dia.js?v=2026-12-22a',
   './js/tarjetas.js?v=2026-12-18a',
   './js/cache-local.js?v=2026-12-19w'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)
 const CACHEABLE_CDN_HOSTS = [
+  'cdn.jsdelivr.net',
+  'unpkg.com',
   'cdn.tailwindcss.com',
   'cdnjs.cloudflare.com',
   'www.gstatic.com',
@@ -83,7 +88,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))
+        keys.filter((k) => k !== CACHE_VERSION && k !== CDN_CACHE).map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -121,6 +126,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Librerías externas con versión en la URL: caché primero, sin volver a la red.
+  if (isAllowedCdn && /\d+\.\d+\.\d+/.test(url.pathname)) {
+    event.respondWith(
+      caches.open(CDN_CACHE).then((cache) => cache.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+        return res;
+      })))
+    );
+    return;
+  }
+
   // Assets estáticos y CDNs: Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
@@ -147,12 +163,5 @@ self.addEventListener('sync', (event) => {
         clients.forEach((client) => client.postMessage({ type: 'TRIGGER_TERRENO_SYNC' }));
       })
     );
-  }
-});
-
-// Permitir activación inmediata desde la UI
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
   }
 });
