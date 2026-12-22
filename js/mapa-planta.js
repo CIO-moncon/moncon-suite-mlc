@@ -15,7 +15,7 @@
 
 import { db, ref, onValue, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
-import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22a';
 import { getChartTheme } from './utils.js?v=2026-12-22a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-19v';

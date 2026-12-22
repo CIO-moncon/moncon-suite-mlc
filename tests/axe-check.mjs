@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const { JSDOM } = await import('jsdom');
 const axe = (await import('axe-core')).default;
 
-const PAGES = ['index.html', 'terreno.html', 'hallazgos.html', 'ciclos.html', 'control-sap.html', 'usuarios.html', 'importar.html', 'activos.html'];
+const PAGES = ['index.html', 'terreno.html', 'hallazgos.html', 'ciclos.html', 'control-sap.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html'];
 let totalViolations = 0;
 
 for (const page of PAGES) {

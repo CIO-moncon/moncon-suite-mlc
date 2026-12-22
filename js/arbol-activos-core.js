@@ -5,7 +5,7 @@
 // árbol de activos. Solo lee; no escribe nada en la base.
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22a';
 
 const ORDEN_NIVEL = { CRITICO: 4, ALERTA: 3, PRECAUCION: 2, NORMAL: 1, SIN_DATO: 0 };
 

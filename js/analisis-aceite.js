@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22a';

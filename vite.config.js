@@ -51,7 +51,8 @@ export default defineConfig({
         biblioteca: resolve(__dirname, 'biblioteca.html'),
         usuarios: resolve(__dirname, 'usuarios.html'),
         importar: resolve(__dirname, 'importar.html'),
-        activos: resolve(__dirname, 'activos.html')
+        activos: resolve(__dirname, 'activos.html'),
+        orbitas: resolve(__dirname, 'orbitas.html')
       }
     }
   },

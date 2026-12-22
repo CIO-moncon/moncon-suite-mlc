@@ -11,7 +11,7 @@
 // - Se adapta a los temas claro/oscuro de css/theme.css (--mp-* / --status-*).
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import { consultarAgentePancha } from './pancha-router.js?v=2026-12-22a';
 import {
   CHAT_STORAGE_KEY,

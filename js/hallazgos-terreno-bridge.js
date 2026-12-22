@@ -14,7 +14,7 @@ import {
   update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-22a';
 import {
   enriquecerHallazgoAsync,

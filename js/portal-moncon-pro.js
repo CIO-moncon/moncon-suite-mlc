@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, onValue } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-21u';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22a';
 

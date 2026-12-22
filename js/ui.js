@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import './pancha-widget.js?v=2026-12-21a';
 import { iniciarPaleta } from './paleta-comandos.js?v=2026-12-22b';
 import { iniciarRecorridoYNovedades } from './recorrido-novedades.js?v=2026-12-22a';

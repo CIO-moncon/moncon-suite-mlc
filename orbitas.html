@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+  <title>Órbitas de harneros | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <script defer src="./js/vendor/hark.js?v=2026-12-18a"></script>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
+  <style>
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+    .orb-input { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid rgb(203 213 225); font-size: 13px; background: transparent; }
+    .orb-canvas { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 10px; }
+    .orb-izq { color: #dc2626; } .orb-der { color: #059669; }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-20g" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark')localStorage.setItem('moncon_skin',p);var s=p||localStorage.getItem('moncon_skin')||'hark';if(s!=='clasico')document.documentElement.setAttribute('data-skin','hark');}catch(e){document.documentElement.setAttribute('data-skin','hark');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-22c"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22a"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-18a"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Órbitas de harneros</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Carrera, ángulo y G por punto; izquierda contra derecha y alimentación contra descarga</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="orbEjemplo" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg border border-white/15"><i class="fa-solid fa-flask"></i> Ejemplo</button>
+        <button type="button" id="orbGuardar" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg border border-white/15"><i class="fa-solid fa-floppy-disk"></i> Anotar en historial</button>
+        <button type="button" id="orbCsv" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg border border-white/15"><i class="fa-solid fa-download"></i> CSV</button>
+        <button type="button" id="orbPdf" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg"><i class="fa-regular fa-file-pdf"></i> PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1400px] w-full mx-auto px-4 lg:px-8 py-6 space-y-4 flex-1">
+    <section class="glass-card rounded-xl p-4" aria-labelledby="orbDatosTitulo">
+      <h2 id="orbDatosTitulo" class="text-sm font-bold mb-3">Datos de la medición</h2>
+      <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <label class="text-xs font-semibold text-slate-600">Equipo
+          <input id="orbEquipo" class="orb-input mono mt-1" list="orbEquipos" placeholder="MH2709" autocomplete="off" />
+          <datalist id="orbEquipos"></datalist>
+        </label>
+        <label class="text-xs font-semibold text-slate-600">Fecha
+          <input id="orbFecha" type="date" class="orb-input mt-1" />
+        </label>
+        <label class="text-xs font-semibold text-slate-600">Velocidad
+          <input id="orbVel" type="number" step="any" min="0" class="orb-input mono mt-1" value="960" />
+        </label>
+        <label class="text-xs font-semibold text-slate-600">Unidad de velocidad
+          <select id="orbVelUnidad" class="orb-input mt-1"><option value="rpm">RPM</option><option value="hz">Hz</option></select>
+        </label>
+        <label class="text-xs font-semibold text-slate-600 md:col-span-2">Unidad de las amplitudes X e Y
+          <select id="orbUnidad" class="orb-input mt-1"></select>
+        </label>
+      </div>
+      <p class="text-[11px] text-slate-500 mt-2">X horizontal en el sentido del flujo, Y vertical. La fase es de Y respecto de X y debe venir de una medición simultánea de ambos ejes (sensor triaxial o dos canales). Deja en blanco los puntos que no mediste.</p>
+      <div class="overflow-x-auto mt-3">
+        <table class="w-full text-xs">
+          <thead class="text-slate-500"><tr>
+            <th scope="col" class="text-left py-1 pr-2">Punto</th>
+            <th scope="col" class="text-left py-1 px-1">X</th><th scope="col" class="text-left py-1 px-1">Y</th><th scope="col" class="text-left py-1 px-1">Fase Y-X (°)</th>
+          </tr></thead>
+          <tbody id="orbEntradas"></tbody>
+        </table>
+      </div>
+      <details class="mt-3">
+        <summary class="text-xs font-semibold text-slate-600 cursor-pointer">Tolerancias para las alertas (orientativas; manda el fabricante del harnero)</summary>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+          <label class="text-xs text-slate-600">Carrera entre lados (%)<input id="tolCarrera" type="number" step="any" class="orb-input mono mt-1" /></label>
+          <label class="text-xs text-slate-600">Ángulo entre lados (°)<input id="tolAngulo" type="number" step="any" class="orb-input mono mt-1" /></label>
+          <label class="text-xs text-slate-600">G entre lados (%)<input id="tolG" type="number" step="any" class="orb-input mono mt-1" /></label>
+          <label class="text-xs text-slate-600">Eje menor/mayor lineal &lt;<input id="tolLineal" type="number" step="any" class="orb-input mono mt-1" /></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="orbGraficosTitulo">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 id="orbGraficosTitulo" class="text-sm font-bold">Órbitas <span class="orb-izq">● izquierda</span> · <span class="orb-der">● derecha</span></h2>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="flex items-center gap-1">Ver
+            <select id="orbMagnitud" class="orb-input" style="width:auto">
+              <option value="desp">Desplazamiento (mm)</option><option value="vel">Velocidad (mm/s)</option><option value="acel">Aceleración (g)</option>
+            </select>
+          </label>
+          <label class="flex items-center gap-1"><input id="orbEjes" type="checkbox" checked /> Ejes mayor y menor</label>
+        </div>
+      </div>
+      <div id="orbGraficos" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="orbResTitulo">
+      <h2 id="orbResTitulo" class="text-sm font-bold mb-2">Resultados por punto</h2>
+      <div class="overflow-x-auto"><table class="w-full text-xs" id="orbResultados"></table></div>
+      <h3 class="text-xs font-bold mt-4 mb-1">Diagnóstico</h3>
+      <ul id="orbAlertas" class="text-xs space-y-1" role="status"></ul>
+    </section>
+
+    <section class="glass-card rounded-xl p-4" aria-labelledby="orbHistTitulo">
+      <h2 id="orbHistTitulo" class="text-sm font-bold mb-2">Mediciones guardadas en este equipo (navegador)</h2>
+      <div id="orbHistorial" class="text-xs"></div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/orbitas.js?v=2026-12-22a"></script>
+</body>
+</html>

@@ -11,7 +11,7 @@
 //   antes de existir este registro (ej. un equipo que ya no existe).
 // =============================================================================
 import { db, auth, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_IMPORTACIONES = COL.importaciones || 'importaciones';

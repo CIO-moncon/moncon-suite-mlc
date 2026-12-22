@@ -10,7 +10,7 @@
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22a';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
