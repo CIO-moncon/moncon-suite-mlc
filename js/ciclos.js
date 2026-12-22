@@ -1158,7 +1158,7 @@ function renderConsolidadoTable(allEquipments) {
     const noteText = item.estadoCicloActual === 'NO_MEDIDO' && item.motivoCiclo
       ? `<span class="text-amber-800 font-semibold"><i class="fa-solid fa-ban mr-1 text-[10px]"></i>No Medido: ${escapeHtml(item.motivoCiclo)}</span>`
       : (item.note
-        ? `<span class="${item.isStandBy ? 'text-slate-500' : 'text-purple-700'} font-medium"><i class="fa-solid fa-pin mr-1 text-[10px]"></i>${escapeHtml(item.note)}</span>`
+        ? `<span class="${item.isStandBy ? 'text-slate-500' : 'text-purple-700'} font-medium"><i class="fa-solid fa-thumbtack mr-1 text-[10px]"></i>${escapeHtml(item.note)}</span>`
         : (item.lastMotivo ? `<span class="text-slate-500 italic">${escapeHtml(item.lastMotivo)}</span>` : '<span class="text-slate-500">—</span>'));
 
     const standByBtn = item.isStandBy
