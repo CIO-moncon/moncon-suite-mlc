@@ -12,7 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { DATOS_PRUEBA } from './datos-prueba.mjs';
+import { DATOS_PRUEBA as DATOS_BASE } from './datos-prueba.mjs';
+// MEDIR=1 usa datos de tamaño planta (datos-grandes.mjs) y muestra el tiempo bloqueado por página.
+const MEDIR = process.env.MEDIR === '1';
+const DATOS_PRUEBA = MEDIR ? (await import('./datos-grandes.mjs')).DATOS_GRANDES : DATOS_BASE;
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
@@ -42,6 +45,10 @@ const fallas = [];
 
 for (const pagina of PAGINAS) {
   const ctx = await navegador.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript(() => {
+    globalThis.__largas = [];
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) globalThis.__largas.push(e.duration); }).observe({ type: 'longtask', buffered: true }); } catch (_) {}
+  });
   await ctx.addInitScript((datos) => {
     globalThis.__monconDatos = datos;
     globalThis.__monconEscrituras = [];
@@ -78,6 +85,11 @@ for (const pagina of PAGINAS) {
   const indebidas = escrituras.filter((w) => !ESCRITURA_PERMITIDA.test(w.path));
   for (const w of indebidas) errores.push(`escribió en la base al abrir: ${w.op} ${w.path}`);
   const ms = Date.now() - t0;
+  if (MEDIR) {
+    const largas = await page.evaluate(() => globalThis.__largas || []).catch(() => []);
+    const bloqueo = Math.round(largas.reduce((a, d) => a + Math.max(0, d - 50), 0));
+    console.log(`  · ${pagina}: bloqueo ${bloqueo} ms, tarea más larga ${Math.round(Math.max(0, ...largas))} ms`);
+  }
   console.log(`${errores.length ? '✗' : '✓'} ${pagina} (${ms} ms)`);
   for (const e of errores) console.log(`    ${e}`);
   if (errores.length) fallas.push({ pagina, errores });

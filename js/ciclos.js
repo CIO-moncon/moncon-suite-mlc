@@ -48,6 +48,7 @@ import {
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
+import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-19v';
 import {
   parsearExcelEnWorker,
@@ -1101,7 +1102,9 @@ function renderConsolidadoTable(allEquipments) {
     registrosPorEquipo.get(r.e).push(r);
   });
 
-  tbody.innerHTML = filtered.map((item) => {
+  // Primeras filas al tiro y el resto por tandas en reposo (con 400 equipos congelaba la página).
+  tbody.dataset.tandas = 'pendiente';
+  pintarFilasPorTandas(tbody, filtered, (item) => {
     let badge = '';
     let rowTint = 'hover:bg-slate-100';
     let restBadge = '<span class="text-slate-500">—</span>';
@@ -1245,7 +1248,7 @@ function renderConsolidadoTable(allEquipments) {
         ${actionsCell}
       </tr>
     `;
-  }).join('');
+  }, { primera: 60, tanda: 60, alTerminar: () => { tbody.dataset.tandas = 'listo'; } });
 }
 
 function renderHistorial() {
@@ -1893,6 +1896,8 @@ async function copyWhatsappText() {
 
 async function exportPdfReport() {
   const body = document.getElementById('consolidadoBody');
+  // Si la tabla aún se está pintando por tandas, esperar a que termine (máx. 3 s).
+  for (let i = 0; i < 30 && body && body.dataset.tandas === 'pendiente'; i++) await new Promise((r) => setTimeout(r, 100));
   const table = body.closest('table');
   const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.replace(/\s+/g, ' ').trim());
   const keep = headers.map((h, i) => (/acci/i.test(h) ? -1 : i)).filter((i) => i >= 0);
