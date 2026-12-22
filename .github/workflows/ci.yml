@@ -39,6 +39,24 @@ jobs:
           npm install --no-save axe-core jsdom
           node tests/axe-check.mjs
 
+  # Abre cada módulo en Chromium real con un Firebase falso y datos de prueba
+  # (Playwright, Apache-2.0). Falla si una página lanza un error, si la sesión
+  # no se abre o si algo escribe en la base al solo abrir la página.
+  navegador-humo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar Playwright y Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Prueba de humo de los 16 módulos
+        run: node tests/e2e/humo.mjs
+
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.
   velocidad-lighthouse:

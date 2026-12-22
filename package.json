@@ -11,6 +11,7 @@
     "build": "npm run build:css && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
+    "test:navegador": "node tests/e2e/humo.mjs",
     "eval:pancha": "node tests/pancha-eval/run.mjs"
   },
   "devDependencies": {
