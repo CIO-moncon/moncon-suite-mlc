@@ -10,8 +10,8 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
-import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo } from './hallazgos-pdf-core.js?v=2026-12-22a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-22j';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';
@@ -2377,6 +2377,14 @@ function pintarListaPdf() {
 function actualizarConteoPdf() {
   const n = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id))).length;
   document.getElementById('pdfSelConteo').textContent = `${n} de ${pdfSel.visibles.length} hallazgo(s) en el PDF`;
+  const elegidos = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id)));
+  const plan = planFotos(elegidos);
+  const txtFotos = document.getElementById('pdfSelFotosTxt');
+  if (txtFotos) {
+    txtFotos.textContent = plan.items.length
+      ? `${plan.items.length} foto(s) de ${plan.conFoto} hallazgo(s), ${plan.columnas} por fila`
+      : 'Ninguno de los elegidos tiene foto';
+  }
   const btn = document.getElementById('pdfSelGenerar');
   btn.disabled = n === 0;
   btn.textContent = n ? `Generar PDF (${n})` : 'Generar PDF';
@@ -2416,6 +2424,55 @@ function exportPdfReport() {
   document.getElementById('pdfSelModal').classList.remove('hidden');
 }
 
+// Foto → JPEG recortado a 4:3 y achicado, para que el PDF pese poco.
+async function fotoAJpegPdf(src, anchoPx) {
+  let fuente;
+  if (/^data:/i.test(src)) {
+    fuente = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = src;
+    });
+  } else {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const resp = await fetch(src, { signal: ctrl.signal, mode: 'cors' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      fuente = await createImageBitmap(await resp.blob());
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  const w0 = fuente.naturalWidth || fuente.width;
+  const h0 = fuente.naturalHeight || fuente.height;
+  if (!w0 || !h0) throw new Error('imagen vacía');
+  const W = anchoPx;
+  const H = Math.round(anchoPx * 0.75);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const esc = Math.max(W / w0, H / h0);
+  ctx.drawImage(fuente, (W - w0 * esc) / 2, (H - h0 * esc) / 2, w0 * esc, h0 * esc);
+  if (typeof fuente.close === 'function') fuente.close();
+  return canvas.toDataURL('image/jpeg', 0.72);
+}
+
+async function cargarFotosPdf(items, anchoPx) {
+  const out = items.map((it) => ({ caption: it.caption, tone: it.tono, dataUrl: null }));
+  let i = 0;
+  const trabajador = async () => {
+    while (i < items.length) {
+      const k = i++;
+      try { out[k].dataUrl = await fotoAJpegPdf(items[k].fuente, anchoPx); } catch (err) { console.warn('Foto para PDF:', err); }
+    }
+  };
+  await Promise.all([trabajador(), trabajador(), trabajador(), trabajador()]);
+  return out;
+}
+
 async function generarPdfSeleccion() {
   const sel = leerSeleccionPdf();
   const elegidos = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id)));
@@ -2429,6 +2486,24 @@ async function generarPdfSeleccion() {
       sel,
       etiquetaOrigen: (f) => origenLabel(f.origen || 'TERRENO')
     });
+    const conFotos = document.getElementById('pdfSelFotos');
+    if (conFotos && conFotos.checked) {
+      const plan = planFotos(elegidos);
+      if (plan.items.length) {
+        btn.textContent = `Cargando ${plan.items.length} foto(s)…`;
+        const anchoPx = plan.columnas >= 4 ? 420 : (plan.columnas === 3 ? 560 : 820);
+        const listas = await cargarFotosPdf(plan.items, anchoPx);
+        const fallidas = listas.filter((it) => !it.dataUrl).length;
+        const notas = [];
+        if (plan.recortadas) notas.push(`Se muestran las primeras ${plan.items.length} fotos para que el archivo no pese demasiado.`);
+        if (fallidas) notas.push(`${fallidas} foto(s) no se pudieron descargar (sin señal o archivo borrado).`);
+        if (plan.porHallazgo === 1 && plan.conFoto > 1) notas.push('Con muchos hallazgos va una foto por cada uno; el resto queda en la página.');
+        opciones.sections.push({
+          heading: `Evidencia fotográfica (${plan.conFoto} hallazgo${plan.conFoto === 1 ? '' : 's'} con foto)`,
+          gallery: { columns: plan.columnas, ratio: 0.75, items: listas, note: notas.join(' ') }
+        });
+      }
+    }
     closeModal('pdfSelModal');
     await generateCorporatePdf(opciones);
   } catch (err) {

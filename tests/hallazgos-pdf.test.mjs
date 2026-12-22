@@ -61,3 +61,24 @@ test('el PDF toma los colores de la barra y el acento de la página', () => {
   const p2 = paletaDesdePagina((n) => ({ '--mp-header-bg': '#111827', '--mp-accent': '#9cc3dc' })[n]);
   assert.deepEqual(p2.accent, [17, 24, 39]);
 });
+
+import { planFotos, fotosDeHallazgo } from '../js/hallazgos-pdf-core.js';
+
+test('fotos: adjuntos sin videos, o la foto antigua', () => {
+  const f = { adjuntos: [{ url: 'u1', thumbUrl: 't1' }, { tipo: 'video', url: 'v' }, { mimeType: 'video/mp4', url: 'v2' }] };
+  assert.deepEqual(fotosDeHallazgo(f), [{ grande: 'u1', chica: 't1' }]);
+  assert.deepEqual(fotosDeHallazgo({ foto: 'data:x' }), [{ grande: 'data:x', chica: 'data:x' }]);
+  assert.deepEqual(fotosDeHallazgo({}), []);
+});
+
+test('fotos según la cantidad: pocos grandes, muchos en miniatura', () => {
+  const hz = (n, fotos) => Array.from({ length: n }, (_, i) => ({ id: 'h' + i, equipo: 'MH' + i, severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-21', adjuntos: Array.from({ length: fotos }, (_, k) => ({ url: `u${i}-${k}`, thumbUrl: `t${i}-${k}` })) }));
+  const pocos = planFotos(hz(2, 5));
+  assert.equal(pocos.columnas, 2); assert.equal(pocos.items.length, 8); assert.equal(pocos.items[0].fuente, 'u0-0');
+  const medios = planFotos(hz(6, 5));
+  assert.equal(medios.columnas, 3); assert.equal(medios.items.length, 12);
+  const muchos = planFotos(hz(60, 3));
+  assert.equal(muchos.columnas, 4); assert.equal(muchos.items.length, 48); assert.equal(muchos.recortadas, true);
+  assert.equal(muchos.items[0].fuente, 't0-0');
+  assert.equal(planFotos([{ id: 'x', equipo: 'MH1' }]).items.length, 0);
+});

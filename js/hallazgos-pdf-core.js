@@ -246,3 +246,42 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     fileName: `Hallazgos_${rango ? `${rango.desde === '0000-01-01' ? 'inicio' : rango.desde}_${rango.hasta === '9999-12-31' ? 'hoy' : rango.hasta}` : 'todos'}_${stamp}.pdf`
   };
 }
+
+// ---------------------------------------------------------------------------
+// Evidencia fotográfica: cuántas fotos y de qué tamaño según la cantidad
+// ---------------------------------------------------------------------------
+// Pocos hallazgos con foto → fotos grandes y varias por hallazgo; muchos →
+// miniaturas y una por hallazgo, para que el PDF siga liviano.
+export const MAX_FOTOS_PDF = 48;
+
+/** Fotos (no videos) de un hallazgo: adjuntos primero; si no hay, la foto antigua. */
+export function fotosDeHallazgo(f) {
+  const adj = Array.isArray(f && f.adjuntos) ? f.adjuntos : [];
+  const fotos = adj
+    .filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl) && !/^video\//i.test(String(a.mimeType || '')))
+    .map((a) => ({ grande: a.url || a.thumbUrl, chica: a.thumbUrl || a.url }));
+  if (fotos.length) return fotos;
+  return f && f.foto ? [{ grande: f.foto, chica: f.foto }] : [];
+}
+
+export function planFotos(lista) {
+  const con = (Array.isArray(lista) ? lista : []).filter((f) => fotosDeHallazgo(f).length);
+  const n = con.length;
+  let columnas = 2;
+  let porHallazgo = 4;
+  if (n > 10) { columnas = 4; porHallazgo = 1; }
+  else if (n > 3) { columnas = 3; porHallazgo = 2; }
+  const items = [];
+  con.forEach((f) => {
+    fotosDeHallazgo(f).slice(0, porHallazgo).forEach((foto, k, arr) => {
+      if (items.length >= MAX_FOTOS_PDF) return;
+      items.push({
+        id: f.id,
+        fuente: columnas >= 4 ? foto.chica : foto.grande,
+        caption: `${f.equipo}${f.componente ? ` · ${f.componente}` : ''} · ${fechaCorta(f.fechaDeteccion)}${arr.length > 1 ? ` (${k + 1}/${arr.length})` : ''}`,
+        tono: esCerrado(f) ? 'normal' : (TONO_SEV[f.severidad] || 'info')
+      });
+    });
+  });
+  return { columnas, porHallazgo, items, conFoto: n, recortadas: items.length >= MAX_FOTOS_PDF };
+}

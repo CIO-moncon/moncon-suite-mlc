@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22p';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-22q';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -11,6 +11,7 @@
 //     sections: [
 //       { heading, note, table: { headers, rows, highlight: { [rowIndex]: tone } } },
 //       { heading, image: { dataUrl, width, height, caption } },
+//       { heading, gallery: { columns: 2|3|4, ratio, note, items: [{ dataUrl, caption, tone }] } },
 //       { heading, paragraphs: ['...'], tone: 'critical' | 'warning' | 'normal' | 'info' }
 //     ],
 //     background: true | false,   // foto de planta sutil en la portada (por defecto true)
@@ -632,6 +633,51 @@ export async function generateCorporatePdf(options) {
     }
   }
 
+  // Galería: fotos en grilla (2, 3 o 4 columnas) con su pie y una franja del
+  // color de estado arriba. Cada fila salta entera a la hoja siguiente.
+  function drawGallery(gallery) {
+    const items = (gallery && gallery.items) || [];
+    if (!items.length) return;
+    const cols = Math.max(1, Math.min(4, gallery.columns || 3));
+    const gap = 4;
+    const cellW = (CW - gap * (cols - 1)) / cols;
+    const ratio = gallery.ratio || 0.75;
+    const imgH = cellW * ratio;
+    const capSize = cols >= 4 ? 6.2 : 6.8;
+    for (let i = 0; i < items.length; i += cols) {
+      const fila = items.slice(i, i + cols);
+      font('normal', capSize);
+      const caps = fila.map((it) => doc.splitTextToSize(sanitizePdfText(it.caption || ''), cellW - 2).slice(0, 2));
+      const capH = Math.max(...caps.map((c) => c.length)) * (capSize * 0.42) + 2;
+      const rowH = imgH + 1.2 + capH;
+      ensure(rowH + 2);
+      fila.forEach((it, k) => {
+        const x = M + k * (cellW + gap);
+        fill(C.soft);
+        doc.rect(x, y, cellW, imgH, 'F');
+        if (it.dataUrl) {
+          try { doc.addImage(it.dataUrl, 'JPEG', x, y, cellW, imgH, undefined, 'FAST'); } catch (_) {}
+        } else {
+          font('normal', 6.5);
+          ink(C.muted);
+          txt('Foto no disponible', x + cellW / 2, y + imgH / 2, { align: 'center' });
+        }
+        fill(toneColor(it.tone || 'info'));
+        doc.rect(x, y, cellW, 1.2, 'F');
+        font('normal', capSize);
+        ink(C.text);
+        caps[k].forEach((l, n) => txt(l, x, y + imgH + 1.2 + (n + 1) * (capSize * 0.42)));
+      });
+      y += rowH + 3;
+    }
+    if (gallery.note) {
+      font('normal', 7);
+      ink(C.muted);
+      doc.splitTextToSize(sanitizePdfText(gallery.note), CW).forEach((l) => { ensure(3.6); txt(l, M, y); y += 3.6; });
+    }
+    y += 2;
+  }
+
   function drawBlock(paragraphs, tone) {
     const bar = toneColor(tone || 'info');
     const bg = tint(tone || 'info');
@@ -685,6 +731,7 @@ export async function generateCorporatePdf(options) {
       return h + 9 + (section.image.caption ? 6 : 0);
     }
     if (section.table) return 22 + (section.note ? 8 : 0);
+    if (section.gallery) return ((CW - 4 * ((section.gallery.columns || 3) - 1)) / (section.gallery.columns || 3)) * (section.gallery.ratio || 0.75) + 10;
     if (section.paragraphs) return Math.min(12 + section.paragraphs.length * 4.3 * 2, 40);
     return 0;
   }
@@ -696,6 +743,7 @@ export async function generateCorporatePdf(options) {
     }
     if (section.table) drawTable(section.table, section.note);
     if (section.image) drawImage(section.image);
+    if (section.gallery) drawGallery(section.gallery);
     if (section.paragraphs) drawBlock(section.paragraphs, section.tone);
   });
 

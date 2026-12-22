@@ -47,7 +47,7 @@ import {
 } from './ciclos-indice.js?v=2026-12-21v';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22p';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import {
