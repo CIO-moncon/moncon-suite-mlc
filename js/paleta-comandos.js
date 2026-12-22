@@ -52,6 +52,11 @@ function construir() {
     if (!it) return;
     if (it.tipo === 'equipo') guardarReciente(it.etiqueta);
     else guardarReciente(codigoEquipoDesdeTexto(input.value));
+    if (String(it.href).startsWith('#')) {
+      cerrarPaleta();
+      document.dispatchEvent(new CustomEvent('moncon-paleta-accion', { detail: { accion: it.href.slice(1) } }));
+      return;
+    }
     location.href = it.href;
   };
   input.addEventListener('input', () => { activo = 0; pintar(); });

@@ -10,7 +10,8 @@
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import './pancha-widget.js?v=2026-12-21a';
-import { iniciarPaleta } from './paleta-comandos.js?v=2026-12-22a';
+import { iniciarPaleta } from './paleta-comandos.js?v=2026-12-22b';
+import { iniciarRecorridoYNovedades } from './recorrido-novedades.js?v=2026-12-22a';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -1583,4 +1584,11 @@ window.MonconUI = {
 })();
 
 // Buscador rápido (Ctrl+K / lupa de la cabecera)
-try { iniciarPaleta((CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href)); } catch (e) { console.warn('[paleta]', e); }
+try {
+  iniciarPaleta([
+    ...(CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href),
+    { id: 'novedades', href: '#novedades', etiqueta: 'Novedades del sistema', icono: 'fa-bullhorn' },
+    { id: 'recorrido ayuda', href: '#recorrido', etiqueta: 'Ver recorrido guiado', icono: 'fa-route' }
+  ]);
+  iniciarRecorridoYNovedades();
+} catch (e) { console.warn('[paleta]', e); }
