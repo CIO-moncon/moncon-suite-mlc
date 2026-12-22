@@ -1,6 +1,8 @@
 name = "moncon-pancha-proxy"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+# No borrar variables creadas en el panel de Cloudflare al desplegar
+keep_vars = true
 
 [ai]
 binding = "AI"
