@@ -264,11 +264,11 @@ async function updateStorageBar(reports = []) {
       const est = await navigator.storage.estimate();
       const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
       const quotaMB = est.quota ? ((est.quota || 0) / (1024 * 1024)).toFixed(0) : '—';
-      infoEl.innerHTML = `<i class="fa-solid fa-hard-drive mr-1.5 text-sky-400"></i>Cola: <strong>${formatBytes(pendingBytes)}</strong> · Uso local: ${usedMB} / ${quotaMB} MB`;
+      infoEl.innerHTML = `<i class="fa-solid fa-database mr-1.5 text-sky-400"></i>Cola: <strong>${formatBytes(pendingBytes)}</strong> · Uso local: ${usedMB} / ${quotaMB} MB`;
       return;
     }
   } catch (e) {}
-  infoEl.innerHTML = `<i class="fa-solid fa-hard-drive mr-1.5 text-sky-400"></i>Peso pendiente en cola: <strong>${formatBytes(pendingBytes)}</strong>`;
+  infoEl.innerHTML = `<i class="fa-solid fa-database mr-1.5 text-sky-400"></i>Peso pendiente en cola: <strong>${formatBytes(pendingBytes)}</strong>`;
 }
 
 async function openAsLeftModal() {
