@@ -82,7 +82,8 @@ export async function ejecutarCicloAutonomo({
   hallazgos = {},
   cruceSemana = null,
   store,
-  notificarNtfy = null
+  notificarNtfy = null,
+  yaPendientes = null
 } = {}) {
   if (!autonomiaActiva) {
     return { ok: false, motivo: 'Kill Switch de autonomía apagado', decisiones: [] };
@@ -126,7 +127,9 @@ export async function ejecutarCicloAutonomo({
     }
 
     // Regla: Anomalía estadística -> pedir remedición (propuesta Nivel 2)
-    if (disponibles > 0 && anomalia) {
+    // Si ya hay una remedición pendiente para el equipo, no se vuelve a proponer.
+    const yaPedida = yaPendientes instanceof Set && yaPendientes.has(`pedir_remedicion:${mh}`);
+    if (disponibles > 0 && anomalia && !yaPedida) {
       const propId = `prop_rem_${mh}_${Date.now()}`;
       const prop = {
         id: propId,

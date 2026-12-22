@@ -19,6 +19,7 @@ import { validarHistorial } from './agentes/historial-chat.js';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
 import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.js';
+import { ejecutarRondaProgramada } from './agentes/ronda-turno.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -1096,7 +1097,43 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
   }
 
-  return async function fetchHandler(request, env = {}) {
+  function storeServicio(env) {
+    return {
+      read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
+      write: (p, val) => rtdbRequest(env, p, 'PUT', val),
+      queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
+        orderBy: JSON.stringify(child),
+        equalTo: JSON.stringify(value)
+      }).catch(() => null),
+      queryRange: (p, { orderBy, startAt, limitToLast } = {}) => rtdbRequest(env, p, 'GET', undefined, {
+        orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+        startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+        limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
+      }).catch(() => null)
+    };
+  }
+
+  // Ronda programada (cron): ciclo autónomo + brief de turno + aviso + memoria.
+  async function rondaProgramada(env, { ahora = new Date(nowFn()), forzar = false } = {}) {
+    const memorizar = async ({ especialista, resumen }) => {
+      if (!env.PANCHA_AGENT || typeof env.PANCHA_AGENT.idFromName !== 'function') return null;
+      const stub = env.PANCHA_AGENT.get(env.PANCHA_AGENT.idFromName('PLANTA'));
+      return stub.fetch('https://pancha-agent/memorizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ especialista, resumen, now: nowFn() })
+      });
+    };
+    return ejecutarRondaProgramada({
+      store: storeServicio(env),
+      ahora,
+      forzar,
+      notificar: (msg) => enviarAvisoNtfy(env, msg),
+      memorizar
+    });
+  }
+
+  async function fetchHandler(request, env = {}) {
     const url = new URL(request.url);
     const origin = resolveAllowedOrigin(request, env);
 
@@ -1294,6 +1331,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       });
       return jsonResponse(out, 200, origin);
     }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/ronda') {
+      // Ronda de turno a pedido (para probar sin esperar la cron).
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+      const res = await rondaProgramada(env, { forzar: true });
+      return jsonResponse(res, res.ok ? 200 : 503, origin);
+    }
     if (request.method === 'POST' && url.pathname === '/api/pancha/stream') {
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
@@ -1341,7 +1386,9 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
 
     return jsonResponse({ ok: false, errorCode: 'NOT_FOUND' }, 404, origin);
-  };
+  }
+  fetchHandler.rondaProgramada = rondaProgramada;
+  return fetchHandler;
 }
 
 export class RateLimiterDO {
@@ -1510,10 +1557,10 @@ export default {
     console.log('[Pancha Cron] Tick programado:', event.cron, new Date().toISOString());
     try {
       const hasAuth = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (String(env.DEV_MODE || '').toLowerCase() === 'true' && env.EMULATOR_AUTH_SECRET);
-      if (!hasAuth) return;
+      if (!hasAuth) { console.warn('[Pancha Cron] Falta FIREBASE_SERVICE_ACCOUNT_JSON en el Worker: Panchita no puede leer la base.'); return; }
       const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
       const tok = await getFirebaseServiceAccessToken(env).catch(() => null);
-      if (!tok) return;
+      if (!tok) { console.warn('[Pancha Cron] La cuenta de servicio no entregó token: revisa FIREBASE_SERVICE_ACCOUNT_JSON.'); return; }
       const readNode = async (n, params = null) => {
         const qs = new URLSearchParams({ access_token: tok });
         if (params) Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null) qs.set(k, String(v)); });
@@ -1567,6 +1614,13 @@ export default {
       });
     } catch (err) {
       console.warn('[Pancha Cron] Error recalculando kpis_portal_v1:', err && err.message ? err.message : err);
+    }
+    // Ronda de turno: Panchita observa, propone, deja el brief y avisa si corresponde.
+    try {
+      const res = await defaultHandler.rondaProgramada(env, { ahora: new Date() });
+      console.log('[Pancha Cron] Ronda:', JSON.stringify({ ok: res.ok, omitida: Boolean(res.omitida), motivo: res.motivo || '', decisiones: (res.decisiones || []).length, avisado: Boolean(res.avisado) }));
+    } catch (err) {
+      console.warn('[Pancha Cron] Error en la ronda de turno:', err && err.message ? err.message : err);
     }
   }
 };
