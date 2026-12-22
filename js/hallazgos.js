@@ -6,7 +6,8 @@
     const type = /error|no se pudo|solo se|debe|ingresa|pega |formato|por favor/i.test(text) ? 'error' : 'success';
     window.MonconUI.toast(text, { type });
   }
-import { db, ref, onValue, set, update, get, query, orderByChild, equalTo, storage, storageRef, uploadBytesResumable, getDownloadURL } from './firebase-config.js';
+import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from './firebase-config.js';
+import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-21c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-19w';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
@@ -1651,6 +1652,7 @@ async function uploadPendingMediaToStorage(equipo, findingId) {
     try {
       const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
       const path = `hallazgos_media/${equipo}/${findingId}/${m.id}.${ext}`;
+      const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
       const sRef = storageRef(storage, path);
       await new Promise((resolve, reject) => {
         const task = uploadBytesResumable(sRef, m.blob, { contentType: m.mimeType });

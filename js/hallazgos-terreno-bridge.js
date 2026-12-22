@@ -11,12 +11,9 @@ import {
   query,
   orderByChild,
   equalTo,
-  update,
-  storage,
-  storageRef,
-  uploadBytesResumable,
-  getDownloadURL
+  update
 } from './firebase-config.js';
+import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-21c';
 import {
@@ -224,6 +221,7 @@ async function migrateLegacyBase64Photos() {
       if (migLbl) migLbl.textContent = `Lote ${b + 1}/${totalBatches} (${idxGlobal}/${legacyIds.length})...`;
       try {
         const blob = dataUrlToBlob(f.foto);
+        const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
         const sRef = storageRef(storage, `${STORAGE_ROOT}/${id}/legacy.jpg`);
         await new Promise((resolve, reject) => {
           const task = uploadBytesResumable(sRef, blob, { contentType: blob.type || 'image/jpeg', cacheControl: 'public, max-age=31536000' });

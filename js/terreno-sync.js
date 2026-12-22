@@ -7,12 +7,9 @@
 import {
   db,
   ref,
-  set,
-  storage,
-  storageRef,
-  uploadBytesResumable,
-  getDownloadURL
+  set
 } from './firebase-config.js';
+import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
 import {
@@ -82,6 +79,11 @@ export function onSyncChange(cb) {
   return () => listeners.delete(cb);
 }
 
+// Terreno sube fotos: deja Storage listo (y en caché del service worker) apenas hay red.
+if (typeof navigator !== 'undefined' && navigator.onLine) {
+  setTimeout(() => { cargarStorage().catch(() => {}); }, 1500);
+}
+
 function emitChange(detail = {}) {
   listeners.forEach((cb) => {
     try { cb(detail); } catch (e) {}
@@ -92,7 +94,8 @@ function sanitizeId(id) {
   return String(id || '').replace(SANITIZE_RE, '-');
 }
 
-function uploadBlobWithProgress(path, blob, mimeType, onProgress) {
+async function uploadBlobWithProgress(path, blob, mimeType, onProgress) {
+  const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
   return new Promise((resolve, reject) => {
     const sRef = storageRef(storage, path);
     const task = uploadBytesResumable(sRef, blob, {
