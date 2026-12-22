@@ -1,6 +1,34 @@
 import { defineConfig } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
-import { resolve } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+// Archivos que el código pide por ruta en tiempo de ejecución (no por import):
+// imágenes en innerHTML, scripts clásicos, workers, la redirección de /terreno/
+// y el service worker propio. Se copian tal cual a dist/.
+const ESTATICOS = ['assets', 'js/vendor', 'js/workers', 'terreno', 'manifest.webmanifest', 'sw.js'];
+
+function copiarEstaticos() {
+  return {
+    name: 'moncon-copiar-estaticos',
+    apply: 'build',
+    closeBundle() {
+      const dist = resolve(__dirname, 'dist');
+      for (const r of ESTATICOS) {
+        const origen = resolve(__dirname, r);
+        if (existsSync(origen)) cpSync(origen, join(dist, r), { recursive: true });
+      }
+      // El service worker precarga solo lo que existe en dist/ (los JS/CSS con hash
+      // se guardan al primer uso).
+      const swRuta = join(dist, 'sw.js');
+      const sw = readFileSync(swRuta, 'utf8').replace(/const APP_SHELL_URLS = \[([\s\S]*?)\];/, (_, lista) => {
+        const urls = [...lista.matchAll(/'([^']+)'/g)].map((m) => m[1])
+          .filter((u) => existsSync(join(dist, u.split('?')[0])));
+        return `const APP_SHELL_URLS = [\n${urls.map((u) => `  '${u.split('?')[0]}'`).join(',\n')}\n];`;
+      });
+      writeFileSync(swRuta, sw);
+    }
+  };
+}
 
 export default defineConfig({
   base: './',
@@ -27,18 +55,5 @@ export default defineConfig({
       }
     }
   },
-  plugins: [
-    VitePWA({
-      registerType: 'prompt',
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,png,jpg,svg,webmanifest}'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.hostname.includes('firebaseio.com'),
-            handler: 'NetworkOnly'
-          }
-        ]
-      }
-    })
-  ]
+  plugins: [copiarEstaticos()]
 });
