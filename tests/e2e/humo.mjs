@@ -32,7 +32,11 @@ const RUIDO = /Failed to load resource|ERR_|net::|favicon|Service ?Worker|servic
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const servidor = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const f = path.join(RAIZ, p === '/' ? 'index.html' : p);
+  // SITIO=dist prueba la versión compilada; el Firebase falso sigue en tests/.
+  const raizSitio = process.env.SITIO && !p.startsWith('/tests/') ? path.join(RAIZ, process.env.SITIO) : RAIZ;
+  const f = path.join(raizSitio, p === '/' ? 'index.html' : p);
+  if (!f.startsWith(RAIZ) && !f.startsWith(raizSitio)) { res.writeHead(404); res.end(); return; }
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { if (process.env.SITIO) console.log('  404', p); res.writeHead(404); res.end(); return; }
   if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
