@@ -19,7 +19,7 @@ import {
   obtenerReglasArea,
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-20a';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-21v';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-21u';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;

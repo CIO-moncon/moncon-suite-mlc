@@ -19,7 +19,7 @@ import {
   obtenerReglasArea,
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-20a';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-21v';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import {
   llaveCiclos,
   calcularHuellaRegistro,

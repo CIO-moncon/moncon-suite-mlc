@@ -18,6 +18,9 @@ function aplicarFusionPms(code) {
   return SEMANAS_PMS_FUSIONADAS[code] || code;
 }
 
+let FORMATO_SANTIAGO = null;
+const MEMO_PARTES = new Map();
+
 export function obtenerPartesFechaSantiago(dateOrIso = new Date()) {
   if (typeof dateOrIso === 'string') {
     const clean = dateOrIso.trim();
@@ -30,16 +33,27 @@ export function obtenerPartesFechaSantiago(dateOrIso = new Date()) {
     }
   }
   const dt = dateOrIso instanceof Date && !Number.isNaN(dateOrIso.getTime()) ? dateOrIso : new Date();
+  // Crear un Intl.DateTimeFormat es caro (~0,1 ms): se reutiliza uno y se recuerda
+  // el resultado por hora, porque el día en Santiago no cambia dentro de una hora UTC.
+  const hora = Math.floor(dt.getTime() / 3600000);
+  const memo = MEMO_PARTES.get(hora);
+  if (memo) return { ...memo };
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: ZONA_HORARIA_PLANTA,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(dt);
+    if (!FORMATO_SANTIAGO) {
+      FORMATO_SANTIAGO = new Intl.DateTimeFormat('en-CA', {
+        timeZone: ZONA_HORARIA_PLANTA,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      });
+    }
+    const parts = FORMATO_SANTIAGO.formatToParts(dt);
     const map = {};
     for (const p of parts) map[p.type] = p.value;
-    return { year: Number(map.year), month: Number(map.month), day: Number(map.day) };
+    const res = { year: Number(map.year), month: Number(map.month), day: Number(map.day) };
+    if (MEMO_PARTES.size > 5000) MEMO_PARTES.clear();
+    MEMO_PARTES.set(hora, res);
+    return { ...res };
   } catch (_) {
     return { year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate() };
   }

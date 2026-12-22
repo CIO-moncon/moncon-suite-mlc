@@ -1,4 +1,4 @@
-import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-21v';
+import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 // ============================================================================
 // equipos-maestro.js — Maestro de equipos MH y conteo unificado (MONCON Suite)
 // ============================================================================

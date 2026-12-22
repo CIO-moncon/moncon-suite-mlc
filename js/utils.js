@@ -11,14 +11,14 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+let FORMATO_DIA_SANTIAGO = null;
+
 export function todaySantiagoISO(date = new Date()) {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Santiago',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).format(date);
+    if (!FORMATO_DIA_SANTIAGO) {
+      FORMATO_DIA_SANTIAGO = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
+    }
+    return FORMATO_DIA_SANTIAGO.format(date);
   } catch (_e) {
     const dt = date instanceof Date ? date : new Date(date);
     const y = dt.getFullYear();

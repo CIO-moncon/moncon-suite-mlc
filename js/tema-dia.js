@@ -44,17 +44,22 @@ const DEG = 180 / Math.PI;
 /**
  * Obtiene fecha y hora local en America/Santiago (sin depender del TZ del equipo).
  */
+let FORMATO_TEMA = null; // se crea una vez: crear Intl.DateTimeFormat es caro
+
 export function fechaEnSantiago(fecha = new Date()) {
   const d = fecha instanceof Date ? fecha : new Date(fecha);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: ZONA_HORARIA,
-    hour12: false,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).formatToParts(d);
+  if (!FORMATO_TEMA) {
+    FORMATO_TEMA = new Intl.DateTimeFormat('en-CA', {
+      timeZone: ZONA_HORARIA,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  const parts = FORMATO_TEMA.formatToParts(d);
   const get = (type, fallback) => Number(parts.find((p) => p.type === type)?.value ?? fallback);
   const h = get('hour', 12);
   return {

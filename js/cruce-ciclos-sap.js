@@ -14,7 +14,7 @@ import {
   calcularSemanaPms,
   normalizarCodigoPms,
   hoySantiagoISO
-} from './semana-pms.js?v=2026-12-21v';
+} from './semana-pms.js?v=2026-12-22a';
 
 export const ESTADOS_CRUCE_SAP = {
   OK: {

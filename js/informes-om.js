@@ -13,7 +13,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-20a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-20g';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-19v';
-import { hoySantiagoISO } from './semana-pms.js?v=2026-12-21v';
+import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
 import {
   VENTANA_HISTORIAL_OM,
