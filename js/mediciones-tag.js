@@ -15,6 +15,7 @@ import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=20
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-21c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-22a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1615,7 +1616,7 @@ async function leerArchivoMediciones(file) {
   const allBlocks = [];
   if (/\.(xlsx|xls)$/i.test(file.name)) {
     const buf = await file.arrayBuffer();
-    const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+    const wb = await leerLibroExcel(buf, { cellDates: false });
     wb.SheetNames.forEach((sheetName) => {
       const grid = sheetToUnmergedGrid(wb.Sheets[sheetName]);
       const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, mh);
@@ -1789,7 +1790,7 @@ async function handleCsvImport(e) {
           return;
         }
         const buf = await file.arrayBuffer();
-        const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+        const wb = await leerLibroExcel(buf, { cellDates: false });
         wb.SheetNames.forEach((sheetName) => {
           const ws = wb.Sheets[sheetName];
           const grid = sheetToUnmergedGrid(ws);

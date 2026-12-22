@@ -25,6 +25,7 @@ import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-21c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-21c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-22a';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -1867,7 +1868,7 @@ async function importarLoteAceite(files) {
       const buf = await file.arrayBuffer();
       const archivoSha256 = await calcularSha256Hex(buf);
       const duplicado = await verificarArchivoDuplicado(archivoSha256, 'aceite');
-      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+      const wb = await leerLibroExcel(buf, { cellDates: false });
       const imported = [];
       wb.SheetNames.forEach((name) => {
         const parsed = parseOilSheet(wb.Sheets[name], name);

@@ -26,6 +26,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-21v';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-21v';
+import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -1972,7 +1973,7 @@ function renderTable() {
     return;
   }
 
-  tbody.innerHTML = filtered.map((o) => {
+  pintarFilasPorTandas(tbody, filtered, (o) => {
     const tipo = TIPO_META[o.tipoOrden] || TIPO_META.PMS_PROGRAMADO;
     const est = ESTADO_META[o.estadoSAP] || ESTADO_META.PENDIENTE;
     const isNotified = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
@@ -2087,7 +2088,7 @@ function renderTable() {
         ${actionsCell}
       </tr>
     `;
-  }).join('');
+  });
 }
 
 function renderAll() {
