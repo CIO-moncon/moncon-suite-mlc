@@ -20,8 +20,14 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
 const $ = (id) => document.getElementById(id);
 const fmtNum = (n) => Number(n || 0).toLocaleString('es-CL');
+const fmtTamano = (bytes) => {
+  const b = Number(bytes || 0);
+  if (b < 1024) return `${b} B`;
+  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`;
+  return `${(b / 1048576).toFixed(1)} MB`;
+};
 const cederPintado = () => new Promise((r) => setTimeout(r, 0));
-let archivos = []; // { id, file, modulo, confianza, motivo, filas, estadoTexto, estadoTipo, progresoPct }
+let archivos = []; // { id, file, modulo, confianza, motivo, filas, etiquetaTamano, estadoTexto, estadoTipo, progresoPct }
 
 const ORDEN_MODULOS = ['ciclos', 'sap', 'hallazgos', 'aceite', 'mediciones', 'dynamox'];
 const ETIQUETA_CONFIANZA = { alta: 'Alta', media: 'Media', baja: 'Revisar' };
@@ -69,38 +75,32 @@ async function leerInfoArchivo(file) {
   const XLSX = await ensureXLSX();
   const buf = await file.arrayBuffer();
   const isCsv = /\.csv$/i.test(file.name);
+  let filas = 0;
   if (isCsv) {
-    const txt = new TextDecoder('utf-8').decode(buf);
-    const lineas = txt.split(/\r\n|\n|\r/).filter((l) => l.trim() !== '').length;
-    const wb = XLSX.read(buf, { type: 'array', sheetRows: 40, cellDates: false });
-    const sheets = {};
-    wb.SheetNames.forEach((n) => {
-      sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
-    });
-    return { sheetNames: wb.SheetNames, sheets, filas: Math.max(0, lineas - 1) };
+    const u8 = new Uint8Array(buf);
+    for (let i = 0; i < u8.length; i++) {
+      if (u8[i] === 10) filas += 1;
+    }
+    filas = Math.max(0, filas - 1);
   }
   const wb = XLSX.read(buf, {
     type: 'array',
+    sheetRows: 40,
+    cellDates: false,
     cellStyles: false,
     cellFormula: false,
     cellHTML: false,
-    cellNF: false,
-    cellDates: false
+    cellNF: false
   });
   const sheets = {};
-  let filas = 0;
+  let filasMuestra = 0;
   wb.SheetNames.forEach((n) => {
-    const ws = wb.Sheets[n];
-    if (ws && ws['!ref']) {
-      const range = XLSX.utils.decode_range(ws['!ref']);
-      if (range.e.r > range.s.r) filas += (range.e.r - range.s.r);
-      const topRange = { s: range.s, e: { r: Math.min(range.e.r, range.s.r + 39), c: range.e.c } };
-      sheets[n] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', range: topRange });
-    } else {
-      sheets[n] = [];
-    }
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+    sheets[n] = rows;
+    if (!isCsv && rows.length > 1) filasMuestra += rows.length - 1;
   });
-  return { sheetNames: wb.SheetNames, sheets, filas };
+  const filasExactas = isCsv ? filas : (filasMuestra < 39 * Math.max(1, wb.SheetNames.length) ? filasMuestra : 0);
+  return { sheetNames: wb.SheetNames, sheets, filas: filasExactas };
 }
 
 function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {}) {
@@ -198,6 +198,7 @@ async function agregarArchivos(lista) {
     item.confianza = det.confianza;
     item.motivo = det.motivo;
     item.filas = filas;
+    item.etiquetaTamano = filas > 0 ? `${fmtNum(filas)} filas` : fmtTamano(file.size);
     item.estadoTexto = det.modulo ? 'Listo para importar' : 'Elegir módulo';
     item.estadoTipo = 'pendiente';
     item.progresoPct = 100;
@@ -209,10 +210,11 @@ async function agregarArchivos(lista) {
 
   const sinTipo = archivos.filter((a) => !a.modulo).length;
   const totalFilas = archivos.reduce((acc, a) => acc + (Number(a.filas) || 0), 0);
+  const sufijoFilas = totalFilas > 0 ? ` · ${fmtNum(totalFilas)} filas detectadas` : '';
   estado(sinTipo
-    ? `${archivos.length} archivo${archivos.length === 1 ? '' : 's'} (${fmtNum(totalFilas)} filas). ${sinTipo} sin módulo reconocido: elígelo en la lista o quítalo.`
-    : `${archivos.length} archivo${archivos.length === 1 ? '' : 's'} listos · ${fmtNum(totalFilas)} registros detectados.`);
-  resumenLote(`<strong>${fmtNum(archivos.length)}</strong> archivo${archivos.length === 1 ? '' : 's'} listo${archivos.length === 1 ? '' : 's'} · <strong>${fmtNum(totalFilas)}</strong> filas de datos detectadas. Pulsa <strong>Importar en orden</strong> para validar nuevos y actualizar cambios.`);
+    ? `${archivos.length} archivo${archivos.length === 1 ? '' : 's'}${sufijoFilas}. ${sinTipo} sin módulo reconocido: elígelo en la lista o quítalo.`
+    : `${archivos.length} archivo${archivos.length === 1 ? '' : 's'} listos${sufijoFilas}.`);
+  resumenLote(`<strong>${fmtNum(archivos.length)}</strong> archivo${archivos.length === 1 ? '' : 's'} listo${archivos.length === 1 ? '' : 's'}${sufijoFilas}. Pulsa <strong>Importar en orden</strong> para validar nuevos y actualizar cambios.`);
   render();
 }
 
@@ -259,7 +261,7 @@ function render() {
 
     const tdFilas = document.createElement('td');
     tdFilas.className = 'py-2.5 pr-3 mono text-slate-700 whitespace-nowrap';
-    tdFilas.textContent = a.filas > 0 ? fmtNum(a.filas) : '—';
+    tdFilas.textContent = a.etiquetaTamano || (a.filas > 0 ? fmtNum(a.filas) : fmtTamano(a.file && a.file.size));
 
     const tdConf = document.createElement('td');
     tdConf.className = 'py-2.5 pr-3 text-slate-700';

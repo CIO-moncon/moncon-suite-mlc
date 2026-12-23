@@ -412,7 +412,14 @@ function parseTableObjectsFromMatrix(matrix) {
 async function readFileAsMatrix(file) {
   await ensureXLSX();
   const buffer = await file.arrayBuffer();
-  const workbook = window.XLSX.read(buffer, { type: 'array', raw: true });
+  const workbook = window.XLSX.read(buffer, {
+    type: 'array',
+    raw: true,
+    cellStyles: false,
+    cellFormula: false,
+    cellHTML: false,
+    cellNF: false
+  });
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) return [];
   const sheet = workbook.Sheets[firstSheetName];
@@ -818,14 +825,16 @@ async function handleSelectedFiles(fileList) {
     return;
   }
 
-  // Múltiples archivos: procesar como Pack Multi-CSV Dynamox
+  // Múltiples archivos: procesar secuencialmente para no saturar memoria con Excels masivos
   try {
-    const parsedFiles = await Promise.all(files.map(async (f) => {
+    const parsedFiles = [];
+    for (const f of files) {
       const matrix = await readFileAsMatrix(f);
       const { headers, objects } = parseTableObjectsFromMatrix(matrix);
       const type = detectDynamoxPackFileType(headers);
-      return { fileName: f.name, type, objects };
-    }));
+      parsedFiles.push({ fileName: f.name, type, objects });
+      await new Promise((r) => setTimeout(r, 0));
+    }
     const pack = buildPackImportResult(parsedFiles);
     openPackImportModal(pack);
   } catch (err) {
@@ -1672,18 +1681,55 @@ function renderGatewaysPanel() {
       e.stopPropagation();
       const gwName = btn.dataset.gwDelete;
       if (!gwName || !canEdit()) return;
+      const targetNorm = gwName.trim().toUpperCase();
+      const sensorsAfectados = sensorsList.filter((s) => {
+        const g = String(s.gatewayAsociado || '').trim();
+        if (!g || g === 'N/A') return false;
+        return g.split('/').map((x) => x.trim().toUpperCase()).includes(targetNorm);
+      });
       const ok = await confirmAction({
         title: `¿Eliminar gateway ${gwName}?`,
-        message: 'Se eliminará este gateway del registro _gateways en Firebase.',
+        message: sensorsAfectados.length
+          ? `Se eliminará de _gateways y se desvinculará de ${sensorsAfectados.length} sensor(es) asociados (quedarán como Sin Gateway).`
+          : 'Se eliminará este gateway del registro _gateways en Firebase.',
         confirmText: 'Eliminar gateway',
         cancelText: 'Cancelar',
         tone: 'danger'
       });
       if (!ok) return;
       try {
-        await remove(ref(db, `${COLLECTION_PATH}/_gateways/${sanitizeKey(gwName)}`));
+        const patch = {};
+        const gwKeys = new Set([sanitizeKey(gwName)]);
+        gatewaysList.forEach((g) => {
+          const n = String(g.gatewayName || '').trim().toUpperCase();
+          const d = String(g.gatewayDyid || '').trim().toUpperCase();
+          if ((n === targetNorm || d === targetNorm) && g._gwKey) {
+            gwKeys.add(g._gwKey);
+          }
+        });
+        gwKeys.forEach((k) => {
+          if (k) patch[`_gateways/${k}`] = null;
+        });
+        sensorsAfectados.forEach((s) => {
+          const restantes = String(s.gatewayAsociado || '')
+            .split('/')
+            .map((x) => x.trim())
+            .filter((x) => x && x.toUpperCase() !== targetNorm);
+          if (restantes.length) {
+            patch[`${s.key}/gatewayAsociado`] = restantes.join(' / ');
+          } else {
+            patch[`${s.key}/gatewayAsociado`] = 'N/A';
+            if (s.estadoConexion === 'EN_LINEA') {
+              patch[`${s.key}/estadoConexion`] = 'SIN_GATEWAY';
+            }
+          }
+          patch[`${s.key}/updatedAt`] = Date.now();
+        });
+        await update(ref(db, COLLECTION_PATH), patch);
+        const sel = document.getElementById('gatewayFilter');
+        if (sel && sel.value === gwName) sel.value = 'ALL';
         cargarSensoresDynamox(true);
-        logAudit('eliminar_gateway', gwName, 'Gateway eliminado manualmente');
+        logAudit('eliminar_gateway', gwName, `Gateway eliminado (${sensorsAfectados.length} sensores desvinculados)`);
         toast(`Gateway ${gwName} eliminado.`, 'success');
       } catch (err) {
         console.error('Error eliminando gateway:', err);
@@ -1967,7 +2013,9 @@ function subscribeToFirebase() {
   aplicarSensoresDynamox = (raw) => {
     sensorsMap = raw;
     gatewaysList = raw._gateways && typeof raw._gateways === 'object'
-      ? Object.values(raw._gateways).filter((g) => g && typeof g === 'object')
+      ? Object.entries(raw._gateways)
+        .filter(([, g]) => g && typeof g === 'object')
+        .map(([k, g]) => ({ ...g, _gwKey: k }))
       : [];
     metaPack = raw._meta_pack && typeof raw._meta_pack === 'object' ? raw._meta_pack : null;
     sensorsList = Object.entries(raw)
