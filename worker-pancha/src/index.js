@@ -13,7 +13,7 @@
 // - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
 //   modelos ausentes/retirados automáticamente.
 // - Cooldown en 429; exclusión hasta recarga en 404.
-import { CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
+import { ACCIONES_PROHIBIDAS_AUTO, CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
 import { ejecutarFlujoAgente } from './agentes/orquestador.js';
 import { validarHistorial } from './agentes/historial-chat.js';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
@@ -956,6 +956,27 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
   }
 
+  const NODOS_BLOQUEADOS_NIVEL3 = new Set([
+    'usuarios',
+    'roles',
+    'solicitudes',
+    'configuracion_ia',
+    'moncon_control_sap_v1',
+    'sap_ordenes_v2',
+    'sap_huellas_v2',
+    'moncon_alarmas_estado_v1',
+    'alarmas_estado_v2'
+  ]);
+
+  async function actualizarMetricaAutonomia(env, tipoRaw, aprobado) {
+    const tipo = sanitizeRtdbKey(tipoRaw || 'general');
+    if (!tipo) return;
+    const actual = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
+    const { metrica } = registrarResultadoDecision(actual || {}, aprobado);
+    if (actual && actual.precisionTerreno) metrica.precisionTerreno = actual.precisionTerreno;
+    await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'PUT', metrica);
+  }
+
   async function handlePropuestaDecision(request, env, authInfo, origin, decision) {
     if (!isReviewerRole(authInfo.role)) {
       return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
@@ -984,17 +1005,43 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           rechazadoEn: { '.sv': 'timestamp' },
           ...(motivo ? { motivoRechazo: motivo } : {})
         });
+        await actualizarMetricaAutonomia(env, actual.tipo, false).catch(() => null);
         return jsonResponse({ ok: true, id, estado: 'RECHAZADA' }, 200, origin);
       }
 
-      // APROBADA: registra trazabilidad en pancha_acciones; si trae rutaDestino segura, aplica con estadoAnterior
+      // Nivel 3 real: si la propuesta define nodoDestino seguro y payload `despues`, aplica el cambio atómicamente guardando `estadoAnterior`
+      let rutaDestino = actual.rutaDestino || `pancha_propuestas/${id}`;
+      let estadoAnterior;
+      let aplicadaEnProduccion = false;
+
+      if (actual.nodoDestino && actual.despues !== undefined) {
+        if (ACCIONES_PROHIBIDAS_AUTO.has(actual.tipo)) {
+          return jsonResponse({ ok: false, errorCode: 'PROPUESTA_PROHIBIDA' }, 403, origin);
+        }
+        const partes = String(actual.nodoDestino).replace(/^\/+/, '').split('/');
+        const rootNode = sanitizeRtdbKey(partes[0]);
+        if (!rootNode || NODOS_BLOQUEADOS_NIVEL3.has(rootNode)) {
+          return jsonResponse({ ok: false, errorCode: 'NODO_BLOQUEADO' }, 403, origin);
+        }
+        const cfgAuto = await rtdbRequest(env, 'configuracion_ia/pancha/autonomia', 'GET').catch(() => null);
+        if (cfgAuto && cfgAuto.autonomiaActiva === false) {
+          return jsonResponse({ ok: false, errorCode: 'AUTONOMIA_PAUSADA' }, 403, origin);
+        }
+        const targetKey = sanitizeRtdbKey(partes[1] || actual.claveDestino || `${actual.mh || 'REG'}_${id}`);
+        rutaDestino = `${rootNode}/${targetKey}`;
+        estadoAnterior = await rtdbRequest(env, rutaDestino, 'GET').catch(() => null);
+        await rtdbRequest(env, rutaDestino, 'PUT', actual.despues);
+        aplicadaEnProduccion = true;
+      }
+
       const accionId = sanitizeRtdbKey(`acc_${id}_${nowFn()}`);
       const accionRecord = {
         id: accionId,
         propuestaId: id,
         mh: actual.mh || '',
         tipo: actual.tipo || 'propuesta',
-        rutaDestino: actual.rutaDestino || `pancha_propuestas/${id}`,
+        rutaDestino,
+        ...(aplicadaEnProduccion ? { estadoAnterior: estadoAnterior ?? null, aplicadaEnProduccion: true } : {}),
         aprobadoPor: actor,
         aprobadoPorUid: authInfo.uid,
         timestamp: { '.sv': 'timestamp' },
@@ -1009,7 +1056,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         accionId
       });
       await rtdbRequest(env, `pancha_acciones/${accionId}`, 'PUT', accionRecord);
-      return jsonResponse({ ok: true, id, estado: 'APROBADA', accionId }, 200, origin);
+      await actualizarMetricaAutonomia(env, actual.tipo, true).catch(() => null);
+      return jsonResponse({ ok: true, id, estado: 'APROBADA', accionId, rutaDestino, aplicadaEnProduccion }, 200, origin);
     } catch (err) {
       return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
     }
@@ -1050,6 +1098,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         deshechoPorUid: authInfo.uid,
         deshechoEn: { '.sv': 'timestamp' }
       });
+      await actualizarMetricaAutonomia(env, accion.tipo, false).catch(() => null);
       return jsonResponse({ ok: true, id, estado: 'DESHECHA' }, 200, origin);
     } catch (err) {
       return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
@@ -1214,8 +1263,12 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (directo) {
         return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
       }
-      const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
+      const [cfgAuto, cfgMatrix] = await Promise.all([
+        store.read('configuracion_ia/pancha/autonomia'),
+        store.read('configuracion_ia/pancha/autonomiaConfig')
+      ]);
       const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
+      const roleMatrix = (cfgMatrix && cfgMatrix[authInfo.role]) || null;
       const out = await ejecutarFlujoAgente({
         prompt: String(body.prompt || ''),
         modulo: String(body.modulo || ''),
@@ -1223,6 +1276,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         semanaPms: String(body.semanaPms || ''),
         autonomiaActiva,
         nivelMaximo: authInfo.role === 'usuario' ? 0 : 2,
+        autonomiaConfig: roleMatrix,
         solicitante: authInfo.email || authInfo.uid,
         historial: validarHistorial(body.historial),
         store
@@ -1243,6 +1297,29 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       return handleAutonomia(request, env, authInfo, origin);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/pancha/autonomia/nivel') {
+      const authInfo = await verifyFirebaseAuth(request, env);
+      if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
+      if (authInfo.role !== 'administrador') {
+        return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
+      }
+      const body = await request.json().catch(() => null);
+      const tipo = sanitizeRtdbKey(body && body.tipo);
+      const nivel = Number(body && body.nivel);
+      if (!tipo || ![2, 3, 4].includes(nivel)) {
+        return jsonResponse({ ok: false, errorCode: 'INVALID_NIVEL_PAYLOAD' }, 400, origin);
+      }
+      const actual = (await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null)) || {};
+      const next = {
+        ...actual,
+        nivelActual: nivel,
+        propuestaSubidaNivel: false,
+        actualizadoPor: authInfo.email || authInfo.uid,
+        actualizadoEn: { '.sv': 'timestamp' }
+      };
+      await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'PUT', next);
+      return jsonResponse({ ok: true, tipo, nivelActual: nivel }, 200, origin);
     }
     if (request.method === 'POST' && url.pathname === '/api/pancha/propuestas/aprobar') {
       const authInfo = await verifyFirebaseAuth(request, env);
@@ -1344,21 +1421,35 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (directo) {
         return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
       }
-      const [cfgAuto, activos, predictivos] = await Promise.all([
+      const fechaHoyISO = new Date(nowFn() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const [cfgAuto, cfgMatrix, activos, predictivos, hallazgos, resumenPrevio] = await Promise.all([
         store.read('configuracion_ia/pancha/autonomia'),
+        store.read('configuracion_ia/pancha/autonomiaConfig'),
         store.read('activos_criticos'),
-        store.read('resultados_predictivos_v1')
+        store.read('resultados_predictivos_v1'),
+        store.read('moncon_hallazgos_v4'),
+        store.read(`pancha_resumen_diario/${fechaHoyISO}`)
       ]);
       const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
-      const fechaHoyISO = new Date(nowFn() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const autonomiaConfig = (cfgMatrix && (cfgMatrix.administrador || cfgMatrix.analista)) || null;
+      const accionesHoy = Number((resumenPrevio && resumenPrevio.accionesHoy) || 0);
       const out = await ejecutarCicloAutonomo({
         autonomiaActiva,
+        autonomiaConfig,
+        accionesHoy,
         fechaHoyISO,
         activos: activos || {},
         predictivos: predictivos || {},
+        hallazgos: hallazgos || {},
         store,
         notificarNtfy: (msg) => enviarAvisoNtfy(env, msg)
       });
+      if (out.ok && out.resumen) {
+        await store.write(`pancha_resumen_diario/${fechaHoyISO}`, {
+          ...out.resumen,
+          accionesHoy: accionesHoy + out.decisiones.length
+        }).catch(() => null);
+      }
       return jsonResponse(out, 200, origin);
     }
     if (request.method === 'POST' && url.pathname === '/api/pancha/ronda') {

@@ -6,10 +6,10 @@
 //   (OK, 401, 402, 404, 429, timeout o CORS), modelo y tiempo en ms.
 // ============================================================================
 
-import { db, ref, set, get, update } from './firebase-config.js';
+import { auth, db, ref, get, update } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-22h';
-import { escapeHtml } from './utils.js?v=2026-12-22f';
+import { escapeHtml, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 
 const PATH_PANCHA_CFG = (CONFIG_PLANTA.pancha && CONFIG_PLANTA.pancha.rutaFirebaseConfig) || 'configuracion_ia/pancha';
 
@@ -107,6 +107,14 @@ async function mountPanchaAdminPanel() {
       </div>
     </div>
 
+    <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-[var(--mp-text)]">Métricas de autonomía ganada y precisión en terreno</span>
+        <span id="panchaAutonomiaStateBadge" class="mp-chip mp-chip--neutral">Cargando…</span>
+      </div>
+      <div id="panchaMetricasAutonomiaWrap" class="text-[11px] text-[var(--mp-text-muted)]">Cargando métricas…</div>
+    </div>
+
     <div id="panchaDiagTableWrap" class="hidden overflow-x-auto rounded-xl border border-[var(--mp-border)]">
       <table class="w-full text-left border-collapse text-xs">
         <thead class="bg-[var(--mp-surface-2)] text-[var(--mp-text-muted)] uppercase text-[10px]">
@@ -200,7 +208,7 @@ async function mountPanchaAdminPanel() {
         showStatus('La URL del Worker debe comenzar con https:// (o http://127.0.0.1 en local).', false);
         return;
       }
-      await set(ref(db, PATH_PANCHA_CFG), {
+      await update(ref(db, PATH_PANCHA_CFG), {
         workerUrl,
         ollamaLocal: {
           habilitado: Boolean(ollamaEnabledInput?.checked),
@@ -279,6 +287,101 @@ async function mountPanchaAdminPanel() {
     }
   };
   renderCertezaPanel().catch(() => {});
+
+  const metricasWrap = document.getElementById('panchaMetricasAutonomiaWrap');
+  const autoBadge = document.getElementById('panchaAutonomiaStateBadge');
+
+  async function cambiarNivelAutonomia(tipo, nivel) {
+    const cfg = await obtenerConfigPancha();
+    const workerUrl = String((cfg && cfg.workerUrl) || '').trim().replace(/\/+$/, '');
+    if (!workerUrl) {
+      notify('Configura primero la URL del Worker de Pancha.', 'warning');
+      return;
+    }
+    const user = auth.currentUser || (window.MonconAuth && window.MonconAuth.user);
+    if (!user || typeof user.getIdToken !== 'function') {
+      notify('Sesión no válida para cambiar nivel.', 'error');
+      return;
+    }
+    const token = await user.getIdToken();
+    const res = await fetchWithTimeout(`${workerUrl}/api/pancha/autonomia/nivel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ tipo, nivel })
+    }, 10000);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      notify(`No se pudo actualizar nivel: ${data.errorCode || res.status}`, 'error');
+      return;
+    }
+    notify(`Nivel de "${tipo}" actualizado a N${nivel}.`, 'success');
+    await renderMetricasAutonomia();
+  }
+
+  async function renderMetricasAutonomia() {
+    if (!metricasWrap) return;
+    const [autoSnap, metSnap] = await Promise.all([
+      get(ref(db, `${PATH_PANCHA_CFG}/autonomia`)).catch(() => null),
+      get(ref(db, 'pancha_metricas_autonomia_v1')).catch(() => null)
+    ]);
+    const autoVal = (autoSnap && autoSnap.exists() && autoSnap.val()) || {};
+    const activa = typeof autoVal.autonomiaActiva === 'boolean' ? autoVal.autonomiaActiva : true;
+    if (autoBadge) {
+      autoBadge.textContent = activa ? 'Autonomía activa' : 'Autonomía pausada';
+      autoBadge.className = activa ? 'mp-chip mp-chip--ok' : 'mp-chip mp-chip--warn';
+    }
+    const metricas = (metSnap && metSnap.exists() && metSnap.val()) || {};
+    const entries = Object.entries(metricas).filter(([, v]) => v && typeof v === 'object');
+    if (!entries.length) {
+      metricasWrap.textContent = 'Sin decisiones evaluadas aún en los últimos 30 días.';
+      return;
+    }
+    metricasWrap.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[11px]">
+          <thead class="text-[var(--mp-text-muted)] uppercase text-[10px] border-b border-[var(--mp-border)]">
+            <tr>
+              <th class="py-1.5 pr-3">Tipo</th>
+              <th class="py-1.5 px-2">Nivel</th>
+              <th class="py-1.5 px-2">Casos 30d</th>
+              <th class="py-1.5 px-2">Aprobación</th>
+              <th class="py-1.5 px-2">Terreno</th>
+              <th class="py-1.5 pl-2 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--mp-border)]">
+            ${entries.map(([tipo, m]) => {
+              const nivel = Number(m.nivelActual ?? 2);
+              const pt = m.precisionTerreno || {};
+              const terrenoTxt = pt.total ? `${pt.tasaAciertoPct ?? 0}% (${pt.confirmadas || 0}/${pt.total})` : '—';
+              const puedeSubir = Boolean(m.propuestaSubidaNivel) && nivel < 4;
+              return `
+                <tr>
+                  <td class="py-1.5 pr-3 mono font-semibold text-[var(--mp-text)]">${escapeHtml(tipo)}</td>
+                  <td class="py-1.5 px-2"><span class="mp-chip ${nivel >= 4 ? 'mp-chip--ok' : 'mp-chip--neutral'}">N${nivel}</span></td>
+                  <td class="py-1.5 px-2 mono">${Number(m.aprobados30d || 0)} / ${Number(m.casos30d || 0)}</td>
+                  <td class="py-1.5 px-2 mono">${Number(m.tasaAprobacion || 0)}%</td>
+                  <td class="py-1.5 px-2">${escapeHtml(terrenoTxt)}</td>
+                  <td class="py-1.5 pl-2 text-right space-x-1">
+                    ${puedeSubir ? `<button type="button" data-set-nivel="4" data-nivel-tipo="${escapeHtml(tipo)}" class="mp-btn mp-btn--primary py-0.5 px-2 text-[10px]">Subir a N4</button>` : ''}
+                    ${nivel > 2 ? `<button type="button" data-set-nivel="2" data-nivel-tipo="${escapeHtml(tipo)}" class="mp-btn py-0.5 px-2 text-[10px]">Bajar a N2</button>` : ''}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    metricasWrap.querySelectorAll('[data-set-nivel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tipo = btn.getAttribute('data-nivel-tipo');
+        const nivel = Number(btn.getAttribute('data-set-nivel'));
+        if (tipo && nivel) cambiarNivelAutonomia(tipo, nivel).catch(() => {});
+      });
+    });
+  }
+  renderMetricasAutonomia().catch(() => {});
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

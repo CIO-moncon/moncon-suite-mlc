@@ -10,6 +10,9 @@
 // Escribe únicamente en /pancha/bandeja/{fecha} (nunca en nodos de producción).
 // ============================================================================
 
+import { createSign } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
 export function evaluarRondaPancha({ resumen = {}, sap = {}, predictivo = {} } = {}, fechaIso = new Date().toISOString().slice(0, 10)) {
   const hallazgos = [];
 
@@ -61,6 +64,73 @@ export function evaluarRondaPancha({ resumen = {}, sap = {}, predictivo = {} } =
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log('[pancha-ronda] Script listo. En GitHub Actions lee RTDB con cuenta de servicio y escribe solo en /pancha/bandeja/{fecha}.');
+function base64Url(input) {
+  return Buffer.from(input).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+async function obtenerAccessToken(serviceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64Url(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+    aud: 'https://oauth2.googleapis.com/token',
+    exp: now + 3600,
+    iat: now
+  }));
+  const signer = createSign('RSA-SHA256');
+  signer.update(`${header}.${claim}`);
+  const sig = signer.sign(serviceAccount.private_key, 'base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${header}.${claim}.${sig}` })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(`No se pudo obtener token OAuth2: ${data.error_description || res.status}`);
+  }
+  return data.access_token;
+}
+
+async function rtdbFetch(dbUrl, path, token, method = 'GET', body = undefined) {
+  const base = String(dbUrl || '').replace(/\/+$/, '');
+  const url = `${base}/${path}.json?access_token=${encodeURIComponent(token)}`;
+  const res = await fetch(url, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) throw new Error(`RTDB ${method} ${path} -> HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function ejecutarCliRonda(env = process.env) {
+  const rawSa = env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const dbUrl = env.FIREBASE_DB_URL;
+  if (!rawSa || !dbUrl) {
+    console.log('[pancha-ronda] Sin FIREBASE_SERVICE_ACCOUNT_JSON o FIREBASE_DB_URL; ejecución omitida.');
+    return { ok: false, motivo: 'MISSING_CREDENTIALS' };
+  }
+  const sa = typeof rawSa === 'string' ? JSON.parse(rawSa) : rawSa;
+  const token = await obtenerAccessToken(sa);
+  const fechaIso = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+  const [resumen, sapV2, predictivo] = await Promise.all([
+    rtdbFetch(dbUrl, 'equipos_resumen_v1', token).catch(() => ({})),
+    rtdbFetch(dbUrl, 'sap_ordenes_v2', token).catch(() => null),
+    rtdbFetch(dbUrl, 'resultados_predictivos_v1', token).catch(() => ({}))
+  ]);
+  const sap = sapV2 || (await rtdbFetch(dbUrl, 'moncon_control_sap_v1', token).catch(() => ({})));
+  const salida = evaluarRondaPancha({ resumen: resumen || {}, sap: sap || {}, predictivo: predictivo || {} }, fechaIso);
+  await rtdbFetch(dbUrl, salida.rutaDestino, token, 'PUT', { ...salida, actualizadoEn: Date.now() });
+  console.log(`[pancha-ronda] Escritos ${salida.total} hallazgos en ${salida.rutaDestino}.`);
+  return { ok: true, ...salida };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  ejecutarCliRonda().catch((err) => {
+    console.error('[pancha-ronda] Error:', err && err.message ? err.message : err);
+    process.exitCode = 1;
+  });
 }

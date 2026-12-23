@@ -397,3 +397,103 @@ test('Rate limiter usa Durable Object binding cuando está presente', async () =
   assert.equal(r2.status, 429);
   assert.equal(doCalls, 2);
 });
+
+test('Nivel 3 real: aprobar aplica en nodoDestino seguro, bloquea nodos protegidos y deshacer revierte', async () => {
+  const dbState = {
+    'pancha_propuestas/p_n3': {
+      id: 'p_n3',
+      mh: 'MH2712',
+      tipo: 'borrador_hallazgo',
+      nodoDestino: 'moncon_hallazgos_v4',
+      claveDestino: 'h_n3',
+      despues: { equipo: 'MH2712', estado: 'ACTIVO' },
+      estado: 'PENDIENTE'
+    },
+    'pancha_propuestas/p_bad': {
+      id: 'p_bad',
+      mh: 'MH2712',
+      tipo: 'proponerCambio',
+      nodoDestino: 'usuarios',
+      claveDestino: 'u1',
+      despues: { rol: 'administrador' },
+      estado: 'PENDIENTE'
+    }
+  };
+  const fetchImpl = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/usuarios/') && u.includes('/activo.json')) return jsonRes(true, 200);
+    if (u.includes('/roles/') && u.includes('/rol.json')) {
+      return jsonRes(u.includes('uid_admin') ? 'administrador' : 'analista', 200);
+    }
+    const m = u.match(/127\.0\.0\.1:9000\/(.+?)\.json/);
+    if (m) {
+      const key = m[1];
+      const method = opts.method || 'GET';
+      if (method === 'GET') return jsonRes(dbState[key] ?? null, 200);
+      const body = JSON.parse(opts.body);
+      if (method === 'PUT') dbState[key] = body;
+      if (method === 'PATCH') dbState[key] = { ...(dbState[key] || {}), ...body };
+      return jsonRes(dbState[key], 200);
+    }
+    return jsonRes({ error: 'UNMOCKED' }, 500);
+  };
+  const handler = createPanchaWorkerHandler({ fetchImpl });
+  const env = makeEnv({ EMULATOR_AUTH_SECRET: 'owner' });
+
+  const blocked = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/propuestas/aprobar', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ id: 'p_bad' })
+    }),
+    env
+  );
+  assert.equal(blocked.status, 403);
+  assert.equal(dbState['usuarios/u1'], undefined);
+
+  const ok = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/propuestas/aprobar', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ id: 'p_n3' })
+    }),
+    env
+  );
+  assert.equal(ok.status, 200);
+  const okData = await ok.json();
+  assert.equal(okData.aplicadaEnProduccion, true);
+  assert.deepEqual(dbState['moncon_hallazgos_v4/h_n3'], { equipo: 'MH2712', estado: 'ACTIVO' });
+  assert.equal(dbState[`pancha_acciones/${okData.accionId}`].estadoAnterior, null);
+
+  const undo = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/acciones/deshacer', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ id: okData.accionId })
+    }),
+    env
+  );
+  assert.equal(undo.status, 200);
+  assert.equal(dbState['moncon_hallazgos_v4/h_n3'], null);
+
+  const nivelForbid = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/autonomia/nivel', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_analista' })}` },
+      body: JSON.stringify({ tipo: 'pedir_remedicion', nivel: 4 })
+    }),
+    env
+  );
+  assert.equal(nivelForbid.status, 403);
+
+  const nivelOk = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/autonomia/nivel', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_admin' })}` },
+      body: JSON.stringify({ tipo: 'pedir_remedicion', nivel: 4 })
+    }),
+    env
+  );
+  assert.equal(nivelOk.status, 200);
+  assert.equal(dbState['pancha_metricas_autonomia_v1/pedir_remedicion'].nivelActual, 4);
+});

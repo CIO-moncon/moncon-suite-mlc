@@ -56,3 +56,26 @@ test('FASE 7: lista blanca Nivel 4 jamás permite borrar, cerrar semana, importa
   assert.equal(esAccionPermitidaNivel4('importar_excel'), false);
   assert.equal(esAccionPermitidaNivel4('escribir_control_sap'), false);
 });
+
+test('FASE 7: ciclo autónomo genera borrador_hallazgo en crítico convergente y respeta autonomiaConfig y accionesHoy', async () => {
+  const writes = [];
+  const store = {
+    write: async (path, val) => { writes.push({ path, val }); }
+  };
+
+  const out = await ejecutarCicloAutonomo({
+    autonomiaActiva: true,
+    autonomiaConfig: { crearBorradorHallazgo: 2 },
+    topeDiarioAcciones: 5,
+    accionesHoy: 4,
+    fechaHoyISO: '2026-12-23',
+    activos: { MH2715: { area: 'AR52', criticidad: 'CRITICO' } },
+    predictivos: { MH2715: { correlacion: { esConvergente: true, nivel: 'ALTA', confianzaPct: 86 } } },
+    store
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.decisiones.length, 1);
+  assert.equal(out.decisiones[0].tipo, 'borrador_hallazgo');
+  assert.equal(out.decisiones[0].detalle.nodoDestino, 'moncon_hallazgos_v4');
+  assert.ok(writes.some((w) => w.path.startsWith('pancha_propuestas/prop_hal_MH2715_')));
+});

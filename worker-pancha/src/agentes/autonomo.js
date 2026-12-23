@@ -75,6 +75,7 @@ export function registrarResultadoDecision(metrica = {}, aprobado, promptfooScor
 
 export async function ejecutarCicloAutonomo({
   autonomiaActiva = true,
+  autonomiaConfig = null,
   topeDiarioAcciones = 25,
   accionesHoy = 0,
   fechaHoyISO = '',
@@ -89,6 +90,15 @@ export async function ejecutarCicloAutonomo({
   if (!autonomiaActiva) {
     return { ok: false, motivo: 'Kill Switch de autonomía apagado', decisiones: [] };
   }
+
+  const nivelBorradorHallazgo = autonomiaConfig && Number.isFinite(Number(autonomiaConfig.crearBorradorHallazgo))
+    ? Number(autonomiaConfig.crearBorradorHallazgo)
+    : 2;
+  const hallazgosActivosPorMh = new Set(
+    Object.values(hallazgos || {})
+      .filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' && h.equipo)
+      .map((h) => String(h.equipo).trim().toUpperCase())
+  );
 
   let disponibles = Math.max(0, Number(topeDiarioAcciones) - Number(accionesHoy));
   const decisiones = [];
@@ -184,6 +194,58 @@ export async function ejecutarCicloAutonomo({
         await store.write(`pancha_propuestas/${propId}`, prop);
       }
       decisiones.push({ tipo: 'pedir_remedicion', mh, detalle: prop });
+      disponibles -= 1;
+    }
+
+    // Regla: Crítico con convergencia multitécnica -> preparar borrador de hallazgo (Nivel 2/3)
+    const yaHallazgoPend = yaPendientes instanceof Set && yaPendientes.has(`borrador_hallazgo:${mh}`);
+    const esConvergente = Boolean(pred.correlacion && pred.correlacion.esConvergente);
+    if (
+      disponibles > 0 &&
+      nivelBorradorHallazgo >= 2 &&
+      crit === 'CRITICO' &&
+      esConvergente &&
+      !yaHallazgoPend &&
+      !hallazgosActivosPorMh.has(mh)
+    ) {
+      const propId = `prop_hal_${mh}_${Date.now()}`;
+      const confianzaPct = Number.isFinite(Number(pred.confianzaPct))
+        ? Number(pred.confianzaPct)
+        : (Number.isFinite(Number(pred.correlacion.confianzaPct)) ? Number(pred.correlacion.confianzaPct) : 80);
+      const descripcion = `Convergencia multitécnica en equipo crítico ${mh}${rulDias != null ? ` (RUL ~${rulDias} d)` : ''}. Revisar en terreno y emitir seguimiento.`;
+      const prop = {
+        id: propId,
+        tipo: 'borrador_hallazgo',
+        mh,
+        nodoDestino: 'moncon_hallazgos_v4',
+        claveDestino: propId,
+        despues: {
+          id: propId,
+          equipo: mh,
+          area: activo.area || 'SIN ÁREA',
+          origen: 'PLATAFORMA',
+          severidad: 'CRITICA',
+          estado: 'ACTIVO',
+          descripcion,
+          fecha: fechaHoyISO,
+          creadoPor: 'pancha-autonomo'
+        },
+        motivo: descripcion,
+        norma: 'ISO 20816-3 / ISO 13374',
+        nivelAutonomia: 'N2',
+        confianzaPct,
+        correlacion: pred.correlacion,
+        evidencia: [
+          { dato: 'Criticidad activo', valor: crit, fuente: 'activos_criticos' },
+          { dato: 'Correlación', valor: pred.correlacion.nivel || 'CONVERGENTE', fuente: 'resultados_predictivos_v1' }
+        ],
+        estado: 'PENDIENTE',
+        creadoEn: Date.now()
+      };
+      if (store && typeof store.write === 'function') {
+        await store.write(`pancha_propuestas/${propId}`, prop);
+      }
+      decisiones.push({ tipo: 'borrador_hallazgo', mh, detalle: prop });
       disponibles -= 1;
     }
   }

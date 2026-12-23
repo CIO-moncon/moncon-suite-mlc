@@ -87,10 +87,12 @@ export async function ejecutarRondaProgramada({ store, ahora = new Date(), notif
   if (!forzar && !enTurno(ahora)) return { ok: true, omitida: true, motivo: 'Fuera de turno' };
 
   const fecha = hoySantiagoIso(ahora);
-  const [cfgAuto, activos, predictivos, pendientesRaw, anterior, fuentes] = await Promise.all([
+  const [cfgAuto, cfgMatrix, activos, predictivos, hallazgos, pendientesRaw, anterior, fuentes] = await Promise.all([
     store.read('configuracion_ia/pancha/autonomia'),
+    store.read('configuracion_ia/pancha/autonomiaConfig'),
     store.read('activos_criticos'),
     store.read('resultados_predictivos_v1'),
+    store.read('moncon_hallazgos_v4'),
     typeof store.queryByChild === 'function' ? store.queryByChild('pancha_propuestas', 'estado', 'PENDIENTE') : null,
     store.read(`pancha_resumen_diario/${fecha}`),
     leerFuentesCiclos(store, { ahoraMs: ahora.getTime() }).catch(() => null)
@@ -101,6 +103,8 @@ export async function ejecutarRondaProgramada({ store, ahora = new Date(), notif
     return { ok: false, motivo: 'NO_PUDE_LEER_LA_BASE' };
   }
   const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
+  const autonomiaConfig = (cfgMatrix && (cfgMatrix.administrador || cfgMatrix.analista)) || null;
+  const accionesHoy = Number((anterior && anterior.accionesHoy) || 0);
   const ciclo = fuentes ? calcularFueraDeCiclo(fuentes) : null;
   const dyn = fuentes ? calcularDynamox(fuentes.dynamoxRaw, { ahora }) : null;
   const estado = {
@@ -112,9 +116,12 @@ export async function ejecutarRondaProgramada({ store, ahora = new Date(), notif
 
   const salida = await ejecutarCicloAutonomo({
     autonomiaActiva,
+    autonomiaConfig,
+    accionesHoy,
     fechaHoyISO: fecha,
     activos,
     predictivos: predictivos || {},
+    hallazgos: hallazgos || {},
     yaPendientes: clavesPendientes(pendientesRaw || {}),
     store: {
       ...store,
@@ -135,6 +142,7 @@ export async function ejecutarRondaProgramada({ store, ahora = new Date(), notif
     brief,
     cambios: cambios.lineas,
     estado,
+    accionesHoy: accionesHoy + salida.decisiones.length,
     rondas: Number((anterior && anterior.rondas) || 0) + 1,
     ultimaRonda: ahora.toISOString()
   };

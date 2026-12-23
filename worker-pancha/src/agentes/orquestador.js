@@ -58,6 +58,7 @@ export async function ejecutarFlujoAgente({
   semanaPms = '',
   autonomiaActiva = true,
   nivelMaximo = 2,
+  autonomiaConfig = null,
   solicitante = '',
   historial = [],
   store,
@@ -92,6 +93,14 @@ export async function ejecutarFlujoAgente({
     semanaPmsActivaFn: deps.semanaPmsActiva
   };
 
+  const runTool = (toolName, args) => {
+    const matVal = autonomiaConfig && Number.isFinite(Number(autonomiaConfig[toolName]))
+      ? Number(autonomiaConfig[toolName])
+      : nivelMaximo;
+    const effectiveLevel = nivelMaximo <= 0 ? 0 : matVal;
+    return ejecutarHerramientaMcp(toolName, args, { ...ctx, nivelMaximo: effectiveLevel });
+  };
+
   let mhClean = String(mh || '').trim().toUpperCase();
   let mhHeredado = '';
   if (!mhClean && turnosPrevios.length) {
@@ -101,14 +110,14 @@ export async function ejecutarFlujoAgente({
 
   // Nodo 2: Recolección estructurada vía herramientas MCP (Nivel 0)
   if (mhClean) {
-    const eqRes = await ejecutarHerramientaMcp('leerEquipo', { mh: mhClean }, ctx);
+    const eqRes = await runTool('leerEquipo', { mh: mhClean });
     if (eqRes.citas) citas.push(...eqRes.citas);
     if (!eqRes.data) {
       observaciones.push(`No hay ficha registrada para ${mhClean} en activos_criticos (sin datos suficientes, no se inventan valores).`);
     } else {
-      const limRes = await ejecutarHerramientaMcp('umbralesEquipo', { mh: mhClean }, ctx);
+      const limRes = await runTool('umbralesEquipo', { mh: mhClean });
       if (limRes.citas) citas.push(...limRes.citas);
-      const fmeaRes = await ejecutarHerramientaMcp('modosFallaEquipo', { mh: mhClean }, ctx);
+      const fmeaRes = await runTool('modosFallaEquipo', { mh: mhClean });
       if (fmeaRes.citas) citas.push(...fmeaRes.citas);
       observaciones.push(`Equipo ${mhClean} (${eqRes.data.area || 'sin área'}) evaluado bajo ${limRes.data.norma} y tabla FMEA (${(fmeaRes.data && fmeaRes.data.categoria) || 'general'}).`);
     }
@@ -116,7 +125,7 @@ export async function ejecutarFlujoAgente({
 
   if (especialistaId === 'control_sap' || especialistaId === 'ciclos') {
     const semTarget = semanaPms || (typeof deps.semanaPmsActiva === 'function' ? deps.semanaPmsActiva() : '');
-    const cruceRes = await ejecutarHerramientaMcp('cruceSemana', { pms: semTarget, fechaReferencia: deps.fechaReferencia }, ctx);
+    const cruceRes = await runTool('cruceSemana', { pms: semTarget, fechaReferencia: deps.fechaReferencia });
     if (cruceRes.ok && cruceRes.data) {
       if (cruceRes.citas) citas.push(...cruceRes.citas);
       const c = cruceRes.data.conteos;
@@ -127,18 +136,18 @@ export async function ejecutarFlujoAgente({
   }
 
   if (especialistaId === 'lubricacion' && mhClean) {
-    const oilRes = await ejecutarHerramientaMcp('muestraAceite', { mh: mhClean }, ctx);
+    const oilRes = await runTool('muestraAceite', { mh: mhClean });
     if (oilRes.citas) citas.push(...oilRes.citas);
     if (oilRes.data && typeof deps.evaluarAceiteNorma === 'function') {
       const ev = deps.evaluarAceiteNorma(oilRes.data);
       observaciones.push(`Aceite ${mhClean}: ${ev.nivel} (${ev.detalle}) según ${ev.norma}.`);
       if (ev.nivel === 'CRITICO' && autonomiaActiva && nivelMaximo >= 2) {
-        const prop = await ejecutarHerramientaMcp('crearBorradorHallazgo', {
+        const prop = await runTool('crearBorradorHallazgo', {
           mh: mhClean,
           criticidad: 'CRITICO',
           descripcion: `Muestra de aceite crítica en ${mhClean}: ${ev.detalle}`,
           norma: ev.norma
-        }, ctx);
+        });
         if (prop.ok) propuestasCreadas.push(prop.data);
       }
     } else if (!oilRes.data) {
@@ -148,17 +157,17 @@ export async function ejecutarFlujoAgente({
 
   // Si se inyectó evaluador de vibración con lectura explícita
   if (especialistaId === 'vibraciones' && mhClean && Number.isFinite(Number(deps.valorVibracionMmS)) && typeof deps.evaluarVibracionIso === 'function') {
-    const eqRes = await ejecutarHerramientaMcp('leerEquipo', { mh: mhClean }, ctx);
+    const eqRes = await runTool('leerEquipo', { mh: mhClean });
     const ev = deps.evaluarVibracionIso(deps.valorVibracionMmS, eqRes.data || {});
     observaciones.push(`Vibración ${mhClean}: ${ev.nivel} (${ev.detalle}) según ${ev.norma}.`);
     citas.push({ modulo: 'umbrales-norma', registro: mhClean, norma: ev.norma });
     if ((ev.nivel === 'ALERTA' || ev.nivel === 'CRITICO') && autonomiaActiva && nivelMaximo >= 2) {
-      const prop = await ejecutarHerramientaMcp('crearBorradorHallazgo', {
+      const prop = await runTool('crearBorradorHallazgo', {
         mh: mhClean,
         criticidad: ev.nivel,
         descripcion: `Tendencia de vibración cruza límite ${ev.zona} en ${mhClean}: ${ev.detalle}`,
         norma: ev.norma
-      }, ctx);
+      });
       if (prop.ok) propuestasCreadas.push(prop.data);
     }
   }
