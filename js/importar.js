@@ -11,7 +11,7 @@
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-22j';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-23a';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-23b';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-22c';
@@ -20,7 +20,8 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
 const $ = (id) => document.getElementById(id);
 const fmtNum = (n) => Number(n || 0).toLocaleString('es-CL');
-let archivos = []; // { id, file, modulo, confianza, motivo, filas, estadoTexto, estadoTipo }
+const cederPintado = () => new Promise((r) => setTimeout(r, 0));
+let archivos = []; // { id, file, modulo, confianza, motivo, filas, estadoTexto, estadoTipo, progresoPct }
 
 const ORDEN_MODULOS = ['ciclos', 'sap', 'hallazgos', 'aceite', 'mediciones', 'dynamox'];
 const ETIQUETA_CONFIANZA = { alta: 'Alta', media: 'Media', baja: 'Revisar' };
@@ -102,6 +103,39 @@ async function leerInfoArchivo(file) {
   return { sheetNames: wb.SheetNames, sheets, filas };
 }
 
+function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {}) {
+  const item = archivos.find((a) => a.id === id);
+  if (!item) return;
+  if (estadoTexto !== undefined) item.estadoTexto = estadoTexto;
+  if (estadoTipo !== undefined) item.estadoTipo = estadoTipo;
+  if (progresoPct !== undefined) item.progresoPct = Math.max(0, Math.min(100, Math.round(progresoPct)));
+  const row = document.querySelector(`tr[data-archivo-id="${CSS.escape(id)}"]`);
+  if (!row) return;
+  const txtEl = row.querySelector('[data-row-estado]');
+  const barEl = row.querySelector('[data-row-bar]');
+  const pctEl = row.querySelector('[data-row-pct]');
+  if (txtEl && estadoTexto !== undefined) {
+    txtEl.textContent = item.estadoTexto;
+    txtEl.className = 'text-[11px] font-semibold leading-tight ' + (
+      item.estadoTipo === 'listo' ? 'text-emerald-700'
+        : item.estadoTipo === 'error' ? 'text-rose-700'
+          : (item.estadoTipo === 'cargando' || item.estadoTipo === 'leyendo') ? 'text-blue-700'
+            : 'text-slate-600'
+    );
+  }
+  if (barEl && progresoPct !== undefined) {
+    barEl.style.width = `${item.progresoPct}%`;
+    barEl.className = 'h-full rounded-full transition-all duration-200 ' + (
+      item.estadoTipo === 'listo' ? 'bg-emerald-600'
+        : item.estadoTipo === 'error' ? 'bg-rose-600'
+          : 'bg-blue-600'
+    );
+  }
+  if (pctEl && progresoPct !== undefined) {
+    pctEl.textContent = `${item.progresoPct}%`;
+  }
+}
+
 async function agregarArchivos(lista) {
   let nuevos = Array.from(lista || []).filter((f) => /\.(xlsx|xls|xlsm|csv)$/i.test(f.name));
   // Los CSV de gráficos de Dynamox (chart.csv) van a la sección Tendencias Dynamox.
@@ -123,33 +157,52 @@ async function agregarArchivos(lista) {
     estado('Esos archivos ya están en la lista.');
     return;
   }
+
+  // Mostrar de inmediato las filas con su barra individual antes de parsear Excel pesados
+  const nuevosItems = pendientes.map((file) => ({
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    file,
+    modulo: null,
+    confianza: 'baja',
+    motivo: 'Leyendo encabezados…',
+    filas: 0,
+    estadoTexto: 'En cola…',
+    estadoTipo: 'leyendo',
+    progresoPct: 5
+  }));
+  archivos.push(...nuevosItems);
+  render();
+
   estado(`Leyendo y reconociendo ${pendientes.length} archivo${pendientes.length === 1 ? '' : 's'}…`);
-  for (let i = 0; i < pendientes.length; i++) {
-    const file = pendientes[i];
+  for (let i = 0; i < nuevosItems.length; i++) {
+    const item = nuevosItems[i];
+    const file = item.file;
     mostrarProgreso(
-      `Leyendo archivos (${i + 1} de ${pendientes.length})`,
+      `Leyendo archivos (${i + 1} de ${nuevosItems.length})`,
       `Analizando «${file.name}»…`,
-      i / pendientes.length
+      i / nuevosItems.length
     );
+    actualizarFilaProgreso(item.id, { estadoTexto: 'Leyendo archivo…', estadoTipo: 'leyendo', progresoPct: 30 });
+    await cederPintado();
     let det = { modulo: null, confianza: 'baja', motivo: 'No se pudo leer el archivo' };
     let filas = 0;
     try {
       const info = await leerInfoArchivo(file);
       filas = info.filas || 0;
+      actualizarFilaProgreso(item.id, { estadoTexto: 'Detectando módulo…', estadoTipo: 'leyendo', progresoPct: 75 });
       det = detectarTipoExcel(info);
     } catch (err) {
       console.warn('[importar] lectura', file.name, err);
     }
-    archivos.push({
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-      file,
-      modulo: det.modulo,
-      confianza: det.confianza,
-      motivo: det.motivo,
-      filas,
-      estadoTexto: 'Pendiente',
-      estadoTipo: 'pendiente'
-    });
+    item.modulo = det.modulo;
+    item.confianza = det.confianza;
+    item.motivo = det.motivo;
+    item.filas = filas;
+    item.estadoTexto = det.modulo ? 'Listo para importar' : 'Elegir módulo';
+    item.estadoTipo = 'pendiente';
+    item.progresoPct = 100;
+    render();
+    await cederPintado();
   }
   mostrarProgreso('Lectura completada', `${pendientes.length} archivo${pendientes.length === 1 ? '' : 's'} analizado${pendientes.length === 1 ? '' : 's'}.`, 1);
   setTimeout(ocultarProgreso, 900);
@@ -172,6 +225,7 @@ function render() {
   archivos.forEach((a) => {
     const tr = document.createElement('tr');
     tr.className = 'border-t border-slate-200 align-top';
+    tr.setAttribute('data-archivo-id', a.id);
 
     const tdNombre = document.createElement('td');
     tdNombre.className = 'py-2.5 pr-3 font-semibold text-slate-900 break-all';
@@ -182,7 +236,7 @@ function render() {
     const sel = document.createElement('select');
     sel.className = 'border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white text-slate-900';
     sel.setAttribute('aria-label', `Módulo para ${a.file.name}`);
-    sel.disabled = a.estadoTipo === 'cargando' || a.estadoTipo === 'listo';
+    sel.disabled = a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo' || a.estadoTipo === 'listo';
     const vacio = document.createElement('option');
     vacio.value = '';
     vacio.textContent = 'Elegir módulo';
@@ -198,6 +252,7 @@ function render() {
       a.modulo = sel.value || null;
       a.confianza = sel.value ? 'alta' : 'baja';
       a.motivo = sel.value ? 'Elegido por ti' : '';
+      a.estadoTexto = sel.value ? 'Listo para importar' : 'Elegir módulo';
       render();
     });
     tdMod.appendChild(sel);
@@ -215,12 +270,36 @@ function render() {
     tdMot.textContent = a.motivo || '—';
 
     const tdEst = document.createElement('td');
-    tdEst.className = 'py-2.5 pr-3 whitespace-nowrap font-semibold';
-    const clsEst = a.estadoTipo === 'listo'
+    tdEst.className = 'py-2 pr-3 min-w-[165px]';
+    const pct = Math.max(0, Math.min(100, Math.round(Number(a.progresoPct ?? 0))));
+    const clsTxt = a.estadoTipo === 'listo'
       ? 'text-emerald-700'
-      : (a.estadoTipo === 'error' ? 'text-rose-700' : (a.estadoTipo === 'cargando' ? 'text-blue-700' : 'text-slate-500'));
-    tdEst.classList.add(clsEst);
-    tdEst.textContent = a.estadoTexto || 'Pendiente';
+      : (a.estadoTipo === 'error' ? 'text-rose-700' : ((a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo') ? 'text-blue-700' : 'text-slate-600'));
+    const clsBar = a.estadoTipo === 'listo'
+      ? 'bg-emerald-600'
+      : (a.estadoTipo === 'error' ? 'bg-rose-600' : 'bg-blue-600');
+    const wrapEst = document.createElement('div');
+    wrapEst.className = 'space-y-1';
+    const topEst = document.createElement('div');
+    topEst.className = 'flex items-center justify-between gap-2';
+    const spanTxt = document.createElement('span');
+    spanTxt.setAttribute('data-row-estado', '1');
+    spanTxt.className = `text-[11px] font-semibold leading-tight ${clsTxt}`;
+    spanTxt.textContent = a.estadoTexto || 'Pendiente';
+    const spanPct = document.createElement('span');
+    spanPct.setAttribute('data-row-pct', '1');
+    spanPct.className = 'mono text-[10px] text-slate-500 shrink-0';
+    spanPct.textContent = `${pct}%`;
+    topEst.append(spanTxt, spanPct);
+    const track = document.createElement('div');
+    track.className = 'w-full h-1.5 rounded-full bg-slate-200 overflow-hidden';
+    const fill = document.createElement('div');
+    fill.setAttribute('data-row-bar', '1');
+    fill.className = `h-full rounded-full transition-all duration-200 ${clsBar}`;
+    fill.style.width = `${pct}%`;
+    track.appendChild(fill);
+    wrapEst.append(topEst, track);
+    tdEst.appendChild(wrapEst);
 
     const tdAcc = document.createElement('td');
     tdAcc.className = 'py-2 text-right';
@@ -228,7 +307,7 @@ function render() {
     quitar.type = 'button';
     quitar.className = 'px-2.5 py-1 rounded-full border border-slate-300 text-slate-700';
     quitar.textContent = 'Quitar';
-    quitar.disabled = a.estadoTipo === 'cargando';
+    quitar.disabled = a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo';
     quitar.setAttribute('aria-label', `Quitar ${a.file.name}`);
     quitar.addEventListener('click', () => {
       archivos = archivos.filter((x) => x.id !== a.id);
@@ -241,7 +320,7 @@ function render() {
     body.appendChild(tr);
   });
   const btn = $('impIniciar');
-  if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
+  if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo' && a.estadoTipo !== 'leyendo');
 }
 
 async function iniciar() {
@@ -303,6 +382,14 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
     let resultado = { estado: 'listo', resumen: {} };
     const reportarBarra = (texto, fraccionLocal = 0) => {
       if (!ctxProgreso) return;
+      const pctLocal = Math.max(0, Math.min(100, Math.round(fraccionLocal * 100)));
+      if (ctxProgreso.idsPaso) {
+        ctxProgreso.idsPaso.forEach((fid) => actualizarFilaProgreso(fid, {
+          estadoTexto: texto || `Procesando ${etiqueta}…`,
+          estadoTipo: 'cargando',
+          progresoPct: pctLocal
+        }));
+      }
       const globalFrac = (ctxProgreso.base + Math.max(0, Math.min(1, fraccionLocal)) * ctxProgreso.peso) / Math.max(1, ctxProgreso.total);
       mostrarProgreso(
         `Importando (${ctxProgreso.indice} de ${ctxProgreso.pasos}) · ${etiqueta}`,
@@ -310,7 +397,7 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
         globalFrac
       );
     };
-    reportarBarra(`Abriendo ${etiqueta}…`, 0.05);
+    reportarBarra(`Abriendo ${etiqueta}…`, 0.08);
     const acabar = (demora = 0) => {
       if (terminado) return;
       terminado = true;
@@ -330,10 +417,10 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
       const d = ev.data || {};
       if (d.fuente !== 'moncon-embebido') return;
       if (d.tipo === 'listo') {
-        wrap.style.opacity = '1';
-        // Si en 45 s el módulo no tomó el archivo, se muestra para que el usuario lo vea.
+        // Mantener el marco oculto mientras el módulo lee en segundo plano para no tapar Importar.
         vigilante = setTimeout(mostrarPagina, 45000);
       } else if (d.tipo === 'modal') {
+        wrap.style.opacity = d.abierto ? '1' : '0';
         wrap.style.pointerEvents = d.abierto ? 'auto' : 'none';
       } else if (d.tipo === 'sin-archivos') {
         prog.cerrar();
@@ -341,12 +428,13 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
         acabar(0);
       } else if (d.tipo === 'entregado') {
         clearTimeout(vigilante);
+        reportarBarra(`Leyendo en ${etiqueta}…`, 0.25);
         if (d.conProgreso === false) mostrarPagina(); // respaldo: se ve el módulo con un botón para volver
       } else if (d.tipo === 'progreso') {
         if (d.accion === 'inicio') {
           prog.cerrar();
           prog = iniciarProgreso(d.titulo || `Importando en ${etiqueta}`);
-          reportarBarra(`Leyendo archivos en ${etiqueta}…`, 0.15);
+          reportarBarra(`Leyendo archivos en ${etiqueta}…`, 0.25);
         } else if (d.accion === 'paso') {
           prog.paso(d.texto, d.fraccion);
           reportarBarra(d.texto, typeof d.fraccion === 'number' ? d.fraccion : 0.45);
@@ -395,7 +483,8 @@ async function procesarEnMarco() {
       archivos.forEach((a) => {
         if (idsPaso.has(a.id)) {
           a.estadoTipo = 'cargando';
-          a.estadoTexto = 'Cargando…';
+          a.estadoTexto = 'Iniciando…';
+          a.progresoPct = 5;
         }
       });
       render();
@@ -405,7 +494,8 @@ async function procesarEnMarco() {
         pasos: totalArchivos,
         base: completados,
         peso: idsPaso.size,
-        total: totalArchivos
+        total: totalArchivos,
+        idsPaso
       });
       completados += idsPaso.size;
       const resto = await leerCola().catch(() => []);
@@ -425,11 +515,14 @@ async function procesarEnMarco() {
         if (res.estado === 'error') {
           a.estadoTipo = 'error';
           a.estadoTexto = res.texto || 'Error al importar';
+          a.progresoPct = 100;
         } else if (res.estado === 'cancelado') {
           a.estadoTipo = 'pendiente';
           a.estadoTexto = 'Cancelado';
+          a.progresoPct = 0;
         } else if (r.nuevos || r.actualizados || r.leidos) {
           a.estadoTipo = 'listo';
+          a.progresoPct = 100;
           const parts = [];
           if (r.nuevos) parts.push(`+${fmtNum(r.nuevos)} nuevos`);
           if (r.actualizados) parts.push(`${fmtNum(r.actualizados)} act.`);
@@ -437,6 +530,7 @@ async function procesarEnMarco() {
           a.estadoTexto = parts.join(' · ') || 'Importado';
         } else {
           a.estadoTipo = 'listo';
+          a.progresoPct = 100;
           a.estadoTexto = r.texto ? 'Listo' : 'Importado';
         }
       });

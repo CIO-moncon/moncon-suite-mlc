@@ -128,7 +128,14 @@ function prepararEmbebido() {
   const st = document.createElement('style');
   st.id = 'monconEmbebidoEstilos';
   st.textContent = `
-    html.moncon-embebido, html.moncon-embebido body { background: transparent !important; }
+    html.moncon-embebido,
+    html.moncon-embebido[data-skin],
+    html.moncon-embebido body,
+    html.moncon-embebido[data-skin] body,
+    html.moncon-embebido body.mp-module {
+      background: transparent !important;
+      background-image: none !important;
+    }
     html.moncon-embebido body > * { visibility: hidden !important; }
     html.moncon-embebido body > #monconIncrementalPreviewModal,
     html.moncon-embebido body > [data-ui-dialog],
