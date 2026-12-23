@@ -549,6 +549,19 @@ export function sanitizeSensorKey(idSensor) {
     .replace(KEY_SANITIZE_RE, '-');
 }
 
+/**
+ * Filtro de planta: MONCON es solo Mina Los Colorados. El workspace Dynamox
+ * "Valle del Huasco" trae también Planta de Pellets; cualquier texto de la fila
+ * (activo, ubicación, jerarquía, gateway) que la nombre deja la fila fuera.
+ */
+const OTRA_PLANTA_RE = /PEL+ETS?\b|PELETIZ|PELLETIZ/;
+export function esDeOtraPlanta(...textos) {
+  return textos.flat().some((t) => {
+    const s = String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    return s !== '' && OTRA_PLANTA_RE.test(s);
+  });
+}
+
 export function extractTagAndName(rawAsset, rawName) {
   const asset = String(rawAsset == null ? '' : rawAsset).trim();
   const name = String(rawName == null ? '' : rawName).trim();
@@ -585,6 +598,7 @@ export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { se
 
   const results = [];
   let skipped = 0;
+  let omitidosOtraPlanta = 0;
 
   (dataRows || []).forEach((row) => {
     if (!Array.isArray(row) || row.every((c) => String(c == null ? '' : c).trim() === '')) return;
@@ -593,6 +607,17 @@ export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { se
     const key = sanitizeSensorKey(rawId);
     if (!rawId || !key) {
       skipped += 1;
+      return;
+    }
+
+    // Planta de Pellets u otro activo que no es un equipo MH de MLC: se omite.
+    if (esDeOtraPlanta(row.map((c) => String(c == null ? '' : c)))) {
+      omitidosOtraPlanta += 1;
+      return;
+    }
+    const assetCelda = String(getCell(row, 'tagEquipo') || '').trim();
+    if (assetCelda && !normalizarCodigoEquipo(assetCelda) && !(sensorsMap[key] && sensorsMap[key].tagEquipo)) {
+      omitidosOtraPlanta += 1;
       return;
     }
 
@@ -667,7 +692,7 @@ export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { se
     });
   });
 
-  return { rows: results, skipped };
+  return { rows: results, skipped, omitidosOtraPlanta };
 }
 
 // ---------------------------------------------------------------------------

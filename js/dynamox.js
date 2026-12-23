@@ -42,8 +42,9 @@ import {
   extractTagAndName,
   construirFilasDynamoxDesdeExcel,
   construirLecturaDynamox,
-  fechaHoraDescargaIso
-} from './dynamox-core.js?v=2026-12-21u';
+  fechaHoraDescargaIso,
+  esDeOtraPlanta
+} from './dynamox-core.js?v=2026-12-23h';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -575,6 +576,9 @@ function buildPackImportResult(parsedFiles) {
   let skippedUnsensorized = 0;
   let skippedNonMh = 0;
   let skippedNoSerial = 0;
+  let skippedOtraPlanta = 0;
+  const gwIdsMlc = new Set();
+  const gwNombresMlc = new Set();
   const dedup = new Map();
   const nowIso = new Date().toISOString();
   const userEmail = (window.MonconAuth && window.MonconAuth.email) || '';
@@ -589,11 +593,18 @@ function buildPackImportResult(parsedFiles) {
       skippedNoSerial += 1;
       return;
     }
+    // Planta de Pellets (workspace Valle del Huasco): fuera.
+    if (esDeOtraPlanta(sp.assetName, sp.location, sp.subsetName, sp.spotName, sp.gatewayNames)) {
+      skippedOtraPlanta += 1;
+      return;
+    }
     const { tagEquipo, nombreEquipo } = extractTagAndName(sp.assetName, '');
     if (!MH_TAG_RE.test(tagEquipo)) {
       skippedNonMh += 1;
       return;
     }
+    sp.gatewayIds.forEach((gid) => gwIdsMlc.add(gid));
+    sp.gatewayNames.forEach((n) => gwNombresMlc.add(String(n).trim().toUpperCase()));
 
     const key = sanitizeKey(idSensor);
     const existing = sensorsMap[key] || null;
@@ -676,14 +687,27 @@ function buildPackImportResult(parsedFiles) {
 
   dedup.forEach((val) => rows.push(val));
 
+  // Gateways: solo los que atienden sensores de MLC. Si el pack no trae el
+  // enlace spot↔gateway, se omiten los que por nombre son de otra planta.
+  const hayEnlace = Array.from(spotsById.values()).some((sp) => sp.hasGatewayField || sp.gatewayNames.length);
+  const todosGw = Array.from(gatewaysById.values());
+  const gatewaysMlc = todosGw.filter((g) => {
+    if (esDeOtraPlanta(g.gatewayName, g.gatewayDyid)) return false;
+    if (!hayEnlace) return true;
+    return gwIdsMlc.has(g.gatewayId) || gwNombresMlc.has(String(g.gatewayName || '').trim().toUpperCase());
+  });
+  const skippedGateways = todosGw.length - gatewaysMlc.length;
+
   return {
     filesMeta,
-    gateways: Array.from(gatewaysById.values()),
+    gateways: gatewaysMlc,
     rows,
     stats: {
       skippedUnsensorized,
       skippedNonMh,
       skippedNoSerial,
+      skippedOtraPlanta,
+      skippedGateways,
       unrecognized: parsedFiles.filter((p) => !p.type).length
     },
     label: `Pack Dynamox (${parsedFiles.length} archivos)`
@@ -757,7 +781,9 @@ function openPackImportModal(pack) {
 
   const warnParts = [];
   if (pack.stats.skippedUnsensorized) warnParts.push(`${pack.stats.skippedUnsensorized} puntos sin sensor (sensorized=False)`);
+  if (pack.stats.skippedOtraPlanta) warnParts.push(`${pack.stats.skippedOtraPlanta} de otra planta (Pellets) omitidos`);
   if (pack.stats.skippedNonMh) warnParts.push(`${pack.stats.skippedNonMh} no-MH omitidos`);
+  if (pack.stats.skippedGateways) warnParts.push(`${pack.stats.skippedGateways} gateway(s) de otra planta omitidos`);
   if (pack.stats.skippedNoSerial) warnParts.push(`${pack.stats.skippedNoSerial} sin serie`);
   setText('packPreviewWarnings', warnParts.join(' · '));
 
@@ -949,7 +975,7 @@ function openMappingModal() {
 function renderMappingPreview() {
   if (!activeExcelImport) return;
   const { dataRows, headers, mapping } = activeExcelImport;
-  const { rows, skipped } = buildUpsertRowsFromExcel(dataRows, headers, mapping);
+  const { rows, skipped, omitidosOtraPlanta } = buildUpsertRowsFromExcel(dataRows, headers, mapping);
 
   const nuevos = rows.filter((r) => !r.isUpdate).length;
   const updates = rows.filter((r) => r.isUpdate).length;
@@ -957,7 +983,10 @@ function renderMappingPreview() {
   const sinGw = rows.filter((r) => r.payload.estadoConexion === 'SIN_GATEWAY').length;
 
   setText('mappingPreviewSummary', `${rows.length} sensores válidos (${updates} actualizar · ${nuevos} nuevos · ${enLinea} En Línea · ${sinGw} Sin Gateway)`);
-  setText('mappingPreviewWarnings', skipped ? `${skipped} fila(s) omitidas por faltar Serie o TAG` : '');
+  setText('mappingPreviewWarnings', [
+    skipped ? `${skipped} fila(s) omitidas por faltar Serie o TAG` : '',
+    omitidosOtraPlanta ? `${omitidosOtraPlanta} fila(s) de otra planta (Pellets o sin TAG MH) omitidas` : ''
+  ].filter(Boolean).join(' · '));
 
   const confirmBtn = document.getElementById('btnConfirmImport');
   if (confirmBtn) confirmBtn.disabled = rows.length === 0;
@@ -1596,6 +1625,86 @@ function populateGatewaySelector() {
   }
 }
 
+// Editar un gateway: nombre y conectividad. El nombre nuevo también se cambia
+// en los sensores que lo tenían asociado, para que el conteo siga cuadrando.
+function editarGateway(g) {
+  document.getElementById('gwEditModal')?.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'gwEditModal';
+  wrap.className = 'fixed inset-0 z-[10060] flex items-center justify-center bg-slate-900/50 p-4';
+  wrap.innerHTML = `
+    <div role="dialog" aria-modal="true" aria-labelledby="gwEditTitulo" class="w-full max-w-sm rounded-xl bg-white text-slate-900 shadow-2xl p-4 space-y-3">
+      <h3 id="gwEditTitulo" class="text-sm font-extrabold">Editar gateway</h3>
+      <label class="block text-xs font-semibold text-slate-600">Nombre
+        <input id="gwEditNombre" type="text" maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </label>
+      <label class="block text-xs font-semibold text-slate-600">Conectividad
+        <select id="gwEditConect" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <option value="online">Online</option>
+          <option value="offline">Offline</option>
+        </select>
+      </label>
+      <p class="text-[11px] text-slate-500">${g.count} sensor(es) asociados. Una nueva carga del Pack Dynamox puede volver a poner el nombre de Dynamox.</p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" data-gw-cancelar class="px-3 py-2 rounded-full border border-slate-300 text-xs font-semibold">Cancelar</button>
+        <button type="button" data-gw-guardar class="px-3 py-2 rounded-full bg-blue-600 text-white text-xs font-bold">Guardar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  const inp = wrap.querySelector('#gwEditNombre');
+  const sel = wrap.querySelector('#gwEditConect');
+  inp.value = g.name;
+  sel.value = g.connectivity === 'offline' ? 'offline' : 'online';
+  const cerrar = () => wrap.remove();
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) cerrar(); });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+  wrap.querySelector('[data-gw-cancelar]').addEventListener('click', cerrar);
+  wrap.querySelector('[data-gw-guardar]').addEventListener('click', async () => {
+    const nuevo = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    const conect = sel.value;
+    if (!nuevo) { toast('El nombre no puede quedar vacío.', 'warning'); return; }
+    if (nuevo.includes('/')) { toast('El nombre no puede llevar "/".', 'warning'); return; }
+    const viejoNorm = g.name.trim().toUpperCase();
+    const patch = {};
+    let tocados = 0;
+    gatewaysList.forEach((x) => {
+      const n = String(x.gatewayName || '').trim().toUpperCase();
+      const d = String(x.gatewayDyid || '').trim().toUpperCase();
+      if ((n === viejoNorm || d === viejoNorm) && x._gwKey) {
+        patch[`_gateways/${x._gwKey}/gatewayName`] = nuevo;
+        patch[`_gateways/${x._gwKey}/connectivity`] = conect;
+        tocados += 1;
+      }
+    });
+    if (!tocados) {
+      patch[`_gateways/${sanitizeKey(nuevo)}`] = { gatewayId: '', gatewayDyid: '', gatewayName: nuevo, connectivity: conect, lastConnectivity: '', lastCollection: '', spotCount: g.count };
+    }
+    let sensoresCambiados = 0;
+    if (nuevo !== g.name) {
+      sensorsList.forEach((s) => {
+        const partes = String(s.gatewayAsociado || '').split('/').map((x) => x.trim()).filter(Boolean);
+        if (!partes.some((p) => p.toUpperCase() === viejoNorm)) return;
+        patch[`${s.key}/gatewayAsociado`] = partes.map((p) => (p.toUpperCase() === viejoNorm ? nuevo : p)).join(' / ');
+        patch[`${s.key}/updatedAt`] = Date.now();
+        sensoresCambiados += 1;
+      });
+    }
+    try {
+      await update(ref(db, COLLECTION_PATH), patch);
+      cerrar();
+      const filtro = document.getElementById('gatewayFilter');
+      if (filtro && filtro.value === g.name) filtro.value = 'ALL';
+      cargarSensoresDynamox(true);
+      logAudit('editar_gateway', g.name, `→ ${nuevo} · ${conect} · ${sensoresCambiados} sensores`);
+      toast(`Gateway actualizado${sensoresCambiados ? ` (${sensoresCambiados} sensores)` : ''}.`, 'success');
+    } catch (err) {
+      console.error('Error editando gateway:', err);
+      toast('No se pudo guardar el gateway en Firebase.', 'error');
+    }
+  });
+  setTimeout(() => inp.focus(), 30);
+}
+
 function renderGatewaysPanel() {
   const section = document.getElementById('gatewaysStatusSection');
   const grid = document.getElementById('gatewaysCardsGrid');
@@ -1654,7 +1763,7 @@ function renderGatewaysPanel() {
     return `
       <div class="relative group rounded-lg border transition ${cardCls}">
         <button type="button" data-gw-filter="${escapeHtml(g.name)}" class="w-full text-left px-3 py-2">
-          <div class="flex items-center justify-between gap-1.5 ${editableGw ? 'pr-5' : ''}">
+          <div class="flex items-center justify-between gap-1.5 ${editableGw ? 'pr-14' : ''}">
             <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold ${statusCls}">
               <span class="w-2 h-2 rounded-full ${dotCls}"></span>${statusTxt}
             </span>
@@ -1663,7 +1772,10 @@ function renderGatewaysPanel() {
           <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
           <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
         </button>
-        ${editableGw ? `<button type="button" data-gw-delete="${escapeHtml(g.name)}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[10px] transition" title="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>` : ''}
+        ${editableGw ? `<div class="absolute top-1 right-1 flex gap-0.5">
+          <button type="button" data-gw-edit="${escapeHtml(g.name)}" class="w-7 h-7 rounded text-slate-500 hover:text-blue-700 hover:bg-blue-100 flex items-center justify-center text-[11px] transition" title="Editar gateway ${escapeHtml(g.name)}" aria-label="Editar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" data-gw-delete="${escapeHtml(g.name)}" class="w-7 h-7 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[12px] transition" title="Eliminar gateway ${escapeHtml(g.name)}" aria-label="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>
+        </div>` : ''}
       </div>
     `;
   }).join('');
@@ -1675,6 +1787,14 @@ function renderGatewaysPanel() {
       const val = btn.dataset.gwFilter;
       sel.value = sel.value === val ? 'ALL' : val;
       renderTable();
+    });
+  });
+
+  grid.querySelectorAll('button[data-gw-edit]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const g = list.find((x) => x.name === btn.dataset.gwEdit);
+      if (g && canEdit()) editarGateway(g);
     });
   });
 
@@ -1699,6 +1819,17 @@ function renderGatewaysPanel() {
         tone: 'danger'
       });
       if (!ok) return;
+      // Gateways de otra planta (p. ej. Pellets): permitir borrar también sus sensores.
+      let borrarSensores = false;
+      if (sensorsAfectados.length) {
+        borrarSensores = await confirmAction({
+          title: `¿Eliminar también sus ${sensorsAfectados.length} sensor(es)?`,
+          message: 'Elige "Eliminar sensores también" si este gateway y sus sensores no son de MLC (por ejemplo, Planta de Pellets). Con "Solo desvincular" los sensores quedan en el inventario como Sin Gateway.',
+          confirmText: 'Eliminar sensores también',
+          cancelText: 'Solo desvincular',
+          tone: 'danger'
+        });
+      }
       try {
         const patch = {};
         const gwKeys = new Set([sanitizeKey(gwName)]);
@@ -1713,6 +1844,11 @@ function renderGatewaysPanel() {
           if (k) patch[`_gateways/${k}`] = null;
         });
         sensorsAfectados.forEach((s) => {
+          if (borrarSensores) {
+            patch[s.key] = null;
+            selectedSensorKeys.delete(s.key);
+            return;
+          }
           const restantes = String(s.gatewayAsociado || '')
             .split('/')
             .map((x) => x.trim())
@@ -1731,8 +1867,12 @@ function renderGatewaysPanel() {
         const sel = document.getElementById('gatewayFilter');
         if (sel && sel.value === gwName) sel.value = 'ALL';
         cargarSensoresDynamox(true);
-        logAudit('eliminar_gateway', gwName, `Gateway eliminado (${sensorsAfectados.length} sensores desvinculados)`);
-        toast(`Gateway ${gwName} eliminado.`, 'success');
+        logAudit('eliminar_gateway', gwName, borrarSensores
+          ? `Gateway y ${sensorsAfectados.length} sensores eliminados`
+          : `Gateway eliminado (${sensorsAfectados.length} sensores desvinculados)`);
+        toast(borrarSensores
+          ? `Gateway ${gwName} y ${sensorsAfectados.length} sensor(es) eliminados.`
+          : `Gateway ${gwName} eliminado.`, 'success');
       } catch (err) {
         console.error('Error eliminando gateway:', err);
         toast('No se pudo eliminar el gateway en Firebase.', 'error');
@@ -2661,7 +2801,7 @@ function bindEvents() {
   document.getElementById('btnConfirmPackImport')?.addEventListener('click', async () => {
     if (!activePackImport || !activePackImport.rows.length) return;
     const { rows, label, stats, gateways } = activePackImport;
-    const skippedTotal = (stats.skippedUnsensorized || 0) + (stats.skippedNonMh || 0) + (stats.skippedNoSerial || 0);
+    const skippedTotal = (stats.skippedUnsensorized || 0) + (stats.skippedNonMh || 0) + (stats.skippedNoSerial || 0) + (stats.skippedOtraPlanta || 0);
     closeModal('packImportModal');
     await commitExcelUpsert(rows, label, skippedTotal, false, gateways, stats);
     activePackImport = null;
