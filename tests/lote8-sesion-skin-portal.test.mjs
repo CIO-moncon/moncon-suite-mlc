@@ -25,7 +25,7 @@ test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y 
     assert.ok(html.includes("localStorage.getItem('moncon_skin_v2')||'industrial'"), `${f} debe usar moncon_skin_v2 default industrial`);
     assert.ok(html.includes('css/theme.css?v=2026-12-22i'), `${f} debe cargar theme.css actualizado`);
     assert.ok(html.includes('js/auth.js?v=2026-12-22k'), `${f} debe cargar auth.js actualizado`);
-    assert.ok(html.includes('js/ui.js?v=2026-12-22i'), `${f} debe cargar ui.js actualizado`);
+    assert.ok(html.includes('js/ui.js?v=2026-12-23a'), `${f} debe cargar ui.js actualizado`);
   }
   const css = fs.readFileSync('css/theme.css', 'utf8');
   assert.match(css, /html\[data-skin="industrial"\] body\.ciclo-dia-activo\s*\{[\s\S]*?background:\s*var\(--mp-bg\)\s*!important/);
