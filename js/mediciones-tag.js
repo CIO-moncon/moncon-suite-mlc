@@ -15,7 +15,7 @@ import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=20
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-22a';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;

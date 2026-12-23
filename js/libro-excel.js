@@ -46,7 +46,15 @@ export function leerLibroExcel(buf, opciones = {}) {
     };
     worker.onerror = (err) => { clearTimeout(reloj); respaldo(err && err.message); };
     // Copia del buffer: el original lo siguen usando la huella SHA-256 y el respaldo.
-    const copia = buf.slice(0);
-    worker.postMessage({ id, buffer: copia, opciones }, [copia]);
+    // Acepta ArrayBuffer o una vista (Uint8Array); siempre transfiere un ArrayBuffer propio.
+    const copia = ArrayBuffer.isView(buf)
+      ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+      : buf.slice(0);
+    try {
+      worker.postMessage({ id, buffer: copia, opciones }, [copia]);
+    } catch (e) {
+      clearTimeout(reloj);
+      respaldo(e && e.message);
+    }
   });
 }

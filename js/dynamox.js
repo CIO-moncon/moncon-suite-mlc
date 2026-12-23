@@ -14,6 +14,7 @@ import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import {
   parsearExcelEnWorker,
@@ -412,7 +413,8 @@ function parseTableObjectsFromMatrix(matrix) {
 async function readFileAsMatrix(file) {
   await ensureXLSX();
   const buffer = await file.arrayBuffer();
-  const workbook = window.XLSX.read(buffer, {
+  // En segundo plano (Web Worker): la página y la barra de Importar no se congelan.
+  const workbook = await leerLibroExcel(buffer, {
     type: 'array',
     raw: true,
     cellStyles: false,
@@ -858,7 +860,7 @@ async function handleExcelFile(file) {
 
   try {
     const buffer = await file.arrayBuffer();
-    const workbook = window.XLSX.read(buffer, { type: 'array' });
+    const workbook = await leerLibroExcel(buffer, { type: 'array' });
     const firstSheetName = workbook.SheetNames[0];
     if (!firstSheetName) {
       toast('El archivo no contiene hojas válidas.', 'error');

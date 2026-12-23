@@ -48,7 +48,10 @@ function mostrarProgreso(titulo, detalle, fraccion = 0) {
   wrap.classList.remove('hidden');
   if (tit) tit.textContent = titulo;
   if (pct) pct.textContent = `${p}%`;
-  if (bar) bar.style.width = `${Math.max(2, p)}%`;
+  if (bar) {
+    bar.style.transition = 'width .45s ease-out';
+    bar.style.width = `${Math.max(2, p)}%`;
+  }
   if (det) det.textContent = detalle || '';
 }
 
@@ -124,6 +127,7 @@ function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {
     );
   }
   if (barEl && progresoPct !== undefined) {
+    barEl.style.transition = 'width .45s ease-out';
     barEl.style.width = `${item.progresoPct}%`;
     barEl.className = 'h-full rounded-full transition-all duration-200 ' + (
       item.estadoTipo === 'listo' ? 'bg-emerald-600'
@@ -382,27 +386,57 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
     let terminado = false;
     let vigilante = null;
     let resultado = { estado: 'listo', resumen: {} };
-    const reportarBarra = (texto, fraccionLocal = 0) => {
+    // Avance fluido: la barra nunca retrocede y, entre un aviso del módulo y el
+    // siguiente, sigue avanzando de a poco (sin pasar del próximo hito) con los
+    // segundos transcurridos. Se detiene mientras espera tu confirmación.
+    const t0 = Date.now();
+    let realLocal = 0;
+    let vistoLocal = 0;
+    let textoActual = `Abriendo ${etiqueta}…`;
+    let esperandoUsuario = false;
+    const pintarBarra = () => {
       if (!ctxProgreso) return;
-      const pctLocal = Math.max(0, Math.min(100, Math.round(fraccionLocal * 100)));
+      const seg = Math.round((Date.now() - t0) / 1000);
+      const texto = (!esperandoUsuario && vistoLocal < 1 && seg >= 3)
+        ? `${textoActual} · ${seg} s`
+        : textoActual;
+      const pctLocal = Math.max(0, Math.min(100, Math.round(vistoLocal * 100)));
       if (ctxProgreso.idsPaso) {
         ctxProgreso.idsPaso.forEach((fid) => actualizarFilaProgreso(fid, {
-          estadoTexto: texto || `Procesando ${etiqueta}…`,
+          estadoTexto: esperandoUsuario ? `${textoActual}` : texto,
           estadoTipo: 'cargando',
           progresoPct: pctLocal
         }));
       }
-      const globalFrac = (ctxProgreso.base + Math.max(0, Math.min(1, fraccionLocal)) * ctxProgreso.peso) / Math.max(1, ctxProgreso.total);
+      const globalFrac = (ctxProgreso.base + vistoLocal * ctxProgreso.peso) / Math.max(1, ctxProgreso.total);
       mostrarProgreso(
         `Importando (${ctxProgreso.indice} de ${ctxProgreso.pasos}) · ${etiqueta}`,
-        texto || `Procesando ${etiqueta}…`,
+        texto,
         globalFrac
       );
     };
+    // delModulo: la fracción viene del módulo (0 = empezó a leer) y se ubica
+    // en el tramo 25–100 %, porque abrir el módulo y entregarle el archivo ya es el 25 %.
+    const reportarBarra = (texto, fraccion = 0, delModulo = false) => {
+      const f = Math.max(0, Math.min(1, Number(fraccion) || 0));
+      const local = delModulo && f < 1 ? 0.25 + f * 0.75 : f;
+      realLocal = Math.max(realLocal, local);
+      vistoLocal = Math.max(vistoLocal, realLocal);
+      if (texto) textoActual = texto;
+      esperandoUsuario = /revisa|confirma/i.test(textoActual);
+      pintarBarra();
+    };
+    const relojAvance = setInterval(() => {
+      if (terminado || !ctxProgreso || esperandoUsuario) return;
+      const techo = Math.min(0.96, realLocal + 0.2);
+      if (vistoLocal < techo) vistoLocal = Math.min(techo, vistoLocal + Math.max(0.002, (techo - vistoLocal) * 0.05));
+      pintarBarra();
+    }, 300);
     reportarBarra(`Abriendo ${etiqueta}…`, 0.08);
     const acabar = (demora = 0) => {
       if (terminado) return;
       terminado = true;
+      clearInterval(relojAvance);
       clearTimeout(vigilante);
       window.removeEventListener('message', alMensaje);
       setTimeout(() => resolve(resultado), demora);
@@ -439,7 +473,7 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
           reportarBarra(`Leyendo archivos en ${etiqueta}…`, 0.25);
         } else if (d.accion === 'paso') {
           prog.paso(d.texto, d.fraccion);
-          reportarBarra(d.texto, typeof d.fraccion === 'number' ? d.fraccion : 0.45);
+          reportarBarra(d.texto, typeof d.fraccion === 'number' ? d.fraccion : 0.3, true);
         } else if (d.accion === 'terminar') {
           prog.terminar(d.resumen || {});
           resultado = { estado: 'listo', resumen: d.resumen || {} };

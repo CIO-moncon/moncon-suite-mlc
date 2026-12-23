@@ -13,6 +13,7 @@ import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-22j';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
@@ -2234,7 +2235,7 @@ function handleImportFile(event) {
       try {
         const data = new Uint8Array(e.target.result);
         await ensureXLSX();
-        const wb = XLSX.read(data, { type: 'array', cellDates: true });
+        const wb = await leerLibroExcel(e.target.result, { type: 'array', cellDates: true });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
