@@ -13,7 +13,7 @@ import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rt
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-21v';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
 import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import {
@@ -180,7 +180,7 @@ const MAPPING_FIELDS = [
     key: 'estadoSAP',
     label: 'Status sistema / estado SAP',
     required: false,
-    aliases: ['estadodesistema', 'statussistema', 'systemstatus', 'estadosap', 'estado', 'status', 'statususuario', 'userstatus', 'sttxt']
+    aliases: ['estadodesistema', 'statusdesistema', 'estadosistema', 'statussistema', 'stsistema', 'systemstatus', 'estadosap', 'estado', 'status', 'statususuario', 'userstatus', 'sttxt']
   },
   {
     key: 'tieneAdjunto',
@@ -392,8 +392,21 @@ function normalizeEstadoSAP(raw) {
   if (!s) return 'PENDIENTE';
   // En SAP IW38 "Status sistema" suele venir como "LIB  NOTI CTEC NLIQ" -> prioridad CTEC > NOTI > PENDIENTE
   if (/\bCTEC\b|\bTECO\b|\bCLSD\b|CERR/.test(s)) return 'CTEC';
-  if (/\bNOTI\b|\bCNF\b|\bPCNF\b|NOTIF|EJEC|REALIZ/.test(s)) return 'NOTI';
+  // NOTP = notificado parcialmente en SAP en español; también cuenta como notificada.
+  if (/\bNOTI\b|\bNOTP\b|\bCNF\b|\bPCNF\b|NOTIF|EJEC|REALIZ/.test(s)) return 'NOTI';
   return 'PENDIENTE';
+}
+
+// Una orden notificada (NOTI) o con cierre técnico (CTEC) ya está ejecutada:
+// una marca REPROG antigua no la vuelve a dejar como pendiente.
+function esEjecutada(o) {
+  return Boolean(o) && (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+}
+function reprogVigente(o) {
+  return Boolean(o && o.reprogramado) && !esEjecutada(o);
+}
+function esPendienteOReprog(o) {
+  return Boolean(o) && (o.estadoSAP === 'PENDIENTE' || reprogVigente(o));
 }
 
 function parseYesNo(raw) {
@@ -712,7 +725,12 @@ function autoDetectMapping(headers) {
   const used = new Set();
 
   MAPPING_FIELDS.forEach((field) => {
-    let match = headers.find((h) => !used.has(h) && field.aliases.includes(normalizeToken(h)));
+    // Coincidencia exacta respetando el orden de los alias (p. ej. "Status sistema" antes que "Status usuario").
+    let match = '';
+    for (const al of field.aliases) {
+      match = headers.find((h) => !used.has(h) && normalizeToken(h) === al);
+      if (match) break;
+    }
     if (!match) {
       match = headers.find((h) => {
         if (used.has(h)) return false;
@@ -844,9 +862,11 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
     const motivoDesviacion = (existing && existing.motivoDesviacion) ? existing.motivoDesviacion : rawMotivo;
 
     const rawReprog = getCell(row, 'reprogramado');
-    const reprogramado = existing && typeof existing.reprogramado === 'boolean'
+    const reprogramadoBase = existing && typeof existing.reprogramado === 'boolean'
       ? existing.reprogramado
       : (String(rawReprog == null ? '' : rawReprog).trim() !== '' ? parseYesNo(rawReprog) : false);
+    // Si SAP ya la trae NOTI o CTEC, deja de estar en reprogramación.
+    const reprogramado = (estadoSAP === 'NOTI' || estadoSAP === 'CTEC') ? false : reprogramadoBase;
 
     const area = (existing && existing.area)
       ? existing.area
@@ -1363,7 +1383,7 @@ function getFilteredOrders() {
     if (adjunto === 'CON' && !o.tieneAdjunto) return false;
     if (adjunto === 'SIN' && o.tieneAdjunto) return false;
 
-    if (activeQuickPill === 'REPROG' && !(o.estadoSAP === 'PENDIENTE' || o.reprogramado)) return false;
+    if (activeQuickPill === 'REPROG' && !esPendienteOReprog(o)) return false;
     if (activeQuickPill === 'SIN_ADJUNTO' && !((o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto)) return false;
     if (activeQuickPill === 'FALTA_CTEC' && o.estadoSAP !== 'NOTI') return false;
     if (activeQuickPill === 'EMERGENTE' && o.tipoOrden !== 'EMERGENTE') return false;
@@ -1393,7 +1413,7 @@ function getFilteredOrders() {
   };
 
   const priority = (o) => {
-    if (o.reprogramado || o.estadoSAP === 'PENDIENTE') return 0;
+    if (esPendienteOReprog(o)) return 0;
     if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) return 1;
     if (o.estadoSAP === 'NOTI') return 2;
     if (o.estadoSAP === 'CTEC' && !o.tieneAdjunto) return 3;
@@ -1436,8 +1456,8 @@ function computeKpis(periodOrders) {
   const consolidadoPct = pmsAll.length > 0 ? Math.round((consolidadoExec / pmsAll.length) * 1000) / 10 : null;
   const quiebrePct = consolidadoExec > 0 ? Math.round((emergentesExec.length / consolidadoExec) * 1000) / 10 : 0;
 
-  const reprogPend = periodOrders.filter((o) => o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
-  const markedReprog = periodOrders.filter((o) => o.reprogramado);
+  const reprogPend = periodOrders.filter((o) => reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
+  const markedReprog = periodOrders.filter((o) => reprogVigente(o));
 
   return {
     pmsTotal: pmsAll.length,
@@ -1785,7 +1805,7 @@ function buildAdherenceChartConfig(sourceOrders, { textColor, gridColor, scale, 
 }
 
 function buildParetoChartConfig(periodOrders, { textColor, gridColor, scale, dpr, animation = true }) {
-  const deviated = periodOrders.filter((o) => o.motivoDesviacion || o.reprogramado || o.estadoSAP === 'PENDIENTE');
+  const deviated = periodOrders.filter((o) => o.motivoDesviacion || esPendienteOReprog(o));
   const counts = new Map();
 
   deviated.forEach((o) => {
@@ -2011,15 +2031,15 @@ function renderTable() {
          </select>`
       : `<span class="text-[11px] text-slate-600">${escapeHtml(o.motivoDesviacion || '—')}</span>`;
 
-    const reprogClass = o.reprogramado
+    const reprogClass = reprogVigente(o)
       ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-500'
       : 'bg-slate-100 text-slate-500 border-slate-200 hover:border-rose-300 hover:text-rose-700';
 
     const reprogControl = editable
       ? `<button type="button" data-action="toggle-reprog" data-key="${escapeHtml(o.key)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition ${reprogClass}" title="Enviar o quitar de Bandeja de Reprogramación">
-           <i class="fa-solid fa-rotate-right text-[10px]"></i><span>${o.reprogramado ? 'REPROG' : 'No'}</span>
+           <i class="fa-solid fa-rotate-right text-[10px]"></i><span>${reprogVigente(o) ? 'REPROG' : 'No'}</span>
          </button>`
-      : (o.reprogramado ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">REPROG</span>' : '<span class="text-slate-400">—</span>');
+      : (reprogVigente(o) ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">REPROG</span>' : '<span class="text-slate-400">—</span>');
 
     const actionsCell = editable ? `
       <td class="py-2.5 px-3 text-right whitespace-nowrap">
@@ -2366,6 +2386,9 @@ async function patchOrderField(key, patch, auditAction, auditDetail) {
       extraDates.fechaCierre = formatDateLocal(new Date());
     } else if (patch && patch.estadoSAP === 'NOTI') {
       extraDates.fechaNotificacion = formatDateLocal(new Date());
+    }
+    if (patch && (patch.estadoSAP === 'NOTI' || patch.estadoSAP === 'CTEC') && order.reprogramado) {
+      extraDates.reprogramado = false;
     }
     const ahora = Date.now();
     await update(ref(db, `${nodoOrdenes()}/${key}`), {
@@ -2766,7 +2789,7 @@ async function exportOperationalSapPdf() {
 
   // Sección 1: Tabla exclusiva de PMS Pendientes para Reprogramación (REPROG)
   const reprogList = period.filter((o) =>
-    o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP !== 'NOTI' && o.estadoSAP !== 'CTEC')
+    reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP !== 'NOTI' && o.estadoSAP !== 'CTEC')
   );
   if (reprogList.length > 0) {
     const reprogRows = reprogList.map((o) => [
@@ -2776,7 +2799,7 @@ async function exportOperationalSapPdf() {
       `${o.tagEquipo} (${o.area})`,
       o.descripcionTrabajo || '—',
       o.motivoDesviacion || 'Sin motivo asignado',
-      o.reprogramado ? 'REPROG' : o.estadoSAP
+      reprogVigente(o) ? 'REPROG' : o.estadoSAP
     ]);
     const reprogHighlight = {};
     reprogList.forEach((_, idx) => { reprogHighlight[idx] = 'critical'; });
@@ -2849,7 +2872,7 @@ async function exportOperationalSapPdf() {
   // Sección 4: Detalle Operativo de Órdenes SAP en vista
   const detailHighlight = {};
   const detailRows = filtered.map((o, idx) => {
-    if (o.estadoSAP === 'PENDIENTE' || o.reprogramado) detailHighlight[idx] = 'critical';
+    if (esPendienteOReprog(o)) detailHighlight[idx] = 'critical';
     else if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) detailHighlight[idx] = 'warning';
 
     return [
@@ -2965,7 +2988,7 @@ async function exportExecutiveSapPdf() {
     }
     if (o.estadoSAP === 'CTEC') row.ctec += 1;
     if (o.tipoOrden === 'EMERGENTE') row.emerg += 1;
-    if (o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) row.reprog += 1;
+    if (reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) row.reprog += 1;
   });
 
   const sortedWeeks = Array.from(weekMap.keys())
@@ -3109,7 +3132,7 @@ async function exportExecutiveSapPdf() {
       if (isExec) entry.emergExec += 1;
     }
     if (o.estadoSAP === 'CTEC') entry.ctec += 1;
-    if (o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) entry.reprog += 1;
+    if (reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) entry.reprog += 1;
   });
 
   const areaRows = Array.from(areaMap.entries())
@@ -3171,9 +3194,9 @@ async function exportExecutiveSapPdf() {
         o.tipoOrden === 'EMERGENTE' ? 'Emerg.' : o.tipoOrden === 'CORRECTIVO' ? 'Corr.' : 'PMS',
         o.estadoSAP,
         o.tieneAdjunto ? 'SI' : 'NO',
-        o.motivoDesviacion || (o.reprogramado ? 'Reprogramado' : '—')
+        o.motivoDesviacion || (reprogVigente(o) ? 'Reprogramado' : '—')
       ]),
-      highlight: period.map((o) => (o.estadoSAP === 'PENDIENTE' || o.reprogramado ? 'warning' : null))
+      highlight: period.map((o) => (esPendienteOReprog(o) ? 'warning' : null))
     }
   });
 

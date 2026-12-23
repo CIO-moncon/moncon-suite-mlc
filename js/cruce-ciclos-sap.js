@@ -126,8 +126,8 @@ function extraerSemanaOrdenSap(ord, fallbackYear) {
 
 function normalizarEstadoSap(raw) {
   const s = String(raw == null ? '' : raw).trim().toUpperCase();
-  if (s.includes('CTEC') || s.includes('CERRAD')) return 'CTEC';
-  if (s.includes('NOTI') || s.includes('EJECUT')) return 'NOTI';
+  if (/\bCTEC\b|\bTECO\b|\bCLSD\b|CERR/.test(s)) return 'CTEC';
+  if (/\bNOTI\b|\bNOTP\b|\bCNF\b|\bPCNF\b|NOTIF|EJEC|REALIZ/.test(s)) return 'NOTI';
   return 'PENDIENTE';
 }
 
