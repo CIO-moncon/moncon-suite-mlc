@@ -192,38 +192,6 @@
       </div>
     </section>
 
-    <!-- ZONA DRAG & DROP: CARGA DIRECTA EXCEL DYNAMOX -->
-    <section data-roles="administrador,analista" class="glass-card rounded-xl p-4">
-      <div id="dynamoxDropzone" class="dropzone-dynamox rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 cursor-pointer">
-        <div class="flex items-center gap-3.5 min-w-0">
-          <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center text-base">
-            <i class="fa-solid fa-file-arrow-up"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar reportes Dynamox (Excel o pack Multi-CSV)</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">1 o varios .csv / .xlsx</span>
-              <span id="savedMappingBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <i class="fa-solid fa-check mr-1"></i>Mapeo automático guardado
-              </span>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-0.5">
-              Arrastra y suelta <strong>todos los CSV de Dynamox a la vez</strong> (sensorización, batería, enlace gateways, colecta y estado de gateways) o un Excel consolidado. Se cruzan automáticamente por <code class="mono">spotId</code> / <code class="mono">gatewayId</code> y actualizan por serie sin borrar observaciones previas.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button id="btnResetMapping" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Olvidar el mapeo guardado para re-confirmar columnas en la próxima carga">
-            <i class="fa-solid fa-sliders mr-1"></i>Cambiar mapeo
-          </button>
-          <button id="btnDownloadSampleXlsx" type="button" class="moncon-oculto-importar px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato Dynamox para probar la carga hoy mismo">
-            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel ejemplo
-          </button>
-        </div>
-      </div>
-    </section>
-
     <!-- DASHBOARD ESTADÍSTICO + PANEL DE GATEWAYS -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
