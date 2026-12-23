@@ -554,7 +554,8 @@ export function sanitizeSensorKey(idSensor) {
  * "Valle del Huasco" trae también Planta de Pellets; cualquier texto de la fila
  * (activo, ubicación, jerarquía, gateway) que la nombre deja la fila fuera.
  */
-const OTRA_PLANTA_RE = /PEL+ETS?\b|PELETIZ|PELLETIZ/;
+// "[PP]" es el prefijo que Dynamox usa para los gateways y activos de Planta de Pellets.
+const OTRA_PLANTA_RE = /PEL+ETS?\b|PELETIZ|PELLETIZ|(?:^|[^A-Z0-9])\[PP\]/;
 export function esDeOtraPlanta(...textos) {
   return textos.flat().some((t) => {
     const s = String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();

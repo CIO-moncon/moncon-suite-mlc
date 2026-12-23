@@ -8,6 +8,9 @@ test('esDeOtraPlanta reconoce Planta de Pellets en cualquier texto', () => {
   assert.equal(esDeOtraPlanta('[PP] Gateway Peletizadora 2'), true);
   assert.equal(esDeOtraPlanta('PLANTA PÉLLETS'), true);
   assert.equal(esDeOtraPlanta('[MLC] GW Área 52', 'MH2702 Correa'), false);
+  assert.equal(esDeOtraPlanta('[PP] Molino 1'), true);
+  assert.equal(esDeOtraPlanta('[PP] - Bombas Vacío'), true);
+  assert.equal(esDeOtraPlanta('[MLC] MH2401'), false);
   assert.equal(esDeOtraPlanta('', null, undefined), false);
   assert.equal(esDeOtraPlanta(['x', 'pellets norte']), true);
 });
