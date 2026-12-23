@@ -1361,6 +1361,43 @@ function renderBatteryCell(level) {
 
 const DYNAMOX_PAGE_SIZE = 50;
 let dynamoxCurrentPage = 1;
+const selectedSensorKeys = new Set();
+
+function hasActiveFilters() {
+  const search = (document.getElementById('searchInput')?.value || '').trim();
+  const area = document.getElementById('areaFilter')?.value || 'ALL';
+  const gw = document.getElementById('gatewayFilter')?.value || 'ALL';
+  const conn = document.getElementById('conexionFilter')?.value || 'ALL';
+  const sync = document.getElementById('syncFilter')?.value || 'ALL';
+  return Boolean(search || area !== 'ALL' || gw !== 'ALL' || conn !== 'ALL' || sync !== 'ALL' || quickLowBattery);
+}
+
+function updateBulkDeleteButtons(filtered, editable) {
+  const selBtn = document.getElementById('btnDeleteSelected');
+  const selLbl = document.getElementById('btnDeleteSelectedLabel');
+  const filBtn = document.getElementById('btnDeleteFiltered');
+  const filLbl = document.getElementById('btnDeleteFilteredLabel');
+
+  const validKeys = new Set(sensorsList.map((s) => s.key));
+  for (const k of Array.from(selectedSensorKeys)) {
+    if (!validKeys.has(k)) selectedSensorKeys.delete(k);
+  }
+
+  if (selBtn) {
+    const showSel = editable && selectedSensorKeys.size > 0;
+    selBtn.classList.toggle('hidden', !showSel);
+    if (selLbl) selLbl.textContent = `Eliminar seleccionados (${selectedSensorKeys.size})`;
+  }
+  if (filBtn) {
+    const showFil = editable && filtered.length > 0;
+    filBtn.classList.toggle('hidden', !showFil);
+    if (filLbl) {
+      filLbl.textContent = hasActiveFilters()
+        ? `Eliminar filtrados (${filtered.length})`
+        : `Vaciar inventario (${filtered.length})`;
+    }
+  }
+}
 
 function ensureDynamoxPaginationBar(tbody, totalRows, totalPages) {
   const tableWrap = tbody.closest('.mp-table-wrap') || tbody.closest('table')?.parentElement;
@@ -1403,15 +1440,18 @@ function renderTable() {
   updateQuickPillsState();
 
   const editable = canEdit();
+  updateBulkDeleteButtons(filtered, editable);
 
   if (!filtered.length) {
     ensureDynamoxPaginationBar(tbody, 0, 1);
+    const chkAll = document.getElementById('chkSelectAllSensors');
+    if (chkAll) { chkAll.checked = false; chkAll.indeterminate = false; }
     const emptyMsg = sensorsList.length === 0
-      ? 'No hay sensores Dynamox registrados todavía. Arrastra un <strong>Reporte Excel Dynamox</strong> arriba o usa <strong>Descargar Excel ejemplo</strong> para probar hoy mismo.'
+      ? 'No hay sensores Dynamox registrados todavía.'
       : 'No se encontraron sensores que coincidan con los filtros seleccionados.';
     tbody.innerHTML = `
       <tr>
-        <td colspan="${editable ? 10 : 9}" class="py-12 px-4 text-center text-slate-500">
+        <td colspan="${editable ? 11 : 9}" class="py-12 px-4 text-center text-slate-500">
           <i class="fa-solid fa-tower-broadcast text-slate-300 text-2xl block mb-2"></i>
           <p class="text-xs">${emptyMsg}</p>
         </td>
@@ -1425,12 +1465,25 @@ function renderTable() {
   const pageSlice = filtered.slice((dynamoxCurrentPage - 1) * DYNAMOX_PAGE_SIZE, dynamoxCurrentPage * DYNAMOX_PAGE_SIZE);
   ensureDynamoxPaginationBar(tbody, filtered.length, totalPages);
 
+  const chkAll = document.getElementById('chkSelectAllSensors');
+  if (chkAll) {
+    const checkedOnPage = pageSlice.filter((s) => selectedSensorKeys.has(s.key)).length;
+    chkAll.checked = pageSlice.length > 0 && checkedOnPage === pageSlice.length;
+    chkAll.indeterminate = checkedOnPage > 0 && checkedOnPage < pageSlice.length;
+  }
+
   tbody.innerHTML = pageSlice.map((s) => {
     const conn = CONEXION_META[s.estadoConexion] || CONEXION_META.SIN_GATEWAY;
     const daysText = s.diasTranscurridos === null ? 'Sin registro' : `${s.diasTranscurridos} día${s.diasTranscurridos === 1 ? '' : 's'}`;
     const gwLine = s.estadoConexion === 'EN_LINEA'
       ? `<div class="text-[11px] text-slate-500 mono mt-0.5 truncate max-w-[165px]" title="${escapeHtml(s.gatewayAsociado)}"><i class="fa-solid fa-wifi text-[10px] mr-1 text-emerald-600"></i>${escapeHtml(s.gatewayAsociado)}</div>`
       : `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.gatewayAsociado || 'N/A')}</div>`;
+
+    const checkCell = editable ? `
+      <td class="py-2.5 pl-3 pr-1 w-8">
+        <input type="checkbox" data-select-key="${escapeHtml(s.key)}" ${selectedSensorKeys.has(s.key) ? 'checked' : ''} aria-label="Seleccionar ${escapeHtml(s.tagEquipo)} ${escapeHtml(s.idSensor)}" class="rounded border-slate-300 cursor-pointer" />
+      </td>
+    ` : '';
 
     const actionsCell = editable ? `
       <td class="py-2.5 px-3 text-right whitespace-nowrap">
@@ -1452,6 +1505,7 @@ function renderTable() {
 
     return `
       <tr class="hover:bg-slate-50 transition" data-severity="${s.sync.severity}">
+        ${checkCell}
         <td class="py-2.5 px-3.5 whitespace-nowrap">
           <span class="${s.sync.chipClass}">
             <span class="${s.sync.dotClass}"></span>
@@ -1577,6 +1631,7 @@ function renderGatewaysPanel() {
   const offlineCount = list.length - onlineCount;
   setText('gatewaysOnlineSummary', `${onlineCount} online · ${offlineCount} offline`);
 
+  const editableGw = canEdit();
   grid.innerHTML = list.map((g) => {
     const isOff = g.connectivity === 'offline';
     const cardCls = isOff
@@ -1586,16 +1641,19 @@ function renderGatewaysPanel() {
     const statusTxt = isOff ? 'OFFLINE' : 'ONLINE';
     const statusCls = isOff ? 'text-rose-700' : 'text-emerald-700';
     return `
-      <button type="button" data-gw-filter="${escapeHtml(g.name)}" class="text-left rounded-lg border px-3 py-2 transition ${cardCls}">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold ${statusCls}">
-            <span class="w-2 h-2 rounded-full ${dotCls}"></span>${statusTxt}
-          </span>
-          <span class="text-[11px] font-extrabold text-slate-800 mono">${g.count} sens.</span>
-        </div>
-        <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
-        <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
-      </button>
+      <div class="relative group rounded-lg border transition ${cardCls}">
+        <button type="button" data-gw-filter="${escapeHtml(g.name)}" class="w-full text-left px-3 py-2">
+          <div class="flex items-center justify-between gap-1.5 ${editableGw ? 'pr-5' : ''}">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold ${statusCls}">
+              <span class="w-2 h-2 rounded-full ${dotCls}"></span>${statusTxt}
+            </span>
+            <span class="text-[11px] font-extrabold text-slate-800 mono">${g.count} sens.</span>
+          </div>
+          <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+          <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
+        </button>
+        ${editableGw ? `<button type="button" data-gw-delete="${escapeHtml(g.name)}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[10px] transition" title="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>` : ''}
+      </div>
     `;
   }).join('');
 
@@ -1606,6 +1664,31 @@ function renderGatewaysPanel() {
       const val = btn.dataset.gwFilter;
       sel.value = sel.value === val ? 'ALL' : val;
       renderTable();
+    });
+  });
+
+  grid.querySelectorAll('button[data-gw-delete]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const gwName = btn.dataset.gwDelete;
+      if (!gwName || !canEdit()) return;
+      const ok = await confirmAction({
+        title: `¿Eliminar gateway ${gwName}?`,
+        message: 'Se eliminará este gateway del registro _gateways en Firebase.',
+        confirmText: 'Eliminar gateway',
+        cancelText: 'Cancelar',
+        tone: 'danger'
+      });
+      if (!ok) return;
+      try {
+        await remove(ref(db, `${COLLECTION_PATH}/_gateways/${sanitizeKey(gwName)}`));
+        cargarSensoresDynamox(true);
+        logAudit('eliminar_gateway', gwName, 'Gateway eliminado manualmente');
+        toast(`Gateway ${gwName} eliminado.`, 'success');
+      } catch (err) {
+        console.error('Error eliminando gateway:', err);
+        toast('No se pudo eliminar el gateway en Firebase.', 'error');
+      }
     });
   });
 
@@ -1990,9 +2073,45 @@ async function deleteSensor(key) {
   }
 }
 
-// ============================================================================
-// MODAL AGREGAR / EDITAR SENSOR
-// ============================================================================
+async function deleteSensorsBatch(keys, motivoLabel, vaciarTodo = false) {
+  if (!canEdit()) {
+    toast('Tu perfil es de solo lectura.', 'warning');
+    return;
+  }
+  const uniqueKeys = Array.from(new Set(keys)).filter(Boolean);
+  if (!uniqueKeys.length) return;
+
+  const ok = await confirmAction({
+    title: vaciarTodo ? `¿Vaciar inventario (${uniqueKeys.length} sensores)?` : `¿Eliminar ${uniqueKeys.length} sensores?`,
+    message: vaciarTodo
+      ? 'Se eliminarán todos los sensores y gateways registrados en el inventario Dynamox de esta vista.'
+      : `Se eliminarán ${uniqueKeys.length} registros (${motivoLabel}) del inventario Dynamox en Firebase.`,
+    confirmText: `Eliminar ${uniqueKeys.length}`,
+    cancelText: 'Cancelar',
+    tone: 'danger'
+  });
+  if (!ok) return;
+
+  try {
+    const CHUNK = 400;
+    for (let i = 0; i < uniqueKeys.length; i += CHUNK) {
+      const patch = {};
+      uniqueKeys.slice(i, i + CHUNK).forEach((k) => { patch[k] = null; });
+      if (vaciarTodo && i === 0) {
+        patch._gateways = null;
+        patch._meta_pack = null;
+      }
+      await update(ref(db, COLLECTION_PATH), patch);
+    }
+    uniqueKeys.forEach((k) => selectedSensorKeys.delete(k));
+    cargarSensoresDynamox(true);
+    logAudit('eliminar_lote', `${uniqueKeys.length} sensores`, motivoLabel);
+    toast(`${uniqueKeys.length} sensores eliminados correctamente.`, 'success');
+  } catch (err) {
+    console.error('Error eliminando sensores en lote:', err);
+    toast('No se pudieron eliminar los sensores en Firebase.', 'error');
+  }
+}
 
 function openSensorModal(key = null) {
   if (!canEdit()) {
@@ -2615,7 +2734,51 @@ function bindEvents() {
   bindKpiCard('kpiCardAvance', openGapModal);
   document.getElementById('gapSearchInput')?.addEventListener('input', debounce(renderGapModalList, 160));
 
-  // Delegación de acciones de fila
+  // Delegación de acciones de fila y selección múltiple
+  document.getElementById('sensorsTableBody')?.addEventListener('change', (event) => {
+    const chk = event.target.closest('input[data-select-key]');
+    if (!chk) return;
+    const key = chk.getAttribute('data-select-key');
+    if (!key) return;
+    if (chk.checked) selectedSensorKeys.add(key);
+    else selectedSensorKeys.delete(key);
+    const filtered = getFilteredSensors();
+    updateBulkDeleteButtons(filtered, canEdit());
+    const chkAll = document.getElementById('chkSelectAllSensors');
+    if (chkAll) {
+      const pageKeys = Array.from(document.querySelectorAll('#sensorsTableBody input[data-select-key]')).map((el) => el.getAttribute('data-select-key'));
+      const checkedCount = pageKeys.filter((k) => selectedSensorKeys.has(k)).length;
+      chkAll.checked = pageKeys.length > 0 && checkedCount === pageKeys.length;
+      chkAll.indeterminate = checkedCount > 0 && checkedCount < pageKeys.length;
+    }
+  });
+
+  document.getElementById('chkSelectAllSensors')?.addEventListener('change', (event) => {
+    const checked = Boolean(event.target.checked);
+    document.querySelectorAll('#sensorsTableBody input[data-select-key]').forEach((chk) => {
+      const key = chk.getAttribute('data-select-key');
+      if (!key) return;
+      chk.checked = checked;
+      if (checked) selectedSensorKeys.add(key);
+      else selectedSensorKeys.delete(key);
+    });
+    updateBulkDeleteButtons(getFilteredSensors(), canEdit());
+  });
+
+  document.getElementById('btnDeleteSelected')?.addEventListener('click', () => {
+    deleteSensorsBatch(Array.from(selectedSensorKeys), 'selección manual', false);
+  });
+
+  document.getElementById('btnDeleteFiltered')?.addEventListener('click', () => {
+    const filtered = getFilteredSensors();
+    const vaciarTodo = !hasActiveFilters() && filtered.length === sensorsList.length;
+    deleteSensorsBatch(
+      filtered.map((s) => s.key),
+      vaciarTodo ? 'vaciar inventario completo' : 'filtros activos',
+      vaciarTodo
+    );
+  });
+
   document.getElementById('sensorsTableBody')?.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;

@@ -368,7 +368,15 @@ function buildNav() {
   return nav;
 }
 
+function sinNavGlobal() {
+  return Boolean(document.body && (document.body.hasAttribute('data-sin-nav-global') || document.body.classList.contains('terreno-bg')));
+}
+
 function renderShell() {
+  if (sinNavGlobal()) {
+    mountThemeToggle();
+    return;
+  }
   if (document.getElementById(NAV_ID)) {
     markActiveNav();
     mountThemeToggle();
@@ -531,8 +539,10 @@ function mountThemeToggle() {
     slot.appendChild(btn);
     updateThemeToggle();
   }
-  mountEditModeToggle();
-  mountMandanteToggle();
+  if (!sinNavGlobal()) {
+    mountEditModeToggle();
+    mountMandanteToggle();
+  }
 }
 
 // ============================================================================
@@ -578,6 +588,11 @@ function tagWriteControls(root = document) {
 }
 
 function updateEditModeToggle() {
+  if (sinNavGlobal()) {
+    document.documentElement.classList.remove('moncon-readonly');
+    document.documentElement.dataset.editMode = canUseEditMode() ? '1' : '0';
+    return;
+  }
   const btn = document.getElementById('editModeToggle');
   const active = isEditMode();
   document.documentElement.classList.toggle('moncon-readonly', !active);
@@ -1519,6 +1534,7 @@ window.MonconUI = {
 // ============================================================================
 (function initMobileNavToggle() {
   function setup() {
+    if (sinNavGlobal()) return;
     const anchor = document.querySelector('header .moncon-nav, header nav, header .max-w-\\[1500px\\], header .max-w-\\[1600px\\], header > div');
     if (!anchor || document.getElementById('monconMobileNavBtn')) return;
 

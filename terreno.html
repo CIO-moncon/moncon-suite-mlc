@@ -22,6 +22,9 @@
   <style>
     html.auth-pending body { visibility: hidden; }
     /* App exclusiva de terreno: ocultar barra global de módulos inyectada por ui.js */
+    #monconGlobalNav,
+    .moncon-topnav,
+    .moncon-modules-wrap,
     .moncon-nav,
     .moncon-nav-bar,
     nav:has(.moncon-nav-links),
@@ -306,12 +309,12 @@
   <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-22i"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-23a"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
-<body class="terreno-bg text-slate-100 min-h-screen pb-24">
+<body class="terreno-bg text-slate-100 min-h-screen pb-24" data-sin-nav-global="1">
 
   <!-- Barra superior compacta móvil -->
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3">
