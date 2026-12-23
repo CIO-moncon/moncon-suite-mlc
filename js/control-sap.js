@@ -101,6 +101,11 @@ const ESTADO_META = {
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     severity: 'warn'
   },
+  REPROG: {
+    label: 'REPROG',
+    badgeClass: 'bg-rose-600 text-white border-rose-600',
+    severity: 'crit'
+  },
   CTEC: {
     label: 'CTEC',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -404,6 +409,10 @@ function esEjecutada(o) {
 }
 function reprogVigente(o) {
   return Boolean(o && o.reprogramado) && !esEjecutada(o);
+}
+// Estado que se muestra: REPROG si está reprogramada y aún no se ejecuta.
+function estadoVisible(o) {
+  return reprogVigente(o) ? 'REPROG' : ((o && o.estadoSAP) || 'PENDIENTE');
 }
 function esPendienteOReprog(o) {
   return Boolean(o) && (o.estadoSAP === 'PENDIENTE' || reprogVigente(o));
@@ -1379,7 +1388,7 @@ function getFilteredOrders() {
 
   const list = period.filter((o) => {
     if (tipo !== 'ALL' && o.tipoOrden !== tipo) return false;
-    if (estado !== 'ALL' && o.estadoSAP !== estado) return false;
+    if (estado !== 'ALL' && estadoVisible(o) !== estado) return false;
     if (adjunto === 'CON' && !o.tieneAdjunto) return false;
     if (adjunto === 'SIN' && o.tieneAdjunto) return false;
 
@@ -1996,14 +2005,16 @@ function renderTable() {
 
   pintarFilasPorTandas(tbody, filtered, (o) => {
     const tipo = TIPO_META[o.tipoOrden] || TIPO_META.PMS_PROGRAMADO;
-    const est = ESTADO_META[o.estadoSAP] || ESTADO_META.PENDIENTE;
+    const estVis = estadoVisible(o);
+    const est = ESTADO_META[estVis] || ESTADO_META.PENDIENTE;
     const isNotified = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
 
     const estadoControl = editable
       ? `<select data-inline-action="estado" data-key="${escapeHtml(o.key)}" class="rounded-md border px-2 py-1 text-[11px] font-bold mono cursor-pointer focus:outline-none ${est.badgeClass}">
-           <option value="PENDIENTE" ${o.estadoSAP === 'PENDIENTE' ? 'selected' : ''}>PENDIENTE</option>
-           <option value="NOTI" ${o.estadoSAP === 'NOTI' ? 'selected' : ''}>NOTI</option>
-           <option value="CTEC" ${o.estadoSAP === 'CTEC' ? 'selected' : ''}>CTEC</option>
+           <option value="PENDIENTE" ${estVis === 'PENDIENTE' ? 'selected' : ''}>PENDIENTE</option>
+           <option value="REPROG" ${estVis === 'REPROG' ? 'selected' : ''}>REPROG</option>
+           <option value="NOTI" ${estVis === 'NOTI' ? 'selected' : ''}>NOTI</option>
+           <option value="CTEC" ${estVis === 'CTEC' ? 'selected' : ''}>CTEC</option>
          </select>`
       : `<span class="inline-flex px-2 py-0.5 rounded-md border text-[11px] font-bold mono ${est.badgeClass}">${escapeHtml(est.label)}</span>`;
 
@@ -2799,7 +2810,7 @@ async function exportOperationalSapPdf() {
       `${o.tagEquipo} (${o.area})`,
       o.descripcionTrabajo || '—',
       o.motivoDesviacion || 'Sin motivo asignado',
-      reprogVigente(o) ? 'REPROG' : o.estadoSAP
+      estadoVisible(o)
     ]);
     const reprogHighlight = {};
     reprogList.forEach((_, idx) => { reprogHighlight[idx] = 'critical'; });
@@ -2834,7 +2845,7 @@ async function exportOperationalSapPdf() {
         formatDateCL(getOrderDateYMD(o)),
         `${o.tagEquipo} (${o.area})`,
         o.descripcionTrabajo || '—',
-        o.estadoSAP,
+        estadoVisible(o),
         o.tieneAdjunto ? 'OK' : 'FALTA'
       ];
     });
@@ -2880,7 +2891,7 @@ async function exportOperationalSapPdf() {
       o.semanaPlanificada,
       `${o.tagEquipo} (${o.area})`,
       (TIPO_META[o.tipoOrden] || {}).short || o.tipoOrden,
-      o.estadoSAP,
+      estadoVisible(o),
       o.tieneAdjunto ? 'SI' : 'NO',
       o.descripcionTrabajo || '—',
       o.motivoDesviacion || '—'
@@ -3172,7 +3183,7 @@ async function exportExecutiveSapPdf() {
           formatDateCL(getOrderDateYMD(o)),
           `${o.tagEquipo} (${o.area})`,
           o.descripcionTrabajo || '—',
-          o.estadoSAP,
+          estadoVisible(o),
           o.tieneAdjunto ? 'SI' : 'NO'
         ])
       }
@@ -3192,7 +3203,7 @@ async function exportExecutiveSapPdf() {
         `${o.tagEquipo} (${o.area})`,
         o.descripcionTrabajo || '—',
         o.tipoOrden === 'EMERGENTE' ? 'Emerg.' : o.tipoOrden === 'CORRECTIVO' ? 'Corr.' : 'PMS',
-        o.estadoSAP,
+        estadoVisible(o),
         o.tieneAdjunto ? 'SI' : 'NO',
         o.motivoDesviacion || (reprogVigente(o) ? 'Reprogramado' : '—')
       ]),
@@ -3770,8 +3781,14 @@ async function openWhatsappModal() {
     if (!sel) return;
     const { inlineAction, key } = sel.dataset;
     if (inlineAction === 'estado') {
-      const estadoSAP = normalizeEstadoSAP(sel.value);
-      patchOrderField(key, { estadoSAP }, 'estado_sap', `Estado SAP cambiado a ${estadoSAP}`);
+      if (sel.value === 'REPROG') {
+        patchOrderField(key, { estadoSAP: 'PENDIENTE', reprogramado: true }, 'estado_sap', 'Estado cambiado a REPROG');
+      } else {
+        const estadoSAP = normalizeEstadoSAP(sel.value);
+        // Pasar a PENDIENTE a mano la saca de reprogramación; NOTI/CTEC la limpia en patchOrderField.
+        const patch = estadoSAP === 'PENDIENTE' ? { estadoSAP, reprogramado: false } : { estadoSAP };
+        patchOrderField(key, patch, 'estado_sap', `Estado SAP cambiado a ${estadoSAP}`);
+      }
     } else if (inlineAction === 'motivo') {
       const motivoDesviacion = sel.value.trim();
       patchOrderField(key, { motivoDesviacion }, 'motivo_desviacion', motivoDesviacion || 'Sin motivo');
