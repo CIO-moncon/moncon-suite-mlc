@@ -54,7 +54,7 @@ export function moduloDePagina(path = location.pathname) {
 }
 
 // Módulos que aceptan varios archivos juntos (carga masiva con una sola revisión).
-export const MODULOS_LOTE = new Set(['aceite', 'mediciones']);
+export const MODULOS_LOTE = new Set(['aceite', 'mediciones', 'dynamox']);
 
 // ---------------------------------------------------------------------------
 // Modo "embebido": la página Importar abre el módulo dentro de un marco

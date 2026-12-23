@@ -25,7 +25,7 @@ test('Aceite y Mediciones TAG aceptan varios archivos con una sola revisión', (
 
 test('la cola de Importar entrega juntos los archivos de Aceite y Mediciones', async () => {
   const cola = leer('../js/importar-cola.js');
-  assert.match(cola, /MODULOS_LOTE = new Set\(\['aceite', 'mediciones'\]\)/);
+  assert.match(cola, /MODULOS_LOTE = new Set\(\['aceite', 'mediciones', 'dynamox'\]\)/);
 });
 
 test('fecha como serial de Excel en texto se convierte y "Valores normales." no es cabecera', () => {

@@ -66,6 +66,16 @@
       </label>
       <input id="impFiles" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" class="sr-only" />
       <p id="impEstado" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite"></p>
+      <div id="impProgresoWrap" class="hidden mt-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 space-y-1.5" role="status" aria-live="polite">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span id="impProgresoTitulo" class="font-bold text-slate-800">Procesando archivos…</span>
+          <span id="impProgresoPct" class="mono font-bold text-slate-700">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+          <div id="impProgresoBar" class="h-full bg-blue-600 rounded-full transition-all duration-200" style="width:0%"></div>
+        </div>
+        <p id="impProgresoDetalle" class="text-[11px] text-slate-500"></p>
+      </div>
     </section>
 
     <section id="impListaWrap" class="glass-card rounded-xl p-5 hidden">
@@ -79,14 +89,17 @@
           <button id="impIniciar" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white">Importar en orden</button>
         </div>
       </div>
+      <div id="impResumenLote" class="hidden mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700" role="status" aria-live="polite"></div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs">
           <thead>
             <tr class="text-left text-slate-500">
               <th scope="col" class="py-2 pr-3 font-semibold">Archivo</th>
               <th scope="col" class="py-2 pr-3 font-semibold">Módulo</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Registros</th>
               <th scope="col" class="py-2 pr-3 font-semibold">Seguridad</th>
               <th scope="col" class="py-2 pr-3 font-semibold">Por qué</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Estado</th>
               <th scope="col" class="py-2 font-semibold"><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
@@ -161,11 +174,23 @@
     <section class="glass-card rounded-xl p-5" data-roles="administrador,analista">
       <h2 class="text-sm font-bold text-slate-900">Deshacer la última importación</h2>
       <p class="text-xs text-slate-500 mt-0.5 mb-3">Quita lo que agregó la última carga del módulo y devuelve lo que cambió a como estaba.</p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" data-deshacer="ciclos" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Ciclos</button>
-        <button type="button" data-deshacer="sap" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Control SAP</button>
-        <button type="button" data-deshacer="aceite" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Análisis de aceite</button>
-        <button type="button" data-deshacer="dynamox" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Sensores Dynamox</button>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="flex flex-col gap-1">
+          <button type="button" data-deshacer="ciclos" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Ciclos</button>
+          <span data-deshacer-info="ciclos" class="text-[11px] text-slate-500 px-2"></span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <button type="button" data-deshacer="sap" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Control SAP</button>
+          <span data-deshacer-info="sap" class="text-[11px] text-slate-500 px-2"></span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <button type="button" data-deshacer="aceite" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Análisis de aceite</button>
+          <span data-deshacer-info="aceite" class="text-[11px] text-slate-500 px-2"></span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <button type="button" data-deshacer="dynamox" class="px-3 py-2 rounded-full text-xs font-semibold border border-slate-300 text-slate-700">Sensores Dynamox</button>
+          <span data-deshacer-info="dynamox" class="text-[11px] text-slate-500 px-2"></span>
+        </div>
       </div>
     </section>
 
@@ -181,6 +206,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./js/importar.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/importar.js?v=2026-12-23a"></script>
 </body>
 </html>
