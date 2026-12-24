@@ -1408,19 +1408,8 @@ function getFilteredOrders() {
     return true;
   });
 
-  // Orden: Semana más reciente primero, luego de Lunes a Viernes (y fin de semana),
+  // Orden: por fecha, de la más antigua a la más reciente (sin fecha al final),
   // luego por prioridad (Pendientes/Reprog -> NOTI -> CTEC), área y TAG
-  const getWeekdayInfo = (ymd) => {
-    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return { order: 99, label: '' };
-    const [y, m, d] = ymd.split('-').map(Number);
-    const dt = new Date(y, m - 1, d);
-    if (Number.isNaN(dt.getTime())) return { order: 99, label: '' };
-    const jsDay = dt.getDay(); // 0=Dom, 1=Lun, ..., 5=Vie, 6=Sáb
-    const order = jsDay === 0 ? 7 : jsDay; // Lun=1, Mar=2, Mié=3, Jue=4, Vie=5, Sáb=6, Dom=7
-    const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-    return { order, label: names[jsDay] || '' };
-  };
-
   const priority = (o) => {
     if (esPendienteOReprog(o)) return 0;
     if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) return 1;
@@ -1433,12 +1422,12 @@ function getFilteredOrders() {
     const ymdA = getOrderDateYMD(a);
     const ymdB = getOrderDateYMD(b);
     return (
-      weekSortValue(b.semanaPlanificada) - weekSortValue(a.semanaPlanificada) ||
-      getWeekdayInfo(ymdA).order - getWeekdayInfo(ymdB).order ||
+      (ymdA ? 0 : 1) - (ymdB ? 0 : 1) ||
       String(ymdA || '').localeCompare(String(ymdB || '')) ||
+      weekSortValue(a.semanaPlanificada) - weekSortValue(b.semanaPlanificada) ||
       priority(a) - priority(b) ||
-      a.area.localeCompare(b.area) ||
-      a.tagEquipo.localeCompare(b.tagEquipo)
+      String(a.area || '').localeCompare(String(b.area || '')) ||
+      String(a.tagEquipo || '').localeCompare(String(b.tagEquipo || ''))
     );
   });
 
