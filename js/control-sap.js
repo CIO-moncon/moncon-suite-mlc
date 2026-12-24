@@ -1379,6 +1379,32 @@ function getPeriodOrders() {
   });
 }
 
+// Orden único de pantalla, CSV y PDF: por fecha, de la más antigua a la más reciente
+// (sin fecha al final), luego semana, prioridad (Pendientes/Reprog -> NOTI -> CTEC), área y TAG.
+function prioridadOrden(o) {
+  if (esPendienteOReprog(o)) return 0;
+  if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) return 1;
+  if (o.estadoSAP === 'NOTI') return 2;
+  if (o.estadoSAP === 'CTEC' && !o.tieneAdjunto) return 3;
+  return 4;
+}
+
+function ordenarComoPantalla(orders) {
+  return [...orders].sort((a, b) => {
+    const ymdA = getOrderDateYMD(a);
+    const ymdB = getOrderDateYMD(b);
+    return (
+      (ymdA ? 0 : 1) - (ymdB ? 0 : 1) ||
+      String(ymdA || '').localeCompare(String(ymdB || '')) ||
+      weekSortValue(a.semanaPlanificada) - weekSortValue(b.semanaPlanificada) ||
+      prioridadOrden(a) - prioridadOrden(b) ||
+      String(a.area || '').localeCompare(String(b.area || '')) ||
+      String(a.tagEquipo || '').localeCompare(String(b.tagEquipo || '')) ||
+      String(a.numeroOrden || '').localeCompare(String(b.numeroOrden || ''))
+    );
+  });
+}
+
 function getFilteredOrders() {
   const period = getPeriodOrders();
   const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
@@ -1408,30 +1434,7 @@ function getFilteredOrders() {
     return true;
   });
 
-  // Orden: por fecha, de la más antigua a la más reciente (sin fecha al final),
-  // luego por prioridad (Pendientes/Reprog -> NOTI -> CTEC), área y TAG
-  const priority = (o) => {
-    if (esPendienteOReprog(o)) return 0;
-    if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) return 1;
-    if (o.estadoSAP === 'NOTI') return 2;
-    if (o.estadoSAP === 'CTEC' && !o.tieneAdjunto) return 3;
-    return 4;
-  };
-
-  list.sort((a, b) => {
-    const ymdA = getOrderDateYMD(a);
-    const ymdB = getOrderDateYMD(b);
-    return (
-      (ymdA ? 0 : 1) - (ymdB ? 0 : 1) ||
-      String(ymdA || '').localeCompare(String(ymdB || '')) ||
-      weekSortValue(a.semanaPlanificada) - weekSortValue(b.semanaPlanificada) ||
-      priority(a) - priority(b) ||
-      String(a.area || '').localeCompare(String(b.area || '')) ||
-      String(a.tagEquipo || '').localeCompare(String(b.tagEquipo || ''))
-    );
-  });
-
-  return list;
+  return ordenarComoPantalla(list);
 }
 
 function computeKpis(periodOrders) {
@@ -2788,7 +2791,7 @@ async function exportOperationalSapPdf() {
   const sections = [];
 
   // Sección 1: Tabla exclusiva de PMS Pendientes para Reprogramación (REPROG)
-  const reprogList = period.filter((o) =>
+  const reprogList = filtered.filter((o) =>
     reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP !== 'NOTI' && o.estadoSAP !== 'CTEC')
   );
   if (reprogList.length > 0) {
@@ -2823,7 +2826,7 @@ async function exportOperationalSapPdf() {
   }
 
   // Sección 2: Listado de Órdenes Emergentes del período
-  const emergList = period.filter((o) => o.tipoOrden === 'EMERGENTE');
+  const emergList = filtered.filter((o) => o.tipoOrden === 'EMERGENTE');
   if (emergList.length > 0) {
     const emergHighlight = {};
     const emergRows = emergList.map((o, idx) => {
@@ -2858,8 +2861,8 @@ async function exportOperationalSapPdf() {
   }
 
   // Sección 3: Control de Adjuntos Técnicos (NOTI sin adjunto) y Cierres CTEC
-  const missingAdj = period.filter((o) => (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto);
-  const notiNoCtec = period.filter((o) => o.estadoSAP === 'NOTI');
+  const missingAdj = filtered.filter((o) => (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto);
+  const notiNoCtec = filtered.filter((o) => o.estadoSAP === 'NOTI');
   sections.push({
     heading: 'Cumplimiento de adjuntos técnicos y cierres CTEC',
     tone: (missingAdj.length > 0 || notiNoCtec.length > 0) ? 'warning' : 'normal',
@@ -2876,13 +2879,14 @@ async function exportOperationalSapPdf() {
     else if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) detailHighlight[idx] = 'warning';
 
     return [
-      o.numeroOrden,
       o.semanaPlanificada,
+      formatDateCL(getOrderDateYMD(o)),
+      o.numeroAviso ? `${o.numeroOrden} / ${o.numeroAviso}` : o.numeroOrden,
       `${o.tagEquipo} (${o.area})`,
+      o.descripcionTrabajo || '—',
       (TIPO_META[o.tipoOrden] || {}).short || o.tipoOrden,
       estadoVisible(o),
       o.tieneAdjunto ? 'SI' : 'NO',
-      o.descripcionTrabajo || '—',
       o.motivoDesviacion || '—'
     ];
   });
@@ -2890,8 +2894,8 @@ async function exportOperationalSapPdf() {
   sections.push({
     heading: `Detalle Operativo de Órdenes SAP (${filtered.length} en vista)`,
     table: {
-      headers: ['Orden', 'Semana', 'Equipo / Área', 'Tipo', 'Estado', 'Adj.', 'Descripción', 'Motivo'],
-      widths: [1.2, 1.1, 1.45, 0.8, 0.9, 0.55, 2.55, 1.5],
+      headers: ['Semana', 'Fecha', 'Orden / aviso', 'Área / Equipo', 'Descripción del Trabajo', 'Tipo', 'Estado SAP', 'Adj.', 'Motivo Desviación'],
+      widths: [0.95, 0.85, 1.35, 1.25, 2.4, 0.65, 0.85, 0.5, 1.45],
       rows: detailRows,
       highlight: detailHighlight
     }
@@ -2954,7 +2958,7 @@ async function exportOperationalSapPdf() {
 
 // BOTÓN 2: PDF RESUMEN EJECUTIVO (CIERRE DE PERÍODO / ESTADÍSTICAS)
 async function exportExecutiveSapPdf() {
-  const period = getPeriodOrders();
+  const period = ordenarComoPantalla(getPeriodOrders());
   if (!period.length) {
     toast('No hay órdenes SAP en el período seleccionado para generar el PDF Resumen Ejecutivo.', 'warning');
     return;
