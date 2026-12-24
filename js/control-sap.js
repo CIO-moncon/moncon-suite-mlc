@@ -15,7 +15,7 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
-import { ensureXLSX, ensureChart, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -2738,40 +2738,6 @@ function getStatusPillForKpis(k) {
   return { text: `META CUMPLIDA (${k.adherenciaPct.toFixed(1)}%)`, tone: 'normal' };
 }
 
-/**
- * Renderiza un gráfico Chart.js en un canvas fuera de pantalla con fondo blanco sólido (#FFFFFF)
- * y tipografía oscura (#0F172A), independiente de si la UI está en Modo Sala (oscuro).
- */
-function captureCleanWhiteChart(chartConfig, width = 1100, height = 430) {
-  if (!window.Chart) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  const whiteBgPlugin = {
-    id: 'monconPdfWhiteBg',
-    beforeDraw(chart) {
-      const c = chart.ctx;
-      c.save();
-      c.fillStyle = '#FFFFFF';
-      c.fillRect(0, 0, chart.width, chart.height);
-      c.restore();
-    }
-  };
-
-  const configClone = {
-    ...chartConfig,
-    plugins: [...(chartConfig.plugins || []), whiteBgPlugin]
-  };
-
-  const tempChart = new window.Chart(ctx, configClone);
-  const dataUrl = canvas.toDataURL('image/png', 1.0);
-  tempChart.destroy();
-  return { dataUrl, width, height };
-}
-
 // BOTÓN 1: PDF OPERATIVO (PMS & REPROGRAMACIÓN)
 async function exportOperationalSapPdf() {
   const period = getPeriodOrders();
@@ -3056,65 +3022,10 @@ async function exportExecutiveSapPdf() {
   ]);
   weeklyHighlight[weeklyRows.length - 1] = 'info';
 
-  // Captura limpia de ambos gráficos sobre fondo blanco sólido (#FFFFFF)
-  const pdfTextColor = '#0F172A';
-  const pdfGridColor = '#E2E8F0';
-  const adherenceSource = sortedWeeks.length > 1
-    ? period
-    : ordersList.filter((o) => {
-        const area = document.getElementById('areaFilter')?.value || 'ALL';
-        return area === 'ALL' || o.area === area;
-      });
-  const adherenceCfg = buildAdherenceChartConfig(adherenceSource, {
-    textColor: pdfTextColor,
-    gridColor: pdfGridColor,
-    scale: 1.15,
-    dpr: 2,
-    animation: false,
-    limit: sortedWeeks.length > 1 ? 0 : 10
-  });
-  const paretoCfg = buildParetoChartConfig(period, {
-    textColor: pdfTextColor,
-    gridColor: pdfGridColor,
-    scale: 1.15,
-    dpr: 2,
-    animation: false
-  });
-
-  await ensureChart().catch(() => null);
-  const adherenceImg = captureCleanWhiteChart(adherenceCfg.config, 1100, 420);
-  const paretoImg = captureCleanWhiteChart(paretoCfg.config, 1100, 420);
-
-  // Causa principal de desviación para el resumen gerencial
-  const topCause = paretoCfg.sorted.length
-    ? `${paretoCfg.sorted[0][0]} (${paretoCfg.sorted[0][1]} caso${paretoCfg.sorted[0][1] === 1 ? '' : 's'})`
-    : 'Sin desviaciones registradas';
-
+  // Contenido del informe consolidado: KPI (cabecera), comparativa semana a semana
+  // y órdenes del período tal cual se ven en pantalla, en ese orden.
   const sections = [];
 
-  // Primero: órdenes tal cual se ven en pantalla (mismos filtros, columnas y orden)
-  const enPantalla = getFilteredOrders();
-  sections.push({
-    heading: `Órdenes del período (${enPantalla.length} en vista)`,
-    note: 'Mismas órdenes, columnas y orden que la tabla de Control SAP en pantalla.',
-    table: tablaDetalleComoPantalla(enPantalla)
-  });
-
-  // Sección 1: Resumen Gerencial de Adherencia
-  sections.push({
-    heading: 'Resumen gerencial de adherencia y gestión',
-    tone: statusPill.tone,
-    paragraphs: [
-      {
-        text: `Durante ${pInfo.label} (${areaText}), la adherencia al programa PMS alcanzó ${k.pmsTotal > 0 ? `${k.adherenciaPct.toFixed(1)}%` : 'N/A'} (${k.pmsExec} de ${k.pmsTotal} órdenes PMS ejecutadas) frente a una meta definida de ${metaKpi}%.`,
-        bold: true
-      },
-      `Se registraron ${k.notifiedTotal} órdenes ejecutadas en total (NOTI + CTEC), con ${k.adjuntosPct.toFixed(1)}% de cumplimiento en adjuntos técnicos (${k.withAttachment} con respaldo / ${k.withoutAttachment} sin adjunto) y ${k.ctecTotal} cierres técnicos CTEC completos.`,
-      `Se atendieron ${k.emergentesExec} de ${k.emergentesTotal} órdenes emergentes fuera de programa y quedaron ${k.reprogTotal} órdenes en bandeja de reprogramación. Principal causa de desviación: ${topCause}.`
-    ]
-  });
-
-  // Sección 2: Tabla Comparativa Semana a Semana
   sections.push({
     heading: `Comparativa Semana a Semana (${sortedWeeks.length} semana${sortedWeeks.length === 1 ? '' : 's'})`,
     note: 'Evolución semanal de adherencia PMS, cumplimiento de adjuntos técnicos, cierres CTEC, emergentes y reprogramaciones.',
@@ -3126,93 +3037,12 @@ async function exportExecutiveSapPdf() {
     }
   });
 
-  // Sección 3: Gráfico Tendencia de Adherencia
-  if (adherenceImg) {
-    sections.push({
-      heading: 'Tendencia de Adherencia PMS vs. Meta',
-      image: {
-        dataUrl: adherenceImg.dataUrl,
-        width: adherenceImg.width,
-        height: adherenceImg.height,
-        caption: `Evolución porcentual de adherencia semanal vs. Meta KPI (${metaKpi}%) · ${pInfo.label}.`
-      }
-    });
-  }
-
-  // Sección 4: Gráfico Pareto de Causas de Desviación
-  if (paretoImg) {
-    sections.push({
-      heading: 'Pareto de causas de desviación / reprogramación',
-      image: {
-        dataUrl: paretoImg.dataUrl,
-        width: paretoImg.width,
-        height: paretoImg.height,
-        caption: `Distribución de causas y porcentaje acumulado sobre ${paretoCfg.caseCount} orden(es) con desviación en ${pInfo.label}.`
-      }
-    });
-  }
-
-  // Sección 5: Consolidado de Trabajos Ejecutados y Emergentes por Área
-  const areaMap = new Map();
-  period.forEach((o) => {
-    const a = o.area || 'PLANTA';
-    if (!areaMap.has(a)) areaMap.set(a, { pmsTotal: 0, pmsExec: 0, emergTotal: 0, emergExec: 0, ctec: 0, reprog: 0 });
-    const entry = areaMap.get(a);
-    const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
-    if (o.tipoOrden === 'PMS_PROGRAMADO') {
-      entry.pmsTotal += 1;
-      if (isExec) entry.pmsExec += 1;
-    } else if (o.tipoOrden === 'EMERGENTE') {
-      entry.emergTotal += 1;
-      if (isExec) entry.emergExec += 1;
-    }
-    if (o.estadoSAP === 'CTEC') entry.ctec += 1;
-    if (reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) entry.reprog += 1;
-  });
-
-  const areaRows = Array.from(areaMap.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([areaCode, d]) => {
-      const adh = d.pmsTotal > 0 ? `${(Math.round((d.pmsExec / d.pmsTotal) * 1000) / 10).toFixed(1)}%` : '—';
-      return [
-        areaCode,
-        String(d.pmsTotal),
-        String(d.pmsExec),
-        adh,
-        `${d.emergExec}/${d.emergTotal}`,
-        String(d.ctec),
-        String(d.reprog)
-      ];
-    });
-
+  const enPantalla = getFilteredOrders();
   sections.push({
-    heading: 'Consolidado de trabajos ejecutados y emergentes por área',
-    table: {
-      headers: ['Área', 'PMS Prog.', 'PMS Ejec.', '% Adherencia', 'Emerg. Ejec/Tot', 'CTEC', 'Reprog.'],
-      widths: [1.3, 1.0, 1.0, 1.15, 1.35, 0.9, 0.9],
-      rows: areaRows
-    }
+    heading: `Órdenes del período (${enPantalla.length} en vista)`,
+    note: 'Mismas órdenes, columnas y orden que la tabla de Control SAP en pantalla.',
+    table: tablaDetalleComoPantalla(enPantalla)
   });
-
-  // Sub-listado de trabajos emergentes ejecutados o registrados en el período
-  const emergentes = period.filter((o) => o.tipoOrden === 'EMERGENTE');
-  if (emergentes.length > 0) {
-    sections.push({
-      heading: `Detalle Consolidado de Emergentes (${emergentes.length})`,
-      table: {
-        headers: ['Orden SAP', 'Fecha', 'Equipo / Área', 'Descripción del Trabajo', 'Estado', 'Adj.'],
-        widths: [1.15, 1.0, 1.4, 3.2, 0.85, 0.65],
-        rows: emergentes.map((o) => [
-          o.numeroOrden,
-          formatDateCL(getOrderDateYMD(o)),
-          `${o.tagEquipo} (${o.area})`,
-          o.descripcionTrabajo || '—',
-          estadoVisible(o),
-          o.tieneAdjunto ? 'SI' : 'NO'
-        ])
-      }
-    });
-  }
 
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
   const identidad = CONFIG_PLANTA.identidad || {};
