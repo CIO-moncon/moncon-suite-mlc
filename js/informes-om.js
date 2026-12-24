@@ -12,7 +12,7 @@ import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectu
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-22j';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
@@ -1617,13 +1617,21 @@ async function emitOfficialPdf(report) {
   // Aviso de Componentes Reemplazados (Nueva Línea Base)
   const replaced = lecturas.filter((l) => l.cambioInfo && l.cambioInfo.fecha);
   if (replaced.length) {
+    // Línea cronológica: del reemplazo más antiguo al más reciente.
     sections.push({
-      heading: 'Aviso de componentes reemplazados (nueva línea base)',
-      tone: 'info',
-      paragraphs: [
-        { text: 'Los siguientes componentes cuentan con reemplazo reciente registrado en bitácora. La comparación histórica parte desde la fecha de instalación del componente nuevo:', bold: true },
-        ...replaced.map((l) => `- ${l.componenteNombre}: Reemplazado el ${formatDateBusiness(l.cambioInfo.fecha)}${l.cambioInfo.om ? ` (OM ${l.cambioInfo.om})` : ''}. Motivo: ${l.cambioInfo.motivo || 'Reemplazo programado'}.`)
-      ]
+      heading: 'Componentes reemplazados (nueva línea base)',
+      timeline: {
+        items: replaced
+          .slice()
+          .sort((a, b) => String(a.cambioInfo.fecha).localeCompare(String(b.cambioInfo.fecha)))
+          .map((l) => ({
+            fecha: formatDateBusiness(l.cambioInfo.fecha),
+            titulo: `${l.componenteNombre}${l.cambioInfo.om ? ` · OM ${l.cambioInfo.om}` : ''}`,
+            detalle: `Motivo: ${l.cambioInfo.motivo || 'Reemplazo programado'}`,
+            tone: 'info'
+          })),
+        note: 'La comparación histórica de cada componente parte desde la fecha de instalación del componente nuevo.'
+      }
     });
   }
 
@@ -1668,6 +1676,7 @@ async function emitOfficialPdf(report) {
   const fileName = `Informe_OM_${sanitizeKey(report.numeroOrden || 'SINOM')}_${report.mh}_${report.fechaInspeccion}.pdf`;
 
   return generateCorporatePdf({
+    unaHoja: true,
     title: `Informe Técnico OM ${report.numeroOrden} · ${report.mh}`,
     subtitle: `${CONFIG_PLANTA.identidad.organizacion} · ${CONFIG_PLANTA.identidad.planta} · Respaldo Técnico SAP`,
     fileName,

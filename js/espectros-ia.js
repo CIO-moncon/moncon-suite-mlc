@@ -12,7 +12,7 @@ import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-22j';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';
 import { escapeHtml } from './utils.js?v=2026-12-22f';
@@ -787,6 +787,7 @@ async function exportSpectralPdf() {
 
   try {
     await generateCorporatePdf({
+      unaHoja: true,
       title: `Ficha de Diagnóstico Espectral IA — ${currentAnalysis.mh}`,
       subtitle: `${CONFIG_PLANTA.identidad.organizacion} · ${CONFIG_PLANTA.identidad.planta} · Análisis Asistido Pancha IA`,
       fileName: `Ficha-Espectral-IA-${currentAnalysis.mh}-${currentAnalysis.fechaNegocio}.pdf`,

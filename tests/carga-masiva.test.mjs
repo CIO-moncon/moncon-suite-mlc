@@ -50,10 +50,11 @@ test('aceite: siete bloques fijos en orden', () => {
   assert.match(src, /groups\.sort\(\(a, b\) => ordenBloque\(a\.name\) - ordenBloque\(b\.name\)\)/);
 });
 
-test('aceite PDF: una tabla por bloque, en el mismo orden que la pantalla', () => {
+test('aceite PDF: cada bloque es un subtítulo de la tabla, en el mismo orden que la pantalla', () => {
   const src = leer('../js/analisis-aceite.js');
   assert.match(src, /bloquesPdf\.sort\(\(a, b\) => ordenBloquePdf\(a\.nombre\) - ordenBloquePdf\(b\.nombre\)\)/);
-  assert.match(src, /\.\.\.bloquesPdf\.filter\(\(b\) => b\.rows\.length\)\.map/);
+  assert.match(src, /bloquesPdf\.filter\(\(b\) => b\.rows\.length\)\.forEach\(\(b\) => \{\s*filas\.push\(\{ grupo: b\.nombre \}\)/);
+  assert.match(src, /unaHoja: true/);
 });
 
 test('aceite y mediciones: el equipo se abre al escribirlo y sin bajar todo el histórico en vivo', () => {

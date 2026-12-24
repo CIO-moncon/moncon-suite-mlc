@@ -9,7 +9,7 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-22j';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
@@ -2501,7 +2501,7 @@ async function exportCoPdf() {
 
   const rangePillTxt = ($('coRulActiveRangePill') && $('coRulActiveRangePill').textContent.replace('↑', '').trim()) || 'Todo el historial';
   const hitos = getEquipoHitos(mh);
-  const hitosSummary = hitos.length ? hitos.map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ') : 'Sin hitos registrados';
+  const hitosSummary = hitos.length ? `${hitos.length} registrado${hitos.length === 1 ? '' : 's'} (detalle en la línea cronológica)` : 'Sin hitos registrados';
 
   const correlations = Array.from(document.querySelectorAll('#coCorrelationsList li')).map((li) => li.textContent.trim()).filter(Boolean);
   const actions = Array.from(document.querySelectorAll('#coActionsList li')).map((li) => li.textContent.trim()).filter(Boolean);
@@ -2639,6 +2639,16 @@ async function exportCoPdf() {
     });
   }
 
+  // Hitos y cambios del equipo en línea cronológica (del más antiguo al más reciente).
+  if (hitos.length) {
+    sections.push({
+      heading: 'Hitos y cambios del equipo',
+      timeline: {
+        items: hitos.map((h) => ({ fecha: h.fecha || 's/f', titulo: h.nota || 'Hito', tone: 'info' }))
+      }
+    });
+  }
+
   if (hallazgos.length) {
     const hRows = hallazgos.slice(0, 20);
     const hHi = {};
@@ -2686,6 +2696,7 @@ async function exportCoPdf() {
 
   try {
     await generateCorporatePdf({
+      unaHoja: true,
       title: `Centro de Operaciones 360° · ${mh}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'}`,
       fileName: `Operaciones_360_${mh}_${stamp}.pdf`,

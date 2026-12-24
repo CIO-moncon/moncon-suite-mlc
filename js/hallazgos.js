@@ -10,7 +10,7 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-22j';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';

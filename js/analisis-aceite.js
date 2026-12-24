@@ -8,7 +8,7 @@
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-22q';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
@@ -2130,7 +2130,6 @@ async function exportOilPdf() {
   let critCount = 0;
   let warnCount = 0;
   const rows = [];
-  const highlight = {};
   const last4 = getLast4SamplesWindow(comp, activeSampleIdx);
 
   const metaPdfRows = [
@@ -2176,6 +2175,11 @@ async function exportOilPdf() {
       const val = w.sample.values && w.sample.values[v.key];
       return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '-';
     });
+    // Variable sin dato en ninguna de las muestras mostradas: no ocupa espacio en el PDF.
+    if (vals4.every((x) => x === '-')) {
+      delete blq.highlight[blq.rows.length];
+      return;
+    }
     blq.rows.push([varLabel, ...vals4, limText, stateLabel]);
   });
 
@@ -2205,40 +2209,49 @@ async function exportOilPdf() {
       paragraphs: recommendationText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
     }] : []),
     ...(Array.isArray(comp.eventos) && comp.eventos.length ? [{
+      // Línea cronológica: de la intervención más antigua a la más reciente.
       heading: 'Historial de intervenciones (cambios de aceite / reductor)',
-      paragraphs: comp.eventos
-        .slice()
-        .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
-        .map((ev) => `${formatDisplayDate(ev.fecha)} · ${(EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo}${ev.nota ? ` — ${ev.nota}` : ''}`)
+      timeline: {
+        items: comp.eventos
+          .slice()
+          .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'))
+          .map((ev) => ({
+            fecha: ev.fecha ? formatDisplayDate(ev.fecha) : 's/f',
+            titulo: (EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo || 'Intervención',
+            detalle: ev.nota || '',
+            tone: ev.tipo === 'cambio_reductor' ? 'critical' : ev.tipo === 'cambio_aceite' ? 'warning' : 'info'
+          }))
+      }
     }] : []),
-    {
-      heading: `Resultados de Laboratorio · Últimas ${last4.length} Muestras · Datos de la muestra`,
-      table: {
-        headers: [
-          'DATO',
-          ...last4.map((w) => `${w.isActual ? 'ACTUAL' : 'ANT.'} (${w.sample.fecha || '-'})`),
-          '-',
-          '-'
-        ],
-        rows,
-        widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
-        highlight
-      }
-    },
-    ...bloquesPdf.filter((b) => b.rows.length).map((b) => ({
-      heading: b.nombre,
-      table: {
-        headers: [
-          'PARÁMETRO',
-          ...last4.map((w) => `${w.isActual ? 'ACTUAL' : 'ANT.'} (${w.sample.fecha || '-'})`),
-          'LÍM. ALERTA/CRÍT.',
-          'ESTADO'
-        ],
-        rows: b.rows,
-        widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
-        highlight: b.highlight
-      }
-    }))
+    // Datos de la muestra y los 7 bloques en una sola tabla con subtítulos,
+    // para que el informe del equipo ocupe lo menos posible (idealmente una hoja).
+    (() => {
+      const filas = [{ grupo: 'Datos de la muestra' }, ...rows.map((r) => [String(r[0]).replace(/^Datos · /, ''), ...r.slice(1)])];
+      const resaltado = {};
+      let n = rows.length;
+      bloquesPdf.filter((b) => b.rows.length).forEach((b) => {
+        filas.push({ grupo: b.nombre });
+        b.rows.forEach((r, i) => {
+          if (b.highlight[i]) resaltado[n] = b.highlight[i];
+          filas.push(r);
+          n += 1;
+        });
+      });
+      return {
+        heading: `Resultados de laboratorio · últimas ${last4.length} muestras`,
+        table: {
+          headers: [
+            'PARÁMETRO',
+            ...last4.map((w) => `${w.isActual ? 'ACTUAL' : 'ANT.'} (${w.sample.fecha || '-'})`),
+            'LÍM. ALERTA/CRÍT.',
+            'ESTADO'
+          ],
+          rows: filas,
+          widths: [2.6, ...last4.map(() => 0.95), 1.05, 1.05],
+          highlight: resaltado
+        }
+      };
+    })()
   ];
 
   if (trendChart && trendChart.canvas) {
@@ -2257,6 +2270,7 @@ async function exportOilPdf() {
 
   try {
     await generateCorporatePdf({
+      unaHoja: true,
       title: `Análisis de Aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${etiquetaComponente(comp, currentMh) || activeCompId}`,
       fileName: `Aceite_${currentMh || 'MH'}_${comp.id || activeCompId}_${s.fecha || stamp}.pdf`,
