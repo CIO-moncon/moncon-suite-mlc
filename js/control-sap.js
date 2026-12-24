@@ -2872,33 +2872,10 @@ async function exportOperationalSapPdf() {
     ]
   });
 
-  // Sección 4: Detalle Operativo de Órdenes SAP en vista
-  const detailHighlight = {};
-  const detailRows = filtered.map((o, idx) => {
-    if (esPendienteOReprog(o)) detailHighlight[idx] = 'critical';
-    else if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) detailHighlight[idx] = 'warning';
-
-    return [
-      o.semanaPlanificada,
-      formatDateCL(getOrderDateYMD(o)),
-      o.numeroAviso ? `${o.numeroOrden} / ${o.numeroAviso}` : o.numeroOrden,
-      `${o.tagEquipo} (${o.area})`,
-      o.descripcionTrabajo || '—',
-      (TIPO_META[o.tipoOrden] || {}).short || o.tipoOrden,
-      estadoVisible(o),
-      o.tieneAdjunto ? 'SI' : 'NO',
-      o.motivoDesviacion || '—'
-    ];
-  });
-
+  // Sección 4: Detalle Operativo de Órdenes SAP en vista (igual a la pantalla)
   sections.push({
     heading: `Detalle Operativo de Órdenes SAP (${filtered.length} en vista)`,
-    table: {
-      headers: ['Semana', 'Fecha', 'Orden / aviso', 'Área / Equipo', 'Descripción del Trabajo', 'Tipo', 'Estado SAP', 'Adj.', 'Motivo Desviación'],
-      widths: [0.95, 0.85, 1.35, 1.25, 2.4, 0.65, 0.85, 0.5, 1.45],
-      rows: detailRows,
-      highlight: detailHighlight
-    }
+    table: tablaDetalleComoPantalla(filtered)
   });
 
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
@@ -2954,6 +2931,52 @@ async function exportOperationalSapPdf() {
     console.error('Error generando PDF operativo SAP:', err);
     toast('No se pudo generar el PDF Operativo SAP.', 'error');
   }
+}
+
+// Tabla de detalle para PDF con las mismas columnas y contenido que la tabla en pantalla.
+function diaSemanaCorto(ymd) {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return '';
+  return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][dt.getDay()] || '';
+}
+
+function textoCicloPdf(o) {
+  const st = getCicloCrossStatus(o);
+  if (st === 'MEDIDO_FALTA_SAP') return 'En ciclos · falta CTEC';
+  if (st === 'OK') return 'En Ciclos';
+  if (st === 'CTEC_SIN_CICLO') return 'Sin registro ciclos';
+  return '';
+}
+
+function tablaDetalleComoPantalla(orders) {
+  const highlight = {};
+  const rows = orders.map((o, idx) => {
+    if (esPendienteOReprog(o)) highlight[idx] = 'critical';
+    else if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) highlight[idx] = 'warning';
+    const ymd = getOrderDateYMD(o);
+    const dia = diaSemanaCorto(ymd);
+    const isNotified = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
+    const orden = [o.numeroOrden, o.numeroAviso ? `Aviso: ${o.numeroAviso}` : '', textoCicloPdf(o)].filter(Boolean).join('\n');
+    return [
+      [o.semanaPlanificada || '—', `${dia ? `${dia} · ` : ''}${formatDateCL(ymd)}`].join('\n'),
+      orden,
+      [o.tagEquipo || '—', o.area || ''].filter(Boolean).join('\n'),
+      o.descripcionTrabajo || '—',
+      (TIPO_META[o.tipoOrden] || TIPO_META.PMS_PROGRAMADO).short || 'PMS',
+      estadoVisible(o),
+      o.tieneAdjunto ? 'OK' : (isNotified ? 'Falta' : '—'),
+      o.motivoDesviacion || '—',
+      reprogVigente(o) ? 'REPROG' : '—'
+    ];
+  });
+  return {
+    headers: ['Semana', 'Orden / aviso', 'Área / Equipo', 'Descripción del Trabajo', 'Tipo', 'Estado SAP', 'Adjunto', 'Motivo', 'Reprog.'],
+    widths: [21, 21, 26, 31, 11, 17, 17, 18, 16],
+    rows,
+    highlight
+  };
 }
 
 // BOTÓN 2: PDF RESUMEN EJECUTIVO (CIERRE DE PERÍODO / ESTADÍSTICAS)
@@ -3069,6 +3092,14 @@ async function exportExecutiveSapPdf() {
 
   const sections = [];
 
+  // Primero: órdenes tal cual se ven en pantalla (mismos filtros, columnas y orden)
+  const enPantalla = getFilteredOrders();
+  sections.push({
+    heading: `Órdenes del período (${enPantalla.length} en vista)`,
+    note: 'Mismas órdenes, columnas y orden que la tabla de Control SAP en pantalla.',
+    table: tablaDetalleComoPantalla(enPantalla)
+  });
+
   // Sección 1: Resumen Gerencial de Adherencia
   sections.push({
     heading: 'Resumen gerencial de adherencia y gestión',
@@ -3182,27 +3213,6 @@ async function exportExecutiveSapPdf() {
       }
     });
   }
-
-  // Detalle operativo completo de órdenes del período hasta la fecha
-  sections.push({
-    heading: `Detalle Operativo de Órdenes del Período (${period.length})`,
-    note: 'Incluye estado SAP (PENDIENTE / NOTI / CTEC), respaldo adjunto y motivo de desviación o reprogramación.',
-    table: {
-      headers: ['Orden', 'Fecha', 'Área / Equipo', 'Descripción', 'Tipo', 'Estado', 'Adj.', 'Motivo / Obs.'],
-      widths: [0.95, 0.85, 1.25, 2.35, 0.75, 0.75, 0.5, 1.4],
-      rows: period.map((o) => [
-        o.numeroOrden,
-        formatDateCL(getOrderDateYMD(o)),
-        `${o.tagEquipo} (${o.area})`,
-        o.descripcionTrabajo || '—',
-        o.tipoOrden === 'EMERGENTE' ? 'Emerg.' : o.tipoOrden === 'CORRECTIVO' ? 'Corr.' : 'PMS',
-        estadoVisible(o),
-        o.tieneAdjunto ? 'SI' : 'NO',
-        o.motivoDesviacion || (reprogVigente(o) ? 'Reprogramado' : '—')
-      ]),
-      highlight: period.map((o) => (esPendienteOReprog(o) ? 'warning' : null))
-    }
-  });
 
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
   const identidad = CONFIG_PLANTA.identidad || {};
