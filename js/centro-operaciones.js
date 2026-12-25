@@ -13,7 +13,7 @@ import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-20a';
 import { renderChipSemaforo, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-20f';
 import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-20a';
@@ -881,7 +881,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     vibRecords.length || Object.keys(oilComponents).length || activeHall.length || pendingSap.length || assetCritRadar === 'ALERTA' || assetCritRadar === 'CRITICO'
   );
   const radarCanvas = $('coRadarChart');
-  const saludScore = currentData && currentData.salud ? ` · Salud: ${currentData.salud.indice}/100` : '';
+  const saludScore = currentData && currentData.salud ? ` · Salud: ${currentData.salud.score}/100${currentData.salud.limitante ? ` (manda: ${currentData.salud.limitante})` : ''}` : '';
   if ($('coRadarSummary')) {
     if (!hasAnyRadarData) {
       $('coRadarSummary').textContent = `Sin datos en 90 días${saludScore}`;
@@ -1073,6 +1073,14 @@ function evaluateAndRender360(data) {
     !oilComps.length ? 'S/D' : (oilCrit ? 'CRÍTICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
     !oilComps.length ? 'bg-slate-100 text-slate-600' : (oilCrit ? 'bg-rose-100 text-rose-800' : (oilWarn ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'))
   );
+
+  // Índice de salud con "el peor estado manda" (indice-salud.js).
+  data.salud = calcularIndiceSaludEquipo({
+    nivelVibracion: !lastVib ? 'SIN_DATO' : (vibCrit ? 'CRITICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
+    nivelAceite: !oilComps.length ? 'SIN_DATO' : (oilCrit ? 'CRITICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
+    hallazgosAbiertos: activeHall,
+    diasSinMedir: Number.isFinite(Number(data.diasSinMedir)) ? Number(data.diasSinMedir) : 0
+  });
 
   const hasVib = Boolean(lastVib);
   const hasOil = oilComps.some((c) => c && Array.isArray(c.samples) && c.samples.length > 0);
@@ -2100,20 +2108,14 @@ async function loadEquipo360(mhRaw) {
   const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
     ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
     : 30;
-  const maxVib = vibRecords.reduce((m, r) => Math.max(m, Number(r.rms ?? r.velocidad ?? 0) || 0), 0);
-  const salud = calcularIndiceSaludEquipo({
-    mh,
-    vibracionRms: maxVib || null,
-    hallazgosActivos: hallazgos.filter((h) => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase())).length,
-    diasSinMedir
-  });
 
   currentData = {
     mh,
     asset: activosMap[mh] || null,
     cicloCfg,
     rul: rulRaw || null,
-    salud,
+    salud: null,
+    diasSinMedir,
     hallazgos,
     sapOrders,
     sapDesdeV2: sapV2List.length > 0,
@@ -2334,17 +2336,11 @@ function initModule() {
       const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
         ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
         : 30;
-      const maxVib = (currentData.vibRecords || []).reduce((m, r) => Math.max(m, Number(r.rms ?? r.velocidad ?? 0) || 0), 0);
       currentData.asset = activosMap[mh] || currentData.asset;
       currentData.cicloCfg = cicloCfg;
       currentData.hallazgos = hallazgos;
       currentData.sapOrders = sapOrders;
-      currentData.salud = calcularIndiceSaludEquipo({
-        mh,
-        vibracionRms: maxVib || null,
-        hallazgosActivos: hallazgos.filter((h) => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase())).length,
-        diasSinMedir
-      });
+      currentData.diasSinMedir = diasSinMedir;
       evaluateAndRender360(currentData);
       try {
         timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });

@@ -6,7 +6,7 @@
 // planificado, backlog con antigüedad y los 10 equipos en mayor riesgo.
 // ============================================================================
 
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
 
 export function construirResumenMensual({
   activos = {},

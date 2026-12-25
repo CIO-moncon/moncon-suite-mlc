@@ -1890,7 +1890,8 @@ async function exportCriticidadPdf() {
         { label: 'Geolocalizados', value: `${geoloc} / ${total}`, sub: `${total > 0 ? Math.round((geoloc / total) * 100) : 0}% cobertura`, tone: 'info' },
         { label: 'Críticos activos', value: String(crit), sub: 'Prioridad inmediata', tone: crit > 0 ? 'critical' : 'normal' },
         { label: 'En Alerta', value: String(alert), sub: 'Seguimiento preventivo', tone: alert > 0 ? 'warning' : 'normal' },
-        { label: 'Salud de planta', value: `${healthPct}%`, sub: `${normal}/${evaluables} normales`, tone: healthPct >= 85 ? 'normal' : healthPct >= 60 ? 'warning' : 'critical' }
+        // Planta lineal: un solo equipo crítico basta para detener la línea, así que el tono lo da el peor equipo.
+        { label: 'Salud de planta', value: `${healthPct}%`, sub: crit > 0 ? `${crit} crítico(s) pueden detener la línea` : `${normal}/${evaluables} normales`, tone: crit > 0 ? 'critical' : (alert > 0 || healthPct < 85) ? 'warning' : 'normal' }
       ],
       sections
     });
