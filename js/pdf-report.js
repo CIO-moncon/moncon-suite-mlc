@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-25d';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-25e';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -152,7 +152,7 @@ export function sanitizePdfText(value) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-import { ensureJsPDF } from './vendor-loader.js?v=2026-12-25d';
+import { ensureJsPDF } from './vendor-loader.js?v=2026-12-25e';
 
 async function getJsPdf() {
   // jsPDF se descarga recién al exportar (antes iba en <script> en 10 páginas).

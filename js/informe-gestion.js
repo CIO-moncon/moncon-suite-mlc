@@ -7,8 +7,8 @@
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25d';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-25d';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 

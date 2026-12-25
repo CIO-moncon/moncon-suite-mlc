@@ -8,7 +8,7 @@
 // - Nada se graba: crea una muestra nueva con lo leído para revisar y, recién
 //   con "Guardar", va a Firebase.
 // ============================================================================
-import { loadVendor } from './vendor-loader.js?v=2026-12-25d';
+import { loadVendor } from './vendor-loader.js?v=2026-12-25e';
 
 const NUM = String.raw`([<>]?\s*-?\d+(?:[.,]\d+)?)`;
 const quitarTildes = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');

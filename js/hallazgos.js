@@ -10,10 +10,10 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25d';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
-import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25d';
-import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25d';
+import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
+import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';

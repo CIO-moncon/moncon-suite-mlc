@@ -58,3 +58,25 @@ test('PDF de laboratorio de aceite: pdf.js (Apache-2.0) lee y cruza con las vari
   assert.doesNotMatch(fn, /\bset\(|\bupdate\(|\bpush\(ref/, 'leer el PDF no escribe en Firebase');
   assert.match(leer('js/vendor-loader.js'), /pdfjs-dist@3\.11\.174\/build\/pdf\.min\.js/);
 });
+
+test('presentación semanal: PptxGenJS (MIT) bajo demanda, solo lectura, datos por semana PMS', async () => {
+  const core = await import('../js/presentacion-semanal-core.js');
+  const sem = ['PMS49-2026', 'PMS50-2026'];
+  const regs = [];
+  sem.forEach((c, i) => {
+    const p = core.periodoSemana(c);
+    for (let k = 0; k < 4; k++) regs.push({ fp: p.desde, a: 'Molienda', e: `MH${k}`, ac: 'Vib', tp: 'Programada', r: k <= i + 1 ? 1 : 0 });
+  });
+  const d = core.datosSemana(regs, sem);
+  assert.equal(d.periodo.code, 'PMS50-2026');
+  assert.deepEqual(d.tendencia.map((t) => t.cumplimiento), [0.5, 0.75]);
+  const h = core.resumirHallazgos({ a: { estado: 'ACTIVO', severidad: 'ALTA', fechaDeteccion: '2026-12-01' }, b: { estado: 'ACTIVO', severidad: 'CRITICA', fechaDeteccion: '2026-12-10' }, c: { estado: 'RESUELTO', severidad: 'CRITICA' } });
+  assert.equal(h.total, 2);
+  assert.equal(h.filas[0].severidad, 'CRITICA');
+  assert.equal(core.trozos([1, 2, 3], 2).length, 2);
+  const ui = leer('js/presentacion-semanal.js');
+  assert.doesNotMatch(ui, /\b(set|update|push|remove)\(/, 'no escribe en Firebase');
+  assert.match(ui, /loadVendor\('pptxgen'\)/);
+  assert.match(leer('js/vendor-loader.js'), /pptxgenjs@4\.0\.1\/dist\/pptxgen\.bundle\.js/);
+  assert.match(leer('ciclos.html'), /onclick="abrirPresentacionSemanal\(\)"/);
+});

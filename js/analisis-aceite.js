@@ -7,8 +7,8 @@
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25d';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25d';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
@@ -23,7 +23,7 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
-import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-25d';
+import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-25e';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
