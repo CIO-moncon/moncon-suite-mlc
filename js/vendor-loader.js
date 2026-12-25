@@ -37,6 +37,13 @@ const VENDORS = {
     url: 'https://cdn.jsdelivr.net/npm/leaflet.heat@1.0.1/dist/leaflet-heat-global.js',
     integrity: 'sha384-TITVcr8hzDYAhJwHixnOsEO/8Ug9O67qMlgsTdTYkjBUt6N4xiwBPBqJbnGHAEBl'
   },
+  // PhotoSwipe 5.4.4 (MIT): visor de fotos con zoom (js/visor-fotos.js).
+  photoswipe: {
+    global: 'PhotoSwipe',
+    url: 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/umd/photoswipe.umd.min.js',
+    integrity: 'sha384-k8EKyYcONphQ7zH4cQ0888JapXwrLTXQl/Ue1/jYgjVYahln1NWpnt2S4IC56LNh',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css'
+  },
   uplot: {
     global: 'uPlot',
     url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',

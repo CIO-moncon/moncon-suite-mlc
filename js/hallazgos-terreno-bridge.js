@@ -452,14 +452,14 @@ export function openTerrenoMediaModal(finding) {
 
 function patchOpenPhotoViewer() {
   const original = window.openPhotoViewer;
-  window.openPhotoViewer = function patchedOpenPhotoViewer(id) {
+  window.openPhotoViewer = function patchedOpenPhotoViewer(id, ...resto) {
     const f = latestFindingsMap[id];
     if (f && Array.isArray(f.media) && f.media.length > 0) {
       openTerrenoMediaModal(f);
       return;
     }
     if (typeof original === 'function') {
-      original(id);
+      original(id, ...resto);
     }
   };
   window.openTerrenoMediaModal = openTerrenoMediaModal;

@@ -10,9 +10,10 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25a';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25b';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
-import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25a';
+import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25b';
+import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25b';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-22l';
@@ -774,9 +775,9 @@ function openFindingDetail(id) {
                    <source src="${escapeHtml(a.url)}" type="${escapeHtml(a.mimeType || 'video/mp4')}" />
                  </video>
                </div>`
-            : `<a href="${escapeHtml(a.url || a.thumbUrl)}" target="_blank" rel="noopener" class="block">
+            : `<button type="button" onclick="openPhotoViewer(${jsArg(f.id)}, ${jsArg(a.url || a.thumbUrl)})" class="block w-full" aria-label="Ver foto de ${escapeHtml(f.equipo)} en grande">
                  <img src="${escapeHtml(a.url || a.thumbUrl)}" loading="lazy" decoding="async" class="w-full h-44 object-cover rounded-xl border border-slate-200 hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />
-               </a>`
+               </button>`
         )).join('')}
       </div>
     `;
@@ -2042,9 +2043,25 @@ async function deleteFinding(id) {
   await syncEquiposToCiclos([equipo]);
 }
 
-function openPhotoViewer(id) {
+// Fotos del hallazgo para el visor con zoom: todas las imágenes adjuntas o, si no
+// hay, la foto principal.
+export function fotosDeHallazgo(item) {
+  if (!item) return [];
+  const pie = [item.equipo, item.componente, item.fechaDeteccion].filter(Boolean).join(' · ');
+  const adj = Array.isArray(item.adjuntos)
+    ? item.adjuntos.filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl)).map((a) => ({ src: a.url || a.thumbUrl, alt: `Evidencia ${item.equipo || ''}`.trim(), caption: pie }))
+    : [];
+  if (adj.length) return adj;
+  return item.foto ? [{ src: item.foto, alt: `Evidencia ${item.equipo || ''}`.trim(), caption: pie }] : [];
+}
+
+async function openPhotoViewer(id, srcInicial) {
   const item = findings.find(f => f.id === id);
-  if (!item || !item.foto) return;
+  if (!item) return;
+  const fotos = fotosDeHallazgo(item);
+  const inicio = Math.max(0, fotos.findIndex((f) => f.src === srcInicial));
+  if (await abrirVisorFotos(fotos, inicio)) return;
+  if (!item.foto) return;
   document.getElementById('pvTitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · ${item.fechaDeteccion}`;
   document.getElementById('pvImg').src = item.foto;
   document.getElementById('pvDesc').textContent = item.descripcion;
