@@ -50,6 +50,12 @@ const VENDORS = {
     url: 'https://cdn.jsdelivr.net/npm/signature_pad@5.1.10/dist/signature_pad.umd.min.js',
     integrity: 'sha384-+195A0liOuNJHH63IwsjkRYg3HK8pVnRnRsVLEL0gHMFOx4/deTalWVTF3Ym4NLD'
   },
+  // pdf.js 3.11.174 (Apache-2.0): lee el texto del PDF del laboratorio de aceite (js/aceite-pdf.js).
+  pdfjs: {
+    global: 'pdfjsLib',
+    url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+    integrity: 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'
+  },
   uplot: {
     global: 'uPlot',
     url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',

@@ -37,3 +37,24 @@ test('firma del inspector: signature_pad (MIT) bajo demanda, solo en el PDF y nu
   assert.match(leer('js/pdf-report.js'), /const firmas = \(options\.firmas \|\| \[\]\)\.filter/);
   assert.match(leer('informes-om.html'), /id="firmaInspectorCanvas"/);
 });
+
+test('PDF de laboratorio de aceite: pdf.js (Apache-2.0) lee y cruza con las variables del componente sin grabar', async () => {
+  const { extraerValoresDeTexto, normalizarFecha } = await import('../js/aceite-pdf.js');
+  const vars = [
+    { key: 'v0', name: 'Fierro (Fe) ppm' }, { key: 'v1', name: 'Cobre (Cu) ppm' },
+    { key: 'v2', name: 'Silicio (Si) ppm' }, { key: 'v3', name: 'Viscosidad @100°C cSt' },
+    { key: 'v4', name: 'Código ISO 4406' }, { key: 'v5', name: 'Partículas', sublabel: '>4' },
+    { key: 'v6', name: 'Aluminio (Al) ppm' }
+  ];
+  const texto = 'Fecha de muestreo: 12/12/2026 N° Muestra: AB-12345\nHierro (Fe) 45 ppm\nCobre Cu 12\nSilicio Si <1\nViscosidad 100 °C 24,1 cSt\nPartículas >4 µm 12000\nISO 4406 21/19/16';
+  const r = extraerValoresDeTexto(texto, vars);
+  assert.deepEqual(r.valores, { v0: '45', v1: '12', v2: '<1', v3: '24.1', v4: '21/19/16', v5: '12000' });
+  assert.equal(r.valores.v6, undefined, 'variable ausente no se inventa');
+  assert.equal(r.meta.fecha, '2026-12-12');
+  assert.equal(r.meta.muestraNro, 'AB-12345');
+  assert.equal(normalizarFecha('2026/1/5'), '2026-01-05');
+  const js = leer('js/analisis-aceite.js');
+  const fn = js.slice(js.indexOf('async function leerPdfLaboratorio'), js.indexOf('async function handleExcelImport'));
+  assert.doesNotMatch(fn, /\bset\(|\bupdate\(|\bpush\(ref/, 'leer el PDF no escribe en Firebase');
+  assert.match(leer('js/vendor-loader.js'), /pdfjs-dist@3\.11\.174\/build\/pdf\.min\.js/);
+});

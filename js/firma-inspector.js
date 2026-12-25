@@ -6,7 +6,7 @@
 // - La firma va SOLO en el PDF: no se guarda en Firebase.
 // - "Recordar en este equipo" la deja en localStorage de este navegador.
 // ============================================================================
-import { loadVendor } from './vendor-loader.js?v=2026-12-25c';
+import { loadVendor } from './vendor-loader.js?v=2026-12-25d';
 
 const CLAVE = 'moncon_firma_inspector_v1';
 let pad = null;

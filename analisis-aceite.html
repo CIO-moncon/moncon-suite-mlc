@@ -72,6 +72,11 @@
           <span>Cargar Excel histórico</span>
           <input id="oilImportFile" type="file" accept=".xlsx,.xls" multiple class="hidden" />
         </label>
+        <label data-roles="administrador,analista" class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Lee el PDF del laboratorio y crea una muestra nueva para revisar antes de guardar">
+          <i class="fa-regular fa-file-pdf"></i>
+          <span>Leer PDF laboratorio</span>
+          <input id="oilPdfLabFile" type="file" accept="application/pdf,.pdf" class="hidden" />
+        </label>
         <button id="oilBtnNewSample" data-roles="administrador,analista" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
           <i class="fa-solid fa-plus"></i>
           <span>Nueva muestra</span>
@@ -459,7 +464,7 @@
     </div>
   </div>
 
-  <script type="module" src="./js/analisis-aceite.js?v=2026-12-25c"></script>
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-25d"></script>
   <script type="module" src="./js/importar-cola.js?v=2026-12-23b"></script>
 </body>
 </html>

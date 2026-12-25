@@ -7,8 +7,8 @@
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25c';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25c';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25d';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25d';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
@@ -23,6 +23,7 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
+import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-25d';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
@@ -1983,6 +1984,70 @@ async function importarLoteAceite(files) {
   }
 }
 
+/**
+ * Lee el PDF del laboratorio, muestra lo encontrado y, si el usuario acepta,
+ * crea una muestra nueva en el componente activo con esos valores. No graba:
+ * queda para revisar en pantalla y guardar con "Guardar".
+ */
+async function leerPdfLaboratorio(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const comp = componentsMap[activeCompId];
+  if (!comp || !Array.isArray(comp.variables) || !comp.variables.length) {
+    notify('Primero elige el equipo y el componente al que corresponde el informe (sus variables guían la lectura).', 'warning');
+    return;
+  }
+  try {
+    notify(`Leyendo ${file.name}…`, 'info');
+    const { texto, ocr } = await leerTextoPdf(file, { alAvanzar: (m) => notify(m, 'info') });
+    const { valores, meta, encontrados } = extraerValoresDeTexto(texto, comp.variables);
+    if (!encontrados) {
+      notify('No encontré resultados reconocibles en ese PDF. Ingrésalos a mano con "Nueva muestra".', 'warning');
+      return;
+    }
+    const lineas = comp.variables
+      .filter((v) => valores[v.key] !== undefined)
+      .map((v) => `${v.name}${v.sublabel ? ` ${v.sublabel}` : ''}: ${valores[v.key]}`);
+    const cabecera = [
+      `Fecha: ${meta.fecha || 'no encontrada (queda hoy)'}`,
+      meta.muestraNro ? `N° muestra: ${meta.muestraNro}` : '',
+      meta.horasAceite ? `Horas aceite: ${meta.horasAceite}` : '',
+      ocr ? 'PDF escaneado: leído con OCR, revisa con más cuidado.' : ''
+    ].filter(Boolean).join('\n');
+    const ok = window.MonconUI && typeof window.MonconUI.confirm === 'function'
+      ? await window.MonconUI.confirm({
+        title: `Leí ${encontrados} de ${comp.variables.length} variables`,
+        message: `${cabecera}\n\n${lineas.join('\n')}\n\nSe creará una muestra nueva con estos valores. Revísala y presiona Guardar para grabarla.`,
+        confirmText: 'Crear muestra',
+        cancelText: 'Cancelar'
+      })
+      : true;
+    if (!ok) return;
+    const hoy = new Date();
+    const fecha = meta.fecha || `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const vals = {};
+    comp.variables.forEach((v) => { vals[v.key] = valores[v.key] !== undefined ? String(valores[v.key]) : ''; });
+    comp.samples.push({
+      id: `S-${Date.now()}`,
+      fecha,
+      muestraNro: meta.muestraNro || '',
+      horasAceite: meta.horasAceite || '',
+      horasComp: meta.horasComp || '',
+      horasEquipo: '',
+      avisoSap: '',
+      condicion: '',
+      origen: 'pdf_laboratorio',
+      values: vals
+    });
+    activeSampleIdx = comp.samples.length - 1;
+    refreshSelectors();
+    notify(`Muestra del ${fecha} creada desde el PDF. Revisa los valores y presiona Guardar.`, 'success');
+  } catch (err) {
+    notify(`No se pudo leer el PDF: ${err.message || err}`, 'error');
+  }
+}
+
 async function handleExcelImport(e) {
   const lista = Array.from((e.target.files) || []);
   e.target.value = '';
@@ -2059,6 +2124,8 @@ function initModule() {
     activeSampleIdx = Number($('oilSampleSelect').value);
     loadActiveSample();
   });
+
+  $('oilPdfLabFile')?.addEventListener('change', leerPdfLaboratorio);
 
   $('oilBtnNewSample').addEventListener('click', () => {
     const comp = componentsMap[activeCompId];

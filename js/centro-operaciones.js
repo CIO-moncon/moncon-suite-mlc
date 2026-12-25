@@ -9,8 +9,8 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-21v';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25c';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-25c';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25d';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-25d';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-18a';
