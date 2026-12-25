@@ -17,8 +17,8 @@ import { db, ref, onValue, update, query, orderByChild, equalTo } from './fireba
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-22j';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25a';
+import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-25a';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -873,6 +873,8 @@ function renderMarkers() {
     markersByMh.set(asset.mh, marker);
   });
 
+  renderHeatmap(onThisLevel);
+
   const levelCountEl = document.getElementById('mapLevelCountBadge');
   if (levelCountEl) {
     levelCountEl.textContent = `${onThisLevel.length} pin${onThisLevel.length === 1 ? '' : 'es'} en este nivel`;
@@ -883,6 +885,53 @@ function renderMarkers() {
     const geolocVisible = filtered.filter((a) => a.geolocalizado).length;
     filterBadge.textContent = `${filtered.length} activos (${geolocVisible} en mapa)`;
   }
+}
+
+// ============================================================================
+// MAPA DE CALOR POR CRITICIDAD (Leaflet.heat, BSD-2-Clause)
+// Pesa cada MH visible según su criticidad: así se ven de un vistazo las zonas
+// de la planta que concentran equipos críticos o en alerta. Respeta los filtros.
+// ============================================================================
+
+const PESO_CALOR = { CRITICO: 1, ALERTA: 0.6, NORMAL: 0.15, DETENIDO: 0.05 };
+let heatOn = false;
+let heatLayer = null;
+
+export function puntosCalor(activos, nivel) {
+  return (activos || []).map((a) => {
+    const u = a && a.ubicacion;
+    if (!u) return null;
+    const c = nivel === 0 ? [u.lat, u.lng] : [u.y, u.x];
+    if (!Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null;
+    return [c[0], c[1], PESO_CALOR[a.criticidad] ?? 0.05];
+  }).filter(Boolean);
+}
+
+function renderHeatmap(onThisLevel) {
+  if (heatLayer && mapInstance) { mapInstance.removeLayer(heatLayer); heatLayer = null; }
+  if (!heatOn || !mapInstance) return;
+  ensureLeafletHeat().then(() => {
+    if (!heatOn || !mapInstance) return;
+    if (heatLayer) mapInstance.removeLayer(heatLayer);
+    heatLayer = L.heatLayer(puntosCalor(onThisLevel, activeLevel), {
+      radius: 38,
+      blur: 26,
+      max: 1,
+      minOpacity: 0.25,
+      gradient: { 0.15: '#22c55e', 0.5: '#facc15', 0.8: '#f97316', 1: '#dc2626' }
+    }).addTo(mapInstance);
+  }).catch((err) => notify(err.message || 'No se pudo cargar el mapa de calor.', 'error'));
+}
+
+function toggleHeatmap() {
+  heatOn = !heatOn;
+  const btn = document.getElementById('btnHeatmap');
+  if (btn) {
+    btn.setAttribute('aria-pressed', heatOn ? 'true' : 'false');
+    btn.classList.toggle('bg-orange-100', heatOn);
+    btn.classList.toggle('text-orange-700', heatOn);
+  }
+  renderMarkers();
 }
 
 // ============================================================================
@@ -2022,6 +2071,7 @@ function bindUiEvents() {
     renderMarkers();
   });
 
+  document.getElementById('btnHeatmap')?.addEventListener('click', toggleHeatmap);
   document.getElementById('filterCritSelect')?.addEventListener('change', (ev) => {
     filterCrit = ev.target.value || 'ALL';
     renderVerticalLevelRail();

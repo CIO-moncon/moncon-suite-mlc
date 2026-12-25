@@ -6,7 +6,7 @@
 // equipo, PDF corporativo y CSV. No escribe en la base de datos.
 // ============================================================================
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-24e';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25a';
 import {
   UNIDADES, TOLERANCIAS, EXTREMOS, calcularPunto, trayectoria, analizarHarnero, elipse, aGPico, omega, G0
 } from './orbitas-core.js?v=2026-12-22a';

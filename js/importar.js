@@ -9,7 +9,7 @@
 // No escribe en Firebase: guardar lo hace cada módulo tras su vista previa.
 // ============================================================================
 
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-22j';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-25a';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-23b';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-22f';

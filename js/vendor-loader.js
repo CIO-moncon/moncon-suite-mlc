@@ -30,6 +30,13 @@ const VENDORS = {
     url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js',
     integrity: 'sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF'
   },
+  // Leaflet.heat 1.0.1 (BSD-2-Clause): capa de mapa de calor sobre Leaflet 1.9.
+  leafletHeat: {
+    global: 'L',
+    listo: () => !!(window.L && window.L.heatLayer),
+    url: 'https://cdn.jsdelivr.net/npm/leaflet.heat@1.0.1/dist/leaflet-heat-global.js',
+    integrity: 'sha384-TITVcr8hzDYAhJwHixnOsEO/8Ug9O67qMlgsTdTYkjBUt6N4xiwBPBqJbnGHAEBl'
+  },
   uplot: {
     global: 'uPlot',
     url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',
@@ -43,7 +50,8 @@ const RETRY_COOLDOWN_MS = 30000;
 
 export function loadVendor(name) {
   const cfg = VENDORS[name];
-  if (window[cfg.global]) return Promise.resolve(window[cfg.global]);
+  const yaEsta = cfg.listo ? cfg.listo() : !!window[cfg.global];
+  if (yaEsta) return Promise.resolve(window[cfg.global]);
   if (pendingLoads.has(name)) return pendingLoads.get(name);
   const lastFail = failedAt.get(name) || 0;
   if (lastFail && Date.now() - lastFail < RETRY_COOLDOWN_MS) {
@@ -84,6 +92,7 @@ export const ensureXLSX = () => loadVendor('xlsx');
 export const ensureTesseract = () => loadVendor('tesseract');
 export const ensureDexie = () => loadVendor('dexie');
 export const ensureUPlot = () => loadVendor('uplot');
+export const ensureLeafletHeat = () => loadVendor('leafletHeat');
 
 // jsPDF (~93 KB gzip) solo se descarga al exportar un PDF (js/pdf-report.js).
 export const ensureJsPDF = () => loadVendor('jspdf');
