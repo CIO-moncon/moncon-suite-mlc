@@ -229,3 +229,59 @@ export function resumirEstadoParada(items = []) {
     tasaConformidadPct
   };
 }
+
+// ----------------------------------------------------------------------------
+// Registro de detenciones (2026-12-25): planificadas vs imprevistas y la tasa
+// de fallas catastróficas. Planta lineal: toda detención para la línea.
+// ----------------------------------------------------------------------------
+const soloFecha = (s) => String(s || '').slice(0, 10);
+
+/** ¿Había un hallazgo abierto para ese equipo antes de la detención? */
+export function teniaAlertaPrevia(det, hallazgos = []) {
+  const mh = normUpper(det && det.mh);
+  const f = soloFecha(det && det.fecha);
+  if (!mh || !f) return false;
+  return (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || {})).some((h) => {
+    if (!h || normUpper(h.equipo) !== mh) return false;
+    const det0 = soloFecha(h.fechaDeteccion);
+    if (!det0 || det0 > f) return false;
+    const cierre = soloFecha(h.fechaResuelto);
+    return !cierre || cierre >= f;
+  });
+}
+
+/**
+ * @param detenciones objeto o lista { fecha, mh, area, horas, tipo: 'IMPREVISTA'|'PLANIFICADA', catastrofica, nota }
+ * @returns resumen del período y la lista enriquecida (más reciente primero)
+ */
+export function resumirDetenciones(detenciones = {}, { desde = '', hasta = '9999-12-31', hallazgos = [] } = {}) {
+  const lista = (Array.isArray(detenciones) ? detenciones : Object.entries(detenciones || {}).map(([id, d]) => ({ id, ...d })))
+    .filter((d) => d && soloFecha(d.fecha) && soloFecha(d.fecha) >= desde && soloFecha(d.fecha) <= hasta)
+    .map((d) => {
+      const imprevista = normUpper(d.tipo) !== 'PLANIFICADA';
+      return {
+        ...d,
+        imprevista,
+        catastrofica: imprevista && Boolean(d.catastrofica),
+        horas: Math.max(0, Number(d.horas) || 0),
+        alertaPrevia: imprevista ? teniaAlertaPrevia(d, hallazgos) : null
+      };
+    })
+    .sort((a, b) => soloFecha(b.fecha).localeCompare(soloFecha(a.fecha)));
+  const imprevistas = lista.filter((d) => d.imprevista);
+  const catastroficas = imprevistas.filter((d) => d.catastrofica);
+  const sinAviso = imprevistas.filter((d) => !d.alertaPrevia);
+  const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+  return {
+    total: lista.length,
+    planificadas: lista.length - imprevistas.length,
+    imprevistas: imprevistas.length,
+    catastroficas: catastroficas.length,
+    sinAvisoPrevio: sinAviso.length,
+    horasImprevistas: Math.round(imprevistas.reduce((s, d) => s + d.horas, 0) * 10) / 10,
+    pctImprevistas: pct(imprevistas.length, lista.length),
+    tasaFallasCatastroficas: pct(catastroficas.length, imprevistas.length),
+    pctSinAvisoPrevio: pct(sinAviso.length, imprevistas.length),
+    lista
+  };
+}

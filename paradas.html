@@ -155,7 +155,50 @@
         </table>
       </div>
     </section>
+
+    <!-- Registro de detenciones: planificadas vs imprevistas (planta lineal) -->
+    <section class="mp-card overflow-hidden" aria-labelledby="detTitulo">
+      <div class="px-4 py-3 border-b border-[var(--mp-border)] flex flex-wrap items-center justify-between gap-2">
+        <h2 id="detTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-rose-600" aria-hidden="true"></i>
+          <span>Detenciones de planta · últimos 90 días</span>
+        </h2>
+        <button id="detNuevaBtn" type="button" data-mandante-hide="1" class="px-3 py-1.5 rounded-md text-xs font-bold bg-[var(--mp-accent)] text-white">Registrar detención</button>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 p-4">
+        <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Imprevistas</div><div id="kpiDetImprevistas" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div><div id="kpiDetImprevistasSub" class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">de las detenciones</div></div>
+        <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Tasa fallas catastróficas</div><div id="kpiDetUf" class="text-2xl font-extrabold mono tabular-nums text-rose-600 mt-1">—</div><div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Catastróficas / imprevistas × 100</div></div>
+        <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Sin alerta previa</div><div id="kpiDetSinAviso" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div><div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Imprevistas sin hallazgo abierto antes</div></div>
+        <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Horas perdidas</div><div id="kpiDetHoras" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div><div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Por detenciones imprevistas</div></div>
+      </div>
+      <div class="table-wrap overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead><tr><th class="px-3 py-2.5">Fecha</th><th class="px-3 py-2.5">Equipo</th><th class="px-3 py-2.5">Tipo</th><th class="px-3 py-2.5">Horas</th><th class="px-3 py-2.5">Alerta previa</th><th class="px-3 py-2.5">Nota</th></tr></thead>
+          <tbody id="detTableBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
+  <!-- Modal registrar detención -->
+  <div id="detModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="detModalTitulo">
+    <div class="mp-card max-w-md w-full p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-[var(--mp-border)] pb-2.5">
+        <h3 id="detModalTitulo" class="text-sm font-extrabold text-[var(--mp-text)]">Registrar detención</h3>
+        <button id="detCerrarBtn" type="button" aria-label="Cerrar" class="text-[var(--mp-text-muted)] hover:text-[var(--mp-text)]"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label for="detFecha" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Fecha</label><input id="detFecha" type="date" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]" /></div>
+        <div><label for="detMh" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Equipo (MH)</label><input id="detMh" type="text" placeholder="MH2705" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono uppercase" /></div>
+        <div><label for="detTipo" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Tipo</label><select id="detTipo" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]"><option value="IMPREVISTA">Imprevista (falla)</option><option value="PLANIFICADA">Planificada</option></select></div>
+        <div><label for="detHoras" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Horas detenida</label><input id="detHoras" type="number" min="0" step="0.5" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" /></div>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-[var(--mp-text)]"><input id="detCatastrofica" type="checkbox" /> Falla catastrófica (daño mayor o colapso del componente)</label>
+      <div><label for="detNota" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Nota</label><textarea id="detNota" rows="2" placeholder="Ej. Rodamiento LA colapsado, cambio de motor." class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]"></textarea></div>
+      <p class="text-[11px] text-[var(--mp-text-muted)]">La alerta previa se calcula sola: revisa si el equipo tenía un hallazgo abierto antes de esa fecha.</p>
+      <div class="flex justify-end gap-2"><button id="detGuardarBtn" type="button" class="px-3 py-1.5 rounded-md text-xs font-bold bg-[var(--mp-accent)] text-white">Guardar</button></div>
+    </div>
+  </div>
 
   <!-- Modal Certificación Post-Partida -->
   <div id="certificarModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
@@ -207,6 +250,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/paradas.js?v=2026-12-25e"></script>
+  <script type="module" src="./js/paradas.js?v=2026-12-25g"></script>
 </body>
 </html>

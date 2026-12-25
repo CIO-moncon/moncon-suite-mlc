@@ -14,7 +14,7 @@ import {
 } from './rtdb-lectura.js?v=2026-12-22j';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { construirAlcanceParada, resumirEstadoParada } from './paradas-core.js?v=2026-12-22l';
+import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-25g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -28,6 +28,7 @@ const state = {
   predictivos: {},
   sapOrdenes: [],
   certificaciones: {},
+  detenciones: {},
   ventanas: ['Parada Próxima', 'Mantención Mayor', 'Parada Eléctrica'],
   items: [],
   filtered: [],
@@ -43,8 +44,66 @@ function sanearKey(id) {
   return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
 }
 
+const hoyIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+const restarDias = (iso, d) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - d); return t.toISOString().slice(0, 10); };
+
+function renderDetenciones(hallazgos) {
+  const r = resumirDetenciones(state.detenciones, { desde: restarDias(hoyIso(), 90), hallazgos });
+  const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+  setT('kpiDetImprevistas', r.total ? `${r.imprevistas} de ${r.total}` : '0');
+  setT('kpiDetImprevistasSub', r.pctImprevistas == null ? 'Sin detenciones registradas' : `${r.pctImprevistas}% de las detenciones`);
+  setT('kpiDetUf', r.tasaFallasCatastroficas == null ? '—' : `${r.tasaFallasCatastroficas}%`);
+  setT('kpiDetSinAviso', r.imprevistas ? `${r.sinAvisoPrevio} (${r.pctSinAvisoPrevio}%)` : '—');
+  setT('kpiDetHoras', `${r.horasImprevistas} h`);
+  const tb = document.getElementById('detTableBody');
+  if (!tb) return;
+  tb.innerHTML = r.lista.length
+    ? r.lista.slice(0, 40).map((d) => `<tr class="border-t border-[var(--mp-border)]">
+        <td class="px-3 py-2 mono">${esc(String(d.fecha).slice(0, 10))}</td>
+        <td class="px-3 py-2 mono font-bold">${esc(d.mh || '')}</td>
+        <td class="px-3 py-2">${d.imprevista ? `<span class="mp-chip ${d.catastrofica ? 'mp-chip--crit' : 'mp-chip--warn'}">${d.catastrofica ? 'Catastrófica' : 'Imprevista'}</span>` : '<span class="mp-chip mp-chip--neutral">Planificada</span>'}</td>
+        <td class="px-3 py-2 mono">${esc(String(d.horas))}</td>
+        <td class="px-3 py-2">${d.imprevista ? (d.alertaPrevia ? 'Sí, había hallazgo' : 'No, sin aviso') : '—'}</td>
+        <td class="px-3 py-2">${esc(d.nota || '')}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="px-3 py-4 text-center text-[var(--mp-text-muted)]">Sin detenciones registradas en los últimos 90 días.</td></tr>';
+}
+
+async function guardarDetencion() {
+  if (!canWrite()) { window.MonconUI?.toast('Solo administrador o analista pueden registrar detenciones.', { type: 'warning' }); return; }
+  const v = (id) => (document.getElementById(id)?.value || '').trim();
+  const fecha = v('detFecha');
+  const mh = v('detMh').toUpperCase();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^MH\d{3,6}[A-Z]?$/.test(mh)) {
+    window.MonconUI?.toast('Indica la fecha y un equipo MH válido (ej. MH2705).', { type: 'warning' });
+    return;
+  }
+  const tipo = v('detTipo') === 'PLANIFICADA' ? 'PLANIFICADA' : 'IMPREVISTA';
+  const data = {
+    fecha,
+    mh,
+    area: (state.activos[mh] && state.activos[mh].area) || '',
+    tipo,
+    horas: Math.max(0, Number(v('detHoras')) || 0),
+    catastrofica: tipo === 'IMPREVISTA' && Boolean(document.getElementById('detCatastrofica')?.checked),
+    nota: v('detNota').slice(0, 300),
+    registradoPor: (window.MonconAuth && window.MonconAuth.user && (window.MonconAuth.user.displayName || window.MonconAuth.user.email)) || '',
+    registradoEn: Date.now()
+  };
+  const key = sanearKey(`${fecha}_${mh}_${Date.now()}`);
+  try {
+    await update(ref(db, `${NODE_PARADAS}/detenciones`), { [key]: data });
+    state.detenciones = { ...state.detenciones, [key]: data };
+    document.getElementById('detModal')?.classList.add('hidden');
+    recomputar();
+    window.MonconUI?.toast(`Detención de ${mh} registrada.`, { type: 'success' });
+  } catch (err) {
+    window.MonconUI?.toast(`No se pudo guardar: ${err.message}`, { type: 'error' });
+  }
+}
+
 function recomputar() {
   const hallazgos = fusionarHallazgos(state.hallazgosHistorico, state.hallazgosActivos);
+  try { renderDetenciones(hallazgos); } catch (e) { console.warn('Detenciones:', e); }
   const ventanaSel = document.getElementById('paradaVentanaSelect')?.value || 'TODAS';
 
   state.items = construirAlcanceParada({
@@ -304,6 +363,13 @@ function bindEvents() {
 
 async function initParadas() {
   bindEvents();
+  document.getElementById('detNuevaBtn')?.addEventListener('click', () => {
+    const f = document.getElementById('detFecha');
+    if (f && !f.value) f.value = hoyIso();
+    document.getElementById('detModal')?.classList.remove('hidden');
+  });
+  document.getElementById('detCerrarBtn')?.addEventListener('click', () => document.getElementById('detModal')?.classList.add('hidden'));
+  document.getElementById('detGuardarBtn')?.addEventListener('click', guardarDetencion);
 
   const local = await leerInstantanea(CACHE_PARADAS_LOCAL).catch(() => null);
   if (local && local.valor) {
@@ -351,6 +417,7 @@ async function initParadas() {
     const val = snap.val() || {};
     if (Array.isArray(val.ventanas) && val.ventanas.length) state.ventanas = val.ventanas;
     if (val.certificaciones && typeof val.certificaciones === 'object') state.certificaciones = val.certificaciones;
+    state.detenciones = val.detenciones && typeof val.detenciones === 'object' ? val.detenciones : {};
     recomputar();
   }, () => {}));
 }
