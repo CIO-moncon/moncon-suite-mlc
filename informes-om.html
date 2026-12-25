@@ -212,6 +212,21 @@
         </div>
       </div>
 
+      <details id="firmaInspectorBox" class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+        <summary class="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-slate-600"><i class="fa-solid fa-signature mr-1.5"></i>Firma del inspector (opcional, solo va en el PDF)</summary>
+        <div class="mt-2 space-y-2">
+          <canvas id="firmaInspectorCanvas" class="w-full h-28 rounded-lg border border-dashed border-slate-300 bg-slate-50 touch-none" aria-label="Recuadro para firmar con el dedo o el mouse"></canvas>
+          <p id="firmaInspectorAviso" class="text-[11px] text-slate-500">Firma con el dedo o el mouse. No se guarda en la base de datos.</p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="firmaInspectorRecordar" type="checkbox" class="rounded border-slate-300" />
+              <span>Recordar en este equipo</span>
+            </label>
+            <button id="firmaInspectorLimpiar" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">Borrar firma</button>
+          </div>
+        </div>
+      </details>
+
       <!-- Reglas Dinámicas Operativas según el Área Real seleccionada -->
       <div id="areaRulesBanner" class="hidden rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div id="areaRulesText" class="text-slate-700 flex flex-wrap items-center gap-2"></div>
@@ -631,6 +646,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/informes-om.js?v=2026-12-25b"></script>
+  <script type="module" src="./js/informes-om.js?v=2026-12-25c"></script>
 </body>
 </html>

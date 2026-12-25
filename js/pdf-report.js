@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-25b';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-25c';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -18,7 +18,8 @@
 //     background: true | false,   // foto de planta sutil en la portada (por defecto true)
 //     preview: true | false,      // vista previa antes de descargar (por defecto true)
 //     colores: 'pagina' | 'fijos', // franja y acentos con los colores de la página (por defecto)
-//     unaHoja: true | false       // informe de un equipo: achica todo (hasta 72%) para que quepa en una hoja
+//     unaHoja: true | false,      // informe de un equipo: achica todo (hasta 72%) para que quepa en una hoja
+//     firmas: [{ nombre, cargo, dataUrl, width, height }] // firma(s) a mano al final del informe
 //   });
 // ============================================================================
 
@@ -151,7 +152,7 @@ export function sanitizePdfText(value) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-import { ensureJsPDF } from './vendor-loader.js?v=2026-12-25b';
+import { ensureJsPDF } from './vendor-loader.js?v=2026-12-25c';
 
 async function getJsPdf() {
   // jsPDF se descarga recién al exportar (antes iba en <script> en 10 páginas).
@@ -942,6 +943,34 @@ function renderCorporatePdf(options, assets, escala) {
     if (section.paragraphs) drawBlock(section.paragraphs, section.tone);
     if (section.timeline) drawTimeline(section.timeline);
   });
+
+  // Firmas a mano al final: recuadro con la firma, línea y nombre debajo.
+  const firmas = (options.firmas || []).filter((f) => f && f.dataUrl);
+  if (firmas.length) {
+    const ancho = Math.min(70, (CW - 6 * (firmas.length - 1)) / firmas.length);
+    const altoFirma = 20;
+    ensure(altoFirma + 14);
+    y += 4;
+    firmas.forEach((f, i) => {
+      const x = PAGE_W - M - (firmas.length - i) * ancho - (firmas.length - 1 - i) * 6;
+      const r = f.width && f.height ? Math.min(ancho / f.width, altoFirma / f.height) : altoFirma / 40;
+      const w = f.width && f.height ? f.width * r : ancho;
+      const h = f.width && f.height ? f.height * r : altoFirma;
+      try { doc.addImage(f.dataUrl, 'PNG', x + (ancho - w) / 2, y + (altoFirma - h), w, h); } catch (_) {}
+      draw(C.ink);
+      doc.setLineWidth(0.3);
+      doc.line(x, y + altoFirma + 1, x + ancho, y + altoFirma + 1);
+      const nom = fitLine(f.nombre || ' ', ancho, 8, 6.5, 'bold');
+      font('bold', nom.size);
+      ink(C.ink);
+      txt(nom.text, x + ancho / 2, y + altoFirma + 5, { align: 'center' });
+      const cargo = fitLine(f.cargo || '', ancho, 7, 6, 'normal');
+      font('normal', cargo.size);
+      ink(C.muted);
+      txt(cargo.text, x + ancho / 2, y + altoFirma + 8.6, { align: 'center' });
+    });
+    y += altoFirma + 10;
+  }
 
   const total = doc.internal.getNumberOfPages();
   for (let page = 1; page <= total; page++) {

@@ -6,11 +6,11 @@
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25b';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25c';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-21u';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-21v';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25b';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25c';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';

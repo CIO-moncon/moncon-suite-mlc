@@ -6,7 +6,7 @@
 // - Si la librería no carga (sin Internet), devuelve false y el módulo usa su
 //   visor de siempre.
 // ============================================================================
-import { loadVendor } from './vendor-loader.js?v=2026-12-25b';
+import { loadVendor } from './vendor-loader.js?v=2026-12-25c';
 
 function medir(src) {
   return new Promise((resolve) => {

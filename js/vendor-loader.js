@@ -44,6 +44,12 @@ const VENDORS = {
     integrity: 'sha384-k8EKyYcONphQ7zH4cQ0888JapXwrLTXQl/Ue1/jYgjVYahln1NWpnt2S4IC56LNh',
     cssUrl: 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css'
   },
+  // signature_pad 5.1.10 (MIT): firma a mano del inspector (js/firma-inspector.js).
+  signaturePad: {
+    global: 'SignaturePad',
+    url: 'https://cdn.jsdelivr.net/npm/signature_pad@5.1.10/dist/signature_pad.umd.min.js',
+    integrity: 'sha384-+195A0liOuNJHH63IwsjkRYg3HK8pVnRnRsVLEL0gHMFOx4/deTalWVTF3Ym4NLD'
+  },
   uplot: {
     global: 'uPlot',
     url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',

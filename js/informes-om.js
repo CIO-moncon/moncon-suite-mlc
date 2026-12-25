@@ -12,8 +12,9 @@ import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectu
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-21v';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25b';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-25b';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25c';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-25c';
+import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-25c';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-20a';
 import {
@@ -1573,7 +1574,7 @@ function toneForCriticidadPdf(crit) {
   return 'info';
 }
 
-async function emitOfficialPdf(report) {
+async function emitOfficialPdf(report, { firma = null } = {}) {
   const lecturas = Array.isArray(report.lecturas) ? report.lecturas : [];
   const globalCrit = report.criticidadGlobal || 'NORMAL';
   const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.informeOm) || 'INF-OM-';
@@ -1721,6 +1722,7 @@ async function emitOfficialPdf(report) {
       }
     ],
     sections,
+    firmas: firma ? [firma] : [],
     preview: true
   });
 }
@@ -1736,7 +1738,7 @@ async function handleSaveAndEmit({ saveToDb = true } = {}) {
 
   if (!saveToDb) {
     try {
-      await emitOfficialPdf(report);
+      await emitOfficialPdf(report, { firma: firmaParaPdf(report.analista) });
     } catch (err) {
       notify(`Error al generar vista previa PDF: ${err.message}`, 'error');
     }
@@ -1826,7 +1828,7 @@ async function handleSaveAndEmit({ saveToDb = true } = {}) {
     }
 
     // 4. Abrir vista previa / descarga del PDF oficial
-    await emitOfficialPdf(report);
+    await emitOfficialPdf(report, { firma: firmaParaPdf(report.analista) });
   } catch (err) {
     notify(`Error al guardar o emitir informe: ${err.message}`, 'error');
   }
@@ -1904,6 +1906,8 @@ function updateClonePreview() {
 }
 
 function bindEvents() {
+  iniciarFirmaInspector();
+
   // Cierre de modales
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));

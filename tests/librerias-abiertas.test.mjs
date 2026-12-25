@@ -25,3 +25,15 @@ test('visor de fotos: PhotoSwipe (MIT) bajo demanda con SRI y respaldo al visor 
   assert.doesNotMatch(h, /target="_blank" rel="noopener" class="block">\s*<img src="\$\{escapeHtml\(a\.url/);
   assert.match(leer('js/hallazgos-terreno-bridge.js'), /original\(id, \.\.\.resto\)/);
 });
+
+test('firma del inspector: signature_pad (MIT) bajo demanda, solo en el PDF y nunca en Firebase', () => {
+  assert.match(leer('js/vendor-loader.js'), /signature_pad@5\.1\.10\/dist\/signature_pad\.umd\.min\.js/);
+  const f = leer('js/firma-inspector.js');
+  assert.doesNotMatch(f, /firebase|set\(|update\(|push\(/);
+  assert.match(f, /loadVendor\('signaturePad'\)/);
+  const om = leer('js/informes-om.js');
+  assert.match(om, /emitOfficialPdf\(report, \{ firma: firmaParaPdf\(report\.analista\) \}\)/);
+  assert.match(om, /firmas: firma \? \[firma\] : \[\]/);
+  assert.match(leer('js/pdf-report.js'), /const firmas = \(options\.firmas \|\| \[\]\)\.filter/);
+  assert.match(leer('informes-om.html'), /id="firmaInspectorCanvas"/);
+});
