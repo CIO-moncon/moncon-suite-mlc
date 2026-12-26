@@ -47,8 +47,26 @@ function sanearKey(id) {
 const hoyIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
 const restarDias = (iso, d) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - d); return t.toISOString().slice(0, 10); };
 
+async function renderConfiabilidad(lista, desde, hasta) {
+  const box = document.getElementById('detConfiabilidad');
+  if (!box) return;
+  if (!lista.some((d) => d.imprevista)) { box.classList.add('hidden'); return; }
+  const { confiabilidadDetenciones } = await import('./confiabilidad-detenciones.js?v=2026-12-25i');
+  const c = confiabilidadDetenciones(lista, { desde, hasta });
+  const h = (x) => (x == null ? '—' : `${x} h`);
+  document.getElementById('detConfPlanta').innerHTML = `<strong>Planta (90 días):</strong> MTBF ${h(c.planta.mtbfH)} · MTTR ${h(c.planta.mttrH)} · Disponibilidad ${c.planta.disponibilidadPct}%`;
+  document.getElementById('detConfBody').innerHTML = c.equipos.slice(0, 30).map((e) => `<tr class="border-t border-[var(--mp-border)]">
+    <td class="px-3 py-2 mono font-bold">${esc(e.mh)}</td><td class="px-3 py-2 mono">${e.fallas}</td>
+    <td class="px-3 py-2 mono">${h(e.mtbfH)}</td><td class="px-3 py-2 mono">${h(e.mttrH)}</td>
+    <td class="px-3 py-2 mono">${e.disponibilidadPct}%</td><td class="px-3 py-2 mono">${e.beta ?? '—'}</td>
+    <td class="px-3 py-2">${esc(e.patron || (e.fallas < 3 ? 'Faltan fallas para Weibull' : ''))}</td></tr>`).join('');
+  box.classList.remove('hidden');
+}
+
 function renderDetenciones(hallazgos) {
-  const r = resumirDetenciones(state.detenciones, { desde: restarDias(hoyIso(), 90), hallazgos });
+  const desde90 = restarDias(hoyIso(), 90);
+  const r = resumirDetenciones(state.detenciones, { desde: desde90, hallazgos });
+  renderConfiabilidad(r.lista, desde90, hoyIso()).catch((e) => console.warn('Confiabilidad:', e));
   const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
   setT('kpiDetImprevistas', r.total ? `${r.imprevistas} de ${r.total}` : '0');
   setT('kpiDetImprevistasSub', r.pctImprevistas == null ? 'Sin detenciones registradas' : `${r.pctImprevistas}% de las detenciones`);

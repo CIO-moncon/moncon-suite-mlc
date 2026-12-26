@@ -171,6 +171,17 @@
         <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Sin alerta previa</div><div id="kpiDetSinAviso" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div><div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Imprevistas sin hallazgo abierto antes</div></div>
         <div><div class="text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)]">Horas perdidas</div><div id="kpiDetHoras" class="text-2xl font-extrabold mono tabular-nums text-[var(--mp-text)] mt-1">—</div><div class="text-[11px] text-[var(--mp-text-muted)] mt-0.5">Por detenciones imprevistas</div></div>
       </div>
+      <div id="detConfiabilidad" class="px-4 pb-4 hidden">
+        <p id="detConfPlanta" class="text-xs text-[var(--mp-text)] mb-2"></p>
+        <div class="table-wrap overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <caption class="text-left text-[11px] font-bold uppercase tracking-wider text-[var(--mp-text-muted)] pb-1">Confiabilidad por equipo (fallas imprevistas)</caption>
+            <thead><tr><th class="px-3 py-2">Equipo</th><th class="px-3 py-2">Fallas</th><th class="px-3 py-2">MTBF</th><th class="px-3 py-2">MTTR</th><th class="px-3 py-2">Disponibilidad</th><th class="px-3 py-2">Weibull β</th><th class="px-3 py-2">Patrón</th></tr></thead>
+            <tbody id="detConfBody"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-[var(--mp-text-muted)] mt-1">Weibull necesita al menos 3 fallas del mismo equipo. Cálculo con @opexcg/reliability (Apache-2.0).</p>
+      </div>
       <div class="table-wrap overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead><tr><th class="px-3 py-2.5">Fecha</th><th class="px-3 py-2.5">Equipo</th><th class="px-3 py-2.5">Tipo</th><th class="px-3 py-2.5">Horas</th><th class="px-3 py-2.5">Alerta previa</th><th class="px-3 py-2.5">Nota</th></tr></thead>
@@ -250,6 +261,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/paradas.js?v=2026-12-25g"></script>
+  <script type="module" src="./js/paradas.js?v=2026-12-25i"></script>
 </body>
 </html>
