@@ -51,6 +51,67 @@ export function diasHasta(t, umbral) {
   return Math.max(1, Math.round((umbral - t.ultimo.val) / t.pendiente));
 }
 
+// ----------------------------------------------------------------------------
+// RUL compartido (2026-12-26): UNA sola función para todo MONCON. La usan el
+// dictamen, las tarjetas, el KPI y la tabla del Centro 360°, y su copia en
+// Python (scripts/rul_compartido.py) la usa el análisis nocturno. Cuenta los
+// días DESDE HOY: descuenta la antigüedad de la última medición.
+// ----------------------------------------------------------------------------
+/** Pendiente mínima (unidad por día) para considerar que una serie sube. */
+export const PENDIENTE_MIN_RUL = 0.005;
+/** Cuántas mediciones recientes entran en la regresión. */
+export const VENTANA_RUL = 8;
+
+/**
+ * @param {object} o
+ * @param {Array<{ms,val}>} o.pts  serie (cualquier orden)
+ * @param {number} o.umbral        límite (p. ej. la frontera C/D ISO del equipo)
+ * @param {number} [o.ahora]       ms; por defecto Date.now()
+ * @returns {null|{n,ultimo,pendiente,r2,antiguedad,umbral,superado,sube,estable,
+ *   tendenciaFirme,diasDesdeUltimo,dias,yaCruzo,fechaCruceMs}}
+ *   `dias` = días desde hoy (0 si ya está o ya habría cruzado; Infinity si no sube).
+ */
+export function calcularRul({ pts = [], umbral, ahora = Date.now(), ventana = VENTANA_RUL, pendienteMin = PENDIENTE_MIN_RUL } = {}) {
+  const t = tendencia(pts, ventana);
+  if (!t || !Number.isFinite(Number(umbral))) return null;
+  const u = Number(umbral);
+  const antiguedadExacta = Math.max(0, (ahora - t.ultimo.ms) / DIA);
+  // Comparador ISO del proyecto (igual que evaluarVibracionIso): sobre el límite.
+  const superado = t.ultimo.val > u;
+  const sube = t.pendiente > pendienteMin;
+  let diasDesdeUltimo = Infinity;
+  let dias = Infinity;
+  let yaCruzo = false;
+  let fechaCruceMs = null;
+  if (superado) {
+    diasDesdeUltimo = 0;
+    dias = 0;
+    fechaCruceMs = t.ultimo.ms;
+  } else if (sube) {
+    const exacto = (u - t.ultimo.val) / t.pendiente;
+    diasDesdeUltimo = Math.max(1, Math.round(exacto));
+    fechaCruceMs = t.ultimo.ms + exacto * DIA;
+    const restante = exacto - antiguedadExacta;
+    if (restante <= 0) { dias = 0; yaCruzo = true; } else dias = Math.max(1, Math.round(restante));
+  }
+  return {
+    n: t.n,
+    ultimo: t.ultimo,
+    pendiente: t.pendiente,
+    r2: t.r2,
+    antiguedad: Math.round(antiguedadExacta),
+    umbral: u,
+    superado,
+    sube,
+    estable: !superado && !sube,
+    tendenciaFirme: t.n >= 3 && t.r2 >= 0.5,
+    diasDesdeUltimo,
+    dias,
+    yaCruzo,
+    fechaCruceMs
+  };
+}
+
 function fechaCorta(ms) {
   const d = new Date(ms);
   return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
@@ -81,8 +142,13 @@ export function dictaminarEquipo(e = {}) {
   if (t) {
     const v = t.ultimo.val;
     antiguedad = Math.max(0, Math.round((ahora - t.ultimo.ms) / DIA));
-    diasBC = diasHasta(t, lim.bc);
-    diasCD = diasHasta(t, lim.cd);
+    // Días desde HOY (no desde la última medición): si la medición está vieja,
+    // la proyección puede haber cruzado ya el límite.
+    const rBC = calcularRul({ pts: e.vibPts || [], umbral: lim.bc, ahora });
+    const rCD = calcularRul({ pts: e.vibPts || [], umbral: lim.cd, ahora });
+    diasBC = rBC ? rBC.dias : Infinity;
+    diasCD = rCD ? rCD.dias : Infinity;
+    const yaCruzoD = Boolean(rCD && rCD.yaCruzo);
     const zona = v > lim.cd ? 'D' : v > lim.bc ? 'C' : v > lim.ab ? 'B' : 'A';
     razones.push(`Vibración: ${v.toFixed(2)} mm/s el ${fechaCorta(t.ultimo.ms)}, zona ${zona} ISO 20816 (C/D en ${lim.cd} mm/s).`);
     if (t.n >= 2) {
@@ -93,12 +159,16 @@ export function dictaminarEquipo(e = {}) {
     }
     const tendenciaFirme = t.n >= 3 && t.r2 >= 0.5;
     if (zona === 'D') motivosIntervenir.push('vibración en zona D');
+    else if (yaCruzoD && tendenciaFirme) motivosIntervenir.push('proyección ya cruzó zona D (medición desactualizada)');
+    else if (yaCruzoD) motivosSeguir.push('la proyección ya habría cruzado zona D con pocos datos: medir de inmediato');
     else if (diasCD <= 15 && tendenciaFirme) motivosIntervenir.push(`llega a zona D en unos ${diasCD} días`);
     else if (zona === 'C') motivosSeguir.push('vibración en zona C');
     if (zona !== 'D' && diasCD > 15 && diasCD <= 90) motivosSeguir.push(`proyecta zona D en unos ${diasCD} días`);
-    else if (zona !== 'D' && diasCD <= 15 && !tendenciaFirme) motivosSeguir.push('tendencia al alza con pocos datos');
-    if (Number.isFinite(diasCD) && diasCD > 0) {
-      razones.push(`Proyección lineal: entra a zona D cerca del ${fechaCorta(ahora + diasCD * DIA)}${Number.isFinite(diasBC) && diasBC > 0 ? ` (zona C cerca del ${fechaCorta(ahora + diasBC * DIA)})` : ''}.`);
+    else if (zona !== 'D' && !yaCruzoD && diasCD <= 15 && !tendenciaFirme) motivosSeguir.push('tendencia al alza con pocos datos');
+    if (yaCruzoD) {
+      razones.push(`Proyección lineal: habría entrado a zona D cerca del ${fechaCorta(rCD.fechaCruceMs)}, después de la última medición.`);
+    } else if (Number.isFinite(diasCD) && diasCD > 0) {
+      razones.push(`Proyección lineal: entra a zona D cerca del ${fechaCorta(rCD.fechaCruceMs)}${Number.isFinite(diasBC) && diasBC > 0 ? ` (zona C cerca del ${fechaCorta(rBC.fechaCruceMs)})` : ''}.`);
     }
   }
 

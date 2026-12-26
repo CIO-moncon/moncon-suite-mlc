@@ -53,3 +53,28 @@ test('sin datos → sin base; medición vieja baja la confianza', () => {
   assert.ok(r.avisos.some((a) => /medir antes/.test(a)));
   assert.match(textoJefatura('MH2712', r), /^Equipo MH2712: MANTENER EN MONITOREO/);
 });
+
+// Auditoría 2026-12-26 #4: el RUL cuenta desde HOY, no desde la última medición.
+test('medición vieja cuya proyección ya cruzó zona D → intervenir con 0 días', () => {
+  // Última medición hace 60 días en 5,0 mm/s, sube 0,05/día (R² = 1): cruzó 7,1 hace ~18 días.
+  const pts = [0, 1, 2, 3, 4].map((i) => ({ ms: ahora - 60 * DIA - (4 - i) * 10 * DIA, val: 3.0 + 0.5 * i }));
+  const r = dictaminarEquipo({ vibPts: pts, limites: lim, ahora });
+  assert.equal(r.diasZonaD, 0);
+  assert.equal(r.codigo, 'INTERVENIR');
+  assert.ok(r.motivos.some((m) => /ya cruzó zona D/.test(m)));
+  assert.ok(r.razones.some((x) => /habría entrado a zona D/.test(x)));
+});
+
+test('calcularRul descuenta la antigüedad y fecha el cruce desde la medición', async () => {
+  const { calcularRul } = await import('../js/decision-rul.js');
+  // 2 → 3 en 10 días (0,1/día), última hace 5 días: faltan 41 días desde la medición, 36 desde hoy.
+  const pts = [{ ms: ahora - 15 * DIA, val: 2 }, { ms: ahora - 10 * DIA, val: 2.5 }, { ms: ahora - 5 * DIA, val: 3 }];
+  const r = calcularRul({ pts, umbral: 7.1, ahora });
+  assert.equal(r.diasDesdeUltimo, 41);
+  assert.equal(r.dias, 36);
+  assert.equal(r.yaCruzo, false);
+  assert.equal(new Date(r.fechaCruceMs).toISOString().slice(0, 10), new Date(ahora - 5 * DIA + 41 * DIA).toISOString().slice(0, 10));
+  const plano = calcularRul({ pts: [{ ms: ahora - DIA, val: 2 }, { ms: ahora, val: 2 }], umbral: 7.1, ahora });
+  assert.equal(plano.estable, true);
+  assert.equal(plano.dias, Infinity);
+});
