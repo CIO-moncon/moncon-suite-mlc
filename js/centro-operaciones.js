@@ -2092,11 +2092,11 @@ async function loadEquipo360(mhRaw) {
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
-  const hallazgos = allHallazgos.filter((h) => String(h.equipo || h.tag || '').toUpperCase() === mh);
+  const hallazgos = allHallazgos.filter((h) => normalizarCodigoEquipo(h.equipo || h.tag) === mh);
   const sapV2List = Object.values(sapV2Raw || {});
   const sapOrders = sapV2List.length
     ? sapV2List
-    : allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
+    : allSapOrders.filter((o) => normalizarCodigoEquipo(o.tagEquipo) === mh);
 
   const tagRecords = vibRaw ? Object.values(vibRaw).filter(Boolean) : [];
   // Mapeo MH ↔ sensor Dynamox por tagEquipo normalizado (dynamox-core).
@@ -2343,10 +2343,10 @@ function initModule() {
       refrescoMemoriaTimer = 0;
       if (!currentMh || !currentData || currentData.mh !== currentMh) return;
       const mh = currentMh;
-      const hallazgos = allHallazgos.filter((h) => String(h.equipo || h.tag || '').toUpperCase() === mh);
+      const hallazgos = allHallazgos.filter((h) => normalizarCodigoEquipo(h.equipo || h.tag) === mh);
       const sapOrders = currentData.sapDesdeV2
         ? currentData.sapOrders
-        : allSapOrders.filter((o) => String(o.tagEquipo || '').toUpperCase() === mh);
+        : allSapOrders.filter((o) => normalizarCodigoEquipo(o.tagEquipo) === mh);
       const cicloCfg = allCiclosCfg[mh] || currentData.cicloCfg;
       const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
         ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
