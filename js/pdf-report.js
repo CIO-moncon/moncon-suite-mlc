@@ -137,19 +137,28 @@ const CHAR_MAP = {
   '→': '->', '←': '<-', '↑': '^', '↓': 'v', '▲': '^', '▼': 'v',
   '≤': '<=', '≥': '>=', '≈': '~', '—': '-', '“': '"', '”': '"',
   '‘': "'", '’': "'", '…': '...', '–': '-', '•': '-', '✓': 'OK', '✔': 'OK',
-  '✗': 'X', '━': '-', '▪': '-',
+  '✗': 'X', '━': '-', '▪': '-', '✅': 'OK', '⚠': '!', '⏳': '', '⊘': '-',
   'Δ': 'Delta ', 'µ': 'u', 'μ': 'u', '±': '+/-', 'Ω': 'ohm'
 };
 
+// Emojis y selectores de variante: Helvetica (WinAnsi) no los tiene; se omiten.
+const RE_EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\uFE0E\uFE0F\u200D\u20E3]/gu;
+
 export function sanitizePdfText(value) {
   return String(value == null ? '' : value)
-    .split('')
-    .map((ch) => {
-      if (CHAR_MAP[ch] !== undefined) return CHAR_MAP[ch];
-      return ch.charCodeAt(0) < 256 ? ch : '?';
-    })
-    .join('')
-    .replace(/[\u0300-\u036f]/g, '');
+    // 1) Recompone tildes y ñ que llegan descompuestas (NFD: Excel/CSV de macOS, nombres de archivo).
+    .normalize('NFC')
+    // 2) Símbolos con equivalente legible (→, ≤, ✓...) antes de quitar emojis.
+    .replace(/./gsu, (ch) => (CHAR_MAP[ch] !== undefined ? CHAR_MAP[ch] : ch))
+    // 3) Emojis fuera.
+    .replace(RE_EMOJI, '')
+    // 4) Espacios especiales (no separable, fino, de cifra) → espacio normal.
+    .replace(/[\u00A0\u2007\u2009\u202F]/g, ' ')
+    // 5) Diacríticos sueltos que no se pudieron recomponer.
+    .replace(/[\u0300-\u036f]/g, '')
+    // 6) Cualquier otro carácter fuera de Latin-1 se omite (antes salía "?").
+    .replace(/[^\u0000-\u00FF]/gu, '')
+    .replace(/ {2,}/g, ' ');
 }
 
 import { ensureJsPDF } from './vendor-loader.js?v=2026-12-25e';
