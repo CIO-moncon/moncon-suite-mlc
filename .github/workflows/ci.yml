@@ -34,6 +34,12 @@ jobs:
       - name: Pruebas unitarias del Worker Pancha
         run: npm --prefix worker-pancha test
 
+      - name: Tailwind comiteado al día con las clases usadas
+        run: |
+          # Pages publica la rama tal cual: si falta `npm run build:css`, las clases nuevas no existen en producción
+          npm ci --no-audit --no-fund
+          node tests/css-compilado.mjs
+
       - name: Auditoría de accesibilidad WCAG 2.2 AA (axe-core, MPL 2.0)
         run: |
           npm install --no-save axe-core jsdom
