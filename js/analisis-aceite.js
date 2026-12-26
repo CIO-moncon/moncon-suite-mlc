@@ -20,8 +20,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26cx';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26cx';
+} from './import-incremental.js?v=2026-12-26dx';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dx';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-25e';

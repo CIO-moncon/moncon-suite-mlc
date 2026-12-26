@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26cx';
+import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26dx';
 import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26bx';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};

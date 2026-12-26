@@ -10,12 +10,12 @@
 import { db, ref } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-26dx';
-import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-26cx';
+import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-26ex';
+import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-26dx';
 import {
   METRICAS_TENDENCIA, leerCsvTendencia, sugerirMetrica, pistasDelNombre, candidatosSensor,
   lecturasDiariasTendencia, nombreArchivoListo
-} from './dynamox-tendencias-core.js?v=2026-12-26cx';
+} from './dynamox-tendencias-core.js?v=2026-12-26dx';
 import { EJEMPLO_MH3304_CSV, EJEMPLO_MH3304_NOMBRE } from './dynamox-prueba-ejemplo.js?v=2026-12-22a';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 

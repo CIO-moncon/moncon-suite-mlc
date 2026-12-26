@@ -24,7 +24,7 @@ import {
   llaveCiclos,
   calcularHuellaRegistro,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26cx';
+} from './import-incremental-core.js?v=2026-12-26dx';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2026-12-26dx';
+} from './ciclos-indice.js?v=2026-12-26ex';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {
