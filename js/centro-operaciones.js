@@ -2664,7 +2664,7 @@ async function exportCoPdf() {
     const hHi = {};
     hRows.forEach((h, i) => {
       if (/crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || ''))) hHi[i] = 'critical';
-      else if (!/cerrad|normaliz|resuelt/i.test(String(h.estado || ''))) hHi[i] = 'warning';
+      else if (esHallazgoAbierto(h)) hHi[i] = 'warning';
     });
     sections.push({
       heading: 'Hallazgos del equipo',

@@ -37,4 +37,6 @@ test('ningún módulo vuelve a definir su propia lista de cerrados', () => {
   }
   const centro = fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
   assert.match(centro, /const activeHall = hallazgos\.filter\(\(h\) => esHallazgoAbierto\(h\)\)/);
+  // El PDF de Centro 360° tampoco tiene su propia lista (antes un MITIGADO o DESCARTADO salía en amarillo).
+  assert.doesNotMatch(centro, /cerrad\|normaliz\|resuelt/);
 });
