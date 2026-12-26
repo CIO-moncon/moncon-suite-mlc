@@ -37,30 +37,55 @@ const CUOTA_DOMINANTE = 0.5;
  * separadas por coma, punto y coma o tabulación; decimales con punto o coma.
  * Si la frecuencia viene en CPM (máximo > 3× el esperado), se puede indicar unidad.
  */
-export function leerEspectro(texto, { unidadFrecuencia = 'hz' } = {}) {
-  const filas = String(texto || '').replace(/\r/g, '').split('\n');
+export function columnasEspectro(texto) {
+  const primera = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim()) || '';
+  const sep = separador(primera);
+  const celdas = dividir(primera, sep).map((c) => c.replace(/^"|"$/g, '').trim());
+  const esEncabezado = celdas.some((c) => c && !Number.isFinite(Number(c.replace(',', '.'))));
+  return {
+    encabezado: esEncabezado ? celdas : null,
+    unidad: esEncabezado && /cpm/i.test(celdas[0] || '') ? 'cpm' : 'hz',
+    ejes: esEncabezado ? celdas.slice(1).map((n, i) => ({ indice: i + 1, nombre: n || `Columna ${i + 2}` })) : [{ indice: 1, nombre: 'Amplitud' }]
+  };
+}
+
+function separador(l) {
+  if (l.includes('\t')) return '\t';
+  if (l.includes(';')) return ';';
+  if (l.includes(',')) return ',';
+  return /\s+/;
+}
+function dividir(l, sep) { return l.trim().split(sep); }
+
+/**
+ * Lee un espectro exportado: primera columna frecuencia, otra columna amplitud
+ * (Dynamox: "Frequency (CPM)","Horizontal","Axial","Vertical"; cada eje puede
+ * venir con celdas vacías porque usa su propia grilla). CPM se detecta por el
+ * encabezado. Acepta coma, punto y coma o tabulación; decimal con punto, o con
+ * coma cuando el separador no es coma.
+ */
+export function leerEspectro(texto, { unidadFrecuencia = null, columna = 1 } = {}) {
+  const limpio = String(texto || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
+  const info = columnasEspectro(limpio);
+  const unidad = unidadFrecuencia || info.unidad;
+  const filas = limpio.split('\n').filter((l) => l.trim());
+  const sep = separador(filas[0] || '');
   const f = [];
   const a = [];
   for (const linea of filas) {
-    const l = linea.trim();
-    if (!l) continue;
-    let partes;
-    if (l.includes('\t')) partes = l.split('\t');
-    else if (l.includes(';')) partes = l.split(';');
-    else if (/\s/.test(l)) partes = l.split(/\s+/);
-    else partes = l.split(',');
-    if (partes.length < 2) continue;
-    const x = Number(String(partes[0]).trim().replace(',', '.'));
-    const y = Number(String(partes[1]).trim().replace(',', '.'));
+    const partes = dividir(linea, sep).map((c) => c.replace(/^"|"$/g, '').trim());
+    if (partes.length <= columna || partes[columna] === '') continue;
+    const dec = (c) => Number(sep === ',' ? c : c.replace(',', '.'));
+    const x = dec(partes[0]);
+    const y = dec(partes[columna]);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    f.push(unidadFrecuencia === 'cpm' ? x / 60 : x);
+    f.push(unidad === 'cpm' ? x / 60 : x);
     a.push(Math.abs(y));
   }
-  if (f.length < 8) throw new Error('El archivo no trae al menos 8 filas de frecuencia y amplitud.');
+  if (f.length < 8) throw new Error('El archivo no trae al menos 8 filas de frecuencia y amplitud en esa columna.');
   const orden = f.map((_, i) => i).sort((i, j) => f[i] - f[j]);
-  const freqs = orden.map((i) => f[i]);
-  const mags = orden.map((i) => a[i]);
-  return remuestrearUniforme(freqs, mags);
+  const res = remuestrearUniforme(orden.map((i) => f[i]), orden.map((i) => a[i]));
+  return { ...res, unidadOrigen: unidad, eje: info.ejes.find((e) => e.indice === columna)?.nombre || null };
 }
 
 /** El OS-CFAR supone bins uniformes: si el export no lo es, se interpola. */
@@ -289,6 +314,8 @@ export function verificarVelocidad(esp, rpmDeclarada, { tolPct = 5 } = {}) {
  */
 export function patronesEje(esp, ejeHz, { direccion = '' } = {}) {
   if (!(ejeHz > 0)) return [];
+  // Con menos de 8 bins por orden no se separan 0.5X/1X/2X (equipos lentos con poca resolución)
+  if (ejeHz / esp.df < 8) return [{ patron: 'Resolución insuficiente', compatible: false, detalle: `1X = ${r2(ejeHz)} Hz con resolución de ${r2(esp.df)} Hz; se necesita una colecta más larga.` }];
   const linea = (orden) => decidirLinea(medirLinea(esp, orden * ejeHz, semianchoAngosto(orden * ejeHz, esp.df)), PFA_CORROBORACION);
   const uno = linea(1);
   const out = [];
@@ -313,6 +340,17 @@ export function patronesEje(esp, ejeHz, { direccion = '' } = {}) {
   const medios = MEDIOS_ORDENES_SOLTURA.filter((o) => linea(o).significativa);
   if (medios.length) out.push({ patron: 'Soltura / roce', compatible: true, detalle: `Líneas en ${medios.map((o) => `${o}X`).join(', ')} sobre el piso local.` });
   return out;
+}
+
+/**
+ * Pasa un espectro de aceleración (g pico) a velocidad (mm/s pico): v = a·g/(2πf).
+ * Los patrones de eje del original comparan amplitudes en VELOCIDAD; en
+ * aceleración los armónicos altos dominan solos y falsean la desalineación.
+ * Bajo 2 Hz se anula (la integración explota y es ruido de sensor).
+ */
+export function aceleracionAVelocidad(esp) {
+  const G = 9806.65;
+  return { ...esp, mags: esp.mags.map((a, i) => (esp.freqs[i] < 2 ? 0 : (a * G) / (2 * Math.PI * esp.freqs[i]))) };
 }
 
 const r2 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100) / 100);

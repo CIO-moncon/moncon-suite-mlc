@@ -6,11 +6,13 @@
 import { db, ref, get } from './firebase-config.js';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-25h';
-import { leerEspectro, evaluarRodamiento, verificarVelocidad, patronesEje, ETIQUETA_ESTADO } from './diagnostico-espectral.js?v=2026-12-26a';
+import { leerEspectro, columnasEspectro, evaluarRodamiento, verificarVelocidad, patronesEje, ETIQUETA_ESTADO } from './diagnostico-espectral.js?v=2026-12-26c';
 
 const $ = (id) => document.getElementById(id);
 let baseRod = null;
 let espectro = null;
+let textoArchivo = '';
+let nombreArchivo = '';
 
 async function cargarBase() {
   if (!baseRod) baseRod = (await import('./biblioteca-rodamientos-datos.js?v=2026-12-20a')).RODAMIENTOS || [];
@@ -49,7 +51,9 @@ async function diagnosticar() {
     if (!espectro) throw new Error('Primero carga el archivo del espectro.');
     const rpm = Number($('rpmInput')?.value);
     if (!(rpm > 0)) throw new Error('Falta la RPM en el formulario.');
-    const vel = verificarVelocidad(espectro, rpm);
+    const tipo = $('dxTipoSelect').value;
+    const enVelocidad = tipo === 'aceleracion' ? aceleracionAVelocidad(espectro) : espectro;
+    const vel = tipo === 'envolvente' ? { estado: 'no_observada', texto: 'en envolvente no se verifica el giro.' } : verificarVelocidad(enVelocidad, rpm);
     const rpmUso = vel.estado === 'desviada' && vel.rpmEstimada ? vel.rpmEstimada : rpm;
     const ejeHz = rpmUso / 60;
     const codigo = $('dxRodInput').value.trim();
@@ -59,7 +63,7 @@ async function diagnosticar() {
       if (!fr?.encontrado) bloqueRod = `<p class="text-xs text-amber-700">El rodamiento ${esc(codigo)} no está en la base NTN; no se pueden calcular sus frecuencias.</p>`;
       else {
         const banda = Number($('dxBandaInput').value) || null;
-        const r = evaluarRodamiento(espectro, fr.hz, { ejeHz, bandaEnvolventeHz: $('dxTipoSelect').value === 'envolvente' ? banda : null });
+        const r = evaluarRodamiento(espectro, fr.hz, { ejeHz, bandaEnvolventeHz: tipo === 'envolvente' ? banda : null });
         bloqueRod = `<p class="text-xs font-semibold text-slate-800 mb-2">${esc(r.texto)}</p>
           <div class="table-wrap overflow-x-auto"><table class="w-full text-left text-xs border-collapse">
           <caption class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 pb-1">Rodamiento ${esc(fr.codigo)} a ${rpmUso} RPM</caption>
@@ -71,11 +75,12 @@ async function diagnosticar() {
             <td class="px-2 py-1.5">${estadoChip(c.estado)}</td></tr>`).join('')}</tbody></table></div>`;
       }
     }
-    const ejes = patronesEje(espectro, ejeHz, { direccion: $('direccionSelect')?.value || '' });
+    const dir = [$('direccionSelect')?.value, $('dxEjeSelect').selectedOptions?.[0]?.textContent].filter(Boolean).join(' ');
+    const ejes = tipo === 'envolvente' ? [] : patronesEje(enVelocidad, ejeHz, { direccion: dir });
     out.innerHTML = `
       <p class="text-xs"><strong>Velocidad:</strong> ${esc(vel.texto)}</p>
       ${bloqueRod}
-      <p class="text-xs"><strong>Patrones de eje:</strong> ${ejes.length ? ejes.map((p) => `${esc(p.patron)} (${esc(p.detalle)})`).join(' · ') : 'sin patrón de desbalance, desalineación ni soltura.'}</p>
+      <p class="text-xs"><strong>Patrones de eje:</strong> ${tipo === 'envolvente' ? 'no aplica en envolvente.' : ejes.length ? ejes.map((p) => `${esc(p.patron)} (${esc(p.detalle)})`).join(' · ') : 'sin patrón de desbalance, desalineación ni soltura.'}</p>
       <p class="text-[10px] text-slate-500">Prueba estadística OS-CFAR contra el piso de ruido local (falsa alarma 1%). Son evidencias compatibles, no un diagnóstico validado: confirmar con tendencia, fase y terreno. Lógica portada de predictive-maintenance-mcp (MIT).</p>`;
     out.classList.remove('hidden');
   } catch (e) {
@@ -86,18 +91,27 @@ async function diagnosticar() {
 
 function iniciar() {
   if (!$('dxArchivoInput')) return;
-  $('dxArchivoInput').addEventListener('change', async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
+  const cargar = () => {
+    if (!textoArchivo) return;
     try {
-      espectro = leerEspectro(await file.text(), { unidadFrecuencia: $('dxUnidadSelect').value });
-      $('dxArchivoInfo').textContent = `${file.name}: ${espectro.freqs.length} líneas, 0 a ${Math.round(espectro.freqs.at(-1))} Hz, resolución ${Math.round(espectro.df * 1000) / 1000} Hz${espectro.remuestreado ? ' (remuestreado)' : ''}`;
+      espectro = leerEspectro(textoArchivo, { unidadFrecuencia: $('dxUnidadSelect').value || null, columna: Number($('dxEjeSelect').value) || 1 });
+      $('dxArchivoInfo').textContent = `${nombreArchivo} · ${espectro.eje || 'amplitud'}: ${espectro.freqs.length} líneas, 0 a ${Math.round(espectro.freqs.at(-1))} Hz, resolución ${Math.round(espectro.df * 1000) / 1000} Hz${espectro.unidadOrigen === 'cpm' ? ' (venía en CPM)' : ''}`;
     } catch (e) {
       espectro = null;
       $('dxArchivoInfo').textContent = e.message;
     }
+  };
+  $('dxArchivoInput').addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    textoArchivo = await file.text();
+    nombreArchivo = file.name;
+    const info = columnasEspectro(textoArchivo);
+    $('dxEjeSelect').innerHTML = info.ejes.map((e) => `<option value="${e.indice}">${esc(e.nombre)}</option>`).join('');
+    cargar();
   });
-  $('dxUnidadSelect').addEventListener('change', () => { $('dxArchivoInput').value = ''; espectro = null; $('dxArchivoInfo').textContent = 'Vuelve a elegir el archivo.'; });
+  $('dxUnidadSelect').addEventListener('change', cargar);
+  $('dxEjeSelect').addEventListener('change', () => { cargar(); if (!$('dxResultado').classList.contains('hidden')) diagnosticar(); });
   $('btnDiagnosticoNumerico').addEventListener('click', diagnosticar);
   $('mhInput')?.addEventListener('change', () => { $('dxRodInput').value = ''; refrescarRodamientos(); });
   refrescarRodamientos();

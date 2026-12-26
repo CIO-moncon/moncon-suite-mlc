@@ -71,3 +71,27 @@ test('eje: desbalance y desalineación', () => {
   assert.ok(patronesEje(espectro([[eje, 0.5], [2 * eje, 0.8]]), eje).some((p) => p.patron === 'Desalineación'));
   assert.ok(patronesEje(espectro([[eje, 0.5], [0.5 * eje, 0.3], [1.5 * eje, 0.3]]), eje).some((p) => p.patron.startsWith('Soltura')));
 });
+
+test('leerEspectro: formato Dynamox (CPM, tres ejes, celdas vacías)', async () => {
+  const { columnasEspectro } = await import('../js/diagnostico-espectral.js');
+  const filas = ['\uFEFF"Frequency (CPM)","Horizontal","Axial","Vertical"'];
+  for (let i = 0; i < 40; i++) filas.push(`${i * 60},${i % 2 ? '' : 0.1 + i / 100},${0.2},${i === 10 ? 5 : 0.01}`);
+  const txt = filas.join('\n');
+  const info = columnasEspectro(txt);
+  assert.equal(info.unidad, 'cpm');
+  assert.deepEqual(info.ejes.map((e) => e.nombre), ['Horizontal', 'Axial', 'Vertical']);
+  const v = leerEspectro(txt, { columna: 3 });
+  assert.equal(v.eje, 'Vertical');
+  assert.equal(v.df, 1);
+  assert.equal(v.mags[10], 5);
+  assert.equal(leerEspectro(txt, { columna: 1 }).df, 2);
+});
+
+test('aceleración a velocidad y guarda de resolución', async () => {
+  const { aceleracionAVelocidad } = await import('../js/diagnostico-espectral.js');
+  const v = aceleracionAVelocidad({ freqs: [1, 10, 100], mags: [1, 1, 1], df: 1 });
+  assert.equal(v.mags[0], 0);
+  assert.ok(Math.abs(v.mags[1] - 156.08) < 0.1); // 1 g a 10 Hz ≈ 156 mm/s
+  const lento = patronesEje({ freqs: Array.from({ length: 200 }, (_, i) => i * 0.8), mags: Array(200).fill(0.01), df: 0.8 }, 6);
+  assert.equal(lento[0].patron, 'Resolución insuficiente');
+});
