@@ -283,6 +283,24 @@ export function leerVariableAceite(muestra = {}, comp = {}, tipo = 'fe') {
   return { valor, warn, crit };
 }
 
+function fechaMuestraIso(m) {
+  const f = String((m && (m.fecha || m.fechaMuestra)) || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(f)) return f.slice(0, 10);
+  const d = f.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  if (d) return `${d[3].length === 2 ? `20${d[3]}` : d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`;
+  return '';
+}
+
+/** Muestra más reciente por fecha; sin fechas, la última por posición. */
+export function ultimaMuestraPorFecha(samples = []) {
+  const list = (Array.isArray(samples) ? samples : Object.values(samples || {})).filter((m) => m && typeof m === 'object');
+  if (!list.length) return null;
+  let mejor = null;
+  let mejorF = '';
+  list.forEach((m) => { const f = fechaMuestraIso(m); if (f && f >= mejorF) { mejor = m; mejorF = f; } });
+  return mejor || list[list.length - 1];
+}
+
 export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
   const porArea = new Map();
 
@@ -299,7 +317,8 @@ export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
       if (!comp || typeof comp !== 'object') continue;
       const samples = Array.isArray(comp.samples) ? comp.samples : Object.values(comp.samples || {});
       if (!samples.length) continue;
-      const last = samples[samples.length - 1] || {};
+      // La más reciente por fecha (no por posición: las muestras de PDF se agregan al final).
+      const last = ultimaMuestraPorFecha(samples) || {};
       bucket.muestras += 1;
 
       const estado = String(last.estado || last.condicion || last.severidad || '').toUpperCase();

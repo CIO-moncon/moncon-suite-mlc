@@ -37,3 +37,15 @@ test('usa el límite de la variable del Excel cuando lo trae', () => {
   assert.equal(si.warn, 28.5);
   assert.equal(calcularSaludTribologica({ MH2701: { A: c } }, {})[0].alertas, 1);
 });
+
+// Auditoría 2026-12-26 #18: la "última" muestra es la más reciente por fecha.
+test('evalúa la muestra más reciente por fecha, no la última por posición', () => {
+  const c = comp({ v0: '10', v1: '5', v2: '0' });
+  c.samples = [
+    { fecha: '2026-12-01', values: { v0: '10', v1: '5', v2: '0' } },
+    { fecha: '2025-01-01', values: { v0: '200', v1: '5', v2: '0' } } // agregada al final desde un PDF antiguo
+  ];
+  const r = calcularSaludTribologica({ MH2701: { A: c } }, {})[0];
+  assert.equal(r.criticos, 0);
+  assert.equal(r.normales, 1);
+});
