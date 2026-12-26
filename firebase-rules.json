@@ -289,6 +289,14 @@
       },
       "indice": {
         "$mh": { ".validate": "$mh.matches(/^MH[0-9]{3,6}[A-Z]?$/)" }
+      },
+      "archivos": {
+        "$mh": {
+          ".validate": "$mh.matches(/^MH[0-9]{3,6}[A-Z]?$/)",
+          "$id": {
+            "data": { ".validate": "newData.isString() && newData.val().length <= 4500000 && (newData.val().beginsWith('data:image/') || newData.val().beginsWith('data:application/pdf'))" }
+          }
+        }
       }
     },
 

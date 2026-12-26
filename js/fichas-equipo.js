@@ -4,8 +4,10 @@
 // RTDB: moncon_fichas_equipo_v1/fichas/{MH} (datos + metadatos de fotos y PDF)
 //       moncon_fichas_equipo_v1/indice/{MH} (resumen liviano para la lista)
 // Storage: fichas_equipo/{MH}/fotos/{id}.jpg y fichas_equipo/{MH}/docs/{id}.pdf
+// Si Firebase Storage no está habilitado, la foto (comprimida) y los PDF de
+// hasta 3 MB se guardan en moncon_fichas_equipo_v1/archivos/{MH}/{id}.
 // ============================================================================
-import { db, ref, onValue, update } from './firebase-config.js';
+import { db, ref, onValue, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
@@ -19,7 +21,7 @@ const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {}
 const NODE = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
 const $ = (id) => document.getElementById(id);
 
-const state = { activos: {}, indice: {}, mh: '', ficha: null, rodamientos: [], baseRod: null, blobs: new Map(), off: null };
+const state = { activos: {}, indice: {}, mh: '', ficha: null, rodamientos: [], baseRod: null, blobs: new Map(), off: null, archivos: {}, sinStorage: false };
 
 const MAP_MOTOR = { marca: 'mMarca', modelo: 'mModelo', potenciaKw: 'mPotenciaKw', rpm: 'mRpm', voltaje: 'mVoltaje', corriente: 'mCorriente', frecuenciaHz: 'mFrecuenciaHz', frame: 'mFrame', serie: 'mSerie' };
 const MAP_RED = { marca: 'rMarca', modelo: 'rModelo', razon: 'rRazon', rpmSalida: 'rRpmSalida', aceite: 'rAceite', litros: 'rLitros', serie: 'rSerie' };
@@ -109,9 +111,9 @@ async function pintarRodamientos() {
 function pintarFotos(fotos) {
   const cont = $('fichaFotos');
   const lista = Object.entries(fotos || {}).sort((a, b) => (b[1].subidoEn || 0) - (a[1].subidoEn || 0));
-  cont.innerHTML = lista.length ? lista.map(([id, f]) => `
+  cont.innerHTML = lista.length ? lista.map(([id, f]) => ({ id, f, src: f.url || state.archivos[id] || '' })).map(({ id, f, src }) => `
     <figure class="rounded-lg border border-[var(--mp-border)] overflow-hidden bg-[var(--mp-surface-2)]">
-      <a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="Placa de ${esc(state.mh)}" loading="lazy" class="w-full h-36 object-cover" /></a>
+      ${src ? `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Placa de ${esc(state.mh)}" loading="lazy" class="w-full h-36 object-cover" /></a>` : '<div class="h-36 flex items-center justify-center text-[11px] text-[var(--mp-text-muted)]">Cargando foto…</div>'}
       <figcaption class="p-2 flex items-center justify-between gap-2 text-[11px] text-[var(--mp-text-muted)]">
         <span>${f.subidoEn ? new Date(f.subidoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : ''}</span>
         <button type="button" data-ocr="${esc(id)}" data-mandante-hide="1" class="mp-btn py-1 px-2 text-[11px]">Leer placa</button>
@@ -122,7 +124,7 @@ function pintarFotos(fotos) {
 function pintarDocs(docs) {
   const ul = $('fichaDocs');
   const lista = Object.values(docs || {}).sort((a, b) => (b.subidoEn || 0) - (a.subidoEn || 0));
-  ul.innerHTML = lista.length ? lista.map((d) => `<li class="flex items-center gap-2"><i class="fa-solid fa-file-pdf text-rose-600" aria-hidden="true"></i><a href="${esc(d.url)}" target="_blank" rel="noopener" class="underline">${esc(d.nombre || 'Documento')}</a><span class="text-[var(--mp-text-muted)]">${d.kb ? `${d.kb} KB` : ''}</span></li>`).join('')
+  ul.innerHTML = lista.length ? lista.map((d) => `<li class="flex items-center gap-2"><i class="fa-solid fa-file-pdf text-rose-600" aria-hidden="true"></i>${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener" class="underline">${esc(d.nombre || 'Documento')}</a>` : `<button type="button" data-doc="${esc(d.id || '')}" class="underline">${esc(d.nombre || 'Documento')}</button>`}<span class="text-[var(--mp-text-muted)]">${d.kb ? `${d.kb} KB` : ''}</span></li>`).join('')
     : '<li class="text-[var(--mp-text-muted)]">Sin documentos.</li>';
 }
 
@@ -142,14 +144,51 @@ function abrir(mhRaw) {
     const val = snap.val();
     const previo = state.ficha;
     state.ficha = val || {};
-    if (primera) { pintarFormulario(state.ficha); primera = false; return; }
+    if (primera) { pintarFormulario(state.ficha); primera = false; cargarArchivos(); return; }
     // Cambios posteriores (fotos/PDF de otra sesión): no pisar lo que se está editando
-    pintarFotos(state.ficha.fotos);
+    cargarArchivos();
     pintarDocs(state.ficha.documentos);
     if (previo && previo.actualizadoEn !== state.ficha.actualizadoEn) {
       $('fichaActualizado').textContent = `Actualizada por ${state.ficha.actualizadoPor || 'otra sesión'}; recarga para ver sus cambios.`;
     }
   }, (err) => toast(`No se pudo leer la ficha: ${err.message}`, 'error'));
+}
+
+/** Trae las fotos guardadas en RTDB (cuando no hay Storage), solo las que faltan. */
+async function cargarArchivos() {
+  const fotos = (state.ficha && state.ficha.fotos) || {};
+  const faltan = Object.entries(fotos).filter(([id, f]) => !f.url && !state.archivos[id]).map(([id]) => id);
+  if (!faltan.length) { pintarFotos(fotos); return; }
+  const mh = state.mh;
+  await Promise.all(faltan.map(async (id) => {
+    try {
+      const s = await get(ref(db, `${NODE}/archivos/${mh}/${id}`));
+      if (s.exists()) state.archivos[id] = s.val().data || '';
+    } catch (_) { /* sin permiso o sin red */ }
+  }));
+  if (state.mh === mh) pintarFotos(fotos);
+}
+
+const blobADataUrl = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+  r.readAsDataURL(blob);
+});
+
+async function subirConRespaldo(path, blob, contentType) {
+  if (!state.sinStorage) {
+    try {
+      return { url: await Promise.race([
+        subir(path, blob, contentType),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Storage no responde')), 20000))
+      ]) };
+    } catch (err) {
+      console.warn('Storage no disponible, se guarda en la base:', err && err.message);
+      state.sinStorage = true;
+    }
+  }
+  return { url: '', data: await blobADataUrl(blob) };
 }
 
 // ---------------------------------------------------------------- guardado
@@ -216,15 +255,22 @@ async function subirFoto(file) {
   const estado = $('fichaOcrEstado');
   try {
     estado.textContent = 'Comprimiendo y subiendo la foto…';
-    const blob = await comprimir(file);
+    let blob = await comprimir(file);
     const id = `f${Date.now()}`;
     const path = `fichas_equipo/${state.mh}/fotos/${id}.jpg`;
-    const url = await subir(path, blob, 'image/jpeg');
-    const meta = { url, path, tipo: 'placa', kb: Math.round(blob.size / 1024), subidoEn: Date.now(), subidoPor: quien() };
-    await update(ref(db), {
+    let r = await subirConRespaldo(path, blob, 'image/jpeg');
+    if (r.data && blob.size > 350 * 1024) {
+      // Guardado en la base: más liviano para no encarecer las descargas
+      blob = await comprimir(file, 1280, 0.7);
+      r = { url: '', data: await blobADataUrl(blob) };
+    }
+    const meta = { url: r.url, path: r.url ? path : '', tipo: 'placa', kb: Math.round(blob.size / 1024), subidoEn: Date.now(), subidoPor: quien() };
+    const cambios = {
       [`${NODE}/fichas/${state.mh}/fotos/${id}`]: meta,
       [`${NODE}/indice/${state.mh}/nFotos`]: Object.keys((state.ficha && state.ficha.fotos) || {}).length + 1
-    });
+    };
+    if (r.data) { cambios[`${NODE}/archivos/${state.mh}/${id}`] = { data: r.data }; state.archivos[id] = r.data; }
+    await update(ref(db), cambios);
     state.blobs.set(id, blob);
     state.indice[state.mh] = true;
     poblarLista();
@@ -243,7 +289,7 @@ async function leerFoto(id) {
     if (!fuente) {
       const f = state.ficha && state.ficha.fotos && state.ficha.fotos[id];
       if (!f) return;
-      const r = await fetch(f.url);
+      const r = await fetch(f.url || state.archivos[id]);
       if (!r.ok) throw new Error('no se pudo descargar la foto');
       fuente = await r.blob();
     }
@@ -294,12 +340,18 @@ async function subirDoc(file) {
     toast('Subiendo PDF…');
     const id = `d${Date.now()}`;
     const path = `fichas_equipo/${state.mh}/docs/${id}.pdf`;
-    const url = await subir(path, file, 'application/pdf');
+    const r = await subirConRespaldo(path, file, 'application/pdf');
+    if (r.data && file.size > 3 * 1024 * 1024) {
+      toast('Sin Firebase Storage solo se pueden guardar PDF de hasta 3 MB.', 'warning');
+      return;
+    }
     const nombre = String(file.name || 'documento.pdf').slice(0, 120);
-    await update(ref(db), {
-      [`${NODE}/fichas/${state.mh}/documentos/${id}`]: { url, path, nombre, kb: Math.round(file.size / 1024), subidoEn: Date.now(), subidoPor: quien() },
+    const cambios = {
+      [`${NODE}/fichas/${state.mh}/documentos/${id}`]: { id, url: r.url, path: r.url ? path : '', nombre, kb: Math.round(file.size / 1024), subidoEn: Date.now(), subidoPor: quien() },
       [`${NODE}/indice/${state.mh}/nDocs`]: Object.keys((state.ficha && state.ficha.documentos) || {}).length + 1
-    });
+    };
+    if (r.data) cambios[`${NODE}/archivos/${state.mh}/${id}`] = { data: r.data };
+    await update(ref(db), cambios);
     state.indice[state.mh] = true;
     poblarLista();
     toast('PDF guardado en la ficha.', 'success');
@@ -332,6 +384,17 @@ function bind() {
   $('fichaFotos').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ocr]');
     if (b) leerFoto(b.dataset.ocr);
+  });
+  $('fichaDocs').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-doc]');
+    if (!b || !b.dataset.doc) return;
+    try {
+      const s = await get(ref(db, `${NODE}/archivos/${state.mh}/${b.dataset.doc}`));
+      const data = s.exists() ? s.val().data : '';
+      if (!data) { toast('No se encontró el PDF.', 'warning'); return; }
+      const blob = await (await fetch(data)).blob();
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+    } catch (err) { toast(`No se pudo abrir el PDF: ${err.message}`, 'error'); }
   });
   $('fichaFotoInput').addEventListener('change', (e) => { subirFoto(e.target.files[0]); e.target.value = ''; });
   $('fichaDocInput').addEventListener('change', (e) => { subirDoc(e.target.files[0]); e.target.value = ''; });
