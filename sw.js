@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r13g3';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r13g4';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
 const CDN_CACHE = 'moncon-cdn-v1';
@@ -54,7 +54,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-26a',
+  './css/tailwind.min.css?v=2026-12-26ag1',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-26r12g1',
   './js/utils.js?v=2026-12-22f',
