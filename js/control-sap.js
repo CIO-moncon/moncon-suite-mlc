@@ -14,9 +14,9 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ax';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { limpio, b } from './wa-texto.js?v=2026-12-26a';
-import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26a';
+import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
   parsearExcelEnWorker,

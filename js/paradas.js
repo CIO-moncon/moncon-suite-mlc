@@ -15,7 +15,7 @@ import {
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-26r04';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';

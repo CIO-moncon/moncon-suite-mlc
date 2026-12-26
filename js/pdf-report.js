@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-26b';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-26c';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -24,7 +24,7 @@
 // ============================================================================
 
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
-import { fechaCL, fechasCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26a';
+import { fechaCL, fechasCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26b';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
