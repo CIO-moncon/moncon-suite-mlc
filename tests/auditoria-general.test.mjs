@@ -41,3 +41,12 @@ test('M6: terreno escapa datos del catálogo y de la cola antes de innerHTML', (
   assert.ok(plantillas.length > 1000);
   for (const re of crudas) assert.doesNotMatch(plantillas, re, `interpolación sin escapar: ${re}`);
 });
+
+test('M2: vite.config.js compila todas las páginas HTML de la raíz (y la prueba de humo las abre)', () => {
+  const vite = leer('vite.config.js');
+  const humo = leer('tests/e2e/humo.mjs');
+  for (const p of PAGINAS) {
+    assert.ok(vite.includes(`'${p}'`), `vite.config.js no incluye ${p} en rollupOptions.input`);
+    assert.ok(humo.includes(`'${p}`), `tests/e2e/humo.mjs no abre ${p}`);
+  }
+});

@@ -54,7 +54,9 @@ export default defineConfig({
         importar: resolve(__dirname, 'importar.html'),
         activos: resolve(__dirname, 'activos.html'),
         orbitas: resolve(__dirname, 'orbitas.html'),
-        dynamoxPrueba: resolve(__dirname, 'dynamox-prueba.html')
+        dynamoxPrueba: resolve(__dirname, 'dynamox-prueba.html'),
+        paradas: resolve(__dirname, 'paradas.html'),
+        confiabilidad: resolve(__dirname, 'confiabilidad.html')
       }
     }
   },
