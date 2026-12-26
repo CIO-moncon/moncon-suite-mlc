@@ -61,3 +61,33 @@ test('#4 Ciclos: celdas vacías y libro sin "Equipos Criticos" no pisan r, t, tp
   const [it2] = filasCiclosDesdeLibro(parsed, {}).items;
   assert.deepEqual(cambiosDeCandidata(it2, guardado), { r: 0 });
 });
+
+test('#6 Ciclos: encabezados en MAYÚSCULAS, sin tilde, NBSP, NFD u "O.M." se reconocen', async () => {
+  const { detectarTipoExcel } = await import('../js/importar-detector.js');
+  const variantes = [
+    ['EQUIPO', 'OM', 'FECHA EJECUCIÓN', 'REALIZADO'],
+    ['Equipo', 'OM', 'Fecha Ejecucion', 'Realizado'],
+    ['Equipo', 'OM', 'Fecha  Ejecución', 'Realizado'],
+    ['Equipo', 'OM', 'Fecha\u00a0Ejecución', 'Realizado'],
+    ['Equipo', 'OM', 'Fecha Ejecución'.normalize('NFD'), 'Realizado'],
+    ['Equipo', 'O.M.', 'Fecha Ejecución', 'Realizado']
+  ];
+  for (const h of variantes) {
+    const rows = [h, ['MH2705', '4001', '09-12-2026', '1']];
+    const parsed = { sheetNames: ['49', '50'], sheets: { 49: rows, 50: rows } };
+    assert.equal(detectarTipoExcel(parsed).modulo, 'ciclos', JSON.stringify(h));
+    const { items, avisos } = filasCiclosDesdeLibro(parsed, {});
+    assert.equal(items[0].registro.fe, '2026-12-09', JSON.stringify(h));
+    assert.equal(items[0].registro.r, 1);
+    assert.deepEqual(avisos, []);
+  }
+});
+
+test('#6 Ciclos: avisa cuando falta "Fecha Ejecución" o no hay encabezado', () => {
+  const r1 = filasCiclosDesdeLibro({ sheetNames: ['49'], sheets: { 49: [['Equipo', 'OM', 'Fecha Progr.'], ['MH2705', 1, 46363]] } }, {});
+  assert.equal(r1.items[0].registro.fechaIso, '2026-12-07');
+  assert.match(r1.avisos[0], /Fecha Ejecución/);
+  const r2 = filasCiclosDesdeLibro({ sheetNames: ['49'], sheets: { 49: [['Tag', 'Orden'], ['MH2705', 1]] } }, {});
+  assert.equal(r2.items.length, 0);
+  assert.match(r2.avisos[0], /Equipo/);
+});

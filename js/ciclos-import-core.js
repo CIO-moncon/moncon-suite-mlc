@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26ax';
+import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-26ax';
 import {
   llaveCiclos,
   normalizarFechaIso,
@@ -29,7 +30,7 @@ export function fechaCeldaCiclos(val, opciones = {}) {
  * @param {object} deps
  * @param {(mh:string)=>boolean} deps.esMhValido
  * @param {(mh:string, areaExcel:string)=>string} [deps.resolverArea]
- * @returns {{ items: Array<{llave:string, registro:object}>, resumenPorEquipo: object, skippedNonMh: number }}
+ * @returns {{ items: Array<{llave:string, registro:object}>, resumenPorEquipo: object, skippedNonMh: number, avisos: string[] }}
  */
 export function filasCiclosDesdeLibro(parsed, deps = {}) {
   const esMhValido = deps.esMhValido || ((mh) => /^MH\d{3,6}[A-Z]?$/.test(mh));
@@ -52,48 +53,54 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
 
   const items = [];
   const resumenPorEquipo = {};
+  const avisos = [];
   let skippedNonMh = 0;
+  let hojasConEncabezado = 0;
 
   for (const sheetName of sheetsToParse) {
     if (HOJAS_OMITIDAS.has(sheetName)) continue;
     const rows = sheets[sheetName] || [];
 
     let headerIdx = -1;
-    const colIdx = {};
+    let colIdx = {};
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
-      const rowStrs = (rows[i] || []).map((c) => String(c == null ? '' : c).trim());
-      if (rowStrs.includes('Equipo') && rowStrs.includes('OM')) {
+      const idx = indiceColumnasCiclos(rows[i]);
+      if (idx) {
         headerIdx = i;
-        rowStrs.forEach((h, idx) => { colIdx[h] = idx; });
+        colIdx = idx;
         break;
       }
     }
     if (headerIdx === -1) continue;
+    hojasConEncabezado += 1;
+    if (colIdx.fechaEjec === undefined) {
+      avisos.push(`La hoja "${sheetName}" no tiene la columna "Fecha Ejecución": se usó la fecha programada.`);
+    }
 
     for (let i = headerIdx + 1; i < rows.length; i++) {
       const row = rows[i] || [];
-      const eq = String(row[colIdx['Equipo']] || '').trim().toUpperCase();
+      const eq = String(row[colIdx.equipo] || '').trim().toUpperCase();
       if (!esMhValido(eq)) {
         if (eq) skippedNonMh++;
         continue;
       }
 
-      const om = String(row[colIdx['OM']] == null ? '' : row[colIdx['OM']]).trim();
-      const act = String(row[colIdx['Actividad']] || '').trim();
-      const area = resolverArea(eq, String(row[colIdx['Area']] || '').trim());
+      const om = String(row[colIdx.om] == null ? '' : row[colIdx.om]).trim();
+      const act = String(row[colIdx.actividad] || '').trim();
+      const area = resolverArea(eq, String(row[colIdx.area] || '').trim());
       const celda = (nombre) => (colIdx[nombre] === undefined ? undefined : row[colIdx[nombre]]);
       const conDato = (v) => v !== undefined && v !== null && String(v).replace(/[\s\u00a0]/g, '') !== '';
-      const turnoRaw = celda('Turno');
-      const tipoRaw = celda('Tipo');
-      const motRaw = celda('Motivo no realizado');
-      const realRaw = celda('Realizado');
+      const turnoRaw = celda('turno');
+      const tipoRaw = celda('tipo');
+      const motRaw = celda('motivo');
+      const realRaw = celda('realizado');
       const turno = conDato(turnoRaw) ? String(turnoRaw).trim() : 'D';
       const tipo = conDato(tipoRaw) ? String(tipoRaw).trim() : 'Programada';
       const mot = conDato(motRaw) ? String(motRaw).trim() : '';
       const realizado = (realRaw === true || realRaw === 1 || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
 
-      const fProgr = fechaCeldaCiclos(row[colIdx['Fecha Progr.']], opcionesFecha);
-      const fEjec = fechaCeldaCiclos(row[colIdx['Fecha Ejecución']], opcionesFecha);
+      const fProgr = fechaCeldaCiclos(row[colIdx.fechaProg], opcionesFecha);
+      const fEjec = fechaCeldaCiclos(row[colIdx.fechaEjec], opcionesFecha);
       const sem = String(sheetName).trim().padStart(2, '0');
       const fechaIso = normalizarFechaIso(fEjec || fProgr).slice(0, 10);
 
@@ -138,5 +145,8 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
     }
   }
 
-  return { items, resumenPorEquipo, skippedNonMh };
+  if (!hojasConEncabezado && sheetsToParse.length) {
+    avisos.push('Ninguna hoja tiene un encabezado con las columnas "Equipo" y "OM".');
+  }
+  return { items, resumenPorEquipo, skippedNonMh, avisos };
 }

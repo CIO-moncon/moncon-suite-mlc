@@ -1332,10 +1332,12 @@ async function handleExcelUpload(event) {
       return;
     }
 
-    const { items, resumenPorEquipo, skippedNonMh } = filasCiclosDesdeLibro(parsed, {
+    const { items, resumenPorEquipo, skippedNonMh, avisos = [] } = filasCiclosDesdeLibro(parsed, {
       esMhValido: isValidMhCode,
       resolverArea: (eq, areaExcel) => resolverAreaRealEquipo(eq, areaExcel, activosCriticosMap)
     });
+
+    if (avisos.length) notifyUser(avisos.slice(0, 3).join(' '), 'info');
 
     if (items.length === 0) {
       notifyUser(`No se encontraron registros MH válidos en "${file.name}".`, 'error');

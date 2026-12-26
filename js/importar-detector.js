@@ -24,6 +24,39 @@ export function normalizarCelda(v) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+// Encabezados de la planilla semanal de Ciclos, comparados por token normalizado
+// (sin tildes, mayúsculas, espacios, NBSP ni puntos): "FECHA EJECUCIÓN",
+// "Fecha Ejecucion", "O.M." y la tilde NFD de macOS valen igual.
+export const CICLOS_ALIAS = {
+  equipo: ['equipo', 'tagequipo', 'codigoequipo'],
+  om: ['om', 'nroom', 'numeroom', 'nom', 'ordenom'],
+  actividad: ['actividad', 'puntomedicion', 'punto'],
+  area: ['area'],
+  turno: ['turno'],
+  tipo: ['tipo', 'tipomedicion', 'tipoom'],
+  realizado: ['realizado', 'realizada', 'ejecutado', 'ejecutada'],
+  motivo: ['motivonorealizado', 'motivonoejecutado', 'motivo'],
+  fechaProg: ['fechaprogr', 'fechaprogramada', 'fechaprog', 'fechaprogramacion', 'fprogr'],
+  fechaEjec: ['fechaejecucion', 'fechaejec', 'fechaejecutada', 'fecharealizacion', 'fejec']
+};
+
+/**
+ * Índices de columna de una fila de encabezado de Ciclos ({ equipo: 0, om: 1, ... })
+ * o null si la fila no tiene Equipo y OM.
+ */
+export function indiceColumnasCiclos(row) {
+  if (!Array.isArray(row)) return null;
+  const toks = row.map(normalizarCelda);
+  const idx = {};
+  Object.entries(CICLOS_ALIAS).forEach(([campo, alias]) => {
+    for (const a of alias) {
+      const i = toks.indexOf(a);
+      if (i !== -1) { idx[campo] = i; break; }
+    }
+  });
+  return idx.equipo !== undefined && idx.om !== undefined ? idx : null;
+}
+
 const SAP_ALIAS = {
   aviso: ['aviso', 'notification', 'numeroaviso', 'naviso', 'nroaviso', 'avisosap', 'qmnum'],
   orden: ['orden', 'order', 'numeroorden', 'norden', 'nroorden', 'workorder', 'aufnr', 'ordensap'],
@@ -73,8 +106,8 @@ export function detectarTipoExcel(libro = {}) {
       const toks = new Set(crudas.map(normalizarCelda).filter(Boolean));
       if (!toks.size) return;
 
-      // Ciclos: encabezado con "Equipo" y "OM" exactos
-      if (crudas.includes('Equipo') && crudas.includes('OM')) { p.ciclos += 6; nota('ciclos', 'columnas Equipo y OM'); }
+      // Ciclos: encabezado con Equipo y OM (sin importar mayúsculas, tildes ni espacios)
+      if (indiceColumnasCiclos(row)) { p.ciclos += 6; nota('ciclos', 'columnas Equipo y OM'); }
 
       // Aceite: "FECHA MUESTRA" y parámetros de laboratorio
       if ([...toks].some((t) => t.includes('fechamuestra'))) { p.aceite += 6; nota('aceite', 'columna Fecha muestra'); }
