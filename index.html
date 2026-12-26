@@ -758,7 +758,7 @@
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf }] = await Promise.all([
             import('./js/informe-mensual.js?v=2026-12-25f'),
-            import('./js/pdf-report.js?v=2026-12-26a')
+            import('./js/pdf-report.js?v=2026-12-26b')
           ]);
           const resumen = construirResumenMensual({
             activos: state.activosRaw || {},
