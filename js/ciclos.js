@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-26cx';
+} from './ciclos-sync.js?v=2026-12-26dx';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,7 +44,7 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-26cx';
+} from './ciclos-indice.js?v=2026-12-26dx';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
@@ -61,12 +61,12 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26bx';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26bx';
+} from './import-incremental.js?v=2026-12-26cx';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26cx';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
-import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-26bx';
-import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-26dx';
+import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-26cx';
+import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-26ex';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;

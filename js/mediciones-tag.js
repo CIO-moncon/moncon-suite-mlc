@@ -7,8 +7,8 @@
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
-import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26bx';
-import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26bx';
+import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26cx';
+import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26cx';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
