@@ -1,6 +1,6 @@
 name: Publicar reglas Firebase (manual)
 
-# - revisar: compara firebase-rules.json con las reglas publicadas, sin escribir.
+# - revisar: compara firebase-rules.json y storage.rules con lo publicado, sin escribir.
 # - aplicar: guarda las reglas publicadas como artefacto y publica las del repo.
 #   Se detiene si se perdería algún nodo, salvo permitir_quitar=si.
 
@@ -36,6 +36,8 @@ jobs:
       - name: Revisar o aplicar
         env:
           FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_PROJECT: dashboard-vulnerabilidades-mlc
+          FIREBASE_BUCKET: dashboard-vulnerabilidades-mlc.firebasestorage.app
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           MODO: ${{ inputs.modo }}
           PERMITIR_QUITAR: ${{ inputs.permitir_quitar }}
@@ -45,6 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reglas-publicadas-antes
-          path: reglas_publicadas_antes.json
+          path: |
+            reglas_publicadas_antes.json
+            storage_publicadas_antes.rules
           if-no-files-found: ignore
           retention-days: 90

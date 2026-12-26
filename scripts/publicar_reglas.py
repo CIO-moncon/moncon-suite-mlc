@@ -14,7 +14,8 @@ def _token():
         sys.exit("::error::Falta el secreto FIREBASE_SERVICE_ACCOUNT_JSON.")
     creds = service_account.Credentials.from_service_account_info(
         json.loads(raw),
-        scopes=["https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/firebase.database"],
+        scopes=["https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/firebase.database",
+                "https://www.googleapis.com/auth/cloud-platform"],
     )
     creds.refresh(Request())
     return creds.token
@@ -23,6 +24,54 @@ def _token():
 def _sin_comentarios(texto):
     import re
     return re.sub(r"(?m)^\s*//.*$", "", texto)
+
+
+RULES_API = "https://firebaserules.googleapis.com/v1"
+
+
+def storage(headers, modo):
+    """Compara y (en modo aplicar) publica storage.rules."""
+    import requests
+    proyecto = os.environ.get("FIREBASE_PROJECT", "")
+    bucket = os.environ.get("FIREBASE_BUCKET", "")
+    if not proyecto or not bucket or not os.path.exists("storage.rules"):
+        print("Storage: sin proyecto/bucket o sin storage.rules; se omite.")
+        return
+    with open("storage.rules", encoding="utf-8") as f:
+        nuevo = f.read()
+    rel = f"projects/{proyecto}/releases/firebase.storage/{bucket}"
+    r = requests.get(f"{RULES_API}/{rel}", headers=headers, timeout=60)
+    actual = ""
+    if r.status_code == 200:
+        rs = r.json().get("rulesetName", "")
+        g = requests.get(f"{RULES_API}/{rs}", headers=headers, timeout=60)
+        g.raise_for_status()
+        files = g.json().get("source", {}).get("files", [])
+        actual = files[0].get("content", "") if files else ""
+    else:
+        print(f"Storage: no se pudo leer la versión publicada ({r.status_code}).")
+    norm = lambda t: "\n".join(l.rstrip() for l in t.strip().splitlines())
+    if norm(actual) == norm(nuevo):
+        print("Storage: reglas publicadas = repo.")
+        return
+    import difflib
+    print("Storage: diferencias (publicadas -> repo):")
+    for l in difflib.unified_diff(norm(actual).splitlines(), norm(nuevo).splitlines(), "publicadas", "repo", lineterm=""):
+        print(l)
+    if modo != "aplicar":
+        return
+    with open("storage_publicadas_antes.rules", "w", encoding="utf-8") as f:
+        f.write(actual)
+    c = requests.post(f"{RULES_API}/projects/{proyecto}/rulesets", headers=headers,
+                      json={"source": {"files": [{"name": "storage.rules", "content": nuevo}]}}, timeout=60)
+    if c.status_code >= 300:
+        sys.exit(f"::error::Storage rechazó las reglas ({c.status_code}): {c.text[:800]}")
+    nombre = c.json()["name"]
+    u = requests.patch(f"{RULES_API}/{rel}", headers=headers,
+                       json={"release": {"name": rel, "rulesetName": nombre}}, timeout=60)
+    if u.status_code >= 300:
+        sys.exit(f"::error::No se pudo activar el ruleset de Storage ({u.status_code}): {u.text[:800]}")
+    print(f"Storage: reglas publicadas ({nombre}).")
 
 
 def main():
@@ -53,6 +102,7 @@ def main():
         print("::warning::Hay reglas publicadas que no están en el repo; se perderían al aplicar.")
 
     if modo != "aplicar":
+        storage(headers, modo)
         print("Modo revisar: no se publicó nada.")
         return
     if quitados and os.environ.get("PERMITIR_QUITAR") != "si":
@@ -63,6 +113,7 @@ def main():
     if p.status_code >= 300:
         sys.exit(f"::error::Firebase rechazó las reglas ({p.status_code}): {p.text[:500]}")
     print("Reglas publicadas.")
+    storage(headers, modo)
 
 
 if __name__ == "__main__":
