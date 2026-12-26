@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r38';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r39';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
 const CDN_CACHE = 'moncon-cdn-v1';
@@ -30,7 +30,7 @@ const APP_SHELL_URLS = [
   './confiabilidad.html',
   './dynamox-prueba.html',
   './manifest.webmanifest',
-  './css/theme.css?v=2026-12-26g1',
+  './css/theme.css?v=2026-12-26g2',
   './css/skin-hark.css?v=2026-12-26g1',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',

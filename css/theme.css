@@ -1645,6 +1645,41 @@ html[data-skin="hark"][data-theme="light"] body :is(.text-emerald-500, .text-eme
 html[data-skin="hark"][data-theme="light"] body :is(.bg-emerald-600, .bg-emerald-600\/90):not(header *) { background-color: #047857 !important; }
 
 /* ==========================================================================
+   WCAG 2.2 AA en tema claro (skins Industrial y Clásico; Hark tiene sus tintas):
+   los grises y acentos 400–600 de Tailwind quedaban bajo 4,5:1 sobre blanco y
+   slate-50/100/200 (slate-400 2,56:1; slate-500 3,86:1 sobre slate-200; blanco
+   sobre emerald-600 3,77:1). Se oscurecen solo en claro y fuera de superficies
+   oscuras (encabezado, héroes con degradado, tarjetas slate-800/900, Terreno).
+   El tema oscuro no cambia.
+   ========================================================================== */
+html[data-theme="light"]:not([data-skin="hark"]) body .text-slate-400:not(header *, .glass-header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #5b6779; }
+html[data-theme="light"]:not([data-skin="hark"]) body .text-slate-500:not(header *, .glass-header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #556274; }
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.text-cyan-400, .text-cyan-500, .text-cyan-600):not(header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #0e7490; }
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.text-emerald-500, .text-emerald-600):not(header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #047857; }
+html[data-theme="light"]:not([data-skin="hark"]) body:not(.mp-module) .text-amber-600:not(header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #b45309; }
+html[data-theme="light"]:not([data-skin="hark"]) body .text-amber-500:not(header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #b45309; }
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.text-sky-500, .text-sky-600):not(header *, [class*="from-[#"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"] *, .terreno-bg *) { color: #0369a1; }
+/* Rellenos de botón con texto blanco: un tono más oscuro */
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.bg-emerald-600, .bg-emerald-600\/90):not(.terreno-bg *) { background-color: #047857; }
+html[data-theme="light"]:not([data-skin="hark"]) body .hover\:bg-emerald-500:hover:not(.terreno-bg *) { background-color: #065f46; }
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.bg-sky-500, .bg-sky-600):not(.terreno-bg *) { background-color: #0369a1; }
+html[data-theme="light"]:not([data-skin="hark"]) body :is(.hover\:bg-sky-500, .hover\:bg-sky-400):hover:not(.terreno-bg *) { background-color: #075985; }
+html[data-theme="light"]:not([data-skin="hark"]) body .bg-cyan-600:not(.terreno-bg *) { background-color: #0e7490; }
+html[data-theme="light"]:not([data-skin="hark"]) body .bg-blue-500:not(.terreno-bg *) { background-color: #2563eb; }
+/* "Salir" del encabezado oscuro (texto slate-500 sobre grafito, 3,84:1) */
+html[data-theme="light"]:not([data-skin="hark"]) header.glass-header #authLogout { color: #cbd5e1; }
+html[data-theme="light"]:not([data-skin="hark"]) header.glass-header #authLogout:hover { color: #ffffff; }
+/* Semáforo: relleno de alerta (naranja oscuro en claro) con texto casi negro encima (3,75:1) → blanco */
+html[data-theme="light"] body.mp-module .bg-amber-500:is(.text-slate-950, .text-slate-900) { color: #ffffff; }
+/* Biblioteca: pestaña y filtro activos en blanco sobre el acento azul del tema claro (antes 3,27:1) */
+html[data-theme="light"]:not([data-skin="hark"]) :is(.tab-btn.active, .filter-btn.active) { color: #ffffff; }
+/* PanchItA en botones con degradado azul: I y A en amarillo como en el botón primario (antes 2,0:1) */
+button[class*="from-blue-6"] .panchita-ia,
+button[class*="from-sky-6"] .panchita-ia,
+button[class*="from-indigo-6"] .panchita-ia,
+header .panchita-ia { color: #fde047; }
+
+/* ==========================================================================
    Minitendencia KPI del portal (idea Tremor, código propio): neutra por
    defecto; verde/rojo solo cuando el sentido del KPI es inequívoco.
    ========================================================================== */
