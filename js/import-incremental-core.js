@@ -102,18 +102,36 @@ function dosDig(n) {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * Número escrito como texto → number, o null si no es un número.
+ * Acepta "1234,5" y "1,5" (coma decimal), "1.234,5" y "1.234.567" (miles es-CL),
+ * "1,234.5" (miles en inglés) y "1.5". Un "1.234" solo se lee como decimal 1,234
+ * (lo ambiguo no se trata como miles: hay mediciones con 3 decimales).
+ */
+export function numeroDesdeTexto(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (raw == null) return null;
+  const s = String(raw).replace(/[\s\u00a0]/g, '');
+  if (!s) return null;
+  let t = null;
+  if (/^-?\d{1,3}(?:\.\d{3})+,\d+$/.test(s) || /^-?\d{1,3}(?:\.\d{3}){2,}$/.test(s)) t = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(?:,\d{3})+\.\d+$/.test(s)) t = s.replace(/,/g, '');
+  else if (/^-?\d+,\d+$/.test(s)) t = s.replace(',', '.');
+  else if (/^-?\d+(?:\.\d+)?$/.test(s)) t = s;
+  if (t === null) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
 function normalizarNumeroOString(val) {
   if (typeof val === 'number') return Number.isFinite(val) ? Number(val.toFixed(6)) : 0;
   if (typeof val === 'boolean') return val;
   if (val == null) return '';
   const s = String(val).trim().replace(/\s+/g, ' ');
-  if (/^-?\d+,\d+$/.test(s)) {
-    const n = Number(s.replace(',', '.'));
-    if (Number.isFinite(n)) return Number(n.toFixed(6));
-  }
-  if (/^-?\d+\.\d+$/.test(s)) {
-    const n = Number(s);
-    if (Number.isFinite(n)) return Number(n.toFixed(6));
+  // Solo textos con decimales o separador de miles; un entero ("4001") sigue siendo texto.
+  if (/[.,]/.test(s)) {
+    const n = numeroDesdeTexto(s);
+    if (n !== null) return Number(n.toFixed(6));
   }
   return s;
 }

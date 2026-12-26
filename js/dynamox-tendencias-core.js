@@ -13,6 +13,7 @@
 // ============================================================================
 
 import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26ax';
+import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26ax';
 
 export const METRICAS_TENDENCIA = {
   velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },
@@ -59,11 +60,8 @@ export function tipoCsvDynamox(encabezado = []) {
 }
 
 function numero(v) {
-  if (v === null || v === undefined) return null;
-  const s = String(v).trim();
-  if (!s) return null;
-  const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
+  // "1,5", "1.234,5" (miles es-CL) y "1,234.5": numeroDesdeTexto (núcleo de importación).
+  return numeroDesdeTexto(v);
 }
 
 const dos = (n) => String(n).padStart(2, '0');

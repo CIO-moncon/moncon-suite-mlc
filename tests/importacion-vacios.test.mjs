@@ -43,3 +43,16 @@ test('#10 Dynamox lee el inventario fresco antes de armar las filas del pack', a
   const src = fs.readFileSync('js/dynamox.js', 'utf8');
   assert.match(src, /await refrescarInventarioParaImportar\(\);\s*\n\s*\n\s*\/\/ Si es 1 solo archivo/);
 });
+
+test('#13 números con separador de miles es-CL', async () => {
+  const { numeroDesdeTexto } = await import('../js/import-incremental-core.js');
+  const { leerCsvTendencia } = await import('../js/dynamox-tendencias-core.js');
+  assert.deepEqual(camposCambiados({ v: 1234.5 }, { v: '1.234,5' }), {});
+  assert.deepEqual(camposCambiados({ v: 1234567 }, { v: '1.234.567' }), {});
+  assert.equal(numeroDesdeTexto('1,234.5'), 1234.5);
+  assert.equal(numeroDesdeTexto('1.234'), 1.234);
+  assert.equal(numeroDesdeTexto('12,5'), 12.5);
+  assert.equal(numeroDesdeTexto('abc'), null);
+  const csv = 'DateTime;Horizontal (X);Axial (Y);Vertical (Z)\n2025-01-01 10:00;1.234,5;0,8;2\n';
+  assert.deepEqual(leerCsvTendencia(csv).filas[0], { dia: '2025-01-01', iso: '2025-01-01T10:00:00', x: 1234.5, y: 0.8, z: 2 });
+});
