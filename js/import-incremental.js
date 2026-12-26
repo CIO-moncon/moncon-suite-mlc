@@ -23,6 +23,8 @@ import {
   endAt,
   limitToLast
 } from './firebase-config.js';
+// orderByKey/limitToFirst no los reexporta firebase-config.js; mismo SDK 10.12.0 (como rtdb-lectura.js).
+import { orderByKey, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import {
   sanearLlaveRtdb,
@@ -47,6 +49,7 @@ import {
   llaveMedicionTag,
   fusionarResumenEquipo,
   partirEnLotes,
+  planLecturaLlaves,
   construirResumenEquipoPatch
 } from './import-incremental-core.js?v=2026-12-26bx';
 
@@ -83,6 +86,7 @@ const NODE_KPIS_PORTAL = COL.kpisPortal || 'kpis_portal_v1';
 const NODE_HEATMAP_8SEM = COL.heatmap8Sem || 'heatmap_8sem_v1';
 
 let workerSeq = 0;
+const LIMITE_WORKER_MS = 120000;
 
 export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {}) {
   return new Promise((resolve, reject) => {
@@ -95,8 +99,14 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
         return;
       }
       const worker = new Worker('./js/workers/excel-import.worker.js?v=2026-12-26ax');
+      // Tiempo límite: si SheetJS no carga desde el CDN dentro del worker, la promesa no queda colgada.
+      const reloj = setTimeout(() => {
+        try { worker.terminate(); } catch (_) { /* nada */ }
+        reject(new Error('La lectura del Excel tardó demasiado (más de 2 minutos). Revisa tu conexión e inténtalo de nuevo.'));
+      }, LIMITE_WORKER_MS);
       const id = ++workerSeq;
       worker.onmessage = (ev) => {
+        clearTimeout(reloj);
         worker.terminate();
         const data = ev.data || {};
         if (!data.ok) {
@@ -110,6 +120,7 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
         });
       };
       worker.onerror = (err) => {
+        clearTimeout(reloj);
         worker.terminate();
         reject(new Error(err.message || 'Fallo en web worker de Excel'));
       };
@@ -140,7 +151,23 @@ export async function descargarHuellas(nodoHuellas) {
  */
 export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 40) {
   const existentes = new Set();
-  const lista = Array.from(new Set((llaves || []).filter(Boolean)));
+  const plan = planLecturaLlaves(llaves);
+  const lista = [...plan.sueltas];
+  // Grupos con el mismo prefijo (MH, sensor): una consulta por rango de llave en vez
+  // de un get() por fila. Si la consulta llega a su límite, el grupo se revisa de a una.
+  for (const g of plan.grupos) {
+    try {
+      const q = query(ref(db, nodo), orderByKey(), startAt(g.desde), endAt(g.hasta), limitToFirst(g.limite));
+      const snap = await get(q);
+      const val = snap.exists() ? (snap.val() || {}) : {};
+      const encontradas = Object.keys(val);
+      if (encontradas.length >= g.limite) { lista.push(...g.llaves); continue; }
+      const set = new Set(encontradas);
+      g.llaves.forEach((k) => { if (set.has(k)) existentes.add(k); });
+    } catch (err) {
+      lista.push(...g.llaves);
+    }
+  }
   for (let i = 0; i < lista.length; i += concurrencia) {
     const tramo = lista.slice(i, i + concurrencia);
     const res = await Promise.all(tramo.map(async (llave) => {

@@ -456,6 +456,34 @@ export function fusionarResumenEquipo(actual = {}, patch = {}) {
   return out;
 }
 
+/**
+ * Plan para confirmar qué llaves existen sin un get() por llave: las llaves que
+ * comparten prefijo (lo que va antes del primer "_": el MH en Ciclos, el sensor
+ * en Dynamox) y son al menos `minGrupo` se leen con UNA consulta por rango de
+ * llave; el resto, de a una. `limite` acota cada consulta: si se alcanza, ese
+ * grupo se vuelve a revisar llave por llave.
+ */
+export function planLecturaLlaves(llaves = [], { minGrupo = 20, maxLimite = 5000 } = {}) {
+  const lista = Array.from(new Set((llaves || []).filter(Boolean))).sort();
+  const porPrefijo = new Map();
+  lista.forEach((k) => {
+    const i = k.indexOf('_');
+    const pre = i > 0 ? k.slice(0, i) : k;
+    if (!porPrefijo.has(pre)) porPrefijo.set(pre, []);
+    porPrefijo.get(pre).push(k);
+  });
+  const grupos = [];
+  const sueltas = [];
+  porPrefijo.forEach((ks) => {
+    if (ks.length >= minGrupo) {
+      grupos.push({ desde: ks[0], hasta: ks[ks.length - 1], llaves: ks, limite: Math.min(maxLimite, ks.length * 3 + 50) });
+    } else {
+      sueltas.push(...ks);
+    }
+  });
+  return { grupos, sueltas };
+}
+
 export function partirEnLotes(entries = [], maxPorLote = 500) {
   const lotes = [];
   let actual = {};
