@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26b';
-import { fechaCL, textoCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, textoCL } from './formato-cl.js?v=2026-12-26c';
 
 const DIA = 86400000;
 

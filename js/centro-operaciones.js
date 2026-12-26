@@ -9,16 +9,16 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ex';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
-import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26b';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26d';
+import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
+import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26c';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r12';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites } from './umbrales-norma.js?v=2026-12-26r12';
-import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-26r05';
+import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-26r06';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {

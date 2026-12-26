@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r25xxx';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r25xxy';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
 const CDN_CACHE = 'moncon-cdn-v1';
@@ -83,8 +83,8 @@ const APP_SHELL_URLS = [
   './js/fechas-excel.js?v=2026-12-26bx',
   // Helpers de reportes (WhatsApp y PDF), puros y compartidos por varios módulos
   './js/wa-texto.js?v=2026-12-26b',
-  './js/formato-cl.js?v=2026-12-26b',
-  './js/reportes-wa.js?v=2026-12-26b'
+  './js/formato-cl.js?v=2026-12-26c',
+  './js/reportes-wa.js?v=2026-12-26c'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)
