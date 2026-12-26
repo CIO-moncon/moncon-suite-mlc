@@ -50,3 +50,15 @@ test('M2: vite.config.js compila todas las páginas HTML de la raíz (y la prueb
     assert.ok(humo.includes(`'${p}`), `tests/e2e/humo.mjs no abre ${p}`);
   }
 });
+
+test('M3: los botones solo-ícono del HTML tienen nombre accesible (también en modales ocultos)', () => {
+  const sinNombre = [];
+  for (const p of PAGINAS) {
+    for (const m of leer(p).matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+      const attrs = m[1];
+      const texto = m[2].replace(/<i\b[^>]*><\/i>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim();
+      if (!texto && !/\baria-label(ledby)?=|\btitle=/.test(attrs)) sinNombre.push(`${p}: <button${attrs.slice(0, 60)}…`);
+    }
+  }
+  assert.deepEqual(sinNombre, []);
+});

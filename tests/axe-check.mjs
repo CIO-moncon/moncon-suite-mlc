@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 const { JSDOM } = await import('jsdom');
 const axe = (await import('axe-core')).default;
 
-const PAGES = ['index.html', 'terreno.html', 'hallazgos.html', 'ciclos.html', 'control-sap.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html'];
+// Todas las páginas de la raíz (antes eran 11 de 21 y las demás acumulaban violaciones)
+const PAGES = fs.readdirSync('.').filter((f) => f.endsWith('.html')).sort();
+assert.ok(PAGES.length >= 21, `se esperaban al menos 21 páginas, hay ${PAGES.length}`);
 let totalViolations = 0;
 
 for (const page of PAGES) {

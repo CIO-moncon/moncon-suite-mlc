@@ -84,7 +84,7 @@
           <div class="flex gap-2">
             <input id="coEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o escribe 27..."
               class="glass-input flex-1 rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-extrabold uppercase mono mp-tabular text-slate-900 focus:outline-none focus:border-slate-500" />
-            <button id="coBtnLoad" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
+            <button id="coBtnLoad" type="button" aria-label="Buscar equipo" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
               <i class="fa-solid fa-magnifying-glass"></i>
             </button>
           </div>
@@ -266,23 +266,23 @@
       <div class="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
         <div class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-sky-600 shrink-0"></span>
-          <select id="coSeriesA" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="coSeriesA" aria-label="Variable 1 del gráfico cruzado" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
-          <select id="coSeriesB" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="coSeriesB" aria-label="Variable 2 del gráfico cruzado" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-purple-600 shrink-0"></span>
-          <select id="coSeriesC" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="coSeriesC" aria-label="Variable 3 del gráfico cruzado" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-600 shrink-0"></span>
-          <select id="coSeriesD" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="coSeriesD" aria-label="Variable 4 del gráfico cruzado" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
-          <select id="coSeriesE" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="coSeriesE" aria-label="Variable 5 del gráfico cruzado" class="glass-input w-full rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800"></select>
         </div>
       </div>
       <div class="h-80 w-full">
@@ -370,7 +370,7 @@
         </div>
         <div id="coTimelineFiltros" class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar hoja de vida"></div>
       </div>
-      <ol id="coTimeline" class="text-xs text-slate-600 space-y-0">Consulta un equipo MH para ver su hoja de vida.</ol>
+      <ol id="coTimeline" class="text-xs text-slate-600 space-y-0"><li>Consulta un equipo MH para ver su hoja de vida.</li></ol>
     </section>
 
     <!-- PROYECCIÓN RUF / RUL PREDICTIVO INTEGRADA (ISO 20816-3 + TRIBOLOGÍA) -->
@@ -383,12 +383,12 @@
           <p class="text-[11px] text-slate-500">Proyección Lineal y Exponencial con rango de fechas configurable usando todos los datos reales de Vibraciones, Temperatura y Aceite.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <select id="coIsoGroup" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+          <select id="coIsoGroup" aria-label="Grupo de máquina ISO 20816" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
             <option value="auto" selected>ISO según ficha del equipo</option>
             <option value="group1">Grupo 1 (&gt;300 kW)</option>
             <option value="group2">Grupo 2 (15–300 kW)</option>
           </select>
-          <select id="coIsoSupport" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+          <select id="coIsoSupport" aria-label="Tipo de soporte ISO 20816" class="glass-input rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
             <option value="auto" selected>Base según ficha</option>
             <option value="rigid">Base rígida</option>
             <option value="flexible">Base flexible</option>

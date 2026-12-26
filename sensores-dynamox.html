@@ -276,19 +276,19 @@
         </div>
 
         <div>
-          <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
-          <select id="gatewayFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="gatewayFilter" aria-label="Filtrar por gateway" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todos los gateways</option>
           </select>
         </div>
 
         <div>
-          <select id="conexionFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="conexionFilter" aria-label="Filtrar por conexión" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Estado: todos</option>
             <option value="EN_LINEA">En línea (con gateway)</option>
             <option value="SIN_GATEWAY">Sin Gateway (Manual)</option>
@@ -297,7 +297,7 @@
         </div>
 
         <div>
-          <select id="syncFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="syncFilter" aria-label="Filtrar por sincronización" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Semáforo: todos</option>
             <option value="ROJO">Rojo (≥ 30 días / sin fecha)</option>
             <option value="AMBAR">Naranjo (15 a 29 días)</option>
@@ -306,7 +306,7 @@
         </div>
 
         <div>
-          <select id="sortFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="sortFilter" aria-label="Ordenar sensores" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ATRASO_DESC">Orden: más desactualizados</option>
             <option value="ATRASO_ASC">Orden: sincronizados reciente</option>
             <option value="BATERIA_ASC">Orden: menor batería primero</option>
