@@ -12,6 +12,8 @@
 // El CSV del espectro ("Frequency (CPM)") se reconoce y se rechaza aquí.
 // ============================================================================
 
+import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26ax';
+
 export const METRICAS_TENDENCIA = {
   velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },
   aceleracion: { etiqueta: 'Aceleración RMS', unidad: 'g', tipoDato: 'TENDENCIA_ACELERACION_RMS', sufijos: ['acel', 'aceleracion', 'acc', 'acceleration', 'a'] },
@@ -64,26 +66,47 @@ function numero(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-/** "2025-01-01 00:00:17" | "2025-01-01T00:00:17Z" | "01/07/2025 09:30" → {dia, iso} */
+const dos = (n) => String(n).padStart(2, '0');
+
+// Día y hora en Chile de un instante (epoch ms). toISOString daba el día UTC:
+// las lecturas de 21:00-23:59 caían en el día siguiente.
+const FMT_SANTIAGO = (() => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+  } catch { return null; }
+})();
+
+function isoSantiagoDesdeEpoch(ms) {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  if (!FMT_SANTIAGO) return d.toISOString().slice(0, 19);
+  const p = Object.fromEntries(FMT_SANTIAGO.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour === '24' ? '00' : p.hour}:${p.minute}:${p.second}`;
+}
+
+/**
+ * "2025-01-01 00:00:17" | "Tue 2024-12-31 9:00 PM (UTC-03:00)" | "01/07/2025 9:30 PM" | epoch ms → {dia, iso}.
+ * Se conserva la hora local que trae el archivo (el sufijo "(UTC-03:00)" solo se descarta);
+ * el epoch se lleva a la hora de Chile.
+ */
 export function fechaCsv(raw) {
-  const s = String(raw == null ? '' : raw).trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s]?(\d{2})?:?(\d{2})?:?(\d{2})?/);
-  if (m) {
-    const dia = `${m[1]}-${m[2]}-${m[3]}`;
-    return { dia, iso: m[4] ? `${dia}T${m[4]}:${m[5] || '00'}:${m[6] || '00'}` : dia };
+  const s = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').trim();
+  if (!s) return null;
+  if (/^\d{11,}$/.test(s)) {
+    const n = Number(s);
+    if (n > 1e11) {
+      const iso = isoSantiagoDesdeEpoch(n);
+      return iso ? { dia: iso.slice(0, 10), iso } : null;
+    }
   }
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-  if (m) {
-    const dia = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    return { dia, iso: m[4] ? `${dia}T${m[4].padStart(2, '0')}:${m[5]}:${m[6] || '00'}` : dia };
-  }
-  const n = Number(s);
-  if (Number.isFinite(n) && n > 1e11) {
-    const d = new Date(n);
-    const iso = d.toISOString().slice(0, 19);
-    return { dia: iso.slice(0, 10), iso };
-  }
-  return null;
+  const sinZona = s.replace(/\s*\((?:UTC|GMT)[^)]*\)\s*$/i, '').replace(/\s+(?:UTC|GMT|Z)(?:[+-]\d{1,2}(?::?\d{2})?)?$/i, '');
+  const p = textoFechaAPartes(sinZona);
+  if (!p) return null;
+  const dia = `${p.y}-${dos(p.mo)}-${dos(p.d)}`;
+  return { dia, iso: p.conHora ? `${dia}T${dos(p.h)}:${dos(p.mi)}:${dos(p.s)}` : dia };
 }
 
 /**
