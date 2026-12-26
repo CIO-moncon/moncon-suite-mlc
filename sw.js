@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r04g1';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r04g2';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
 const CDN_CACHE = 'moncon-cdn-v1';
@@ -38,6 +38,7 @@ const APP_SHELL_URLS = [
   './css/fa/fa.css?v=2026-12-22a',
   './css/fa/fa-solid-900.woff2?v=2026-12-22a',
   './assets/logo-cpf.png?v=2026-12-22a',
+  './assets/logo-cpf.png', // lo pide la puerta de login (config-planta) sin ?v=
   './assets/login-industrial.webp',
   './assets/pancha-avatar.webp',
   './assets/icons/icon-192.png',
@@ -48,7 +49,37 @@ const APP_SHELL_URLS = [
   './js/ui.js?v=2026-12-23a',
   './js/tema-dia.js?v=2026-12-22m',
   './js/tarjetas.js?v=2026-12-22f',
-  './js/cache-local.js?v=2026-12-22j'
+  './js/cache-local.js?v=2026-12-22j',
+  // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
+  // (tests/auditoria-general.test.mjs falla si falta uno).
+  './css/vendor/hark.css?v=2026-12-18a',
+  './css/vendor/hark-cards.css?v=2026-12-18a',
+  './css/tailwind.min.css?v=2026-12-26a',
+  './js/audit.js?v=2026-12-06l',
+  './js/terreno.js?v=2026-12-22n',
+  './js/utils.js?v=2026-12-22f',
+  './js/paleta-comandos.js?v=2026-12-22f',
+  './js/pancha-widget.js?v=2026-12-21a',
+  './js/recorrido-novedades.js?v=2026-12-22f',
+  './js/terreno-db.js?v=2026-12-19w',
+  './js/terreno-media.js?v=2026-12-22m',
+  './js/terreno-sync.js?v=2026-12-22m',
+  './js/termografia-universal.js?v=2026-12-18a',
+  './js/faena-context.js?v=2026-12-22g',
+  './js/paleta-comandos-core.js?v=2026-12-22a',
+  './js/pancha-router.js?v=2026-12-22h',
+  './js/pancha-chat-core.js?v=2026-12-20e',
+  './js/storage-diferido.js?v=2026-12-22a',
+  './js/ciclos-sync.js?v=2026-12-21v',
+  './js/umbrales-norma.js?v=2026-12-20f',
+  './js/faenas/mlc.js?v=2026-12-22g',
+  './js/faenas/plantilla-nueva-faena.js?v=2026-12-22g',
+  './js/pancha-especialistas.js?v=2026-12-22h',
+  './js/semana-pms.js?v=2026-12-22a',
+  './js/import-incremental-core.js?v=2026-12-21u',
+  './js/ciclos-indice.js?v=2026-12-21v',
+  './js/faenas/mlc-equipos.js?v=2026-12-22g',
+  './js/dynamox-core.js?v=2026-12-21u'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)

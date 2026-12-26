@@ -18,3 +18,10 @@ test('B5: el logo se pide con la misma ?v= que precarga el SW (también en terre
     }
   }
 });
+
+test('A2: el SW precarga todo el grafo de terreno.html (offline tras un deploy)', async () => {
+  const { grafoPagina, precargaSw } = await import('./grafo-paginas.mjs');
+  const pre = new Set(precargaSw());
+  const faltan = grafoPagina('terreno.html').filter((u) => !pre.has(u));
+  assert.deepEqual(faltan, [], `Agrega a APP_SHELL_URLS de sw.js: ${faltan.join(', ')}`);
+});

@@ -71,6 +71,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Prueba de humo de los 16 módulos
         run: node tests/e2e/humo.mjs
+      - name: Terreno abre sin red con el Service Worker recién instalado
+        run: node tests/e2e/offline-terreno.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.
