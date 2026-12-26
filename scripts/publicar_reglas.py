@@ -41,6 +41,14 @@ def storage(headers, modo):
         nuevo = f.read()
     rel = f"projects/{proyecto}/releases/firebase.storage/{bucket}"
     r = requests.get(f"{RULES_API}/{rel}", headers=headers, timeout=60)
+    if r.status_code == 404:
+        lista = requests.get(f"{RULES_API}/projects/{proyecto}/releases", headers=headers, timeout=60)
+        nombres = [x.get("name", "") for x in (lista.json().get("releases", []) if lista.ok else [])]
+        print(f"Storage: releases en el proyecto ({lista.status_code}): {', '.join(n.split('/releases/')[-1] for n in nombres) or '-'}")
+        alt = [n for n in nombres if "firebase.storage/" in n]
+        if alt:
+            rel = alt[0]
+            r = requests.get(f"{RULES_API}/{rel}", headers=headers, timeout=60)
     actual = ""
     if r.status_code == 200:
         rs = r.json().get("rulesetName", "")
