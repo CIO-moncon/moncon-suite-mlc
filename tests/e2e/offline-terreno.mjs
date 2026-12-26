@@ -27,7 +27,11 @@ const BASE = `http://localhost:${srv.address().port}/`;
 const nav = await chromium.launch();
 const ctx = await nav.newContext();
 // Firebase falso (como en humo.mjs), con estado.js en línea. Se deja en la caché CDN del SW
-// (moncon-cdn-v1 no se borra al publicar), igual que lo dejó una visita anterior con red.
+// (moncon-cdn-v<CDN_VERSION> no se borra al publicar), igual que lo dejó una visita anterior con red.
+// El nombre se lee de sw.js: al subir CDN_VERSION (B3, 2026-12-26) la caché v1 se descarta.
+const swTexto = fs.readFileSync(path.join(RAIZ, 'sw.js'), 'utf8');
+const mCdn = swTexto.match(/const CDN_VERSION = (\d+);/);
+const CDN_CACHE = mCdn ? `moncon-cdn-v${mCdn[1]}` : (swTexto.match(/const CDN_CACHE = '([^']+)'/) || [])[1] || 'moncon-cdn-v1';
 const FALSO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'firebase-falso');
 const { DATOS_PRUEBA } = await import('./datos-prueba.mjs');
 await ctx.addInitScript((datos) => { globalThis.__monconDatos = datos; globalThis.__monconEscrituras = []; try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); } catch (_) {} }, DATOS_PRUEBA);
@@ -45,10 +49,10 @@ await page.waitForFunction(async () => {
   const c = await caches.open((await caches.keys()).find((k) => k.startsWith('moncon-suite')) || 'x');
   return (await c.keys()).length > 30;
 }, null, { timeout: 20000 });
-await page.evaluate(async (sdk) => {
-  const c = await caches.open('moncon-cdn-v1');
+await page.evaluate(async ({ sdk, nombre }) => {
+  const c = await caches.open(nombre);
   for (const [url, cuerpo] of Object.entries(sdk)) await c.put(url, new Response(cuerpo, { headers: { 'Content-Type': 'text/javascript' } }));
-}, sdkFalso);
+}, { sdk: sdkFalso, nombre: CDN_CACHE });
 await page.waitForTimeout(1500);
 srv.closeAllConnections();
 await new Promise((r) => srv.close(r));
