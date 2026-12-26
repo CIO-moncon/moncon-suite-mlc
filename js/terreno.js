@@ -23,6 +23,9 @@ import {
 } from './terreno-sync.js?v=2026-12-26ax';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r12';
 
+// Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 window.MonconTermografiaUniversal = leerTermografiaUniversal;
 
 const MH_REGEX = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -423,8 +426,8 @@ function renderRouteEquipos() {
     card.className = 'terreno-card rounded-2xl border border-slate-700/70 p-3 flex items-center justify-between gap-2';
     card.innerHTML = `
       <div class="min-w-0">
-        <div class="font-bold text-sm text-white">${mh}</div>
-        <div class="text-[11px] text-slate-300 truncate">${tipo || 'Equipo MH'}</div>
+        <div class="font-bold text-sm text-white">${esc(mh)}</div>
+        <div class="text-[11px] text-slate-300 truncate">${esc(tipo || 'Equipo MH')}</div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" data-route-ok class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
@@ -593,10 +596,10 @@ function renderEquipoSuggestions(rawQuery) {
     btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-blue-600/25 active:bg-blue-600/40 flex items-center justify-between gap-2';
     btn.innerHTML = `
       <div class="min-w-0">
-        <div class="text-sm font-bold text-white">${mh}</div>
-        <div class="text-[11px] text-slate-300 truncate">${tipo || 'Sin descripción'}</div>
+        <div class="text-sm font-bold text-white">${esc(mh)}</div>
+        <div class="text-[11px] text-slate-300 truncate">${esc(tipo || 'Sin descripción')}</div>
       </div>
-      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">${area || 'Área'}</span>
+      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">${esc(area || 'Área')}</span>
     `;
     btn.addEventListener('click', () => selectActivo(mh));
     resultsEl.appendChild(btn);
@@ -686,7 +689,7 @@ function renderMediaPreviews() {
 
     const badge = m.tipo === 'video'
       ? `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 text-purple-300"><i class="fa-solid fa-video mr-1"></i>${m.durationSec ? m.durationSec + 's' : 'Video'}</span>`
-      : `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 ${m.etiqueta ? 'text-amber-300' : 'text-blue-300'}">${m.etiqueta || formatBytes(m.sizeBytes)}</span>`;
+      : `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 ${m.etiqueta ? 'text-amber-300' : 'text-blue-300'}">${esc(m.etiqueta || formatBytes(m.sizeBytes))}</span>`;
 
     card.innerHTML = `
       ${thumb}
@@ -794,7 +797,7 @@ async function renderQueue() {
       ? `<div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-blue-500 transition-all" style="width:${rep.progress || 10}%"></div></div>`
       : '';
     const errBox = rep.status === 'error' && rep.lastError
-      ? `<p class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">${rep.lastError}</p>`
+      ? `<p class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">${esc(rep.lastError)}</p>`
       : '';
     const retryBtn = (rep.status === 'error' || rep.status === 'offline')
       ? `<button type="button" data-retry="${rep.id}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white"><i class="fa-solid fa-rotate mr-1"></i>Reintentar</button>`
@@ -807,14 +810,14 @@ async function renderQueue() {
       <div class="flex items-start justify-between gap-2">
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-bold text-sm text-white">${rep.equipo}</span>
-            <span class="text-[11px] text-slate-400">${rep.area}</span>
+            <span class="font-bold text-sm text-white">${esc(rep.equipo)}</span>
+            <span class="text-[11px] text-slate-400">${esc(rep.area)}</span>
           </div>
-          <p class="text-[11px] text-slate-400">${rep.fecha} ${rep.hora || ''} · ${rep.criticidad} · ${rep.mediaCount || 0} adj.${rep.totalMediaBytes ? ` (${formatBytes(rep.totalMediaBytes)})` : ''}</p>
+          <p class="text-[11px] text-slate-400">${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.criticidad)} · ${rep.mediaCount || 0} adj.${rep.totalMediaBytes ? ` (${formatBytes(rep.totalMediaBytes)})` : ''}</p>
         </div>
         ${statusBadgeHtml(rep)}
       </div>
-      <p class="text-xs text-slate-200 line-clamp-2">${rep.descripcion || ''}</p>
+      <p class="text-xs text-slate-200 line-clamp-2">${esc(rep.descripcion || '')}</p>
       ${progressBar}
       ${errBox}
       <div class="flex items-center justify-end gap-2 pt-1">${retryBtn}${delBtn}</div>
@@ -1013,7 +1016,7 @@ async function openEquipoMapModal() {
     }).addTo(terrenoMap);
 
     L.marker([lat, lng]).addTo(terrenoMap)
-      .bindPopup(`<strong>${mh || 'Mina Los Colorados'}</strong><br/>${act.area || ''}`)
+      .bindPopup(`<strong>${esc(mh || 'Mina Los Colorados')}</strong><br/>${esc(act.area || '')}`)
       .openPopup();
 
     if (currentGps && currentGps.lat && currentGps.lng) {

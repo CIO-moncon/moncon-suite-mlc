@@ -25,3 +25,19 @@ test('A2: el SW precarga todo el grafo de terreno.html (offline tras un deploy)'
   const faltan = grafoPagina('terreno.html').filter((u) => !pre.has(u));
   assert.deepEqual(faltan, [], `Agrega a APP_SHELL_URLS de sw.js: ${faltan.join(', ')}`);
 });
+
+test('M6: terreno escapa datos del catálogo y de la cola antes de innerHTML', () => {
+  const src = leer('js/terreno.js');
+  const linea = src.match(/^const esc = .*$/m);
+  assert.ok(linea, 'terreno.js debe definir esc()');
+  const esc = new Function(`${linea[0]}; return esc;`)();
+  assert.equal(esc('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
+  assert.equal(esc(`"a'&`), '&quot;a&#39;&amp;');
+  assert.equal(esc(undefined), '');
+  // Ninguna de estas interpolaciones puede quedar sin esc()
+  const crudas = [/\$\{tipo \|\|/, /\$\{area \|\|/, /\$\{act\.area/, /\$\{mh\}/, /\$\{mh \|\|/, /\$\{rep\.(equipo|area|fecha|hora|criticidad|descripcion|lastError)\b/, /\$\{m\.etiqueta/];
+  // Solo importan las plantillas con HTML (innerHTML, bindPopup y las piezas que se insertan en ellas).
+  const plantillas = [...src.matchAll(/(?:innerHTML\s*=|bindPopup\(|\?)\s*`([^`]*)`/g)].map((m) => m[1]).filter((t) => t.includes('<')).join('\n');
+  assert.ok(plantillas.length > 1000);
+  for (const re of crudas) assert.doesNotMatch(plantillas, re, `interpolación sin escapar: ${re}`);
+});
