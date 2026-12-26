@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
-import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r31';
+import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r32';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ey';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';

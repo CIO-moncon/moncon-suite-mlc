@@ -213,11 +213,18 @@ export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana
     registrar(mh, String(h.fechaDeteccion || '').slice(0, 10));
   }
   const dets = Array.isArray(detenciones) ? detenciones : Object.values(detenciones || {});
+  // Horas detenidas por equipo (planificadas e imprevistas) para el tiempo de operación.
+  const horasDetMh = new Map();
+  let conParadas = false;
   for (const d of dets) {
-    if (!d || String(d.tipo || '').toUpperCase() === 'PLANIFICADA') continue;
+    if (!d) continue;
     const mh = mhConf(d.mh);
     if (!mh) continue;
     if (areaFiltro && areaFiltro !== 'TODAS' && activos[mh] && String(activos[mh].area || '').toUpperCase() !== areaFiltro) continue;
+    conParadas = true;
+    const hd = Math.max(0, Number(d.horas) || 0);
+    if (hd) horasDetMh.set(mh, (horasDetMh.get(mh) || 0) + hd);
+    if (String(d.tipo || '').toUpperCase() === 'PLANIFICADA') continue;
     registrar(mh, String(d.fecha || '').slice(0, 10));
   }
 
@@ -234,7 +241,14 @@ export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana
       const equipos = setEq.size;
       const eventos = famEventos.get(familia) || 0;
       const mtbfDias = eventos > 0 ? Math.round((equipos * dias) / eventos) : null;
-      return { familia, equipos, eventos, mtbfDias, diasVentana: dias };
+      // Tiempo de operación = calendario − horas detenidas registradas en Paradas
+      // (cada equipo con tope en la ventana). Solo si hay datos de Paradas.
+      let horasDetenidas = 0;
+      for (const mh of setEq) horasDetenidas += Math.min(horasDetMh.get(mh) || 0, dias * 24);
+      const mtbfOperacionDias = conParadas && eventos > 0
+        ? Math.round(((equipos * dias * 24 - horasDetenidas) / 24 / eventos) * 10) / 10
+        : null;
+      return { familia, equipos, eventos, mtbfDias, diasVentana: dias, conParadas, horasDetenidas: Math.round(horasDetenidas * 10) / 10, mtbfOperacionDias };
     })
     .sort((a, b) => b.eventos - a.eventos || (a.mtbfDias ?? Infinity) - (b.mtbfDias ?? Infinity) || a.familia.localeCompare(b.familia));
 }

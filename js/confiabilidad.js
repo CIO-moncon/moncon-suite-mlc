@@ -19,7 +19,7 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r31';
+} from './confiabilidad-core.js?v=2026-12-26r32';
 import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26b';
 import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
@@ -123,6 +123,16 @@ function recomputar() {
   renderGraficos();
 }
 
+const TH_CALENDARIO = 'Tiempo calendario (equipos × días de la ventana) / fallas; no es tiempo de operación';
+export function encabezadoMtbf(conParadas) {
+  const th = (t, title = '') => `<th class="px-3 py-2"${title ? ` title="${title}"` : ''}>${t}</th>`;
+  const base = th('Familia') + th('Equipos') + th('Fallas', 'Hallazgos críticos o altos confirmados y detenciones imprevistas, uno por equipo y día');
+  return `<tr>${base}${conParadas
+    ? th('MTBF operación (días)', 'Tiempo de operación (equipos × días de la ventana − horas detenidas registradas en Paradas) / fallas')
+      + th('Calendario (días)', 'Intervalo en tiempo calendario (equipos × días de la ventana) / fallas; incluye el tiempo detenido')
+    : th('Intervalo (días)', TH_CALENDARIO)}</tr>`;
+}
+
 function renderTablas() {
   const { badActors, mtbf, roi, tribologia, detPlanta } = state.ultimo;
   const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
@@ -148,18 +158,27 @@ function renderTablas() {
       : '<tr><td colspan="6" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin datos suficientes en el período.</td></tr>';
   }
 
+  // Con datos de Paradas: MTBF en tiempo de operación como columna principal y el
+  // intervalo calendario al lado, rotulado. Sin Paradas: solo calendario.
+  const conParadas = mtbf.some((m) => m.conParadas);
+  const mtbfHead = document.getElementById('mtbfHead');
+  if (mtbfHead) mtbfHead.innerHTML = encabezadoMtbf(conParadas);
   const mtbfBody = document.getElementById('mtbfBody');
   if (mtbfBody) {
+    const cal = (m) => (m.mtbfDias === null ? `&gt; ${Number(m.diasVentana || 0).toLocaleString('es-CL')} d` : `${m.mtbfDias.toLocaleString('es-CL')} d`);
     mtbfBody.innerHTML = mtbf.length
       ? mtbf.map((m) => `
           <tr>
             <td class="px-3 py-2 font-semibold">${esc(m.familia)}</td>
             <td class="px-3 py-2 mono">${m.equipos}</td>
             <td class="px-3 py-2 mono">${m.eventos}</td>
-            <td class="px-3 py-2 font-bold mono">${m.mtbfDias === null ? `&gt; ${Number(m.diasVentana || 0).toLocaleString('es-CL')} d` : `${m.mtbfDias.toLocaleString('es-CL')} d`}</td>
+            ${conParadas
+              ? `<td class="px-3 py-2 font-bold mono">${m.mtbfOperacionDias === null ? 'sin fallas' : `${m.mtbfOperacionDias.toLocaleString('es-CL')} d`}</td>
+            <td class="px-3 py-2 mono text-[var(--mp-text-muted)]">${cal(m)}</td>`
+              : `<td class="px-3 py-2 font-bold mono">${cal(m)}</td>`}
           </tr>
         `).join('')
-      : '<tr><td colspan="4" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin equipos clasificados.</td></tr>';
+      : `<tr><td colspan="${conParadas ? 5 : 4}" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin equipos clasificados.</td></tr>`;
   }
 
   const detEl = document.getElementById('confDetPlanta');
