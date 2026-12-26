@@ -11,7 +11,9 @@ import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
-import { limpio, b } from './wa-texto.js?v=2026-12-26a';
+import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26a';
+import { fechaCL } from './formato-cl.js?v=2026-12-26b';
+import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-26a';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-26a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
@@ -2646,24 +2648,21 @@ function exportBackupJSON() {
   URL.revokeObjectURL(url);
 }
 
+function plantaWa() {
+  return (window.CONFIG_PLANTA && window.CONFIG_PLANTA.identidad && window.CONFIG_PLANTA.identidad.planta) || '';
+}
+
+function mostrarWa(titulo, texto) {
+  document.getElementById('waModalTitle').textContent = titulo;
+  document.getElementById('waText').value = texto;
+  document.getElementById('waModal').classList.remove('hidden');
+}
+
 function openWhatsappReport() {
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
-  const activos = findings.filter(f => f.estado === 'ACTIVO');
-
-  let msg = `*REPORTE CONDICIONES ACTIVAS MONCON - MINA LOS COLORADOS*\n`;
-  msg += `📅 Fecha: ${todayStr} | Total Activos: ${activos.length}\n\n`;
-
-  activos.forEach(f => {
-    const icon = f.severidad === 'CRITICA' ? '🔴' : (f.severidad === 'ALTA' ? '🟠' : '🟡');
-    msg += `${icon} ${b(f.equipo)} (${limpio(f.area, 'sin área')}) - ${b(f.componente, 'sin componente')}\n`;
-    msg += `   • Hallazgo: ${limpio(f.descripcion, 'sin descripción')}\n`;
-    if (limpio(f.aviso, '')) msg += `   • Aviso: ${limpio(f.aviso)}\n`;
-    msg += `   • Próx. seguimiento: ${b(f.proximoSeg, 'sin fecha')}\n\n`;
-  });
-
-  document.getElementById('waModalTitle').textContent = 'Reporte de Hallazgos Activos para WhatsApp';
-  document.getElementById('waText').value = msg.trim();
-  document.getElementById('waModal').classList.remove('hidden');
+  // Texto armado en js/reportes-wa.js: ordenado por severidad, fechas dd-mm-aaaa,
+  // seguimientos vencidos marcados y el mismo criterio de "activo" que el PDF.
+  mostrarWa('Reporte de Hallazgos Activos para WhatsApp', textoHallazgosWa({ planta: plantaWa(), hoy: todayStr, hallazgos: findings }));
 }
 
 function openAnalysisWhatsappReport() {
@@ -2678,67 +2677,75 @@ function openAnalysisWhatsappReport() {
   const tasa = total ? Math.round((resueltos.length / total) * 100) : 0;
   const globalOrigenes = emptyOrigenCounts();
   filtered.forEach(f => { globalOrigenes[f.origen || 'TERRENO']++; });
-  const periodLabel = analysisPeriod === 'ALL' ? 'Histórico completo' : `Últimos ${analysisPeriod} meses`;
+  const periodLabel = analysisPeriod === 'ALL' ? 'histórico completo' : `últimos ${analysisPeriod} meses`;
+  const S = '   ';
 
-  let msg = `*ANÁLISIS DE REINCIDENCIA DE FALLAS MONCON - MINA LOS COLORADOS*\n`;
-  msg += `📅 Fecha: ${todayStr} | 🗓️ Periodo: ${periodLabel}\n`;
-  msg += `📊 Total: ${total} | Activos: ${activos.length} | Resueltos: ${resueltos.length} (${tasa}%)\n`;
-  msg += `🔴 Críticos activos: ${criticosActivos.length}\n`;
-  msg += `🧭 Origen: ${originSummary(globalOrigenes)}\n\n`;
-
-  msg += `*RESUMEN POR ÁREA* (ordenado por volumen)\n`;
+  const L = [
+    ...encabezadoWa('Reincidencia de fallas', plantaWa(), `${fechaCL(todayStr)} · Período: ${periodLabel}`),
+    `📊 ${plural(total, 'hallazgo')} · ${plural(activos.length, 'activo')} · ${plural(resueltos.length, 'resuelto')} (${tasa}%)`,
+    `🔴 Críticos activos: ${criticosActivos.length}`,
+    `🧭 Origen: ${limpio(originSummary(globalOrigenes))}`,
+    '',
+    '*Resumen por área* (por volumen)'
+  ];
   areas.slice(0, 8).forEach(a => {
-    msg += `📍 ${b(a.area, 'Sin área')} — ${a.total} total | ${a.activos} activos | ${a.resueltos} resueltos (${a.tasaResolucion}%)\n`;
-    msg += `   • Más fallas: *${a.topEquipo}* (${a.topEquipoN})\n`;
-    msg += `   • Componente recurrente: ${a.topComponente} (${a.topComponenteN})\n`;
-    if (a.origenes.PLATAFORMA || a.origenes.SAP || a.origenes.EXTERNO) {
-      msg += `   • Origen: ${originSummary(a.origenes)}\n`;
-    }
-    if (a.criticosActivos) msg += `   • ⚠️ ${a.criticosActivos} crítico(s) activo(s) por atender\n`;
+    L.push(`📍 ${b(a.area, '*Sin área*')} · ${a.total} total · ${a.activos} activos · ${a.tasaResolucion}% resuelto`);
+    L.push(`${S}Más fallas: ${limpio(a.topEquipo)} (${a.topEquipoN})`);
+    L.push(`${S}Componente recurrente: ${limpio(a.topComponente)} (${a.topComponenteN})`);
+    if (a.origenes.PLATAFORMA || a.origenes.SAP || a.origenes.EXTERNO) L.push(`${S}Origen: ${limpio(originSummary(a.origenes))}`);
+    if (a.criticosActivos) L.push(`${S}⚠️ ${plural(a.criticosActivos, 'crítico activo', 'críticos activos')} por atender`);
   });
 
-  msg += `\n*TOP EQUIPOS CON MÁS HALLAZGOS*\n`;
+  L.push('', '*Equipos con más hallazgos*');
   equipos.forEach((e, i) => {
-    const mainComp = Object.entries(e.componentes).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
-    msg += `${i + 1}. ${b(e.equipo)} (${limpio(e.area, 'sin área')}) — ${e.total} total | ${e.activos} activos | ${e.criticosActivos} críticos activos | ${e.tasaResolucion}% resuelto\n`;
-    msg += `   • Componente principal: ${mainComp[0]} (${mainComp[1]})\n`;
+    const mainComp = Object.entries(e.componentes).sort((x, y) => y[1] - x[1])[0] || ['—', 0];
+    L.push(`${i + 1}. ${b(e.equipo)} · ${limpio(e.area, 'Sin área')}`);
+    L.push(`${S}${e.total} total · ${e.activos} activos · ${e.criticosActivos} críticos · ${e.tasaResolucion}% resuelto`);
+    L.push(`${S}Componente principal: ${limpio(mainComp[0])} (${mainComp[1]})`);
   });
 
   if (criticosActivos.length) {
-    msg += `\n*PRIORIDAD INMEDIATA (CRÍTICOS ACTIVOS)*\n`;
+    L.push('', '*Prioridad inmediata (críticos activos)*');
     criticosActivos
       .slice()
-      .sort((a, b) => String(a.proximoSeg || '').localeCompare(String(b.proximoSeg || '')))
+      .sort((x, y) => String(x.proximoSeg || '').localeCompare(String(y.proximoSeg || '')))
       .slice(0, 5)
       .forEach(f => {
-        msg += `🔴 ${b(f.equipo)} (${limpio(f.area, 'sin área')}) · ${limpio(f.componente, 'sin componente')} — próx. control ${b(f.proximoSeg, 'sin fecha')}\n`;
+        L.push(`🔴 ${b(f.equipo)} · ${limpio(f.area, 'Sin área')} · ${limpio(f.componente, 'sin componente')}`);
+        L.push(`${S}Próximo control: ${f.proximoSeg ? b(fechaCL(f.proximoSeg)) : 'sin fecha'}`);
       });
   }
 
   const trend = buildMonthlyTrend(analysisMonthCount(), filtered);
   const techniques = buildTechniqueSummary(filtered);
 
-  msg += `\n*TENDENCIA (ÚLTIMOS 6 MESES)*\n`;
-  msg += `Detectados/Resueltos: ${trend.map(m => `${m.label} ${m.detectados}/${m.resueltos}`).join(' · ')}\n`;
+  // El título dice el período que realmente se grafica (antes decía siempre 6 meses).
+  L.push('', `*Tendencia (${trend.length} ${trend.length === 1 ? 'mes' : 'meses'})* · detectados/resueltos`);
+  trend.forEach(m => L.push(`• ${limpio(m.label)}: ${m.detectados}/${m.resueltos}`));
 
   if (techniques.length) {
-    msg += `\n*FALLAS POR TÉCNICA*\n`;
+    L.push('', '*Fallas por técnica*');
     techniques.slice(0, 4).forEach(t => {
-      msg += `• ${t.tecnica}: ${t.total} total | ${t.activos} activos${t.criticos ? ` | ${t.criticos} crít.` : ''}\n`;
+      L.push(`• ${limpio(t.tecnica)}: ${t.total} total · ${t.activos} activos${t.criticos ? ` · ${t.criticos} crít.` : ''}`);
     });
   }
 
-  msg += `\n_Generado desde la bitácora de Hallazgos MONCON._`;
-  document.getElementById('waModalTitle').textContent = 'Informe de reincidencia para WhatsApp';
-  document.getElementById('waText').value = msg.trim();
-  document.getElementById('waModal').classList.remove('hidden');
+  L.push('', '_Generado desde la bitácora de Hallazgos MONCON._');
+  mostrarWa('Informe de reincidencia para WhatsApp', cerrar(L));
 }
 
-function copyWaText() {
+async function copyWaText() {
   const ta = document.getElementById('waText');
-  ta.select();
-  document.execCommand('copy');
-  notifyUser('Reporte copiado para WhatsApp.');
+  const txt = (ta && ta.value) || '';
+  if (!txt) return;
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); ok = true; }
+  } catch (_) {}
+  if (!ok) {
+    try { ta.select(); ok = document.execCommand('copy'); } catch (_) {}
+  }
+  notifyUser(ok ? 'Reporte copiado para WhatsApp.' : 'No se pudo copiar: selecciona el texto y cópialo a mano.');
 }
 
 // ============================================================================
