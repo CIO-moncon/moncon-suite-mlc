@@ -15,15 +15,15 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22h';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-22a';
-import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-20f';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-22a';
+import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r12';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-26r12';
 import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
   agruparAlarmasPorEquipo,
   duracionCorta
-} from './alarmas-isa18.js?v=2026-12-22a';
+} from './alarmas-isa18.js?v=2026-12-26r12';
 
 async function postWorkerAlarma(path, payload) {
   const cfg = await obtenerConfigPancha();

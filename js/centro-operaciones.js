@@ -14,8 +14,8 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-20a';
-import { renderChipSemaforo, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-20f';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r12';
+import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites } from './umbrales-norma.js?v=2026-12-26r12';
 import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-26r04';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -953,6 +953,15 @@ function resumenDynamoxSinValores(data) {
   return `Dynamox ${s.idSensor || 'sensor'} · última descarga ${f} · sin valores RMS en la exportación`;
 }
 
+// Límites ISO 20816 del equipo según su ficha (resolverLimitesVibracionEquipo).
+// El selector Grupo/Soporte de la página solo los sobrescribe si no está en "Según ficha".
+function limitesIsoCentro(asset) {
+  return limitesVibracionEquipo(asset || {}, {
+    grupo: $('coIsoGroup') ? $('coIsoGroup').value : 'auto',
+    soporte: $('coIsoSupport') ? $('coIsoSupport').value : 'auto'
+  });
+}
+
 function evaluateAndRender360(data) {
   const { mh, asset, cicloCfg, hallazgos, sapOrders, vibRecords, oilComponents } = data;
 
@@ -1024,10 +1033,17 @@ function evaluateAndRender360(data) {
       });
     }
   }
-  const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66) || (maxCf !== null && maxCf > 15);
-  const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46) || (maxCf !== null && maxCf > 10));
+  // Vibración contra los límites ISO del equipo (los mismos del dictamen y la
+  // línea de tiempo); temperatura y CF+ se evalúan aparte con sus propios umbrales.
+  const limIso = limitesIsoCentro(asset);
+  const evalVibIso = evaluarVibracionConLimites(maxVib, limIso);
+  const nivelVibIso = evalVibIso.nivel;
+  const nivelTemp = maxTemp === null ? 'SIN_DATO' : (maxTemp > 66 ? 'CRITICO' : (maxTemp > 46 ? 'ALERTA' : 'NORMAL'));
+  const nivelCf = maxCf === null ? 'SIN_DATO' : (maxCf > 15 ? 'CRITICO' : (maxCf > 10 ? 'ALERTA' : 'NORMAL'));
+  const vibCrit = [nivelVibIso, nivelTemp, nivelCf].includes('CRITICO');
+  const vibWarn = !vibCrit && [nivelVibIso, nivelTemp, nivelCf].includes('ALERTA');
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
-  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)` : (resumenDynamoxSinValores(data) || 'Carga mediciones en mediciones TAG');
+  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)${maxVib !== null ? ` · ${evalVibIso.zona} ${limIso.norma}` : ''}` : (resumenDynamoxSinValores(data) || 'Carga mediciones en mediciones TAG');
   setBadge(
     'kpiVibBadge',
     !lastVib ? 'S/D' : (vibCrit ? 'CRÍTICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
@@ -1218,19 +1234,11 @@ function evaluateAndRender360(data) {
   };
 
   const renderIntegratedRufRul = (syncLimitMode = false) => {
-    const isoCfg = CONFIG_PLANTA.modelosPredictivos && CONFIG_PLANTA.modelosPredictivos.limitesIso
-      ? CONFIG_PLANTA.modelosPredictivos.limitesIso
-      : {
-          group1: { rigid: { ab: 2.3, bc: 4.5, cd: 7.1 }, flexible: { ab: 3.5, bc: 7.1, cd: 11.0 } },
-          group2: { rigid: { ab: 1.4, bc: 2.8, cd: 4.5 }, flexible: { ab: 2.3, bc: 4.5, cd: 7.1 } }
-        };
-    const grp = ($('coIsoGroup') && $('coIsoGroup').value) || 'group1';
-    const sup = ($('coIsoSupport') && $('coIsoSupport').value) || 'rigid';
-    const lim = (isoCfg[grp] && isoCfg[grp][sup]) || { ab: 2.3, bc: 4.5, cd: 7.1 };
+    const lim = limIso;
     const colapsoVal = Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
 
     if ($('coRulIsoZones')) {
-      $('coRulIsoZones').textContent = `A/B: ${lim.ab} · B/C: ${lim.bc} · C/D: ${lim.cd} mm/s`;
+      $('coRulIsoZones').textContent = `A/B: ${lim.ab} · B/C: ${lim.bc} · C/D: ${lim.cd} mm/s · ${lim.norma}${lim.origen === 'manual' ? ' (manual)' : ''}`;
     }
 
     const rankedAll = enrichAndSortSeries(availableSeries, 2);
@@ -1338,7 +1346,7 @@ function evaluateAndRender360(data) {
       const vibModeTxt = (maxCf !== null && maxCf > 10)
         ? 'Patrón vibratorio compatible con impactos/daño incipiente en rodamiento (CF+ elevado).'
         : (vibCrit || vibWarn
-            ? `Severidad vibratoria ISO ${vibCrit ? 'Zona C/D' : 'Zona B/C'} (${maxVib ?? '—'} mm/s${maxTemp !== null ? `, ${maxTemp}°C` : ''}).`
+            ? `Severidad ${nivelVibIso === 'CRITICO' || nivelVibIso === 'ALERTA' ? `vibratoria ISO ${evalVibIso.zona}` : 'térmica'} (${maxVib ?? '—'} mm/s${maxTemp !== null ? `, ${maxTemp}°C` : ''}).`
             : '');
 
       const vibDegrading = Boolean(vibRul && (vibRul.superado || (!vibRul.estable && vibRul.dias !== null)));
@@ -1769,7 +1777,15 @@ function evaluateAndRender360(data) {
     $('coRulCrossSeries').dataset.rulBound = '1';
     $('coRulCrossSeries').addEventListener('change', () => { try { renderIntegratedRufRul('cross'); } catch (e) {} });
   }
-  ['coIsoGroup', 'coIsoSupport', 'coCollapseLimit', 'coRulLimit', 'coRulCrossLimit'].forEach((id) => {
+  // Cambiar grupo/soporte ISO cambia el KPI de vibración y el índice de salud: se recalcula todo.
+  ['coIsoGroup', 'coIsoSupport'].forEach((id) => {
+    const el = $(id);
+    if (el && !el.dataset.rulBound) {
+      el.dataset.rulBound = '1';
+      el.addEventListener('change', () => { try { if (currentData) evaluateAndRender360(currentData); } catch (e) {} });
+    }
+  });
+  ['coCollapseLimit', 'coRulLimit', 'coRulCrossLimit'].forEach((id) => {
     const el = $(id);
     if (el && !el.dataset.rulBound) {
       el.dataset.rulBound = '1';

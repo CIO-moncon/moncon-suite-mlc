@@ -21,7 +21,7 @@ import {
   initAutoSync,
   registerBackgroundSync
 } from './terreno-sync.js?v=2026-12-26ax';
-import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-18a';
+import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r12';
 
 window.MonconTermografiaUniversal = leerTermografiaUniversal;
 

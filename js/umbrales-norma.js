@@ -47,8 +47,53 @@ export function resolverLimitesVibracionEquipo(fichaEquipo = {}) {
   return { ...LIMITES_ISO_20816[grupo][soporte], grupo, soporte };
 }
 
-export function evaluarVibracionIso(valorMmS, fichaEquipo = {}) {
-  const lim = resolverLimitesVibracionEquipo(fichaEquipo);
+// Límites ISO únicos para toda la suite (2026-12-26): el Centro 360°, el
+// dictamen, la línea de tiempo, el heatmap y el nocturno (copia en
+// scripts/rul_compartido.py) parten de resolverLimitesVibracionEquipo. El
+// selector manual del Centro solo sobrescribe grupo o soporte.
+function normGrupoIso(v) {
+  const s = String(v || '').toLowerCase();
+  if (!s || s === 'auto') return '';
+  if (/reduct/.test(s)) return 'reductor';
+  if (/1/.test(s)) return 'grupo1';
+  if (/2/.test(s)) return 'grupo2';
+  return '';
+}
+function normSoporteIso(v) {
+  const s = String(v || '').toLowerCase();
+  if (/flex/.test(s)) return 'flexible';
+  if (/rig/.test(s)) return 'rigido';
+  return '';
+}
+
+/**
+ * Límites de vibración del equipo según su ficha, con sobrescritura manual opcional.
+ * @param {object} fichaEquipo   activo (tipo, descripcion, grupoIso, soporteIso…)
+ * @param {{grupo?:string, soporte?:string}} [manual]  'auto' o vacío = según ficha
+ * @returns {{ab,bc,cd,norma,grupo,soporte,origen:'ficha'|'manual'}}
+ */
+export function limitesVibracionEquipo(fichaEquipo = {}, manual = {}) {
+  const base = resolverLimitesVibracionEquipo(fichaEquipo || {});
+  const g = normGrupoIso(manual && manual.grupo);
+  const sop = normSoporteIso(manual && manual.soporte);
+  if (!g && !sop) return { ...base, origen: 'ficha' };
+  const grupo = g || base.grupo;
+  const soporte = sop || base.soporte;
+  const tabla = LIMITES_ISO_20816[grupo] && LIMITES_ISO_20816[grupo][soporte];
+  return tabla ? { ...tabla, grupo, soporte, origen: 'manual' } : { ...base, origen: 'ficha' };
+}
+
+/** Zona ISO de un valor con límites ya resueltos (mismo comparador en toda la suite). */
+export function evaluarVibracionConLimites(valorMmS, lim) {
+  const val = Number(valorMmS);
+  if (valorMmS === null || valorMmS === undefined || valorMmS === '' || !Number.isFinite(val) || val < 0) {
+    return { nivel: 'SIN_DATO', zona: '—', valor: null, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: 'Sin medición de vibración' };
+  }
+  return evaluarVibracionIso(val, null, lim);
+}
+
+export function evaluarVibracionIso(valorMmS, fichaEquipo = {}, limites = null) {
+  const lim = limites || resolverLimitesVibracionEquipo(fichaEquipo || {});
   const val = Number(valorMmS);
   if (!Number.isFinite(val) || val < 0) {
     return { nivel: 'SIN_DATO', zona: '—', valor: null, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: 'Sin medición de vibración' };

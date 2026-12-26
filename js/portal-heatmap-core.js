@@ -17,7 +17,7 @@ import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
   resolverLimitesVibracionEquipo
-} from './umbrales-norma.js?v=2026-12-20f';
+} from './umbrales-norma.js?v=2026-12-26r12';
 
 export function detectarTecnica(texto = '') {
   const t = String(texto || '').toLowerCase();
