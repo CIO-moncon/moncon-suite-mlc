@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+  <title>Fichas técnicas de equipos | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-22a" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-18a" />
+  <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+  </style>
+  <script>(function(){try{document.documentElement.classList.add('auth-pending');}catch(e){}})();</script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-22i" />
+  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-22d" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-23a"></script>
+  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
+  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
+  </head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al portal principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Fichas técnicas de equipos</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Placas, rodamientos y documentos por equipo</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main data-zona-datos="neutra" class="flex-1 max-w-[1400px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <section class="mp-card p-4">
+      <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
+        <div>
+          <label for="fichaMh" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Equipo (MH)</label>
+          <input id="fichaMh" list="fichaMhLista" type="text" autocomplete="off" placeholder="Ej. MH2705" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono uppercase" />
+          <datalist id="fichaMhLista"></datalist>
+        </div>
+        <button id="fichaAbrirBtn" type="button" class="mp-btn mp-btn--primary py-2 px-3.5 text-xs"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Abrir ficha</span></button>
+        <span id="fichaConteo" class="mp-chip mp-chip--neutral text-[11px]">— equipos con ficha</span>
+      </div>
+      <p id="fichaEquipoInfo" class="text-xs text-[var(--mp-text-muted)] mt-2" aria-live="polite">Elige un equipo para ver o crear su ficha.</p>
+    </section>
+
+    <div id="fichaCuerpo" class="hidden space-y-5">
+      <section class="mp-card p-4 space-y-3" aria-labelledby="fotosTitulo">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="fotosTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-camera" aria-hidden="true"></i><span>Fotos de placas</span></h2>
+          <label for="fichaFotoInput" data-mandante-hide="1" class="mp-btn py-1.5 px-3 text-xs cursor-pointer"><i class="fa-solid fa-upload" aria-hidden="true"></i><span>Subir foto de placa</span></label>
+          <input id="fichaFotoInput" type="file" accept="image/*" capture="environment" class="sr-only" />
+        </div>
+        <p class="text-[11px] text-[var(--mp-text-muted)]">La foto queda guardada en la ficha. Con "Leer placa" se llenan solos los datos que se reconozcan; revísalos antes de guardar.</p>
+        <div id="fichaFotos" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+        <p id="fichaOcrEstado" class="text-xs text-[var(--mp-text-muted)]" aria-live="polite"></p>
+      </section>
+
+      <section class="mp-card p-4 space-y-3">
+        <div><label for="fDescripcion" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Descripción del equipo</label><input id="fDescripcion" type="text" placeholder="Ej. Correa transportadora CV-05, accionamiento principal" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]" /></div>
+      </section>
+
+      <section class="mp-card p-4 space-y-3" aria-labelledby="motorTitulo">
+        <h2 id="motorTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Placa del motor</span></h2>
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3"><div><label for="mMarca" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Marca</label><input id="mMarca" type="text"  placeholder="WEG" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="mModelo" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Modelo</label><input id="mModelo" type="text"  placeholder="W22" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="mPotenciaKw" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Potencia kW</label><input id="mPotenciaKw" type="number" step="any" placeholder="150" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="mRpm" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">RPM</label><input id="mRpm" type="number" step="any" placeholder="1485" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="mVoltaje" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Voltaje</label><input id="mVoltaje" type="text"  placeholder="380/660 V" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="mCorriente" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Corriente</label><input id="mCorriente" type="text"  placeholder="275/159 A" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="mFrecuenciaHz" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Hz</label><input id="mFrecuenciaHz" type="number" step="any" placeholder="50" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="mFrame" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Frame</label><input id="mFrame" type="text"  placeholder="315S/M" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="mSerie" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">N° serie</label><input id="mSerie" type="text"  placeholder="" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div></div>
+      </section>
+
+      <section class="mp-card p-4 space-y-3" aria-labelledby="redTitulo">
+        <h2 id="redTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-gears" aria-hidden="true"></i><span>Reductor o transmisión</span></h2>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3"><div><label for="rMarca" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Marca</label><input id="rMarca" type="text"  placeholder="Falk" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="rModelo" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Modelo</label><input id="rModelo" type="text"  placeholder="" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="rRazon" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Razón (i)</label><input id="rRazon" type="number" step="any" placeholder="25.1" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="rRpmSalida" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">RPM salida</label><input id="rRpmSalida" type="number" step="any" placeholder="" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="rAceite" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Aceite</label><input id="rAceite" type="text"  placeholder="ISO VG 320" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div><div><label for="rLitros" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Litros</label><input id="rLitros" type="number" step="any" placeholder="" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" data-campo="1" /></div><div><label for="rSerie" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">N° serie</label><input id="rSerie" type="text"  placeholder="" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] " data-campo="1" /></div></div>
+      </section>
+
+      <section class="mp-card overflow-hidden" aria-labelledby="rodTitulo">
+        <div class="px-4 py-3 border-b border-[var(--mp-border)] flex flex-wrap items-center justify-between gap-2">
+          <h2 id="rodTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-circle-dot" aria-hidden="true"></i><span>Rodamientos por punto</span></h2>
+          <button id="rodAgregarBtn" type="button" data-mandante-hide="1" class="mp-btn py-1.5 px-3 text-xs"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Agregar rodamiento</span></button>
+        </div>
+        <div class="table-wrap overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead><tr><th class="px-3 py-2.5">Punto</th><th class="px-3 py-2.5">Código</th><th class="px-3 py-2.5">RPM</th><th class="px-3 py-2.5">Frecuencias de falla (Hz)</th><th class="px-3 py-2.5">Nota</th><th class="px-3 py-2.5"><span class="sr-only">Quitar</span></th></tr></thead>
+            <tbody id="rodBody"></tbody>
+          </table>
+        </div>
+        <p class="px-4 py-2 text-[11px] text-[var(--mp-text-muted)]">Frecuencias calculadas con la base de rodamientos NTN de la Biblioteca. Si la RPM del punto va vacía, usa la del motor.</p>
+      </section>
+
+      <section class="mp-card p-4 space-y-3" aria-labelledby="docTitulo">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="docTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Documentos (data sheet, manual, plano)</span></h2>
+          <label for="fichaDocInput" data-mandante-hide="1" class="mp-btn py-1.5 px-3 text-xs cursor-pointer"><i class="fa-solid fa-upload" aria-hidden="true"></i><span>Subir PDF</span></label>
+          <input id="fichaDocInput" type="file" accept="application/pdf" class="sr-only" />
+        </div>
+        <ul id="fichaDocs" class="space-y-1.5 text-xs"></ul>
+      </section>
+
+      <section class="mp-card p-4 space-y-3">
+        <div><label for="fNotas" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">Notas</label><textarea id="fNotas" rows="3" placeholder="Acoplamiento, lubricante, historial relevante…" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)]"></textarea></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p id="fichaActualizado" class="text-[11px] text-[var(--mp-text-muted)]"></p>
+          <button id="fichaGuardarBtn" type="button" data-mandante-hide="1" class="mp-btn mp-btn--primary py-2 px-4 text-xs"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Guardar ficha</span></button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="./js/fichas-equipo.js?v=2026-12-25h"></script>
+</body>
+</html>

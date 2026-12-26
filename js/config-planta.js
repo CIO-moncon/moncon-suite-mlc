@@ -89,6 +89,7 @@ export const CONFIG_PLANTA = {
     { id: 'paradas', href: './paradas.html', etiqueta: 'Paradas de Planta', icono: 'fa-calendar-check', roles: [] },
     { id: 'confiabilidad', href: './confiabilidad.html', etiqueta: 'Confiabilidad y ROI', icono: 'fa-ranking-star', roles: [] },
     { id: 'importar', href: './importar.html', etiqueta: 'Importar Excel', icono: 'fa-file-arrow-up', roles: ['administrador', 'analista'] },
+    { id: 'fichas-equipo', href: './fichas-equipo.html', etiqueta: 'Fichas técnicas', icono: 'fa-id-card', roles: [] },
     { id: 'biblioteca', href: './biblioteca.html', etiqueta: 'Biblioteca', icono: 'fa-book-open-reader', roles: [] },
     { id: 'usuarios', href: './usuarios.html', etiqueta: 'Usuarios', icono: 'fa-users-gear', roles: ['administrador'] }
   ],
@@ -659,6 +660,7 @@ export const CONFIG_PLANTA = {
       kpisPortal: 'kpis_portal_v1',
       heatmap8Sem: 'heatmap_8sem_v1',
       activosCriticos: 'activos_criticos',
+      fichasEquipo: 'moncon_fichas_equipo_v1',
       historialInformes: 'historial_informes',
       configuracionIa: 'configuracion_ia',
       presencia: 'moncon_presencia_v1',
