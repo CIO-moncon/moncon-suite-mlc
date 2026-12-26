@@ -83,6 +83,11 @@ for (const pagina of PAGINAS) {
       await page.waitForSelector('#informeGestionCuerpo .grid, #informeGestionCuerpo p', { timeout: 5000 })
         .catch(() => errores.push('el informe de gestión no se abrió'));
     }
+    if (pagina === 'index.html') {
+      // Fallas evitadas: el portal lee los hallazgos (365 d) y pinta un número, no "—".
+      await page.waitForFunction(() => /^\d+$/.test(document.getElementById('proAvoidedCount')?.textContent || ''), null, { timeout: 5000 })
+        .catch(() => errores.push('"Fallas evitadas" no calculó (sigue en —)'));
+    }
   } catch (e) {
     errores.push(`no cargó: ${e.message.split('\n')[0]}`);
   }

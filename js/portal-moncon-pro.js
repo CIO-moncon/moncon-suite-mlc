@@ -11,6 +11,8 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ey';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
+// Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
+import { db, ref, get, query, orderByChild, startAt } from './firebase-config.js';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -304,19 +306,76 @@ function renderMonconProAnalytics() {
     }
   }
 
-  // 2. Valor MONCON: Fallas Evitadas — misma regla que Confiabilidad
-  // (calcularRoiFallasEvitadas): respeta fallaEvitada === false y falsa_alarma.
-  const fe = fallasEvitadasPortal(allH);
-  if (!fe) return; // sin hallazgos cargados: no pisar el valor con un 0
-  fallasEvitadasCalculadas = true;
-  const avCount = document.getElementById('proAvoidedCount');
-  const avHours = document.getElementById('proAvoidedHours');
-  if (avCount) avCount.textContent = String(fe.totalCasos);
-  if (avHours) avHours.textContent = `${fe.totalHoras} h`;
+  // 2. "Fallas evitadas" se calcula aparte (cargarFallasEvitadas): consulta
+  // propia de 365 días, una vez por carga, con caché en sessionStorage.
 }
 
 let fallasEvitadasCalculadas = false;
 const DIAS_VENTANA_FALLAS_EVITADAS = 365; // periodo por defecto de Confiabilidad
+
+// Solo los campos que usa calcularRoiFallasEvitadas (totalCasos/totalHoras).
+const CAMPOS_FALLAS_EVITADAS = ['equipo', 'mh', 'severidad', 'criticidad', 'prioridad', 'estado', 'status', 'condicion', 'fallaEvitada',
+  'resultadoIntervencion', 'horasEvitadas', 'area', 'fechaDeteccion', 'fechaResuelto'];
+const CLAVE_SESION_FALLAS = 'moncon_portal_fallas_evitadas_v1';
+
+function fechaLocalIso(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Deja en cada hallazgo solo los campos del cálculo (lo que se guarda en sessionStorage). */
+export function proyectarHallazgosFallas(val) {
+  const out = [];
+  for (const h of (Array.isArray(val) ? val : Object.values(val || {}))) {
+    if (!h || typeof h !== 'object') continue;
+    const p = {};
+    for (const c of CAMPOS_FALLAS_EVITADAS) if (h[c] !== undefined && h[c] !== null && h[c] !== '') p[c] = h[c];
+    out.push(p);
+  }
+  return out;
+}
+
+let lecturaFallasEvitadas = null; // una sola lectura por carga de página
+
+/**
+ * Hallazgos de los últimos `dias` (solo lectura): sessionStorage si ya se leyó hoy
+ * en esta pestaña; si no, una consulta acotada orderByChild('fechaDeteccion') +
+ * startAt(desde). Devuelve la lista proyectada o lanza si la lectura falla.
+ */
+export async function leerHallazgosFallasEvitadas({
+  ahora = Date.now(),
+  dias = DIAS_VENTANA_FALLAS_EVITADAS,
+  nodo = COL.hallazgos || 'moncon_hallazgos_v4',
+  almacen = (typeof sessionStorage !== 'undefined' ? sessionStorage : null),
+  leer = (n, desde) => get(query(ref(db, n), orderByChild('fechaDeteccion'), startAt(desde))).then((s) => s.val())
+} = {}) {
+  const desde = fechaLocalIso(ahora - dias * 86400000);
+  try {
+    const c = JSON.parse((almacen && almacen.getItem(CLAVE_SESION_FALLAS)) || 'null');
+    if (c && c.nodo === nodo && c.desde === desde && Array.isArray(c.hallazgos)) return c.hallazgos;
+  } catch (_) { /* copia dañada: se vuelve a leer */ }
+  const hallazgos = proyectarHallazgosFallas(await leer(nodo, desde));
+  try { if (almacen) almacen.setItem(CLAVE_SESION_FALLAS, JSON.stringify({ nodo, desde, hallazgos })); } catch (_) { /* cuota llena */ }
+  return hallazgos;
+}
+
+/** Pinta "Fallas evitadas" con el cálculo de Confiabilidad; "—" si la lectura falla. */
+async function cargarFallasEvitadas() {
+  if (!lecturaFallasEvitadas) lecturaFallasEvitadas = leerHallazgosFallasEvitadas();
+  let fe = null;
+  let fallo = false;
+  try {
+    fe = fallasEvitadasPortal(await lecturaFallasEvitadas) || { totalCasos: 0, totalHoras: 0 };
+  } catch (err) {
+    fallo = true;
+    console.warn('Fallas evitadas: no se pudieron leer los hallazgos', err);
+  }
+  fallasEvitadasCalculadas = true;
+  const avCount = document.getElementById('proAvoidedCount');
+  const avHours = document.getElementById('proAvoidedHours');
+  if (avCount) avCount.textContent = fallo ? '—' : String(fe.totalCasos);
+  if (avHours) avHours.textContent = fallo ? '—' : `${fe.totalHoras} h`;
+}
 
 /**
  * Fallas evitadas del portal con el cálculo de Confiabilidad. El equipo se
@@ -337,14 +396,15 @@ export function fallasEvitadasPortal(hallazgos = [], { ahora = Date.now(), dias 
 
 function startMonconPro() {
   mountPortalWidgets();
+  cargarFallasEvitadas();
   // Prioridad 2 (ancho de banda): solo escuchamos el nodo resumen liviano kpis_portal_v1.
   // Reutiliza la misma suscripción compartida que el portal (0 lecturas extra).
   suscribirKpisPortal((val) => {
     const k = val || {};
     const avCount = document.getElementById('proAvoidedCount');
     const avHours = document.getElementById('proAvoidedHours');
-    // kpis_portal_v1.fallasEvitadas/horasEvitadas solo como valor inicial: cuando hay
-    // hallazgos, manda el cálculo de Confiabilidad (no se pisa con otra regla).
+    // kpis_portal_v1.fallasEvitadas/horasEvitadas solo como valor inicial: cuando la
+    // lectura de hallazgos termina (bien o con "—"), manda esa (no se pisa con otra regla).
     if (fallasEvitadasCalculadas) return;
     if (avCount && k.fallasEvitadas !== undefined) avCount.textContent = String(k.fallasEvitadas);
     if (avHours && k.horasEvitadas !== undefined) avHours.textContent = `${k.horasEvitadas} h`;
