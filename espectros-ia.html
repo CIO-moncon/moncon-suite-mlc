@@ -266,6 +266,43 @@
       </div>
     </section>
 
+    <!-- DIAGNÓSTICO NUMÉRICO (espectro exportado) -->
+    <section id="dxSection" class="glass-card rounded-xl p-5 space-y-3" aria-labelledby="dxTitulo">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="dxTitulo" class="text-sm font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-wave-square text-sky-600"></i> Diagnóstico numérico (espectro CSV)</h2>
+        <span class="text-[10px] text-slate-500">Sin IA externa · usa MH, RPM y dirección del formulario</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="space-y-1">
+          <label for="dxArchivoInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo del espectro</label>
+          <input id="dxArchivoInput" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" class="w-full text-xs" />
+        </div>
+        <div class="space-y-1">
+          <label for="dxUnidadSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Frecuencia en</label>
+          <select id="dxUnidadSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="hz">Hz</option><option value="cpm">CPM</option></select>
+        </div>
+        <div class="space-y-1">
+          <label for="dxTipoSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tipo de espectro</label>
+          <select id="dxTipoSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="envolvente">Envolvente (rodamientos)</option><option value="velocidad">Velocidad / aceleración</option></select>
+        </div>
+        <div class="space-y-1">
+          <label for="dxBandaInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Ancho banda envolvente (Hz)</label>
+          <input id="dxBandaInput" type="number" min="0" step="1" placeholder="Opcional" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+      </div>
+      <p id="dxArchivoInfo" class="text-[11px] text-slate-600 mono" aria-live="polite"></p>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="space-y-1">
+          <label for="dxRodInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Rodamiento</label>
+          <input id="dxRodInput" list="dxRodDatalist" type="text" placeholder="Ej. 6316" autocomplete="off" class="w-40 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold mono uppercase text-slate-900" />
+          <datalist id="dxRodDatalist"></datalist>
+        </div>
+        <button id="btnDiagnosticoNumerico" type="button" class="py-2 px-4 rounded-lg text-xs font-extrabold text-white bg-sky-700 hover:bg-sky-600 transition flex items-center gap-2"><i class="fa-solid fa-calculator"></i> Diagnosticar</button>
+        <p id="dxRodNota" class="text-[11px] text-slate-600"></p>
+      </div>
+      <div id="dxResultado" class="hidden space-y-2 pt-2 border-t border-slate-200" aria-live="polite"></div>
+    </section>
+
     <!-- RESULTADO DEL DIAGNÓSTICO IA -->
     <section id="resultSection" class="hidden space-y-4">
 
@@ -396,5 +433,6 @@
   </div>
 
   <script type="module" src="./js/espectros-ia.js?v=2026-12-25e"></script>
+  <script type="module" src="./js/diagnostico-espectral-ui.js?v=2026-12-26a"></script>
 </body>
 </html>
