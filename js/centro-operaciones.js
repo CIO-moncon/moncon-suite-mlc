@@ -18,7 +18,7 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r30';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r29';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r07';
+import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r08';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {

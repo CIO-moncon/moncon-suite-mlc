@@ -90,3 +90,9 @@ test('7,10 mm/s exactos: zona C sin "0 días a zona D"; serie plana sin "tendenc
   assert.equal(r.diasZonaD, null);
 });
 
+test('aceite: unidad después del número y coma decimal', () => {
+  const r = dictaminarEquipo({ vibPts: serie([2, 2]), limites: lim, ahora,
+    aceite: { label: 'Fierro (Fe) ppm', lastVal: 142.5, limite: 100, superado: true, degradando: true } });
+  const linea = r.razones.find((x) => x.startsWith('Aceite:'));
+  assert.equal(linea, 'Aceite: Fierro (Fe) 142,5 ppm, 143% del límite (100 ppm), en alza.');
+});

@@ -11,7 +11,8 @@
 // ============================================================================
 
 import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26b';
-import { fechaCL, textoCL } from './formato-cl.js?v=2026-12-26c';
+import { fechaCL, textoCL, numCL } from './formato-cl.js?v=2026-12-26c';
+import { separarUnidad } from './reportes-wa.js?v=2026-12-26c';
 
 const DIA = 86400000;
 
@@ -192,7 +193,11 @@ export function dictaminarEquipo(e = {}) {
 
   if (oil) {
     const pct = oil.limite > 0 ? Math.round((oil.lastVal / oil.limite) * 100) : null;
-    razones.push(`Aceite: ${oil.label} en ${oil.lastVal}${pct !== null ? ` (${pct}% del límite ${oil.limite})` : ''}${oil.degradando ? ', en alza' : ''}.`);
+    // Unidad después del número: "Fierro (Fe) 142,5 ppm, 143% del límite (100 ppm)".
+    const sep = separarUnidad(oil.label);
+    const unidad = oil.unidad || sep.unidad;
+    const conU = (x) => `${numCL(x, 2, String(x))}${unidad ? ` ${unidad}` : ''}`;
+    razones.push(`Aceite: ${sep.nombre || oil.label} ${conU(oil.lastVal)}${pct !== null ? `, ${pct}% del límite (${conU(oil.limite)})` : ''}${oil.degradando ? ', en alza' : ''}.`);
     const vibMal = t && (t.ultimo.val > lim.bc || t.pendiente > 0.005);
     if (oil.superado && vibMal) motivosIntervenir.push('aceite sobre límite junto con vibración alta o en alza');
     else if (oil.superado) motivosSeguir.push('aceite sobre límite');
