@@ -11,6 +11,7 @@ import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26ax';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
@@ -1987,10 +1988,9 @@ async function exportTagPdf() {
   const g = ($('mtGrupoIso') && $('mtGrupoIso').value) || 'G2';
   const groupLabel = (SEVERITY_RULES[g] && SEVERITY_RULES[g].label) || g;
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
   const identidad = CONFIG_PLANTA.identidad || {};
 
   let a1Count = 0;
@@ -2059,7 +2059,7 @@ async function exportTagPdf() {
       title: `Mediciones por TAG · ${currentMh}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${groupLabel}`,
       fileName: `Mediciones_TAG_${currentMh}_${activeRecord.fecha || stamp}.pdf`,
-      reference: `TAG-${currentMh}-${dd}${mm}${yy}`,
+      reference: `TAG-${currentMh}-${refFecha}`,
       status: { text: statusText, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: currentMh },

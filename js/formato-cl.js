@@ -122,13 +122,26 @@ export function usdCL(valor, respaldo = SIN_INFO) {
   return s ? `USD ${s}` : respaldo;
 }
 
+const MES_OK = (d, m) => Number(d) >= 1 && Number(d) <= 31 && Number(m) >= 1 && Number(m) <= 12;
+
+/**
+ * Pasa a dd-mm-aaaa las fechas sueltas dentro de un texto: ISO (2026-12-26),
+ * dd-mm-aa (26-12-26) y dd/mm/aaaa (26/12/2026). No toca fechas con hora ISO
+ * (2026-12-26T..), semanas (2026-S52) ni códigos más largos.
+ */
+export function fechasCL(valor) {
+  return String(valor ?? '')
+    .replace(/(^|[^\d\w-])(\d{4})-(\d{2})-(\d{2})(?![\d\wT:-])/g, (t, pre, y, m, d) => (MES_OK(d, m) ? `${pre}${d}-${m}-${y}` : t))
+    .replace(/(^|[^\d\w/-])(\d{1,2})\/(\d{1,2})\/(\d{4})(?![\d\w/])/g, (t, pre, d, m, y) => (MES_OK(d, m) ? `${pre}${p2(d)}-${p2(m)}-${y}` : t))
+    .replace(/(^|[^\d\w-])(\d{2})-(\d{2})-(\d{2})(?![\d\w-])/g, (t, pre, d, m, y) => (MES_OK(d, m) ? `${pre}${d}-${m}-20${y}` : t));
+}
+
 /**
  * Reescribe dentro de un texto los decimales con punto (7.83 → 7,83) y las fechas
  * ISO (2026-12-26 → 26-12-2026). Para textos que ya vienen armados (DOM, IA).
  * No toca números de versión ni IPs (a.b.c.d) ni miles con punto ya chilenos.
  */
 export function textoCL(valor) {
-  return String(valor ?? '')
-    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b(?!:)/g, (_, y, m, d) => `${d}-${m}-${y}`)
+  return fechasCL(valor)
     .replace(/(^|[^\d.,\w])(\d+)\.(\d+)(?![\d.])/g, (t, pre, ent, dec) => (dec.length === 3 && !/^0/.test(ent) && ent.length <= 3 ? t : `${pre}${ent},${dec}`));
 }

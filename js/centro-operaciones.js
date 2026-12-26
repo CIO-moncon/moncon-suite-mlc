@@ -10,6 +10,7 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ax';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef, textoCL } from './formato-cl.js?v=2026-12-26a';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
@@ -2481,10 +2482,9 @@ async function exportCoPdf() {
 
   const { mh, asset, cicloCfg, hallazgos, sapOrders } = currentData;
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
   const identidad = CONFIG_PLANTA.identidad || {};
 
   const badgeText = ($('coDecisionBadge') && $('coDecisionBadge').textContent.trim()) || 'NORMAL';
@@ -2698,7 +2698,7 @@ async function exportCoPdf() {
       title: `Centro de Operaciones 360° · ${mh}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'}`,
       fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
-      reference: `CO360-${mh}-${dd}${mm}${yy}`,
+      reference: `CO360-${mh}-${refFecha}`,
       status: { text: statusLabel, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: mh },
@@ -2710,9 +2710,9 @@ async function exportCoPdf() {
       ],
       kpis: [
         { label: 'Ciclo / hallazgos', value: `${cycleDays}d · ${($('kpiHallVal') && $('kpiHallVal').textContent) || '0'}`, sub: `SAP: ${($('kpiSapVal') && $('kpiSapVal').textContent) || '—'}`, tone: statusTone },
-        { label: 'Vibraciones / °C', value: ($('kpiVibVal') && $('kpiVibVal').textContent) || '—', sub: ($('kpiVibSub') && $('kpiVibSub').textContent) || '', tone: 'info' },
-        { label: 'Análisis aceite', value: ($('kpiOilVal') && $('kpiOilVal').textContent) || '—', sub: ($('kpiOilSub') && $('kpiOilSub').textContent) || '', tone: 'navy' },
-        { label: 'RUL Estimado', value: ($('kpiRulVal') && $('kpiRulVal').textContent) || 'S/D', sub: ($('kpiRulSub') && $('kpiRulSub').textContent) || '', tone: /0 d|cr[ií]tico/i.test(($('kpiRulVal') && $('kpiRulVal').textContent) || '') ? 'critical' : 'normal' }
+        { label: 'Vibraciones / °C', value: textoCL(($('kpiVibVal') && $('kpiVibVal').textContent) || '—'), sub: textoCL(($('kpiVibSub') && $('kpiVibSub').textContent) || ''), tone: 'info' },
+        { label: 'Análisis aceite', value: textoCL(($('kpiOilVal') && $('kpiOilVal').textContent) || '—'), sub: textoCL(($('kpiOilSub') && $('kpiOilSub').textContent) || ''), tone: 'navy' },
+        { label: 'RUL Estimado', value: ($('kpiRulVal') && $('kpiRulVal').textContent) || 'S/D', sub: textoCL(($('kpiRulSub') && $('kpiRulSub').textContent) || ''), tone: /0 d|cr[ií]tico/i.test(($('kpiRulVal') && $('kpiRulVal').textContent) || '') ? 'critical' : 'normal' }
       ],
       sections
     });

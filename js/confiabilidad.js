@@ -20,6 +20,7 @@ import {
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-22l';
+import { numCL, usdCL } from './formato-cl.js?v=2026-12-26a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -281,9 +282,9 @@ function bindEvents() {
         subtitle: `${CONFIG_PLANTA.identidad.planta} · ${CONFIG_PLANTA.identidad.unidad || ''}`,
         kpis: [
           { label: 'Fallas evitadas', value: String(roi.totalCasos) },
-          { label: 'Horas evitadas', value: `${roi.totalHoras} h` },
-          { label: 'Ahorro estimado', value: fmtUsd(roi.totalUsd) },
-          { label: 'Anticipación P–F', value: `${roi.leadTimePromedioDias} d` }
+          { label: 'Horas evitadas', value: `${numCL(roi.totalHoras, 1)} h` },
+          { label: 'Ahorro estimado', value: usdCL(roi.totalUsd) },
+          { label: 'Anticipación P–F', value: `${numCL(roi.leadTimePromedioDias, 1)} d` }
         ],
         sections: [
           {
@@ -297,7 +298,7 @@ function bindEvents() {
             heading: 'Fallas evitadas de mayor impacto',
             table: {
               headers: ['Equipo', 'Área', 'Modo de falla', 'Horas', 'Ahorro USD'],
-              rows: roi.casos.slice(0, 20).map((c) => [c.mh, c.area, c.modoFalla, `${c.horasEvitadas} h`, fmtUsd(c.ahorroUsd)])
+              rows: roi.casos.slice(0, 20).map((c) => [c.mh, c.area, c.modoFalla, `${numCL(c.horasEvitadas, 1)} h`, usdCL(c.ahorroUsd)])
             }
           }
         ]

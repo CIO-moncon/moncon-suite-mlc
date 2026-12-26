@@ -13,6 +13,7 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/f
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ax';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, numCL } from './formato-cl.js?v=2026-12-26a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-25e';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
@@ -1586,16 +1587,16 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
   lecturas.forEach((l, idx) => {
     const tipoLabel = (TIPO_DEFAULTS[l.tipo] && TIPO_DEFAULTS[l.tipo].label) || l.tipo;
     const compLabel = l.nuevaLineaBase && l.cambioInfo
-      ? `${l.componenteNombre} [NUEVA L.B. ${formatDateBusiness(l.cambioInfo.fecha)}]`
+      ? `${l.componenteNombre} [NUEVA L.B. ${fechaCL(l.cambioInfo.fecha)}]`
       : l.componenteNombre;
     const lecturaStr = l.noMedido ? 'NO MEDIDO' : `${l.valor} ${l.unidad}`;
     const umbralesStr = `${l.umbralAlerta} / ${l.umbralCritico}`;
     const antStr = l.valorAnterior !== null
-      ? `${l.valorAnterior} (${formatDateBusiness(l.fechaAnterior)})`
+      ? `${l.valorAnterior} (${fechaCL(l.fechaAnterior)})`
       : (l.nuevaLineaBase ? 'Nueva L. Base' : 'Sin hist.');
     const varStr = l.noMedido
       ? '—'
-      : (l.variacionPct !== null ? `${l.variacionPct >= 0 ? '+' : ''}${Number(l.variacionPct).toFixed(1)}%` : '—');
+      : (l.variacionPct !== null ? `${l.variacionPct >= 0 ? '+' : ''}${numCL(l.variacionPct, 1)}%` : '—');
     const estadoStr = l.noMedido ? 'NO MEDIDO' : (l.criticidad || 'NORMAL');
 
     tableRows.push([compLabel, tipoLabel, lecturaStr, umbralesStr, antStr, varStr, estadoStr]);
@@ -1626,7 +1627,7 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
           .slice()
           .sort((a, b) => String(a.cambioInfo.fecha).localeCompare(String(b.cambioInfo.fecha)))
           .map((l) => ({
-            fecha: formatDateBusiness(l.cambioInfo.fecha),
+            fecha: fechaCL(l.cambioInfo.fecha),
             titulo: `${l.componenteNombre}${l.cambioInfo.om ? ` · OM ${l.cambioInfo.om}` : ''}`,
             detalle: `Motivo: ${l.cambioInfo.motivo || 'Reemplazo programado'}`,
             tone: 'info'
@@ -1658,7 +1659,7 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
       paragraphs: [
         { text: 'Los siguientes puntos presentaron un aumento >= +15% respecto a la medición anterior o subieron de nivel de criticidad:', bold: true },
         ...increases.map((l) => {
-          const vTxt = l.variacionPct !== null ? `${l.variacionPct >= 0 ? '+' : ''}${Number(l.variacionPct).toFixed(1)}%` : 'Alza de criticidad';
+          const vTxt = l.variacionPct !== null ? `${l.variacionPct >= 0 ? '+' : ''}${numCL(l.variacionPct, 1)}%` : 'Alza de criticidad';
           return `- ${l.componenteNombre} (${l.valor} ${l.unidad} | ${vTxt} | ${l.criticidad}): Causa principal: ${l.causaAumento}. Detalle técnico: ${l.detalleAumento}`;
         })
       ]
@@ -1690,7 +1691,7 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
       { label: 'Equipo (MH)', value: report.mh },
       { label: 'N° Orden SAP (OM)', value: report.numeroOrden || '—' },
       { label: 'Área planta', value: report.area || '—' },
-      { label: 'Fecha inspección', value: formatDateBusiness(report.fechaInspeccion) },
+      { label: 'Fecha inspección', value: fechaCL(report.fechaInspeccion) },
       { label: 'Analista / Inspector', value: report.analista || '—' },
       { label: 'N° Aviso SAP', value: report.numeroAviso || '—' },
       ...(report.descripcionEquipo ? [{ label: 'Descripción / condición operacional', value: `${report.descripcionEquipo} · ${report.condicionOperacional || 'En servicio'}`, wide: true }] : [])

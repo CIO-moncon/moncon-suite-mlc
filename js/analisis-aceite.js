@@ -9,6 +9,7 @@ import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
@@ -2188,10 +2189,9 @@ async function exportOilPdf() {
 
   const s = comp.samples[activeSampleIdx];
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
   const identidad = CONFIG_PLANTA.identidad || {};
 
   let critCount = 0;
@@ -2341,7 +2341,7 @@ async function exportOilPdf() {
       title: `Análisis de Aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${etiquetaComponente(comp, currentMh) || activeCompId}`,
       fileName: `Aceite_${currentMh || 'MH'}_${comp.id || activeCompId}_${s.fecha || stamp}.pdf`,
-      reference: `OIL-${(currentMh || 'MH').replace(/[^A-Z0-9]/gi, '')}-${dd}${mm}${yy}`,
+      reference: `OIL-${(currentMh || 'MH').replace(/[^A-Z0-9]/gi, '')}-${refFecha}`,
       status: { text: statusText, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: currentMh || comp.meta.tagEquipo || '—' },
@@ -2587,10 +2587,9 @@ async function exportOilPdf() {
     }
 
     const now = new Date();
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yy = String(now.getFullYear()).slice(-2);
-    const stamp = `${dd}-${mm}-${yy}`;
+    // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+    const stamp = fechaCL(now);
+    const refFecha = fechaRef(now);
     const identidad = CONFIG_PLANTA.identidad || {};
 
     let critTotal = 0;
@@ -2648,7 +2647,7 @@ async function exportOilPdf() {
         title: `Informe Consolidado de Análisis de Aceite (${chosen.length} equipos)`,
         subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Fecha ${stamp}`,
         fileName: `Aceite_Consolidado_${chosen.length}eq_${stamp}.pdf`,
-        reference: `OIL-BATCH-${dd}${mm}${yy}`,
+        reference: `OIL-BATCH-${refFecha}`,
         status: { text: overallStatus, tone: overallTone },
         meta: [
           { label: 'Fecha emisión', value: stamp },

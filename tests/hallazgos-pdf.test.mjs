@@ -42,7 +42,7 @@ test('el PDF lleva la estructura común: datos, 4 KPI y 3 secciones', () => {
   assert.deepEqual(o.sections.map((s) => s.heading), ['Resumen por área', 'Hallazgos seleccionados', 'Detalle y seguimiento']);
   assert.equal(o.sections[1].table.rows.length, 4);
   assert.equal(o.sections[1].table.highlight[0], 'critical');
-  assert.match(o.fileName, /^Hallazgos_todos_22-12-26\.pdf$/);
+  assert.match(o.fileName, /^Hallazgos_todos_22-12-2026\.pdf$/);
   const vacio = opcionesPdfHallazgos([], { hoy: '2026-12-22' });
   assert.equal(vacio.sections[0].heading, 'Sin hallazgos');
 });

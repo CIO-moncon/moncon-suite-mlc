@@ -7,6 +7,7 @@
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { fechaHoraCL } from './formato-cl.js?v=2026-12-26a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
@@ -124,7 +125,7 @@ async function descargarPdf() {
     meta: [
       { label: 'Período', value: periodo.etiqueta },
       { label: 'Fuente', value: 'Ciclos (programa predictivo)' },
-      { label: 'Emitido', value: new Date().toLocaleString('es-CL') }
+      { label: 'Emitido', value: fechaHoraCL(new Date()) }
     ],
     kpis: [
       { label: 'Cumplimiento', value: pct(s.cumplimiento), sub: `${s.realizadas} de ${s.programadas} programadas`, tone: 'navy' },

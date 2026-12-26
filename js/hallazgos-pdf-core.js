@@ -10,6 +10,8 @@
 // Puro: no lee ni escribe la base; se prueba en tests/hallazgos-pdf.test.mjs.
 // ============================================================================
 
+import { fechaCL } from './formato-cl.js?v=2026-12-26a';
+
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
 
@@ -139,7 +141,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
   const equipos = new Set(lista.map((f) => f.equipo)).size;
 
   const [y, m, d] = hoy.split('-');
-  const stamp = `${d}-${m}-${y.slice(-2)}`;
+  const stamp = fechaCL(hoy);
   const textoEstado = { activos: 'Solo activos', resueltos: 'Solo resueltos', todos: 'Activos y resueltos' }[sel.estado || 'todos'];
   const sevs = Array.isArray(sel.severidades) && sel.severidades.length && sel.severidades.length < SEVERIDADES.length
     ? sel.severidades.map((s) => ETIQUETA_SEV[s] || s).join(', ')

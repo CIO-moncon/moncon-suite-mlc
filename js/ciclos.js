@@ -48,6 +48,7 @@ import {
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26a';
 import { limpio, b } from './wa-texto.js?v=2026-12-26a';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
@@ -1809,10 +1810,9 @@ async function exportPdfReport() {
     .map((cells) => keep.map((i) => cells[i] || '—'));
 
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
   const kpi = (id) => (document.getElementById(id) ? document.getElementById(id).textContent.trim() : '—');
   const filter = document.getElementById('statusFilter');
   const areaFilter = document.getElementById('areaFilter');
@@ -1834,7 +1834,7 @@ async function exportPdfReport() {
   await generateCorporatePdf({
     title: 'Ciclos de medición y cumplimiento por área',
     subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Consolidado de equipos y avance del ciclo vigente`,
-    reference: `${pref}${dd}${mm}${yy}`,
+    reference: `${pref}${refFecha}`,
     status: { text: 'CONSOLIDADO', tone: 'info' },
     meta: [
       { label: 'Fecha de emisión', value: stamp },

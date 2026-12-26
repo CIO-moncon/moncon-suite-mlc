@@ -18,6 +18,7 @@ import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, e
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26a';
 import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-25e';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -1770,9 +1771,9 @@ async function exportCriticidadPdf() {
   const topArea = areaRows[0];
 
   const today = new Date();
-  const dd = String(today.getDate()).padStart(2, '0');
-  const mm = String(today.getMonth() + 1).padStart(2, '0');
-  const yy = String(today.getFullYear()).slice(-2);
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(today);
+  const refFecha = fechaRef(today);
   const prefijo = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.mapaPlanta) || 'MAPA-';
 
   const areaHighlight = {};
@@ -1875,8 +1876,8 @@ async function exportCriticidadPdf() {
     await generateCorporatePdf({
       title: 'Resumen de criticidad por área y nivel',
       subtitle: `${CONFIG_PLANTA.identidad.organizacion} · ${CONFIG_PLANTA.identidad.planta} · Mapa Interactivo Multi-Nivel`,
-      fileName: `MONCON_Criticidad_Areas_${dd}-${mm}-${yy}.pdf`,
-      reference: `${prefijo}${dd}${mm}${yy}`,
+      fileName: `MONCON_Criticidad_Areas_${stamp}.pdf`,
+      reference: `${prefijo}${refFecha}`,
       status: {
         text: crit > 0 ? `ALERTA CRITICA (${crit})` : alert > 0 ? `EN SEGUIMIENTO (${alert})` : 'PLANTA NORMAL',
         tone: crit > 0 ? 'critical' : alert > 0 ? 'warning' : 'normal'

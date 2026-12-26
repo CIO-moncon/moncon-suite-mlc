@@ -13,6 +13,7 @@ import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './r
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
+import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
 import { debounce } from './utils.js?v=2026-12-22f';
@@ -2458,10 +2459,9 @@ async function exportInformeTecnicoPdf() {
   const gwOffline = gwTotal - gwOnline;
 
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
   const identidad = CONFIG_PLANTA.identidad || {};
 
   // Tabla 1: Resumen por Área
@@ -2496,7 +2496,7 @@ async function exportInformeTecnicoPdf() {
       g.gatewayName || g.gatewayDyid || '—',
       g.gatewayDyid || '—',
       g.connectivity === 'offline' ? 'OFFLINE' : 'ONLINE',
-      formatDateDisplay(g.lastCollection || g.lastConnectivity || ''),
+      fechaCL(g.lastCollection || g.lastConnectivity || ''),
       String(g.spotCount || 0)
     ]);
   const gwHighlight = gatewaysList
@@ -2512,7 +2512,7 @@ async function exportInformeTecnicoPdf() {
     s.puntoMedicion || '—',
     s.nivelBateria !== null ? `${s.nivelBateria}%` : 'Sin estado',
     s.estadoConexion === 'EN_LINEA' ? s.gatewayAsociado : 'Manual',
-    formatDateDisplay(s.fechaUltimaDescarga)
+    fechaCL(s.fechaUltimaDescarga)
   ]);
 
   const sections = [
@@ -2570,7 +2570,7 @@ async function exportInformeTecnicoPdf() {
     await generateCorporatePdf({
       title: 'Informe técnico · estado de sensorización Dynamox',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Telemetría, Gateways y Salud de Flota`,
-      reference: `INF-DYN-${dd}${mm}${yy}`,
+      reference: `INF-DYN-${refFecha}`,
       status: gwOffline > 0 || criticos > 0 ? { text: 'CON OBSERVACIONES', tone: 'warning' } : { text: 'OPERACIÓN NORMAL', tone: 'normal' },
       meta: [
         { label: 'Fecha de emisión', value: stamp },
@@ -2601,10 +2601,9 @@ async function exportRoutePdf() {
   }
 
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  const stamp = `${dd}-${mm}-${yy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa y referencia aaaammdd.
+  const stamp = fechaCL(now);
+  const refFecha = fechaRef(now);
 
   const areaSel = document.getElementById('areaFilter');
   const connSel = document.getElementById('conexionFilter');
@@ -2649,7 +2648,7 @@ async function exportRoutePdf() {
       sensorCell,
       s.puntoMedicion || '—',
       gwInfo,
-      formatDateDisplay(s.fechaUltimaDescarga),
+      fechaCL(s.fechaUltimaDescarga),
       dias,
       bat,
       s.observaciones || '—'
@@ -2663,7 +2662,7 @@ async function exportRoutePdf() {
     await generateCorporatePdf({
       title: 'Hoja de ruta · sensores Dynamox',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Control de Descargas y Gateways`,
-      reference: `${prefix}${dd}${mm}${yy}`,
+      reference: `${prefix}${refFecha}`,
       status: statusPill,
       meta: [
         { label: 'Fecha de emisión', value: stamp },

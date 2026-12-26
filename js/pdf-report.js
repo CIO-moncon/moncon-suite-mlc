@@ -24,7 +24,7 @@
 // ============================================================================
 
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
-import { fechaCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26a';
+import { fechaCL, fechasCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26a';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -256,7 +256,8 @@ export function celdaPdf(valor) {
   if (valor === null || valor === undefined) return '';
   if (typeof valor === 'number') return Number.isFinite(valor) ? numCL(valor, 2) : SIN_INFO;
   const s = String(valor);
-  return /^\s*(NaN|undefined|null|-?Infinity)\s*$/.test(s) ? SIN_INFO : s;
+  // Fechas sueltas (ISO, dd-mm-aa, dd/mm/aaaa) → dd-mm-aaaa, también en tablas copiadas de pantalla.
+  return /^\s*(NaN|undefined|null|-?Infinity)\s*$/.test(s) ? SIN_INFO : fechasCL(s);
 }
 
 // Escalas que se prueban cuando el informe es de un solo equipo (unaHoja):

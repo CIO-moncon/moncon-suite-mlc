@@ -16,6 +16,7 @@ import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUS
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26b';
 import { limpio, b } from './wa-texto.js?v=2026-12-26a';
+import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
   parsearExcelEnWorker,
@@ -259,10 +260,8 @@ function formatDateCL(raw) {
   if (!raw) return '—';
   const dt = raw instanceof Date ? raw : parseFlexibleDate(raw);
   if (!dt) return String(raw);
-  const dd = String(dt.getDate()).padStart(2, '0');
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  const yyyy = dt.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
+  // Formato común de reportes (js/formato-cl.js): dd-mm-aaaa, antes dd/mm/aaaa.
+  return fechaCL(dt, String(raw));
 }
 
 function pmsWeekStartDate(pmsCode) {
@@ -2649,17 +2648,15 @@ async function confirmCloseWeek() {
 
 function getPdfStamp() {
   const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yy = String(now.getFullYear()).slice(-2);
-  return { dd, mm, yy, stamp: `${dd}-${mm}-${yy}` };
+  // dd-mm-aaaa para mostrar y aaaammdd para la referencia (formato común de reportes).
+  return { stamp: fechaCL(now), ref: fechaRef(now) };
 }
 
 function getStatusPillForKpis(k) {
   if (k.pmsTotal === 0) return { text: 'SIN PMS PROGRAMADOS', tone: 'info' };
-  if (k.adherenciaPct < metaKpi - 10) return { text: `BAJO META (${k.adherenciaPct.toFixed(1)}%)`, tone: 'critical' };
-  if (k.adherenciaPct < metaKpi) return { text: `ALERTA ADHERENCIA (${k.adherenciaPct.toFixed(1)}%)`, tone: 'warning' };
-  return { text: `META CUMPLIDA (${k.adherenciaPct.toFixed(1)}%)`, tone: 'normal' };
+  if (k.adherenciaPct < metaKpi - 10) return { text: `BAJO META (${pctCL(k.adherenciaPct)})`, tone: 'critical' };
+  if (k.adherenciaPct < metaKpi) return { text: `ALERTA ADHERENCIA (${pctCL(k.adherenciaPct)})`, tone: 'warning' };
+  return { text: `META CUMPLIDA (${pctCL(k.adherenciaPct)})`, tone: 'normal' };
 }
 
 // BOTÓN 1: PDF OPERATIVO (PMS & REPROGRAMACIÓN)
@@ -2672,7 +2669,7 @@ async function exportOperationalSapPdf() {
   }
 
   const k = computeKpis(period);
-  const { dd, mm, yy } = getPdfStamp();
+  const pdfStamp = getPdfStamp();
   const pInfo = getActivePeriodInfo();
   const areaSel = document.getElementById('areaFilter');
   const areaText = areaSel && areaSel.value !== 'ALL' ? areaSel.selectedOptions[0].text : 'Todas las áreas';
@@ -2757,7 +2754,7 @@ async function exportOperationalSapPdf() {
     heading: 'Cumplimiento de adjuntos técnicos y cierres CTEC',
     tone: (missingAdj.length > 0 || notiNoCtec.length > 0) ? 'warning' : 'normal',
     paragraphs: [
-      { text: `Cumplimiento de Adjuntos Técnicos (NOTI + CTEC): ${k.adjuntosPct.toFixed(1)}% (${k.withAttachment} con informe adjunto vs. ${k.withoutAttachment} sin adjunto sobre ${k.notifiedTotal} órdenes ejecutadas).`, bold: true },
+      { text: `Cumplimiento de Adjuntos Técnicos (NOTI + CTEC): ${pctCL(k.adjuntosPct)} (${k.withAttachment} con informe adjunto vs. ${k.withoutAttachment} sin adjunto sobre ${k.notifiedTotal} órdenes ejecutadas).`, bold: true },
       `Cierres Técnicos (CTEC): ${k.ctecTotal} órdenes cerradas técnicamente y ${k.notiPendingCtec} órdenes en estado NOTI pendientes de cierre CTEC.`
     ]
   });
@@ -2775,7 +2772,7 @@ async function exportOperationalSapPdf() {
     await generateCorporatePdf({
       title: 'Informe operativo SAP · PMS y reprogramación',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
-      reference: `${prefix}OP-${dd}${mm}${yy}`,
+      reference: `${prefix}OP-${pdfStamp.ref}`,
       status: statusPill,
       meta: [
         { label: 'Período evaluado', value: pInfo.label },
@@ -2785,19 +2782,19 @@ async function exportOperationalSapPdf() {
       kpis: [
         {
           label: 'Adherencia PMS',
-          value: k.pmsTotal > 0 ? `${k.adherenciaPct.toFixed(1)}%` : '—',
+          value: k.pmsTotal > 0 ? `${pctCL(k.adherenciaPct)}` : '—',
           sub: `${k.pmsExec}/${k.pmsTotal} ejecutadas · Meta ${metaKpi}%`,
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
           label: 'Consolidado vs prog.',
-          value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
-          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
+          value: k.consolidadoPct !== null ? `${pctCL(k.consolidadoPct)}` : `${k.consolidadoExec} OM`,
+          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${pctCL(k.quiebrePct, 0)} quiebre)`,
           tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
         },
         {
           label: 'Adjuntos técnicos',
-          value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
+          value: k.notifiedTotal > 0 ? `${pctCL(k.adjuntosPct)}` : '—',
           sub: `${k.withAttachment} con adj. · ${k.withoutAttachment} sin adj.`,
           tone: k.withoutAttachment === 0 ? 'normal' : 'warning'
         },
@@ -2878,7 +2875,7 @@ async function exportExecutiveSapPdf() {
   }
 
   const k = computeKpis(period);
-  const { dd, mm, yy } = getPdfStamp();
+  const pdfStamp = getPdfStamp();
   const pInfo = getActivePeriodInfo();
   const areaSel = document.getElementById('areaFilter');
   const areaText = areaSel && areaSel.value !== 'ALL' ? areaSel.selectedOptions[0].text : 'Todas las áreas';
@@ -2925,8 +2922,8 @@ async function exportExecutiveSapPdf() {
       w,
       String(d.pmsTotal),
       String(d.pmsExec),
-      d.pmsTotal > 0 ? `${adh.toFixed(1)}%` : '—',
-      d.notified > 0 ? `${d.adjOk}/${d.notified} (${adjPct.toFixed(0)}%)` : '—',
+      d.pmsTotal > 0 ? `${pctCL(adh)}` : '—',
+      d.notified > 0 ? `${d.adjOk}/${d.notified} (${pctCL(adjPct, 0)})` : '—',
       String(d.ctec),
       String(d.emerg),
       String(d.reprog)
@@ -2938,8 +2935,8 @@ async function exportExecutiveSapPdf() {
     'TOTAL PERÍODO',
     String(k.pmsTotal),
     String(k.pmsExec),
-    k.pmsTotal > 0 ? `${k.adherenciaPct.toFixed(1)}%` : '—',
-    k.notifiedTotal > 0 ? `${k.withAttachment}/${k.notifiedTotal} (${k.adjuntosPct.toFixed(0)}%)` : '—',
+    k.pmsTotal > 0 ? `${pctCL(k.adherenciaPct)}` : '—',
+    k.notifiedTotal > 0 ? `${k.withAttachment}/${k.notifiedTotal} (${pctCL(k.adjuntosPct, 0)})` : '—',
     String(k.ctecTotal),
     String(k.emergentesTotal),
     String(k.reprogTotal)
@@ -2973,9 +2970,9 @@ async function exportExecutiveSapPdf() {
 
   try {
     await generateCorporatePdf({
-      title: `Informe Consolidado Gestión SAP · Al ${dd}-${mm}-${yy}`,
+      title: `Informe consolidado de gestión SAP · al ${pdfStamp.stamp}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
-      reference: `${prefix}CON-${dd}${mm}${yy}`,
+      reference: `${prefix}CON-${pdfStamp.ref}`,
       status: statusPill,
       meta: [
         { label: 'Período consolidado', value: pInfo.label },
@@ -2985,19 +2982,19 @@ async function exportExecutiveSapPdf() {
       kpis: [
         {
           label: 'Adherencia PMS',
-          value: k.pmsTotal > 0 ? `${k.adherenciaPct.toFixed(1)}%` : '—',
+          value: k.pmsTotal > 0 ? `${pctCL(k.adherenciaPct)}` : '—',
           sub: `${k.pmsExec}/${k.pmsTotal} ejecutadas`,
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
           label: 'Consolidado vs prog.',
-          value: k.consolidadoPct !== null ? `${k.consolidadoPct.toFixed(1)}%` : `${k.consolidadoExec} OM`,
-          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${k.quiebrePct.toFixed(0)}% quiebre)`,
+          value: k.consolidadoPct !== null ? `${pctCL(k.consolidadoPct)}` : `${k.consolidadoExec} OM`,
+          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${pctCL(k.quiebrePct, 0)} quiebre)`,
           tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
         },
         {
           label: 'Adjuntos técnicos',
-          value: k.notifiedTotal > 0 ? `${k.adjuntosPct.toFixed(1)}%` : '—',
+          value: k.notifiedTotal > 0 ? `${pctCL(k.adjuntosPct)}` : '—',
           sub: `${k.withAttachment} OK · ${k.withoutAttachment} faltan`,
           tone: k.withoutAttachment === 0 ? 'normal' : 'warning'
         },
