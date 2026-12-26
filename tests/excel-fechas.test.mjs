@@ -39,3 +39,25 @@ test('#1 Ciclos lee el Excel con raw:true (no el texto formateado m/d/yy)', () =
   assert.doesNotMatch(src, /raw: false \}\)/);
   assert.match(src, /filasCiclosDesdeLibro\(parsed/);
 });
+
+test('#4 Ciclos: celdas vacías y libro sin "Equipos Criticos" no pisan r, t, tp, m ni c', async () => {
+  const { cambiosDeCandidata } = await import('../js/import-incremental-core.js');
+  const parsed = {
+    sheetNames: ['49'],
+    sheets: { 49: [['Equipo', 'OM', 'Actividad', 'Turno', 'Tipo', 'Realizado', 'Fecha Progr.', 'Fecha Ejecución', 'Motivo no realizado'], ['MH2705', 4001, 'VIB', '', ' ', '', 46363, '', '']] }
+  };
+  const { items } = filasCiclosDesdeLibro(parsed, {});
+  const it = items[0];
+  // Fila nueva: completa con los valores por defecto.
+  assert.equal(it.registro.t, 'D');
+  assert.equal(it.registro.tp, 'Programada');
+  assert.equal(it.registro.r, 0);
+  assert.equal(it.registro.c, 0);
+  // Registro existente: nada que cambiar.
+  const guardado = { ...it.registro, r: 1, t: 'N', tp: 'Correctiva', c: 1, m: 'ok' };
+  assert.deepEqual(cambiosDeCandidata(it, guardado), {});
+  // Con dato explícito sí se actualiza.
+  parsed.sheets[49][1][5] = 0;
+  const [it2] = filasCiclosDesdeLibro(parsed, {}).items;
+  assert.deepEqual(cambiosDeCandidata(it2, guardado), { r: 0 });
+});

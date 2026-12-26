@@ -39,7 +39,8 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
   const sheetNames = (parsed && parsed.sheetNames) || [];
 
   const critSet = new Set();
-  if (sheets['Equipos Criticos']) {
+  const tieneHojaCriticos = Boolean(sheets['Equipos Criticos']);
+  if (tieneHojaCriticos) {
     sheets['Equipos Criticos'].forEach((r) => {
       const val = String((r && r[0]) || '').trim().toUpperCase();
       if (esMhValido(val)) critSet.add(val);
@@ -80,10 +81,15 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
       const om = String(row[colIdx['OM']] == null ? '' : row[colIdx['OM']]).trim();
       const act = String(row[colIdx['Actividad']] || '').trim();
       const area = resolverArea(eq, String(row[colIdx['Area']] || '').trim());
-      const turno = String(row[colIdx['Turno']] || 'D').trim();
-      const tipo = String(row[colIdx['Tipo']] || 'Programada').trim();
-      const mot = String(row[colIdx['Motivo no realizado']] || '').trim();
-      const realRaw = row[colIdx['Realizado']];
+      const celda = (nombre) => (colIdx[nombre] === undefined ? undefined : row[colIdx[nombre]]);
+      const conDato = (v) => v !== undefined && v !== null && String(v).replace(/[\s\u00a0]/g, '') !== '';
+      const turnoRaw = celda('Turno');
+      const tipoRaw = celda('Tipo');
+      const motRaw = celda('Motivo no realizado');
+      const realRaw = celda('Realizado');
+      const turno = conDato(turnoRaw) ? String(turnoRaw).trim() : 'D';
+      const tipo = conDato(tipoRaw) ? String(tipoRaw).trim() : 'Programada';
+      const mot = conDato(motRaw) ? String(motRaw).trim() : '';
       const realizado = (realRaw === true || realRaw === 1 || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
 
       const fProgr = fechaCeldaCiclos(row[colIdx['Fecha Progr.']], opcionesFecha);
@@ -107,7 +113,17 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
         c: critSet.has(eq) ? 1 : 0
       };
 
-      items.push({ llave: llaveCiclos(rec), registro: rec });
+      // Registro existente: solo lo que trae la planilla. Una celda vacía (o una
+      // planilla sin la hoja "Equipos Criticos") no pisa r, t, tp, m ni c con los
+      // valores por defecto que sí lleva una fila nueva.
+      const soloExcel = { ...rec };
+      if (!conDato(turnoRaw)) delete soloExcel.t;
+      if (!conDato(tipoRaw)) delete soloExcel.tp;
+      if (!conDato(motRaw)) delete soloExcel.m;
+      if (!conDato(realRaw)) delete soloExcel.r;
+      if (!tieneHojaCriticos) delete soloExcel.c;
+
+      items.push({ llave: llaveCiclos(rec), registro: rec, cambiosContra: () => soloExcel });
 
       if (realizado === 1 && fechaIso) {
         const prev = resumenPorEquipo[eq];
