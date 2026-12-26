@@ -103,3 +103,38 @@ test('#11 normalizarFechaIso: fechas imposibles, serial y dd-mm ambiguo', async 
   assert.equal(normalizarFechaIso('2026-12-07 9:05'), '2026-12-07T09:05:00');
   assert.equal(normalizarFechaIso('SIN FECHA'), 'SIN FECHA');
 });
+
+test('#5 Ciclos: la OM ejecutada actualiza el registro guardado con su fecha programada (sin duplicar)', async () => {
+  const { compararRegistrosIncrementales, resolverLlavesAlternativas, cambiosDeCandidata } = await import('../js/import-incremental-core.js');
+  const hoja = (fe, r) => ({ sheetNames: ['49'], sheets: { 49: [['Equipo', 'OM', 'Actividad', 'Fecha Progr.', 'Fecha Ejecución', 'Realizado'], ['MH2705', 4001, 'VIB', 46363, fe, r]] } });
+  const [programada] = filasCiclosDesdeLibro(hoja('', 0), {}).items;
+  assert.equal(programada.llave, 'MH2705_2026-12-07_4001_VIB');
+  assert.equal(programada.llavesAlternativas, undefined);
+  const [ejecutada] = filasCiclosDesdeLibro(hoja(46365, 1), {}).items;
+  assert.equal(ejecutada.llave, 'MH2705_2026-12-09_4001_VIB'); // la llave no cambia de formato
+  assert.deepEqual(ejecutada.llavesAlternativas, ['MH2705_2026-12-07_4001_VIB']);
+
+  // Segunda importación: la programada ya está guardada (por huella o en el nodo).
+  const diff = await compararRegistrosIncrementales([ejecutada], { MH2705_2026_X: 'h' });
+  const res = resolverLlavesAlternativas(diff, {}, new Set(['MH2705_2026-12-07_4001_VIB']));
+  assert.equal(res.nuevas.length, 0);
+  assert.equal(res.modificadas.length, 1);
+  assert.equal(res.modificadas[0].llave, 'MH2705_2026-12-07_4001_VIB');
+  const cambios = cambiosDeCandidata(res.modificadas[0], programada.registro);
+  assert.deepEqual(cambios, { r: 1, fe: '2026-12-09', fechaIso: '2026-12-09' });
+
+  // Sin registro programado guardado, se crea con su llave de siempre.
+  const res2 = resolverLlavesAlternativas(diff, {}, new Set());
+  assert.equal(res2.nuevas[0].llave, 'MH2705_2026-12-09_4001_VIB');
+});
+
+test('#5 el registro actualizado en la llave programada guarda su llave (saveRecords no lo duplica)', async () => {
+  const { rutasCambios } = await import('../js/import-incremental-core.js');
+  const { construirPatchRegistrosCiclos } = await import('../js/ciclos-guardado.js');
+  const rutas = rutasCambios({ modificadas: [{ llave: 'MH2705_2026-12-07_4001_VIB', llaveOriginal: 'MH2705_2026-12-09_4001_VIB', huella: 'h', registro: {}, cambios: { r: 1 } }] }, 'n', 'nh', 5);
+  assert.ok(rutas.some(([k, v]) => k === 'n/MH2705_2026-12-07_4001_VIB/llave' && v === 'MH2705_2026-12-07_4001_VIB'));
+  // Registro como queda en la base: fecha de ejecución en fechaIso, pero con su llave guardada.
+  const rec = { s: '49', fp: '2026-12-07', e: 'MH2705', om: '4001', ac: 'VIB', r: 1, fe: '2026-12-09', fechaIso: '2026-12-09', llave: 'MH2705_2026-12-07_4001_VIB' };
+  const { patch } = await construirPatchRegistrosCiclos([rec], new Map(), { nodoRegistros: 'n', nodoHuellas: 'nh', ahora: 1 });
+  assert.deepEqual(Object.keys(patch).filter((k) => k.startsWith('n/')), ['n/MH2705_2026-12-07_4001_VIB']);
+});

@@ -257,6 +257,9 @@ export async function compararRegistrosIncrementales(items = [], huellasExistent
     // guardado (solo lo que trae el Excel), para que los valores por defecto de
     // una fila nueva nunca pisen datos de una existente.
     const extra = typeof item.cambiosContra === 'function' ? { cambiosContra: item.cambiosContra } : {};
+    if (Array.isArray(item.llavesAlternativas) && item.llavesAlternativas.length) {
+      extra.llavesAlternativas = item.llavesAlternativas.map((k) => sanearLlaveRtdb(k)).filter((k) => k && k !== llave);
+    }
     if (previa === undefined || previa === null) {
       nuevas.push({ llave, registro, huella, ...extra });
     } else if (previa === huella) {
@@ -292,6 +295,30 @@ export function descartarLlavesExistentes(diff, existentes) {
     else nuevas.push(n);
   });
   return { ...diff, nuevas, modificadas };
+}
+
+/**
+ * Candidatas nuevas cuya llave no existe pero sí una de sus `llavesAlternativas`
+ * (p. ej. en Ciclos, la misma OM guardada con su fecha programada antes de
+ * ejecutarse): pasan a revisarse campo por campo EN esa llave existente, en vez
+ * de crear un duplicado. `existentes` = llaves alternativas presentes en el
+ * nodo; `huellas` = índice llave → huella. Las llaves nunca cambian.
+ */
+export function resolverLlavesAlternativas(diff, huellas = {}, existentes = new Set()) {
+  const set = existentes instanceof Set ? existentes : new Set(existentes || []);
+  const mapa = huellas && typeof huellas === 'object' ? huellas : {};
+  const usadas = new Set([...(diff.modificadas || []), ...(diff.yaExistian || [])].map((x) => x && x.llave));
+  const nuevas = [];
+  const modificadas = [...(diff.modificadas || [])];
+  const yaExistian = [...(diff.yaExistian || [])];
+  (diff.nuevas || []).forEach((n) => {
+    const alt = (n.llavesAlternativas || []).find((k) => set.has(k) || (mapa[k] !== undefined && mapa[k] !== null));
+    if (!alt) { nuevas.push(n); return; }
+    if (usadas.has(alt)) { yaExistian.push({ llave: alt, huella: n.huella }); return; }
+    usadas.add(alt);
+    modificadas.push({ ...n, llave: alt, llaveOriginal: n.llave, huellaAnterior: mapa[alt] === undefined ? null : mapa[alt] });
+  });
+  return { ...diff, nuevas, modificadas, yaExistian, sinCambios: yaExistian };
 }
 
 const CAMPOS_NO_COMPARABLES = new Set(['huella', 'actualizadoEn', 'llave', '_raw', 'importacionId', ...CAMPOS_SELLO]);
@@ -350,6 +377,10 @@ export function rutasCambios(diff, nodoRegistros, nodoHuellas, ahora = Date.now(
     if (!campos.length) return;
     campos.forEach(([campo, valor]) => entries.push([`${nodoRegistros}/${item.llave}/${campo}`, valor]));
     entries.push([`${nodoRegistros}/${item.llave}/actualizadoEn`, ahora]);
+    // Actualizado en una llave alternativa (su fecha ya no coincide con la llave): se
+    // guarda la llave en el registro para que quien lo reescriba (saveRecords de Ciclos
+    // usa rec.llave) no lo duplique en otra.
+    if (item.llaveOriginal) entries.push([`${nodoRegistros}/${item.llave}/llave`, item.llave]);
     // updatedAt/updatedBy solo cuando hubo un cambio real.
     const reg = item.registro || {};
     ['updatedAt', 'updatedBy'].forEach((k) => {

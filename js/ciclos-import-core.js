@@ -130,7 +130,17 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
       if (!conDato(realRaw)) delete soloExcel.r;
       if (!tieneHojaCriticos) delete soloExcel.c;
 
-      items.push({ llave: llaveCiclos(rec), registro: rec, cambiosContra: () => soloExcel });
+      // La llave sigue siendo MH + (fecha de ejecución o programada) + OM + actividad, igual
+      // que las guardadas. Si la OM ya está guardada con su fecha PROGRAMADA (antes de
+      // ejecutarse), esa llave se ofrece como alternativa y se actualiza ese registro.
+      const llave = llaveCiclos(rec);
+      const llaveProgramada = fEjec && fProgr && fEjec !== fProgr ? llaveCiclos({ ...rec, fechaIso: fProgr, fe: '' }) : '';
+      items.push({
+        llave,
+        registro: rec,
+        cambiosContra: () => soloExcel,
+        ...(llaveProgramada && llaveProgramada !== llave ? { llavesAlternativas: [llaveProgramada] } : {})
+      });
 
       if (realizado === 1 && fechaIso) {
         const prev = resumenPorEquipo[eq];

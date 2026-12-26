@@ -39,6 +39,7 @@ import {
   llaveAceite,
   compararRegistrosIncrementales,
   descartarLlavesExistentes,
+  resolverLlavesAlternativas,
   rutasSoloNuevas,
   camposCambiados,
   cambiosDeCandidata,
@@ -190,7 +191,14 @@ export async function prepararVistaPreviaIncremental(items, nodoHuellas, nodoReg
   const huellas = await descargarHuellas(nodoHuellas);
   const diff = await compararRegistrosIncrementales(items, huellas);
   const existentes = await llavesExistentesEnNodo(nodoRegistros, diff.nuevas.map((n) => n.llave));
-  const conExistentes = descartarLlavesExistentes(diff, existentes);
+  let conExistentes = descartarLlavesExistentes(diff, existentes);
+  // Llaves alternativas (Ciclos: la OM guardada con su fecha programada): si existe, se
+  // actualiza ese registro en vez de crear un duplicado con la fecha de ejecución.
+  const alternativas = conExistentes.nuevas.flatMap((n) => n.llavesAlternativas || []).filter((k) => huellas[k] === undefined);
+  if (conExistentes.nuevas.some((n) => n.llavesAlternativas && n.llavesAlternativas.length)) {
+    const altExistentes = alternativas.length ? await llavesExistentesEnNodo(nodoRegistros, alternativas) : new Set();
+    conExistentes = resolverLlavesAlternativas(conExistentes, huellas, altExistentes);
+  }
   return revisarModificadas(conExistentes, nodoRegistros);
 }
 
