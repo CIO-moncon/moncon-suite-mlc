@@ -8,7 +8,7 @@ test('libro-excel: sin Worker lee en el hilo principal con las mismas opciones',
   const { leerLibroExcel } = await import('../js/libro-excel.js');
   const wb = await leerLibroExcel(new ArrayBuffer(4), { cellDates: false });
   assert.deepEqual(wb.SheetNames, ['A']);
-  assert.deepEqual(llamadas[0], { type: 'array', cellDates: false });
+  assert.deepEqual(llamadas[0], { type: 'array', cellNF: true, cellDates: false });
   delete globalThis.XLSX;
 });
 

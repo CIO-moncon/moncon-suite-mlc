@@ -10,6 +10,25 @@
 const XLSX_CDN = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 let xlsxLoaded = false;
 
+// Libros con sistema de fechas 1904 (Excel Mac antiguo): las celdas numéricas con
+// formato de fecha se pasan al sistema 1900 (+1462 días) para que todos los
+// lectores, que esperan seriales 1900, den la fecha que muestra Excel.
+function pasarLibroA1900(wb) {
+  const props = wb && wb.Workbook && wb.Workbook.WBProps;
+  if (!props || !props.date1904) return false;
+  (wb.SheetNames || []).forEach((n) => {
+    const ws = wb.Sheets && wb.Sheets[n];
+    if (!ws) return;
+    Object.keys(ws).forEach((k) => {
+      if (k.charAt(0) === '!') return;
+      const c = ws[k];
+      if (c && c.t === 'n' && typeof c.v === 'number' && c.z && XLSX.SSF.is_date(c.z)) c.v += 1462;
+    });
+  });
+  props.date1904 = false;
+  return true;
+}
+
 async function sha256Hex(buffer) {
   const digest = await crypto.subtle.digest('SHA-256', buffer);
   return Array.from(new Uint8Array(digest))
@@ -29,7 +48,8 @@ self.onmessage = async (event) => {
     }
 
     const data = new Uint8Array(buffer);
-    const workbook = XLSX.read(data, { type: 'array', cellDates: Boolean(cellDates), raw: Boolean(raw) });
+    const workbook = XLSX.read(data, { type: 'array', cellDates: Boolean(cellDates), raw: Boolean(raw), cellNF: true });
+    const fecha1904 = pasarLibroA1900(workbook);
     const sheets = {};
     for (const name of workbook.SheetNames) {
       sheets[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', raw: Boolean(raw) });
@@ -40,7 +60,8 @@ self.onmessage = async (event) => {
       ok: true,
       archivoSha256,
       sheetNames: workbook.SheetNames,
-      sheets
+      sheets,
+      fecha1904
     });
   } catch (err) {
     self.postMessage({

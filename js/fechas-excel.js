@@ -167,3 +167,24 @@ export function fechaHoraExcelAIso(val, opciones = {}) {
 export function libroUsaFecha1904(wb) {
   return Boolean(wb && wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
 }
+
+/**
+ * Libro con sistema de fechas 1904: suma 1462 días a las celdas numéricas con
+ * formato de fecha (necesita XLSX.read con cellNF:true) y deja el libro en el
+ * sistema 1900. Devuelve true si convirtió. Lo mismo hacen los workers de Excel.
+ */
+export function pasarLibroFecha1904A1900(wb, XLSX) {
+  if (!libroUsaFecha1904(wb)) return false;
+  const esFecha = (z) => Boolean(XLSX && XLSX.SSF && typeof XLSX.SSF.is_date === 'function' && XLSX.SSF.is_date(z));
+  (wb.SheetNames || []).forEach((n) => {
+    const ws = wb.Sheets && wb.Sheets[n];
+    if (!ws) return;
+    Object.keys(ws).forEach((k) => {
+      if (k.charAt(0) === '!') return;
+      const c = ws[k];
+      if (c && c.t === 'n' && typeof c.v === 'number' && c.z && esFecha(c.z)) c.v += DIAS_1904;
+    });
+  });
+  wb.Workbook.WBProps.date1904 = false;
+  return true;
+}

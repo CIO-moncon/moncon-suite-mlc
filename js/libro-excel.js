@@ -6,13 +6,18 @@
 // más de 60 s, lee en el hilo principal como antes. Sin Firebase ni DOM.
 // ============================================================================
 
+import { pasarLibroFecha1904A1900 } from './fechas-excel.js?v=2026-12-26ax';
+
 const RUTA_WORKER = './js/workers/libro-excel.worker.js?v=2026-12-22a';
 const LIMITE_MS = 60000;
 let secuencia = 0;
 
 function leerEnHiloPrincipal(buf, opciones) {
   if (!globalThis.XLSX) throw new Error('La librería de Excel aún no cargó.');
-  return globalThis.XLSX.read(buf, Object.assign({ type: 'array' }, opciones || {}));
+  const wb = globalThis.XLSX.read(buf, Object.assign({ type: 'array', cellNF: true }, opciones || {}));
+  // Igual que el worker: libro con fechas 1904 → seriales 1900.
+  wb.fecha1904 = pasarLibroFecha1904A1900(wb, globalThis.XLSX);
+  return wb;
 }
 
 export function leerLibroExcel(buf, opciones = {}) {
