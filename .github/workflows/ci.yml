@@ -65,6 +65,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # dist/ compilado (Vite, sin recompilar Tailwind: se usa el CSS comiteado)
+      # para probar que la precarga del SW con nombres con hash deja Terreno sin red.
+      - name: Compilar dist/ con Vite
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build
       - name: Instalar Playwright y Chromium
         run: |
           npm install --no-save playwright@1.49.1
@@ -73,6 +79,8 @@ jobs:
         run: node tests/e2e/humo.mjs
       - name: Terreno abre sin red con el Service Worker recién instalado
         run: node tests/e2e/offline-terreno.mjs
+      - name: Terreno compilado (dist/) abre sin red con la precarga generada en el build
+        run: SITIO=dist node tests/e2e/offline-terreno.mjs
       - name: Ningún módulo se desborda en un celular de 390 px
         run: node tests/e2e/movil-390.mjs
       - name: Contraste AA de textos clave en tema claro (Hark e Industrial)

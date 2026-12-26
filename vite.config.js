@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve, join, dirname } from 'node:path';
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync } from 'node:fs';
+import { reescribirPrecacheDist } from './scripts/precache-dist.mjs';
 
 // Archivos que el código pide por ruta en tiempo de ejecución (no por import):
 // imágenes en innerHTML, scripts clásicos, workers, la redirección de /terreno/
@@ -17,15 +18,9 @@ function copiarEstaticos() {
         const origen = resolve(__dirname, r);
         if (existsSync(origen)) cpSync(origen, join(dist, r), { recursive: true });
       }
-      // El service worker precarga solo lo que existe en dist/ (los JS/CSS con hash
-      // se guardan al primer uso).
-      const swRuta = join(dist, 'sw.js');
-      const sw = readFileSync(swRuta, 'utf8').replace(/const APP_SHELL_URLS = \[([\s\S]*?)\];/, (_, lista) => {
-        const urls = [...lista.matchAll(/'([^']+)'/g)].map((m) => m[1])
-          .filter((u) => existsSync(join(dist, u.split('?')[0])));
-        return `const APP_SHELL_URLS = [\n${urls.map((u) => `  '${u.split('?')[0]}'`).join(',\n')}\n];`;
-      });
-      writeFileSync(swRuta, sw);
+      // El service worker precarga lo que existe en dist/ y el grafo con hash de
+      // las páginas offline (terreno.html): scripts/precache-dist.mjs.
+      reescribirPrecacheDist(dist);
     }
   };
 }
