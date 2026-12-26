@@ -31,6 +31,7 @@ import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26ax';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ax';
+import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26ax';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -301,22 +302,18 @@ function parseFlexibleDate(raw) {
   if (raw === null || raw === undefined) return null;
   if (raw instanceof Date && !isNaN(raw.getTime())) return raw;
 
+  // Serial de Excel: día calculado en UTC (fechas-excel.js), sin depender de la zona.
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 30000 && raw < 70000) {
-    const epoch = new Date(1899, 11, 30);
-    epoch.setDate(epoch.getDate() + Math.floor(raw));
-    return epoch;
+    const p = serialExcelAPartes(raw);
+    return p ? new Date(p.y, p.mo - 1, p.d) : null;
   }
 
   const s = String(raw).trim();
   if (!s) return null;
 
   if (/^\d{5}([.,]\d+)?$/.test(s)) {
-    const serial = Math.floor(Number(s.replace(',', '.')));
-    if (serial > 30000 && serial < 70000) {
-      const epoch = new Date(1899, 11, 30);
-      epoch.setDate(epoch.getDate() + serial);
-      return epoch;
-    }
+    const p = serialExcelAPartes(s);
+    if (p) return new Date(p.y, p.mo - 1, p.d);
   }
 
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);

@@ -80,6 +80,7 @@ const APP_SHELL_URLS = [
   './js/ciclos-indice.js?v=2026-12-26ax',
   './js/faenas/mlc-equipos.js?v=2026-12-22g',
   './js/dynamox-core.js?v=2026-12-26ax',
+  './js/fechas-excel.js?v=2026-12-26ax',
   // Helpers de reportes (WhatsApp y PDF), puros y compartidos por varios módulos
   './js/wa-texto.js?v=2026-12-26a',
   './js/formato-cl.js?v=2026-12-26b'

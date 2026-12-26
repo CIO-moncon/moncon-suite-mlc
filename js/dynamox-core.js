@@ -11,6 +11,7 @@
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26ax';
+import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26ax';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
@@ -34,11 +35,10 @@ export function parseFlexibleDate(raw) {
     return formatDateLocal(raw);
   }
 
-  // Serial numérico de Excel (entero o con decimales de hora, ej. 46350.612)
+  // Serial numérico de Excel (entero o con decimales de hora, ej. 46350.612).
+  // Aritmética UTC: no depende de la zona ni del cambio de hora del navegador.
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 30000 && raw < 70000) {
-    const epoch = new Date(1899, 11, 30);
-    epoch.setDate(epoch.getDate() + Math.floor(raw));
-    return formatDateLocal(epoch);
+    return serialExcelAIso(raw);
   }
 
   const s = String(raw).trim();
@@ -46,12 +46,8 @@ export function parseFlexibleDate(raw) {
 
   // Serial numérico venido como texto
   if (/^\d{5}([.,]\d+)?$/.test(s)) {
-    const serial = Math.floor(Number(s.replace(',', '.')));
-    if (serial > 30000 && serial < 70000) {
-      const epoch = new Date(1899, 11, 30);
-      epoch.setDate(epoch.getDate() + serial);
-      return formatDateLocal(epoch);
-    }
+    const iso = serialExcelAIso(s);
+    if (iso) return iso;
   }
 
   // YYYY-MM-DD o YYYY/MM/DD (con o sin hora / T)
@@ -419,15 +415,12 @@ export function fechaHoraDescargaIso(raw) {
     const conHora = raw.getHours() + raw.getMinutes() + raw.getSeconds() > 0;
     return isoLocalDesdeDate(raw, conHora);
   }
+  // Serial con fracción de día: aritmética UTC. Con new Date(1899,11,30) + setSeconds
+  // en hora local, el día del cambio de hora de septiembre (Chile) la hora salía +1 h
+  // y la llave dependía de la zona del navegador que importaba.
   const desdeSerial = (serial) => {
     if (!(serial > 30000 && serial < 70000)) return '';
-    const dias = Math.floor(serial);
-    const segundos = Math.round((serial - dias) * 86400);
-    const dt = new Date(1899, 11, 30);
-    dt.setDate(dt.getDate() + dias);
-    if (segundos <= 0) return formatDateLocal(dt);
-    dt.setSeconds(segundos);
-    return isoLocalDesdeDate(dt, true);
+    return serialExcelAIsoHora(serial);
   };
   if (typeof raw === 'number') return Number.isFinite(raw) ? desdeSerial(raw) : '';
   const s = String(raw).trim();
