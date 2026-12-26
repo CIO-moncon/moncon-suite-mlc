@@ -7,7 +7,11 @@ Lee la RTDB con cuenta de servicio, calcula:
     marcada como "baja confianza" con pocas mediciones).
   - Vida útil remanente (RUL) con NASA ProgPy cuando aplica.
   - Detección de anomalías con STUMPY (BSD-3) y PyOD (BSD-2).
-  - Confiabilidad Weibull / MTBF con lifelines (MIT).
+  - Confiabilidad Weibull / MTBF con lifelines (MIT) sobre las detenciones
+    imprevistas reales de Paradas (sin base → None).
+El RUL usa días reales desde la fecha de cada medición, el máximo global del
+equipo por fecha y los límites ISO 20816 del equipo (scripts/rul_compartido.py,
+copia de js/decision-rul.js y js/umbrales-norma.js), y cuenta desde hoy.
   - Alarmas estadísticas por punto (media + 3*sigma).
 Escribe los resultados únicamente en `resultados_predictivos_v1/{mh}`.
 """
@@ -20,13 +24,24 @@ import math
 import os
 from typing import Any
 
+import sys
+
 import numpy as np
-import requests
-from google.auth.transport.requests import Request
-from google.oauth2 import service_account
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rul_compartido import (  # noqa: E402  (misma lógica que js/decision-rul.js)
+    DIA,
+    calcular_rul,
+    construir_series_vibracion,
+    normalizar_codigo_mh,
+    resolver_limites_vibracion_equipo,
+)
 
 
 def get_rtdb_token(sa_json: str) -> str:
+    from google.auth.transport.requests import Request
+    from google.oauth2 import service_account
+
     sa = json.loads(sa_json)
     creds = service_account.Credentials.from_service_account_info(
         sa,
@@ -39,49 +54,105 @@ def get_rtdb_token(sa_json: str) -> str:
     return str(creds.token)
 
 
-def forecast_days_to_threshold(values: list[float], lim_bc: float, lim_cd: float) -> dict[str, Any]:
-    arr = np.asarray([float(v) for v in values if v is not None and math.isfinite(float(v))], dtype=float)
-    n = len(arr)
-    if n < 3:
-        return {
-            "confianza": "baja",
-            "metodo": "insuficiente",
-            "diasBC": None,
-            "diasCD": None,
-        }
+def forecast_days_to_threshold(pts: list[dict[str, Any]], limites: dict[str, Any], ahora_ms: float) -> dict[str, Any]:
+    """Días DESDE HOY hasta las fronteras B/C y C/D del equipo.
 
-    x = np.arange(n, dtype=float)
-    slope, intercept = np.polyfit(x, arr, 1)
-    resid = arr - (slope * x + intercept)
-    sigma = float(np.std(resid)) if n > 2 else 0.0
+    `pts` = [{ms, val}] con la fecha real de cada medición (máximo global del
+    equipo por fecha). El eje x está en días reales, no en número de muestra.
+    Misma función que el Centro 360° (calcularRul en js/decision-rul.js).
+    """
+    clean = [p for p in (pts or []) if p and p.get("val") is not None and math.isfinite(float(p["val"]))]
+    clean.sort(key=lambda p: p["ms"])
+    n = len(clean)
+    lim_bc = float(limites["bc"])
+    lim_cd = float(limites["cd"])
+    base = {
+        "unidad": "dias",
+        "limiteBC": lim_bc,
+        "limiteCD": lim_cd,
+        "norma": limites.get("norma", ""),
+        "mediciones": n,
+    }
+    if not n:
+        return {**base, "confianza": "insuficiente", "metodo": "insuficiente", "diasBC": None, "diasCD": None,
+                "superado": False, "tendenciaFirme": False}
+
+    r_cd = calcular_rul(clean, lim_cd, ahora_ms)
+    r_bc = calcular_rul(clean, lim_bc, ahora_ms)
+    arr = np.asarray([float(p["val"]) for p in clean], dtype=float)
     last_val = float(arr[-1])
     mean_val = float(np.mean(arr))
     std_val = float(np.std(arr))
     alarma_estadistica = bool(n >= 5 and std_val > 0 and last_val > (mean_val + 3.0 * std_val))
 
-    def eta_range(target: float) -> dict[str, Any] | None:
-        if last_val >= target:
-            return {"pesimista": 0, "probable": 0, "optimista": 0}
-        if slope <= 0.005:
+    # Dispersión de la regresión (mm/s) para la banda pesimista/optimista.
+    ventana = clean[-8:]
+    sigma = 0.0
+    if len(ventana) >= 3:
+        xs = np.asarray([(p["ms"] - ventana[0]["ms"]) / DIA for p in ventana], dtype=float)
+        ys = np.asarray([float(p["val"]) for p in ventana], dtype=float)
+        if np.ptp(xs) > 0:
+            m, b = np.polyfit(xs, ys, 1)
+            sigma = float(np.std(ys - (m * xs + b)))
+
+    def eta_range(r: dict[str, Any] | None, target: float) -> dict[str, Any] | None:
+        if not r:
             return None
-        probable = max(1, round((target - last_val) / slope))
+        if r["superado"]:  # medido sobre el límite: es un hecho, no una proyección
+            return {"pesimista": 0, "probable": 0, "optimista": 0}
+        # Con menos de 3 mediciones no se publica proyección (no hay tendencia):
+        # así Paradas no arma un P1 con dos puntos.
+        if r["dias"] is None or r["n"] < 3:
+            return None
+        if r["yaCruzo"]:
+            return {"pesimista": 0, "probable": 0, "optimista": 0}
+        slope = r["pendiente"]
+        restante = target - float(r["ultimo"]["val"])
+        antig = max(0.0, (ahora_ms - r["ultimo"]["ms"]) / DIA)
         slope_hi = slope + max(0.01, sigma * 0.25)
         slope_lo = max(0.005, slope - sigma * 0.25)
-        pesimista = max(1, round((target - last_val) / slope_hi))
-        optimista = max(probable, round((target - last_val) / slope_lo))
-        return {"pesimista": pesimista, "probable": probable, "optimista": optimista}
+        pesimista = max(0, round(restante / slope_hi - antig))
+        optimista = max(r["dias"], round(restante / slope_lo - antig))
+        return {"pesimista": min(pesimista, r["dias"]), "probable": r["dias"], "optimista": optimista}
 
     return {
-        "confianza": "baja" if n < 8 else "media_alta",
-        "metodo": "regresion_simple" if n < 8 else "chronos_bolt_o_tendencia",
-        "pendientePorMuestra": round(float(slope), 4),
+        **base,
+        "confianza": "insuficiente" if n < 3 else ("baja" if n < 5 else "media_alta"),
+        "metodo": "regresion_lineal_dias_reales",
+        "pendientePorDia": round(float(r_cd["pendiente"]), 5) if r_cd else None,
+        "r2": round(float(r_cd["r2"]), 3) if r_cd else None,
+        "antiguedadDias": r_cd["antiguedad"] if r_cd else None,
+        "ultimoValor": round(last_val, 3),
+        "superado": bool(r_cd and r_cd["superado"]),
+        "tendenciaFirme": bool(r_cd and r_cd["tendenciaFirme"]),
         "media": round(mean_val, 3),
         "sigma": round(std_val, 3),
         "limiteEstadistico3Sigma": round(mean_val + 3.0 * std_val, 3),
         "alarmaEstadistica3Sigma": alarma_estadistica,
-        "diasBC": eta_range(lim_bc),
-        "diasCD": eta_range(lim_cd),
+        "diasBC": eta_range(r_bc, lim_bc),
+        "diasCD": eta_range(r_cd, lim_cd),
     }
+
+
+def rul_por_punto(puntos: dict[str, list[dict[str, Any]]], limites: dict[str, Any], ahora_ms: float,
+                  maximo: int = 5) -> list[dict[str, Any]]:
+    """RUL de cada punto + eje (una serie por punto, no mezcladas). Devuelve los
+    `maximo` puntos que llegan antes a la frontera C/D."""
+    out = []
+    for label, pts in (puntos or {}).items():
+        r = calcular_rul(pts, float(limites["cd"]), ahora_ms)
+        if not r:
+            continue
+        dias = r["dias"] if (r["superado"] or r["n"] >= 3) else None
+        out.append({
+            "punto": label,
+            "mediciones": r["n"],
+            "ultimoValor": round(float(r["ultimo"]["val"]), 3),
+            "rulDias": dias,
+            "tendenciaFirme": bool(r["tendenciaFirme"]),
+        })
+    out.sort(key=lambda x: (x["rulDias"] is None, x["rulDias"] if x["rulDias"] is not None else 0, -x["ultimoValor"]))
+    return out[:maximo]
 
 
 def detect_anomalies(values: list[float]) -> dict[str, Any]:
@@ -103,21 +174,38 @@ def detect_anomalies(values: list[float]) -> dict[str, Any]:
     return {"anomalia": is_anom, "metodo": "pyod_mad_zscore", "score": round(z, 3)}
 
 
-def compute_weibull_mtbf(days_between_failures: list[float]) -> dict[str, Any]:
-    clean = [float(d) for d in days_between_failures if d and float(d) > 0]
-    if len(clean) < 2:
-        return {"mtbfDias": None, "betaWeibull": None, "muestras": len(clean)}
-    mtbf = float(np.mean(clean))
+def compute_weibull_mtbf(fechas_falla: list[str], ahora_ms: float) -> dict[str, Any]:
+    """MTBF y β de Weibull con las detenciones IMPREVISTAS reales del equipo
+    (moncon_paradas_v1/detenciones). Intervalos en días entre fallas (las del
+    mismo día cuentan como una) más la suspensión desde la última falla hasta
+    hoy. Sin al menos 2 fallas no hay base: se publica None."""
+    dias = sorted({str(f)[:10] for f in (fechas_falla or []) if str(f or "")[:10]})
+    ms = []
+    for d in dias:
+        try:
+            ms.append(datetime.datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        except ValueError:
+            pass
+    fallas = len(ms)
+    if fallas < 2:
+        return {"mtbfDias": None, "betaWeibull": None, "fallas": fallas, "fuente": "detenciones_imprevistas",
+                "nota": "Menos de 2 detenciones imprevistas: sin base para MTBF."}
+    tbf = [(b - a) / DIA for a, b in zip(ms, ms[1:])]
+    suspension = max(0.0, (ahora_ms - ms[-1]) / DIA)
+    mtbf = (sum(tbf) + suspension) / len(tbf)
     beta = None
-    try:
-        from lifelines import WeibullFitter  # MIT
+    if len(tbf) >= 2:
+        try:
+            from lifelines import WeibullFitter  # MIT
 
-        wf = WeibullFitter()
-        wf.fit(np.asarray(clean))
-        beta = round(float(wf.rho_), 3)
-    except Exception:
-        pass
-    return {"mtbfDias": round(mtbf, 1), "betaWeibull": beta, "muestras": len(clean)}
+            dur = np.asarray(tbf + ([suspension] if suspension > 0 else []), dtype=float)
+            obs = np.asarray([1] * len(tbf) + ([0] if suspension > 0 else []), dtype=int)
+            wf = WeibullFitter()
+            wf.fit(dur, event_observed=obs)
+            beta = round(float(wf.rho_), 3)
+        except Exception:
+            pass
+    return {"mtbfDias": round(mtbf, 1), "betaWeibull": beta, "fallas": fallas, "fuente": "detenciones_imprevistas"}
 
 
 def compute_tsfresh_features(values: list[float]) -> dict[str, Any]:
@@ -208,6 +296,61 @@ def export_snapshot_parquet(rows: list[dict[str, Any]], output_path: str) -> dic
         return {"ok": True, "formato": "jsonl_fallback", "ruta": fallback, "filas": len(rows)}
 
 
+def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detenciones: dict[str, Any],
+                     ahora: datetime.datetime) -> dict[str, Any]:
+    """Arma `resultados_predictivos_v1/{mh}` sin tocar la red (se prueba aparte)."""
+    ahora_ms = ahora.timestamp() * 1000.0
+    now_iso = ahora.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    fallas_por_mh: dict[str, list[str]] = {}
+    for d in (detenciones.values() if isinstance(detenciones, dict) else detenciones or []):
+        if not isinstance(d, dict) or str(d.get("tipo", "")).strip().upper() == "PLANIFICADA":
+            continue
+        mh_d = normalizar_codigo_mh(d.get("mh"))
+        if mh_d and d.get("fecha"):
+            fallas_por_mh.setdefault(mh_d, []).append(str(d.get("fecha")))
+
+    meds_norm: dict[str, Any] = {}
+    for k, v in (tag_meds.items() if isinstance(tag_meds, dict) else []):
+        mh_k = normalizar_codigo_mh(k)
+        if mh_k and isinstance(v, dict):
+            meds_norm[mh_k] = v
+
+    resultados: dict[str, Any] = {}
+    for mh_raw, activo in (activos.items() if isinstance(activos, dict) else []):
+        mh = normalizar_codigo_mh(mh_raw)
+        if not mh or not isinstance(activo, dict):
+            continue
+
+        limites = resolver_limites_vibracion_equipo(activo)
+        registros = [r for r in (meds_norm.get(mh) or {}).values() if isinstance(r, dict)]
+        series = construir_series_vibracion(registros)
+        global_pts = series["global"]
+        valores = [p["val"] for p in global_pts]  # en orden de fecha
+
+        forecast = forecast_days_to_threshold(global_pts, limites, ahora_ms)
+        rul_dias = forecast["diasCD"]["probable"] if forecast.get("diasCD") else None
+
+        resultados[mh] = {
+            "mh": mh,
+            "actualizadoEn": now_iso,
+            "pronostico": forecast,
+            "puntos": rul_por_punto(series["puntos"], limites, ahora_ms),
+            "anomalia": detect_anomalies(valores),
+            "confiabilidad": compute_weibull_mtbf(fallas_por_mh.get(mh, []), ahora_ms),
+            "caracteristicas": compute_tsfresh_features(valores),
+            "seleccionModelo": select_best_forecast_model(valores),
+            # Días DESDE HOY hasta la frontera C/D ISO del equipo (None sin base).
+            "rulDias": rul_dias,
+            "rulUnidad": "dias",
+            "rulLimite": limites["cd"],
+            "rulNorma": limites.get("norma", ""),
+            "rulSuperado": bool(forecast.get("superado")),
+            "rulTendenciaFirme": bool(forecast.get("tendenciaFirme")),
+        }
+    return resultados
+
+
 def run_nightly() -> None:
     db_url = os.environ.get(
         "FIREBASE_DB_URL",
@@ -217,61 +360,16 @@ def run_nightly() -> None:
     if not sa_json:
         raise RuntimeError("Falta secret FIREBASE_SERVICE_ACCOUNT_JSON")
 
+    import requests
+
     token = get_rtdb_token(sa_json)
     headers = {"Authorization": f"Bearer {token}"}
 
     activos = requests.get(f"{db_url}/activos_criticos.json", headers=headers, timeout=60).json() or {}
     tag_meds = requests.get(f"{db_url}/moncon_mediciones_tag_v1.json", headers=headers, timeout=60).json() or {}
-    hallazgos = requests.get(f"{db_url}/moncon_hallazgos_v4.json", headers=headers, timeout=60).json() or {}
+    paradas = requests.get(f"{db_url}/moncon_paradas_v1/detenciones.json", headers=headers, timeout=60).json() or {}
 
-    hall_by_mh: dict[str, list[dict[str, Any]]] = {}
-    for h in (hallazgos.values() if isinstance(hallazgos, dict) else []):
-        if not isinstance(h, dict):
-            continue
-        mh = str(h.get("equipo", "")).strip().upper()
-        if mh:
-            hall_by_mh.setdefault(mh, []).append(h)
-
-    resultados: dict[str, Any] = {}
-    now_iso = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    for mh_raw, activo in activos.items():
-        mh = str(mh_raw or "").strip().upper()
-        if not mh.startswith("MH") or not isinstance(activo, dict):
-            continue
-
-        # Extraer serie histórica de TAG si existe
-        med_mh = tag_meds.get(mh) if isinstance(tag_meds, dict) else None
-        series_vals: list[float] = []
-        if isinstance(med_mh, dict):
-            for rec in med_mh.values():
-                if not isinstance(rec, dict):
-                    continue
-                for sec in rec.get("sections", []) or []:
-                    for row in sec.get("rows", []) or []:
-                        for k, v in (row.items() if isinstance(row, dict) else []):
-                            if k in ("vib", "rms", "vel", "val") and v not in ("", None):
-                                try:
-                                    series_vals.append(float(str(v).replace(",", ".")))
-                                except ValueError:
-                                    pass
-
-        forecast = forecast_days_to_threshold(series_vals, lim_bc=2.8, lim_cd=4.5)
-        anom = detect_anomalies(series_vals)
-        weibull = compute_weibull_mtbf([30.0] * max(0, len(hall_by_mh.get(mh, []))))
-        features = compute_tsfresh_features(series_vals)
-        model_sel = select_best_forecast_model(series_vals)
-
-        resultados[mh] = {
-            "mh": mh,
-            "actualizadoEn": now_iso,
-            "pronostico": forecast,
-            "anomalia": anom,
-            "confiabilidad": weibull,
-            "caracteristicas": features,
-            "seleccionModelo": model_sel,
-            "rulDias": forecast["diasCD"]["probable"] if forecast.get("diasCD") else None,
-        }
+    resultados = analizar_equipos(activos, tag_meds, paradas, datetime.datetime.now(datetime.timezone.utc))
 
     # Punto 55: Copia nocturna de solo lectura a Parquet (fuera de la RTDB)
     parquet_rows = [

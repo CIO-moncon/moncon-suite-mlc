@@ -14,7 +14,7 @@ import {
 } from './rtdb-lectura.js?v=2026-12-22j';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-25g';
+import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-26r04';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

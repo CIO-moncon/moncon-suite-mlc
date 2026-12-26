@@ -5,6 +5,8 @@
 // (Criticidad de Proceso A/B/C × Condición) y consolidación de alcance.
 // ============================================================================
 
+import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r04';
+
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },
   B: { id: 'B', etiqueta: 'B · Importante' },
@@ -84,12 +86,8 @@ export function construirAlcanceParada({
     const riesgo = calcularPrioridadRiesgo(sev, critProc);
     const id = String(h.id || `H_${mh}_${items.length}`);
     const cert = certMap[id] || certMap[mh] || null;
-    const pred = predictivos[mh] || {};
-    const rulDias = Number.isFinite(Number(pred.rulDias))
-      ? Number(pred.rulDias)
-      : (pred.pronostico && pred.pronostico.diasCD && Number.isFinite(Number(pred.pronostico.diasCD.probable))
-        ? Number(pred.pronostico.diasCD.probable)
-        : null);
+    const rulInfo = rulDePrediccion(predictivos[mh]);
+    const rulDias = rulInfo ? rulInfo.dias : null;
 
     const ventana = String(h.ventanaParada || (cert && cert.ventanaParada) || 'Sin asignar').trim();
     const item = {
@@ -121,16 +119,15 @@ export function construirAlcanceParada({
   for (const [mhRaw, pred] of Object.entries(predictivos || {})) {
     const mh = String(mhRaw || '').trim().toUpperCase();
     if (!esMh(mh) || !pred || seenKeys.has(`MH:${mh}`)) continue;
-    const rulDias = Number.isFinite(Number(pred.rulDias))
-      ? Number(pred.rulDias)
-      : (pred.pronostico && pred.pronostico.diasCD && Number.isFinite(Number(pred.pronostico.diasCD.probable))
-        ? Number(pred.pronostico.diasCD.probable)
-        : null);
+    // Solo RUL en días (resultados nuevos del nocturno). Una proyección sin
+    // tendencia firme no basta para una parada CRÍTICA/P1: queda en ALTA.
+    const rulInfo = rulDePrediccion(pred);
+    const rulDias = rulInfo ? rulInfo.dias : null;
     if (rulDias === null || rulDias > 30) continue;
 
     const act = activos[mh] || {};
     const critProc = normUpper(act.criticidadProceso || 'B') || 'B';
-    const sev = rulDias <= 7 ? 'CRITICA' : 'ALTA';
+    const sev = rulDias <= 7 && (rulInfo.superado || rulInfo.firme) ? 'CRITICA' : 'ALTA';
     const id = `RUL_${mh}`;
     const cert = certMap[id] || certMap[mh] || null;
     items.push({
@@ -140,13 +137,15 @@ export function construirAlcanceParada({
       area: String(act.area || 'PLANTA').toUpperCase(),
       componente: pred.componente || 'Equipo completo',
       modoFalla: 'Proyección RUL / Tendencia',
-      descripcion: `RUL estimado ${rulDias} día(s) antes de límite C/D.`,
+      descripcion: rulInfo.superado
+        ? `Vibración sobre el límite C/D${rulInfo.limite ? ` (${rulInfo.limite} mm/s)` : ''}.`
+        : `RUL estimado ${rulDias} día(s) antes de límite C/D${rulInfo.limite ? ` (${rulInfo.limite} mm/s)` : ''}${rulInfo.firme ? '' : ' (tendencia poco firme: confirmar con medición)'}.`,
       severidad: sev,
       criticidadProceso: critProc,
       riesgo: calcularPrioridadRiesgo(sev, critProc),
       avisoSap: '',
       rulDias,
-      ventanaParada: String((cert && cert.ventanaParada) || (rulDias <= 7 ? 'Parada Próxima' : 'Sin asignar')).trim(),
+      ventanaParada: String((cert && cert.ventanaParada) || (sev === 'CRITICA' ? 'Parada Próxima' : 'Sin asignar')).trim(),
       asFound: (cert && cert.asFound) || '',
       asLeft: (cert && cert.asLeft) || '',
       zonaIso: (cert && cert.zonaIso) || '',

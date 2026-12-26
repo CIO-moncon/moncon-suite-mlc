@@ -31,7 +31,7 @@ test('Paradas core: matriz de riesgo real A/B/C × severidad y consolidación de
       { id: 'H2', equipo: 'MH1001', area: 'AREA 51', severidad: 'MEDIA', criticidadProceso: 'C', estado: 'RESUELTO' }
     ],
     predictivos: {
-      MH2710: { rulDias: 6 }
+      MH2710: { rulDias: 6, rulUnidad: 'dias', rulTendenciaFirme: true }
     },
     sapOrdenes: [
       { tagEquipo: 'MH2712', area: 'AREA 53', claseOrden: 'A2', estadoSAP: 'ABIE', orden: '9001', descripcion: 'Falla urgente acople' }

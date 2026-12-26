@@ -30,6 +30,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/requirements-predictivo.txt
 
+      - name: Pruebas del cálculo (RUL en días reales)
+        run: cd scripts && python -m unittest test_predictivo_nocturno
+
       - name: Ejecutar análisis predictivo nocturno
         env:
           FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com

@@ -112,6 +112,20 @@ export function calcularRul({ pts = [], umbral, ahora = Date.now(), ventana = VE
   };
 }
 
+/**
+ * Lee el RUL publicado por el análisis nocturno (resultados_predictivos_v1/{mh}).
+ * Solo acepta resultados con `rulUnidad: 'dias'` (desde 2026-12-26); los
+ * anteriores estaban en número de muestras y se ignoran hasta el próximo cálculo.
+ * @returns {null|{dias:number, firme:boolean, superado:boolean, limite:number|null}}
+ */
+export function rulDePrediccion(pred) {
+  if (!pred || typeof pred !== 'object' || pred.rulUnidad !== 'dias') return null;
+  const d = Number(pred.rulDias);
+  if (pred.rulDias === null || pred.rulDias === undefined || !Number.isFinite(d) || d < 0) return null;
+  const lim = Number(pred.rulLimite);
+  return { dias: d, firme: pred.rulTendenciaFirme === true, superado: pred.rulSuperado === true, limite: Number.isFinite(lim) ? lim : null };
+}
+
 function fechaCorta(ms) {
   const d = new Date(ms);
   return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
