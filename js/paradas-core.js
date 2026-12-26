@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r06';
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r29';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },
@@ -239,15 +239,22 @@ export function resumirEstadoParada(items = []) {
 const soloFecha = (s) => String(s || '').slice(0, 10);
 
 /** ¿Había un hallazgo abierto para ese equipo antes de la detención? */
+// "MH 2783", "mh2783" y "MH2783" son el mismo equipo.
+const normMh = (v) => normUpper(v).replace(/\s+/g, '');
+
 export function teniaAlertaPrevia(det, hallazgos = []) {
-  const mh = normUpper(det && det.mh);
+  const mh = normMh(det && det.mh);
   const f = soloFecha(det && det.fecha);
   if (!mh || !f) return false;
   return (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || {})).some((h) => {
-    if (!h || normUpper(h.equipo) !== mh) return false;
+    if (!h || normMh(h.equipo || h.mh) !== mh) return false;
+    // Un descarte o una falsa alarma no es un aviso previo.
+    if (esHallazgoDescartado(h)) return false;
     const det0 = soloFecha(h.fechaDeteccion);
     if (!det0 || det0 > f) return false;
-    const cierre = soloFecha(h.fechaResuelto);
+    // Cerrado sin fecha de cierre (dato antiguo o importado): se toma como
+    // cerrado el mismo día en que se detectó, no abierto para siempre.
+    const cierre = soloFecha(h.fechaResuelto) || (esHallazgoAbierto(h) ? '' : det0);
     return !cierre || cierre >= f;
   });
 }
