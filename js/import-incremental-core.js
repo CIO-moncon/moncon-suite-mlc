@@ -255,6 +255,17 @@ export function descartarLlavesExistentes(diff, existentes) {
 const CAMPOS_NO_COMPARABLES = new Set(['huella', 'actualizadoEn', 'llave', '_raw', 'importacionId', ...CAMPOS_SELLO]);
 
 /**
+ * true si el valor trae dato: ni vacío, ni solo espacios/NBSP (típico de
+ * exports SAP), ni un número no finito (NaN haría fallar el update del lote).
+ */
+export function valorConDato(valor) {
+  if (valor === undefined || valor === null) return false;
+  if (typeof valor === 'string') return valor.replace(/[\s\u00a0\u200b\ufeff]/g, '') !== '';
+  if (typeof valor === 'number') return Number.isFinite(valor);
+  return true;
+}
+
+/**
  * Campos del registro del Excel que difieren del registro guardado. Un valor
  * vacío en el Excel nunca borra un dato existente. Devuelve { campo: valorNuevo }.
  */
@@ -263,7 +274,7 @@ export function camposCambiados(actual = {}, registro = {}) {
   const base = actual && typeof actual === 'object' ? actual : {};
   Object.entries(registro || {}).forEach(([campo, valor]) => {
     if (CAMPOS_NO_COMPARABLES.has(campo)) return;
-    if (valor === undefined || valor === null || valor === '') return;
+    if (!valorConDato(valor)) return;
     const a = JSON.stringify(canonicalizarValor(valor));
     const b = base[campo] === undefined ? undefined : JSON.stringify(canonicalizarValor(base[campo]));
     if (a !== b) out[campo] = valor;

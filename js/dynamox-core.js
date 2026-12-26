@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { hashCortoDeterminista } from './import-incremental-core.js?v=2026-12-21u';
+import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-21u';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
@@ -739,7 +739,9 @@ export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
     let cambio = false;
     Object.entries(r.payload).forEach(([campo, valor]) => {
       if (CAMPOS_IGNORADOS_INVENTARIO.has(campo)) return;
-      if (valor === undefined) return;
+      // Un vacío (null, '', espacios, NBSP) o NaN nunca se escribe: en update() de
+      // RTDB un null BORRA el campo.
+      if (!valorConDato(valor)) return;
       if (valorComparable(valor) === valorComparable(previo[campo])) return;
       parche[`${r.key}/${campo}`] = valor;
       cambio = true;
