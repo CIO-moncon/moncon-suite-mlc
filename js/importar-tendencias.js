@@ -11,14 +11,14 @@
 import { db, ref, auth } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-21u';
+import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-26ax';
 import {
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
+} from './import-incremental.js?v=2026-12-26ax';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26ax';
 import {
   METRICAS_TENDENCIA,
   leerCsvTendencia,

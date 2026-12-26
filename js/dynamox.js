@@ -23,8 +23,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-21v';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
+} from './import-incremental.js?v=2026-12-26ax';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26ax';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -44,7 +44,7 @@ import {
   construirLecturaDynamox,
   fechaHoraDescargaIso,
   esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-23i';
+} from './dynamox-core.js?v=2026-12-26ax';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';

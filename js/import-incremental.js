@@ -48,7 +48,7 @@ import {
   fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-21u';
+} from './import-incremental-core.js?v=2026-12-26ax';
 
 export {
   sanearLlaveRtdb,
