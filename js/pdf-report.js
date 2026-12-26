@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-25e';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-26a';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -271,7 +271,37 @@ export function ordenarCronologico(items) {
     .map((x) => x.it);
 }
 
-export async function generateCorporatePdf(options) {
+// Secciones con el formato antiguo ({ title, columns, rows }) se convierten al
+// formato del motor ({ heading, table: { headers, rows } }) con un aviso en
+// consola. Antes se descartaban sin avisar y el PDF salía sin tablas.
+const CLAVES_CONTENIDO = ['table', 'image', 'gallery', 'paragraphs', 'timeline'];
+export function normalizarSeccionPdf(section, avisar = (m) => { try { console.warn(m); } catch (_) {} }) {
+  if (!section || typeof section !== 'object') return null;
+  const s = { ...section };
+  const antiguo = [];
+  if (!s.heading && s.title) { s.heading = s.title; antiguo.push('title'); }
+  if (!s.table && (Array.isArray(s.columns) || Array.isArray(s.rows))) {
+    const rows = Array.isArray(s.rows) ? s.rows : [];
+    let headers = Array.isArray(s.columns) ? s.columns : null;
+    if (!headers) {
+      const ancho = rows.reduce((max, r) => Math.max(max, Array.isArray(r) ? r.length : 0), 0);
+      headers = Array.from({ length: ancho }, () => '');
+      avisar(`[pdf-report] La sección "${s.heading || ''}" trae filas sin encabezados (columns/table.headers).`);
+    }
+    s.table = { headers, rows };
+    antiguo.push(Array.isArray(s.columns) ? 'columns' : 'rows');
+  }
+  if (s.table && Array.isArray(s.table.rows) && !Array.isArray(s.table.headers)) {
+    s.table = { ...s.table, headers: [] };
+  }
+  delete s.title; delete s.columns; delete s.rows;
+  if (antiguo.length) avisar(`[pdf-report] Sección "${s.heading || ''}" con formato antiguo (${antiguo.join(', ')}); usa { heading, table: { headers, rows } }.`);
+  if (!CLAVES_CONTENIDO.some((k) => s[k])) avisar(`[pdf-report] La sección "${s.heading || ''}" no trae contenido reconocible (table, image, gallery, paragraphs o timeline).`);
+  return s;
+}
+
+export async function generateCorporatePdf(opciones) {
+  const options = { ...opciones, sections: (opciones.sections || []).map((sec) => normalizarSeccionPdf(sec)).filter(Boolean) };
   const JsPDF = await getJsPdf();
   // Paleta de esta exportación: colores fijos + los de la página que se está viendo.
   const C = { ...C_BASE, ...(options.colores === 'fijos' ? {} : paletaDesdePagina()) };

@@ -758,7 +758,7 @@
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf }] = await Promise.all([
             import('./js/informe-mensual.js?v=2026-12-25f'),
-            import('./js/pdf-report.js?v=2026-12-25e')
+            import('./js/pdf-report.js?v=2026-12-26a')
           ]);
           const resumen = construirResumenMensual({
             activos: state.activosRaw || {},
@@ -776,8 +776,11 @@
             ],
             sections: [
               {
-                title: 'Top 10 Equipos en Riesgo',
-                rows: (resumen.topRiesgo || []).map((e) => [e.mh, e.area || '—', `${e.indiceSalud ?? '—'}/100`])
+                heading: 'Top 10 equipos en riesgo',
+                table: {
+                  headers: ['Equipo', 'Área', 'Índice de salud'],
+                  rows: (resumen.topRiesgo || []).map((e) => [e.mh, e.area || '—', `${e.indiceSalud ?? '—'}/100`])
+                }
               }
             ]
           });

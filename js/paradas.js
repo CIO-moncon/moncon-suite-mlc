@@ -15,7 +15,7 @@ import {
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-25g';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
@@ -360,8 +360,9 @@ function bindEvents() {
           { label: 'Conformidad A/B', value: k.certificados ? `${k.tasaConformidadPct}%` : '—' }
         ],
         sections: [{
-          title: 'Equipos y Certificación Post-Partida',
-          columns: ['Prio', 'Equipo', 'Área', 'Modo de falla', 'Ventana', 'As-Found → As-Left', 'Estado'],
+          heading: 'Equipos y certificación post-partida',
+          table: {
+          headers: ['Prio', 'Equipo', 'Área', 'Modo de falla', 'Ventana', 'As-Found → As-Left', 'Estado'],
           rows: state.filtered.slice(0, 80).map((it) => [
             it.riesgo.codigo,
             it.mh,
@@ -371,6 +372,7 @@ function bindEvents() {
             `${it.asFound || '—'} → ${it.asLeft || '—'}`,
             it.certificacionEstado
           ])
+          }
         }]
       });
     } catch (err) {

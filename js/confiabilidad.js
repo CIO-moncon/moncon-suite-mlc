@@ -20,7 +20,7 @@ import {
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-25e';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';
@@ -287,14 +287,18 @@ function bindEvents() {
         ],
         sections: [
           {
-            title: 'Top 10 Bad Actors',
-            columns: ['Equipo', 'Área', 'Hallazgos', 'Críticos', 'Modo principal'],
-            rows: badActors.topEquipos.map((e) => [e.mh, e.area, String(e.total), String(e.criticos), e.modoPrincipal])
+            heading: 'Top 10 bad actors',
+            table: {
+              headers: ['Equipo', 'Área', 'Hallazgos', 'Críticos', 'Modo principal'],
+              rows: badActors.topEquipos.map((e) => [e.mh, e.area, String(e.total), String(e.criticos), e.modoPrincipal])
+            }
           },
           {
-            title: 'Fallas Evitadas de Mayor Impacto',
-            columns: ['Equipo', 'Área', 'Modo de falla', 'Horas', 'Ahorro USD'],
-            rows: roi.casos.slice(0, 20).map((c) => [c.mh, c.area, c.modoFalla, `${c.horasEvitadas} h`, fmtUsd(c.ahorroUsd)])
+            heading: 'Fallas evitadas de mayor impacto',
+            table: {
+              headers: ['Equipo', 'Área', 'Modo de falla', 'Horas', 'Ahorro USD'],
+              rows: roi.casos.slice(0, 20).map((c) => [c.mh, c.area, c.modoFalla, `${c.horasEvitadas} h`, fmtUsd(c.ahorroUsd)])
+            }
           }
         ]
       });
