@@ -137,7 +137,9 @@ export function construirMatrizHeatmap({
         mh, area, nivel, tecnica,
         norma: tecnica === 'VIBRACION' ? lim.norma : (tecnica === 'ACEITE' ? 'ISO 4406 / ASTM D7720' : 'ISO 18434-1 / NETA ΔT'),
         detalle: String(h.descripcion || h.titulo || `Hallazgo ${nivel}`).slice(0, 95),
-        fechaMs: iso ? (Date.parse(iso) || 0) : 0
+        // Hora real del registro (no la medianoche UTC del día) para que un
+        // hallazgo creado después de un reconocimiento vuelva a alarmar.
+        fechaMs: Number(h.creadoEn || h.createdAt || h.timestamp || h.actualizadoEn) || (iso ? (Date.parse(iso) || 0) : 0)
       });
     }
   }
@@ -151,7 +153,7 @@ export function construirMatrizHeatmap({
     const lim = resolverLimitesVibracionEquipo(act);
     if (nivel === 'CRITICO' || nivel === 'ALERTA' || nivel === 'PRECAUCION') {
       pushSample(area, semanaActual, mh, nivel, `Catálogo activos_criticos (${nivel})`, lim.norma, 'VIBRACION');
-      eventosAlarmas.push({ mh, area, nivel, tecnica: 'Condición planta', norma: lim.norma, detalle: `Estado ${nivel} en activos_criticos` });
+      eventosAlarmas.push({ mh, area, nivel, tecnica: 'Condición planta', norma: lim.norma, detalle: `Estado ${nivel} en activos_criticos`, fechaMs: Number(act.actualizadoEn || act.updatedAt || act.fechaEstadoMs) || 0 });
     }
   }
 

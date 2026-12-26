@@ -112,7 +112,8 @@ test('alarmas-isa18: agrupa por equipo (anti-avalancha), reconoce y suprime temp
 
   // Al reconocer MH2709, deja de parpadear; al suprimir MH2712, pasa a suprimidas
   const estados = {
-    MH2709_CONSOLIDADA: { reconocidaPor: 'Ana', reconocidaEn: 900 },
+    // Desde 2026-12-26 el reconocimiento lleva la prioridad en el id (ISA-18.2: re-anunciar al escalar).
+    MH2709_CONSOLIDADA_P1: { reconocidaPor: 'Ana', reconocidaEn: 900 },
     MH2712_CONSOLIDADA: { suprimidaHasta: 5000, motivoSupresion: 'Mantencion programada' }
   };
   const res2 = agruparAlarmasPorEquipo(eventos, estados, 1000);

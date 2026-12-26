@@ -16,14 +16,14 @@ import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22h';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-22a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r12';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-26r12';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-26r15';
 import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
   agruparAlarmasPorEquipo,
   duracionCorta
-} from './alarmas-isa18.js?v=2026-12-26r12';
+} from './alarmas-isa18.js?v=2026-12-26r15';
 
 async function postWorkerAlarma(path, payload) {
   const cfg = await obtenerConfigPancha();
@@ -194,7 +194,7 @@ function renderPortalHeatmapAndAlarms() {
       const ackInfo = al.reconocida
         ? `<span class="text-[10px] text-[var(--mp-text-muted)]" title="${esc(new Date(Number(al.reconocidaEn) || 0).toLocaleString('es-CL'))}">Reconocida por ${esc(al.reconocidaPor)} hace ${duracionCorta(ahora - (Number(al.reconocidaEn) || ahora))}</span>${suppressBtn}`
         : (editable
-          ? `<button type="button" data-ack-alarm="${esc(al.id)}" class="mp-btn py-1 px-2 text-[11px]">Reconocer</button>${suppressBtn}`
+          ? `<button type="button" data-ack-alarm="${esc(al.idReconocimiento || al.id)}" class="mp-btn py-1 px-2 text-[11px]">Reconocer</button>${suppressBtn}`
           : '<span class="text-[10px] text-[var(--mp-text-muted)]">Pendiente</span>');
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-lg border border-[var(--mp-border)] bg-[var(--mp-surface-2)]">
@@ -203,7 +203,7 @@ function renderPortalHeatmapAndAlarms() {
               ${chip}
               <a href="./centro-operaciones.html?mh=${encodeURIComponent(al.mh)}" class="font-extrabold text-xs mono text-[var(--mp-accent-text)] hover:underline">${esc(al.mh)}</a>
               <span class="text-[11px] text-[var(--mp-text-muted)]">${esc(al.area)}</span>
-              ${al.reactivada ? '<span class="text-[10px] font-bold text-[var(--mp-text)]" title="Hubo un evento nuevo después del último reconocimiento">Volvió a alarmar</span>' : ''}
+              ${al.reactivada ? `<span class="text-[10px] font-bold text-[var(--mp-text)]" title="${al.subioPrioridad ? 'Subió de prioridad después del último reconocimiento (ISA-18.2)' : 'Hubo un evento nuevo después del último reconocimiento'}">${al.subioPrioridad ? 'Subió a ' + esc(al.prioridad.codigo) : 'Volvió a alarmar'}</span>` : ''}
             </div>
             <div class="text-[11px] text-[var(--mp-text)] truncate mt-0.5">${esc(al.detallePrincipal)}</div>
             ${al.puntosEnAlarma > 1 ? `<details class="mt-0.5"><summary class="text-[10px] text-[var(--mp-text-muted)] cursor-pointer">${al.puntosEnAlarma} eventos agrupados</summary><ul class="mt-1 space-y-0.5">${al.eventos.slice(0, 12).map((ev) => `<li class="text-[10px] text-[var(--mp-text-muted)] truncate">${esc(ev.nivel)} · ${esc(ev.detalle || '')}</li>`).join('')}</ul></details>` : ''}

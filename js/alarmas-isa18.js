@@ -25,6 +25,22 @@ export function construirIdAlarma(mh, tecnica = 'GENERAL') {
 }
 
 /**
+ * Id del reconocimiento por prioridad (2026-12-26): ISA-18.2 exige volver a
+ * anunciar una alarma que sube de prioridad. Como el servidor solo guarda
+ * quién y cuándo reconoció, la prioridad va en el id: un reconocimiento en P3
+ * (`MH2704_CONSOLIDADA_P3`) no cubre la misma alarma cuando escala a P1.
+ * La supresión temporal sigue en el id consolidado (`MH2704_CONSOLIDADA`).
+ */
+export function idReconocimientoAlarma(mh, nivel) {
+  const pr = PRIORIDADES_ISA18[String(nivel || '').toUpperCase()];
+  return construirIdAlarma(mh, `CONSOLIDADA_${pr ? pr.codigo : 'P3'}`);
+}
+
+function reconocimientoValido(st) {
+  return Boolean(st && st.reconocidaPor && Number(st.reconocidaEn) > 0);
+}
+
+/**
  * Agrupa eventos anormales por equipo MH (anti-avalancha ISA-18.2) y aplica
  * estados de reconocimiento y supresión temporal vigentes.
  */
@@ -74,18 +90,40 @@ export function agruparAlarmasPorEquipo(eventos = [], estadosGuardados = {}, aho
     const st = estadosGuardados[al.id] || {};
     const suprimidaHasta = Number(st.suprimidaHasta || 0);
     const estaSuprimida = suprimidaHasta > ahoraMs && Boolean(st.motivoSupresion);
-    const reconocidaEn = Number(st.reconocidaEn) || 0;
+    // Reconocimiento que cubre la prioridad actual: el de la misma prioridad o
+    // uno de prioridad más alta. Uno de prioridad más baja no la cubre (escaló).
+    const ordenActual = al.prioridad.orden;
+    let ack = null;
+    let ackMenor = false;
+    for (const [niv, pr] of Object.entries(PRIORIDADES_ISA18)) {
+      const s = estadosGuardados[idReconocimientoAlarma(al.mh, niv)];
+      if (!reconocimientoValido(s)) continue;
+      if (pr.orden <= ordenActual) {
+        if (!ack || Number(s.reconocidaEn) > Number(ack.reconocidaEn)) ack = s;
+      } else ackMenor = true;
+    }
+    // Reconocimiento antiguo (sin prioridad en el id): no se sabe en qué
+    // prioridad se hizo, así que no cubre una alarma crítica.
+    if (!ack && reconocimientoValido(st)) {
+      if (al.nivel !== 'CRITICO') ack = st;
+      else ackMenor = true;
+    }
+    const reconocidaEn = ack ? Number(ack.reconocidaEn) : 0;
     // Idea de Alertmanager: un evento nuevo después del reconocimiento vuelve
     // a dejar la alarma sin reconocer (re-alarma), sin escribir nada en la base.
-    const reactivada = Boolean(st.reconocidaPor) && reconocidaEn > 0 && al.ultimoEventoMs > reconocidaEn;
-    const reconocida = Boolean(st.reconocidaEn && st.reconocidaPor) && !reactivada;
+    const eventoNuevo = Boolean(ack) && al.ultimoEventoMs > reconocidaEn;
+    const escalo = !ack && ackMenor;
+    const reactivada = eventoNuevo || escalo;
+    const reconocida = Boolean(ack) && !eventoNuevo;
 
     const enriched = {
       ...al,
       reconocida,
       reactivada,
-      reconocidaPor: st.reconocidaPor || '',
-      reconocidaEn: st.reconocidaEn || null,
+      idReconocimiento: idReconocimientoAlarma(al.mh, al.nivel),
+      subioPrioridad: escalo,
+      reconocidaPor: ack ? ack.reconocidaPor || '' : '',
+      reconocidaEn: ack ? ack.reconocidaEn || null : null,
       suprimida: estaSuprimida,
       suprimidaHasta: estaSuprimida ? suprimidaHasta : null,
       motivoSupresion: estaSuprimida ? String(st.motivoSupresion) : '',
