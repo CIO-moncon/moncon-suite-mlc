@@ -52,7 +52,7 @@ async function renderConfiabilidad(lista, desde, hasta) {
   const box = document.getElementById('detConfiabilidad');
   if (!box) return;
   if (!lista.some((d) => d.imprevista)) { box.classList.add('hidden'); return; }
-  const { confiabilidadDetenciones } = await import('./confiabilidad-detenciones.js?v=2026-12-25i');
+  const { confiabilidadDetenciones } = await import('./confiabilidad-detenciones.js?v=2026-12-26a');
   const c = confiabilidadDetenciones(lista, { desde, hasta });
   const h = (x) => (x == null ? '—' : `${x} h`);
   document.getElementById('detConfPlanta').innerHTML = `<strong>Planta (90 días):</strong> MTBF ${h(c.planta.mtbfH)} · MTTR ${h(c.planta.mttrH)} · Disponibilidad ${c.planta.disponibilidadPct}%`;

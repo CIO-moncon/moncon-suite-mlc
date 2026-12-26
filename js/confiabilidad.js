@@ -21,7 +21,7 @@ import {
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-26r30';
 import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26b';
-import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-25i';
+import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 
