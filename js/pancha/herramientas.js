@@ -228,7 +228,10 @@ export function crearEjecutorHerramientas(leerRuta) {
         if (!rec || typeof rec !== 'object') continue;
         const fecha = String(rec.fecha || rec.date || '').slice(0, 10);
         if (desde && fecha && fecha < desde) continue;
-        const val = Number(String(rec.vib ?? rec.rms ?? rec.vel ?? '').replace(',', '.'));
+        // Con el equipo detenido el rms no es vibración de operación: se ignora (como dynamox-core).
+        const detenido = rec.equipoDetenido === true;
+        if (detenido && rec.vib == null && rec.vel == null) continue;
+        const val = Number(String(rec.vib ?? (detenido ? undefined : rec.rms) ?? rec.vel ?? '').replace(',', '.'));
         if (!Number.isFinite(val)) continue;
         if (punto && String(rec.punto || '').toLowerCase() !== String(punto).toLowerCase()) continue;
         pts.push({ fecha, punto: rec.punto || '', mmS: val, zona: zonaIso20816(val) });
