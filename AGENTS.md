@@ -2,7 +2,7 @@
 
 ## Qué es
 
-- Sitio estático multipágina (HTML + ES modules). **No hay** `package.json`, build, lint ni tests: no ejecutes `npm`.
+- Sitio estático multipágina (HTML + ES modules) con `package.json` (Vite + Tailwind). Pruebas: `npm test` (`node --test tests/*.test.mjs`), `npm --prefix worker-pancha test`, `node tests/axe-check.mjs`, `node tests/css-compilado.mjs`, `npm run build` y humo `SITIO=dist node tests/e2e/humo.mjs`. Si cambias clases Tailwind, `npm run build:css` y comitea `css/tailwind.min.css`.
 - Páginas: `index.html` (portal/login), `ciclos.html`, `hallazgos.html`, `ruf-rul.html`, `sensores-dynamox.html`, `biblioteca.html`, `control-sap.html`, `informes-om.html`, `espectros-ia.html`, `mapa-planta.html`, `usuarios.html`. La lógica compartida vive en `js/` (incluyendo `js/ciclos.js` y `js/ciclos-sync.js` para Control de Ciclos y cruce por área real, `js/control-sap.js` para Control Gestión SAP, `js/informes-om.js` para Informes Técnicos por Equipo — Respaldo OM / MH SAP conectado a `activos_criticos` y `historial_informes`, `js/espectros-ia.js` para Diagnóstico Espectral IA con Gemini 2.5 Flash Vision conectado a `configuracion_ia/gemini_api_key` y `activos_criticos`, y `js/mapa-planta.js` para el Mapa Interactivo Multi-Nivel y Estadísticas de Criticidad con Leaflet.js + Chart.js).
 - `hallazgos.html` y `js/ciclos.js` contienen lógica extensa (150–330 KB). Usa `grep`/`Select-String` para ubicar código; no los leas completos.
 - Firebase (Auth + Realtime Database) y Tailwind/Chart.js/Lucide se cargan por CDN. Tailwind no está compilado.
@@ -75,6 +75,7 @@ Reglas de uso:
 ## Fechas y proyección
 
 - Fechas de negocio en `dd-mm-aa` y hora local: no uses `toISOString()` para formatearlas.
+- Informes (PDF, WhatsApp, presentación): fechas `dd-mm-aaaa`, números con coma decimal y nombres de archivo/referencias con `js/formato-cl.js` (`fechaCL`, `fechaHoraCL`, `numCL`, `nombreArchivoPdf`, `referenciaPdf`). No armes fechas a mano con `getDate()`/`padStart`.
 - La proyección PMS usa semanas calendario: semana 1 = 1–7 de enero, formato `PMSss-aaaa`. No uses números ISO de semana.
 
 ## UI, TV y gráficos
