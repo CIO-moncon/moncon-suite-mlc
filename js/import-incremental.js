@@ -41,6 +41,7 @@ import {
   camposCambiados,
   cambiosDeCandidata,
   rutasCambios,
+  rutasHuellasRefrescar,
   textoResumenImportacion,
   hashCortoDeterminista,
   llaveMedicionTag,
@@ -66,6 +67,7 @@ export {
   camposCambiados,
   cambiosDeCandidata,
   rutasCambios,
+  rutasHuellasRefrescar,
   textoResumenImportacion,
   hashCortoDeterminista,
   llaveMedicionTag,
@@ -175,6 +177,7 @@ async function revisarModificadas(diff, nodoRegistros, concurrencia = 40) {
   if (!candidatas.length) return { ...diff, modificadas: [] };
   const modificadas = [];
   const yaExistian = [...(diff.yaExistian || [])];
+  const huellasRefrescar = [];
   for (let i = 0; i < candidatas.length; i += concurrencia) {
     const tramo = candidatas.slice(i, i + concurrencia);
     const res = await Promise.all(tramo.map(async (m) => {
@@ -185,6 +188,7 @@ async function revisarModificadas(diff, nodoRegistros, concurrencia = 40) {
       const cambios = cambiosDeCandidata(m, actual || {});
       if (!Object.keys(cambios).length) {
         yaExistian.push({ llave: m.llave, huella: m.huella });
+        if (actual && m.huella && m.huellaAnterior !== m.huella) huellasRefrescar.push({ llave: m.llave, huella: m.huella });
         return;
       }
       const anterior = {};
@@ -195,7 +199,7 @@ async function revisarModificadas(diff, nodoRegistros, concurrencia = 40) {
       modificadas.push({ ...m, cambios, anterior });
     });
   }
-  return { ...diff, modificadas, yaExistian, sinCambios: yaExistian };
+  return { ...diff, modificadas, yaExistian, sinCambios: yaExistian, huellasRefrescar };
 }
 
 async function escribirResumenSinSobrescribir(resumenPorEquipo, entries) {
@@ -292,7 +296,8 @@ async function ejecutarImportacionIncrementalBase({
 
   const entries = [
     ...rutasSoloNuevas(definitivo, nodoRegistros, nodoHuellas, Date.now()),
-    ...rutasCambios(definitivo, nodoRegistros, nodoHuellas)
+    ...rutasCambios(definitivo, nodoRegistros, nodoHuellas),
+    ...rutasHuellasRefrescar(diff, nodoHuellas)
   ];
   if (!entries.length) {
     return { escritas: 0, actualizadas: 0, importacionId: null, lotes: 0, yaExistian: definitivo.yaExistian.length };

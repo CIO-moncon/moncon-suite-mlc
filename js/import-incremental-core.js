@@ -125,8 +125,17 @@ export async function calcularSha256Hex(input) {
     .join('');
 }
 
+// Marcas de quién/cuándo importó: no son datos del Excel. No entran en la huella
+// ni cuentan como cambio (si no, toda orden existente salía "con cambios").
+export const CAMPOS_SELLO = ['updatedAt', 'updatedBy', 'importadoPor', 'archivo'];
+
 export async function calcularHuellaRegistro(registro) {
-  const canon = JSON.stringify(canonicalizarValor(registro));
+  let base = registro;
+  if (registro && typeof registro === 'object' && !Array.isArray(registro) && !(registro instanceof Date)) {
+    base = { ...registro };
+    CAMPOS_SELLO.forEach((k) => { delete base[k]; });
+  }
+  const canon = JSON.stringify(canonicalizarValor(base));
   const hex = await calcularSha256Hex(canon);
   return hex.slice(0, 20);
 }
@@ -243,7 +252,7 @@ export function descartarLlavesExistentes(diff, existentes) {
   return { ...diff, nuevas, modificadas };
 }
 
-const CAMPOS_NO_COMPARABLES = new Set(['huella', 'actualizadoEn', 'llave', '_raw', 'importacionId']);
+const CAMPOS_NO_COMPARABLES = new Set(['huella', 'actualizadoEn', 'llave', '_raw', 'importacionId', ...CAMPOS_SELLO]);
 
 /**
  * Campos del registro del Excel que difieren del registro guardado. Un valor
@@ -288,9 +297,26 @@ export function rutasCambios(diff, nodoRegistros, nodoHuellas, ahora = Date.now(
     if (!campos.length) return;
     campos.forEach(([campo, valor]) => entries.push([`${nodoRegistros}/${item.llave}/${campo}`, valor]));
     entries.push([`${nodoRegistros}/${item.llave}/actualizadoEn`, ahora]);
+    // updatedAt/updatedBy solo cuando hubo un cambio real.
+    const reg = item.registro || {};
+    ['updatedAt', 'updatedBy'].forEach((k) => {
+      if (reg[k] !== undefined && reg[k] !== null && reg[k] !== '') entries.push([`${nodoRegistros}/${item.llave}/${k}`, reg[k]]);
+    });
     if (nodoHuellas) entries.push([`${nodoHuellas}/${item.llave}`, item.huella]);
   });
   return entries;
+}
+
+/**
+ * Huellas de registros sin cambios cuya huella guardada quedó vieja (por
+ * ejemplo, calculada con importadoPor/updatedAt). Se reescriben al grabar una
+ * importación para que la próxima no vuelva a leerlos uno por uno.
+ */
+export function rutasHuellasRefrescar(diff, nodoHuellas) {
+  if (!nodoHuellas) return [];
+  return (diff.huellasRefrescar || [])
+    .filter((h) => h && h.llave && h.huella)
+    .map((h) => [`${nodoHuellas}/${h.llave}`, h.huella]);
 }
 
 /**

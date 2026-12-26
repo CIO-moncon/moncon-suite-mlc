@@ -68,3 +68,16 @@ test('#2 motor: compararRegistrosIncrementales conserva cambiosContra en nuevas 
   assert.equal(d.nuevas[0].cambiosContra, f);
   assert.equal(d.modificadas[0].cambiosContra, f);
 });
+
+test('#3 updatedAt/updatedBy/importadoPor/archivo no cuentan como cambio ni cambian la huella', async () => {
+  const { camposCambiados, calcularHuellaRegistro, rutasCambios, rutasHuellasRefrescar } = await import('../js/import-incremental-core.js');
+  const guardado = { estadoSAP: 'CTEC', updatedAt: 1, updatedBy: 'A', importadoPor: 'A', archivo: 'a.xlsx' };
+  const excel = { estadoSAP: 'CTEC', updatedAt: 2, updatedBy: 'B', importadoPor: 'B', archivo: 'b.xlsx' };
+  assert.deepEqual(camposCambiados(guardado, excel), {});
+  assert.equal(await calcularHuellaRegistro(guardado), await calcularHuellaRegistro(excel));
+  // Con un cambio real, updatedAt/updatedBy se escriben junto al campo.
+  const rutas = rutasCambios({ modificadas: [{ llave: 'K', huella: 'h', registro: { ...excel, estadoSAP: 'NOTI' }, cambios: { estadoSAP: 'NOTI' } }] }, 'n', 'nh', 9);
+  const claves = rutas.map(([k]) => k);
+  assert.ok(claves.includes('n/K/estadoSAP') && claves.includes('n/K/updatedAt') && claves.includes('n/K/updatedBy'));
+  assert.deepEqual(rutasHuellasRefrescar({ huellasRefrescar: [{ llave: 'K', huella: 'h2' }] }, 'nh'), [['nh/K', 'h2']]);
+});
