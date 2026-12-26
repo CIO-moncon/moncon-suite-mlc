@@ -20,7 +20,7 @@
 // equipo (indiceLineaPlanta), no un promedio.
 // ============================================================================
 
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r29';
 
 const TOPE_POR_ESTADO = { CRITICO: 49, ALERTA: 74, PRECAUCION: 89 };
 const ORDEN_ESTADO = { CRITICO: 3, ALERTA: 2, PRECAUCION: 1, NORMAL: 0, SIN_DATO: 0 };
@@ -67,9 +67,11 @@ export function calcularIndiceSaludEquipo({
   for (const h of hallazgosAbiertos || []) {
     if (!h) continue;
     if (!esHallazgoAbierto(h)) continue;
-    const sev = String(h.severidad || h.criticidad || '').toUpperCase();
-    pHall += (sev === 'CRITICA' || sev === 'CRITICO') ? 10 : 5;
-    const eh = normEstado(sev);
+    // Misma escala que umbrales-norma (A2 = crítico, A1 = alerta, tildes incluidas).
+    const sevRaw = h.severidad || h.criticidad || '';
+    const nivelNorma = normalizarSeveridadHallazgo(sevRaw);
+    const eh = nivelNorma !== 'SIN_DATO' ? nivelNorma : normEstado(sevRaw);
+    pHall += eh === 'CRITICO' ? 10 : 5;
     considerar(eh === 'CRITICO' ? 'CRITICO' : (eh === 'ALERTA' ? 'ALERTA' : 'PRECAUCION'), 'Hallazgo abierto');
   }
   pHall = Math.min(25, pHall);

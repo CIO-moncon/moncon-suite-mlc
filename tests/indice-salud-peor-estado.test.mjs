@@ -35,3 +35,14 @@ test('planta lineal: el índice de la línea es el del peor equipo', () => {
   assert.equal(l.porBanda.CRITICO, 1);
   assert.equal(indiceLineaPlanta([]).banda, 'SIN_DATO');
 });
+
+// Auditoría 2026-12-26 #11: A1/A2 y CRÍTICA con tilde, igual que umbrales-norma.
+test('hallazgo A2 → banda CRÍTICO; A1 → ALERTA; CRÍTICA con tilde penaliza 10', async () => {
+  const { calcularIndiceSaludEquipo: idx } = await import('../js/indice-salud.js');
+  const a2 = idx({ hallazgosAbiertos: [{ severidad: 'A2', estado: 'ACTIVO' }] });
+  assert.ok(a2.indice <= 49, `A2 dio ${a2.indice}`);
+  const a1 = idx({ hallazgosAbiertos: [{ severidad: 'A1', estado: 'ACTIVO' }] });
+  assert.ok(a1.indice <= 74 && a1.indice > 49, `A1 dio ${a1.indice}`);
+  const tilde = idx({ hallazgosAbiertos: [{ severidad: 'CRÍTICA', estado: 'ACTIVO' }] });
+  assert.equal(tilde.desglose.hallazgos, -10);
+});
