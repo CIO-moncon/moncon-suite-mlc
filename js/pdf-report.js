@@ -17,7 +17,7 @@
 //     ],
 //     background: true | false,   // foto de planta sutil en la portada (por defecto true)
 //     preview: true | false,      // vista previa antes de descargar (por defecto true)
-//     colores: 'pagina' | 'fijos', // franja y acentos con los colores de la página (por defecto)
+//     colores: 'fijos' | 'pagina', // paleta corporativa fija (por defecto) o la del tema en pantalla
 //     unaHoja: true | false,      // informe de un equipo: achica todo (hasta 72%) para que quepa en una hoja
 //     firmas: [{ nombre, cargo, dataUrl, width, height }] // firma(s) a mano al final del informe
 //   });
@@ -28,9 +28,9 @@ import { fechaCL, fechasCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
-// Paleta base. Fondo #FFFFFF y texto oscuro #0F172A / #334155 siempre; la
-// franja y los acentos se reemplazan por los colores de la página (ver
-// paletaDesdePagina más abajo).
+// Paleta corporativa fija. Fondo #FFFFFF y texto oscuro siempre; la franja y los
+// acentos NO cambian con el tema de la página salvo que se pida colores: 'pagina'
+// (ver paletaPdf y paletaDesdePagina más abajo).
 const PDF_HEX = {
   navy: '#1d1d1f',
   navyLight: '#2a2a2d',
@@ -101,7 +101,7 @@ function mezclar(a, b, t) {
  * leer(nombre) devuelve el valor de la variable CSS (inyectable en pruebas).
  */
 export function paletaDesdePagina(leer) {
-  const base = { navy: C_BASE.navy, navyLight: C_BASE.navyLight, accent: C_BASE.accent, sky: C_BASE.sky, skySoft: [186, 230, 253] };
+  const base = { navy: C_BASE.navy, navyLight: C_BASE.navyLight, accent: C_BASE.accent, sky: C_BASE.sky, skySoft: SKY_SOFT_FIJO };
   let get = leer;
   if (typeof get !== 'function') {
     try {
@@ -124,6 +124,18 @@ export function paletaDesdePagina(leer) {
     sky: mezclar(barra, blanco, 0.62),
     skySoft: mezclar(barra, blanco, 0.82)
   };
+}
+
+// Texto secundario sobre la franja oscura (antes celeste #BAE6FD, que no es de la paleta).
+const SKY_SOFT_FIJO = hexToRgb('#D1D5DB');
+
+/**
+ * Paleta de un informe. Por defecto es FIJA (formato único: el mismo PDF sale
+ * igual sin importar el tema que tenga abierto el usuario). Sólo con
+ * colores: 'pagina' toma la franja y el acento del estilo en pantalla.
+ */
+export function paletaPdf(colores, leer) {
+  return { ...C_BASE, skySoft: SKY_SOFT_FIJO, ...(colores === 'pagina' ? paletaDesdePagina(leer) : {}) };
 }
 
 const TINT = {
@@ -211,9 +223,9 @@ async function loadCoverBackground(url) {
     });
     // Devuelve un recorte para la proporción de portada que pida cada escala.
     const cache = {};
-    return (ratio) => {
-      const key = ratio.toFixed(4);
-      if (!cache[key]) cache[key] = recortePortada(img, ratio);
+    return (ratio, rgb = [29, 29, 31]) => {
+      const key = `${ratio.toFixed(4)}-${rgb.join(',')}`;
+      if (!cache[key]) cache[key] = recortePortada(img, ratio, rgb);
       return cache[key];
     };
   } catch (err) {
@@ -221,7 +233,7 @@ async function loadCoverBackground(url) {
   }
 }
 
-function recortePortada(img, ratio) {
+function recortePortada(img, ratio, rgb = [29, 29, 31]) {
   try {
     const W = 1400;
     const H = Math.round(W * ratio);
@@ -235,9 +247,11 @@ function recortePortada(img, ratio) {
     ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
     // Degradado horneado en la imagen: sin franjas vectoriales que se vean en la impresión.
     const shade = ctx.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, 'rgba(11, 37, 69, 0.45)');
-    shade.addColorStop(0.55, 'rgba(11, 37, 69, 0.8)');
-    shade.addColorStop(1, 'rgba(11, 37, 69, 0.96)');
+    // Degradado del mismo color de la franja (antes azul marino fijo aunque la franja fuera negra).
+    const [r, g, bl] = rgb;
+    shade.addColorStop(0, `rgba(${r}, ${g}, ${bl}, 0.45)`);
+    shade.addColorStop(0.55, `rgba(${r}, ${g}, ${bl}, 0.8)`);
+    shade.addColorStop(1, `rgba(${r}, ${g}, ${bl}, 0.96)`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, W, H);
     return canvas.toDataURL('image/jpeg', 0.85);
@@ -318,8 +332,8 @@ export function normalizarSeccionPdf(section, avisar = (m) => { try { console.wa
 export async function generateCorporatePdf(opciones) {
   const options = { ...opciones, sections: (opciones.sections || []).map((sec) => normalizarSeccionPdf(sec)).filter(Boolean) };
   const JsPDF = await getJsPdf();
-  // Paleta de esta exportación: colores fijos + los de la página que se está viendo.
-  const C = { ...C_BASE, ...(options.colores === 'fijos' ? {} : paletaDesdePagina()) };
+  // Paleta fija por defecto (formato único); colores: 'pagina' para seguir el tema en pantalla.
+  const C = paletaPdf(options.colores);
   const now = stampOf(new Date());
   const logoUrl = options.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
   // Literal para que Vite la incluya en dist/; antes apuntaba a js/assets/ (no existía) y la portada salía sin foto.
@@ -440,7 +454,7 @@ function renderCorporatePdf(options, assets, escala) {
     fill(C.navy);
     doc.rect(0, 0, PAGE_W, COVER_H, 'F');
 
-    const fondo = background ? background(COVER_H / PAGE_W) : null;
+    const fondo = background ? background(COVER_H / PAGE_W, C.navy) : null;
     if (fondo) {
       doc.addImage(fondo, 'JPEG', 0, 0, PAGE_W, COVER_H);
     }
@@ -467,7 +481,7 @@ function renderCorporatePdf(options, assets, escala) {
     ink(C.white);
     txt(reference, rightX, 15, { align: 'right' });
     font('normal', 7);
-    ink(C.skySoft || [186, 230, 253]);
+    ink(C.skySoft || SKY_SOFT_FIJO);
     txt(`Emitido ${now.day} · ${now.time}`, rightX, 19.5, { align: 'right' });
 
     if (K) {
