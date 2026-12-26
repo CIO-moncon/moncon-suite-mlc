@@ -20,10 +20,12 @@ test('Sesión: auth.js espera authStateReady(), quita setPersistence() sin await
 test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y CSS gana a tema-dia', () => {
   const htmlFiles = fs.readdirSync('.').filter((f) => f.endsWith('.html'));
   assert.ok(htmlFiles.length >= 18);
+  // La versión vigente de theme.css es la que precarga el service worker
+  const themeV = fs.readFileSync('sw.js', 'utf8').match(/css\/theme\.css\?v=[0-9A-Za-z-]+/)[0];
   for (const f of htmlFiles) {
     const html = fs.readFileSync(f, 'utf8');
     assert.ok(html.includes("localStorage.getItem('moncon_skin_v2')||'industrial'"), `${f} debe usar moncon_skin_v2 default industrial`);
-    assert.ok(html.includes('css/theme.css?v=2026-12-22i'), `${f} debe cargar theme.css actualizado`);
+    assert.ok(html.includes(themeV), `${f} debe cargar theme.css actualizado (${themeV})`);
     assert.ok(html.includes('js/auth.js?v=2026-12-22k'), `${f} debe cargar auth.js actualizado`);
     assert.ok(html.includes('js/ui.js?v=2026-12-23a'), `${f} debe cargar ui.js actualizado`);
   }

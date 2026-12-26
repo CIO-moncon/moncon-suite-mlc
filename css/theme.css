@@ -815,6 +815,30 @@ html #themeToggleSlot {
   gap: 0.35rem !important;
 }
 
+/* A 390 px la fila de acciones (tema, presencia, Salir) no cabe: que baje de línea
+ * en vez de empujar Salir fuera de la pantalla (skin Hark tiene su propia barra móvil). */
+html .moncon-nav-actions {
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+@media (max-width: 640px) {
+  /* Botones con ícono + texto del encabezado: solo ícono (el texto queda para lectores de pantalla) */
+  html:not([data-skin="hark"]) header .moncon-nav-actions :is(button, a):has(> i):has(> span) > span {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+}
+
 html #themeToggle {
   display: inline-flex !important;
   align-items: center !important;
