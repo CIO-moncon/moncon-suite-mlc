@@ -162,9 +162,12 @@ export function construirAlcanceParada({
     if (!esMh(mh) || seenKeys.has(`MH:${mh}`)) continue;
     const estadoSap = normUpper(o.estadoSAP || o.estado || '');
     if (estadoSap.includes('CTEC') || estadoSap.includes('TECO') || estadoSap.includes('CLSD') || estadoSap.includes('CERR')) continue;
-    const avisoTxt = `${o.claseOrden || ''} ${o.tipoOrden || ''} ${o.descripcion || ''}`.toUpperCase();
-    const esA2 = /\bA2\b|EMERG|URG/.test(avisoTxt);
-    const esA1 = /\bA1\b|CORR/.test(avisoTxt);
+    // Clase/tipo de orden y prioridad del aviso, no la descripción libre: antes
+    // "Cambio de CORREA", "CORRIENTE" o "CORROSIÓN" pasaban por correctivo A1.
+    const claseTxt = `${o.claseOrden || ''} ${o.tipoOrden || ''} ${o.prioridad || ''} ${o.prioridadAviso || ''}`
+      .toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const esA2 = /\bA2\b|\bEMERGENCIA\b|\bURGENTE\b/.test(claseTxt);
+    const esA1 = /\bA1\b|\bCORRECTIV/.test(claseTxt);
     if (!esA2 && !esA1) continue;
 
     const act = activos[mh] || {};
