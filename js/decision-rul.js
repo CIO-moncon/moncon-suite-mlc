@@ -46,10 +46,11 @@ export function tendencia(pts = [], ventana = 8) {
   return { n, ultimo, pendiente: m, r2: ssT > 0 ? Math.max(0, 1 - ssR / ssT) : 0 };
 }
 
-/** Días hasta que la tendencia llegue al umbral (0 si ya lo pasó, Infinity si no sube). */
+/** Días hasta que la tendencia llegue al umbral (0 si ya lo pasó, Infinity si no sube).
+ *  Mismo comparador que calcularRul y la zona del dictamen: sobre el límite (>). */
 export function diasHasta(t, umbral) {
   if (!t || !Number.isFinite(umbral)) return Infinity;
-  if (t.ultimo.val >= umbral) return 0;
+  if (t.ultimo.val > umbral) return 0;
   if (!(t.pendiente > 0.005)) return Infinity;
   return Math.max(1, Math.round((umbral - t.ultimo.val) / t.pendiente));
 }
@@ -181,7 +182,7 @@ export function dictaminarEquipo(e = {}) {
     else if (diasCD <= 15 && tendenciaFirme) motivosIntervenir.push(`llega a zona D en unos ${diasCD} días`);
     else if (zona === 'C') motivosSeguir.push('vibración en zona C');
     if (zona !== 'D' && diasCD > 15 && diasCD <= 90) motivosSeguir.push(`proyecta zona D en unos ${diasCD} días`);
-    else if (zona !== 'D' && !yaCruzoD && diasCD <= 15 && !tendenciaFirme) motivosSeguir.push('tendencia al alza con pocos datos');
+    else if (zona !== 'D' && !yaCruzoD && diasCD <= 15 && !tendenciaFirme && t.pendiente > 0.005) motivosSeguir.push('tendencia al alza con pocos datos');
     if (yaCruzoD) {
       razones.push(`Proyección lineal: habría entrado a zona D cerca del ${fechaCorta(rCD.fechaCruceMs)}, después de la última medición.`);
     } else if (Number.isFinite(diasCD) && diasCD > 0) {

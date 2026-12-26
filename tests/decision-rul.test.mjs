@@ -78,3 +78,15 @@ test('calcularRul descuenta la antigüedad y fecha el cruce desde la medición',
   assert.equal(plano.estable, true);
   assert.equal(plano.dias, Infinity);
 });
+
+// Auditoría 2026-12-26 #15: mismo comparador (>) en diasHasta, calcularRul y la zona; serie plana no "sube".
+test('7,10 mm/s exactos: zona C sin "0 días a zona D"; serie plana sin "tendencia al alza"', () => {
+  assert.equal(diasHasta(tendencia(serie([7.1, 7.1])), 7.1), Infinity);
+  assert.equal(diasHasta(tendencia(serie([7.0, 7.2])), 7.1), 0);
+  const r = dictaminarEquipo({ vibPts: serie([7.1, 7.1]), limites: lim, ahora });
+  assert.equal(r.codigo, 'SEGUIMIENTO');
+  assert.ok(!r.motivos.includes('tendencia al alza con pocos datos'), r.motivos.join('; '));
+  assert.ok(!r.motivos.some((m) => /0 días/.test(m)));
+  assert.equal(r.diasZonaD, null);
+});
+

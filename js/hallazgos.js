@@ -19,7 +19,7 @@ import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dx';
-import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r32';
+import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r33';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r29';
 
