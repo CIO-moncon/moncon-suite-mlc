@@ -10,7 +10,7 @@
 // Puro: no lee ni escribe la base; se prueba en tests/hallazgos-pdf.test.mjs.
 // ============================================================================
 
-import { fechaCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -226,9 +226,9 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
   return {
     title: 'Registro de hallazgos',
     subtitle: rango ? `${rango.texto} · ${textoEstado}` : `Todos los hallazgos · ${textoEstado}`,
-    reference: `HAL-${d}${m}${y.slice(-2)}`,
+    reference: referenciaPdf('HAL', hoy),
     status: criticos > 0
-      ? { text: `${criticos} CRÍTICO(S) ACTIVO(S)`, tone: 'critical' }
+      ? { text: criticos === 1 ? '1 CRÍTICO ACTIVO' : `${criticos} CRÍTICOS ACTIVOS`, tone: 'critical' }
       : { text: 'SIN CRÍTICOS ACTIVOS', tone: 'normal' },
     meta: [
       { label: 'Fecha de emisión', value: stamp },
@@ -245,7 +245,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
       { label: 'Resueltos', value: String(resueltos), tone: 'normal' }
     ],
     sections,
-    fileName: `Hallazgos_${rango ? `${rango.desde === '0000-01-01' ? 'inicio' : rango.desde}_${rango.hasta === '9999-12-31' ? 'hoy' : rango.hasta}` : 'todos'}_${stamp}.pdf`
+    fileName: nombreArchivoPdf('Hallazgos', rango ? [rango.desde === '0000-01-01' ? 'inicio' : rango.desde, rango.hasta === '9999-12-31' ? 'hoy' : rango.hasta] : 'todos', hoy)
   };
 }
 

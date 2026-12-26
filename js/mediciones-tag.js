@@ -11,7 +11,7 @@ import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26dx';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
@@ -2058,8 +2058,8 @@ async function exportTagPdf() {
       unaHoja: true,
       title: `Mediciones por TAG · ${currentMh}`,
       subtitle: subtituloPdf(groupLabel),
-      fileName: `Mediciones_TAG_${currentMh}_${activeRecord.fecha || stamp}.pdf`,
-      reference: `TAG-${currentMh}-${refFecha}`,
+      fileName: nombreArchivoPdf('Mediciones-TAG', currentMh, activeRecord.fecha || now),
+      reference: referenciaPdf('TAG', now, currentMh),
       status: { text: statusText, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: currentMh },

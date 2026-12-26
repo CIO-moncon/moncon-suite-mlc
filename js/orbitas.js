@@ -7,6 +7,7 @@
 // ============================================================================
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import {
   UNIDADES, TOLERANCIAS, EXTREMOS, calcularPunto, trayectoria, analizarHarnero, elipse, aGPico, omega, G0
 } from './orbitas-core.js?v=2026-12-22a';
@@ -259,11 +260,11 @@ async function pdf() {
     unaHoja: true,
     title: `Órbitas de harnero ${entrada.equipo || ''}`.trim(),
     subtitle: subtituloPdf('Análisis de órbitas por punto'),
-    reference: `ORB-${(entrada.equipo || 'HAR')}-${(entrada.fecha || '').replace(/-/g, '')}`,
+    reference: referenciaPdf('ORB', entrada.fecha || new Date(), entrada.equipo || 'HAR'),
     status: { text: analisis.alertas.length ? `${analisis.alertas.length} ALERTA${analisis.alertas.length > 1 ? 'S' : ''}` : 'PAREJO', tone: analisis.alertas.length ? 'warning' : 'normal' },
     meta: [
       { label: 'Equipo', value: entrada.equipo || '—' },
-      { label: 'Fecha', value: entrada.fecha || '—' },
+      { label: 'Fecha', value: fechaCL(entrada.fecha, '—') },
       { label: 'Velocidad', value: `${n1(entrada.hz * 60, 0)} RPM (${n1(entrada.hz, 2)} Hz)` },
       { label: 'Unidad de entrada', value: UNIDADES[entrada.unidad] }
     ],
@@ -274,7 +275,7 @@ async function pdf() {
       { label: 'Tol. ángulo', value: `${entrada.tol.anguloGrados}°`, tone: 'info' }
     ],
     sections: secciones,
-    fileName: `Orbitas ${entrada.equipo || 'harnero'} ${entrada.fecha}.pdf`
+    fileName: nombreArchivoPdf('Orbitas', entrada.equipo || 'harnero', entrada.fecha || new Date())
   });
   dibujar(ultimo.entrada, ultimo.analisis);
 }

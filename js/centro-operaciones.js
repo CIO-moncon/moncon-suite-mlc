@@ -10,7 +10,7 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ex';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, fechaRef, textoCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26b';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
@@ -2707,10 +2707,10 @@ async function exportCoPdf() {
   try {
     await generateCorporatePdf({
       unaHoja: true,
-      title: `Centro de Operaciones 360° · ${mh}`,
+      title: `Centro de operaciones 360° · ${mh}`,
       subtitle: subtituloPdf((asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'),
-      fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
-      reference: `CO360-${mh}-${refFecha}`,
+      fileName: nombreArchivoPdf('Centro360', mh, now),
+      reference: referenciaPdf('CO360', now, mh),
       status: { text: statusLabel, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: mh },

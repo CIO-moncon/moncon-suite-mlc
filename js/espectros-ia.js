@@ -13,6 +13,7 @@ import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=20
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
+import { nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';
 import { escapeHtml } from './utils.js?v=2026-12-22f';
@@ -726,7 +727,7 @@ async function exportSpectralPdf() {
   const meta = severityMeta(currentAnalysis.severidad);
   const freq1x = currentAnalysis.rpm > 0 ? `${(currentAnalysis.rpm / 60).toFixed(2)} Hz` : '—';
   const prefijo = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.espectroIa) || 'ESP-IA-';
-  const refCode = `${prefijo}${currentAnalysis.mh}-${currentAnalysis.fechaNegocio.replace(/-/g, '')}`;
+  const refCode = referenciaPdf(prefijo, currentAnalysis.fechaNegocio, currentAnalysis.mh);
 
   const sections = [];
 
@@ -788,9 +789,9 @@ async function exportSpectralPdf() {
   try {
     await generateCorporatePdf({
       unaHoja: true,
-      title: `Ficha de Diagnóstico Espectral IA — ${currentAnalysis.mh}`,
-      subtitle: subtituloPdf('Análisis Asistido Pancha IA'),
-      fileName: `Ficha-Espectral-IA-${currentAnalysis.mh}-${currentAnalysis.fechaNegocio}.pdf`,
+      title: `Ficha de diagnóstico espectral IA — ${currentAnalysis.mh}`,
+      subtitle: subtituloPdf('Análisis asistido Pancha IA'),
+      fileName: nombreArchivoPdf('Espectral-IA', currentAnalysis.mh, currentAnalysis.fechaNegocio),
       reference: refCode,
       status: { text: `SEVERIDAD ${meta.label}`, tone: meta.pdfTone },
       meta: [

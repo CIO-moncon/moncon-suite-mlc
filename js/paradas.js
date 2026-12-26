@@ -16,6 +16,7 @@ import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-26r05';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
@@ -351,7 +352,14 @@ function bindEvents() {
     const ventana = document.getElementById('paradaVentanaSelect')?.value || 'TODAS';
     try {
       await generateCorporatePdf({
-        title: 'Lista Maestra de Alcance MONCON — Parada de Planta',
+        title: 'Lista maestra de alcance MONCON — parada de planta',
+        fileName: nombreArchivoPdf('Parada', ventana === 'TODAS' ? 'todas' : ventana),
+        reference: referenciaPdf('PAR'),
+        meta: [
+          { label: 'Fecha de emisión', value: fechaCL(new Date()) },
+          { label: 'Ventana de parada', value: ventana === 'TODAS' ? 'Todas' : ventana },
+          { label: 'Equipos en la lista', value: String(Math.min(state.filtered.length, 80)) }
+        ],
         subtitle: subtituloPdf(`Ventana: ${ventana}`),
         kpis: [
           { label: 'Alcance total', value: String(k.total) },

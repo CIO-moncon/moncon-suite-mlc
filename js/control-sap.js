@@ -16,7 +16,7 @@ import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUS
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26b';
-import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
   parsearExcelEnWorker,
@@ -2809,7 +2809,7 @@ async function exportOperationalSapPdf() {
         }
       ],
       sections,
-      fileName: `PDF_Operativo_SAP_${pInfo.fileTag}.pdf`
+      fileName: nombreArchivoPdf('SAP-Operativo', pInfo.fileTag)
     });
   } catch (err) {
     console.error('Error generando PDF operativo SAP:', err);
@@ -3009,7 +3009,7 @@ async function exportExecutiveSapPdf() {
         }
       ],
       sections,
-      fileName: `PDF_Ejecutivo_SAP_${pInfo.fileTag}.pdf`
+      fileName: nombreArchivoPdf('SAP-Consolidado', pInfo.fileTag)
     });
   } catch (err) {
     console.error('Error generando PDF resumen ejecutivo SAP:', err);

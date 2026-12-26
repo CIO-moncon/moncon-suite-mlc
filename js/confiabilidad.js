@@ -20,7 +20,7 @@ import {
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-26r24';
-import { numCL, usdCL } from './formato-cl.js?v=2026-12-26b';
+import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -279,7 +279,13 @@ function bindEvents() {
     const { roi, badActors } = state.ultimo;
     try {
       await generateCorporatePdf({
-        title: 'Informe Ejecutivo de Confiabilidad, Bad Actors y ROI',
+        title: 'Informe ejecutivo de confiabilidad, bad actors y ROI',
+        fileName: nombreArchivoPdf('Confiabilidad', document.getElementById('confAreaSelect')?.value || ''),
+        reference: referenciaPdf('CONF'),
+        meta: [
+          { label: 'Fecha de emisión', value: fechaCL(new Date()) },
+          { label: 'Área', value: (document.getElementById('confAreaSelect')?.value || 'TODAS') === 'TODAS' ? 'Todas las áreas' : document.getElementById('confAreaSelect').value }
+        ],
         subtitle: subtituloPdf(CONFIG_PLANTA.identidad.unidad),
         kpis: [
           { label: 'Fallas evitadas', value: String(roi.totalCasos) },

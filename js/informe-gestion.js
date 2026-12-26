@@ -7,7 +7,7 @@
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { fechaHoraCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26b';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
@@ -119,7 +119,7 @@ async function descargarPdf() {
   const ident = CONFIG_PLANTA.identidad || {};
   await generateCorporatePdf({
     title: `Informe de gestión · ${periodo.mesNombre}`,
-    subtitle: subtituloPdf('Laboratorio Predictivo', periodo.etiqueta),
+    subtitle: subtituloPdf('Laboratorio predictivo', periodo.etiqueta),
     reference: `IG-${periodo.hasta.replace(/-/g, '')}`,
     status: { text: pct(s.cumplimiento), tone: s.cumplimiento == null ? 'info' : (s.cumplimiento >= 0.9 ? 'normal' : 'warning') },
     meta: [
@@ -139,7 +139,7 @@ async function descargarPdf() {
         : { heading: 'Actividades no realizadas', paragraphs: ['Todas las actividades programadas del período se realizaron.'], tone: 'normal' },
       { heading: 'Cumplimiento por área', table: { headers: ['Área', 'Programadas', 'Realizadas', '% Cumpl.'], rows: s.porArea.map((g) => [g.area, String(g.programadas), String(g.realizadas), pct(g.cumplimiento)]) } }
     ],
-    fileName: `Informe Gestión CPF ${periodo.etiqueta}.pdf`
+    fileName: nombreArchivoPdf('Informe-Gestion', periodo.etiqueta)
   });
 }
 

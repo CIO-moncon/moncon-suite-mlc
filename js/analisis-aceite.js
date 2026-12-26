@@ -9,7 +9,7 @@ import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import {
   calcularSha256Hex,
@@ -2338,10 +2338,10 @@ async function exportOilPdf() {
   try {
     await generateCorporatePdf({
       unaHoja: true,
-      title: `Análisis de Aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
+      title: `Análisis de aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
       subtitle: subtituloPdf(etiquetaComponente(comp, currentMh) || activeCompId),
-      fileName: `Aceite_${currentMh || 'MH'}_${comp.id || activeCompId}_${s.fecha || stamp}.pdf`,
-      reference: `OIL-${(currentMh || 'MH').replace(/[^A-Z0-9]/gi, '')}-${refFecha}`,
+      fileName: nombreArchivoPdf('Aceite', [currentMh || 'MH', comp.id || activeCompId], s.fecha || now),
+      reference: referenciaPdf('OIL', now, currentMh || 'MH'),
       status: { text: statusText, tone: statusTone },
       meta: [
         { label: 'Equipo (MH)', value: currentMh || comp.meta.tagEquipo || '—' },
@@ -2644,10 +2644,10 @@ async function exportOilPdf() {
 
     try {
       await generateCorporatePdf({
-        title: `Informe Consolidado de Análisis de Aceite (${chosen.length} equipos)`,
+        title: `Informe consolidado de análisis de aceite (${chosen.length} ${chosen.length === 1 ? 'equipo' : 'equipos'})`,
         subtitle: subtituloPdf(`Fecha ${stamp}`),
-        fileName: `Aceite_Consolidado_${chosen.length}eq_${stamp}.pdf`,
-        reference: `OIL-BATCH-${refFecha}`,
+        fileName: nombreArchivoPdf('Aceite-Consolidado', `${chosen.length}eq`, now),
+        reference: referenciaPdf('OIL-LOTE', now),
         status: { text: overallStatus, tone: overallTone },
         meta: [
           { label: 'Fecha emisión', value: stamp },

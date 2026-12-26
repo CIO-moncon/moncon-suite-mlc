@@ -13,7 +13,7 @@ import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './r
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
 import { debounce } from './utils.js?v=2026-12-22f';
@@ -2583,7 +2583,7 @@ async function exportInformeTecnicoPdf() {
   try {
     await generateCorporatePdf({
       title: 'Informe técnico · estado de sensorización Dynamox',
-      subtitle: subtituloPdf('Telemetría, Gateways y Salud de Flota'),
+      subtitle: subtituloPdf('Telemetría, gateways y salud de flota'),
       reference: `INF-DYN-${refFecha}`,
       status: gwOffline > 0 || criticos > 0 ? { text: 'CON OBSERVACIONES', tone: 'warning' } : { text: 'OPERACIÓN NORMAL', tone: 'normal' },
       meta: [
@@ -2598,7 +2598,7 @@ async function exportInformeTecnicoPdf() {
         { label: 'Cumplimiento (0–7d)', value: `${Math.round((alDia / total) * 100)}%`, sub: `${criticos} atrasados >15d`, tone: criticos > 0 ? 'warning' : 'normal' }
       ],
       sections,
-      fileName: `Informe_Tecnico_Dynamox_${stamp}.pdf`
+      fileName: nombreArchivoPdf('Dynamox-Informe-Tecnico', '', now)
     });
     logAudit('exportar_informe_pdf', `Informe_Tecnico_Dynamox_${stamp}.pdf`, `${total} sensores · ${gwOnline}/${gwTotal} GW online`);
   } catch (err) {
@@ -2675,7 +2675,7 @@ async function exportRoutePdf() {
   try {
     await generateCorporatePdf({
       title: 'Hoja de ruta · sensores Dynamox',
-      subtitle: subtituloPdf('Control de Descargas y Gateways'),
+      subtitle: subtituloPdf('Control de descargas y gateways'),
       reference: `${prefix}${refFecha}`,
       status: statusPill,
       meta: [
@@ -2696,7 +2696,7 @@ async function exportRoutePdf() {
           table: { headers, rows, widths, highlight }
         }
       ],
-      fileName: `Hoja_Ruta_Dynamox_${stamp}.pdf`
+      fileName: nombreArchivoPdf('Dynamox-Hoja-Ruta', '', now)
     });
   } catch (err) {
     console.error('Error generando PDF Dynamox:', err);

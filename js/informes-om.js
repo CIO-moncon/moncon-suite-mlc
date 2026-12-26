@@ -13,7 +13,7 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/f
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ex';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
-import { fechaCL, numCL } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-25e';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
@@ -1579,7 +1579,7 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
   const lecturas = Array.isArray(report.lecturas) ? report.lecturas : [];
   const globalCrit = report.criticidadGlobal || 'NORMAL';
   const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.informeOm) || 'INF-OM-';
-  const refCode = `${pref}${report.numeroOrden || report.mh}`;
+  const refCode = referenciaPdf(pref, report.fechaInspeccion, report.numeroOrden || report.mh);
 
   const tableRows = [];
   const rowHighlight = {};
@@ -1675,12 +1675,12 @@ async function emitOfficialPdf(report, { firma = null } = {}) {
     ]
   });
 
-  const fileName = `Informe_OM_${sanitizeKey(report.numeroOrden || 'SINOM')}_${report.mh}_${report.fechaInspeccion}.pdf`;
+  const fileName = nombreArchivoPdf('Informe-OM', [report.numeroOrden || 'SINOM', report.mh], report.fechaInspeccion);
 
   return generateCorporatePdf({
     unaHoja: true,
-    title: `Informe Técnico OM ${report.numeroOrden} · ${report.mh}`,
-    subtitle: subtituloPdf('Respaldo Técnico SAP'),
+    title: `Informe técnico OM ${report.numeroOrden || 's/n'} · ${report.mh}`,
+    subtitle: subtituloPdf('Respaldo técnico SAP'),
     fileName,
     reference: refCode,
     status: {
