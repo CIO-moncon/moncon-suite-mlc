@@ -11,6 +11,7 @@ import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
+import { limpio, b } from './wa-texto.js?v=2026-12-26a';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-22b';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
@@ -2654,10 +2655,10 @@ function openWhatsappReport() {
 
   activos.forEach(f => {
     const icon = f.severidad === 'CRITICA' ? '🔴' : (f.severidad === 'ALTA' ? '🟠' : '🟡');
-    msg += `${icon} *${f.equipo}* (${f.area}) - *${f.componente}*\n`;
-    msg += `   • Hallazgo: ${f.descripcion}\n`;
-    if (f.aviso) msg += `   • Aviso: ${f.aviso}\n`;
-    msg += `   • Próx. seguimiento: *${f.proximoSeg}*\n\n`;
+    msg += `${icon} ${b(f.equipo)} (${limpio(f.area, 'sin área')}) - ${b(f.componente, 'sin componente')}\n`;
+    msg += `   • Hallazgo: ${limpio(f.descripcion, 'sin descripción')}\n`;
+    if (limpio(f.aviso, '')) msg += `   • Aviso: ${limpio(f.aviso)}\n`;
+    msg += `   • Próx. seguimiento: ${b(f.proximoSeg, 'sin fecha')}\n\n`;
   });
 
   document.getElementById('waModalTitle').textContent = 'Reporte de Hallazgos Activos para WhatsApp';
@@ -2687,7 +2688,7 @@ function openAnalysisWhatsappReport() {
 
   msg += `*RESUMEN POR ÁREA* (ordenado por volumen)\n`;
   areas.slice(0, 8).forEach(a => {
-    msg += `📍 *${a.area}* — ${a.total} total | ${a.activos} activos | ${a.resueltos} resueltos (${a.tasaResolucion}%)\n`;
+    msg += `📍 ${b(a.area, 'Sin área')} — ${a.total} total | ${a.activos} activos | ${a.resueltos} resueltos (${a.tasaResolucion}%)\n`;
     msg += `   • Más fallas: *${a.topEquipo}* (${a.topEquipoN})\n`;
     msg += `   • Componente recurrente: ${a.topComponente} (${a.topComponenteN})\n`;
     if (a.origenes.PLATAFORMA || a.origenes.SAP || a.origenes.EXTERNO) {
@@ -2699,7 +2700,7 @@ function openAnalysisWhatsappReport() {
   msg += `\n*TOP EQUIPOS CON MÁS HALLAZGOS*\n`;
   equipos.forEach((e, i) => {
     const mainComp = Object.entries(e.componentes).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
-    msg += `${i + 1}. *${e.equipo}* (${e.area}) — ${e.total} total | ${e.activos} activos | ${e.criticosActivos} críticos activos | ${e.tasaResolucion}% resuelto\n`;
+    msg += `${i + 1}. ${b(e.equipo)} (${limpio(e.area, 'sin área')}) — ${e.total} total | ${e.activos} activos | ${e.criticosActivos} críticos activos | ${e.tasaResolucion}% resuelto\n`;
     msg += `   • Componente principal: ${mainComp[0]} (${mainComp[1]})\n`;
   });
 
@@ -2710,7 +2711,7 @@ function openAnalysisWhatsappReport() {
       .sort((a, b) => String(a.proximoSeg || '').localeCompare(String(b.proximoSeg || '')))
       .slice(0, 5)
       .forEach(f => {
-        msg += `🔴 *${f.equipo}* (${f.area}) · ${f.componente} — próx. control *${f.proximoSeg}*\n`;
+        msg += `🔴 ${b(f.equipo)} (${limpio(f.area, 'sin área')}) · ${limpio(f.componente, 'sin componente')} — próx. control ${b(f.proximoSeg, 'sin fecha')}\n`;
       });
   }
 

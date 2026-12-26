@@ -48,6 +48,7 @@ import {
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
+import { limpio, b } from './wa-texto.js?v=2026-12-26a';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
@@ -1854,18 +1855,21 @@ function openWhatsappModal() {
     msg += `• Sin equipos con ciclo modificado.\n`;
   } else {
     seguimientos.forEach((e) => {
-      msg += `• *${e.equipo}* (${e.area}) | Ciclo: ${e.cycleDays}D | Últ: ${e.effectiveLastDate ? formatDateDisplay(e.effectiveLastDate) : 'S/F'} | Restan: *${e.diasRestantes ?? '—'}d* | Proy: ${e.projectedPms || '—'} ${e.note ? `(${e.note})` : ''}\n`;
+      const restan = Number.isFinite(Number(e.diasRestantes)) && e.diasRestantes !== null ? `${b(`${e.diasRestantes}d`)}` : 'sin fecha';
+      msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')}) | Ciclo: ${limpio(e.cycleDays, '—')}D | Últ: ${e.effectiveLastDate ? formatDateDisplay(e.effectiveLastDate) : 'S/F'} | Restan: ${restan} | Proy: ${limpio(e.projectedPms)}${limpio(e.note, '') ? ` (${limpio(e.note)})` : ''}\n`;
     });
   }
 
   msg += `\n🟡 *PRÓXIMOS A VENCER (≤ 7 DÍAS): ${proximos.length}*\n`;
   proximos.slice(0, 20).forEach((e) => {
-    msg += `• *${e.equipo}* (${e.area})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Vence en *${e.diasRestantes}d* (${formatDateDisplay(e.nextDateStr)}) | Proy: ${e.projectedPms} (${formatDateDisplay(e.projectedDateStr)})\n`;
+    const proy = limpio(e.projectedPms, '') ? ` | Proy: ${limpio(e.projectedPms)} (${formatDateDisplay(e.projectedDateStr)})` : '';
+    msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Vence en ${b(`${e.diasRestantes}d`)} (${formatDateDisplay(e.nextDateStr)})${proy}\n`;
   });
 
   msg += `\n🔴 *VENCIDOS RECIENTES (1 A 15 DÍAS DE ATRASO): ${vencidosRec.length}*\n`;
   vencidosRec.slice(0, 20).forEach((e) => {
-    msg += `• *${e.equipo}* (${e.area})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Atraso: *${Math.abs(e.diasRestantes)}d* | Reagendar: ${e.projectedPms} (${formatDateDisplay(e.projectedDateStr)})\n`;
+    const reag = limpio(e.projectedPms, '') ? ` | Reagendar: ${limpio(e.projectedPms)} (${formatDateDisplay(e.projectedDateStr)})` : '';
+    msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Atraso: ${b(`${Math.abs(e.diasRestantes)}d`)}${reag}\n`;
   });
 
   if (standByList.length > 0) {

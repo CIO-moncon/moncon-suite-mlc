@@ -15,6 +15,7 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26a';
+import { limpio, b } from './wa-texto.js?v=2026-12-26a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
   parsearExcelEnWorker,
@@ -3333,7 +3334,7 @@ function buildWhatsappDailyMessage(dateYmd) {
     const mot = o.motivoDesviacion ? ` · ${o.motivoDesviacion}` : '';
     if (o.estadoSAP === 'PENDIENTE' && !o.tieneAdjunto) return `Pendiente de notificación y anexo${mot}`;
     if (o.estadoSAP === 'PENDIENTE' && o.tieneAdjunto) return `Pendiente de notificación en SAP${mot}`;
-    return `${o.estadoSAP} · Falta anexo adjunto${mot}`;
+    return `${limpio(o.estadoSAP, 'Sin estado')} · Falta anexo adjunto${mot}`;
   };
 
   const consolidadoTxt = k.consolidadoPct !== null
@@ -3359,7 +3360,7 @@ function buildWhatsappDailyMessage(dateYmd) {
         `Según las actividades realizadas el día de hoy, los siguientes ${completas.length === 1 ? 'equipo se encuentra' : `${completas.length} equipos se encuentran`} debidamente notificados y con su anexo técnico adjunto en SAP:`
       );
       completas.forEach((o) => {
-        lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [${o.estadoSAP} · 📎Anexo OK${formatTipoTag(o)}]`);
+        lines.push(`• ${b(o.area, 'Sin área')} · ${limpio(o.tagEquipo, 'sin equipo')} (OM ${limpio(o.numeroOrden, 'sin número')}) — ${limpio(o.descripcionTrabajo, 'Actividad SAP')} [${limpio(o.estadoSAP)} · 📎Anexo OK${formatTipoTag(o)}]`);
       });
     }
 
@@ -3376,7 +3377,7 @@ function buildWhatsappDailyMessage(dateYmd) {
         `Por otra parte, ${pendientes.length === 1 ? 'el siguiente equipo queda pendiente' : `los siguientes ${pendientes.length} equipos quedan pendientes`} de ${motivoBloque}. El día de mañana se subirá y pondrá todo al día sin falta:`
       );
       pendientes.forEach((o) => {
-        lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [⚠️ ${formatPendienteDetalle(o)}${formatTipoTag(o)}]`);
+        lines.push(`• ${b(o.area, 'Sin área')} · ${limpio(o.tagEquipo, 'sin equipo')} (OM ${limpio(o.numeroOrden, 'sin número')}) — ${limpio(o.descripcionTrabajo, 'Actividad SAP')} [⚠️ ${formatPendienteDetalle(o)}${formatTipoTag(o)}]`);
       });
     }
   }
