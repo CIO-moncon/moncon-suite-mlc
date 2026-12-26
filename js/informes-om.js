@@ -11,7 +11,7 @@ import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToL
 import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ex';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ey';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26d';
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
@@ -28,7 +28,7 @@ import {
   combinarHistorial,
   filtrarActivosPorCiclo,
   contarActivosPorCiclo
-} from './informes-om-core.js?v=2026-12-26ex';
+} from './informes-om-core.js?v=2026-12-26ey';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';

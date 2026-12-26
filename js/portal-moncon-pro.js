@@ -7,7 +7,7 @@
 
 import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ex';
+import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ey';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 

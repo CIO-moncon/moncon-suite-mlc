@@ -45,7 +45,7 @@ import {
   construirLecturaDynamox,
   fechaHoraDescargaIso,
   esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-26ex';
+} from './dynamox-core.js?v=2026-12-26ey';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';

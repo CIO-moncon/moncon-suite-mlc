@@ -11,7 +11,7 @@ import {
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ex';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ey';
 import {
   getPendingReports,
   recoverStuckSyncingReports,

@@ -358,7 +358,9 @@ export function registrosVibracionDynamox(lecturas = [], sensores = []) {
     if (!l || typeof l !== 'object') return;
     const fecha = parseFlexibleDate(l.fechaIso || l.fecha || l.lastCollection || l.fechaLectura || l.fechaUltimaDescarga);
     if (!fecha) return;
-    const vib = numeroDynamox(l.rms ?? l.velocidad ?? l.vibracion ?? l.rmsVelocidad ?? l.valor);
+    // Día con el equipo detenido: su vibración no cuenta (un `rms` viejo de cuando
+    // andaba puede seguir guardado, porque el import nunca borra campos).
+    const vib = l.equipoDetenido === true ? null : numeroDynamox(l.rms ?? l.velocidad ?? l.vibracion ?? l.rmsVelocidad ?? l.valor);
     const temp = numeroDynamox(l.temperatura ?? l.temp);
     if (vib === null && temp === null) return;
     const sid = String(l.idSensor || l.sensor || '').trim().toUpperCase();

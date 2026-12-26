@@ -10,7 +10,7 @@
 import { db, ref } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-26ex';
+import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-26ey';
 import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-26dx';
 import {
   METRICAS_TENDENCIA, leerCsvTendencia, sugerirMetrica, pistasDelNombre, candidatosSensor,
