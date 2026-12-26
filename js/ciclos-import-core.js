@@ -7,13 +7,13 @@
 // No importa Firebase ni toca el DOM.
 // ============================================================================
 
-import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26ax';
+import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26bx';
 import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-26bx';
 import {
   llaveCiclos,
   normalizarFechaIso,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26ax';
+} from './import-incremental-core.js?v=2026-12-26bx';
 
 const HOJAS_OMITIDAS = new Set(['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e']);
 

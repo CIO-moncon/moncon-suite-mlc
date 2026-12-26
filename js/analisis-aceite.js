@@ -20,14 +20,14 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26ax';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26ax';
+} from './import-incremental.js?v=2026-12-26bx';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26bx';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-25e';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
 
 window.MonconAceiteOcr = {

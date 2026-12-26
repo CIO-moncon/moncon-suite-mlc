@@ -15,7 +15,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
 import { debounce } from './utils.js?v=2026-12-22f';
 import {
   parsearExcelEnWorker,
@@ -24,8 +24,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26ax';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26ax';
+} from './import-incremental.js?v=2026-12-26bx';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26bx';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -45,7 +45,7 @@ import {
   construirLecturaDynamox,
   fechaHoraDescargaIso,
   esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-26bx';
+} from './dynamox-core.js?v=2026-12-26cx';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';

@@ -7,7 +7,7 @@
 // - Calcula huellas SHA-256 canónicas y compara contra índice de huellas.
 // ============================================================================
 
-import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-26ax';
+import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-26bx';
 
 export function sanearLlaveRtdb(raw) {
   return String(raw == null ? '' : raw)

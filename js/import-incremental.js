@@ -48,7 +48,7 @@ import {
   fusionarResumenEquipo,
   partirEnLotes,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26ax';
+} from './import-incremental-core.js?v=2026-12-26bx';
 
 export {
   sanearLlaveRtdb,
@@ -94,7 +94,7 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
         reject(new Error('Web Workers no soportados en este navegador.'));
         return;
       }
-      const worker = new Worker('./js/workers/excel-import.worker.js?v=2026-12-18a');
+      const worker = new Worker('./js/workers/excel-import.worker.js?v=2026-12-26ax');
       const id = ++workerSeq;
       worker.onmessage = (ev) => {
         worker.terminate();

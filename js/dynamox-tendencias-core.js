@@ -12,8 +12,8 @@
 // El CSV del espectro ("Frequency (CPM)") se reconoce y se rechaza aquí.
 // ============================================================================
 
-import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26ax';
-import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26ax';
+import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26bx';
+import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26bx';
 
 export const METRICAS_TENDENCIA = {
   velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },

@@ -17,8 +17,8 @@ import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-26b';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-26a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-23a';
-import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26ax';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
+import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26bx';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r05';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
 

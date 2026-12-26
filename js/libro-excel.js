@@ -6,9 +6,9 @@
 // más de 60 s, lee en el hilo principal como antes. Sin Firebase ni DOM.
 // ============================================================================
 
-import { pasarLibroFecha1904A1900 } from './fechas-excel.js?v=2026-12-26ax';
+import { pasarLibroFecha1904A1900 } from './fechas-excel.js?v=2026-12-26bx';
 
-const RUTA_WORKER = './js/workers/libro-excel.worker.js?v=2026-12-22a';
+const RUTA_WORKER = './js/workers/libro-excel.worker.js?v=2026-12-26ax';
 const LIMITE_MS = 60000;
 let secuencia = 0;
 
