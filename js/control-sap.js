@@ -15,7 +15,7 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
-import { limpio, b } from './wa-texto.js?v=2026-12-26a';
+import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26a';
 import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
@@ -3217,9 +3217,19 @@ function getOrderClosureDateYMD(o) {
   return getOrderDateYMD(o);
 }
 
+// Compromiso de regularización para los pendientes: opcional y editable en la
+// ventana de WhatsApp (antes iba siempre fijo: "mañana se subirá… sin falta").
+const WA_COMPROMISO_KEY = 'moncon_sap_wa_compromiso_v1';
+const WA_COMPROMISO_DEFECTO = 'Lo pendiente se regulariza en la próxima jornada.';
+function compromisoWhatsapp() {
+  const chk = document.getElementById('waCompromisoChk');
+  const txt = document.getElementById('waCompromisoTxt');
+  if (!chk || !chk.checked) return '';
+  return (txt && txt.value.trim()) || WA_COMPROMISO_DEFECTO;
+}
+
 function buildWhatsappDailyMessage(dateYmd) {
   const ymd = dateYmd || formatDateLocal(new Date());
-  const dateCl = formatDateCL(ymd);
   const pms = currentPmsCode(new Date(ymd + 'T00:00:00'));
   const period = getPeriodOrders();
   const k = computeKpis(period);
@@ -3244,60 +3254,6 @@ function buildWhatsappDailyMessage(dateYmd) {
 
   // Grupo 2: Pendientes de notificación y/o carga de anexo
   const pendientes = dayOrders.filter((o) => !((o.estadoSAP === 'CTEC' || o.estadoSAP === 'NOTI') && o.tieneAdjunto));
-
-  const formatTipoTag = (o) => (o.tipoOrden === 'EMERGENTE' ? ' ⚡EMERG' : '');
-
-  const formatPendienteDetalle = (o) => {
-    const mot = o.motivoDesviacion ? ` · ${o.motivoDesviacion}` : '';
-    if (o.estadoSAP === 'PENDIENTE' && !o.tieneAdjunto) return `Pendiente de notificación y anexo${mot}`;
-    if (o.estadoSAP === 'PENDIENTE' && o.tieneAdjunto) return `Pendiente de notificación en SAP${mot}`;
-    return `${limpio(o.estadoSAP, 'Sin estado')} · Falta anexo adjunto${mot}`;
-  };
-
-  const consolidadoTxt = k.consolidadoPct !== null
-    ? `*${k.consolidadoPct.toFixed(1)}%* (${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. vs ${k.pmsTotal} prog.)`
-    : `*${k.consolidadoExec} OM*`;
-
-  const lines = [
-    `*RESUMEN DIARIO DE GESTIÓN SAP · MONCON*`,
-    `📅 Fecha: *${dateCl}* (${pms})`,
-    `🏭 Planta: ${(CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || 'Mina Los Colorados'}`,
-    ``
-  ];
-
-  if (!dayOrders.length) {
-    lines.push(`Estimada jefatura, a la fecha (${dateCl}) no se registran actividades asociadas a esta jornada en Control SAP.`);
-  } else {
-    lines.push(`Estimada jefatura, se informa el detalle de las *${dayOrders.length} actividades* correspondientes al día de hoy (*${dateCl}*):`);
-
-    if (completas.length) {
-      lines.push(
-        ``,
-        `*✅ NOTIFICADAS CON ANEXO ADJUNTO (${completas.length} de ${dayOrders.length})*`,
-        `Según las actividades realizadas el día de hoy, los siguientes ${completas.length === 1 ? 'equipo se encuentra' : `${completas.length} equipos se encuentran`} debidamente notificados y con su anexo técnico adjunto en SAP:`
-      );
-      completas.forEach((o) => {
-        lines.push(`• ${b(o.area, 'Sin área')} · ${limpio(o.tagEquipo, 'sin equipo')} (OM ${limpio(o.numeroOrden, 'sin número')}) — ${limpio(o.descripcionTrabajo, 'Actividad SAP')} [${limpio(o.estadoSAP)} · 📎Anexo OK${formatTipoTag(o)}]`);
-      });
-    }
-
-    if (pendientes.length) {
-      const faltaNotifCount = pendientes.filter((o) => o.estadoSAP === 'PENDIENTE').length;
-      const faltaAnexoCount = pendientes.filter((o) => (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto).length;
-      let motivoBloque = 'notificación y/o carga de anexo en SAP';
-      if (faltaNotifCount > 0 && faltaAnexoCount === 0) motivoBloque = 'notificación en SAP';
-      else if (faltaNotifCount === 0 && faltaAnexoCount > 0) motivoBloque = 'carga de anexo técnico en SAP';
-
-      lines.push(
-        ``,
-        `*⏳ PENDIENTES DE REGULARIZACIÓN (${pendientes.length} de ${dayOrders.length})*`,
-        `Por otra parte, ${pendientes.length === 1 ? 'el siguiente equipo queda pendiente' : `los siguientes ${pendientes.length} equipos quedan pendientes`} de ${motivoBloque}. El día de mañana se subirá y pondrá todo al día sin falta:`
-      );
-      pendientes.forEach((o) => {
-        lines.push(`• ${b(o.area, 'Sin área')} · ${limpio(o.tagEquipo, 'sin equipo')} (OM ${limpio(o.numeroOrden, 'sin número')}) — ${limpio(o.descripcionTrabajo, 'Actividad SAP')} [⚠️ ${formatPendienteDetalle(o)}${formatTipoTag(o)}]`);
-      });
-    }
-  }
 
   const normalizeAnyDateYMD = (val) => {
     if (val == null || val === '') return '';
@@ -3350,48 +3306,21 @@ function buildWhatsappDailyMessage(dateYmd) {
     })
     .sort((a, b) => String(a.area || '').localeCompare(String(b.area || ''), 'es') || String(a.equipo || '').localeCompare(String(b.equipo || '')));
 
-  if (dayHallazgos.length) {
-    const scopeTitle = hallScope === 'ACTIVE'
-      ? 'ACTIVIDADES FUERA DE RUTA Y HALLAZGOS ACTIVOS'
-      : (hallScope === 'WEEK'
-        ? `ACTIVIDADES FUERA DE RUTA Y HALLAZGOS (${pms})`
-        : 'ACTIVIDADES FUERA DE RUTA Y HALLAZGOS DEL DÍA');
-    lines.push(
-      ``,
-      `*🔎 ${scopeTitle} (${dayHallazgos.length})*`,
-      `Adicionalmente, en actividades fuera de ruta / inspecciones se registran los siguientes hallazgos:`
-    );
-    dayHallazgos.forEach((h) => {
-      const eq = String(h.equipo || h.mh || 'Equipo').trim().toUpperCase();
-      const areaH = String(h.area || 'Planta').trim();
-      const sev = String(h.severidad || h.criticidad || '').trim().toUpperCase();
-      const sevTag = sev ? ` [${sev}]` : '';
-      const comp = String(h.componente || '').trim();
-      const rawDesc = String(h.descripcion || h.hallazgo || h.detalle || h.titulo || 'Hallazgo registrado en terreno').replace(/\s+/g, ' ').trim();
-      const resumenBreve = rawDesc.length > 110 ? `${rawDesc.slice(0, 107).trim()}…` : rawDesc;
-      const aviso = String(h.aviso || h.numeroAviso || h.avisoSap || '').trim();
-      const avisoTxt = aviso ? ` · *Aviso SAP: ${aviso}*` : '';
-      lines.push(`• *${areaH}* · ${eq}${comp ? ` (${comp})` : ''}${sevTag}: ${resumenBreve}${avisoTxt}`);
-    });
-  } else {
-    lines.push(
-      ``,
-      `*🔎 ACTIVIDADES FUERA DE RUTA Y HALLAZGOS DEL DÍA*`,
-      `• Sin hallazgos registrados con fecha ${dateCl}.`
-    );
-  }
-
-  lines.push(
-    ``,
-    `*📊 AVANCE ACUMULADO DEL PERÍODO*`,
-    `• Adherencia Programa (OM 3*): *${k.pmsTotal > 0 ? k.adherenciaPct.toFixed(1) + '%' : '—'}* (${k.pmsExec}/${k.pmsTotal})`,
-    `• Consolidado Ejecutado vs Prog.: ${consolidadoTxt}`,
-    `• Adjuntos Técnicos: *${k.notifiedTotal > 0 ? k.adjuntosPct.toFixed(1) + '%' : '—'}* (${k.withAttachment} OK · ${k.withoutAttachment} pend.)`,
-    `• Cierres CTEC: *${k.ctecTotal}* · Emergentes: *${k.emergentesTotal}* · Reprog.: *${k.reprogTotal}*`
-  );
+  // Texto armado en js/reportes-wa.js: un dato por línea, sin prosa de relleno,
+  // concordancia singular/plural y el compromiso de regularización es opcional.
+  const text = textoControlSapWa({
+    planta: (CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || '',
+    fecha: ymd,
+    semana: pms,
+    ordenes: dayOrders,
+    hallazgos: dayHallazgos,
+    alcanceHallazgos: hallScope,
+    kpis: k,
+    compromiso: compromisoWhatsapp()
+  });
 
   return {
-    text: lines.join('\n'),
+    text,
     count: completas.length,
     pendientesCount: pendientes.length,
     hallazgosCount: dayHallazgos.length,
@@ -3407,7 +3336,7 @@ function updateWhatsappPreview() {
   if (ta) ta.value = text;
   const badge = document.getElementById('waCountBadge');
   if (badge) {
-    badge.textContent = `${totalDay} OM del día (${count} OK · ${pendientesCount} pend.) · ${hallazgosCount} hallazgo(s)`;
+    badge.textContent = `${totalDay} OM del día (${count} OK · ${pendientesCount} pend.) · ${hallazgosCount} ${hallazgosCount === 1 ? 'hallazgo' : 'hallazgos'}`;
   }
 }
 
@@ -3431,6 +3360,24 @@ async function openWhatsappModal() {
   document.getElementById('btnWhatsappReport')?.addEventListener('click', openWhatsappModal);
   document.getElementById('waDateInput')?.addEventListener('change', updateWhatsappPreview);
   document.getElementById('waHallazgosScope')?.addEventListener('change', updateWhatsappPreview);
+  // Compromiso opcional para los pendientes: casilla + texto editable, recordados en este equipo.
+  (() => {
+    const chk = document.getElementById('waCompromisoChk');
+    const txt = document.getElementById('waCompromisoTxt');
+    if (!chk || !txt) return;
+    let guardado = {};
+    try { guardado = JSON.parse(localStorage.getItem(WA_COMPROMISO_KEY) || '{}') || {}; } catch (_) {}
+    chk.checked = !!guardado.activo;
+    txt.value = guardado.texto || WA_COMPROMISO_DEFECTO;
+    txt.classList.toggle('hidden', !chk.checked);
+    const guardar = () => {
+      txt.classList.toggle('hidden', !chk.checked);
+      try { localStorage.setItem(WA_COMPROMISO_KEY, JSON.stringify({ activo: chk.checked, texto: txt.value.trim() })); } catch (_) {}
+      updateWhatsappPreview();
+    };
+    chk.addEventListener('change', guardar);
+    txt.addEventListener('input', guardar);
+  })();
   document.getElementById('btnCopyWhatsapp')?.addEventListener('click', async () => {
     const ta = document.getElementById('waPreviewText');
     const txt = (ta && ta.value) || '';
@@ -3465,6 +3412,14 @@ async function openWhatsappModal() {
   document.getElementById('btnOpenWhatsappWeb')?.addEventListener('click', () => {
     const txt = document.getElementById('waPreviewText')?.value || '';
     if (!txt) return;
+    // En el teléfono se usa compartir del sistema; un enlace wa.me muy largo se corta en algunos navegadores.
+    if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent || '')) {
+      navigator.share({ text: txt }).catch(() => {});
+      return;
+    }
+    if (encodeURIComponent(txt).length > 3500) {
+      toast('El reporte es largo para abrirlo directo en WhatsApp: usa «Copiar» y pégalo en el chat.', 'warning');
+    }
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
   });
   document.getElementById('btnExportPdfConsolidado')?.addEventListener('click', exportExecutiveSapPdf);
