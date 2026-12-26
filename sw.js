@@ -3,10 +3,13 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r39';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r40';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
-// Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran al publicar.
-const CDN_CACHE = 'moncon-cdn-v1';
+// Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
+// publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
+// borra las moncon-cdn-* anteriores (v1 podía guardar respuestas opacas con error).
+const CDN_VERSION = 2;
+const CDN_CACHE = `moncon-cdn-v${CDN_VERSION}`;
 const APP_SHELL_URLS = [
   './index.html',
   './ciclos.html',
@@ -56,7 +59,7 @@ const APP_SHELL_URLS = [
   './css/vendor/hark-cards.css?v=2026-12-18a',
   './css/tailwind.min.css?v=2026-12-26ag1',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-26r30',
+  './js/terreno.js?v=2026-12-26r31',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-22f',
   './js/pancha-widget.js?v=2026-12-21a',
@@ -84,6 +87,7 @@ const APP_SHELL_URLS = [
   // Helpers de reportes (WhatsApp y PDF), puros y compartidos por varios módulos
   './js/wa-texto.js?v=2026-12-26b',
   './js/formato-cl.js?v=2026-12-26c',
+  './js/vendor-loader.js?v=2026-12-26a',
   './js/reportes-wa.js?v=2026-12-26c'
 ];
 
@@ -174,7 +178,8 @@ self.addEventListener('fetch', (event) => {
   if (isAllowedCdn && /\d+\.\d+\.\d+/.test(url.pathname)) {
     event.respondWith(
       caches.open(CDN_CACHE).then((cache) => cache.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+        // Solo respuestas correctas y legibles: una opaca puede ser un 404/500 y quedaría para siempre.
+        if (res && res.ok) cache.put(req, res.clone());
         return res;
       }).catch(() => new Response('', { status: 503, statusText: 'Offline' }))))
         .catch(() => new Response('', { status: 503, statusText: 'Offline' }))

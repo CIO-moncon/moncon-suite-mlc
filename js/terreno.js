@@ -22,6 +22,7 @@ import {
   registerBackgroundSync
 } from './terreno-sync.js?v=2026-12-26ey';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r29';
+import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
 // Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -957,18 +958,13 @@ async function handleSubmit(e) {
 function loadLeafletOnDemand() {
   if (window.L) return Promise.resolve(window.L);
   if (leafletLoadingPromise) return leafletLoadingPromise;
-  leafletLoadingPromise = new Promise((resolve, reject) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-    document.head.appendChild(css);
-
-    const js = document.createElement('script');
-    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    js.onload = () => resolve(window.L);
-    js.onerror = () => reject(new Error('No se pudo cargar el mapa (requiere conexión).'));
-    document.head.appendChild(js);
-  });
+  // Leaflet con SRI y crossorigin vía loadVendor (antes <script> sin integrity: respuesta
+  // opaca que el SW guardaba aunque fuera un error y dejaba el mapa roto).
+  leafletLoadingPromise = ensureLeaflet()
+    .catch((err) => {
+      leafletLoadingPromise = null;
+      throw new Error('No se pudo cargar el mapa (requiere conexión).', { cause: err });
+    });
   return leafletLoadingPromise;
 }
 

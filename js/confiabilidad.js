@@ -11,7 +11,7 @@ import {
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
 } from './rtdb-lectura.js?v=2026-12-22j';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { escapeHtml as esc, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
 import {
   TARIFAS_HORA_DEFECTO,
@@ -21,7 +21,7 @@ import {
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-26r29';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26d';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';

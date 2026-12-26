@@ -62,6 +62,14 @@ const VENDORS = {
     url: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js',
     integrity: 'sha384-qb0Xhi7LLYpvW1HCK6oMrmDLSY9sy7vwm6ZlV6KjtrlL9yg30+YN4neTwnmX+Kp8'
   },
+  // Leaflet 1.9.4 (BSD-2-Clause): mapas de Terreno. SRI publicado en leafletjs.com/download.
+  leaflet: {
+    global: 'L',
+    url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=',
+    cssUrl: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    cssIntegrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='
+  },
   uplot: {
     global: 'uPlot',
     url: 'https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js',
@@ -88,14 +96,17 @@ export function loadVendor(name) {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = cfg.cssUrl;
+      // CORS siempre: respuesta legible (no opaca), así el SW solo guarda descargas correctas.
+      link.crossOrigin = 'anonymous';
+      if (cfg.cssIntegrity) link.integrity = cfg.cssIntegrity;
       document.head.appendChild(link);
     }
     const script = document.createElement('script');
     script.src = cfg.url;
-    if (cfg.integrity) {
-      script.integrity = cfg.integrity;
-      script.crossOrigin = 'anonymous';
-    }
+    // CORS siempre (los CDN usados envían Access-Control-Allow-Origin: *): sin respuestas
+    // opacas, el SW puede comprobar res.ok antes de guardar en caché.
+    script.crossOrigin = 'anonymous';
+    if (cfg.integrity) script.integrity = cfg.integrity;
     script.onload = () => {
       failedAt.delete(name);
       resolve(window[cfg.global]);
@@ -118,6 +129,7 @@ export const ensureTesseract = () => loadVendor('tesseract');
 export const ensureDexie = () => loadVendor('dexie');
 export const ensureUPlot = () => loadVendor('uplot');
 export const ensureLeafletHeat = () => loadVendor('leafletHeat');
+export const ensureLeaflet = () => loadVendor('leaflet');
 
 // jsPDF (~93 KB gzip) solo se descarga al exportar un PDF (js/pdf-report.js).
 export const ensureJsPDF = () => loadVendor('jspdf');
