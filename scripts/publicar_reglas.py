@@ -45,6 +45,8 @@ def storage(headers, modo):
         lista = requests.get(f"{RULES_API}/projects/{proyecto}/releases", headers=headers, timeout=60)
         nombres = [x.get("name", "") for x in (lista.json().get("releases", []) if lista.ok else [])]
         print(f"Storage: releases en el proyecto ({lista.status_code}): {', '.join(n.split('/releases/')[-1] for n in nombres) or '-'}")
+        b = requests.get(f"https://storage.googleapis.com/storage/v1/b/{bucket}", headers=headers, timeout=60)
+        print(f"Storage: bucket {bucket} -> {b.status_code} {b.json().get('location', '') if b.ok else b.text[:200]}")
         alt = [n for n in nombres if "firebase.storage/" in n]
         if alt:
             rel = alt[0]
