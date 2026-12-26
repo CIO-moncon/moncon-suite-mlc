@@ -49,7 +49,7 @@ import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
-import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26a';
+import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26b';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {

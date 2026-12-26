@@ -5,7 +5,7 @@
 // (Criticidad de Proceso A/B/C × Condición) y consolidación de alcance.
 // ============================================================================
 
-import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r04';
+import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r05';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },

@@ -10,7 +10,7 @@
 //     "undefined"), negritas que siempre se cierran y tope "… y N más".
 // ============================================================================
 
-import { limpio, b, cerrar, plural, cortarEnPalabra, encabezadoWa, conTope } from './wa-texto.js?v=2026-12-26a';
+import { limpio, b, cerrar, plural, cortarEnPalabra, encabezadoWa, conTope } from './wa-texto.js?v=2026-12-26b';
 import { fechaCL, pctCL, numCL, textoCL } from './formato-cl.js?v=2026-12-26a';
 
 const SANGRIA = '   ';
