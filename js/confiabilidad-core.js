@@ -254,7 +254,8 @@ export function calcularRoiFallasEvitadas(hallazgos = [], tarifas = TARIFAS_HORA
   const leadTimes = [];
 
   for (const h of cerrados) {
-    const sev = String(h.severidad || '').toUpperCase();
+    // Sin tildes: "CRÍTICA" es CRITICA (antes no calzaba con /CRITIC/ y no contaba).
+    const sev = String(h.severidad || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const esEvitada = h.fallaEvitada === true
       || (h.fallaEvitada !== false && h.resultadoIntervencion !== 'falsa_alarma' && /CRITIC|ALTA|A1|A2/.test(sev));
     if (!esEvitada) continue;

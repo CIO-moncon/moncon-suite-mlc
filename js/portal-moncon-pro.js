@@ -5,7 +5,8 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
+import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r31';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ey';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
@@ -66,7 +67,7 @@ function mountPortalWidgets() {
       <div id="proMhResults" role="listbox" aria-label="Equipos encontrados" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-md bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
       <p id="proMhStatus" class="sr-only" role="status" aria-live="polite"></p>
     </div>
-    <div class="portal-search-bar__stats shrink-0" title="Calculado desde hallazgos críticos/alerta cerrados y marcados como falla evitada">
+    <div class="portal-search-bar__stats shrink-0" title="Mismo cálculo que Confiabilidad (últimos 365 días): hallazgos cerrados marcados como falla evitada, o críticos/altos cerrados que no se marcaron como falsa alarma">
       <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 font-semibold text-[11px]">
         <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
         <span>Fallas evitadas: <strong id="proAvoidedCount" class="tabular-nums">—</strong> (<span id="proAvoidedHours" class="tabular-nums">—</span>)</span>
@@ -303,25 +304,35 @@ function renderMonconProAnalytics() {
     }
   }
 
-  // 2. Valor MONCON: Fallas Evitadas
-  const normToken = (v) => String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Lista única de estados cerrados (umbrales-norma.js).
-  const RELEVANT_CRIT = new Set(['CRITICO', 'CRITICA', 'ALERTA', 'ALTA', 'MEDIA', 'A1', 'A2']);
-  const avoided = allH.filter((h) => {
-    const crit = normToken(h.criticidad || h.severidad || h.prioridad);
-    return h.fallaEvitada === true || (!esHallazgoAbierto(h) && RELEVANT_CRIT.has(crit));
-  });
-  const totalHours = avoided.reduce((acc, h) => {
-    const explicit = Number(h.horasEvitadas);
-    if (Number.isFinite(explicit) && explicit > 0) return acc + explicit;
-    const crit = normToken(h.criticidad || h.severidad || h.prioridad);
-    return acc + (crit === 'CRITICO' || crit === 'CRITICA' || crit === 'A2' ? 8 : 4);
-  }, 0);
-
+  // 2. Valor MONCON: Fallas Evitadas — misma regla que Confiabilidad
+  // (calcularRoiFallasEvitadas): respeta fallaEvitada === false y falsa_alarma.
+  const fe = fallasEvitadasPortal(allH);
+  if (!fe) return; // sin hallazgos cargados: no pisar el valor con un 0
+  fallasEvitadasCalculadas = true;
   const avCount = document.getElementById('proAvoidedCount');
   const avHours = document.getElementById('proAvoidedHours');
-  if (avCount) avCount.textContent = String(avoided.length);
-  if (avHours) avHours.textContent = `${totalHours} h`;
+  if (avCount) avCount.textContent = String(fe.totalCasos);
+  if (avHours) avHours.textContent = `${fe.totalHoras} h`;
+}
+
+let fallasEvitadasCalculadas = false;
+const DIAS_VENTANA_FALLAS_EVITADAS = 365; // periodo por defecto de Confiabilidad
+
+/**
+ * Fallas evitadas del portal con el cálculo de Confiabilidad. El equipo se
+ * normaliza con normalizarCodigoMh y la severidad sale de severidad, criticidad
+ * o prioridad (sin tildes). Devuelve null si no hay hallazgos con MH.
+ */
+export function fallasEvitadasPortal(hallazgos = [], { ahora = Date.now(), dias = DIAS_VENTANA_FALLAS_EVITADAS } = {}) {
+  const d = new Date(ahora - dias * 86400000);
+  const desde = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const sinTilde = (v) => String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lista = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || {}))
+    .filter((h) => h && typeof h === 'object')
+    .map((h) => ({ ...h, equipo: normalizarCodigoMh(h.equipo || h.mh), severidad: sinTilde(h.severidad || h.criticidad || h.prioridad) }))
+    .filter((h) => h.equipo && !(h.fechaDeteccion && String(h.fechaDeteccion).slice(0, 10) < desde));
+  if (!lista.length) return null;
+  return calcularRoiFallasEvitadas(lista);
 }
 
 function startMonconPro() {
@@ -332,6 +343,9 @@ function startMonconPro() {
     const k = val || {};
     const avCount = document.getElementById('proAvoidedCount');
     const avHours = document.getElementById('proAvoidedHours');
+    // kpis_portal_v1.fallasEvitadas/horasEvitadas solo como valor inicial: cuando hay
+    // hallazgos, manda el cálculo de Confiabilidad (no se pisa con otra regla).
+    if (fallasEvitadasCalculadas) return;
     if (avCount && k.fallasEvitadas !== undefined) avCount.textContent = String(k.fallasEvitadas);
     if (avHours && k.horasEvitadas !== undefined) avHours.textContent = `${k.horasEvitadas} h`;
   });
