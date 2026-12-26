@@ -11,6 +11,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef, textoCL } from './formato-cl.js?v=2026-12-26b';
+import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26a';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
@@ -1993,19 +1994,30 @@ function evaluateAndRender360(data) {
   if ($('coBadActorsSection')) $('coBadActorsSection').classList.add('no-print');
 
   // Guardar resumen de texto plano para WhatsApp
-  currentData.summaryText = [
-    `*RESUMEN 360° EQUIPO ${mh}* (${(asset && asset.area) || 'MLC'})`,
-    `• Salud Integral: *${(!hasVib && !hasOil) ? 'SIN DATOS' : `${score}/100`}* (${badgeEl.textContent})`,
-    `• Ciclo: ${cycleDays} días`,
-    `• Hallazgos activos: ${activeHall.length}`,
-    `• SAP pendientes: ${pendingSap.length} / ${sapOrders.length}`,
-    `• Vibraciones/Temp: ${$('kpiVibVal').textContent}`,
-    `• Análisis Aceite: ${$('kpiOilVal').textContent}`,
-    `• RUL Estimado: ${$('kpiRulVal') ? $('kpiRulVal').textContent : '—'}`,
-    ...(latestDecision ? [`• Decisión: *${latestDecision.titulo}* (confianza ${latestDecision.confianza.toLowerCase()})`] : []),
-    `*Recomendaciones:*`,
-    ...actions.map((a) => `- ${a.replace(/<[^>]+>/g, '')}`)
-  ].join('\n');
+  // Texto armado en js/reportes-wa.js: una variable por línea con su unidad,
+  // coma decimal y sin entidades HTML (&amp;) en las recomendaciones.
+  currentData.summaryText = textoCentro360Wa({
+    mh,
+    area: asset && asset.area,
+    salud: (!hasVib && !hasOil) ? null : score,
+    estado: badgeEl.textContent,
+    cicloDias: cycleDays,
+    hallazgosActivos: activeHall.length,
+    sapPendientes: pendingSap.length,
+    sapTotal: sapOrders.length,
+    vibracion: maxVib,
+    temperatura: maxTemp,
+    textoVib: $('kpiVibVal').textContent,
+    aceite: oilSummaryParts.slice(0, 3).map((p) => {
+      const i = p.lastIndexOf('=');
+      const { nombre, unidad } = separarUnidad(p.slice(0, i));
+      return { nombre, unidad, valor: Number(p.slice(i + 1)) };
+    }),
+    textoAceite: $('kpiOilVal').textContent,
+    rul: $('kpiRulVal') ? $('kpiRulVal').textContent : '',
+    decision: latestDecision ? { titulo: latestDecision.titulo, confianza: latestDecision.confianza } : null,
+    recomendaciones: actions
+  });
 }
 
 function renderDecision(r) {
