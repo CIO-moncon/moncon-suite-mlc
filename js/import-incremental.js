@@ -3,9 +3,9 @@
 // ----------------------------------------------------------------------------
 // - Parsea Excel en Web Worker (SheetJS CE, Apache 2.0).
 // - Deduplica archivos por SHA-256 contra `importaciones/`.
-// - Descarga solo el índice `*_huellas_v2` y sube ÚNICAMENTE las filas cuya
-//   llave no existe, con `update()` multiruta en lotes de máximo 500. Las
-//   llaves existentes nunca se sobrescriben (regla de Excel históricos).
+// - Descarga solo el índice `*_huellas_v2`; las llaves nuevas se suben
+//   completas y en las existentes solo los campos que cambiaron (un vacío
+//   nunca borra), con `update()` multiruta en lotes de máximo 500.
 // - Guarda bitácora en `importaciones/{id}` con estado anterior para Deshacer.
 // - Actualiza `equipos_resumen_v1/{mh}` solo para los equipos afectados.
 // ============================================================================
@@ -181,11 +181,11 @@ export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 4
 }
 
 /**
- * Vista previa de una importación de Excel histórico. Regla: solo se agregan
- * las llaves que NO existen. Se lee el índice de huellas (llave → huella) y,
- * para las candidatas a nuevas, se confirma una por una en el nodo de
- * registros (solo esas llaves). Lo que ya existe queda en `yaExistian` y no
- * se escribe nunca.
+ * Vista previa de una importación de Excel histórico. Se lee el índice de
+ * huellas (llave → huella) y, para las candidatas a nuevas, se confirma en el
+ * nodo de registros (solo esas llaves). Las existentes con otra huella se leen
+ * por llave y quedan en `modificadas` con solo los campos que cambiaron; las
+ * iguales, en `yaExistian`.
  */
 export async function prepararVistaPreviaIncremental(items, nodoHuellas, nodoRegistros) {
   const huellas = await descargarHuellas(nodoHuellas);
@@ -273,7 +273,8 @@ export async function actualizarUltimaMedicionResumen(fechasPorMh = {}) {
 }
 
 /**
- * Graba SOLO las filas nuevas con update() multiruta en lotes de máximo 500.
+ * Graba las filas nuevas completas y, en las existentes, solo los campos que
+ * cambiaron, con update() multiruta en lotes de máximo 500.
  * Las llaves que ya existían no se tocan. Nunca se hace set() de un nodo.
  */
 function avisarFaseImport(fase, datos = {}) {

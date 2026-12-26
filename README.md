@@ -337,7 +337,7 @@ La antigua consola `ruf-rul.html` quedó integrada al Centro de operaciones 360�
 > ni la inspección física. Los umbrales ISO deben validarse según la máquina y su fundación. Si no
 > se habilita el nodo dedicado, los análisis quedan en el nodo de compatibilidad de ciclos.
 
-## Importación de Excel históricos: solo se agregan registros nuevos
+## Importación de Excel históricos: nuevas completas, existentes solo campos cambiados
 
 Regla para **todas** las importaciones de Excel (Dynamox, Ciclos, Control SAP, Aceite,
 Mediciones por TAG y Hallazgos):
@@ -346,13 +346,15 @@ Mediciones por TAG y Hallazgos):
   `equipo + fecha + OM + actividad`; en SAP: `orden + operación`; en Dynamox:
   `sensor + MH + fecha y hora de descarga + tipo de dato`).
 - Antes de escribir se revisa qué llaves ya existen, leyendo solo el índice de huellas y esas
-  llaves, nunca el nodo completo.
-- Solo se agregan las llaves que **no** existen, con `update()` multiruta. Lo que ya está en la
-  base **nunca se reemplaza ni se sobrescribe**, aunque el Excel traiga otros valores para la
-  misma llave, y nunca se hace `set()` de un nodo completo.
-- La vista previa y el aviso final muestran "X nuevas, Y ya existían (omitidas)".
-- Los registros que no son MH se excluyen. Para corregir un registro ya cargado, edítalo en su
-  módulo; reimportar el Excel no lo cambia.
+  llaves (por rango cuando comparten MH o sensor), nunca el nodo completo.
+- Las llaves que **no** existen se agregan completas. En las que ya existen se escriben **solo
+  los campos que cambiaron**, comparados contra el registro guardado en la base, con `update()`
+  multiruta. Nunca se hace `set()` de un nodo completo.
+- Una celda vacía (o con solo espacios) **nunca borra** un dato existente, y los valores por
+  defecto de una fila nueva (estado PENDIENTE, adjunto, turno, realizado…) no pisan un
+  registro guardado.
+- La vista previa y el aviso final muestran "X nuevas, Z actualizadas, Y sin cambios".
+- Los registros que no son MH se excluyen.
 
 La hoja `Equipos Criticos` (si existe) se usa para marcar el flag crítico. Las hojas con nombre
 numérico (`01`, `02`, …) se interpretan como semanas; si no hay ninguna, se procesan todas las

@@ -221,18 +221,17 @@ export function llaveAceite(rec = {}) {
 
 // ============================================================================
 // REGLA DE IMPORTACIÓN DE EXCEL HISTÓRICOS (todas: Dynamox, Ciclos, SAP,
-// Aceite, Mediciones TAG, Hallazgos): SOLO SE AGREGAN registros cuya llave
-// determinista NO existe en la base. Lo que ya está nunca se reemplaza ni se
-// sobrescribe, aunque el Excel traiga otros valores para la misma llave, y
-// nunca se hace set() de un nodo completo: se escribe con update() multiruta
-// únicamente en las rutas de las llaves nuevas.
+// Aceite, Mediciones TAG, Hallazgos): llave determinista. Las llaves que NO
+// existen se agregan completas; en las que ya existen solo se escriben los
+// campos que cambiaron (camposCambiados / cambiosDeCandidata), y un vacío del
+// Excel nunca borra un dato. Nunca se hace set() de un nodo completo: se
+// escribe con update() multiruta solo en esas rutas.
 // ============================================================================
 
 /**
- * Clasifica las filas de un Excel en `nuevas` (llave inexistente) y
- * `yaExistian` (llave presente en el índice de huellas/llaves). No existen
- * "modificadas": una llave existente se omite siempre. `modificadas` y
- * `sinCambios` se mantienen solo por compatibilidad con código antiguo.
+ * Clasifica las filas de un Excel en `nuevas` (llave inexistente en el índice
+ * de huellas), `yaExistian` (misma huella) y `modificadas` (huella distinta:
+ * candidatas a actualizar campo por campo tras leer el registro guardado).
  */
 export async function compararRegistrosIncrementales(items = [], huellasExistentes = {}) {
   const nuevas = [];
