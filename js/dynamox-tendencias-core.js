@@ -241,12 +241,44 @@ export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario 
         archivo: String(archivo || ''),
         updatedBy: usuario
       };
-      if (detenido) base.equipoDetenido = true;
+      // Siempre explícito: si un CSV posterior trae el día con el equipo andando, el
+      // false reemplaza al true guardado (un campo ausente nunca borra).
+      base.equipoDetenido = detenido;
       if (metrica === 'velocidad' && !detenido) base.rms = peor;
       if (metrica === 'temperatura') base.temperatura = peor;
       if (metrica === 'aceleracion') base.aceleracionRms = peor;
       return base;
     });
+}
+
+/**
+ * Lectura diaria a comparar contra la ya guardada para el mismo día y métrica.
+ * Un segundo CSV puede cubrir solo parte del día: el máximo del día es el mayor
+ * de los dos (por eje), así un día parcial nunca baja el máximo real. El día
+ * queda "detenido" solo si ninguno de los dos archivos vio el equipo andando.
+ */
+export function fusionarLecturaDiariaTendencia(actual = {}, nuevo = {}) {
+  const a = actual && typeof actual === 'object' ? actual : {};
+  if (!Object.keys(a).length) return nuevo;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const out = { ...nuevo };
+  ['ejeX', 'ejeY', 'ejeZ'].forEach((k) => { out[k] = redondear(maxNulo(num(a[k]), num(nuevo[k]))); });
+  const peor = redondear(maxNulo(maxNulo(out.ejeX, out.ejeY), out.ejeZ));
+  out.maximo = peor;
+  const nA = Number(a.muestras);
+  if (Number.isFinite(nA) && nA > Number(nuevo.muestras || 0)) out.muestras = nA;
+  const andabaAntes = a.equipoDetenido === false || num(a.rms) !== null;
+  const detenido = Boolean(nuevo.equipoDetenido) && !andabaAntes;
+  out.equipoDetenido = detenido;
+  // Ausente equivale a "no detenido": no se agrega un false a días que nunca lo tuvieron.
+  if (!detenido && a.equipoDetenido === undefined) delete out.equipoDetenido;
+  if (nuevo.metrica === 'velocidad') {
+    if (detenido) delete out.rms;
+    else out.rms = peor;
+  }
+  if (nuevo.metrica === 'temperatura') out.temperatura = peor;
+  if (nuevo.metrica === 'aceleracion') out.aceleracionRms = peor;
+  return out;
 }
 
 const SUFIJO_ARCHIVO = { velocidad: 'vel', aceleracion: 'acel', temperatura: 'temp' };

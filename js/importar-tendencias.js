@@ -25,7 +25,8 @@ import {
   sugerirMetrica,
   pistasDelNombre,
   candidatosSensor,
-  lecturasDiariasTendencia
+  lecturasDiariasTendencia,
+  fusionarLecturaDiariaTendencia
 } from './dynamox-tendencias-core.js?v=2026-12-26bx';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -233,7 +234,10 @@ async function subir() {
       return lecturasDiariasTendencia(it.filas, { sensor, metrica: it.metrica, usuario, archivo: it.file.name });
     });
     const porLlave = new Map();
-    lecturas.map((l) => construirLecturaDynamox(l)).filter((x) => x.llave).forEach((x) => porLlave.set(x.llave, x));
+    lecturas.map((l) => construirLecturaDynamox(l)).filter((x) => x.llave).forEach((x) => {
+      // Día ya guardado: máximo por eje entre lo guardado y lo nuevo (un CSV parcial no lo baja).
+      porLlave.set(x.llave, { ...x, cambiosContra: (actual) => fusionarLecturaDiariaTendencia(actual, x.registro) });
+    });
     const lista = Array.from(porLlave.values());
     if (!lista.length) { estado('Los archivos no traen días con datos.'); return; }
     estado('Comparando con lo que ya está en la base…');
