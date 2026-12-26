@@ -261,6 +261,19 @@ function recortePortada(img, ratio, rgb = [29, 29, 31]) {
   }
 }
 
+// Formato de una imagen según su dataUrl (antes se forzaba PNG o JPEG y una foto
+// en otro formato quedaba en gris sin aviso). Las URL http se dejan a jsPDF.
+export function formatoImagenPdf(dataUrl, porDefecto = 'JPEG') {
+  const m = String(dataUrl || '').match(/^data:image\/(png|jpe?g|webp|gif)/i);
+  if (!m) return porDefecto;
+  const t = m[1].toLowerCase();
+  return t === 'jpg' || t === 'jpeg' ? 'JPEG' : t.toUpperCase();
+}
+
+function avisarImagen(caption, err) {
+  try { console.warn(`[pdf-report] No se pudo insertar la imagen${caption ? ` "${caption}"` : ''}:`, err && err.message ? err.message : err); } catch (_) {}
+}
+
 // Identidad de la faena activa (js/config-planta.js): para llevar la suite a otra
 // planta se edita sólo config-planta.js; el motor no repite nombres a mano.
 export function identidadPdf() {
@@ -845,7 +858,7 @@ function renderCorporatePdf(options, assets, escala) {
     fill(C.white);
     doc.setLineWidth(0.25);
     doc.roundedRect(M, y, CW, h + 6, 2, 2, 'FD');
-    doc.addImage(image.dataUrl, 'PNG', M + (CW - innerW) / 2, y + 3, innerW, h);
+    try { doc.addImage(image.dataUrl, formatoImagenPdf(image.dataUrl, 'PNG'), M + (CW - innerW) / 2, y + 3, innerW, h); } catch (err) { avisarImagen(image.caption, err); }
     y += h + 9;
     if (image.caption) {
       font('normal', 7);
@@ -879,7 +892,7 @@ function renderCorporatePdf(options, assets, escala) {
         fill(C.soft);
         doc.rect(x, y, cellW, imgH, 'F');
         if (it.dataUrl) {
-          try { doc.addImage(it.dataUrl, 'JPEG', x, y, cellW, imgH, undefined, 'FAST'); } catch (_) {}
+          try { doc.addImage(it.dataUrl, formatoImagenPdf(it.dataUrl, 'JPEG'), x, y, cellW, imgH, undefined, 'FAST'); } catch (err) { avisarImagen(it.caption, err); }
         } else {
           font('normal', 6.5);
           ink(C.muted);
@@ -1029,7 +1042,7 @@ function renderCorporatePdf(options, assets, escala) {
       const r = f.width && f.height ? Math.min(ancho / f.width, altoFirma / f.height) : altoFirma / 40;
       const w = f.width && f.height ? f.width * r : ancho;
       const h = f.width && f.height ? f.height * r : altoFirma;
-      try { doc.addImage(f.dataUrl, 'PNG', x + (ancho - w) / 2, y + (altoFirma - h), w, h); } catch (_) {}
+      try { doc.addImage(f.dataUrl, formatoImagenPdf(f.dataUrl, 'PNG'), x + (ancho - w) / 2, y + (altoFirma - h), w, h); } catch (err) { avisarImagen(f.nombre, err); }
       draw(C.ink);
       doc.setLineWidth(0.3);
       doc.line(x, y + altoFirma + 1, x + ancho, y + altoFirma + 1);
