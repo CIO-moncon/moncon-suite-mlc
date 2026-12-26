@@ -39,6 +39,7 @@ import {
   descartarLlavesExistentes,
   rutasSoloNuevas,
   camposCambiados,
+  cambiosDeCandidata,
   rutasCambios,
   textoResumenImportacion,
   hashCortoDeterminista,
@@ -63,6 +64,7 @@ export {
   descartarLlavesExistentes,
   rutasSoloNuevas,
   camposCambiados,
+  cambiosDeCandidata,
   rutasCambios,
   textoResumenImportacion,
   hashCortoDeterminista,
@@ -180,7 +182,7 @@ async function revisarModificadas(diff, nodoRegistros, concurrencia = 40) {
       return { m, actual: snap.exists() ? snap.val() : null };
     }));
     res.forEach(({ m, actual }) => {
-      const cambios = camposCambiados(actual || {}, m.registro);
+      const cambios = cambiosDeCandidata(m, actual || {});
       if (!Object.keys(cambios).length) {
         yaExistian.push({ llave: m.llave, huella: m.huella });
         return;

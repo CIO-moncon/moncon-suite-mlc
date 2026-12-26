@@ -29,6 +29,7 @@ import {
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
+import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ax';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -763,20 +764,34 @@ function matchesSavedMapping(saved, headers) {
   return cols.length >= 2 && cols.every((c) => setH.has(c));
 }
 
+// Funciones de negocio que usa sap-upsert-core.js (puro) para armar cada orden.
+function depsUpsertSap() {
+  return {
+    parseFlexibleDate,
+    formatDateLocal,
+    normalizeWeekCode,
+    normalizeEstadoSAP,
+    parseYesNo,
+    extractTag,
+    currentPmsCode,
+    autoClassifySapOrder,
+    extractArea,
+    pmsWeekStartDate,
+    ahora: Date.now(),
+    userName: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || ''
+  };
+}
+
 function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
   const colIndex = new Map(headers.map((h, i) => [h, i]));
-  const getCell = (row, fieldKey) => {
-    const colName = mapping[fieldKey];
-    if (!colName) return '';
-    const idx = colIndex.get(colName);
-    return idx !== undefined && idx < row.length ? row[idx] : '';
-  };
+  const deps = depsUpsertSap();
 
   const rows = [];
   let skipped = 0;
-  const userName = (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '';
 
   // En sap_ordenes_v2 la llave es OM_operación: se busca también por N° de orden.
+  // ordersMap es solo la ventana de la pantalla: sirve para completar una orden NUEVA;
+  // las existentes se comparan contra la base al importar (cambiosContra).
   const ordenesPorNumero = new Map();
   Object.values(ordersMap || {}).forEach((o) => {
     const n = o && typeof o === 'object' ? String(o.numeroOrden || '').trim().toUpperCase() : '';
@@ -785,8 +800,15 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
 
   dataRows.forEach((row) => {
     if (!Array.isArray(row) || row.every((c) => String(c == null ? '' : c).trim() === '')) return;
+    const getCell = (fieldKey) => {
+      const colName = mapping[fieldKey];
+      if (!colName) return '';
+      const idx = colIndex.get(colName);
+      return idx !== undefined && idx < row.length ? row[idx] : '';
+    };
 
-    const numeroOrden = String(getCell(row, 'numeroOrden') || '').trim().toUpperCase();
+    const excel = camposExcelSap(getCell, deps);
+    const numeroOrden = excel.numeroOrden;
     const key = sanitizeKey(numeroOrden);
     if (!numeroOrden || !key) {
       skipped += 1;
@@ -794,119 +816,16 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
     }
 
     const existing = ordersMap[key] && typeof ordersMap[key] === 'object' ? ordersMap[key] : (ordenesPorNumero.get(numeroOrden) || null);
-    const tagFromExcel = extractTag(getCell(row, 'tagEquipo'));
-    const tagEquipo = tagFromExcel || (existing && existing.tagEquipo) || '';
-    if (!tagEquipo) {
+    if (!excel.tagEquipo && !(existing && existing.tagEquipo)) {
       skipped += 1;
       return;
     }
 
-    const numeroAviso = String(getCell(row, 'numeroAviso') || '').trim().toUpperCase() || (existing && existing.numeroAviso) || '';
-    const descripcionTrabajo = String(getCell(row, 'descripcionTrabajo') || '').trim() || (existing && existing.descripcionTrabajo) || '';
-
-    const rawFechaProg = getCell(row, 'fechaProgramada');
-    const parsedFechaProg = parseFlexibleDate(rawFechaProg);
-    const fechaProgramada = parsedFechaProg
-      ? formatDateLocal(parsedFechaProg)
-      : ((existing && existing.fechaProgramada) || '');
-
-    const rawFechaCreac = getCell(row, 'fechaCreacion');
-    const parsedFechaCreac = parseFlexibleDate(rawFechaCreac);
-    const fechaCreacion = parsedFechaCreac
-      ? formatDateLocal(parsedFechaCreac)
-      : ((existing && existing.fechaCreacion) || '');
-
-    const rawWeek = getCell(row, 'semanaPlanificada');
-    let semanaPlanificada = '';
-    if (String(rawWeek == null ? '' : rawWeek).trim() !== '') {
-      semanaPlanificada = normalizeWeekCode(rawWeek);
-    } else if (parsedFechaProg) {
-      semanaPlanificada = currentPmsCode(parsedFechaProg);
-    } else if (existing && existing.semanaPlanificada) {
-      semanaPlanificada = existing.semanaPlanificada;
-    } else if (parsedFechaCreac) {
-      semanaPlanificada = currentPmsCode(parsedFechaCreac);
-    } else {
-      semanaPlanificada = currentPmsCode();
-    }
-
-    const planMantenimiento = String(getCell(row, 'planMantenimiento') || '').trim().toUpperCase()
-      || (existing && existing.planMantenimiento) || '';
-    const claseOrden = String(getCell(row, 'tipoOrden') || '').trim().toUpperCase()
-      || (existing && existing.claseOrden) || '';
-    const prioridad = String(getCell(row, 'prioridad') || '').trim()
-      || (existing && existing.prioridad) || '';
-
-    let tipoOrden;
-    let clasificacionAuto = '';
-    const tipoManual = Boolean(existing && existing.tipoManual);
-    if (tipoManual && existing && existing.tipoOrden) {
-      tipoOrden = existing.tipoOrden;
-      clasificacionAuto = existing.clasificacionAuto || 'Reclasificado manual';
-    } else {
-      const classified = autoClassifySapOrder({
-        numeroOrden,
-        claseOrden,
-        planMantenimiento,
-        prioridad,
-        descripcionTrabajo,
-        fechaCreacion,
-        semanaPlanificada
-      });
-      tipoOrden = classified.tipoOrden;
-      clasificacionAuto = classified.motivoAuto;
-    }
-
-    const rawEstado = getCell(row, 'estadoSAP');
-    const estadoSAP = String(rawEstado == null ? '' : rawEstado).trim() !== ''
-      ? normalizeEstadoSAP(rawEstado)
-      : ((existing && existing.estadoSAP) || 'PENDIENTE');
-
-    // Upsert inteligente: preserva marcas manuales de adjuntos, motivos y reprogramación
-    const rawAdj = getCell(row, 'tieneAdjunto');
-    const tieneAdjunto = existing && existing.tieneAdjunto
-      ? true
-      : (String(rawAdj == null ? '' : rawAdj).trim() !== '' ? parseYesNo(rawAdj) : false);
-
-    const rawMotivo = String(getCell(row, 'motivoDesviacion') || '').trim();
-    const motivoDesviacion = (existing && existing.motivoDesviacion) ? existing.motivoDesviacion : rawMotivo;
-
-    const rawReprog = getCell(row, 'reprogramado');
-    const reprogramadoBase = existing && typeof existing.reprogramado === 'boolean'
-      ? existing.reprogramado
-      : (String(rawReprog == null ? '' : rawReprog).trim() !== '' ? parseYesNo(rawReprog) : false);
-    // Si SAP ya la trae NOTI o CTEC, deja de estar en reprogramación.
-    const reprogramado = (estadoSAP === 'NOTI' || estadoSAP === 'CTEC') ? false : reprogramadoBase;
-
-    const area = (existing && existing.area)
-      ? existing.area
-      : extractArea(getCell(row, 'area'), tagEquipo);
-
     rows.push({
       key,
       isUpdate: Boolean(existing),
-      payload: {
-        numeroOrden,
-        numeroAviso,
-        tagEquipo,
-        descripcionTrabajo,
-        area,
-        semanaPlanificada,
-        fechaProgramada: fechaProgramada || (pmsWeekStartDate(semanaPlanificada) ? formatDateLocal(pmsWeekStartDate(semanaPlanificada)) : ''),
-        fechaCreacion,
-        planMantenimiento,
-        claseOrden,
-        prioridad,
-        clasificacionAuto,
-        tipoManual,
-        tipoOrden,
-        estadoSAP,
-        tieneAdjunto,
-        motivoDesviacion,
-        reprogramado,
-        updatedAt: Date.now(),
-        updatedBy: userName
-      }
+      excel,
+      payload: construirPayloadSap(excel, existing, deps)
     });
   });
 
@@ -1054,9 +973,13 @@ function renderMappingPreview() {
 
 async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, archivoSha256 = '') {
   try {
+    const deps = depsUpsertSap();
     const items = rows.map((r) => ({
       llave: llaveSap(r.payload),
-      registro: r.payload
+      registro: r.payload,
+      // Orden existente: se compara solo lo que trae el Excel, derivado contra la orden
+      // guardada en la base (no contra la ventana de 600 de la pantalla).
+      ...(r.excel ? { cambiosContra: (actual) => construirPayloadSap(r.excel, actual, deps) } : {})
     }));
     const diff = await prepararVistaPreviaIncremental(items, NODE_SAP_HUELLAS_V2, NODE_SAP_V2);
     const confirmar = await confirmarVistaPreviaIncremental({

@@ -194,20 +194,25 @@ export async function compararRegistrosIncrementales(items = [], huellasExistent
     if (!item || !item.llave || !item.registro) continue;
     const llave = sanearLlaveRtdb(item.llave);
     if (!llave || dedup.has(llave)) continue;
-    dedup.set(llave, item.registro);
+    dedup.set(llave, item);
   }
 
   const modificadas = [];
-  for (const [llave, registro] of dedup.entries()) {
+  for (const [llave, item] of dedup.entries()) {
+    const registro = item.registro;
     const huella = await calcularHuellaRegistro(registro);
     const previa = mapaExistente[llave];
+    // cambiosContra(actual): opcional; arma lo que se compara contra el registro
+    // guardado (solo lo que trae el Excel), para que los valores por defecto de
+    // una fila nueva nunca pisen datos de una existente.
+    const extra = typeof item.cambiosContra === 'function' ? { cambiosContra: item.cambiosContra } : {};
     if (previa === undefined || previa === null) {
-      nuevas.push({ llave, registro, huella });
+      nuevas.push({ llave, registro, huella, ...extra });
     } else if (previa === huella) {
       yaExistian.push({ llave, huella });
     } else {
       // Ya existía con otros valores: candidata a actualizar solo los campos que cambiaron.
-      modificadas.push({ llave, registro, huella, huellaAnterior: previa });
+      modificadas.push({ llave, registro, huella, huellaAnterior: previa, ...extra });
     }
   }
 
@@ -255,6 +260,20 @@ export function camposCambiados(actual = {}, registro = {}) {
     if (a !== b) out[campo] = valor;
   });
   return out;
+}
+
+/**
+ * Cambios de una candidata contra el registro guardado (leído de la base por
+ * su llave). Si la candidata trae `cambiosContra(actual)`, se compara lo que
+ * esa función devuelve (solo campos del Excel, derivados contra lo guardado);
+ * si no, el registro completo.
+ */
+export function cambiosDeCandidata(candidata = {}, actual = {}) {
+  const base = actual && typeof actual === 'object' ? actual : {};
+  const objetivo = candidata && typeof candidata.cambiosContra === 'function'
+    ? candidata.cambiosContra(base)
+    : (candidata && candidata.registro);
+  return camposCambiados(base, objetivo || {});
 }
 
 /**
