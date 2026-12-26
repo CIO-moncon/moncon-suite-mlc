@@ -697,6 +697,7 @@ export function construirFilasDynamoxDesdeExcel(dataRows, headers, mapping, { se
 // sensor nuevo se agrega completo, uno existente solo recibe los campos que
 // cambiaron y uno igual no se toca. Las marcas de tiempo no cuentan como cambio.
 const CAMPOS_IGNORADOS_INVENTARIO = new Set(['actualizadoEn', 'updatedAt', 'updatedBy']);
+const CAMPOS_FECHA_NO_RETROCEDE = new Set(['fechaUltimaDescarga', 'fechaHoraDescarga', 'lastCollection', 'lastConnectivity']);
 
 function valorComparable(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -736,6 +737,8 @@ export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
       // RTDB un null BORRA el campo.
       if (!valorConDato(valor)) return;
       if (valorComparable(valor) === valorComparable(previo[campo])) return;
+      // La última descarga nunca retrocede (un pack antiguo no la hace volver atrás).
+      if (CAMPOS_FECHA_NO_RETROCEDE.has(campo) && valorConDato(previo[campo]) && String(valor) <= String(previo[campo])) return;
       parche[`${r.key}/${campo}`] = valor;
       cambio = true;
     });
@@ -761,9 +764,23 @@ export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
       lastCollection: g.lastCollection || '',
       spotCount: Number(g.spotCount || 0)
     };
-    if (JSON.stringify(nuevo) === JSON.stringify(gwActual[k] || null)) return;
-    parche[`_gateways/${k}`] = nuevo;
-    gatewaysCambiados += 1;
+    const previoGw = gwActual[k];
+    if (!previoGw || typeof previoGw !== 'object') {
+      parche[`_gateways/${k}`] = nuevo;
+      gatewaysCambiados += 1;
+      return;
+    }
+    // Gateway existente: se fusionan solo los campos con dato que cambiaron; un vacío
+    // no borra y las fechas de conexión/colecta no retroceden.
+    let cambioGw = false;
+    Object.entries({ ...nuevo, gatewayName: g.gatewayName || g.gatewayDyid || '' }).forEach(([campo, valor]) => {
+      if (!valorConDato(valor) || (campo === 'spotCount' && !valor)) return;
+      if (valorComparable(valor) === valorComparable(previoGw[campo])) return;
+      if (CAMPOS_FECHA_NO_RETROCEDE.has(campo) && valorConDato(previoGw[campo]) && String(valor) <= String(previoGw[campo])) return;
+      parche[`_gateways/${k}/${campo}`] = valor;
+      cambioGw = true;
+    });
+    if (cambioGw) gatewaysCambiados += 1;
   });
 
   const st = o.packStats;

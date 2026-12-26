@@ -20,3 +20,26 @@ test('#9/#10 inventario Dynamox: null, \'\', espacios y NaN no se escriben (null
   assert.deepEqual(parche, {});
   assert.equal(sinCambios, 1);
 });
+
+test('#10 inventario Dynamox: la última descarga no retrocede y los gateways se fusionan', () => {
+  const actual = {
+    ABC123: { fechaUltimaDescarga: '2026-12-20', fechaHoraDescarga: '2026-12-20T08:00:00', nivelBateria: 80 },
+    _gateways: { GW1: { gatewayId: 'GW1', gatewayName: 'Gateway 1', connectivity: 'online', lastCollection: '2026-12-20T08:00:00', spotCount: 12 } }
+  };
+  const filas = [{ key: 'ABC123', payload: { fechaUltimaDescarga: '2026-12-01', fechaHoraDescarga: '2026-12-01T09:00:00', nivelBateria: 75 } }];
+  const gateways = [{ gatewayId: 'GW1', gatewayName: '', connectivity: 'offline', lastCollection: '2026-12-01T09:00:00', spotCount: 0 }];
+  const { parche } = parcheInventarioDynamox(filas, actual, { ahora: 1, gateways });
+  assert.deepEqual(parche, { 'ABC123/nivelBateria': 75, 'ABC123/updatedAt': 1, '_gateways/GW1/connectivity': 'offline' });
+  // Una fecha más nueva sí se escribe.
+  const r2 = parcheInventarioDynamox([{ key: 'ABC123', payload: { fechaUltimaDescarga: '2026-12-24' } }], actual, { ahora: 2 });
+  assert.equal(r2.parche['ABC123/fechaUltimaDescarga'], '2026-12-24');
+  // Un gateway nuevo entra completo.
+  const r3 = parcheInventarioDynamox([], actual, { gateways: [{ gatewayId: 'GW2', gatewayName: 'Gateway 2' }] });
+  assert.equal(r3.parche['_gateways/GW2'].gatewayName, 'Gateway 2');
+});
+
+test('#10 Dynamox lee el inventario fresco antes de armar las filas del pack', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync('js/dynamox.js', 'utf8');
+  assert.match(src, /await refrescarInventarioParaImportar\(\);\s*\n\s*\n\s*\/\/ Si es 1 solo archivo/);
+});

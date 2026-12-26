@@ -836,6 +836,10 @@ async function handleSelectedFiles(fileList) {
     return;
   }
 
+  // Las filas se completan con lo guardado (batería, subárea, gateway): se lee el
+  // inventario recién, no la copia local, que puede estar vencida o vacía.
+  await refrescarInventarioParaImportar();
+
   // Si es 1 solo archivo, probar si es un CSV nativo de Dynamox; si no, usar el flujo Excel clásico
   if (files.length === 1) {
     try {
@@ -869,6 +873,16 @@ async function handleSelectedFiles(fileList) {
   } catch (err) {
     console.error('Error procesando pack Dynamox:', err);
     toast('No se pudieron leer los archivos seleccionados. Verifica que sean CSV o Excel válidos.', 'error');
+  }
+}
+
+async function refrescarInventarioParaImportar() {
+  try {
+    const snap = await get(ref(db, COLLECTION_PATH));
+    const raw = snap.val();
+    if (raw && typeof raw === 'object') sensorsMap = raw;
+  } catch (err) {
+    console.warn('No se pudo leer el inventario Dynamox antes de importar; se usa la copia local.', err);
   }
 }
 
