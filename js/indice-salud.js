@@ -8,6 +8,9 @@
 //   - Termografía: CRITICO -25 | ALERTA -15 | PRECAUCION -8
 //   - Hallazgos abiertos: -10 c/crítico, -5 c/alerta o media (máx -25)
 //   - Días sin medir (> 28 d): -1 por día adicional (máx -15)
+//   - Detenciones imprevistas recientes de Paradas (la ventana la da quien
+//     llama, 30 d en el Centro 360°): -10 c/catastrófica, -5 c/imprevista
+//     (máx -15). Tope: catastrófica → ALERTA (≤ 74), imprevista → PRECAUCION (≤ 89).
 //   Resultado acotado a [0, 100].
 //
 // "El peor estado manda" (2026-12-25): una técnica en CRITICO, o un hallazgo
@@ -41,7 +44,8 @@ export function calcularIndiceSaludEquipo({
   nivelAceite = 'SIN_DATO',
   nivelTermografia = 'SIN_DATO',
   hallazgosAbiertos = [],
-  diasSinMedir = 0
+  diasSinMedir = 0,
+  detencionesRecientes = []
 } = {}) {
   let score = 100;
   const desglose = {};
@@ -77,6 +81,20 @@ export function calcularIndiceSaludEquipo({
   pHall = Math.min(25, pHall);
   score -= pHall;
   desglose.hallazgos = -pHall;
+
+  // Detenciones imprevistas de Paradas (las planificadas no cuentan).
+  let pDet = 0;
+  for (const det of detencionesRecientes || []) {
+    if (!det) continue;
+    const imprevista = det.imprevista !== undefined ? Boolean(det.imprevista) : String(det.tipo || '').trim().toUpperCase() !== 'PLANIFICADA';
+    if (!imprevista) continue;
+    const catastrofica = Boolean(det.catastrofica);
+    pDet += catastrofica ? 10 : 5;
+    considerar(catastrofica ? 'ALERTA' : 'PRECAUCION', 'Detención imprevista');
+  }
+  pDet = Math.min(15, pDet);
+  score -= pDet;
+  desglose.detenciones = -pDet;
 
   const dias = Number(diasSinMedir);
   const pCiclo = Number.isFinite(dias) && dias > 28 ? Math.min(15, Math.round(dias - 28)) : 0;

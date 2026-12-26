@@ -215,6 +215,18 @@ export function dictaminarEquipo(e = {}) {
   if (hCrit.length) motivosIntervenir.push('hallazgo crítico abierto');
   else if (hAlerta.length) motivosSeguir.push('hallazgo en alerta abierto');
 
+  // Detenciones imprevistas de Paradas (quien llama pasa las de los últimos 90 días).
+  const dets = (e.detenciones || []).filter((x) => x && (x.imprevista !== undefined ? x.imprevista : String(x.tipo || '').trim().toUpperCase() !== 'PLANIFICADA'));
+  if (dets.length) {
+    const fechas = dets.map((x) => String(x.fecha || '').slice(0, 10)).filter(Boolean).sort();
+    const ultima = fechas[fechas.length - 1];
+    const ultimaMs = ultima ? Date.parse(`${ultima}T12:00:00Z`) : NaN;
+    const catas = dets.filter((x) => x.catastrofica).length;
+    razones.push(`Paradas: ${dets.length} ${dets.length > 1 ? 'detenciones' : 'detención'} imprevista${dets.length > 1 ? 's' : ''} en 90 días${catas ? ` (${catas} catastrófica${catas > 1 ? 's' : ''})` : ''}${Number.isFinite(ultimaMs) ? `, la última el ${fechaCorta(ultimaMs)}` : ''}.`);
+    if (dets.length >= 2) motivosSeguir.push(`fallas repetidas (${dets.length} detenciones imprevistas en 90 días)`);
+    else motivosSeguir.push(catas ? 'detención catastrófica reciente' : 'detención imprevista reciente');
+  }
+
   let d;
   if (motivosIntervenir.length) d = DECISIONES.INTERVENIR;
   else if (motivosSeguir.length) d = DECISIONES.SEGUIMIENTO;

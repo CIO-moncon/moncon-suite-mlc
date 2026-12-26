@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Módulo puro (sin Firebase ni DOM). Junta en una sola lista lo que el Centro
 // 360° ya cargó para un MH: mediciones de vibración (TAG y Dynamox), muestras
-// de aceite, hallazgos, órdenes SAP y la última medición del ciclo. No hace
+// de aceite, hallazgos, órdenes SAP, detenciones de Paradas y la última medición del ciclo. No hace
 // lecturas nuevas a la base. Vibración según ISO 20816 (umbrales-norma.js).
 // ============================================================================
 
@@ -109,6 +109,22 @@ export function construirLineaTiempo(d = {}) {
     if (fCierre) ev.push({ fecha: fCierre, tipo: 'SAP', titulo: `Orden ${num} cerrada (${o.estadoSAP || 'CTEC'})`, detalle: trabajo, nivel: 'NORMAL' });
   });
 
+  // Detenciones registradas en Paradas (moncon_paradas_v1/detenciones).
+  (d.detenciones || []).forEach((det) => {
+    const f = fechaIso(det && det.fecha);
+    if (!f) return;
+    const imprevista = det.imprevista !== undefined ? Boolean(det.imprevista) : String(det.tipo || '').trim().toUpperCase() !== 'PLANIFICADA';
+    const catastrofica = imprevista && Boolean(det.catastrofica);
+    const horas = Math.max(0, Number(det.horas) || 0);
+    ev.push({
+      fecha: f,
+      tipo: 'Detención',
+      titulo: `Detención ${catastrofica ? 'catastrófica' : (imprevista ? 'imprevista' : 'planificada')}${horas ? `, ${String(Math.round(horas * 10) / 10).replace('.', ',')} h` : ''}`,
+      detalle: String(det.nota || det.motivo || '').slice(0, 140),
+      nivel: catastrofica ? 'CRITICO' : (imprevista ? 'ALERTA' : 'SIN_DATO')
+    });
+  });
+
   // Ciclo de medición.
   const uc = d.cicloCfg && d.cicloCfg.ultimoCiclo;
   const fCiclo = fechaIso(uc && uc.fecha);
@@ -116,7 +132,7 @@ export function construirLineaTiempo(d = {}) {
     ev.push({ fecha: fCiclo, tipo: 'Ciclo', titulo: 'Última medición del ciclo', detalle: String((uc && (uc.observacion || uc.estado)) || ''), nivel: 'SIN_DATO' });
   }
 
-  const orden = { Hallazgo: 0, SAP: 1, Aceite: 2, Vibración: 3, Ciclo: 4 };
+  const orden = { Detención: 0, Hallazgo: 1, SAP: 2, Aceite: 3, Vibración: 4, Ciclo: 5 };
   return ev.sort((a, b) => b.fecha.localeCompare(a.fecha) || (orden[a.tipo] - orden[b.tipo]));
 }
 

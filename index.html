@@ -757,7 +757,7 @@
       btnMensual.addEventListener('click', async () => {
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-            import('./js/informe-mensual.js?v=2026-12-26r30'),
+            import('./js/informe-mensual.js?v=2026-12-26r31'),
             import('./js/pdf-report.js?v=2026-12-26e')
           ]);
           const resumen = construirResumenMensual({

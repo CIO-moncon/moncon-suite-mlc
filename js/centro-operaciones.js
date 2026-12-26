@@ -15,10 +15,11 @@ import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26c'
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r30';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r29';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r30';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r08';
+import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r09';
+import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
@@ -60,6 +61,9 @@ let activosMap = {};
 let allHallazgos = [];
 let allSapOrders = [];
 let allCiclosCfg = {};
+let allDetenciones = {}; // moncon_paradas_v1/detenciones (registro de Paradas)
+const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+const detencionesDesde = (lista, dias) => { const desde = restarDiasIso(hoyChile(), dias); return (lista || []).filter((d) => d && d.fecha >= desde); };
 let currentMh = '';
 let currentData = null;
 let availableSeries = []; // [{ id, label, unit, source, points: [{ fecha, val }] }]
@@ -1101,7 +1105,9 @@ function evaluateAndRender360(data) {
     nivelVibracion: !lastVib ? 'SIN_DATO' : (vibCrit ? 'CRITICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
     nivelAceite: !oilComps.length ? 'SIN_DATO' : (oilCrit ? 'CRITICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
     hallazgosAbiertos: activeHall,
-    diasSinMedir: Number.isFinite(Number(data.diasSinMedir)) ? Number(data.diasSinMedir) : 0
+    diasSinMedir: Number.isFinite(Number(data.diasSinMedir)) ? Number(data.diasSinMedir) : 0,
+    // Detenciones imprevistas de Paradas del último mes.
+    detencionesRecientes: detencionesDesde(data.detenciones, DIAS_DETENCION_SALUD)
   });
 
   const hasVib = Boolean(lastVib);
@@ -1374,6 +1380,7 @@ function evaluateAndRender360(data) {
           degradando: !oilRul.estable
         } : null,
         hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
+        detenciones: detencionesDesde(currentData && currentData.detenciones, DIAS_DETENCION_RECIENTE),
         cf: maxCf,
         ahora: ahoraRul
       });
@@ -2133,6 +2140,7 @@ async function loadEquipo360(mhRaw) {
     diasSinMedir,
     hallazgos,
     sapOrders,
+    detenciones: detencionesDeEquipo(allDetenciones, mh),
     sapDesdeV2: sapV2List.length > 0,
     vibRecords,
     oilComponents,
@@ -2162,7 +2170,7 @@ function renderTimeline() {
   const box = $('coTimeline');
   const filtros = $('coTimelineFiltros');
   if (!box || !filtros) return;
-  const tipos = ['Todo', ...['Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
+  const tipos = ['Todo', ...['Detención', 'Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
   filtros.innerHTML = tipos.map((t) => {
     const n = t === 'Todo' ? timelineEventos.length : timelineEventos.filter((e) => e.tipo === t).length;
     const activo = t === timelineFiltro;
@@ -2222,6 +2230,7 @@ function renderBadActorsRanking() {
         activeHall: 0,
         totalHall: 0,
         sapPend: 0,
+        detImprev: 0,
         cycleDays: 30,
         risk: 0
       });
@@ -2256,6 +2265,15 @@ function renderBadActorsRanking() {
     }
   });
 
+  // Detenciones imprevistas de Paradas en 90 días: una falla consumada pesa más que un hallazgo abierto.
+  const hoyBa = hoyChile();
+  resumenImprevistasPorMh(allDetenciones, { desde: restarDiasIso(hoyBa, DIAS_DETENCION_RECIENTE), hasta: hoyBa }).forEach((r, mh) => {
+    const item = ensure(mh);
+    if (!item) return;
+    item.detImprev = r.imprevistas;
+    item.risk += (r.imprevistas - r.catastroficas) * 20 + r.catastroficas * 30;
+  });
+
   Object.entries(allCiclosCfg || {}).forEach(([mh, cfg]) => {
     const item = ensure(mh);
     if (!item || !cfg) return;
@@ -2270,7 +2288,7 @@ function renderBadActorsRanking() {
 
   const top = Array.from(map.values())
     .filter((x) => x.risk > 0)
-    .sort((a, b) => b.risk - a.risk || b.critHall - a.critHall || b.activeHall - a.activeHall)
+    .sort((a, b) => b.risk - a.risk || b.critHall - a.critHall || b.detImprev - a.detImprev || b.activeHall - a.activeHall)
     .slice(0, 10);
 
   if (badge) badge.textContent = `${top.length} priorizado(s)`;
@@ -2290,6 +2308,7 @@ function renderBadActorsRanking() {
           <th>Hall. activos (crít.)</th>
           <th>Histórico</th>
           <th>SAP Pend.</th>
+          <th title="Detenciones imprevistas registradas en Paradas en los últimos 90 días">Det. imprev.</th>
           <th class="text-right">Índice riesgo</th>
         </tr>
       </thead>
@@ -2303,6 +2322,7 @@ function renderBadActorsRanking() {
             <td class="num">${r.activeHall} (${r.critHall})</td>
             <td class="num">${r.totalHall}</td>
             <td class="num">${r.sapPend}</td>
+            <td class="num ${r.detImprev > 0 ? 'font-bold text-rose-600' : ''}">${r.detImprev}</td>
             <td class="num text-right font-extrabold">${r.risk}</td>
           </tr>
         `).join('')}
@@ -2356,6 +2376,7 @@ function initModule() {
       currentData.hallazgos = hallazgos;
       currentData.sapOrders = sapOrders;
       currentData.diasSinMedir = diasSinMedir;
+      currentData.detenciones = detencionesDeEquipo(allDetenciones, mh);
       evaluateAndRender360(currentData);
       try {
         timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
@@ -2418,6 +2439,20 @@ function initModule() {
       programarBadActors();
       refrescarDatosEnMemoriaEquipo();
     }
+  });
+
+  // Detenciones de Paradas (solo lectura): línea de tiempo, índice de salud,
+  // dictamen y Bad Actors. Copia local compartida de 10 min.
+  leerConCache({
+    clave: 'rtdb_paradas_detenciones',
+    consulta: ref(db, `${COL.paradasPlanta || 'moncon_paradas_v1'}/detenciones`),
+    ttlMs: 10 * 60 * 1000,
+    alRecibir: (val) => {
+      allDetenciones = val && typeof val === 'object' ? val : {};
+      programarBadActors();
+      refrescarDatosEnMemoriaEquipo();
+    },
+    alError: () => {}
   });
 
   // Configuración de ciclos: copia local compartida (10 min), solo claves MH.

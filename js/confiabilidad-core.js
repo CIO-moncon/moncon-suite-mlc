@@ -79,7 +79,8 @@ function diasEntre(desdeStr, hastaStr) {
   return Math.max(0, Math.round((d2 - d1) / 86400000));
 }
 
-export function calcularBadActors(hallazgos = [], activos = {}) {
+export function calcularBadActors(hallazgos = [], activos = {}, opciones = {}) {
+  // opciones.detenciones: detenciones de Paradas (objeto o lista) ya filtradas por la ventana.
   const list = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || []))
     .filter((h) => h && typeof h === 'object' && /^MH\d{3,6}[A-Z]?$/i.test(String(h.equipo || '').trim()));
 
@@ -105,6 +106,18 @@ export function calcularBadActors(hallazgos = [], activos = {}) {
     modoMap.set(modo, (modoMap.get(modo) || 0) + 1);
   }
 
+  const dets = Array.isArray(opciones.detenciones) ? opciones.detenciones : Object.values(opciones.detenciones || {});
+  for (const d of dets) {
+    if (!d || String(d.tipo || '').trim().toUpperCase() === 'PLANIFICADA') continue;
+    const mh = mhConf(d.mh);
+    if (!mh) continue;
+    if (!eqMap.has(mh)) {
+      eqMap.set(mh, { mh, area: String((activos[mh] && activos[mh].area) || d.area || 'PLANTA').toUpperCase(), total: 0, activos: 0, criticos: 0, modos: new Map() });
+    }
+    const e = eqMap.get(mh);
+    e.detImprevistas = (e.detImprevistas || 0) + 1;
+  }
+
   const topEquipos = Array.from(eqMap.values())
     .map((e) => {
       const modoPrincipal = Array.from(e.modos.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Otro';
@@ -114,10 +127,12 @@ export function calcularBadActors(hallazgos = [], activos = {}) {
         total: e.total,
         activos: e.activos,
         criticos: e.criticos,
-        modoPrincipal
+        detImprevistas: e.detImprevistas || 0,
+        modoPrincipal: e.total ? modoPrincipal : 'Detención imprevista (Paradas)'
       };
     })
-    .sort((a, b) => b.total - a.total || b.criticos - a.criticos || a.mh.localeCompare(b.mh))
+    // Una detención imprevista es una falla consumada: pesa como un hallazgo más en el orden.
+    .sort((a, b) => (b.total + b.detImprevistas) - (a.total + a.detImprevistas) || b.detImprevistas - a.detImprevistas || b.criticos - a.criticos || a.mh.localeCompare(b.mh))
     .slice(0, 10);
 
   const totalModos = Array.from(modoMap.values()).reduce((a, b) => a + b, 0);

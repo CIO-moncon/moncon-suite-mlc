@@ -137,7 +137,7 @@
           <div class="px-4 py-3 border-b border-[var(--mp-border)] font-extrabold text-sm text-[var(--mp-text)]">Top 10 Equipos Reincidentes</div>
           <div class="table-wrap overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead><tr><th class="px-3 py-2">Equipo</th><th class="px-3 py-2">Área</th><th class="px-3 py-2">Total</th><th class="px-3 py-2">Críticos</th><th class="px-3 py-2">Modo principal</th></tr></thead>
+              <thead><tr><th class="px-3 py-2">Equipo</th><th class="px-3 py-2">Área</th><th class="px-3 py-2">Total</th><th class="px-3 py-2">Críticos</th><th class="px-3 py-2" title="Detenciones imprevistas registradas en Paradas en el período">Det. imprev.</th><th class="px-3 py-2">Modo principal</th></tr></thead>
               <tbody id="badActorsBody"></tbody>
             </table>
           </div>
@@ -150,6 +150,7 @@
               <tbody id="mtbfBody"></tbody>
             </table>
           </div>
+          <p id="confDetPlanta" class="px-4 py-3 border-t border-[var(--mp-border)] text-xs text-[var(--mp-text-muted)]" aria-live="polite">Sin detenciones imprevistas registradas en Paradas para el período.</p>
         </div>
       </div>
 
@@ -214,6 +215,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/confiabilidad.js?v=2026-12-26r30"></script>
+  <script type="module" src="./js/confiabilidad.js?v=2026-12-26r31"></script>
 </body>
 </html>

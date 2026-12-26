@@ -19,7 +19,9 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r29';
+} from './confiabilidad-core.js?v=2026-12-26r30';
+import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26b';
+import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-25i';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 
@@ -32,12 +34,32 @@ const state = {
   hallazgosActivos: {},
   activos: {},
   aceiteRaw: {},
+  detencionesRaw: {},
   tarifas: { ...TARIFAS_HORA_DEFECTO },
-  ultimo: { badActors: { topEquipos: [], paretoModosFalla: [] }, mtbf: [], roi: { totalCasos: 0, totalHoras: 0, totalUsd: 0, leadTimePromedioDias: 0, tasaCierrePct: 0, casos: [] }, tribologia: [] }
+  ultimo: { badActors: { topEquipos: [], paretoModosFalla: [] }, mtbf: [], detPlanta: null, roi: { totalCasos: 0, totalHoras: 0, totalUsd: 0, leadTimePromedioDias: 0, tasaCierrePct: 0, casos: [] }, tribologia: [] }
 };
 
 let chartBad = null;
 let chartModos = null;
+
+function desdeDelPeriodo() {
+  const periodo = document.getElementById('confPeriodoSelect')?.value || '365';
+  if (periodo === 'all') return '';
+  const d = new Date(Date.now() - Number(periodo) * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+
+/** Detenciones de Paradas del período y del área elegidos (normalizadas por MH). */
+function filtrarDetenciones() {
+  const areaFiltro = document.getElementById('confAreaSelect')?.value || 'TODAS';
+  return listaDetenciones(state.detencionesRaw, { desde: desdeDelPeriodo(), hasta: hoyChile() }).filter((d) => {
+    if (areaFiltro === 'TODAS') return true;
+    const area = String((state.activos[d.mh] && state.activos[d.mh].area) || d.area || '').toUpperCase();
+    return area === areaFiltro;
+  });
+}
 
 function filtrarHallazgos() {
   const todos = fusionarHallazgos(state.hallazgosHistorico, state.hallazgosActivos);
@@ -82,18 +104,27 @@ function recomputar() {
   const diasVentana = periodoVal === 'all' ? null : Number(periodoVal) || 365;
   const filtrados = filtrarHallazgos();
 
-  const badActors = calcularBadActors(filtrados, state.activos);
-  const mtbf = calcularMtbfPorFamilia(filtrados, state.activos, diasVentana, { area: document.getElementById('confAreaSelect')?.value || 'TODAS' });
+  // Detenciones imprevistas de Paradas: cuentan como fallas en el MTBF por familia y en Bad Actors,
+  // y dan el MTBF/MTTR/disponibilidad sobre tiempo de operación del período.
+  const detenciones = filtrarDetenciones();
+  const badActors = calcularBadActors(filtrados, state.activos, { detenciones });
+  const mtbf = calcularMtbfPorFamilia(filtrados, state.activos, diasVentana, { area: document.getElementById('confAreaSelect')?.value || 'TODAS', detenciones, hoy: hoyChile() });
+  let detPlanta = null;
+  if (detenciones.some((d) => d.imprevista)) {
+    const fechas = detenciones.map((d) => d.fecha).sort();
+    const desdeDet = desdeDelPeriodo() || fechas[0];
+    try { detPlanta = confiabilidadDetenciones(detenciones, { desde: desdeDet, hasta: hoyChile() }).planta; } catch (e) { console.warn('Confiabilidad por detenciones:', e); }
+  }
   const roi = calcularRoiFallasEvitadas(filtrados, state.tarifas);
   const tribologia = calcularSaludTribologica(state.aceiteRaw, state.activos);
 
-  state.ultimo = { badActors, mtbf, roi, tribologia };
+  state.ultimo = { badActors, mtbf, roi, tribologia, detPlanta };
   renderTablas();
   renderGraficos();
 }
 
 function renderTablas() {
-  const { badActors, mtbf, roi, tribologia } = state.ultimo;
+  const { badActors, mtbf, roi, tribologia, detPlanta } = state.ultimo;
   const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
   setT('kpiRoiCasos', roi.totalCasos.toLocaleString('es-CL'));
   setT('kpiRoiHoras', `${roi.totalHoras.toLocaleString('es-CL')} h`);
@@ -110,10 +141,11 @@ function renderTablas() {
             <td class="px-3 py-2 mono">${esc(e.area)}</td>
             <td class="px-3 py-2 font-bold mono">${e.total}</td>
             <td class="px-3 py-2 mono ${e.criticos > 0 ? 'text-rose-600 font-bold' : ''}">${e.criticos}</td>
+            <td class="px-3 py-2 mono ${e.detImprevistas > 0 ? 'text-rose-600 font-bold' : ''}">${e.detImprevistas || 0}</td>
             <td class="px-3 py-2">${esc(e.modoPrincipal)}</td>
           </tr>
         `).join('')
-      : '<tr><td colspan="5" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin datos suficientes en el período.</td></tr>';
+      : '<tr><td colspan="6" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin datos suficientes en el período.</td></tr>';
   }
 
   const mtbfBody = document.getElementById('mtbfBody');
@@ -128,6 +160,14 @@ function renderTablas() {
           </tr>
         `).join('')
       : '<tr><td colspan="4" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin equipos clasificados.</td></tr>';
+  }
+
+  const detEl = document.getElementById('confDetPlanta');
+  if (detEl) {
+    const h = (x) => (x == null ? '—' : `${numCL(x, 1)} h`);
+    detEl.textContent = detPlanta
+      ? `Detenciones imprevistas de Paradas en el período: ${detPlanta.failures} · MTBF ${h(detPlanta.mtbfH)} · MTTR ${h(detPlanta.mttrH)} · Disponibilidad ${numCL(detPlanta.disponibilidadPct, 1)}% (tiempo de operación, planta lineal).`
+      : 'Sin detenciones imprevistas registradas en Paradas para el período.';
   }
 
   const roiBody = document.getElementById('roiBody');
@@ -349,6 +389,15 @@ function initConfiabilidad() {
     consulta: ref(db, COL.analisisAceite || 'moncon_analisis_aceite_v1'),
     ttlMs: 30 * 60 * 1000,
     alRecibir: (val) => { state.aceiteRaw = val || {}; recomputar(); }
+  });
+
+  // Detenciones de Paradas (solo lectura), misma copia local que el Centro 360°.
+  leerConCache({
+    clave: 'rtdb_paradas_detenciones',
+    consulta: ref(db, `${COL.paradasPlanta || 'moncon_paradas_v1'}/detenciones`),
+    ttlMs: 10 * 60 * 1000,
+    alRecibir: (val) => { state.detencionesRaw = val && typeof val === 'object' ? val : {}; recomputar(); },
+    alError: () => {}
   });
 
   escuchar(() => onValue(ref(db, NODE_ROI_CFG), (snap) => {
