@@ -2787,6 +2787,14 @@ function openGerenciaModal() {
   document.getElementById('gerenciaModal').classList.remove('hidden');
 }
 
+function esModoDebugOcr() {
+  try {
+    return new URLSearchParams(location.search).get('debug') === '1' || localStorage.getItem('moncon_debug') === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function processWhatsappScreenshot(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -2796,9 +2804,10 @@ async function processWhatsappScreenshot(event) {
 
   try {
     await ensureTesseract();
-    const result = await Tesseract.recognize(file, 'spa', {
-      logger: m => console.log(m)
-    });
+    // El progreso de Tesseract (decenas de líneas por imagen) solo va a la consola en modo
+    // debug: ?debug=1 en la URL o localStorage moncon_debug = '1'.
+    const opcionesOcr = esModoDebugOcr() ? { logger: (m) => console.debug('[OCR]', m) } : {};
+    const result = await Tesseract.recognize(file, 'spa', opcionesOcr);
     
     loading.classList.add('hidden');
     const text = result.data.text || '';
