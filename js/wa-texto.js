@@ -48,3 +48,33 @@ export function cerrar(lineas) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+/** Plural simple: plural(1, 'equipo') → '1 equipo'; plural(2, 'equipo') → '2 equipos'. */
+export function plural(n, singular, pluralTxt = `${singular}s`, { conNumero = true } = {}) {
+  const palabra = Number(n) === 1 ? singular : pluralTxt;
+  return conNumero ? `${n} ${palabra}` : palabra;
+}
+
+/** Corta un texto largo en el último espacio antes de max (con "…"), nunca a mitad de palabra. */
+export function cortarEnPalabra(texto, max = 110) {
+  const s = limpio(texto, '');
+  if (s.length <= max) return s;
+  const corte = s.slice(0, max - 1);
+  const i = corte.lastIndexOf(' ');
+  return `${(i > max * 0.6 ? corte.slice(0, i) : corte).replace(/[\s,.;:–-]+$/, '')}…`;
+}
+
+/** Cabecera común: *Título · Planta* y, si se da, una línea 📅 con la fecha y un dato. */
+export function encabezadoWa(titulo, planta, lineaFecha) {
+  const t = [limpio(titulo, ''), limpio(planta, '')].filter(Boolean).join(' · ');
+  return [b(t), lineaFecha ? `📅 ${lineaFecha}` : null];
+}
+
+/** Lista con tope: muestra hasta `tope` ítems (cada uno puede ser varias líneas) y "y N más…". */
+export function conTope(items, tope, aLineas) {
+  const lista = Array.isArray(items) ? items : [];
+  const out = [];
+  lista.slice(0, tope).forEach((it, i) => { [].concat(aLineas(it, i)).forEach((l) => out.push(l)); });
+  if (lista.length > tope) out.push(`… y ${lista.length - tope} más`);
+  return out;
+}

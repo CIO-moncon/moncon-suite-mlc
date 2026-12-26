@@ -49,7 +49,7 @@ import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
-import { limpio, b } from './wa-texto.js?v=2026-12-26a';
+import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26a';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import {
@@ -1732,50 +1732,24 @@ function openWhatsappModal() {
   const { list: all, areasResumen } = getConsolidatedState();
 
   const medidosGlobal = all.filter((x) => x.estadoCicloActual === 'MEDIDO_EN_CICLO').length;
-  const pctGlobal = all.length > 0 ? Math.round((medidosGlobal / all.length) * 100) : 0;
 
   const proximos = all.filter((x) => x.status === 'PROXIMO').sort((a, b) => a.diasRestantes - b.diasRestantes);
   const seguimientos = all.filter((x) => x.isSeguimiento).sort((a, b) => (a.diasRestantes ?? 999) - (b.diasRestantes ?? 999));
   const vencidosRec = all.filter((x) => x.status === 'VENCIDO' && x.diasRestantes >= -15).sort((a, b) => b.diasRestantes - a.diasRestantes);
   const standByList = all.filter((x) => x.isStandBy);
 
-  const plantaNombre = (CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || 'Mina Los Colorados';
-  let msg = `*CONTROL DE CICLOS MONCON - ${plantaNombre.toUpperCase()}*\n`;
-  msg += `📅 Fecha corte: ${formatDateDisplay(refStr)} | Cumplimiento Ciclo: *${pctGlobal}%* (${medidosGlobal}/${all.length})\n\n`;
-
-  if (areasResumen.length > 0) {
-    msg += `📊 *AVANCE CICLO VIGENTE POR ÁREA REAL:*\n`;
-    areasResumen.forEach((ar) => {
-      msg += `• *${ar.area}*: *${ar.pctCumplimiento}%* (✓${ar.medidos} | ⏳${ar.pendientes} | ⊘${ar.noMedidos})\n`;
-    });
-    msg += `\n`;
-  }
-
-  msg += `🟣 *EQUIPOS EN SEGUIMIENTO (CICLO PERSONALIZADO): ${seguimientos.length}*\n`;
-  if (seguimientos.length === 0) {
-    msg += `• Sin equipos con ciclo modificado.\n`;
-  } else {
-    seguimientos.forEach((e) => {
-      const restan = Number.isFinite(Number(e.diasRestantes)) && e.diasRestantes !== null ? `${b(`${e.diasRestantes}d`)}` : 'sin fecha';
-      msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')}) | Ciclo: ${limpio(e.cycleDays, '—')}D | Últ: ${e.effectiveLastDate ? formatDateDisplay(e.effectiveLastDate) : 'S/F'} | Restan: ${restan} | Proy: ${limpio(e.projectedPms)}${limpio(e.note, '') ? ` (${limpio(e.note)})` : ''}\n`;
-    });
-  }
-
-  msg += `\n🟡 *PRÓXIMOS A VENCER (≤ 7 DÍAS): ${proximos.length}*\n`;
-  proximos.slice(0, 20).forEach((e) => {
-    const proy = limpio(e.projectedPms, '') ? ` | Proy: ${limpio(e.projectedPms)} (${formatDateDisplay(e.projectedDateStr)})` : '';
-    msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Vence en ${b(`${e.diasRestantes}d`)} (${formatDateDisplay(e.nextDateStr)})${proy}\n`;
+  // Texto armado en js/reportes-wa.js: un dato por línea, fechas dd-mm-aaaa y sin "undefined".
+  const msg = textoCiclosWa({
+    planta: (CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || '',
+    fechaCorte: refStr,
+    total: all.length,
+    medidos: medidosGlobal,
+    areasResumen,
+    seguimientos,
+    proximos,
+    vencidos: vencidosRec,
+    standBy: standByList
   });
-
-  msg += `\n🔴 *VENCIDOS RECIENTES (1 A 15 DÍAS DE ATRASO): ${vencidosRec.length}*\n`;
-  vencidosRec.slice(0, 20).forEach((e) => {
-    const reag = limpio(e.projectedPms, '') ? ` | Reagendar: ${limpio(e.projectedPms)} (${formatDateDisplay(e.projectedDateStr)})` : '';
-    msg += `• ${b(e.equipo)} (${limpio(e.area, 'sin área')})${e.critico ? ' 🔥' : ''} | Últ: ${formatDateDisplay(e.effectiveLastDate)} | Atraso: ${b(`${Math.abs(e.diasRestantes)}d`)}${reag}\n`;
-  });
-
-  if (standByList.length > 0) {
-    msg += `\n⚪ *EN STAND BY / FUERA DE LÍNEA: ${standByList.length}* (${standByList.map((x) => x.equipo).join(', ')})\n`;
-  }
 
   document.getElementById('waText').value = msg;
   document.getElementById('waModal').classList.remove('hidden');
