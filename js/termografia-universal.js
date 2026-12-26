@@ -12,7 +12,7 @@
 // - Entrega siempre la misma estructura normalizada + severidad NETA / ISO 18434-1.
 // ============================================================================
 
-import { evaluarTermografiaNeta } from './umbrales-norma.js?v=2026-12-26r12';
+import { evaluarTermografiaNeta } from './umbrales-norma.js?v=2026-12-26r29';
 
 export function detectarFormatoTermografico(bytes, fileName = '') {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);

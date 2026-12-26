@@ -8,6 +8,8 @@
 //   - Salud Tribológica por área (ISO 4406 / desgaste / contaminación)
 // ============================================================================
 
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+
 export const TARIFAS_HORA_DEFECTO = {
   default: 4500,
   'AREA 51': 8500,
@@ -60,8 +62,7 @@ export function inferirModoFallaIso14224(hallazgo = {}) {
 }
 
 function esCerrado(h) {
-  const st = String((h && (h.estado || h.condicion)) || 'ACTIVO').toUpperCase();
-  return st === 'RESUELTO' || st === 'CERRADO' || st === 'ATENDIDO' || st === 'EJECUTADO' || st === 'NORMALIZADO';
+  return !esHallazgoAbierto(h);
 }
 
 function horasDefectoPorSeveridad(sev) {

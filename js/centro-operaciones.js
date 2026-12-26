@@ -15,9 +15,9 @@ import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26c'
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r12';
-import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites } from './umbrales-norma.js?v=2026-12-26r12';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r29';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r29';
+import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 import { dictaminarEquipo, textoJefatura } from './decision-rul.js?v=2026-12-26r06';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -983,7 +983,7 @@ function evaluateAndRender360(data) {
   setBadge('kpiCicloBadge', cycleDays < 30 ? 'ACOTADO' : 'NORMAL', cycleDays < 30 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
 
   // 2. Hallazgos activos
-  const activeHall = hallazgos.filter((h) => !/cerrad|normaliz|resuelt/i.test(String(h.estado || h.status || '')));
+  const activeHall = hallazgos.filter((h) => esHallazgoAbierto(h));
   const critHall = activeHall.filter((h) => /crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || '')));
   $('kpiHallVal').textContent = `${activeHall.length} activo(s)`;
   $('kpiHallSub').textContent = hallazgos.length ? `${hallazgos.length} total en historial` : 'Sin hallazgos registrados';
@@ -2233,7 +2233,7 @@ function renderBadActorsRanking() {
     const item = ensure(h.equipo || h.tag);
     if (!item) return;
     item.totalHall++;
-    const closed = /cerrad|normaliz|resuelt/i.test(String(h.estado || h.status || ''));
+    const closed = !esHallazgoAbierto(h);
     if (!closed) {
       item.activeHall++;
       if (/crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || ''))) {

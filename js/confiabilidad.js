@@ -19,7 +19,7 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r24';
+} from './confiabilidad-core.js?v=2026-12-26r29';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26d';
 

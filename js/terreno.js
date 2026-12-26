@@ -21,7 +21,7 @@ import {
   initAutoSync,
   registerBackgroundSync
 } from './terreno-sync.js?v=2026-12-26ex';
-import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r12';
+import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r29';
 
 // Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

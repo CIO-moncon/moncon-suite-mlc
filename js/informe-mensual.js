@@ -6,7 +6,8 @@
 // planificado, backlog con antigüedad y los 10 equipos en mayor riesgo.
 // ============================================================================
 
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-25f';
+import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r29';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r29';
 
 export function construirResumenMensual({
   activos = {},
@@ -17,8 +18,8 @@ export function construirResumenMensual({
   valorFallaEvitadaUsd = 15000
 } = {}) {
   const hallList = Object.values(hallazgos || {}).filter((h) => h && typeof h === 'object');
-  const resueltos = hallList.filter((h) => ['RESUELTO', 'CERRADO', 'MITIGADO'].includes(String(h.estado || '').toUpperCase()));
-  const activosHall = hallList.filter((h) => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || '').toUpperCase()));
+  const resueltos = hallList.filter((h) => esHallazgoResuelto(h));
+  const activosHall = hallList.filter((h) => esHallazgoAbierto(h));
 
   const sapList = Object.values(sapOrdenes || {}).filter((o) => o && typeof o === 'object');
   const planificadas = sapList.filter((o) => String(o.tipoOrden || '').toUpperCase() !== 'CORRECTIVO').length;

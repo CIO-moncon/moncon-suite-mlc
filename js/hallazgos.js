@@ -19,8 +19,9 @@ import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-25e';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dx';
-import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r06';
+import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r29';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
+import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r29';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -574,8 +575,8 @@ function renderAll() {
   // Refuerzo final: la vista nunca muestra ni cuenta equipos que no sean MH.
   findings = findings.filter(f => f && isValidMhCode(f.equipo));
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
-  const activos = findings.filter(f => !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(f.estado || '').toUpperCase()));
-  const resueltos = findings.filter(f => ['RESUELTO', 'CERRADO', 'MITIGADO'].includes(String(f.estado || '').toUpperCase()));
+  const activos = findings.filter((f) => esHallazgoAbierto(f));
+  const resueltos = findings.filter((f) => esHallazgoResuelto(f));
 
   const criticos = activos.filter(f => f.severidad === 'CRITICA').length;
   const segVenc = activos.filter(f => f.proximoSeg && f.proximoSeg <= todayStr).length;
@@ -2381,7 +2382,7 @@ function pintarListaPdf() {
     ul.innerHTML = lista.map((f) => {
       const id = String(f.id);
       const marcado = !pdfSel.excluidos.has(id);
-      const cerrado = ['RESUELTO', 'CERRADO', 'MITIGADO'].includes(String(f.estado || '').toUpperCase());
+      const cerrado = esHallazgoResuelto(f);
       const sevCls = f.severidad === 'CRITICA' ? 'text-rose-700' : (f.severidad === 'ALTA' ? 'text-amber-700' : 'text-sky-700');
       return `<li class="px-3 py-2"><label class="flex items-start gap-2 cursor-pointer">
         <input type="checkbox" class="mt-0.5" data-pdf-id="${escapeHtml(id)}" ${marcado ? 'checked' : ''} />

@@ -173,6 +173,31 @@ export function normalizarSeveridadHallazgo(raw) {
   return 'SIN_DATO';
 }
 
+// Estados de hallazgo que cuentan como cerrados (2026-12-26): UNA lista para
+// toda la suite (antes había 6 distintas). Acepta masculino y femenino.
+export const ESTADOS_HALLAZGO_CERRADOS = Object.freeze(['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO', 'ATENDIDO', 'EJECUTADO', 'NORMALIZADO']);
+
+export function estadoHallazgoNorm(h) {
+  const raw = h && typeof h === 'object' ? (h.estado ?? h.status ?? h.condicion) : h;
+  const s = String(raw || 'ACTIVO').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s.replace(/^(RESUELT|CERRAD|MITIGAD|DESCARTAD|ATENDID|EJECUTAD|NORMALIZAD)A$/, '$1O');
+}
+
+/** ¿El hallazgo sigue abierto? (no está en ESTADOS_HALLAZGO_CERRADOS) */
+export function esHallazgoAbierto(h) {
+  return !ESTADOS_HALLAZGO_CERRADOS.includes(estadoHallazgoNorm(h));
+}
+
+/** Cerrado por descarte (no fue una falla real). */
+export function esHallazgoDescartado(h) {
+  return estadoHallazgoNorm(h) === 'DESCARTADO' || Boolean(h && h.resultadoIntervencion === 'falsa_alarma');
+}
+
+/** Cerrado con intervención (resuelto, mitigado, atendido…), sin contar los descartados. */
+export function esHallazgoResuelto(h) {
+  return !esHallazgoAbierto(h) && estadoHallazgoNorm(h) !== 'DESCARTADO';
+}
+
 export function renderChipSemaforo(nivel, { texto = '', noReconocida = false } = {}) {
   const meta = NIVELES_SEMAFORO[nivel] || NIVELES_SEMAFORO.SIN_DATO;
   const unackCls = nivel === 'CRITICO' && noReconocida ? ' mp-alarm--unack' : '';

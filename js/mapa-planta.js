@@ -20,6 +20,7 @@ import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26d';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26c';
 import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-25e';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -317,8 +318,7 @@ function resolveAssetCriticality(mh, raw, componentes) {
     if (!h) return false;
     const eq = String(h.equipo || '').trim().toUpperCase();
     if (eq !== mh) return false;
-    const st = String(h.estado || '').trim().toUpperCase();
-    return st !== 'RESUELTO' && st !== 'CERRADO';
+    return esHallazgoAbierto(h);
   });
   if (activeFindings.length) {
     let worstFinding = null;

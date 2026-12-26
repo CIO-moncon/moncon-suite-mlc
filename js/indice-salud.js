@@ -20,6 +20,8 @@
 // equipo (indiceLineaPlanta), no un promedio.
 // ============================================================================
 
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+
 const TOPE_POR_ESTADO = { CRITICO: 49, ALERTA: 74, PRECAUCION: 89 };
 const ORDEN_ESTADO = { CRITICO: 3, ALERTA: 2, PRECAUCION: 1, NORMAL: 0, SIN_DATO: 0 };
 const normEstado = (s) => {
@@ -64,8 +66,7 @@ export function calcularIndiceSaludEquipo({
   let pHall = 0;
   for (const h of hallazgosAbiertos || []) {
     if (!h) continue;
-    const est = String(h.estado || 'ACTIVO').toUpperCase();
-    if (est === 'RESUELTO' || est === 'CERRADO' || est === 'DESCARTADO') continue;
+    if (!esHallazgoAbierto(h)) continue;
     const sev = String(h.severidad || h.criticidad || '').toUpperCase();
     pHall += (sev === 'CRITICA' || sev === 'CRITICO') ? 10 : 5;
     const eh = normEstado(sev);

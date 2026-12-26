@@ -7,7 +7,7 @@
 // lecturas nuevas a la base. Vibración según ISO 20816 (umbrales-norma.js).
 // ============================================================================
 
-import { evaluarVibracionIso, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r12';
+import { evaluarVibracionIso, normalizarSeveridadHallazgo, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 
 export function fechaIso(raw) {
   const s = String(raw ?? '').trim();
@@ -29,7 +29,6 @@ export function fechaIso(raw) {
   return '';
 }
 
-const CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
 
 /**
  * @param {object} d  currentData del Centro 360° más `series` (availableSeries)
@@ -89,7 +88,7 @@ export function construirLineaTiempo(d = {}) {
     if (!f) return;
     const crit = String(h.criticidad || h.severidad || '').toUpperCase();
     const estado = String(h.estado || 'ACTIVO').toUpperCase();
-    const cerrado = CERRADOS.includes(estado);
+    const cerrado = !esHallazgoAbierto(h);
     ev.push({
       fecha: f,
       tipo: 'Hallazgo',

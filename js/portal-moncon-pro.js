@@ -5,6 +5,7 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ex';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
@@ -304,12 +305,11 @@ function renderMonconProAnalytics() {
 
   // 2. Valor MONCON: Fallas Evitadas
   const normToken = (v) => String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const CLOSED_STATES = new Set(['RESUELTO', 'CERRADO', 'ATENDIDO', 'EJECUTADO', 'NORMALIZADO']);
+  // Lista única de estados cerrados (umbrales-norma.js).
   const RELEVANT_CRIT = new Set(['CRITICO', 'CRITICA', 'ALERTA', 'ALTA', 'MEDIA', 'A1', 'A2']);
   const avoided = allH.filter((h) => {
-    const st = normToken(h.estado || h.condicion);
     const crit = normToken(h.criticidad || h.severidad || h.prioridad);
-    return h.fallaEvitada === true || (CLOSED_STATES.has(st) && RELEVANT_CRIT.has(crit));
+    return h.fallaEvitada === true || (!esHallazgoAbierto(h) && RELEVANT_CRIT.has(crit));
   });
   const totalHours = avoided.reduce((acc, h) => {
     const explicit = Number(h.horasEvitadas);

@@ -12,12 +12,13 @@
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-21v';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
 import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
-  resolverLimitesVibracionEquipo
-} from './umbrales-norma.js?v=2026-12-26r12';
+  resolverLimitesVibracionEquipo,
+  esHallazgoAbierto
+} from './umbrales-norma.js?v=2026-12-26r29';
 
 export function detectarTecnica(texto = '') {
   const t = String(texto || '').toLowerCase();
@@ -131,8 +132,7 @@ export function construirMatrizHeatmap({
     const sem = iso ? calcularSemanaPms(iso).code : semanaActual;
     if (nivel !== 'SIN_DATO') pushSample(area, sem, mh, nivel, h.descripcion || `Hallazgo ${nivel}`, lim.norma, tecnica);
 
-    const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
-    if (st !== 'RESUELTO' && st !== 'CERRADO' && st !== 'DESCARTADO' && nivel !== 'NORMAL' && nivel !== 'SIN_DATO') {
+    if (esHallazgoAbierto(h) && nivel !== 'NORMAL' && nivel !== 'SIN_DATO') {
       eventosAlarmas.push({
         mh, area, nivel, tecnica,
         norma: tecnica === 'VIBRACION' ? lim.norma : (tecnica === 'ACEITE' ? 'ISO 4406 / ASTM D7720' : 'ISO 18434-1 / NETA ΔT'),

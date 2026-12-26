@@ -1,3 +1,4 @@
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 // ============================================================================
 // equipos-maestro.js — Maestro de equipos MH y conteo unificado (MONCON Suite)
@@ -86,8 +87,7 @@ export function contarEquipos(fuentes = {}, filtro = {}) {
     const halls = fuentes.hallazgos ? (Array.isArray(fuentes.hallazgos) ? fuentes.hallazgos : Object.values(fuentes.hallazgos)) : [];
     const activosList = halls.filter((h) => {
       if (!h || typeof h !== 'object') return false;
-      const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
-      if (st === 'RESUELTO' || st === 'CERRADO' || st === 'MITIGADO' || st === 'DESCARTADO') return false;
+      if (!esHallazgoAbierto(h)) return false;
       const mh = normalizarCodigoMh(h.equipo || h.mh);
       if (!mh) return false;
       if (areaFiltro && normArea(h.area || '', mh) !== areaFiltro) return false;

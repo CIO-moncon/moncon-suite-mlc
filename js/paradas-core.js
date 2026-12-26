@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r06';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },
@@ -75,8 +76,7 @@ export function construirAlcanceParada({
   // 1. Hallazgos activos
   for (const h of hallList) {
     if (!h || typeof h !== 'object') continue;
-    const estado = normUpper(h.estado || h.condicion || 'ACTIVO');
-    if (['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(estado)) continue;
+    if (!esHallazgoAbierto(h)) continue;
     const mh = String(h.equipo || '').trim().toUpperCase();
     if (!esMh(mh)) continue;
 
