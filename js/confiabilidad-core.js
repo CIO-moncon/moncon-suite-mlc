@@ -232,6 +232,57 @@ export function calcularRoiFallasEvitadas(hallazgos = [], tarifas = TARIFAS_HORA
   };
 }
 
+// ----------------------------------------------------------------------------
+// Aceite (2026-12-26): las muestras reales de Análisis de Aceite guardan los
+// valores en `values.vN`, con el nombre de cada variable en `comp.variables[]`
+// (no en `Fe`/`Si`/`agua` sueltos). El agua va en ppm, igual que el resto de la
+// suite. Límites: el de la variable (columna "Límites" del Excel: crítico = límite,
+// alerta = 95 %), o la referencia por defecto de analisis-aceite.js.
+// ----------------------------------------------------------------------------
+const VARIABLES_ACEITE = {
+  fe: { re: /fierro|hierro|\(fe\)|^fe\b/i, ref: { warn: 70, crit: 100 }, etiqueta: 'Desgaste Fe' },
+  si: { re: /silicio|\(si\)|^si\b/i, ref: { warn: 25, crit: 35 }, etiqueta: 'Contaminación Si/Polvo' },
+  agua: { re: /agua|h2o|water/i, ref: { warn: 200, crit: 500 }, etiqueta: 'Agua en aceite' }
+};
+
+function numAceite(v) {
+  if (v === null || v === undefined) return NaN;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+  let c = String(v).trim().replace(/\*+$/g, '').replace(/\s*(ppm|%)\s*$/i, '').trim();
+  if (!c || /^(\?|-|s\/m|n\/a)/i.test(c)) return NaN;
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(c)) c = c.replace(/,/g, '');
+  else if (/^\d+,\d+$/.test(c)) c = c.replace(',', '.');
+  else if (/^[<>]\s*\d/.test(c)) c = c.replace(/^[<>]\s*/, '');
+  const n = Number(c);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/** Valor y límites de Fe, Si o agua (ppm) en una muestra, por nombre de variable. */
+export function leerVariableAceite(muestra = {}, comp = {}, tipo = 'fe') {
+  const def = VARIABLES_ACEITE[tipo];
+  if (!def || !muestra) return { valor: NaN, warn: def ? def.ref.warn : NaN, crit: def ? def.ref.crit : NaN };
+  const vars = Array.isArray(comp && comp.variables) ? comp.variables : Object.values((comp && comp.variables) || {});
+  const v = vars.find((x) => x && def.re.test(`${x.name || ''}${x.sublabel ? ` ${x.sublabel}` : ''}`) && !/aditiv/i.test(String(x.group || '')));
+  let valor = NaN;
+  let warn = def.ref.warn;
+  let crit = def.ref.crit;
+  if (v) {
+    valor = numAceite(muestra.values && muestra.values[v.key]);
+    const lim = numAceite(v.limit);
+    if (Number.isFinite(lim) && lim > 0) { crit = lim; warn = Math.round(lim * 0.95 * 10) / 10; }
+  }
+  // Compatibilidad: muestras antiguas con el valor suelto (agua en % → ppm).
+  if (!Number.isFinite(valor)) {
+    if (tipo === 'fe') valor = numAceite(muestra.Fe ?? muestra.fe ?? muestra.fePpm);
+    else if (tipo === 'si') valor = numAceite(muestra.Si ?? muestra.si ?? muestra.siPpm);
+    else {
+      const pct = numAceite(muestra.aguaPct);
+      valor = Number.isFinite(pct) ? pct * 10000 : numAceite(muestra.aguaPpm ?? muestra.agua ?? muestra.H2O);
+    }
+  }
+  return { valor, warn, crit };
+}
+
 export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
   const porArea = new Map();
 
@@ -252,14 +303,13 @@ export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
       bucket.muestras += 1;
 
       const estado = String(last.estado || last.condicion || last.severidad || '').toUpperCase();
-      const fe = Number(last.Fe ?? last.fe ?? last.fePpm);
-      const si = Number(last.Si ?? last.si ?? last.siPpm);
-      const h2o = Number(last.agua ?? last.aguaPct ?? last.H2O);
+      const lecturas = Object.keys(VARIABLES_ACEITE).map((tipo) => ({ tipo, ...leerVariableAceite(last, comp, tipo) }));
+      const nivelDe = (l) => (!Number.isFinite(l.valor) ? 0 : (l.valor >= l.crit ? 2 : (l.valor >= l.warn ? 1 : 0)));
 
       let sev = 'NORMAL';
-      if (/CRITIC/.test(estado) || (Number.isFinite(fe) && fe >= 100) || (Number.isFinite(si) && si >= 50) || (Number.isFinite(h2o) && h2o >= 0.5)) {
+      if (/CRITIC/.test(estado) || lecturas.some((l) => nivelDe(l) === 2)) {
         sev = 'CRITICO';
-      } else if (/ALERT|PRECAUC|ALT/.test(estado) || (Number.isFinite(fe) && fe >= 50) || (Number.isFinite(si) && si >= 25) || (Number.isFinite(h2o) && h2o >= 0.1)) {
+      } else if (/ALERT|PRECAUC|ALT/.test(estado) || lecturas.some((l) => nivelDe(l) === 1)) {
         sev = 'ALERTA';
       }
 
@@ -267,9 +317,7 @@ export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
       else if (sev === 'ALERTA') bucket.alertas += 1;
       else bucket.normales += 1;
 
-      if (Number.isFinite(fe) && fe >= 50) bucket.alertasClave.add('Desgaste Fe');
-      if (Number.isFinite(si) && si >= 25) bucket.alertasClave.add('Contaminación Si/Polvo');
-      if (Number.isFinite(h2o) && h2o >= 0.1) bucket.alertasClave.add('Agua en aceite');
+      lecturas.forEach((l) => { if (nivelDe(l) > 0) bucket.alertasClave.add(VARIABLES_ACEITE[l.tipo].etiqueta); });
       if (last.iso4406) bucket.alertasClave.add(`ISO ${last.iso4406}`);
     }
   }

@@ -88,7 +88,11 @@ test('Confiabilidad core: Bad Actors, ISO 14224, MTBF, ROI y Salud Tribológica'
   assert.equal(roi.leadTimePromedioDias, 7.5); // (10 + 5) / 2
 
   const trib = calcularSaludTribologica({
-    MH2709: { RED: { samples: [{ Fe: 120, Si: 35, iso4406: '22/19/16' }] } }
+    // Forma real de Análisis de Aceite: valores en values.vN, nombres en variables[].
+    MH2709: { RED: {
+      variables: [{ key: 'v0', name: 'Fierro (Fe) ppm', limit: '' }, { key: 'v1', name: 'Silicio (Si) ppm', limit: '' }],
+      samples: [{ fecha: '2026-12-01', condicion: '', iso4406: '22/19/16', values: { v0: '120', v1: '35' } }]
+    } }
   }, activos);
   assert.equal(trib.length, 1);
   assert.equal(trib[0].area, 'AREA 52');
