@@ -91,3 +91,15 @@ test('#6 Ciclos: avisa cuando falta "Fecha Ejecución" o no hay encabezado', () 
   assert.equal(r2.items.length, 0);
   assert.match(r2.avisos[0], /Equipo/);
 });
+
+test('#11 normalizarFechaIso: fechas imposibles, serial y dd-mm ambiguo', async () => {
+  const { normalizarFechaIso } = await import('../js/import-incremental-core.js');
+  assert.equal(normalizarFechaIso('31-02-2026'), '');
+  assert.equal(normalizarFechaIso('2026-02-30'), '');
+  assert.equal(normalizarFechaIso(46363), '2026-12-07');
+  assert.equal(normalizarFechaIso('46363'), '2026-12-07');
+  assert.equal(normalizarFechaIso('07/12/2026'), '2026-12-07');
+  assert.equal(normalizarFechaIso('12/25/2026'), '2026-12-25');
+  assert.equal(normalizarFechaIso('2026-12-07 9:05'), '2026-12-07T09:05:00');
+  assert.equal(normalizarFechaIso('SIN FECHA'), 'SIN FECHA');
+});

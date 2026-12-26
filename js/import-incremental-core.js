@@ -7,6 +7,8 @@
 // - Calcula huellas SHA-256 canónicas y compara contra índice de huellas.
 // ============================================================================
 
+import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-26ax';
+
 export function sanearLlaveRtdb(raw) {
   return String(raw == null ? '' : raw)
     .trim()
@@ -31,6 +33,15 @@ export function normalizarMhLlave(raw) {
   return m[1].startsWith('MH') ? m[1] : `MH${m[1]}`;
 }
 
+/**
+ * Fecha (y hora si viene) a `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm:ss`.
+ * - Serial de Excel (número o texto de 5 dígitos entre 30000 y 70000) → fecha, en UTC.
+ * - dd-mm-aaaa / dd/mm/aa: lo ambiguo (≤12/≤12) se lee como día-mes, como escribe
+ *   Excel es-CL; mm/dd solo cuando el segundo número es > 12.
+ * - Una fecha con forma de fecha pero imposible (31-02-2026) devuelve ''.
+ * - Un texto que no parece fecha se devuelve tal cual (compatibilidad con llaves
+ *   antiguas que lo incluían).
+ */
 export function normalizarFechaIso(raw) {
   if (raw == null || raw === '') return '';
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
@@ -39,24 +50,36 @@ export function normalizarFechaIso(raw) {
     const d = String(raw.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
+  if (typeof raw === 'number') {
+    const p = Number.isFinite(raw) ? serialExcelAPartes(raw) : null;
+    return p ? `${p.y}-${dosDig(p.mo)}-${dosDig(p.d)}` : String(raw);
+  }
   const s = String(raw).trim();
+  if (/^\d{5}(?:[.,]\d+)?$/.test(s)) {
+    const p = serialExcelAPartes(s);
+    if (p) return `${p.y}-${dosDig(p.mo)}-${dosDig(p.d)}`;
+  }
+  const horaIso = (h, mi, se) => {
+    const hh = Number(h); const mm = Number(mi); const ss = Number(se || 0);
+    if (hh > 23 || mm > 59 || ss > 59) return null;
+    return `T${dosDig(hh)}:${dosDig(mm)}:${dosDig(ss)}`;
+  };
   // ISO con o sin hora
   const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (iso) {
-    const datePart = `${iso[1]}-${String(Number(iso[2])).padStart(2, '0')}-${String(Number(iso[3])).padStart(2, '0')}`;
+    if (!esFechaValida(Number(iso[1]), Number(iso[2]), Number(iso[3]))) return '';
+    const datePart = `${iso[1]}-${dosDig(Number(iso[2]))}-${dosDig(Number(iso[3]))}`;
     if (iso[4] !== undefined) {
-      const hh = String(Number(iso[4])).padStart(2, '0');
-      const mm = String(Number(iso[5])).padStart(2, '0');
-      const ss = String(Number(iso[6] || 0)).padStart(2, '0');
-      return `${datePart}T${hh}:${mm}:${ss}`;
+      const h = horaIso(iso[4], iso[5], iso[6]);
+      return h ? `${datePart}${h}` : datePart;
     }
     return datePart;
   }
   // DD-MM-YYYY o DD/MM/YYYY o DD-MM-YY
   const cl = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (cl) {
-    let p1 = Number(cl[1]);
-    let p2 = Number(cl[2]);
+    const p1 = Number(cl[1]);
+    const p2 = Number(cl[2]);
     const yyyy = cl[3].length === 2 ? `20${cl[3]}` : cl[3];
     let dd = p1;
     let mm = p2;
@@ -64,18 +87,19 @@ export function normalizarFechaIso(raw) {
       mm = p1;
       dd = p2;
     }
-    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-      const datePart = `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-      if (cl[4] !== undefined) {
-        const hh = String(Number(cl[4])).padStart(2, '0');
-        const min = String(Number(cl[5])).padStart(2, '0');
-        const sec = String(Number(cl[6] || 0)).padStart(2, '0');
-        return `${datePart}T${hh}:${min}:${sec}`;
-      }
-      return datePart;
+    if (cl[3].length === 3 || !esFechaValida(Number(yyyy), mm, dd)) return '';
+    const datePart = `${yyyy}-${dosDig(mm)}-${dosDig(dd)}`;
+    if (cl[4] !== undefined) {
+      const h = horaIso(cl[4], cl[5], cl[6]);
+      return h ? `${datePart}${h}` : datePart;
     }
+    return datePart;
   }
   return s;
+}
+
+function dosDig(n) {
+  return String(n).padStart(2, '0');
 }
 
 function normalizarNumeroOString(val) {
