@@ -8,7 +8,7 @@
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { fechaHoraCL } from './formato-cl.js?v=2026-12-26b';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
@@ -119,7 +119,7 @@ async function descargarPdf() {
   const ident = CONFIG_PLANTA.identidad || {};
   await generateCorporatePdf({
     title: `Informe de gestión · ${periodo.mesNombre}`,
-    subtitle: `${ident.organizacion || 'CPF Ingeniería Ltda'} · ${ident.planta || 'Mina Los Colorados'} · Laboratorio Predictivo · ${periodo.etiqueta}`,
+    subtitle: subtituloPdf('Laboratorio Predictivo', periodo.etiqueta),
     reference: `IG-${periodo.hasta.replace(/-/g, '')}`,
     status: { text: pct(s.cumplimiento), tone: s.cumplimiento == null ? 'info' : (s.cumplimiento >= 0.9 ? 'normal' : 'warning') },
     meta: [

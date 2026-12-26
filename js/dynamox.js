@@ -12,7 +12,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
@@ -2583,7 +2583,7 @@ async function exportInformeTecnicoPdf() {
   try {
     await generateCorporatePdf({
       title: 'Informe técnico · estado de sensorización Dynamox',
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Telemetría, Gateways y Salud de Flota`,
+      subtitle: subtituloPdf('Telemetría, Gateways y Salud de Flota'),
       reference: `INF-DYN-${refFecha}`,
       status: gwOffline > 0 || criticos > 0 ? { text: 'CON OBSERVACIONES', tone: 'warning' } : { text: 'OPERACIÓN NORMAL', tone: 'normal' },
       meta: [
@@ -2675,7 +2675,7 @@ async function exportRoutePdf() {
   try {
     await generateCorporatePdf({
       title: 'Hoja de ruta · sensores Dynamox',
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Control de Descargas y Gateways`,
+      subtitle: subtituloPdf('Control de Descargas y Gateways'),
       reference: `${prefix}${refFecha}`,
       status: statusPill,
       meta: [

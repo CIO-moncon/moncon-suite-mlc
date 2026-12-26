@@ -756,7 +756,7 @@
     if (btnMensual) {
       btnMensual.addEventListener('click', async () => {
         try {
-          const [{ construirResumenMensual }, { generateCorporatePdf }] = await Promise.all([
+          const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
             import('./js/informe-mensual.js?v=2026-12-25f'),
             import('./js/pdf-report.js?v=2026-12-26c')
           ]);
@@ -768,7 +768,7 @@
           });
           await generateCorporatePdf({
             title: 'Informe Mensual Ejecutivo de Confiabilidad',
-            subtitle: `${CONFIG_PLANTA.identidad.planta} · ${resumen.mes || ''}`,
+            subtitle: subtituloPdf(resumen.mes),
             kpis: [
               { label: 'Equipos monitoreados', value: String(resumen.totalEquipos || 0) },
               { label: 'Fallas evitadas', value: String(resumen.fallasEvitadas || 0) },

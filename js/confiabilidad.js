@@ -21,7 +21,7 @@ import {
   calcularSaludTribologica
 } from './confiabilidad-core.js?v=2026-12-26r24';
 import { numCL, usdCL } from './formato-cl.js?v=2026-12-26b';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';
@@ -280,7 +280,7 @@ function bindEvents() {
     try {
       await generateCorporatePdf({
         title: 'Informe Ejecutivo de Confiabilidad, Bad Actors y ROI',
-        subtitle: `${CONFIG_PLANTA.identidad.planta} · ${CONFIG_PLANTA.identidad.unidad || ''}`,
+        subtitle: subtituloPdf(CONFIG_PLANTA.identidad.unidad),
         kpis: [
           { label: 'Fallas evitadas', value: String(roi.totalCasos) },
           { label: 'Horas evitadas', value: `${numCL(roi.totalHoras, 1)} h` },

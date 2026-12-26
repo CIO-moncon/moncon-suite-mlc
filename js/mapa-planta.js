@@ -17,7 +17,7 @@ import { db, ref, onValue, update, query, orderByChild, equalTo } from './fireba
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
 import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-25e';
 
@@ -1875,7 +1875,7 @@ async function exportCriticidadPdf() {
   try {
     await generateCorporatePdf({
       title: 'Resumen de criticidad por área y nivel',
-      subtitle: `${CONFIG_PLANTA.identidad.organizacion} · ${CONFIG_PLANTA.identidad.planta} · Mapa Interactivo Multi-Nivel`,
+      subtitle: subtituloPdf('Mapa Interactivo Multi-Nivel'),
       fileName: `MONCON_Criticidad_Areas_${stamp}.pdf`,
       reference: `${prefijo}${refFecha}`,
       status: {

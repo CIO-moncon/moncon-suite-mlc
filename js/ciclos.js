@@ -47,7 +47,7 @@ import {
 } from './ciclos-indice.js?v=2026-12-26ex';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26b';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
@@ -1809,7 +1809,7 @@ async function exportPdfReport() {
 
   await generateCorporatePdf({
     title: 'Ciclos de medición y cumplimiento por área',
-    subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Consolidado de equipos y avance del ciclo vigente`,
+    subtitle: subtituloPdf('Consolidado de equipos y avance del ciclo vigente'),
     reference: `${pref}${refFecha}`,
     status: { text: 'CONSOLIDADO', tone: 'info' },
     meta: [

@@ -10,7 +10,7 @@ import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dx';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26dx';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef } from './formato-cl.js?v=2026-12-26b';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
@@ -2057,7 +2057,7 @@ async function exportTagPdf() {
     await generateCorporatePdf({
       unaHoja: true,
       title: `Mediciones por TAG · ${currentMh}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${groupLabel}`,
+      subtitle: subtituloPdf(groupLabel),
       fileName: `Mediciones_TAG_${currentMh}_${activeRecord.fecha || stamp}.pdf`,
       reference: `TAG-${currentMh}-${refFecha}`,
       status: { text: statusText, tone: statusTone },

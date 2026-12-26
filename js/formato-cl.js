@@ -145,3 +145,26 @@ export function textoCL(valor) {
   return fechasCL(valor)
     .replace(/(^|[^\d.,\w])(\d+)\.(\d+)(?![\d.])/g, (t, pre, ent, dec) => (dec.length === 3 && !/^0/.test(ent) && ent.length <= 3 ? t : `${pre}${ent},${dec}`));
 }
+
+/** Texto apto para nombre de archivo: sin tildes, sin espacios ni símbolos. */
+export function slugArchivo(valor) {
+  return String(valor ?? '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[°º]/g, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '');
+}
+
+/** Nombre común de los PDF: MONCON_<Modulo>_<detalle>_<aaaa-mm-dd>.pdf */
+export function nombreArchivoPdf(modulo, detalle = '', fecha = new Date()) {
+  const partes = ['MONCON', slugArchivo(modulo) || 'Reporte', ...[].concat(detalle).map(slugArchivo).filter(Boolean), fechaArchivo(fecha)];
+  return `${partes.join('_')}.pdf`;
+}
+
+/** Referencia común: PREFIJO-aaaammdd[-detalle] (el prefijo puede traer o no el guion final). */
+export function referenciaPdf(prefijo, fecha = new Date(), detalle = '') {
+  const pre = String(prefijo || 'MON').replace(/-+$/, '');
+  const extra = slugArchivo(detalle).toUpperCase();
+  return `${pre}-${fechaRef(fecha)}${extra ? `-${extra}` : ''}`;
+}

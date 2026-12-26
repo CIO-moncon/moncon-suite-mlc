@@ -14,7 +14,7 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ex';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-23k';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26b';
 import { fechaCL, fechaRef, pctCL } from './formato-cl.js?v=2026-12-26b';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-25e';
@@ -2768,7 +2768,7 @@ async function exportOperationalSapPdf() {
   try {
     await generateCorporatePdf({
       title: 'Informe operativo SAP · PMS y reprogramación',
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
+      subtitle: subtituloPdf(pInfo.label),
       reference: `${prefix}OP-${pdfStamp.ref}`,
       status: statusPill,
       meta: [
@@ -2968,7 +2968,7 @@ async function exportExecutiveSapPdf() {
   try {
     await generateCorporatePdf({
       title: `Informe consolidado de gestión SAP · al ${pdfStamp.stamp}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
+      subtitle: subtituloPdf(pInfo.label),
       reference: `${prefix}CON-${pdfStamp.ref}`,
       status: statusPill,
       meta: [

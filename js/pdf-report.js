@@ -24,7 +24,8 @@
 // ============================================================================
 
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
-import { fechaCL, fechasCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26b';
+import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-26b';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -260,6 +261,19 @@ function recortePortada(img, ratio, rgb = [29, 29, 31]) {
   }
 }
 
+// Identidad de la faena activa (js/config-planta.js): para llevar la suite a otra
+// planta se edita sólo config-planta.js; el motor no repite nombres a mano.
+export function identidadPdf() {
+  const id = (CONFIG_PLANTA && CONFIG_PLANTA.identidad) || {};
+  return { organizacion: id.organizacion || '', planta: id.planta || id.faena || '' };
+}
+
+/** Subtítulo común: "<organización> · <planta> · <complementos>". */
+export function subtituloPdf(...extras) {
+  const { organizacion, planta } = identidadPdf();
+  return [organizacion, planta, ...extras].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+}
+
 // Fecha de emisión en formato común dd-mm-aaaa y hora de Chile (js/formato-cl.js).
 export function stampOf(date) {
   return { day: fechaCL(date), time: horaCL(date), ref: fechaRef(date) };
@@ -353,7 +367,7 @@ export async function generateCorporatePdf(opciones) {
   }
   if (!doc) doc = renderCorporatePdf(options, assets, 1);
 
-  const fileName = options.fileName || 'reporte-moncon.pdf';
+  const fileName = options.fileName || nombreArchivoPdf(options.title || 'Reporte');
   if (options.preview === false) {
     doc.save(fileName);
     return true;
@@ -495,7 +509,7 @@ function renderCorporatePdf(options, assets, escala) {
         const stTxt = fitLine(options.status.text, CW * 0.45, 7, 5.5, 'bold').text;
         pillW = pill(stTxt, PAGE_W - M, 29.6, options.status.tone || 'info', 'right');
       }
-      const sub = fitLine(options.subtitle || 'CPF Ingeniería Ltda · Mina Los Colorados', CW - pillW - (pillW ? 4 : 0), 8, 6.5, 'normal');
+      const sub = fitLine(options.subtitle || subtituloPdf(), CW - pillW - (pillW ? 4 : 0), 8, 6.5, 'normal');
       font('normal', sub.size);
       ink(C.sky);
       txt(sub.text, M, 33.6);
@@ -519,7 +533,7 @@ function renderCorporatePdf(options, assets, escala) {
       subY = 38;
     }
 
-    const sub = fitLine(options.subtitle || 'CPF Ingeniería Ltda · Mina Los Colorados', CW, 8.5, 7, 'normal');
+    const sub = fitLine(options.subtitle || subtituloPdf(), CW, 8.5, 7, 'normal');
     font('normal', sub.size);
     ink(C.sky);
     txt(sub.text, M, subY);
@@ -1039,7 +1053,7 @@ function renderCorporatePdf(options, assets, escala) {
     doc.line(M, PAGE_H - 16, PAGE_W - M, PAGE_H - 16);
     font('normal', 6.8);
     ink(C.muted);
-    txt('MONCON Suite · CPF Ingeniería Ltda · Mina Los Colorados', M, PAGE_H - 11);
+    txt(['MONCON Suite', subtituloPdf()].filter(Boolean).join(' · '), M, PAGE_H - 11);
     txt('Documento de uso interno · confidencial', M, PAGE_H - 7.5);
     font('bold', 7.4);
     ink(C.navy);

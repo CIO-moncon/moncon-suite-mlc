@@ -15,7 +15,7 @@ import {
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-26r05';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
@@ -352,7 +352,7 @@ function bindEvents() {
     try {
       await generateCorporatePdf({
         title: 'Lista Maestra de Alcance MONCON — Parada de Planta',
-        subtitle: `${CONFIG_PLANTA.identidad.planta} · Ventana: ${ventana}`,
+        subtitle: subtituloPdf(`Ventana: ${ventana}`),
         kpis: [
           { label: 'Alcance total', value: String(k.total) },
           { label: 'Prioridad P1', value: String(k.p1) },

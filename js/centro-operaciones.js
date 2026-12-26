@@ -9,7 +9,7 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ex';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26c';
 import { fechaCL, fechaRef, textoCL } from './formato-cl.js?v=2026-12-26b';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26b';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-25e';
@@ -2708,7 +2708,7 @@ async function exportCoPdf() {
     await generateCorporatePdf({
       unaHoja: true,
       title: `Centro de Operaciones 360° · ${mh}`,
-      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'}`,
+      subtitle: subtituloPdf((asset && (asset.descripcion || asset.nombre)) || 'Dossier integral PdM × tribología × SAP'),
       fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
       reference: `CO360-${mh}-${refFecha}`,
       status: { text: statusLabel, tone: statusTone },
