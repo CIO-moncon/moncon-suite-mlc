@@ -12,11 +12,13 @@ import { loadVendor } from './vendor-loader.js?v=2026-12-25e';
 import { ultimasSemanasPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
 import { datosSemana, resumirHallazgos, trozos, periodoSemana } from './presentacion-semanal-core.js?v=2026-12-25e';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_CICLOS = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
 const NODO_HALLAZGOS = COL.hallazgos || 'moncon_hallazgos_v4';
 const SEMANAS = 8;
+const FUENTE = 'Arial'; // equivalente a la Helvetica del PDF
 const COLOR = { tinta: '1D1D1F', texto: '334155', suave: '636366', linea: 'E2E8F0', fondo: 'F5F5F7', critico: 'C62828', alerta: 'B45309', normal: '047857', info: '0369A1' };
 const SEV_COLOR = { CRITICA: COLOR.critico, ALTA: COLOR.alerta, MEDIA: COLOR.info, BAJA: COLOR.normal };
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
@@ -68,14 +70,16 @@ async function leerDatos(codeSemana) {
 
 function titulo(slide, texto, sub) {
   slide.addShape('rect', { x: 0, y: 0, w: 13.33, h: 0.08, fill: { color: COLOR.tinta }, line: { color: COLOR.tinta } });
-  slide.addText(texto, { x: 0.5, y: 0.3, w: 12.3, h: 0.6, fontSize: 24, bold: true, color: COLOR.tinta, fontFace: 'Calibri' });
-  if (sub) slide.addText(sub, { x: 0.5, y: 0.85, w: 12.3, h: 0.35, fontSize: 12, color: COLOR.suave, fontFace: 'Calibri' });
+  slide.addText(texto, { x: 0.5, y: 0.3, w: 12.3, h: 0.6, fontSize: 24, bold: true, color: COLOR.tinta, fontFace: FUENTE });
+  if (sub) slide.addText(sub, { x: 0.5, y: 0.85, w: 12.3, h: 0.35, fontSize: 12, color: COLOR.suave, fontFace: FUENTE });
 }
 
 function armarPptx(PptxGenJS, d) {
   const ident = CONFIG_PLANTA.identidad || {};
-  const org = ident.organizacion || 'CPF Ingeniería Ltda';
-  const planta = ident.planta || 'Mina Los Colorados';
+  // Misma identidad que el PDF (CONFIG_PLANTA) y la misma tipografía (Helvetica/Arial).
+  const org = ident.organizacion || '';
+  const planta = ident.planta || ident.faena || '';
+  const pie = ['MONCON Suite', org, planta].filter(Boolean).join(' · ');
   const { periodo, resumen: s, tendencia, hallazgos: h } = d;
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
@@ -84,17 +88,19 @@ function armarPptx(PptxGenJS, d) {
   pptx.defineSlideMaster({
     title: 'MONCON',
     background: { color: 'FFFFFF' },
-    objects: [{ text: { text: `${org} · ${planta} · Laboratorio Predictivo`, options: { x: 0.5, y: 7.05, w: 9, h: 0.3, fontSize: 9, color: COLOR.suave } } }],
+    objects: [{ text: { text: `${pie} · Documento de uso interno · confidencial`, options: { x: 0.5, y: 7.05, w: 11, h: 0.3, fontSize: 9, color: COLOR.suave, fontFace: FUENTE } } }],
     slideNumber: { x: 12.4, y: 7.05, w: 0.5, h: 0.3, fontSize: 9, color: COLOR.suave }
   });
 
   // 1. Portada
   const p = pptx.addSlide();
   p.background = { color: COLOR.tinta };
-  p.addText('Reporte semanal de mantenimiento predictivo', { x: 0.7, y: 2.2, w: 12, h: 0.9, fontSize: 34, bold: true, color: 'FFFFFF' });
+  p.addText('Reporte semanal de mantenimiento predictivo', { x: 0.7, y: 2.2, w: 12, h: 0.9, fontSize: 34, bold: true, color: 'FFFFFF', fontFace: FUENTE });
   p.addText(periodo.etiqueta, { x: 0.7, y: 3.15, w: 12, h: 0.5, fontSize: 18, color: 'D1D5DB' });
-  p.addText(`${org} · ${planta}`, { x: 0.7, y: 3.7, w: 12, h: 0.4, fontSize: 14, color: 'A1A1A6' });
-  p.addText(`Emitido ${new Date().toLocaleString('es-CL', { timeZone: 'America/Santiago' })}`, { x: 0.7, y: 6.5, w: 12, h: 0.3, fontSize: 10, color: 'A1A1A6' });
+  p.addText([org, planta].filter(Boolean).join(' · '), { x: 0.7, y: 3.7, w: 12, h: 0.4, fontSize: 14, color: 'A1A1A6', fontFace: FUENTE });
+  p.addText(`Emitido ${fechaHoraCL(new Date())}`, { x: 0.7, y: 6.5, w: 12, h: 0.3, fontSize: 10, color: 'A1A1A6', fontFace: FUENTE });
+  // Logo CPF como en la portada del PDF.
+  try { p.addImage({ path: new URL('../assets/logo-cpf.png', import.meta.url).href, x: 0.7, y: 0.6, w: 1.6, h: 0.75, sizing: { type: 'contain', w: 1.6, h: 0.75 } }); } catch (_) {}
 
   // 2. Indicadores
   const k = pptx.addSlide({ masterName: 'MONCON' });
@@ -178,7 +184,7 @@ async function generar() {
     const datos = await leerDatos(code);
     estado('Armando las láminas…');
     const pptx = armarPptx(PptxGenJS, datos);
-    await pptx.writeFile({ fileName: `Reporte semanal ${code}.pptx` });
+    await pptx.writeFile({ fileName: nombreArchivoPdf('Reporte-semanal', code).replace(/\.pdf$/, '.pptx') });
     estado(`Listo: ${code}, ${datos.resumen.programadas} programadas y ${datos.hallazgos.total} hallazgos activos.`);
   } catch (err) {
     estado(`No se pudo generar: ${err.message || err}`);
