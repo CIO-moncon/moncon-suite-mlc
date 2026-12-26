@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-22l';
-import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26ax';
+import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26bx';
 
 export const VENTANA_HISTORIAL_OM = 400;
 export const CAMPO_ORDEN_HISTORIAL = 'fechaInspeccion';

@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-26ax';
+} from './terreno-sync.js?v=2026-12-26bx';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r12';
 
 // Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.

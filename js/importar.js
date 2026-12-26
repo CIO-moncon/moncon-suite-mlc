@@ -10,11 +10,11 @@
 // ============================================================================
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-25e';
-import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-21w';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-23b';
+import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-26bx';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-26ax';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-26ax';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
-import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-26ax';
+import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-26bx';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 
