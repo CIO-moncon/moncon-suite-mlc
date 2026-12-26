@@ -51,7 +51,7 @@ test('sin datos → sin base; medición vieja baja la confianza', () => {
   const r = dictaminarEquipo({ vibPts: serie([1, 1, 1], 40), limites: lim, ahora: ahora + 90 * DIA });
   assert.equal(r.confianza, 'Baja');
   assert.ok(r.avisos.some((a) => /medir antes/.test(a)));
-  assert.match(textoJefatura('MH2712', r), /^Equipo MH2712: MANTENER EN MONITOREO/);
+  assert.match(textoJefatura('MH2712', r), /^\*MH2712\*\nDecisión: \*MANTENER EN MONITOREO\*/);
 });
 
 // Auditoría 2026-12-26 #4: el RUL cuenta desde HOY, no desde la última medición.

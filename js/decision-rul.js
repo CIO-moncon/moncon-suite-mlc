@@ -10,6 +10,9 @@
 // Sin Firebase ni DOM.
 // ============================================================================
 
+import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26a';
+import { fechaCL, textoCL } from './formato-cl.js?v=2026-12-26b';
+
 const DIA = 86400000;
 
 export const DECISIONES = {
@@ -256,16 +259,24 @@ export function dictaminarEquipo(e = {}) {
 }
 
 /** Texto plano para enviar a jefatura (correo o WhatsApp). */
+// Texto para jefatura (WhatsApp/portapapeles): título del equipo, decisión en
+// negrita, base en viñetas y acción en líneas cortas; números con coma decimal y
+// fechas dd-mm-aaaa (js/formato-cl.js). No cambia el dictamen, sólo cómo se escribe.
 export function textoJefatura(mh, r, area = '') {
-  return [
-    `Equipo ${mh}${area ? ` (${area})` : ''}: ${r.titulo.toUpperCase()}`,
-    r.frase + (r.motivos.length ? ` Motivo: ${r.motivos.join('; ')}.` : ''),
+  const frases = (txt) => textoCL(limpio(txt, '')).split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ])/).filter(Boolean);
+  const accion = frases(r.accion);
+  return cerrar([
+    b(`${limpio(mh, 'Equipo')}${limpio(area, '') ? ` · ${limpio(area)}` : ''}`),
+    `Decisión: ${b(String(r.titulo || '').toUpperCase())}`,
+    limpio(r.frase, ''),
+    r.motivos && r.motivos.length ? `Motivo: ${textoCL(limpio(r.motivos.join('; ')))}.`.replace(/\.\.$/, '.') : null,
     '',
-    'Base:',
-    ...r.razones.map((x) => `- ${x}`),
+    '*Base*',
+    ...(r.razones || []).map((x) => `• ${textoCL(limpio(x)).replace(/\.$/, '')}`),
     '',
-    `Acción: ${r.accion}`,
-    r.proximaMedicion ? `Próxima medición: ${r.proximaMedicion}.` : '',
-    `Confianza: ${r.confianza}.${r.avisos.length ? ` ${r.avisos.join(' ')}` : ''}`
-  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n').trim();
+    '*Acción*',
+    ...accion,
+    r.proximaMedicion ? `📅 Próxima medición: ${fechaCL(r.proximaMedicion, limpio(r.proximaMedicion))}` : null,
+    `Confianza: ${limpio(r.confianza, 's/i').toLowerCase()}${r.avisos && r.avisos.length ? `. ${textoCL(limpio(r.avisos.join(' ')))}` : ''}`
+  ]);
 }
