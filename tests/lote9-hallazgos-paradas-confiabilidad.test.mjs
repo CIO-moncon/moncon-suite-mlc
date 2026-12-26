@@ -79,7 +79,9 @@ test('Confiabilidad core: Bad Actors, ISO 14224, MTBF, ROI y Salud Tribológica'
 
   const mtbf = calcularMtbfPorFamilia(hallazgos, activos, 365);
   assert.ok(mtbf.length >= 2);
-  assert.ok(mtbf.every((m) => m.mtbfDias > 0));
+  // Sin fallas confirmadas (MH1001 solo tiene una falsa alarma) no hay MTBF: null, no 365 d.
+  assert.ok(mtbf.every((m) => m.mtbfDias === null || m.mtbfDias > 0));
+  assert.equal(mtbf.find((m) => m.familia === 'Chancadores').mtbfDias, null);
 
   const roi = calcularRoiFallasEvitadas(hallazgos);
   assert.equal(roi.totalCasos, 2); // excluye falsa_alarma

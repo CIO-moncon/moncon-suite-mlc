@@ -19,7 +19,7 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r23';
+} from './confiabilidad-core.js?v=2026-12-26r24';
 import { numCL, usdCL } from './formato-cl.js?v=2026-12-26b';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-26c';
 
@@ -78,11 +78,12 @@ function recomputar() {
   }
 
   const periodoVal = document.getElementById('confPeriodoSelect')?.value || '365';
-  const diasVentana = periodoVal === 'all' ? 365 : Number(periodoVal) || 365;
+  // "Todo": la ventana real va desde la primera falla hasta hoy (null).
+  const diasVentana = periodoVal === 'all' ? null : Number(periodoVal) || 365;
   const filtrados = filtrarHallazgos();
 
   const badActors = calcularBadActors(filtrados, state.activos);
-  const mtbf = calcularMtbfPorFamilia(filtrados, state.activos, diasVentana);
+  const mtbf = calcularMtbfPorFamilia(filtrados, state.activos, diasVentana, { area: document.getElementById('confAreaSelect')?.value || 'TODAS' });
   const roi = calcularRoiFallasEvitadas(filtrados, state.tarifas);
   const tribologia = calcularSaludTribologica(state.aceiteRaw, state.activos);
 
@@ -123,7 +124,7 @@ function renderTablas() {
             <td class="px-3 py-2 font-semibold">${esc(m.familia)}</td>
             <td class="px-3 py-2 mono">${m.equipos}</td>
             <td class="px-3 py-2 mono">${m.eventos}</td>
-            <td class="px-3 py-2 font-bold mono">${m.mtbfDias.toLocaleString('es-CL')} d</td>
+            <td class="px-3 py-2 font-bold mono">${m.mtbfDias === null ? `&gt; ${Number(m.diasVentana || 0).toLocaleString('es-CL')} d` : `${m.mtbfDias.toLocaleString('es-CL')} d`}</td>
           </tr>
         `).join('')
       : '<tr><td colspan="4" class="px-3 py-6 text-center text-[var(--mp-text-muted)]">Sin equipos clasificados.</td></tr>';

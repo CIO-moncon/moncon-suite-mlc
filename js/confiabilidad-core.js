@@ -132,38 +132,95 @@ export function calcularBadActors(hallazgos = [], activos = {}) {
   return { topEquipos, paretoModosFalla };
 }
 
-export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana = 365) {
-  const famEquipos = new Map();
-  const famEventos = new Map();
+// ----------------------------------------------------------------------------
+// Intervalo medio entre fallas por familia (2026-12-26). Antes contaba cualquier
+// hallazgo como falla, daba 730 d con 0 eventos y usaba 365 d en "Todo".
+//  - La familia sale SOLO del activo (no del componente del hallazgo).
+//  - Falla = hallazgo CRÍTICO/ALTO no descartado ni falsa alarma, o detención
+//    imprevista de Paradas; una por equipo y día.
+//  - Ventana real: `diasVentana`, o desde la primera falla hasta hoy si es null.
+//  - Sin fallas: mtbfDias = null ("> ventana").
+// Es tiempo calendario (equipos × días), no tiempo de operación: la UI lo rotula
+// "intervalo medio entre fallas".
+// ----------------------------------------------------------------------------
+const MH_RE_CONF = /^MH\d{3,6}[A-Z]?$/;
+function mhConf(raw) {
+  const c = String(raw == null ? '' : raw).replace(/\s+/g, '').toUpperCase();
+  return MH_RE_CONF.test(c) ? c : '';
+}
+function sevConf(raw) {
+  const s = String(raw || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (s === 'CRITICO' || s === 'CRITICA' || s === 'A2') return 'CRITICO';
+  if (s === 'ALERTA' || s === 'ALTA' || s === 'A1') return 'ALERTA';
+  return 'OTRO';
+}
 
-  for (const [mhRaw, act] of Object.entries(activos || {})) {
-    if (!/^MH\d{3,6}[A-Z]?$/i.test(mhRaw) || !act) continue;
-    const fam = clasificarFamiliaEquipo(act.descripcion || act.tipo || '', act.nombre || '', act.area || '');
-    if (!famEquipos.has(fam)) famEquipos.set(fam, new Set());
-    famEquipos.get(fam).add(mhRaw.toUpperCase());
-  }
-
-  const list = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || []))
-    .filter((h) => h && typeof h === 'object' && /^MH\d{3,6}[A-Z]?$/i.test(String(h.equipo || '').trim()));
-
-  for (const h of list) {
-    const mh = String(h.equipo).trim().toUpperCase();
+export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana = 365, opciones = {}) {
+  const { area = '', detenciones = [], hoy = new Date().toISOString().slice(0, 10) } = opciones || {};
+  const areaFiltro = String(area || '').toUpperCase();
+  const familiaDe = (mh) => {
     const act = activos[mh] || {};
-    const fam = clasificarFamiliaEquipo(act.descripcion || act.tipo || '', h.componente || '', h.area || act.area || '');
+    return clasificarFamiliaEquipo(act.descripcion || act.tipo || '', act.nombre || '', '');
+  };
+  const famEquipos = new Map();
+  const agregarEquipo = (mh) => {
+    const fam = familiaDe(mh);
     if (!famEquipos.has(fam)) famEquipos.set(fam, new Set());
     famEquipos.get(fam).add(mh);
-    famEventos.set(fam, (famEventos.get(fam) || 0) + 1);
+    return fam;
+  };
+
+  for (const [mhRaw, act] of Object.entries(activos || {})) {
+    const mh = mhConf(mhRaw);
+    if (!mh || !act) continue;
+    if (areaFiltro && areaFiltro !== 'TODAS' && String(act.area || '').toUpperCase() !== areaFiltro) continue;
+    agregarEquipo(mh);
   }
 
-  const dias = Math.max(30, Number(diasVentana) || 365);
+  const fallas = new Map(); // `${mh}|${dia}` → familia
+  let primera = '';
+  const registrar = (mh, dia) => {
+    if (!mh || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return;
+    const fam = agregarEquipo(mh);
+    fallas.set(`${mh}|${dia}`, fam);
+    if (!primera || dia < primera) primera = dia;
+  };
+
+  const list = Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || {});
+  for (const h of list) {
+    if (!h || typeof h !== 'object') continue;
+    const mh = mhConf(h.equipo || h.mh);
+    if (!mh) continue;
+    const estado = String(h.estado || '').toUpperCase();
+    if (estado === 'DESCARTADO' || h.resultadoIntervencion === 'falsa_alarma') continue;
+    if (sevConf(h.severidad || h.criticidad) === 'OTRO') continue;
+    registrar(mh, String(h.fechaDeteccion || '').slice(0, 10));
+  }
+  const dets = Array.isArray(detenciones) ? detenciones : Object.values(detenciones || {});
+  for (const d of dets) {
+    if (!d || String(d.tipo || '').toUpperCase() === 'PLANIFICADA') continue;
+    const mh = mhConf(d.mh);
+    if (!mh) continue;
+    if (areaFiltro && areaFiltro !== 'TODAS' && activos[mh] && String(activos[mh].area || '').toUpperCase() !== areaFiltro) continue;
+    registrar(mh, String(d.fecha || '').slice(0, 10));
+  }
+
+  const ventanaNum = Number(diasVentana);
+  const dias = Number.isFinite(ventanaNum) && ventanaNum > 0
+    ? ventanaNum
+    : (primera ? Math.max(1, Math.round((Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${primera}T00:00:00Z`)) / 86400000)) : 365);
+
+  const famEventos = new Map();
+  for (const fam of fallas.values()) famEventos.set(fam, (famEventos.get(fam) || 0) + 1);
+
   return Array.from(famEquipos.entries())
     .map(([familia, setEq]) => {
       const equipos = setEq.size;
       const eventos = famEventos.get(familia) || 0;
-      const mtbfDias = Math.round((equipos * dias) / Math.max(1, eventos));
-      return { familia, equipos, eventos, mtbfDias };
+      const mtbfDias = eventos > 0 ? Math.round((equipos * dias) / eventos) : null;
+      return { familia, equipos, eventos, mtbfDias, diasVentana: dias };
     })
-    .sort((a, b) => b.eventos - a.eventos || a.mtbfDias - b.mtbfDias);
+    .sort((a, b) => b.eventos - a.eventos || (a.mtbfDias ?? Infinity) - (b.mtbfDias ?? Infinity) || a.familia.localeCompare(b.familia));
 }
 
 export function calcularRoiFallasEvitadas(hallazgos = [], tarifas = TARIFAS_HORA_DEFECTO) {
