@@ -238,6 +238,16 @@ export function resumirEstadoParada(items = []) {
 // ----------------------------------------------------------------------------
 const soloFecha = (s) => String(s || '').slice(0, 10);
 
+/**
+ * Hora de inicio opcional de una detención ('HH:MM', hora de Chile). Acepta
+ * 'H:MM' y devuelve '' si viene vacía o no es una hora válida (no se escribe).
+ */
+export function normalizarHoraInicio(v) {
+  const m = String(v ?? '').trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  if (!m || Number(m[1]) > 23) return '';
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
 /** ¿Había un hallazgo abierto para ese equipo antes de la detención? */
 // "MH 2783", "mh2783" y "MH2783" son el mismo equipo.
 const normMh = (v) => normUpper(v).replace(/\s+/g, '');

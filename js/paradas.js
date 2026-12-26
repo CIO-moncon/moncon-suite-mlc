@@ -14,7 +14,7 @@ import {
 } from './rtdb-lectura.js?v=2026-12-22j';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones } from './paradas-core.js?v=2026-12-26r35';
+import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r36';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 
@@ -78,7 +78,7 @@ function renderDetenciones(hallazgos) {
   if (!tb) return;
   tb.innerHTML = r.lista.length
     ? r.lista.slice(0, 40).map((d) => `<tr class="border-t border-[var(--mp-border)]">
-        <td class="px-3 py-2 mono">${esc(String(d.fecha).slice(0, 10))}</td>
+        <td class="px-3 py-2 mono">${esc(String(d.fecha).slice(0, 10))}${normalizarHoraInicio(d.hora) ? ` <span class="text-[var(--mp-text-muted)]">${esc(normalizarHoraInicio(d.hora))}</span>` : ''}</td>
         <td class="px-3 py-2 mono font-bold">${esc(d.mh || '')}</td>
         <td class="px-3 py-2">${d.imprevista ? `<span class="mp-chip ${d.catastrofica ? 'mp-chip--crit' : 'mp-chip--warn'}">${d.catastrofica ? 'Catastrófica' : 'Imprevista'}</span>` : '<span class="mp-chip mp-chip--neutral">Planificada</span>'}</td>
         <td class="px-3 py-2 mono">${esc(String(d.horas))}</td>
@@ -97,6 +97,13 @@ async function guardarDetencion() {
     return;
   }
   const tipo = v('detTipo') === 'PLANIFICADA' ? 'PLANIFICADA' : 'IMPREVISTA';
+  // Hora de inicio: campo opcional; si viene vacía no se escribe la llave.
+  const horaTxt = v('detHora');
+  const hora = normalizarHoraInicio(horaTxt);
+  if (horaTxt && !hora) {
+    window.MonconUI?.toast('La hora de inicio debe ser HH:MM (ej. 14:30) o quedar vacía.', { type: 'warning' });
+    return;
+  }
   const data = {
     fecha,
     mh,
@@ -105,6 +112,7 @@ async function guardarDetencion() {
     horas: Math.max(0, Number(v('detHoras')) || 0),
     catastrofica: tipo === 'IMPREVISTA' && Boolean(document.getElementById('detCatastrofica')?.checked),
     nota: v('detNota').slice(0, 300),
+    ...(hora ? { hora } : {}),
     registradoPor: (window.MonconAuth && window.MonconAuth.user && (window.MonconAuth.user.displayName || window.MonconAuth.user.email)) || '',
     registradoEn: Date.now()
   };
@@ -113,6 +121,8 @@ async function guardarDetencion() {
     await update(ref(db, `${NODE_PARADAS}/detenciones`), { [key]: data });
     state.detenciones = { ...state.detenciones, [key]: data };
     document.getElementById('detModal')?.classList.add('hidden');
+    const horaEl = document.getElementById('detHora');
+    if (horaEl) horaEl.value = '';
     recomputar();
     window.MonconUI?.toast(`Detención de ${mh} registrada.`, { type: 'success' });
   } catch (err) {
