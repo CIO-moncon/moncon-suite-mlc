@@ -31,7 +31,7 @@ const APP_SHELL_URLS = [
   './dynamox-prueba.html',
   './manifest.webmanifest',
   './css/theme.css?v=2026-12-26g1',
-  './css/skin-hark.css?v=2026-12-22d',
+  './css/skin-hark.css?v=2026-12-26g1',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',
   './css/tema-dia.css?v=2026-12-20a',

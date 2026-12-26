@@ -1994,6 +1994,29 @@ html[data-skin="hark"] [class~="text-sky-300"]:not(.keep-accent, .keep-accent *)
   color: rgba(245, 245, 247, 0.88) !important;
 }
 
+/* …salvo dentro del héroe del portal, que en tema claro es blanco (--mp-hero-bg:#fff):
+ * ahí la regla anterior dejaba "Panel de control ejecutivo" y el periodo SAP en 1,06:1.
+ * Vuelven a la tinta secundaria Hark (≥4,5:1 en claro y en oscuro). Más específica que la de arriba. */
+html[data-skin="hark"] body .mp-hero :is([class*="text-blue-1"], [class*="text-blue-2"], [class*="text-blue-3"], [class~="text-blue-50"], [class*="text-sky-2"], [class*="text-sky-3"], [class*="text-cyan-1"], [class*="text-cyan-2"], [class*="text-cyan-3"]):not(.keep-accent, .keep-accent *, .portal-triage-bar *) {
+  color: var(--hark-text-muted) !important;
+}
+
+/* Franja "Acción hoy": barra oscura en ambos temas; sus textos y contadores van en
+ * blanco del cromo (antes gris sobre oscuro, 1,0–2,4:1). */
+html[data-skin="hark"] body .mp-hero .portal-triage-bar {
+  background: var(--hark-chrome-bg) !important;
+  border-color: var(--hark-chrome-border) !important;
+}
+html[data-skin="hark"] body .mp-hero .portal-triage-bar :is(span, strong, a, i) {
+  color: var(--hark-chrome-text) !important;
+}
+
+/* Biblioteca: pestaña y filtro activos en blanco sobre el acento (en Hark el acento es
+ * grafito/gris azulado oscuro en todas las fases; antes #090d16 encima: 2,31:1 en claro, 1,99:1 en oscuro). */
+html[data-skin="hark"] :is(.tab-btn.active, .filter-btn.active) {
+  color: #ffffff !important;
+}
+
 /* Cabecera oscura (glass-header): chips y subtítulo en blanco cálido */
 html[data-skin="hark"] .glass-header :is(span, p, small)[class*="text-blue-"],
 html[data-skin="hark"] .glass-header :is(span, p, small)[class*="text-sky-"] {

@@ -1638,6 +1638,12 @@ button[class*="bg-[var(--mp-accent)]"] .panchita-ia {
   color: #fde047;
 }
 
+/* Skin Hark, tema claro: verde de estado emerald-600 sobre blanco/tinte verde quedaba en
+ * 3,3–3,8:1 ("Fallas evitadas", botones Guardar). Vive aquí y no en skin-hark.css, cuyo
+ * bloque de tokens no recolorea utilidades de alarma (ISA-18.2). */
+html[data-skin="hark"][data-theme="light"] body :is(.text-emerald-500, .text-emerald-600):not(header *, .portal-triage-bar *) { color: #047857 !important; }
+html[data-skin="hark"][data-theme="light"] body :is(.bg-emerald-600, .bg-emerald-600\/90):not(header *) { background-color: #047857 !important; }
+
 /* ==========================================================================
    Minitendencia KPI del portal (idea Tremor, código propio): neutra por
    defecto; verde/rojo solo cuando el sentido del KPI es inequívoco.
