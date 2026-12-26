@@ -291,10 +291,14 @@ function parseFechaRulMs(raw) {
   return new Date(`${iso}T00:00:00`).getTime();
 }
 
+// Límite por defecto de una serie: en vibración (mm/s) es la frontera C/D ISO
+// del equipo, la misma del dictamen y del RUL nocturno; el "colapso" queda
+// como segunda referencia con su nombre.
 function getDefaultLimitForSeries(s) {
-  if (!s) return Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+  const cdEquipo = limitesIsoCentro(currentData && currentData.asset).cd;
+  if (!s) return cdEquipo;
   if (s.source === 'vib') {
-    if (s.unit === 'mm/s') return Number($('coCollapseLimit') && $('coCollapseLimit').value) || 11.0;
+    if (s.unit === 'mm/s') return cdEquipo;
     if (s.unit === '°C') return 75;
     if (s.unit === 'CF+') return 15;
   }
@@ -764,22 +768,22 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
     const ratio = lim > 0 && !isMetaOrAdd ? (last.val / lim) : 0;
     const pct = Math.round(ratio * 100);
 
+    // Mismo RUL que las tarjetas, el KPI y el dictamen (calcularRul, días desde hoy).
     let rulTxt = '—';
     if (pts.length >= 2 && !isMetaOrAdd) {
-      if (last.val >= lim) rulTxt = '0d (Superado)';
-      else {
-        const dtDays = (last.ms - pts[0].ms) / 86400000;
-        const slope = dtDays > 0 ? (last.val - pts[0].val) / dtDays : 0;
-        if (slope > 0.01) {
-          const est = Math.max(1, Math.round((lim - last.val) / slope));
-          rulTxt = est > 999 ? '>999d' : `${est}d`;
-        } else {
-          rulTxt = 'Estable';
-        }
-      }
+      const r = calcularRul({ pts: pts.map((q) => ({ ms: q.ms, val: q.val })), umbral: lim, ahora: Date.now() });
+      if (r && r.superado) rulTxt = '0d (Superado)';
+      else if (r && r.yaCruzo) rulTxt = '0d (Proyectado)';
+      else if (r && Number.isFinite(r.dias)) rulTxt = r.dias > 999 ? '>999d' : `${r.dias}d`;
+      else rulTxt = 'Estable';
     }
 
-    const estado = isMetaOrAdd ? 'INFO' : (pct >= 100 ? 'CRÍTICO' : (pct >= 70 ? 'ALERTA' : 'NORMAL'));
+    // Vibración (mm/s): estado por zona ISO del equipo; el resto, por % del límite.
+    const esVibMm = ser.source === 'vib' && ser.unit === 'mm/s';
+    const nivelIso = esVibMm ? evaluarVibracionConLimites(last.val, limitesIsoCentro(currentData && currentData.asset)).nivel : '';
+    const estado = isMetaOrAdd ? 'INFO' : (esVibMm
+      ? (nivelIso === 'CRITICO' ? 'CRÍTICO' : (nivelIso === 'ALERTA' ? 'ALERTA' : 'NORMAL'))
+      : (pct >= 100 ? 'CRÍTICO' : (pct >= 70 ? 'ALERTA' : 'NORMAL')));
     rows.push({
       id: ser.id,
       source: ser.source,
@@ -1107,60 +1111,30 @@ function evaluateAndRender360(data) {
   // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
   const filterPointsByRulRange = (points) => filterSeriesPointsByGlobalRange(points);
 
+  // RUL único (calcularRul de decision-rul.js): regresión lineal de las últimas
+  // mediciones en días reales, contado desde HOY. Lo usan la tarjeta, el KPI,
+  // la ventana crítica, el dictamen y la tabla (antes eran cuatro cálculos).
+  const ahoraRul = Date.now();
   const calcSeriesRul = (seriesObj, threshold) => {
     if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
     const pts = filterPointsByRulRange(seriesObj.points);
     if (pts.length < 2) return null;
-
-    const t0 = pts[0].ms;
-    const xs = pts.map((p) => (p.ms - t0) / 86400000);
-    const ys = pts.map((p) => p.val);
-    const n = xs.length;
-    const sumX = xs.reduce((a, b) => a + b, 0);
-    const sumY = ys.reduce((a, b) => a + b, 0);
-    const sumXY = xs.reduce((a, x, i) => a + x * ys[i], 0);
-    const sumXX = xs.reduce((a, x) => a + x * x, 0);
-    const den = n * sumXX - sumX * sumX;
-    const lastVal = ys[n - 1];
-    const lastX = xs[n - 1];
-
-    // R² lineal
-    let r2 = 0;
-    const slope = den ? (n * sumXY - sumX * sumY) / den : 0;
-    const intercept = (sumY - slope * sumX) / n;
-    if (den) {
-      const meanY = sumY / n;
-      const ssTot = ys.reduce((acc, y) => acc + Math.pow(y - meanY, 2), 0);
-      const ssRes = ys.reduce((acc, y, i) => acc + Math.pow(y - (intercept + slope * xs[i]), 2), 0);
-      r2 = ssTot > 0 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 0;
-    }
-
-    // Ajuste exponencial y = a * e^(b*x) si todos y > 0
-    let expDias = null;
-    let expA = null;
-    let expB = null;
-    if (ys.every((y) => y > 0) && den) {
-      const lnYs = ys.map((y) => Math.log(y));
-      const sumLnY = lnYs.reduce((a, b) => a + b, 0);
-      const sumXLnY = xs.reduce((a, x, i) => a + x * lnYs[i], 0);
-      expB = (n * sumXLnY - sumX * sumLnY) / den;
-      expA = Math.exp((sumLnY - expB * sumX) / n);
-      if (expB > 0.002 && threshold > lastVal) {
-        const xTarget = Math.log(threshold / expA) / expB;
-        if (Number.isFinite(xTarget) && xTarget > lastX) {
-          expDias = Math.max(1, Math.round(xTarget - lastX));
-        }
-      }
-    }
-
-    if (lastVal >= threshold) {
-      return { dias: 0, expDias: 0, superado: true, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
-    }
-    if (!den || slope <= 0.01) {
-      return { dias: null, expDias, superado: false, estable: true, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
-    }
-    const dias = Math.max(1, Math.round((threshold - lastVal) / slope));
-    return { dias, expDias, superado: false, estable: false, slope, r2, expA, expB, lastVal, lastX, threshold, pts, series: seriesObj };
+    const r = calcularRul({ pts: pts.map((p) => ({ ms: p.ms, val: p.val })), umbral: threshold, ahora: ahoraRul });
+    if (!r) return null;
+    return {
+      dias: r.superado || r.yaCruzo ? 0 : (Number.isFinite(r.dias) ? r.dias : null),
+      diasProy: Number.isFinite(r.diasDesdeUltimo) ? r.diasDesdeUltimo : null,
+      yaCruzo: r.yaCruzo,
+      antiguedad: r.antiguedad,
+      superado: r.superado,
+      estable: r.estable,
+      slope: r.pendiente,
+      r2: r.r2,
+      lastVal: r.ultimo.val,
+      threshold,
+      pts,
+      series: seriesObj
+    };
   };
 
   // Poblar selectores de variable RUL (Principal + Cruce Aceite/Vibración)
@@ -1245,7 +1219,9 @@ function evaluateAndRender360(data) {
     const vibSeries = rankedAll.filter((x) => x.series.source === 'vib' && x.series.unit === 'mm/s').map((x) => x.series);
     const oilSeries = rankedAll.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd).map((x) => x.series);
 
-    const vibRul = calcSeriesRul(vibSeries[0], colapsoVal);
+    const gVibSerie = availableSeries.find((x) => x.id === 'VIB::__GLOBAL_MAX__') || vibSeries[0] || null;
+    const vibRul = calcSeriesRul(gVibSerie, lim.cd);
+    const vibColapso = calcSeriesRul(gVibSerie, colapsoVal);
     const oilRul = calcSeriesRul(oilSeries[0], getDefaultLimitForSeries(oilSeries[0]));
 
     const selId = ($('coRulSeries') && $('coRulSeries').value) || '';
@@ -1277,37 +1253,45 @@ function evaluateAndRender360(data) {
       }
     }
 
-    const fmtRulCard = (r, valEl, subEl, emptyTxt) => {
+    const fmtRulCard = (r, valEl, subEl, emptyTxt, extra = '') => {
       if (!valEl || !subEl) return;
       if (!r) {
         valEl.textContent = 'S/D';
         subEl.textContent = emptyTxt;
       } else if (r.superado) {
         valEl.textContent = 'SUPERADO (0 d)';
-        subEl.textContent = `${r.lastVal} >= límite ${r.threshold} (${r.series.label})`;
+        subEl.textContent = `${r.lastVal} > límite ${r.threshold} (${r.series.label})`;
+      } else if (r.yaCruzo) {
+        valEl.textContent = '0 días (proyectado)';
+        subEl.textContent = `La tendencia ya habría pasado ${r.threshold}: última medición hace ${r.antiguedad} d`;
       } else if (r.estable) {
         valEl.textContent = 'Estable';
         subEl.textContent = `${r.lastVal} ${r.series.unit} (${r.slope < 0 ? 'a la baja' : 'sin alza'} en rango)`;
       } else {
-        const expTxt = r.expDias ? ` · Exp: ${r.expDias}d` : '';
-        valEl.textContent = `${r.dias} días${expTxt}`;
-        subEl.textContent = `+${r.slope.toFixed(2)} ${r.series.unit}/día → límite ${r.threshold}`;
+        valEl.textContent = `${r.dias} días`;
+        subEl.textContent = `+${r.slope.toFixed(3)} ${r.series.unit}/día → límite ${r.threshold}`;
       }
+      if (extra) subEl.textContent += extra;
     };
 
-    fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s');
+    const colapsoTxt = vibColapso && colapsoVal > lim.cd
+      ? ` · colapso ${colapsoVal}: ${vibColapso.superado || vibColapso.yaCruzo ? '0 d' : (vibColapso.dias !== null ? `${vibColapso.dias} d` : 'sin alza')}`
+      : '';
+    fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s', vibRul ? ` (C/D ISO)${colapsoTxt}` : '');
     fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
 
     const chartTarget = activeRul || crossRul || vibRul || oilRul;
     const rulEffDays = (r) => {
       if (!r) return Infinity;
-      if (r.superado) return 0;
+      if (r.superado || r.yaCruzo) return 0;
       if (r.estable || r.dias === null) return Infinity;
-      return r.expDias ? Math.min(r.dias, r.expDias) : r.dias;
+      return r.dias;
     };
 
-    // Ventana Crítica cruzada: compara todas las técnicas activas (Vib vs Aceite) y elige la que vence primero
-    const candidateRuls = [activeRul, crossRul, vibRul, oilRul].filter(Boolean);
+    // Ventana Crítica y KPI: vibración (máximo global vs C/D ISO del equipo) y
+    // aceite (peor variable vs su límite). Las variables que se eligen a mano
+    // para el gráfico no cambian el KPI, así coincide con el dictamen.
+    const candidateRuls = [vibRul, oilRul].filter(Boolean);
     const winnerRul = candidateRuls.slice().sort((a, b) => rulEffDays(a) - rulEffDays(b))[0] || null;
     const winnerDays = rulEffDays(winnerRul);
 
@@ -1321,7 +1305,9 @@ function evaluateAndRender360(data) {
         if (oilRul && oilRul.superado) superados.push('Aceite');
         if (!superados.length) superados.push(winnerRul.series.source === 'vib' ? 'Vibración' : 'Aceite');
         $('coRulMinVal').textContent = '0 días';
-        $('coRulMinSub').textContent = `Superado en ${superados.join(' + ')} (${winnerRul.lastVal} ≥ ${winnerRul.threshold})`;
+        $('coRulMinSub').textContent = winnerRul.superado
+          ? `Superado en ${superados.join(' + ')} (${winnerRul.lastVal} > ${winnerRul.threshold})`
+          : `Proyección ya pasó ${winnerRul.threshold} (medición de hace ${winnerRul.antiguedad} d)`;
       } else if (!Number.isFinite(winnerDays)) {
         $('coRulMinVal').textContent = 'Estable';
         $('coRulMinSub').textContent = vibRul && oilRul ? 'Vib y aceite sin alza en rango' : (winnerRul.slope < 0 ? 'Tendencia a la baja en rango' : 'Sin degradación activa');
@@ -1331,7 +1317,7 @@ function evaluateAndRender360(data) {
         const dOil = rulEffDays(oilRul);
         const compNote = (Number.isFinite(dVib) && Number.isFinite(dOil))
           ? `Vib: ${dVib}d vs Aceite: ${dOil}d`
-          : `Lin: ${winnerRul.dias}d${winnerRul.expDias ? ` · Exp: ${winnerRul.expDias}d` : ''}`;
+          : `Proyección lineal: ${winnerRul.dias}d`;
         $('coRulMinVal').textContent = `${winnerDays} días`;
         $('coRulMinSub').textContent = `Primero en ${srcTag} · ${compNote}`;
       }
@@ -1372,7 +1358,7 @@ function evaluateAndRender360(data) {
 
     // Decisión para jefatura: intervenir, seguir con seguimiento o mantener monitoreo.
     try {
-      const gSerie = availableSeries.find((x) => x.id === 'VIB::__GLOBAL_MAX__') || vibSeries[0] || null;
+      const gSerie = gVibSerie;
       const vibPts = gSerie ? filterPointsByRulRange(gSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
       const decision = dictaminarEquipo({
         vibPts,
@@ -1387,7 +1373,7 @@ function evaluateAndRender360(data) {
         } : null,
         hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
         cf: maxCf,
-        ahora: Date.now()
+        ahora: ahoraRul
       });
       latestDecision = { ...decision, texto: textoJefatura(mh, decision, (currentData && currentData.asset && currentData.asset.area) || '') };
       renderDecision(latestDecision);
@@ -1435,9 +1421,9 @@ function evaluateAndRender360(data) {
       if (isCrossActive) {
         const buildProjPoints = (r) => {
           const out = [];
-          if (!r.estable && !r.superado && r.dias !== null) {
+          if (!r.estable && !r.superado && r.diasProy !== null) {
             const lastMs = r.pts[r.pts.length - 1].ms;
-            const projDias = Math.min(365, r.dias);
+            const projDias = Math.min(365, r.diasProy);
             for (let s = 1; s <= 4; s++) {
               const dStep = Math.round((projDias * s) / 4);
               const dt = new Date(lastMs + dStep * 86400000);
@@ -1588,9 +1574,9 @@ function evaluateAndRender360(data) {
         projLin[projLin.length - 1] = chartTarget.lastVal;
         projExp[projExp.length - 1] = chartTarget.lastVal;
 
-        if (!chartTarget.estable && !chartTarget.superado && chartTarget.dias !== null) {
+        if (!chartTarget.estable && !chartTarget.superado && chartTarget.diasProy !== null) {
           const lastMs = chartTarget.pts[chartTarget.pts.length - 1].ms;
-          const projDias = Math.min(365, chartTarget.dias);
+          const projDias = Math.min(365, chartTarget.diasProy);
           const steps = 4;
           for (let s = 1; s <= steps; s++) {
             const dStep = Math.round((projDias * s) / steps);
