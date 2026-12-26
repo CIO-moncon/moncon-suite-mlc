@@ -5,7 +5,7 @@
 // ============================================================================
 import { db, ref, get } from './firebase-config.js';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-25h';
+import { frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26a';
 import { leerEspectro, columnasEspectro, evaluarRodamiento, verificarVelocidad, patronesEje, ETIQUETA_ESTADO } from './diagnostico-espectral.js?v=2026-12-26c';
 
 const $ = (id) => document.getElementById(id);

@@ -43,8 +43,11 @@ export function normalizarCodigoRodamiento(codigo) {
 export function frecuenciasRodamiento(codigo, rpm, rodamientos = []) {
   const base = normalizarCodigoRodamiento(codigo);
   if (!base) return null;
-  const candidatos = [base, `${base}E`, base.replace(/E$/, '')];
-  const fila = rodamientos.find((r) => candidatos.includes(String(r[0]).toUpperCase()));
+  // Exacto, luego variantes de diseño que no cambian la designación (E, B, CA, EA...):
+  // NTN lista 22211 como 22211B; SKF/Dodge lo venden como 22211 o 22211E.
+  const sinSufijo = base.replace(/(E|B|CA|EA|CD|CC)$/, '');
+  const candidatos = [base, `${base}E`, `${base}B`, sinSufijo, `${sinSufijo}E`, `${sinSufijo}B`, `${sinSufijo}CA`, `${sinSufijo}EA`];
+  const fila = candidatos.map((c) => rodamientos.find((r) => String(r[0]).toUpperCase() === c)).find(Boolean);
   if (!fila) return { codigo: base, encontrado: false };
   const [cod, , nBolas, , , , fBpfo, fBpfi, fFtf, fBsf] = fila;
   const f1 = num(rpm) && num(rpm) > 0 ? num(rpm) / 60 : null;

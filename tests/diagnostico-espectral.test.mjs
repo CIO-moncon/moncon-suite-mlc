@@ -95,3 +95,10 @@ test('aceleración a velocidad y guarda de resolución', async () => {
   const lento = patronesEje({ freqs: Array.from({ length: 200 }, (_, i) => i * 0.8), mags: Array(200).fill(0.01), df: 0.8 }, 6);
   assert.equal(lento[0].patron, 'Resolución insuficiente');
 });
+
+test('rodamiento: 22211 (Dodge/SKF) encuentra 22211B de NTN', async () => {
+  const { frecuenciasRodamiento } = await import('../js/fichas-equipo-core.js');
+  const { RODAMIENTOS } = await import('../js/biblioteca-rodamientos-datos.js');
+  assert.equal(frecuenciasRodamiento('22211', 1652, RODAMIENTOS).codigo, '22211B');
+  assert.equal(frecuenciasRodamiento('22211EK C3', 1652, RODAMIENTOS).encontrado, true);
+});

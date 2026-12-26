@@ -15,7 +15,7 @@ import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { loadVendor } from './vendor-loader.js?v=2026-12-25e';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
-} from './fichas-equipo-core.js?v=2026-12-25h';
+} from './fichas-equipo-core.js?v=2026-12-26a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
