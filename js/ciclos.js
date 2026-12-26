@@ -65,6 +65,7 @@ import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-22f';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-21u';
+import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-26ax';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -1320,7 +1321,9 @@ async function handleExcelUpload(event) {
   }
 
   try {
-    const parsed = await parsearExcelEnWorker(file, { cellDates: true, raw: false });
+    // raw:true: las fechas llegan como serial. Con raw:false SheetJS entrega el texto
+    // formateado ("12/7/26" para el 7-dic) y día/mes se invertían.
+    const parsed = await parsearExcelEnWorker(file, { cellDates: false, raw: true });
     const duplicado = await verificarArchivoDuplicado(parsed.archivoSha256, 'ciclos');
     if (duplicado) {
       notifyUser(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
@@ -1328,89 +1331,10 @@ async function handleExcelUpload(event) {
       return;
     }
 
-    const critSet = new Set();
-    if (parsed.sheets['Equipos Criticos']) {
-      parsed.sheets['Equipos Criticos'].forEach((r) => {
-        const val = String(r[0] || '').trim().toUpperCase();
-        if (isValidMhCode(val)) critSet.add(val);
-      });
-    }
-
-    const targetSheets = parsed.sheetNames.filter((name) => /^\d{1,2}$/.test(name.trim()));
-    const sheetsToParse = targetSheets.length > 0 ? targetSheets : parsed.sheetNames;
-
-    const items = [];
-    const resumenPorEquipo = {};
-    let skippedNonMh = 0;
-
-    for (const sheetName of sheetsToParse) {
-      if (['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e'].includes(sheetName)) continue;
-      const rows = parsed.sheets[sheetName] || [];
-
-      let headerIdx = -1;
-      const colIdx = {};
-      for (let i = 0; i < Math.min(rows.length, 25); i++) {
-        const rowStrs = rows[i].map((c) => String(c || '').trim());
-        if (rowStrs.includes('Equipo') && rowStrs.includes('OM')) {
-          headerIdx = i;
-          rowStrs.forEach((h, idx) => { colIdx[h] = idx; });
-          break;
-        }
-      }
-      if (headerIdx === -1) continue;
-
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const row = rows[i];
-        const eq = String(row[colIdx['Equipo']] || '').trim().toUpperCase();
-        if (!isValidMhCode(eq)) {
-          if (eq) skippedNonMh++;
-          continue;
-        }
-
-        const om = String(row[colIdx['OM']] || '').trim();
-        const act = String(row[colIdx['Actividad']] || '').trim();
-        const area = resolverAreaRealEquipo(eq, String(row[colIdx['Area']] || '').trim(), activosCriticosMap);
-        const turno = String(row[colIdx['Turno']] || 'D').trim();
-        const tipo = String(row[colIdx['Tipo']] || 'Programada').trim();
-        const mot = String(row[colIdx['Motivo no realizado']] || '').trim();
-        const realRaw = row[colIdx['Realizado']];
-        const realizado = (realRaw === true || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
-
-        const fProgr = formatExcelDate(row[colIdx['Fecha Progr.']]);
-        const fEjec = formatExcelDate(row[colIdx['Fecha Ejecución']]);
-        const sem = sheetName.trim().padStart(2, '0');
-        const fechaIso = normalizarFechaIso(fEjec || fProgr).slice(0, 10);
-
-        const rec = {
-          s: sem,
-          fp: fProgr,
-          a: area,
-          e: eq,
-          om,
-          ac: act,
-          t: turno,
-          tp: tipo,
-          r: realizado,
-          fe: fEjec,
-          fechaIso,
-          m: mot,
-          c: critSet.has(eq) ? 1 : 0
-        };
-
-        items.push({ llave: llaveCiclos(rec), registro: rec });
-
-        if (realizado === 1 && fechaIso) {
-          const prev = resumenPorEquipo[eq];
-          if (!prev || fechaIso > (prev.ultimaMedicion || '')) {
-            resumenPorEquipo[eq] = construirResumenEquipoPatch(eq, {
-              ultimaMedicion: fechaIso,
-              ultimaOm: om || undefined,
-              estadoCiclo: 'DENTRO_CICLO'
-            }, prev || {});
-          }
-        }
-      }
-    }
+    const { items, resumenPorEquipo, skippedNonMh } = filasCiclosDesdeLibro(parsed, {
+      esMhValido: isValidMhCode,
+      resolverArea: (eq, areaExcel) => resolverAreaRealEquipo(eq, areaExcel, activosCriticosMap)
+    });
 
     if (items.length === 0) {
       notifyUser(`No se encontraron registros MH válidos en "${file.name}".`, 'error');
@@ -1462,32 +1386,6 @@ async function handleExcelUpload(event) {
     notifyUser('Error al leer el archivo Excel: ' + err.message, 'error');
   }
   event.target.value = '';
-}
-
-function formatExcelDate(val) {
-  if (!val) return '';
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    return formatDateLocal(val);
-  }
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    const dt = new Date(1899, 11, 30);
-    dt.setDate(dt.getDate() + Math.floor(val));
-    return formatDateLocal(dt);
-  }
-  const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
-  if (m) {
-    const a = parseInt(m[1], 10);
-    const b = parseInt(m[2], 10);
-    let dd = a;
-    let mm = b;
-    if (a > 12) { dd = a; mm = b; }
-    else if (b > 12) { dd = b; mm = a; }
-    const yyyy = m[3].length === 2 ? '20' + m[3] : m[3];
-    return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-  }
-  return '';
 }
 
 // ============================================================================

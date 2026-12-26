@@ -1,0 +1,41 @@
+// Importación Excel/CSV: fechas y horas (auditoría 26-12-2026).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+process.env.TZ = 'America/Santiago';
+
+const { fechaExcelAIso, fechaHoraExcelAIso, serialExcelAIsoHora, textoFechaAPartes, esFechaValida } = await import('../js/fechas-excel.js');
+const { filasCiclosDesdeLibro } = await import('../js/ciclos-import-core.js');
+
+test('#1 Ciclos: fechas del libro (raw:true) no invierten día y mes ni se pierden con hora o mes en texto', () => {
+  const parsed = JSON.parse(fs.readFileSync('tests/fixtures/ciclos-fechas-raw.json', 'utf8'));
+  const { items } = filasCiclosDesdeLibro(parsed, {});
+  const fe = Object.fromEntries(items.map((i) => [i.registro.e, i.registro.fe]));
+  assert.deepEqual(fe, { MH2705: '2026-12-07', MH2706: '2026-12-25', MH2707: '2026-03-04', MH2708: '2026-03-04' });
+  assert.equal(items[0].registro.om, '4001');
+  assert.equal(items[0].registro.r, 1);
+  assert.match(items[0].llave, /^MH2705_2026-12-07_4001_/);
+});
+
+test('#1 Ciclos: texto dd-mm con hora, mes en texto y fecha imposible', () => {
+  assert.equal(fechaExcelAIso('07-12-2026'), '2026-12-07');
+  assert.equal(fechaExcelAIso('04/03/2026 10:30'), '2026-03-04');
+  assert.equal(fechaExcelAIso('4-Mar-26'), '2026-03-04');
+  assert.equal(fechaExcelAIso('04 dic 2026'), '2026-12-04');
+  assert.equal(fechaExcelAIso('12/25/26'), '2026-12-25');
+  assert.equal(fechaExcelAIso('31-02-2026'), '');
+  assert.equal(fechaExcelAIso(46363), '2026-12-07');
+  assert.equal(fechaExcelAIso('46363'), '2026-12-07');
+  assert.equal(esFechaValida(2028, 2, 29), true);
+  assert.equal(textoFechaAPartes('hola'), null);
+  assert.equal(fechaHoraExcelAIso('04/03/2026 9:05 PM'), '2026-03-04T21:05:00');
+  assert.equal(serialExcelAIsoHora(46085.4375), '2026-03-04T10:30:00');
+});
+
+test('#1 Ciclos lee el Excel con raw:true (no el texto formateado m/d/yy)', () => {
+  const src = fs.readFileSync('js/ciclos.js', 'utf8');
+  assert.match(src, /parsearExcelEnWorker\(file, \{ cellDates: false, raw: true \}\)/);
+  assert.doesNotMatch(src, /raw: false \}\)/);
+  assert.match(src, /filasCiclosDesdeLibro\(parsed/);
+});
