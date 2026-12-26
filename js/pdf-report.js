@@ -24,6 +24,7 @@
 // ============================================================================
 
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
+import { fechaCL, horaCL, fechaRef, numCL, SIN_INFO } from './formato-cl.js?v=2026-12-26a';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -245,13 +246,17 @@ function recortePortada(img, ratio) {
   }
 }
 
-function stampOf(date) {
-  const dd = String(date.getDate()).padStart(2, '0');
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const yy = String(date.getFullYear()).slice(-2);
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mi = String(date.getMinutes()).padStart(2, '0');
-  return { day: `${dd}-${mm}-${yy}`, time: `${hh}:${mi}` };
+// Fecha de emisión en formato común dd-mm-aaaa y hora de Chile (js/formato-cl.js).
+export function stampOf(date) {
+  return { day: fechaCL(date), time: horaCL(date), ref: fechaRef(date) };
+}
+
+// Valor de celda, KPI o meta: números con coma decimal y NaN/Infinity/'undefined' → 's/i'.
+export function celdaPdf(valor) {
+  if (valor === null || valor === undefined) return '';
+  if (typeof valor === 'number') return Number.isFinite(valor) ? numCL(valor, 2) : SIN_INFO;
+  const s = String(valor);
+  return /^\s*(NaN|undefined|null|-?Infinity)\s*$/.test(s) ? SIN_INFO : s;
 }
 
 // Escalas que se prueban cuando el informe es de un solo equipo (unaHoja):
@@ -364,7 +369,7 @@ function renderCorporatePdf(options, assets, escala) {
   };
   aplicarEscala();
   // jsPDF invierte Y con la altura real de la hoja; la matriz lleva la hoja virtual a A4.
-  const reference = options.reference || `MON-${now.day.replace(/-/g, '')}`;
+  const reference = options.reference || `MON-${now.ref}`;
 
   let y = 0;
   let sectionNo = 0;
@@ -579,7 +584,7 @@ function renderCorporatePdf(options, assets, escala) {
       const w = (CW - gap * (row.length - 1)) / row.length;
       // El valor se achica hasta 8 pt y, si aún no cabe, pasa a varias líneas (nunca se corta).
       const prepared = row.map((item) => {
-        const value = sanitizePdfText(item.value || '—');
+        const value = sanitizePdfText(celdaPdf(item.value) || '—');
         const size = fitSize(value, w - 7, K ? 9.5 : 11, K ? 7.5 : 8, 'bold');
         font('bold', size);
         return { item, size, lines: doc.splitTextToSize(value, w - 7) };
@@ -611,7 +616,7 @@ function renderCorporatePdf(options, assets, escala) {
     // Altura según las líneas reales: evita espacio vacío cuando el valor cabe en una línea.
     const prepared = list.map((kpi) => {
       font('bold', 12.5);
-      const valueLines = doc.splitTextToSize(sanitizePdfText(kpi.value), w - 8);
+      const valueLines = doc.splitTextToSize(sanitizePdfText(celdaPdf(kpi.value) || '—'), w - 8);
       font('normal', 6.8);
       const subLines = kpi.sub ? doc.splitTextToSize(sanitizePdfText(kpi.sub), w - 8) : [];
       return { kpi, valueLines, subLines };
@@ -683,7 +688,7 @@ function renderCorporatePdf(options, assets, escala) {
     const rows = [];
     table.rows.forEach((r) => {
       if (r && !Array.isArray(r) && r.grupo) { grupos[rows.length] = (grupos[rows.length] || []).concat(sanitizePdfText(r.grupo)); return; }
-      rows.push(headers.map((_, i) => sanitizePdfText(r[i] ?? '')));
+      rows.push(headers.map((_, i) => sanitizePdfText(celdaPdf(r[i]))));
     });
     const highlightOf = (idx) => table.highlight && table.highlight[idx];
     const size = headers.length >= 8 || K ? 7 : 7.8;
@@ -925,7 +930,7 @@ function renderCorporatePdf(options, assets, escala) {
       if (idx < items.length - 1) doc.line(xLine, y + 2, xLine, y + h + 1);
       fill(color);
       doc.circle(xLine, y + 2, 1.3, 'F');
-      const fecha = fitLine(it.fecha || 's/f', 24, 7.8, 6, 'bold');
+      const fecha = fitLine(fechaCL(it.fecha, it.fecha || 's/f'), 24, 7.8, 6, 'bold');
       font('bold', fecha.size);
       ink(C.ink);
       txt(fecha.text, xLine - 3.5, y + 3, { align: 'right' });
@@ -1024,6 +1029,10 @@ function renderCorporatePdf(options, assets, escala) {
     font('bold', 7.4);
     ink(C.navy);
     txt(`Página ${page} de ${total}`, PAGE_W - M, PAGE_H - 9.5, { align: 'right' });
+    // Fecha de emisión también en el pie: si se imprime una sola hoja, no se pierde.
+    font('normal', 6.4);
+    ink(C.muted);
+    txt(`Emitido ${now.day} · ${now.time}`, PAGE_W - M, PAGE_H - 6, { align: 'right' });
     fill(C.accent);
     doc.rect(PAGE_W - M - 6, PAGE_H - 16.6, 6, 0.9, 'F');
   }
