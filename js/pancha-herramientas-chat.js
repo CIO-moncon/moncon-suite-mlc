@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26d';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26e';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26e';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
@@ -25,6 +25,7 @@ import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.
 import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
 import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r11';
+import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26c';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ez';
 import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-26a';
@@ -88,6 +89,12 @@ function ordenarHallazgos(a, b) {
   return String(b.fechaDeteccion).localeCompare(String(a.fechaDeteccion));
 }
 
+/** Anomalía Dynamox del nightly para el chat (fecha dd-mm-aaaa y la frase lista). */
+function anomaliaResumen(a) {
+  if (!a) return null;
+  return { desde: fechaClAnomalia(a.desde), variables: a.variables, score: a.score, cruzaIso: a.cruzaIso, texto: textoAnomalia(a) };
+}
+
 function rulCompacto(r) {
   if (!r) return null;
   return {
@@ -130,7 +137,7 @@ const fn = (name, description, parameters = obj()) => ({ type: 'function', funct
 const MH = { type: 'string', description: 'Código MH, ej. MH2709' };
 
 export const HERRAMIENTAS_LECTURA = [
-  fn('resumenEquipo', 'Ficha 360° de un equipo MH igual al Centro 360°: área, ciclo, hallazgos activos, SAP, última vibración vs límites ISO 20816 del equipo, aceite, índice de salud, RUL (días) y dictamen (INTERVENIR/SEGUIMIENTO/MONITOREO), último diagnóstico espectral.', obj({ mh: MH }, ['mh'])),
+  fn('resumenEquipo', 'Ficha 360° de un equipo MH igual al Centro 360°: área, ciclo, hallazgos activos, SAP, última vibración vs límites ISO 20816 del equipo, aceite, índice de salud, RUL (días) y dictamen (INTERVENIR/SEGUIMIENTO/MONITOREO), comportamiento anómalo Dynamox (aunque no cruce ISO), último diagnóstico espectral.', obj({ mh: MH }, ['mh'])),
   fn('aceiteEquipo', 'Última muestra de aceite por componente de un MH: cada variable con su límite y % del límite (ISO 4406, Fe, Si, agua, viscosidad).', obj({ mh: MH }, ['mh'])),
   fn('equiposFueraDeCiclo', 'Equipos con ciclo vencido con la regla de Control de Ciclos (28 d o cycleDays; Stand By excluido). Total y lista ordenada por días.', obj({ area: { type: 'string', description: 'Área opcional' } })),
   fn('hallazgosAbiertos', 'Hallazgos abiertos (no cerrados) filtrables por MH, área, severidad (CRITICO/ALERTA/PRECAUCION) o texto; incluye próximo seguimiento.', obj({ mh: MH, area: { type: 'string' }, severidad: { type: 'string' }, texto: { type: 'string' } })),
@@ -142,7 +149,7 @@ export const HERRAMIENTAS_LECTURA = [
   fn('frecuenciasRodamiento', 'Calcula BPFO, BPFI, BSF y FTF (Hz) de un rodamiento por código y rpm, con la base NTN de la Biblioteca.', obj({ codigo: { type: 'string', description: 'Ej. 22222, 6316' }, rpm: { type: 'number' } }, ['codigo', 'rpm'])),
   fn('buscarEquipos', 'Busca equipos por código, número, área o descripción (ej. "chancador", "2709", "correa").', obj({ texto: { type: 'string' } }, ['texto'])),
   fn('kpisPlanta', 'KPI del portal (ciclos, hallazgos, Dynamox, SAP) calculados por la suite, con hora de cálculo.'),
-  fn('pendientesHoy', 'Lo pendiente del turno y la ronda priorizada: seguimientos de hallazgos vencidos, críticos abiertos, RUL corto, fuera de ciclo, SAP sin NOTI/CTEC. Úsala para "¿qué tengo pendiente?", "prioriza mi ronda" o "resumen del turno".', obj({ area: { type: 'string' } }))
+  fn('pendientesHoy', 'Lo pendiente del turno y la ronda priorizada: seguimientos de hallazgos vencidos, críticos abiertos, RUL corto, comportamiento anómalo Dynamox, fuera de ciclo, SAP sin NOTI/CTEC. Úsala para "¿qué tengo pendiente?", "prioriza mi ronda" o "resumen del turno".', obj({ area: { type: 'string' } }))
 ];
 
 /**
@@ -225,6 +232,8 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
         },
         dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, razones: (ev.decision.razones || []).slice(0, 5) },
         dynamox: { sensores: d.dynamox.sensores.length, lecturasConValores: d.dynamox.conValores },
+        // Fase 4: «comportamiento anómalo desde dd-mm-aaaa … sin cruzar ISO todavía» (null = sin anomalía vigente).
+        comportamientoAnomalo: anomaliaResumen(ev.anomalia),
         detencionesRegistradas: d.detenciones.length,
         ultimoDiagnosticoEspectral: asset.ultimoDiagnosticoIa || null,
         bitacoraEspectral: bitacora,
@@ -408,6 +417,9 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       const rulCorto = Object.entries(pred || {}).map(([mh, p]) => ({ mh, r: rulDePrediccion(p) }))
         .filter((x) => x.r && x.r.dias <= 30).sort((a, b) => a.r.dias - b.r.dias)
         .map((x) => ({ mh: x.mh, rulDias: x.r.dias, superado: x.r.superado, firme: x.r.firme }));
+      const anomalos = Object.entries(pred || {}).map(([mh, p]) => ({ mh, a: anomaliaDePrediccion(p, { ahora: ahora() }) }))
+        .filter((x) => x.a).sort((a, b) => b.a.score - a.a.score)
+        .map((x) => ({ mh: x.mh, ...anomaliaResumen(x.a) }));
       // Ronda: un puntaje por equipo con el motivo más fuerte primero.
       const ronda = new Map();
       const sumar = (mh, pts, motivo) => {
@@ -419,6 +431,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       };
       vencidos.forEach((h) => sumar(h.mh, h.severidad === 'CRITICO' ? 100 : (h.severidad === 'ALERTA' ? 70 : 40), `seguimiento ${h.severidad} vencido (${h.proximoSeguimiento})`));
       todosHall.filter((h) => h.severidad === 'CRITICO' && !vencidos.includes(h)).forEach((h) => sumar(h.mh, 60, 'hallazgo CRÍTICO abierto'));
+      anomalos.forEach((x) => sumar(x.mh, x.cruzaIso ? 55 : 35, x.texto));
       rulCorto.forEach((x) => sumar(x.mh, x.superado || x.rulDias <= 7 ? 90 : 50, x.superado ? 'límite C/D superado' : `RUL ${x.rulDias} d`));
       (ciclo && ciclo.equipos ? ciclo.equipos : []).slice(0, 15).forEach((e) => sumar(e.mh, Math.min(45, 20 + (Number(e.diasTranscurridos) || 0) - (Number(e.cycleDays) || 28)), `fuera de ciclo (${e.diasTranscurridos} d)`));
       const rondaSugerida = Array.from(ronda.values()).sort((a, b) => b.puntaje - a.puntaje).slice(0, 12);
@@ -428,6 +441,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
         seguimientosVencidos: { total: vencidos.length, lista: vencidos.slice(0, 8) },
         hallazgosAbiertos: hall ? { total: hall.total, porSeveridad: hall.porSeveridad } : null,
         rulCorto: rulCorto.slice(0, 8),
+        comportamientoAnomalo: anomalos.slice(0, 8),
         fueraDeCiclo: ciclo ? { total: ciclo.fueraDeCiclo, top: ciclo.equipos.slice(0, 8) } : null,
         sapSemana: sap ? { semana: sap.semana, faltaNoti: sap.conteos.FALTA_NOTI, faltaCtecAnexo: sap.conteos.FALTA_CTEC_ANEXO, revisarRespaldo: sap.conteos.REVISAR_RESPALDO } : null,
         dynamoxSinDescarga30d: dyn ? dyn.criticos30d : null,

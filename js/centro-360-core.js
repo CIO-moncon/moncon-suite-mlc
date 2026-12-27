@@ -12,6 +12,7 @@
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion } from './decision-rul.js?v=2026-12-26r11';
+import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-26b';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import {
   normalizarCodigoEquipo,
@@ -531,6 +532,8 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     aceite: { ...oil, nivel: nivelAceite },
     salud,
     rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: rulDiasEfectivos(ganador), rango },
+    // Comportamiento anómalo Dynamox del nightly (fase 4); null = sin anomalía vigente.
+    anomalia: anomaliaDePrediccion(data.prediccion, { ahora }),
     decision: { ...decision, texto: textoJefatura(data.mh, decision, asset.area || '') },
     series
   };

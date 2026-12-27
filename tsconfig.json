@@ -41,6 +41,7 @@
     "js/rtdb-lectura-core.js",
     "js/sap-upsert-core.js",
     "js/decision-rul.js",
+    "js/anomalia-dynamox.js",
     "js/umbrales-norma.js",
     "js/formato-cl.js",
     "js/wa-texto.js",

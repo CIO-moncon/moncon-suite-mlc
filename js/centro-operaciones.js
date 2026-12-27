@@ -19,7 +19,8 @@ import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r31';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto } from './decision-rul.js?v=2026-12-26r11';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26d';
+import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26e';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -996,6 +997,14 @@ function evaluateAndRender360(data) {
     if (rangoVib && $('coRulVibVal') && $('coRulVibSub')) {
       $('coRulVibVal').textContent = rangoVib.superado ? 'SUPERADO (0 d)' : `${rangoVib.p50} días`;
       $('coRulVibSub').textContent = `${textoRangoRul(rangoVib)} (análisis nocturno, C/D ISO ${lim.cd} mm/s)`;
+    }
+    // Comportamiento anómalo Dynamox (nightly, fase 4): aviso aunque no cruce ISO.
+    const anom = anomaliaDePrediccion(currentData && currentData.prediccion);
+    const anomBox = $('coAnomaliaBox');
+    if (anomBox) {
+      anomBox.classList.toggle('hidden', !anom);
+      const anomTxt = $('coAnomaliaText');
+      if (anomTxt) anomTxt.textContent = anom ? `${textoAnomalia(anom)} (sensores Dynamox, análisis nocturno; z ${String(anom.score).replace('.', ',')}).` : '';
     }
 
     const chartTarget = activeRul || crossRul || vibRul || oilRul;
