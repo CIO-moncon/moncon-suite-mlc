@@ -26,6 +26,7 @@
     "js/dynamox-core.js",
     "js/dynamox-tendencias-core.js",
     "js/fichas-equipo-core.js",
+    "js/fichas-fotos-core.js",
     "js/hallazgos-pdf-core.js",
     "js/historial-contador-core.js",
     "js/limites-equipo-core.js",

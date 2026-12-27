@@ -402,6 +402,17 @@ async function aplicarHallazgos() {
   }
   populateDatalistAndFilters();
   renderAll();
+  abrirHallazgoDeUrl();
+}
+
+// ?id=<hallazgo>: la ficha técnica enlaza aquí el reporte de Terreno de donde vino una foto de placa.
+let hallazgoUrlAbierto = false;
+function abrirHallazgoDeUrl() {
+  if (hallazgoUrlAbierto) return;
+  const id = new URLSearchParams(window.location.search).get('id');
+  if (!id || !findings.some(f => f.id === id)) return;
+  hallazgoUrlAbierto = true;
+  openFindingDetail(id);
 }
 
 function loadFindings() {

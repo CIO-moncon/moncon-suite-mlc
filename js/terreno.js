@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-26ez';
+} from './terreno-sync.js?v=2026-12-26eza';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
@@ -1167,6 +1167,10 @@ function bindEvents() {
     renderQueue();
     if (ev.type === 'sent') {
       notify('Reporte enviado a sala de monitoreo.', 'success');
+    }
+    // Fotos de placa → ficha técnica (js/fichas-fotos-core.js avisoPlacasTerreno)
+    if (ev.type === 'ficha' && ev.mensaje) {
+      notify(ev.mensaje, ev.nivel || 'info');
     }
   });
 }

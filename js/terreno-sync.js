@@ -12,6 +12,8 @@ import {
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ez';
+import { guardarPlacasTerreno } from './fichas-fotos.js?v=2026-12-27b';
+import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-27b';
 import {
   getPendingReports,
   recoverStuckSyncingReports,
@@ -119,6 +121,41 @@ async function uploadBlobWithProgress(path, blob, mimeType, onProgress) {
       }
     );
   });
+}
+
+async function copiarPlacasAFichaSinBloquear(report, cleanId, mediaRecords) {
+  const auth = (typeof window !== 'undefined' && window.MonconAuth) || {};
+  const user = auth.user || {};
+  const audit = (accion, detalle) => {
+    try {
+      if (window.MonconAudit && typeof window.MonconAudit.log === 'function') {
+        window.MonconAudit.log('terreno_pwa', accion, report.equipo, detalle);
+      }
+    } catch (e) {}
+  };
+  try {
+    const r = await guardarPlacasTerreno({
+      reporteId: cleanId,
+      mh: report.equipo,
+      media: mediaRecords,
+      rol: auth.role,
+      subidoPor: user.displayName || user.email || report.autor || ''
+    });
+    if (r.fallidas) {
+      console.warn('[terreno-sync] Fotos de placa sin copiar a la ficha:', r.errores);
+      audit('placa_ficha_error', `${r.fallidas} de ${r.total} fotos de placa no se copiaron a la ficha (${cleanId}): ${r.errores.join(' | ').slice(0, 300)}`);
+    }
+    if (r.guardadas) audit('placa_a_ficha', `${r.guardadas} foto(s) de placa del reporte ${cleanId} agregadas a la ficha técnica`);
+    const aviso = avisoPlacasTerreno(r);
+    if (aviso) emitChange({ type: 'ficha', reportId: report.id, nivel: aviso.nivel, mensaje: aviso.mensaje });
+    return r;
+  } catch (err) {
+    const msg = (err && err.message) || String(err);
+    console.warn('[terreno-sync] No se pudieron copiar las fotos de placa a la ficha:', err);
+    audit('placa_ficha_error', `Fotos de placa del reporte ${cleanId} sin copiar a la ficha: ${msg.slice(0, 300)}`);
+    emitChange({ type: 'ficha', reportId: report.id, nivel: 'warning', mensaje: `El reporte se envió, pero la foto de placa no se pudo agregar a la ficha técnica de ${report.equipo}. Queda en el reporte.` });
+    return null;
+  }
 }
 
 export async function syncSingleReport(reportId) {
@@ -262,6 +299,10 @@ export async function syncSingleReport(reportId) {
         );
       } catch (e) {}
     }
+
+    // Fotos de placa → ficha técnica del equipo (solo administrador/analista).
+    // Va antes de liberar los blobs locales; si falla, el reporte igual queda enviado.
+    await copiarPlacasAFichaSinBloquear(report, cleanId, mediaRecords);
 
     // Liberar blobs pesados de IndexedDB una vez confirmado en Firebase
     await deleteMediaByReport(report.id);

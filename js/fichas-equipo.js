@@ -6,12 +6,15 @@
 // Storage: fichas_equipo/{MH}/fotos/{id}.jpg y fichas_equipo/{MH}/docs/{id}.pdf
 // Si Firebase Storage no está habilitado, la foto (comprimida) y los PDF de
 // hasta 3 MB se guardan en moncon_fichas_equipo_v1/archivos/{MH}/{id}.
+// Subida y compresión compartidas con Terreno en js/fichas-fotos.js: las fotos de
+// placa de un reporte de Terreno llegan aquí con origen 'terreno' y reporteId.
 // ============================================================================
 import { db, ref, onValue, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
+import { subirConRespaldo, prepararFotoFicha } from './fichas-fotos.js?v=2026-12-27b';
+import { metaFoto, cambiosFotoFicha, contarFotos, origenFotoFicha } from './fichas-fotos-core.js?v=2026-12-27b';
 import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
@@ -23,7 +26,7 @@ const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {}
 const NODE = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
 const $ = (id) => document.getElementById(id);
 
-const state = { activos: {}, indice: {}, mh: '', ficha: null, rodamientos: [], baseRod: null, blobs: new Map(), off: null, archivos: {}, sinStorage: false };
+const state = { activos: {}, indice: {}, mh: '', ficha: null, rodamientos: [], baseRod: null, blobs: new Map(), off: null, archivos: {} };
 
 const MAP_MOTOR = { marca: 'mMarca', modelo: 'mModelo', potenciaKw: 'mPotenciaKw', rpm: 'mRpm', voltaje: 'mVoltaje', corriente: 'mCorriente', frecuenciaHz: 'mFrecuenciaHz', frame: 'mFrame', serie: 'mSerie' };
 const MAP_RED = { marca: 'rMarca', modelo: 'rModelo', razon: 'rRazon', rpmSalida: 'rRpmSalida', aceite: 'rAceite', litros: 'rLitros', serie: 'rSerie' };
@@ -113,11 +116,12 @@ async function pintarRodamientos() {
 function pintarFotos(fotos) {
   const cont = $('fichaFotos');
   const lista = Object.entries(fotos || {}).sort((a, b) => (b[1].subidoEn || 0) - (a[1].subidoEn || 0));
-  cont.innerHTML = lista.length ? lista.map(([id, f]) => ({ id, f, src: f.url || state.archivos[id] || '' })).map(({ id, f, src }) => `
+  cont.innerHTML = lista.length ? lista.map(([id, f]) => ({ id, f, src: f.url || state.archivos[id] || '', origen: origenFotoFicha(f) })).map(({ id, f, src, origen }) => `
     <figure class="rounded-lg border border-[var(--mp-border)] overflow-hidden bg-[var(--mp-surface-2)]">
-      ${src ? `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Placa de ${esc(state.mh)}" loading="lazy" class="w-full h-36 object-cover" /></a>` : '<div class="h-36 flex items-center justify-center text-[11px] text-[var(--mp-text-muted)]">Cargando foto…</div>'}
+      ${src ? `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(f.etiqueta || 'Placa')} de ${esc(state.mh)}" loading="lazy" class="w-full h-36 object-cover" /></a>` : '<div class="h-36 flex items-center justify-center text-[11px] text-[var(--mp-text-muted)]">Cargando foto…</div>'}
+      ${origen ? `<p class="px-2 pt-2 flex items-center gap-1.5 text-[11px] text-[var(--mp-text-muted)]" data-origen-foto="terreno"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i><span>${esc(origen.texto)}</span>${origen.enlace ? `<a href="${esc(origen.enlace)}" class="underline ml-auto">Ver reporte</a>` : ''}</p>` : ''}
       <figcaption class="p-2 flex items-center justify-between gap-2 text-[11px] text-[var(--mp-text-muted)]">
-        <span>${f.subidoEn ? new Date(f.subidoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : ''}</span>
+        <span>${f.subidoEn ? new Date(f.subidoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : ''}${f.subidoPor ? ` · ${esc(f.subidoPor)}` : ''}</span>
         <button type="button" data-ocr="${esc(id)}" data-mandante-hide="1" class="mp-btn py-1 px-2 text-[11px]">Leer placa</button>
       </figcaption>
     </figure>`).join('') : '<p class="text-xs text-[var(--mp-text-muted)] col-span-full">Aún no hay fotos de placas.</p>';
@@ -238,28 +242,6 @@ async function cargarArchivos() {
   if (state.mh === mh) pintarFotos(fotos);
 }
 
-const blobADataUrl = (blob) => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(r.result);
-  r.onerror = () => reject(new Error('No se pudo leer el archivo.'));
-  r.readAsDataURL(blob);
-});
-
-async function subirConRespaldo(path, blob, contentType) {
-  if (!state.sinStorage) {
-    try {
-      return { url: await Promise.race([
-        subir(path, blob, contentType),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('Storage no responde')), 20000))
-      ]) };
-    } catch (err) {
-      console.warn('Storage no disponible, se guarda en la base:', err && err.message);
-      state.sinStorage = true;
-    }
-  }
-  return { url: '', data: await blobADataUrl(blob) };
-}
-
 // ---------------------------------------------------------------- guardado
 async function guardar() {
   if (!canWrite()) { toast('Solo administrador o analista pueden editar fichas.', 'warning'); return; }
@@ -290,56 +272,21 @@ async function guardar() {
 }
 
 // ---------------------------------------------------------------- archivos
-function comprimir(file, max = 1600, calidad = 0.82) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * k);
-      c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo comprimir la imagen.'))), 'image/jpeg', calidad);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('El archivo no es una imagen válida.')); };
-    img.src = url;
-  });
-}
-
-async function subir(path, blob, contentType) {
-  const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
-  const sRef = storageRef(storage, path);
-  await new Promise((resolve, reject) => {
-    const task = uploadBytesResumable(sRef, blob, { contentType });
-    task.on('state_changed', null, reject, resolve);
-  });
-  return getDownloadURL(sRef);
-}
-
 async function subirFoto(file) {
   if (!file || !state.mh) return;
   if (!canWrite()) { toast('Solo administrador o analista pueden subir fotos.', 'warning'); return; }
   const estado = $('fichaOcrEstado');
   try {
     estado.textContent = 'Comprimiendo y subiendo la foto…';
-    let blob = await comprimir(file);
     const id = `f${Date.now()}`;
-    const path = `fichas_equipo/${state.mh}/fotos/${id}.jpg`;
-    let r = await subirConRespaldo(path, blob, 'image/jpeg');
-    if (r.data && blob.size > 350 * 1024) {
-      // Guardado en la base: más liviano para no encarecer las descargas
-      blob = await comprimir(file, 1280, 0.7);
-      r = { url: '', data: await blobADataUrl(blob) };
-    }
-    const meta = { url: r.url, path: r.url ? path : '', tipo: 'placa', kb: Math.round(blob.size / 1024), subidoEn: Date.now(), subidoPor: quien() };
-    const cambios = {
-      [`${NODE}/fichas/${state.mh}/fotos/${id}`]: meta,
-      [`${NODE}/indice/${state.mh}/nFotos`]: Object.keys((state.ficha && state.ficha.fotos) || {}).length + 1
-    };
-    if (r.data) { cambios[`${NODE}/archivos/${state.mh}/${id}`] = { data: r.data }; state.archivos[id] = r.data; }
-    await update(ref(db), cambios);
+    const r = await prepararFotoFicha(file, state.mh, id);
+    const blob = r.blob;
+    const meta = metaFoto({ url: r.url, path: r.path, kb: r.kb, subidoEn: Date.now(), subidoPor: quien() });
+    await update(ref(db), cambiosFotoFicha({
+      nodo: NODE, mh: state.mh, id, meta, data: r.data,
+      nFotos: contarFotos((state.ficha && state.ficha.fotos) || {}, [id])
+    }));
+    if (r.data) state.archivos[id] = r.data;
     state.blobs.set(id, blob);
     state.indice[state.mh] = true;
     poblarLista();
