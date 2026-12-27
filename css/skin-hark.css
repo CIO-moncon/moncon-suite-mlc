@@ -775,7 +775,200 @@ html[data-skin="hark"] body > div:has(> a[href="./index.html"]) {
   display: none !important;
 }
 
-/* Login (#authGate): logo CPF original sobre fondo blanco (igual que adentro) + vidrio Hark */
+/* ============================================================================
+   Pantalla de ingreso (#authGate, js/auth.js): login, registro y «Validando sesión».
+   Todo el color sale de variables --ag-*; cada combinación tema × skin solo
+   cambia variables. Las clases .ag-* no coinciden con ninguna utilidad de
+   Tailwind, así que las reglas genéricas de modo oscuro de theme.css
+   (.bg-white, .text-slate-*) y de la skin Hark no las alcanzan.
+   Claro = html[data-theme="light"]; oscuro = cualquier otro valor (como theme.css).
+   Las reglas «Contraste AAA» de la skin industrial en theme.css quedan debajo:
+   aquí van con !important donde se cruzan (botón, enlaces, foco de campos).
+   ============================================================================ */
+#authGate {
+  --ag-photo-opacity: 0.78;
+  --ag-hero-title: #ffffff;
+  --ag-hero-text: #e2e8f0;
+  --ag-hero-soft: #cbd5e1;
+  --ag-hero-fine: #bfdbfe;
+  --ag-hero-accent: #7dd3fc;
+  --ag-hero-rule: rgba(56, 189, 248, 0.7);
+  --ag-glass: rgba(255, 255, 255, 0.07);
+  --ag-glass-border: rgba(255, 255, 255, 0.16);
+
+  --ag-card-bg: rgba(255, 255, 255, 0.95);
+  --ag-card-border: rgba(255, 255, 255, 0.7);
+  --ag-card-accent: #2563eb;
+  --ag-card-shadow: 0 32px 80px -24px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --ag-text: #0f172a;
+  --ag-label: #1e293b;
+  --ag-muted: #475569;
+  --ag-kicker: #1d4ed8;
+  --ag-icon-bg: #eff6ff;
+  --ag-icon-border: #dbeafe;
+  --ag-icon-fg: #1d4ed8;
+  --ag-badge-bg: #f8fafc;
+  --ag-badge-border: #e2e8f0;
+  --ag-badge-fg: #475569;
+  --ag-ok: #059669;
+  --ag-input-bg: #ffffff;
+  --ag-input-border: #cbd5e1;
+  --ag-input-border-hover: #94a3b8;
+  --ag-input-fg: #0f172a;
+  --ag-placeholder: #64748b;
+  --ag-field-icon: #64748b;
+  --ag-focus: #2563eb;
+  --ag-ring: rgba(37, 99, 235, 0.25);
+  --ag-btn-bg: #0f172a;
+  --ag-btn-bg-hover: #1e293b;
+  --ag-btn-fg: #ffffff;
+  --ag-btn-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.65);
+  --ag-link: #1d4ed8;
+  --ag-link-hover: #1e3a8a;
+  --ag-divider: #cbd5e1;
+  --ag-hover-bg: rgba(15, 23, 42, 0.06);
+  --ag-alert-bg: #fff1f2;
+  --ag-alert-border: #fecdd3;
+  --ag-alert-fg: #be123c;
+  --ag-note-bg: #ecfdf5;
+  --ag-note-border: #a7f3d0;
+  --ag-note-fg: #047857;
+}
+
+html:not([data-theme="light"]) #authGate {
+  --ag-card-bg: rgba(9, 20, 39, 0.8);
+  --ag-card-border: rgba(148, 163, 184, 0.2);
+  --ag-card-accent: #0ea5e9;
+  --ag-card-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ag-text: #f1f5f9;
+  --ag-label: #e2e8f0;
+  --ag-muted: #a9b6c8;
+  --ag-kicker: #7dd3fc;
+  --ag-icon-bg: rgba(56, 189, 248, 0.1);
+  --ag-icon-border: rgba(56, 189, 248, 0.28);
+  --ag-icon-fg: #7dd3fc;
+  --ag-badge-bg: rgba(255, 255, 255, 0.04);
+  --ag-badge-border: rgba(255, 255, 255, 0.12);
+  --ag-badge-fg: #cbd5e1;
+  --ag-ok: #34d399;
+  --ag-input-bg: rgba(2, 6, 23, 0.55);
+  --ag-input-border: rgba(148, 163, 184, 0.32);
+  --ag-input-border-hover: rgba(148, 163, 184, 0.55);
+  --ag-input-fg: #f8fafc;
+  --ag-placeholder: #8796ab;
+  --ag-field-icon: #94a3b8;
+  --ag-focus: #38bdf8;
+  --ag-ring: rgba(56, 189, 248, 0.3);
+  --ag-btn-bg: #0369a1;
+  --ag-btn-bg-hover: #075985;
+  --ag-btn-fg: #ffffff;
+  --ag-btn-shadow: 0 12px 28px -12px rgba(3, 105, 161, 0.7);
+  --ag-link: #7dd3fc;
+  --ag-link-hover: #bae6fd;
+  --ag-divider: rgba(148, 163, 184, 0.18);
+  --ag-hover-bg: rgba(255, 255, 255, 0.08);
+  --ag-alert-bg: rgba(244, 63, 94, 0.12);
+  --ag-alert-border: rgba(244, 63, 94, 0.38);
+  --ag-alert-fg: #fda4af;
+  --ag-note-bg: rgba(16, 185, 129, 0.12);
+  --ag-note-border: rgba(16, 185, 129, 0.38);
+  --ag-note-fg: #6ee7b7;
+}
+
+/* Skin Hark: neutros cálidos, sin franja azul; píldora negra en claro y clara en oscuro */
+html[data-skin="hark"] #authGate {
+  --ag-hero-accent: #e7e5e4;
+  --ag-hero-rule: rgba(255, 255, 255, 0.55);
+  --ag-card-accent: transparent;
+  --ag-kicker: #57534e;
+  --ag-icon-bg: #f5f5f4;
+  --ag-icon-border: #e7e5e4;
+  --ag-icon-fg: #1c1917;
+  --ag-text: #1c1917;
+  --ag-label: #292524;
+  --ag-muted: #57534e;
+  --ag-input-border: #d6d3d1;
+  --ag-input-border-hover: #a8a29e;
+  --ag-placeholder: #78716c;
+  --ag-field-icon: #78716c;
+  --ag-divider: #d6d3d1;
+}
+
+html[data-skin="hark"]:not([data-theme="light"]) #authGate {
+  --ag-card-bg: rgba(28, 27, 26, 0.82);
+  --ag-card-border: rgba(255, 255, 255, 0.09);
+  --ag-kicker: #d6d3d1;
+  --ag-icon-bg: rgba(255, 255, 255, 0.06);
+  --ag-icon-border: rgba(255, 255, 255, 0.12);
+  --ag-icon-fg: #f5f5f4;
+  --ag-badge-bg: rgba(255, 255, 255, 0.04);
+  --ag-badge-border: rgba(255, 255, 255, 0.12);
+  --ag-badge-fg: #d6d3d1;
+  --ag-text: #fafaf9;
+  --ag-label: #e7e5e4;
+  --ag-muted: #b5aea8;
+  --ag-input-bg: rgba(12, 10, 9, 0.5);
+  --ag-input-border: rgba(255, 255, 255, 0.16);
+  --ag-input-border-hover: rgba(255, 255, 255, 0.3);
+  --ag-input-fg: #fafaf9;
+  --ag-placeholder: #8f8984;
+  --ag-field-icon: #a8a29e;
+  --ag-focus: #93c5fd;
+  --ag-ring: rgba(147, 197, 253, 0.28);
+  --ag-btn-bg: #f5f5f4;
+  --ag-btn-bg-hover: #e7e5e4;
+  --ag-btn-fg: #161514;
+  --ag-btn-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.8);
+  --ag-link: #93c5fd;
+  --ag-link-hover: #bfdbfe;
+  --ag-divider: rgba(255, 255, 255, 0.1);
+}
+
+/* Fondo: foto industrial visible a la derecha; el velo degradado (Tailwind) le da contraste al texto */
+#authGate .ag-photo { opacity: var(--ag-photo-opacity); }
+
+/* Columna de presentación (siempre sobre el velo oscuro, en cualquier tema) */
+#authGate .ag-hero { color: var(--ag-hero-title); }
+#authGate .ag-hero-title { color: var(--ag-hero-title) !important; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+#authGate .ag-hero-text { color: var(--ag-hero-text) !important; }
+#authGate .ag-feature-title { color: var(--ag-hero-title) !important; }
+#authGate .ag-feature-text { color: var(--ag-hero-soft) !important; }
+#authGate .ag-fine { color: var(--ag-hero-fine) !important; }
+#authGate .ag-strong { color: inherit; font-weight: 600; }
+#authGate .ag-hero .ag-strong,
+#authGate .ag-fine .ag-strong { color: #ffffff !important; }
+#authGate .ag-eyebrow { color: var(--ag-hero-accent) !important; border-bottom: 0 !important; }
+#authGate .ag-rule { background: var(--ag-hero-rule); }
+#authGate .ag-feature-icon {
+  color: var(--ag-hero-accent);
+  background: var(--ag-glass);
+  border: 1px solid var(--ag-glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#authGate .ag-chip {
+  color: #e0ecff;
+  background: var(--ag-glass);
+  border: 1px solid var(--ag-glass-border);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+#authGate .ag-chip i { color: var(--ag-hero-accent); }
+#authGate .ag-logo {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#authGate .ag-footer-chip {
+  color: #dbeafe;
+  background: rgba(2, 6, 23, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Logo CPF original sobre fondo blanco (igual que adentro) */
 #authGate img[src*="logo-cpf"] {
   filter: none !important;
   background: #ffffff !important;
@@ -784,48 +977,150 @@ html[data-skin="hark"] body > div:has(> a[href="./index.html"]) {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
 }
 
-#authGate input:focus,
-#authGate input:focus-visible {
+/* Tarjeta de vidrio */
+#authGate .ag-card {
+  position: relative;
+  color: var(--ag-text);
+  background: var(--ag-card-bg) !important;
+  border: 1px solid var(--ag-card-border) !important;
+  border-top: 3px solid var(--ag-card-accent) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--ag-card-shadow) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  animation: ag-rise 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+html[data-skin="hark"] #authGate .ag-card { border-top-width: 1px !important; border-top-color: var(--ag-card-border) !important; }
+#authGate .ag-title { color: var(--ag-text) !important; }
+#authGate .ag-kicker { color: var(--ag-kicker) !important; border-bottom: 0 !important; }
+#authGate .ag-muted { color: var(--ag-muted) !important; }
+#authGate .ag-card .ag-strong { color: var(--ag-text) !important; }
+#authGate .ag-label { color: var(--ag-label) !important; }
+#authGate .ag-card-icon {
+  color: var(--ag-icon-fg);
+  background: var(--ag-icon-bg);
+  border: 1px solid var(--ag-icon-border);
+}
+#authGate .ag-badge {
+  color: var(--ag-badge-fg);
+  background: var(--ag-badge-bg);
+  border: 1px solid var(--ag-badge-border);
+}
+#authGate .ag-badge i,
+#authGate .ag-ok { color: var(--ag-ok) !important; }
+#authGate .ag-divider { border-color: var(--ag-divider) !important; }
+#authGate .ag-spinner { border-color: var(--ag-icon-bg); border-top-color: var(--ag-focus); }
+
+/* Campos: 48 px de alto, foco visible con anillo */
+#authGate .ag-input {
+  min-height: 48px;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  color: var(--ag-input-fg) !important;
+  background: var(--ag-input-bg) !important;
+  border: 1px solid var(--ag-input-border) !important;
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+#authGate .ag-input::placeholder { color: var(--ag-placeholder); opacity: 1; }
+#authGate .ag-input:hover { border-color: var(--ag-input-border-hover) !important; }
+#authGate .ag-input:focus,
+#authGate .ag-input:focus-visible {
   outline: none !important;
-  border-color: #0284c7 !important;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25) !important;
+  border-color: var(--ag-focus) !important;
+  box-shadow: 0 0 0 4px var(--ag-ring) !important;
+}
+#authGate .ag-field-icon { color: var(--ag-field-icon); pointer-events: none; transition: color 150ms ease; }
+#authGate .ag-field:focus-within .ag-field-icon { color: var(--ag-focus); }
+#authGate .ag-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ag-input-fg);
+  box-shadow: 0 0 0 1000px var(--ag-input-bg) inset !important;
 }
 
-html[data-skin="hark"] #authGate a,
-html[data-skin="hark"] #authGate button[type="button"],
-#authGate a,
-#authGate button[type="button"] {
-  color: #1d4ed8 !important;
+/* Mostrar/ocultar clave: blanco táctil de 44 px */
+#authGate .ag-eye {
+  color: var(--ag-field-icon) !important;
+  background: transparent;
+  transition: color 150ms ease, background-color 150ms ease;
 }
+#authGate .ag-eye:hover { color: var(--ag-text) !important; background: var(--ag-hover-bg); }
 
-html[data-skin="hark"] #authGate button#authToggle,
-#authGate button#authToggle {
-  color: #475569 !important;
-}
-
-html[data-skin="hark"] #authGate button#authToggle:hover,
-#authGate button#authToggle:hover {
-  color: #0f172a !important;
-}
-
-html[data-skin="hark"] #authGate button[type="submit"],
-#authGate button[type="submit"] {
-  border-radius: 100px !important;
-  min-height: 46px !important;
-  background: #0f172a !important;
-  color: #ffffff !important;
+/* Botón principal en píldora: hover, presionado, foco y cargando (:disabled lo pone el propio flujo) */
+#authGate .ag-btn {
+  min-height: 48px !important;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px !important;
+  color: var(--ag-btn-fg) !important;
+  background: var(--ag-btn-bg) !important;
+  box-shadow: var(--ag-btn-shadow);
   font-weight: 700 !important;
+  letter-spacing: 0.005em;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease;
 }
+#authGate .ag-btn :is(span, i) { color: inherit !important; }
+#authGate .ag-btn:hover:not(:disabled) { background: var(--ag-btn-bg-hover) !important; transform: translateY(-1px); }
+#authGate .ag-btn:active:not(:disabled) { transform: translateY(0) scale(0.985); box-shadow: none; }
+#authGate .ag-btn:disabled { opacity: 0.85; cursor: progress; }
+#authGate .ag-btn:disabled > i::before { content: "\f110"; }
+#authGate .ag-btn:disabled > i { animation: ag-spin 0.9s linear infinite; }
 
-html[data-skin="hark"] #authGate button[type="submit"] :is(span, i),
-#authGate button[type="submit"] :is(span, i) {
-  color: #ffffff !important;
+/* Enlaces-botón: 44 px de alto táctil */
+#authGate .ag-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--ag-link) !important;
+  text-align: center;
+  text-underline-offset: 3px;
+  border-radius: 8px;
 }
+#authGate .ag-link:hover { color: var(--ag-link-hover) !important; text-decoration: underline; }
+#authGate .ag-link:disabled { opacity: 0.6; cursor: progress; }
 
-html[data-skin="hark"] #authGate button[type="submit"]:hover,
-#authGate button[type="submit"]:hover {
-  background: #1e293b !important;
-  opacity: 1 !important;
+/* Foco por teclado (focus-visible) en todos los controles de la pantalla */
+#authGate :is(.ag-btn, .ag-link, .ag-eye):focus { outline: none; }
+#authGate :is(.ag-btn, .ag-link, .ag-eye):focus-visible {
+  outline: 2px solid var(--ag-focus) !important;
+  outline-offset: 2px;
+}
+#authGate .ag-btn:focus-visible { outline-offset: 3px; }
+
+/* Mensajes: error (role="alert") e información (role="status") */
+#authGate :is(.ag-alert, .ag-note) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 12px;
+  line-height: 1.4;
+  text-align: left;
+}
+#authGate :is(.ag-alert, .ag-note).hidden { display: none; }
+#authGate :is(.ag-alert, .ag-note)::before {
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  line-height: 1.4;
+}
+#authGate .ag-alert { color: var(--ag-alert-fg) !important; background: var(--ag-alert-bg); border: 1px solid var(--ag-alert-border); }
+#authGate .ag-alert::before { content: "\f06a"; }
+#authGate .ag-note { color: var(--ag-note-fg) !important; background: var(--ag-note-bg); border: 1px solid var(--ag-note-border); }
+#authGate .ag-note::before { content: "\f058"; }
+
+@keyframes ag-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ag-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #authGate .ag-card,
+  #authGate .ag-btn:disabled > i,
+  #authGate .ag-spinner { animation: none !important; }
+  #authGate :is(.ag-input, .ag-btn, .ag-eye, .ag-field-icon) { transition: none !important; }
+  #authGate .ag-btn:hover:not(:disabled),
+  #authGate .ag-btn:active:not(:disabled) { transform: none; }
 }
 
 #monconModulesDropdown a[role="menuitem"] i {

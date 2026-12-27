@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r74';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r75';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -34,7 +34,7 @@ const APP_SHELL_URLS = [
   './dynamox-prueba.html',
   './manifest.webmanifest',
   './css/theme.css?v=2026-12-26g2',
-  './css/skin-hark.css?v=2026-12-27tw4',
+  './css/skin-hark.css?v=2026-12-27tw5',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',
   './css/tema-dia.css?v=2026-12-20a',
@@ -48,7 +48,7 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-22l',
-  './js/auth.js?v=2026-12-22k',
+  './js/auth.js?v=2026-12-27a',
   './js/ui.js?v=2026-12-27tw4',
   './js/tema-dia.js?v=2026-12-22m',
   './js/tarjetas.js?v=2026-12-22f',
@@ -57,7 +57,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-27tw4',
+  './css/tailwind.min.css?v=2026-12-27tw5',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',

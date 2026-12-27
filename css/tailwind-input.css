@@ -134,16 +134,6 @@
   display: none;
 }
 
-/* js/auth.js (pantalla de ingreso) no se toca sin aprobación del dueño, así que
-   conserva los nombres de Tailwind 3. Estas clases cambiaron de significado en v4;
-   aquí recuperan el valor de v3 solo dentro de los nodos que arma auth.js. :where()
-   deja la misma especificidad que la utilidad de v3 (theme.css y skin-hark.css
-   siguen ganando igual) y solo se tocan variables o la propiedad de la utilidad. */
-/* El velo degradado del fondo nunca se pintó en v3: from-[#04101F]/97 y
-   via-[#06152B]/93 no existían (97 y 93 no están en la escala de opacidad de v3),
-   sin from-* no hay --tw-gradient-stops y el background-image quedaba inválido.
-   v4 sí las genera y oscurecería la foto; se deja como se ve hoy en producción. */
-:where(#authGate) .bg-gradient-to-r { background-image: none; }
-:where(#authGate) .backdrop-blur-sm { --tw-backdrop-blur: blur(4px); } /* v4: 8px */
-:where(#authGate) .focus\:outline-none:focus { outline: 2px solid transparent; outline-offset: 2px; } /* v4: outline-style: none */
+/* js/auth.js (pantalla de ingreso) usa clases de Tailwind 4 directamente y sus
+   colores en .ag-* (skin-hark.css). Solo el chip de usuario conserva la sombra de v3. */
 .shadow-sm:where(#authUserChip) { --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.05)); } /* v4: la sombra de v3 `shadow` */

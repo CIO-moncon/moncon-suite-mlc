@@ -139,103 +139,103 @@ function gateShell(content) {
   const devTxt = escapeHtml(idCfg.desarrollador || '');
   const equipoTxt = escapeHtml(idCfg.equipo || 'Equipo de Monitoreo de Condiciones');
   return `
-    <div class="relative min-h-screen w-full overflow-hidden bg-[#06152B]">
+    <div class="ag-scene relative min-h-screen w-full overflow-hidden bg-[#06152B]">
       <img src="./assets/login-industrial.webp" alt="" aria-hidden="true" decoding="async"
         onerror="this.onerror=null;this.src='./assets/login-industrial.jpg'"
-        class="absolute inset-0 h-full w-full object-cover object-center opacity-40 blur-[2px] scale-105" />
-      <div class="absolute inset-0 bg-gradient-to-r from-[#04101F]/97 via-[#06152B]/93 to-[#06152B]/45"></div>
-      <div class="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(14,165,233,0.16),transparent_45%)]"></div>
+        class="ag-photo absolute inset-0 h-full w-full object-cover object-center blur-[2px] scale-105" />
+      <div class="absolute inset-0 bg-linear-to-b from-[#04101F]/75 via-[#06152B]/65 to-[#04101F]/93 lg:bg-linear-to-r lg:from-[#04101F]/97 lg:via-[#06152B]/82 lg:to-[#06152B]/25" aria-hidden="true"></div>
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(14,165,233,0.18),transparent_45%)]" aria-hidden="true"></div>
 
       <div class="relative z-10 min-h-screen flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10">
         <div class="w-full max-w-6xl grid lg:grid-cols-[1.15fr_0.85fr] items-center gap-10 lg:gap-16">
-          <div class="hidden lg:block text-white">
-            <div class="inline-flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-2xl ring-1 ring-white/30">
+          <div class="ag-hero hidden lg:block">
+            <div class="ag-logo inline-flex items-center rounded-2xl px-5 py-3.5">
               <img src="${logoSrc}" alt="${orgTxt}" width="160" height="56" decoding="async" class="h-14 w-auto" />
             </div>
 
-            <div class="mt-9 flex items-center gap-3">
-              <span class="h-px w-10 bg-sky-400/70"></span>
-              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-sky-300">${plantaTxt} · Gestión de activos</p>
+            <div class="mt-8 flex items-center gap-3">
+              <span class="ag-rule h-px w-10"></span>
+              <p class="ag-eyebrow text-[11px] font-bold uppercase tracking-[0.24em]">${plantaTxt} · Gestión de activos</p>
             </div>
 
-            <h2 class="mt-4 max-w-[640px] text-4xl xl:text-[2.55rem] font-extrabold tracking-tight leading-[1.1]">
+            <h2 class="ag-hero-title mt-4 max-w-[640px] text-4xl xl:text-[2.6rem] font-extrabold tracking-tight leading-[1.08] text-balance">
               Confiabilidad operacional,<br />con visión de punta a punta.
             </h2>
 
-            <p class="mt-4 max-w-lg text-sm leading-relaxed text-slate-100">
+            <p class="ag-hero-text mt-5 max-w-lg text-[15px] leading-relaxed">
               Suite integral de monitoreo de condiciones y confiabilidad de ${plantaTxt}.
               Conecta la captura en terreno (App móvil offline) con la Sala de Monitoreo, análisis predictivo,
               telemetría y control de gestión SAP para anticipar fallas y sostener la disponibilidad de planta.
             </p>
 
-            <ul class="mt-6 max-w-lg space-y-3">
-              <li class="flex gap-3">
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+            <ul class="mt-6 max-w-lg space-y-3.5">
+              <li class="flex gap-3.5">
+                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
                   <i class="fa-solid fa-mobile-screen-button"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">App Terreno PWA Offline &amp; Hallazgos en Tiempo Real</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Reporte sin señal con fotos, videos cortos, placas, voz, GPS, ruta por área y alertas inmediatas en Sala.</p>
+                  <p class="ag-feature-title text-sm font-semibold">App Terreno PWA Offline &amp; Hallazgos en Tiempo Real</p>
+                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Reporte sin señal con fotos, videos cortos, placas, voz, GPS, ruta por área y alertas inmediatas en Sala.</p>
                 </div>
               </li>
-              <li class="flex gap-3">
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+              <li class="flex gap-3.5">
+                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
                   <i class="fa-solid fa-wave-square"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">Mediciones por TAG, RUF/RUL &amp; Espectros IA</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Historial de vibraciones, °C y CF+ por punto (L/A Der · L/B Izq), severidad ISO (A1/A2), tendencias y diagnóstico espectral IA.</p>
+                  <p class="ag-feature-title text-sm font-semibold">Mediciones por TAG, RUF/RUL &amp; Espectros IA</p>
+                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Historial de vibraciones, °C y CF+ por punto (L/A Der · L/B Izq), severidad ISO (A1/A2), tendencias y diagnóstico espectral IA.</p>
                 </div>
               </li>
-              <li class="flex gap-3">
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+              <li class="flex gap-3.5">
+                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
                   <i class="fa-solid fa-gauge-high"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">Ciclos PMS, Control SAP &amp; Informes OM</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Cumplimiento de ciclos por área, adherencia semanal PMS, cierres CTEC, respaldos PDF y hoja de vida 360°.</p>
+                  <p class="ag-feature-title text-sm font-semibold">Ciclos PMS, Control SAP &amp; Informes OM</p>
+                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Cumplimiento de ciclos por área, adherencia semanal PMS, cierres CTEC, respaldos PDF y hoja de vida 360°.</p>
                 </div>
               </li>
-              <li class="flex gap-3">
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+              <li class="flex gap-3.5">
+                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
                   <i class="fa-solid fa-tower-broadcast"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">Sensores Dynamox, Mapa de Planta &amp; Biblioteca</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Telemetría inalámbrica, mapa satelital multi-nivel de criticidad, bad actors, fallas evitadas y fichas técnicas.</p>
+                  <p class="ag-feature-title text-sm font-semibold">Sensores Dynamox, Mapa de Planta &amp; Biblioteca</p>
+                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Telemetría inalámbrica, mapa satelital multi-nivel de criticidad, bad actors, fallas evitadas y fichas técnicas.</p>
                 </div>
               </li>
             </ul>
 
-            <div class="mt-9 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-blue-100/80">
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1">
-                <i class="fa-solid fa-certificate text-sky-300"></i> ISO 20816-3
+            <div class="mt-8 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                <i class="fa-solid fa-certificate" aria-hidden="true"></i> ISO 20816-3
               </span>
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1">
-                <i class="fa-solid fa-shield-halved text-sky-300"></i> Firebase Auth
+              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Firebase Auth
               </span>
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1">
-                <i class="fa-solid fa-fingerprint text-sky-300"></i> Trazabilidad por rol
+              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                <i class="fa-solid fa-fingerprint" aria-hidden="true"></i> Trazabilidad por rol
               </span>
             </div>
 
-            <p class="mt-10 text-[11px] text-blue-100/80">© 2026 ${orgTxt} · ${equipoTxt}</p>
-          ${devTxt ? `<p class="mt-1 text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">${devTxt}</strong></p>` : ''}
+            <p class="ag-fine mt-7 text-[11px]">© 2026 ${orgTxt} · ${equipoTxt}</p>
+          ${devTxt ? `<p class="ag-fine mt-1 text-[11px]">Desarrollado por <strong class="ag-strong font-semibold">${devTxt}</strong></p>` : ''}
           </div>
 
           <div class="w-full max-w-md mx-auto lg:ml-auto">
             <div class="lg:hidden text-center mb-6">
-              <div class="inline-flex items-center rounded-2xl bg-white px-5 py-3.5 shadow-2xl">
+              <div class="ag-logo inline-flex items-center rounded-2xl px-5 py-3.5">
                 <img src="${logoSrc}" alt="${orgTxt}" width="137" height="48" decoding="async" class="h-12 w-auto" />
               </div>
-              <p class="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">${plantaTxt}${unidadTxt ? ` · ${unidadTxt}` : ''}</p>
-              <p class="mt-1 text-xs text-blue-100/75 max-w-xs mx-auto">Ciclos · Hallazgos · RUF/RUL · Reportes</p>
-              <p class="mt-2 text-[11px] text-blue-100/85 max-w-xs mx-auto leading-relaxed">Monitoreo de condiciones, seguimiento y prognosis en una sola suite.</p>
+              <p class="ag-eyebrow mt-4 text-[11px] font-bold uppercase tracking-[0.18em]">${plantaTxt}${unidadTxt ? ` · ${unidadTxt}` : ''}</p>
+              <p class="ag-hero-text mt-1.5 text-xs max-w-xs mx-auto">Ciclos · Hallazgos · RUF/RUL · Reportes</p>
+              <p class="ag-fine mt-1.5 text-xs max-w-xs mx-auto leading-relaxed">Monitoreo de condiciones, seguimiento y prognosis en una sola suite.</p>
             </div>
             ${content}
-            <p class="mt-4 text-center text-[11px] text-blue-100/85">
-              <span class="inline-block rounded-full bg-black/35 px-3 py-1 backdrop-blur-sm">${orgTxt} · ${plantaTxt}</span>
-              ${devTxt ? `<span class="mt-2 block text-[11px] text-blue-100/85">Desarrollado por <strong class="font-semibold text-white">${devTxt}</strong></span>` : ''}
+            <p class="mt-5 text-center text-[11px]">
+              <span class="ag-footer-chip inline-block rounded-full px-3 py-1">${orgTxt} · ${plantaTxt}</span>
+              ${devTxt ? `<span class="ag-fine mt-2 block text-[11px]">Desarrollado por <strong class="ag-strong font-semibold">${devTxt}</strong></span>` : ''}
             </p>
           </div>
         </div>
@@ -269,13 +269,13 @@ function mountCheckingGate() {
   gate.id = 'authGate';
   gate.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-[#071A33]';
   gate.innerHTML = gateShell(`
-    <div class="rounded-2xl border border-slate-200 border-t-4 border-t-blue-600 bg-white p-8 shadow-2xl text-center space-y-4">
+    <div class="ag-card p-8 text-center space-y-4" role="status">
       <div class="flex justify-center">
-        <div class="h-10 w-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin"></div>
+        <div class="ag-spinner h-10 w-10 rounded-full border-4 animate-spin" aria-hidden="true"></div>
       </div>
       <div>
-        <p class="text-sm font-extrabold text-slate-900">Validando sesión</p>
-        <p class="text-xs text-slate-500 mt-1">Conectando con Firebase Authentication…</p>
+        <p class="ag-title text-sm font-extrabold">Validando sesión</p>
+        <p class="ag-muted text-xs mt-1">Conectando con Firebase Authentication…</p>
       </div>
     </div>
   `);
@@ -310,78 +310,78 @@ function mountLoginGate(errorMessage = '') {
   gate.id = 'authGate';
   gate.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-[#071A33]';
   gate.innerHTML = gateShell(`
-    <div class="rounded-2xl border border-slate-200/80 border-t-4 border-t-blue-600 bg-white/90 backdrop-blur-xl p-6 sm:p-8 shadow-[0_30px_80px_-20px_rgba(2,6,23,0.65)] space-y-5">
+    <div class="ag-card p-6 sm:p-8 space-y-5">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 shrink-0 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 text-lg">
+          <div class="ag-card-icon w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-lg" aria-hidden="true">
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Acceso seguro</p>
-            <h1 class="text-lg font-extrabold leading-tight text-slate-900">Suite de Monitoreo</h1>
+            <p class="ag-kicker text-[10px] font-bold uppercase tracking-[0.18em]">Acceso seguro</p>
+            <h1 class="ag-title text-xl font-extrabold leading-tight tracking-tight">Suite de Monitoreo</h1>
           </div>
         </div>
-        <span class="hidden sm:inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
-          <i class="fa-solid fa-lock text-[9px] text-emerald-600"></i> Firebase
+        <span class="ag-badge hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wider">
+          <i class="fa-solid fa-lock text-[9px]" aria-hidden="true"></i> Firebase
         </span>
       </div>
 
-      <p class="text-xs leading-relaxed text-slate-500">
+      <p class="ag-muted text-[13px] leading-relaxed">
         Accede con tu cuenta corporativa. Tus permisos dependen de tu rol y se validan en cada consulta a la base de datos.
       </p>
 
       <form id="authForm" class="space-y-4" autocomplete="on" novalidate>
         <div>
-          <label for="authEmail" class="block text-xs font-semibold text-slate-700 mb-1">Correo corporativo</label>
-          <div class="relative">
-            <i class="fa-regular fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input id="authEmail" type="email" required autocomplete="username"
-              class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          <label for="authEmail" class="ag-label block text-[13px] font-semibold mb-1.5">Correo corporativo</label>
+          <div class="ag-field relative">
+            <i class="fa-regular fa-envelope ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
+            <input id="authEmail" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
+              class="ag-input w-full pl-10 pr-3 text-[15px]"
               placeholder="nombre@cpf.cl" />
           </div>
         </div>
 
         <div>
-          <label for="authPassword" class="block text-xs font-semibold text-slate-700 mb-1">Clave</label>
-          <div class="relative">
-            <i class="fa-solid fa-key absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <label for="authPassword" class="ag-label block text-[13px] font-semibold mb-1.5">Clave</label>
+          <div class="ag-field relative">
+            <i class="fa-solid fa-key ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
             <input id="authPassword" type="password" required autocomplete="current-password"
-              class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-10 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="ag-input w-full pl-10 pr-12 text-[15px]"
               placeholder="••••••••" />
-            <button type="button" id="authToggle" title="Mostrar u ocultar la clave"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 px-1">
+            <button type="button" id="authToggle" title="Mostrar u ocultar la clave" aria-label="Mostrar u ocultar la clave" aria-controls="authPassword"
+              class="ag-eye absolute right-0.5 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-lg">
               <i class="fa-regular fa-eye"></i>
             </button>
           </div>
         </div>
 
-        <p id="authError" class="hidden text-xs text-rose-600 font-semibold"></p>
+        <p id="authError" role="alert" class="ag-alert hidden text-[13px] font-semibold"></p>
 
         <button type="submit" id="authSubmit"
-          class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition shadow-lg shadow-blue-600/25 disabled:opacity-60 disabled:cursor-wait flex items-center justify-center gap-2">
-          <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
+          class="ag-btn w-full text-[15px] font-bold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-arrow-right-to-bracket text-[13px]" aria-hidden="true"></i>
           <span id="authSubmitLabel">Ingresar</span>
         </button>
       </form>
 
       <div class="text-center">
-        <button type="button" id="authReset" class="text-[11px] font-semibold text-blue-700 hover:text-blue-800 hover:underline">
+        <button type="button" id="authReset" class="ag-link text-xs font-semibold">
           ¿Primera vez o olvidaste tu clave? Crear / restablecer contraseña
         </button>
       </div>
 
-      <p id="authInfo" class="hidden text-xs text-emerald-700 font-semibold text-center leading-relaxed"></p>
+      <p id="authInfo" role="status" class="ag-note hidden text-[13px] font-semibold leading-relaxed"></p>
 
-      <div class="border-t border-slate-200 pt-4 space-y-1.5 text-center">
-        <p class="text-[10px] text-slate-500 leading-relaxed flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-lock text-emerald-600"></i>
+      <div class="ag-divider border-t pt-4 space-y-1 text-center">
+        <p class="ag-muted text-[11px] leading-relaxed flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-lock ag-ok" aria-hidden="true"></i>
           Sesión protegida por Firebase Authentication
         </p>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
+        <p class="ag-muted text-xs leading-relaxed">
           ¿No tienes cuenta?
-          <button type="button" id="authSignup" class="font-semibold text-blue-700 hover:underline">Crear cuenta</button>
+          <button type="button" id="authSignup" class="ag-link font-semibold">Crear cuenta</button>
         </p>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
+        <p class="ag-muted text-xs leading-relaxed">
           ¿No puedes entrar? Contacta al administrador de la suite.
         </p>
       </div>
@@ -509,79 +509,79 @@ function mountSignupGate() {
   gate.id = 'authGate';
   gate.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-[#071A33]';
   gate.innerHTML = gateShell(`
-    <div class="rounded-2xl border border-slate-200/80 border-t-4 border-t-blue-600 bg-white/90 backdrop-blur-xl p-6 sm:p-8 shadow-[0_30px_80px_-20px_rgba(2,6,23,0.65)] space-y-5">
+    <div class="ag-card p-6 sm:p-8 space-y-5">
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 shrink-0 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 text-lg">
+        <div class="ag-card-icon w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-lg" aria-hidden="true">
           <i class="fa-solid fa-user-plus"></i>
         </div>
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Solicitud de acceso</p>
-          <h1 class="text-lg font-extrabold leading-tight text-slate-900">Crear cuenta</h1>
+          <p class="ag-kicker text-[10px] font-bold uppercase tracking-[0.18em]">Solicitud de acceso</p>
+          <h1 class="ag-title text-xl font-extrabold leading-tight tracking-tight">Crear cuenta</h1>
         </div>
       </div>
 
-      <p class="text-xs leading-relaxed text-slate-500">
-        Usa tu correo corporativo <strong class="text-slate-700">${escapeHtml(CONFIG_PLANTA.identidad?.dominioCorreo || '@empresa.cl')}</strong>. Un administrador
+      <p class="ag-muted text-[13px] leading-relaxed">
+        Usa tu correo corporativo <strong class="ag-strong">${escapeHtml(CONFIG_PLANTA.identidad?.dominioCorreo || '@empresa.cl')}</strong>. Un administrador
         revisará tu solicitud y asignará tu rol antes de habilitar el acceso.
       </p>
 
-      <form id="signupForm" class="space-y-3.5" autocomplete="on" novalidate>
+      <form id="signupForm" class="space-y-4" autocomplete="on" novalidate>
         <div>
-          <label for="signupName" class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo</label>
-          <div class="relative">
-            <i class="fa-regular fa-user absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <label for="signupName" class="ag-label block text-[13px] font-semibold mb-1.5">Nombre completo</label>
+          <div class="ag-field relative">
+            <i class="fa-regular fa-user ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
             <input id="signupName" type="text" required autocomplete="name"
-              class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              class="ag-input w-full pl-10 pr-3 text-[15px]"
               placeholder="Nombre y apellido" />
           </div>
         </div>
 
         <div>
-          <label for="signupEmail" class="block text-xs font-semibold text-slate-700 mb-1">Correo corporativo</label>
-          <div class="relative">
-            <i class="fa-regular fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input id="signupEmail" type="email" required autocomplete="username"
-              class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          <label for="signupEmail" class="ag-label block text-[13px] font-semibold mb-1.5">Correo corporativo</label>
+          <div class="ag-field relative">
+            <i class="fa-regular fa-envelope ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
+            <input id="signupEmail" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
+              class="ag-input w-full pl-10 pr-3 text-[15px]"
               placeholder="nombre${escapeHtml(CONFIG_PLANTA.identidad?.dominioCorreo || '@empresa.cl')}" />
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
           <div>
-            <label for="signupPassword" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
-            <div class="relative">
-              <i class="fa-solid fa-key absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <label for="signupPassword" class="ag-label block text-[13px] font-semibold mb-1.5">Contraseña</label>
+            <div class="ag-field relative">
+              <i class="fa-solid fa-key ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
               <input id="signupPassword" type="password" required minlength="6" autocomplete="new-password"
-                class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                class="ag-input w-full pl-10 pr-3 text-[15px]"
                 placeholder="Mínimo 6" />
             </div>
           </div>
           <div>
-            <label for="signupConfirm" class="block text-xs font-semibold text-slate-700 mb-1">Confirmar</label>
-            <div class="relative">
-              <i class="fa-solid fa-check absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <label for="signupConfirm" class="ag-label block text-[13px] font-semibold mb-1.5">Confirmar</label>
+            <div class="ag-field relative">
+              <i class="fa-solid fa-check ag-field-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true"></i>
               <input id="signupConfirm" type="password" required minlength="6" autocomplete="new-password"
-                class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                class="ag-input w-full pl-10 pr-3 text-[15px]"
                 placeholder="Repite la clave" />
             </div>
           </div>
         </div>
 
-        <p id="signupError" class="hidden text-xs text-rose-600 font-semibold"></p>
+        <p id="signupError" role="alert" class="ag-alert hidden text-[13px] font-semibold"></p>
 
         <button type="submit" id="signupSubmit"
-          class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition shadow-lg shadow-blue-600/25 disabled:opacity-60 disabled:cursor-wait flex items-center justify-center gap-2">
-          <i class="fa-solid fa-paper-plane text-xs"></i>
+          class="ag-btn w-full text-[15px] font-bold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane text-[13px]" aria-hidden="true"></i>
           <span id="signupSubmitLabel">Enviar solicitud</span>
         </button>
       </form>
 
-      <p class="text-center text-[11px] text-slate-400">
+      <p class="ag-muted text-center text-xs">
         ¿Ya tienes cuenta?
-        <button type="button" id="signupBack" class="font-semibold text-blue-700 hover:underline">Inicia sesión</button>
+        <button type="button" id="signupBack" class="ag-link font-semibold">Inicia sesión</button>
       </p>
 
-      <p class="border-t border-slate-200 pt-3 text-[10px] text-slate-400 text-center leading-relaxed">
+      <p class="ag-divider ag-muted border-t pt-3 text-[11px] text-center leading-relaxed">
         Recibirás un correo para verificar tu dirección. La cuenta queda pendiente hasta la aprobación de un administrador.
       </p>
     </div>

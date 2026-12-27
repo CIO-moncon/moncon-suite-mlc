@@ -23,11 +23,12 @@ test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y 
   // La versión vigente de theme.css es la que precarga el service worker
   const themeV = fs.readFileSync('sw.js', 'utf8').match(/css\/theme\.css\?v=[0-9A-Za-z-]+/)[0];
   const uiV = fs.readFileSync('sw.js', 'utf8').match(/js\/ui\.js\?v=[0-9A-Za-z-]+/)[0];
+  const authV = fs.readFileSync('sw.js', 'utf8').match(/js\/auth\.js\?v=[0-9A-Za-z-]+/)[0];
   for (const f of htmlFiles) {
     const html = fs.readFileSync(f, 'utf8');
     assert.ok(html.includes("localStorage.getItem('moncon_skin_v2')||'industrial'"), `${f} debe usar moncon_skin_v2 default industrial`);
     assert.ok(html.includes(themeV), `${f} debe cargar theme.css actualizado (${themeV})`);
-    assert.ok(html.includes('js/auth.js?v=2026-12-22k'), `${f} debe cargar auth.js actualizado`);
+    assert.ok(html.includes(authV), `${f} debe cargar auth.js actualizado (${authV})`);
     assert.ok(html.includes(uiV), `${f} debe cargar ui.js actualizado (${uiV})`);
   }
   const css = fs.readFileSync('css/theme.css', 'utf8');
