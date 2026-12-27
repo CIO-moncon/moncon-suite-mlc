@@ -20,7 +20,7 @@ import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=20
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-26r13';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26g';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26h';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -70,6 +70,7 @@ let currentMh = '';
 let currentData = null;
 let availableSeries = []; // [{ id, label, unit, source, points: [{ fecha, val }] }]
 let crossChart = null;
+let triaxialChart = null;
 let rulChart = null;
 let radarChart = null;
 let varsBarChart = null;
@@ -334,6 +335,65 @@ function filterSeriesPointsByGlobalRange(points) {
     }
   }
   return out;
+}
+
+// Tendencia triaxial X/Y/Z (Dynamox con ejes, centro-360-core.seriesTriaxiales):
+// se muestra solo si el equipo tiene lecturas con ejeX/ejeY/ejeZ.
+const NOMBRE_EJE = { x: 'X horizontal', y: 'Y axial', z: 'Z vertical' };
+function renderTriaxial() {
+  const sec = $('coTriaxialSection');
+  if (!sec) return;
+  const lista = (currentData && currentData.dynamox && currentData.dynamox.triaxial) || [];
+  sec.classList.toggle('hidden', !lista.length);
+  if (!lista.length) {
+    if (triaxialChart) { triaxialChart.destroy(); triaxialChart = null; }
+    return;
+  }
+  const sel = $('coTriaxialSelect');
+  const prev = sel.dataset.mh === currentMh ? sel.value : '';
+  sel.innerHTML = lista.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.punto)} · ${escapeHtml(t.metrica)}${t.unidad ? ` (${escapeHtml(t.unidad)})` : ''}</option>`).join('');
+  sel.dataset.mh = currentMh;
+  if (prev && lista.some((t) => t.id === prev)) sel.value = prev;
+  const serie = lista.find((t) => t.id === sel.value) || lista[0];
+  const pts = filterSeriesPointsByGlobalRange(serie.puntos);
+  const ult = pts[pts.length - 1];
+  const fmtN = (v) => (v === null || v === undefined ? '—' : String(Math.round(v * 100) / 100).replace('.', ','));
+  if (ult) {
+    const mayor = ['x', 'y', 'z'].filter((k) => ult[k] !== null).sort((a, b) => ult[b] - ult[a])[0];
+    const lim = serie.metrica === 'velocidad' ? limitesIsoCentro(currentData && currentData.asset) : null;
+    $('coTriaxialResumen').textContent = `Último día ${fechaCL(ult.fecha)}: X ${fmtN(ult.x)} · Y ${fmtN(ult.y)} · Z ${fmtN(ult.z)} ${serie.unidad}; eje mayor ${NOMBRE_EJE[mayor] || '—'}${lim ? ` (C/D ISO ${fmtN(lim.cd)} mm/s)` : ''}${mayor === 'y' && ult.y > 1.5 * Math.max(ult.x || 0, ult.z || 0) ? '. Axial dominante: revisar alineación.' : '.'} ${pts.length} días en la ventana.`;
+  } else {
+    $('coTriaxialResumen').textContent = 'Sin lecturas triaxiales en la ventana de tiempo elegida.';
+  }
+  const canvas = $('coTriaxialChart');
+  if (!canvas || !chartDisponible('centro-triaxial', () => renderTriaxial())) return;
+  if (triaxialChart) { triaxialChart.destroy(); triaxialChart = null; }
+  if (!pts.length) { toggleChartEmpty90d(canvas, true, 'Sin lecturas triaxiales en la ventana'); return; }
+  toggleChartEmpty90d(canvas, false);
+  const ct = getChartTheme();
+  const labels = pts.map((p) => p.fechaIso);
+  const eje = (k, idx) => ({
+    label: NOMBRE_EJE[k], data: pts.map((p) => p[k]), borderColor: ct.series[idx], backgroundColor: ct.series[idx],
+    tension: 0.2, spanGaps: true, pointRadius: ct.isTv ? 3.5 : 2.5, borderWidth: 2 * (ct.isTv ? 1.25 : 1)
+  });
+  const datasets = [eje('x', 0), eje('y', 1), eje('z', 2)];
+  if (serie.metrica === 'velocidad') {
+    const lim = limitesIsoCentro(currentData && currentData.asset);
+    datasets.push({ label: `C/D ISO ${fmtN(lim.cd)} mm/s`, data: labels.map(() => lim.cd), borderColor: ct.crit, borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5 });
+  }
+  triaxialChart = new Chart(canvas, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: ct.animation(labels.length),
+      interaction: { mode: 'index', intersect: false }, devicePixelRatio: ct.dpr,
+      plugins: { legend: { labels: { color: ct.text, font: { size: Math.round(11 * ct.scale) } } } },
+      scales: {
+        x: { ticks: { color: ct.text, font: { size: Math.round(10 * ct.scale) }, maxRotation: 45 }, grid: { color: ct.grid } },
+        y: { beginAtZero: true, title: { display: true, text: serie.unidad, color: ct.text }, ticks: { color: ct.text, font: { size: Math.round(10 * ct.scale) } }, grid: { color: ct.grid } }
+      }
+    }
+  });
 }
 
 function renderCrossChart() {
@@ -1410,6 +1470,7 @@ function evaluateAndRender360(data) {
     guardarRangoEnUrl();
     updateRangeDataSpanAndPills();
     renderCrossChart();
+    try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); }
     try { renderIntegratedRufRul(false); } catch (e) {}
     if (currentData && currentData.latestMetrics) {
       try { renderAnalyticsChartsAndMatrix(currentData.latestMetrics); } catch (e) {}
@@ -1867,6 +1928,7 @@ async function loadEquipo360(mhRaw) {
   evaluateAndRender360(currentData);
   populateCrossSelectors();
   renderCrossChart();
+  try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); }
   try {
     timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
     timelineFiltro = 'Todo';
@@ -2225,6 +2287,7 @@ function initModule() {
     if (el) el.addEventListener('change', renderCrossChart);
   });
   if ($('coBtnAutoCross')) $('coBtnAutoCross').addEventListener('click', loadAutoCrossInCrossChart);
+  if ($('coTriaxialSelect')) $('coTriaxialSelect').addEventListener('change', () => { try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); } });
   if ($('coBtnTop5Oil')) $('coBtnTop5Oil').addEventListener('click', loadTop5OilInCrossChart);
   if ($('coBtnTop5Vib')) $('coBtnTop5Vib').addEventListener('click', loadTop5VibInCrossChart);
 

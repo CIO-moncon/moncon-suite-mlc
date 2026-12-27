@@ -18,7 +18,8 @@ import {
   normalizarCodigoEquipo,
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
-  registrosVibracionDynamox
+  registrosVibracionDynamox,
+  parseFlexibleDate
 } from './dynamox-core.js?v=2026-12-26ez';
 
 /**
@@ -414,6 +415,39 @@ export function detencionesDesdeDias(lista, dias, ahora = new Date()) {
   return (lista || []).filter((d) => d && d.fecha >= desde);
 }
 
+const UNIDAD_METRICA = { velocidad: 'mm/s', aceleracion: 'g', temperatura: '°C' };
+
+/**
+ * Tendencia triaxial X/Y/Z de los sensores Dynamox (lecturas diarias de
+ * dynamox_lecturas_v2 con ejeX/ejeY/ejeZ). Una serie por punto y métrica con
+ * al menos un eje; los días con el equipo detenido no entran (igual que el
+ * RMS del Centro 360°). Sin ejes, devuelve [] y el gráfico no se muestra.
+ * @param {Array<Record<string, any>>} lecturas  lecturasDynamoxDeEquipo
+ * @returns {Array<{id:string, punto:string, metrica:string, unidad:string, puntos:Array<{fecha:string, x:number|null, y:number|null, z:number|null}>}>}
+ */
+export function seriesTriaxiales(lecturas = []) {
+  const grupos = new Map();
+  (lecturas || []).forEach((l) => {
+    if (!l || typeof l !== 'object' || l.equipoDetenido === true) return;
+    const ejes = ['ejeX', 'ejeY', 'ejeZ'].map((k) => parseNum(l[k]));
+    if (ejes.every((v) => v === null)) return;
+    const fecha = parseFlexibleDate(l.fechaHoraDescarga || l.fechaIso || l.fecha || l.fechaUltimaDescarga);
+    if (!fecha) return;
+    const metrica = String(l.metrica || (l.tipoDato === 'TENDENCIA_VELOCIDAD' ? 'velocidad' : '') || 'velocidad').toLowerCase();
+    const punto = String(l.puntoMedicion || l.punto || l.idSensor || 'Sensor').trim();
+    const id = `${punto}::${metrica}`;
+    if (!grupos.has(id)) grupos.set(id, { id, punto, metrica, unidad: String(l.unidad || UNIDAD_METRICA[metrica] || ''), porFecha: new Map() });
+    const g = grupos.get(id);
+    const prev = g.porFecha.get(fecha) || { fecha, x: null, y: null, z: null };
+    const max = (a, b) => (a === null ? b : (b === null ? a : Math.max(a, b)));
+    g.porFecha.set(fecha, { fecha, x: max(prev.x, ejes[0]), y: max(prev.y, ejes[1]), z: max(prev.z, ejes[2]) });
+  });
+  const orden = { velocidad: 0, aceleracion: 1, temperatura: 2 };
+  return Array.from(grupos.values())
+    .map((g) => ({ id: g.id, punto: g.punto, metrica: g.metrica, unidad: g.unidad, puntos: Array.from(g.porFecha.values()).sort((a, b) => a.fecha.localeCompare(b.fecha)) }))
+    .sort((a, b) => (orden[a.metrica] ?? 9) - (orden[b.metrica] ?? 9) || a.punto.localeCompare(b.punto));
+}
+
 /**
  * Arma los datos de un equipo como loadEquipo360 (Centro 360°) a partir de lo
  * leído de RTDB: hallazgos del MH, órdenes SAP, registros de vibración (TAG +
@@ -456,7 +490,7 @@ export function ensamblarDatosEquipo360(mh, {
     sapDesdeV2: sapV2List.length > 0,
     vibRecords,
     oilComponents,
-    dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length }
+    dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length, triaxial: seriesTriaxiales(dynLecturas) }
   };
 }
 

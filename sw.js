@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r68';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r69';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -49,7 +49,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-22l',
   './js/auth.js?v=2026-12-22k',
-  './js/ui.js?v=2026-12-26k',
+  './js/ui.js?v=2026-12-26l',
   './js/tema-dia.js?v=2026-12-22m',
   './js/tarjetas.js?v=2026-12-22f',
   './js/cache-local.js?v=2026-12-22j',
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/terreno.js?v=2026-12-26r32',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-26a',
-  './js/pancha-widget.js?v=2026-12-26i',
+  './js/pancha-widget.js?v=2026-12-26j',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-19w',
   './js/terreno-media.js?v=2026-12-22m',
@@ -95,9 +95,9 @@ const APP_SHELL_URLS = [
   './js/pancha-acciones.js?v=2026-12-26a',
   './js/pancha-agente-chat.js?v=2026-12-26a',
   './js/pancha-rtdb-chat.js?v=2026-12-26b',
-  './js/pancha-herramientas-chat.js?v=2026-12-26h',
+  './js/pancha-herramientas-chat.js?v=2026-12-26i',
   './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
-  './js/centro-360-core.js?v=2026-12-26g',
+  './js/centro-360-core.js?v=2026-12-26h',
   './js/kpis-compartidos-core.js?v=2026-12-26e',
   './js/cruce-ciclos-sap.js?v=2026-12-26r30',
   './js/paradas-core.js?v=2026-12-26r40',
