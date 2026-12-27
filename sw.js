@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r76';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r77';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -40,7 +40,7 @@ const APP_SHELL_URLS = [
   './css/tema-dia.css?v=2026-12-20a',
   './css/fa/fa.css?v=2026-12-22a',
   './css/fa/fa-solid-900.woff2?v=2026-12-22a',
-  './assets/logo-cpf.png?v=2026-12-22a',
+  './assets/logo-cpf.png?v=2026-12-27ox',
   './assets/logo-cpf.png', // lo pide la puerta de login (config-planta) sin ?v=
   './assets/login-industrial.webp',
   './assets/pancha-avatar.webp',

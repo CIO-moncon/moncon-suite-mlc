@@ -74,6 +74,23 @@ jobs:
           npm ci --no-audit --no-fund
           node tests/css-compilado.mjs
 
+      - name: PNG servidos ya optimizados (oxipng, Rust, MIT; solo avisa)
+        # Si un PNG nuevo o cambiado se puede achicar sin pérdida, deja un aviso con el comando.
+        # No falla el CI: el binario se baja fijado y se verifica su SHA-256.
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          curl -sSfL -o /tmp/oxipng.tgz https://github.com/shssoichiro/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-unknown-linux-musl.tar.gz
+          echo "1813750ef592c5350ca79c88f98b2c0876d05c826dc7156245256d4255c1ad17  /tmp/oxipng.tgz" | sha256sum -c -
+          tar -xzf /tmp/oxipng.tgz -C /tmp
+          mapfile -t PNGS < <(git ls-files '*.png' ':!:tests/**')
+          [ ${#PNGS[@]} -gt 0 ] || exit 0
+          SALIDA=$(/tmp/oxipng-10.2.1-x86_64-unknown-linux-musl/oxipng -o max --strip safe --dry-run "${PNGS[@]}" 2>&1)
+          echo "$SALIDA"
+          if ! grep -q '^Total saved: 0 bytes' <<< "$SALIDA"; then
+            echo "::warning::Hay PNG que se pueden achicar sin pérdida: oxipng -o max --strip safe <archivo> (y sube su ?v= y CACHE_VERSION)"
+          fi
+
       - name: Auditoría de accesibilidad WCAG 2.2 AA (axe-core, MPL 2.0)
         run: |
           npm install --no-save axe-core jsdom
