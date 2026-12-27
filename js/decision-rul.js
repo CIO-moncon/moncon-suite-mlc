@@ -280,6 +280,13 @@ export function factoresDictamen(intervenir = [], seguir = []) {
   return out;
 }
 
+/** «hoy», «en 1 día» o «en unos N días» (antes decía «en unos 1 días»). */
+export function enDias(n) {
+  if (n <= 0) return 'hoy';
+  if (n === 1) return 'en 1 día';
+  return `en unos ${n} días`;
+}
+
 /**
  * @param {object} [e]
  * @param {Array<{ms:number, val:number}>} [e.vibPts]  máximo global de vibración por fecha (mm/s)
@@ -326,7 +333,7 @@ export function dictaminarEquipo(e = {}) {
     if (zona === 'D') motivosIntervenir.push('vibración en zona D');
     else if (yaCruzoD && tendenciaFirme) motivosIntervenir.push('proyección ya cruzó zona D (medición desactualizada)');
     else if (yaCruzoD) motivosSeguir.push('la proyección ya habría cruzado zona D con pocos datos: medir de inmediato');
-    else if (diasCD <= 15 && tendenciaFirme) motivosIntervenir.push(`llega a zona D en unos ${diasCD} días`);
+    else if (diasCD <= 15 && tendenciaFirme) motivosIntervenir.push(`llega a zona D ${enDias(diasCD)}`);
     else if (zona === 'C') motivosSeguir.push('vibración en zona C');
     if (zona !== 'D' && diasCD > 15 && diasCD <= 90) motivosSeguir.push(`proyecta zona D en unos ${diasCD} días`);
     else if (zona !== 'D' && !yaCruzoD && diasCD <= 15 && !tendenciaFirme && t.pendiente > 0.005) motivosSeguir.push('tendencia al alza con pocos datos');
