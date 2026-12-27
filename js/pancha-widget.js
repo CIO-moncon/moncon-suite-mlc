@@ -73,7 +73,7 @@ const ETIQUETAS_HERRAMIENTA = {
 let herramientasLecturaPromesa = null;
 function herramientasLectura() {
   if (!herramientasLecturaPromesa) {
-    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-26b').then((m) => m.crearHerramientasLectura(lectorRtdb, {
+    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-26c').then((m) => m.crearHerramientasLectura(lectorRtdb, {
       cargarRodamientos: () => import('./biblioteca-rodamientos-datos.js?v=2026-12-20a').then((r) => r.RODAMIENTOS || [])
     })).catch((e) => { herramientasLecturaPromesa = null; throw e; });
   }

@@ -10,7 +10,7 @@
 
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r09';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion } from './decision-rul.js?v=2026-12-26r10';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
 import {
   normalizarCodigoEquipo,
@@ -392,7 +392,7 @@ export function detencionesDesdeDias(lista, dias, ahora = new Date()) {
  */
 export function ensamblarDatosEquipo360(mh, {
   activos = {}, cicloCfg = null, vibRaw = null, dynRaw = null, oilRaw = null, oilV2Raw = null, rulRaw = null,
-  sapV2Raw = null, sensoresRaw = null, hallazgosTodos = [], sapTodas = [], detencionesRaw = {}
+  sapV2Raw = null, sensoresRaw = null, hallazgosTodos = [], sapTodas = [], detencionesRaw = {}, predRaw = null
 } = {}, { ahora = Date.now() } = {}) {
   const hallazgos = (hallazgosTodos || []).filter((h) => h && normalizarCodigoEquipo(h.equipo || h.tag) === mh);
   const sapV2List = Object.values(sapV2Raw || {});
@@ -417,6 +417,8 @@ export function ensamblarDatosEquipo360(mh, {
     asset: (activos && activos[mh]) || null,
     cicloCfg,
     rul: rulRaw || null,
+    // resultados_predictivos_v1/{mh} del análisis nocturno (rango P10/P50/P90).
+    prediccion: predRaw && typeof predRaw === 'object' ? predRaw : null,
     salud: null,
     diasSinMedir,
     hallazgos,
@@ -471,6 +473,8 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   const ganador = candidatos.slice().sort((a, b) => rulDiasEfectivos(a) - rulDiasEfectivos(b))[0] || null;
 
   const vibPts = gVibSerie ? puntosOrdenados(gVibSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
+  // Rango probabilístico del nightly (máximo global del equipo); null → solo calcularRul.
+  const rango = rangoRulDePrediccion(data.prediccion, { ahora });
   const decision = dictaminarEquipo({
     vibPts,
     limites: limIso,
@@ -485,7 +489,8 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
     detenciones: detencionesDesdeDias(data.detenciones, DIAS_DETENCION_RECIENTE, ahoraDate),
     cf: vib.maxCf,
-    ahora
+    ahora,
+    rangoRul: rango
   });
 
   return {
@@ -497,7 +502,7 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     vibracion: { ...vib, ...niv, nivel: nivelVibracion },
     aceite: { ...oil, nivel: nivelAceite },
     salud,
-    rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: rulDiasEfectivos(ganador) },
+    rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: rulDiasEfectivos(ganador), rango },
     decision: { ...decision, texto: textoJefatura(data.mh, decision, asset.area || '') },
     series
   };

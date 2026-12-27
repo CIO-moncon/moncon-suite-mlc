@@ -131,6 +131,112 @@ export function rulDePrediccion(pred) {
   return { dias: d, firme: pred.rulTendenciaFirme === true, superado: pred.rulSuperado === true, limite: Number.isFinite(lim) ? lim : null };
 }
 
+// ----------------------------------------------------------------------------
+// Rango probabilístico del análisis nocturno (roadmap fase 1, 2026-12-26).
+// scripts/rul_probabilistico.py publica en resultados_predictivos_v1/{mh}
+// (y en cada elemento de `puntos`) rulP10/rulP50/rulP90 (días desde la corrida
+// hasta zona D), rulModelo, rulConfianza y probZonaD30d. Estas funciones son las
+// ÚNICAS que los leen y los escriben en pantalla: Centro 360° (tarjeta, tabla,
+// dictamen) y la herramienta resumenEquipo de PanchItA. Sin rango → cada lugar
+// sigue con calcularRul.
+// ----------------------------------------------------------------------------
+/** Un rango del nightly más viejo que esto no se muestra (días). */
+export const MAX_ANTIGUEDAD_RANGO_DIAS = 7;
+
+/**
+ * @typedef {Object} RangoRul
+ * @property {number} p10   días desde hoy (percentil 10)
+ * @property {number} p50   días desde hoy (mediana)
+ * @property {number|null} p90  días desde hoy; null = sin cruce a la vista
+ * @property {number|null} prob30  probabilidad 0–1 de llegar a zona D antes de 30 días
+ * @property {string} modelo  'lineal' | 'exponencial' | 'medido'
+ * @property {string} confianza  'alta' | 'media' | 'baja'
+ * @property {boolean} superado  la última medición ya está sobre C/D
+ * @property {number} antiguedadDias  días enteros desde la corrida nocturna
+ * @property {'equipo'|'punto'} fuente
+ */
+
+/**
+ * Lee el rango P10/P50/P90 del análisis nocturno para el equipo o para un
+ * punto (`punto` = etiqueta de la serie, igual a la del Centro 360°).
+ * Descuenta los días transcurridos desde `actualizadoEn` para contar desde hoy.
+ * @param {any} pred  resultados_predictivos_v1/{mh}
+ * @param {{ahora?: number, punto?: string}} [opciones]
+ * @returns {RangoRul|null}
+ */
+export function rangoRulDePrediccion(pred, { ahora = Date.now(), punto = '' } = {}) {
+  if (!pred || typeof pred !== 'object' || pred.rulUnidad !== 'dias') return null;
+  let src = pred;
+  if (punto) {
+    const lista = Array.isArray(pred.puntos) ? pred.puntos : Object.values(pred.puntos || {});
+    src = lista.find((x) => x && typeof x === 'object' && x.punto === punto) || null;
+    if (!src) return null;
+  }
+  const num = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
+  const p50 = num(src.rulP50);
+  const p10 = num(src.rulP10);
+  if (!Number.isFinite(p50) || p50 < 0 || !Number.isFinite(p10)) return null;
+  const corrida = Date.parse(String(pred.actualizadoEn || ''));
+  if (!Number.isFinite(corrida)) return null;
+  const antig = Math.max(0, Math.floor((ahora - corrida) / DIA));
+  if (antig > MAX_ANTIGUEDAD_RANGO_DIAS) return null;
+  const p90raw = num(src.rulP90);
+  const menos = (v) => Math.max(0, Math.round(v) - antig);
+  const prob = num(src.probZonaD30d);
+  const modelo = String(src.rulModelo || '');
+  return {
+    p10: menos(p10),
+    p50: menos(p50),
+    p90: Number.isFinite(p90raw) ? menos(p90raw) : null,
+    prob30: Number.isFinite(prob) && prob >= 0 && prob <= 1 ? prob : null,
+    modelo,
+    confianza: String(src.rulConfianza || ''),
+    superado: modelo === 'medido',
+    antiguedadDias: antig,
+    fuente: punto ? 'punto' : 'equipo'
+  };
+}
+
+const diasTxt = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+
+/**
+ * «P50 26 días, entre 18 y 40; 80% de llegar a zona D antes de 30 días».
+ * @param {RangoRul|null} r
+ * @returns {string}
+ */
+export function textoRangoRul(r) {
+  if (!r) return '';
+  if (r.superado) return 'Ya en zona D: la última medición está sobre el límite C/D';
+  let t = `P50 ${diasTxt(r.p50)}`;
+  if (r.p90 === null) t += `, ${r.p10} como mínimo (sin tope a la vista)`;
+  else if (r.p10 !== r.p90) t += `, entre ${r.p10} y ${r.p90}`;
+  if (r.prob30 !== null) t += `; ${Math.round(r.prob30 * 100)}% de llegar a zona D antes de 30 días`;
+  return t;
+}
+
+/**
+ * Texto corto para celdas y valores grandes: «26 d (18–40)».
+ * @param {RangoRul|null} r
+ * @returns {string}
+ */
+export function textoRangoRulCorto(r) {
+  if (!r) return '';
+  if (r.superado) return '0d (Superado)';
+  if (r.p90 === null) return `${r.p50}d (≥${r.p10})`;
+  return r.p10 === r.p90 ? `${r.p50}d` : `${r.p50}d (${r.p10}–${r.p90})`;
+}
+
+/**
+ * Línea de evidencia para el dictamen y el texto a jefatura.
+ * @param {RangoRul|null} r
+ * @returns {string}
+ */
+export function fraseRangoRul(r) {
+  if (!r) return '';
+  const det = [r.modelo && r.modelo !== 'medido' ? `modelo ${r.modelo}` : '', r.confianza ? `confianza ${r.confianza}` : ''].filter(Boolean).join(', ');
+  return `Rango probabilístico (análisis nocturno${det ? `, ${det}` : ''}): ${textoRangoRul(r)}.`;
+}
+
 function fechaCorta(ms) {
   const d = new Date(ms);
   return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
@@ -144,6 +250,7 @@ function fechaCorta(ms) {
  * @param {Array<{nivel,descripcion}>} e.hallazgosActivos  nivel del semáforo
  * @param {number|null} e.cf              CF+ máximo de la última medición
  * @param {number} e.ahora                ms
+ * @param {RangoRul|null} [e.rangoRul]   rango P10/P50/P90 del nightly (rangoRulDePrediccion)
  */
 export function dictaminarEquipo(e = {}) {
   const ahora = Number.isFinite(e.ahora) ? e.ahora : Date.now();
@@ -190,6 +297,9 @@ export function dictaminarEquipo(e = {}) {
       razones.push(`Proyección lineal: entra a zona D cerca del ${fechaCorta(rCD.fechaCruceMs)}${Number.isFinite(diasBC) && diasBC > 0 ? ` (zona C cerca del ${fechaCorta(rBC.fechaCruceMs)})` : ''}.`);
     }
   }
+  // Rango del análisis nocturno (si lo trae): solo evidencia, no cambia la decisión.
+  const rangoRul = e.rangoRul || null;
+  if (rangoRul) razones.push(fraseRangoRul(rangoRul));
 
   if (oil) {
     const pct = oil.limite > 0 ? Math.round((oil.lastVal / oil.limite) * 100) : null;
@@ -272,7 +382,8 @@ export function dictaminarEquipo(e = {}) {
     accion,
     proximaMedicion: proxima ? fechaCorta(proxima) : null,
     diasZonaD: Number.isFinite(diasCD) ? diasCD : null,
-    diasZonaC: Number.isFinite(diasBC) ? diasBC : null
+    diasZonaC: Number.isFinite(diasBC) ? diasBC : null,
+    rangoZonaD: rangoRul
   };
 }
 

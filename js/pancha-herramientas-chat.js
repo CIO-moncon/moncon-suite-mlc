@@ -15,15 +15,15 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26b';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26c';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26c';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r29';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-22a';
-import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r36';
+import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r37';
 import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r32';
 import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26a';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r29';
-import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r09';
+import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r10';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26b';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ey';
 import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-22a';
@@ -158,7 +158,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
 
   async function datosEquipo(mh) {
     const dynQueries = [L.queryEq(RUTA.dynLecturas, 'equipo', mh), ...variantesCodigoEquipo(mh).map((v) => L.queryEq(RUTA.dynLecturas, 'tagEquipo', v))];
-    const [asset, cicloCfg, vibRaw, dynParts, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, hTodos, detRaw] = await Promise.all([
+    const [asset, cicloCfg, vibRaw, dynParts, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, hTodos, detRaw, predRaw] = await Promise.all([
       L.get(`${RUTA.activos}/${mh}`),
       L.get(`${RUTA.ciclosConfig}/${mh}`),
       L.get(`${RUTA.medicionesTag}/${mh}`),
@@ -169,14 +169,16 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       L.queryEq(RUTA.sapV2, 'tagEquipo', mh),
       L.get(RUTA.sensores),
       hallazgosTodos(),
-      L.get(RUTA.paradas)
+      L.get(RUTA.paradas),
+      // Rango P10/P50/P90 del análisis nocturno (si falla la lectura, sigue sin rango).
+      Promise.resolve().then(() => L.get(`${RUTA.predictivos}/${mh}`)).catch(() => null)
     ]);
     let sapTodas = [];
     if (!sapV2Raw || !Object.keys(sapV2Raw).length) sapTodas = valores(await L.get(RUTA.sapLegacy));
     return ensamblarDatosEquipo360(mh, {
       activos: asset ? { [mh]: asset } : {},
       cicloCfg, vibRaw, dynRaw: Object.assign({}, ...(dynParts || []).map((p) => p || {})), oilRaw, oilV2Raw, rulRaw, sapV2Raw,
-      sensoresRaw, hallazgosTodos: hTodos, sapTodas, detencionesRaw: detRaw || {}
+      sensoresRaw, hallazgosTodos: hTodos, sapTodas, detencionesRaw: detRaw || {}, predRaw
     }, { ahora: ahora() });
   }
 
@@ -208,7 +210,11 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
         },
         aceite: { nivel: ev.aceite.nivel, componentes: ev.aceite.componentes, ultimaMuestra: ev.aceite.lastOilDate || null, variablesAltas: ev.aceite.oilSummaryParts.slice(0, 6) },
         indiceSalud: { valor: ev.salud.indice, banda: ev.salud.banda, limitante: ev.salud.limitante || '' },
-        rul: { vibracion: rulCompacto(ev.rul.vibracion), aceite: rulCompacto(ev.rul.aceite), diasMinimo: fin(ev.rul.diasGanador) },
+        rul: {
+          vibracion: rulCompacto(ev.rul.vibracion), aceite: rulCompacto(ev.rul.aceite), diasMinimo: fin(ev.rul.diasGanador),
+          // Rango del análisis nocturno hasta zona D (mismo texto que el Centro 360°); null = no hay, vale calcularRul.
+          rangoZonaD: ev.rul.rango ? { ...ev.rul.rango, texto: textoRangoRul(ev.rul.rango) } : null
+        },
         dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, razones: (ev.decision.razones || []).slice(0, 5) },
         dynamox: { sensores: d.dynamox.sensores.length, lecturasConValores: d.dynamox.conValores },
         detencionesRegistradas: d.detenciones.length,

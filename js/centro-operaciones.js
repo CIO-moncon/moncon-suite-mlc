@@ -18,8 +18,8 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r30';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r09';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26b';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto } from './decision-rul.js?v=2026-12-26r10';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26c';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -567,6 +567,12 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
       else if (r && r.yaCruzo) rulTxt = '0d (Proyectado)';
       else if (r && Number.isFinite(r.dias)) rulTxt = r.dias > 999 ? '>999d' : `${r.dias}d`;
       else rulTxt = 'Estable';
+      // Con rango del análisis nocturno, la celda muestra P50 (P10–P90) del punto o del equipo.
+      if (ser.source === 'vib' && ser.unit === 'mm/s') {
+        const pred = currentData && currentData.prediccion;
+        const rango = ser.id === 'VIB::__GLOBAL_MAX__' ? rangoRulDePrediccion(pred) : rangoRulDePrediccion(pred, { punto: ser.label });
+        if (rango) rulTxt = textoRangoRulCorto(rango);
+      }
     }
 
     // Vibración (mm/s): estado por zona ISO del equipo; el resto, por % del límite.
@@ -985,6 +991,12 @@ function evaluateAndRender360(data) {
       : '';
     fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s', vibRul ? ` (C/D ISO)${colapsoTxt}` : '');
     fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
+    // Rango del análisis nocturno (máximo global vs C/D ISO): reemplaza el valor lineal de la tarjeta.
+    const rangoVib = rangoRulDePrediccion(currentData && currentData.prediccion);
+    if (rangoVib && $('coRulVibVal') && $('coRulVibSub')) {
+      $('coRulVibVal').textContent = rangoVib.superado ? 'SUPERADO (0 d)' : `${rangoVib.p50} días`;
+      $('coRulVibSub').textContent = `${textoRangoRul(rangoVib)} (análisis nocturno, C/D ISO ${lim.cd} mm/s)`;
+    }
 
     const chartTarget = activeRul || crossRul || vibRul || oilRul;
     const rulEffDays = rulDiasEfectivos;
@@ -1075,7 +1087,8 @@ function evaluateAndRender360(data) {
         hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
         detenciones: detencionesDesde(currentData && currentData.detenciones, DIAS_DETENCION_RECIENTE),
         cf: maxCf,
-        ahora: ahoraRul
+        ahora: ahoraRul,
+        rangoRul: rangoRulDePrediccion(currentData && currentData.prediccion, { ahora: ahoraRul })
       });
       latestDecision = { ...decision, texto: textoJefatura(mh, decision, (currentData && currentData.asset && currentData.asset.area) || '') };
       renderDecision(latestDecision);
@@ -1780,7 +1793,7 @@ async function loadEquipo360(mhRaw) {
         }
       });
 
-  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw] = await Promise.all([
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
     Promise.all(dynQueries).then((parts) => Object.assign({}, ...parts)),
@@ -1788,14 +1801,16 @@ async function loadEquipo360(mhRaw) {
     safeQueryEq(COL.aceiteMuestrasV2 || 'aceite_muestras_v2', 'mh', mh),
     safeGet(`${COL.rufRul || 'moncon_ruf_rul_v1'}/${mh}`),
     safeQueryEq(COL.sapOrdenesV2 || 'sap_ordenes_v2', 'tagEquipo', mh),
-    sensoresPromise
+    sensoresPromise,
+    // Rango P10/P50/P90 del análisis nocturno (solo lectura; sin él sigue calcularRul).
+    safeGet(`resultados_predictivos_v1/${mh}`)
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
   // Mismo armado que PanchItA (centro-360-core): hallazgos, SAP, TAG + Dynamox, aceite y días sin medir.
   currentData = ensamblarDatosEquipo360(mh, {
     activos: activosMap, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw,
-    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones
+    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw
   });
   const { vibRecords, oilComponents } = currentData;
 

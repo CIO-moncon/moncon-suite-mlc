@@ -14,7 +14,7 @@ import {
 } from './rtdb-lectura.js?v=2026-12-22j';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r36';
+import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r37';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
 
