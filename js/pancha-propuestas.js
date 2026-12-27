@@ -12,7 +12,7 @@ import { auth, db, ref, onValue, query, orderByChild, equalTo, limitToLast } fro
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar } from './rtdb-lectura.js?v=2026-12-22j';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
-import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-22h';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-26a';
 import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { FAENA_ACTIVA } from './faena-context.js?v=2026-12-22g';
 

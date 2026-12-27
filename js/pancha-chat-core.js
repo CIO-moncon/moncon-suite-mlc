@@ -17,8 +17,9 @@ export const HISTORIAL_AGENTE_MAX_CARACTERES_TOTAL = 3000;
 
 const MH_FIND_REGEX = /\b(MH\d{3,6}[A-Z]?)\b/i;
 
-export const MENSAJE_BIENVENIDA = 'Hola, soy PanchItA. Pregúntame lo que necesites de la planta, por ejemplo: '
-  + '«¿Cuántos equipos están fuera de ciclo?», «¿Cuántos sensores Dynamox hay?» o «Analiza el MH2709».';
+export const MENSAJE_BIENVENIDA = 'Hola, soy PanchItA. Reviso cualquier equipo (RUL, zona ISO, aceite, hallazgos, SAP), '
+  + 'te digo qué tienes pendiente, priorizo tu ronda, te llevo a un módulo, genero los reportes y te dejo borradores '
+  + 'de hallazgos o correos para que tú los confirmes. Por ejemplo: «¿Qué tengo pendiente hoy?» o «Analiza el MH2709».';
 
 /** Primer código MH que aparezca en el texto (en mayúsculas) o ''. */
 export function detectarMhEnTexto(texto) {
@@ -163,6 +164,8 @@ export function construirPanelChatHtml(avatarSvg = '') {
       <div id="panchaChatLog" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false" aria-label="Conversación con PanchItA" tabindex="0" class="p-3.5 space-y-2.5 max-h-[55vh] overflow-y-auto text-xs"></div>
 
       <p id="panchaChatEstado" role="status" aria-live="polite" class="px-3.5 pb-1 text-[11px] text-[var(--mp-accent)] font-medium"></p>
+
+      <div id="panchaSugerencias" role="group" aria-label="Sugerencias para este módulo" class="px-3 pb-2 flex flex-wrap gap-1.5"></div>
 
       <form id="panchaChatForm" class="p-3 pt-1 space-y-1.5 border-t border-[var(--mp-border)]" novalidate>
         <label for="panchaChatInput" class="sr-only">Escribe tu pregunta para PanchItA</label>

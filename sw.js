@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r55';
+const CACHE_VERSION = 'moncon-suite-v2026-12-26r56';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -49,7 +49,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-22l',
   './js/auth.js?v=2026-12-22k',
-  './js/ui.js?v=2026-12-26b',
+  './js/ui.js?v=2026-12-26c',
   './js/tema-dia.js?v=2026-12-22m',
   './js/tarjetas.js?v=2026-12-22f',
   './js/cache-local.js?v=2026-12-22j',
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/terreno.js?v=2026-12-26r31',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-22f',
-  './js/pancha-widget.js?v=2026-12-21a',
+  './js/pancha-widget.js?v=2026-12-26a',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-19w',
   './js/terreno-media.js?v=2026-12-22m',
@@ -70,8 +70,8 @@ const APP_SHELL_URLS = [
   './js/termografia-universal.js?v=2026-12-26r29',
   './js/faena-context.js?v=2026-12-22g',
   './js/paleta-comandos-core.js?v=2026-12-22a',
-  './js/pancha-router.js?v=2026-12-22h',
-  './js/pancha-chat-core.js?v=2026-12-20e',
+  './js/pancha-router.js?v=2026-12-26a',
+  './js/pancha-chat-core.js?v=2026-12-26a',
   './js/storage-diferido.js?v=2026-12-22a',
   './js/ciclos-sync.js?v=2026-12-26ey',
   './js/umbrales-norma.js?v=2026-12-26r29',
@@ -89,7 +89,26 @@ const APP_SHELL_URLS = [
   './js/formato-cl.js?v=2026-12-26c',
   './js/vendor-loader.js?v=2026-12-26a',
   './js/detenciones-equipo.js?v=2026-12-26b',
-  './js/reportes-wa.js?v=2026-12-26c'
+  './js/reportes-wa.js?v=2026-12-26c',
+  // Chat de PanchItA con herramientas (se cargan al primer mensaje)
+  './js/pancha-contexto.js?v=2026-12-26a',
+  './js/pancha-acciones.js?v=2026-12-26a',
+  './js/pancha-agente-chat.js?v=2026-12-26a',
+  './js/pancha-rtdb-chat.js?v=2026-12-26b',
+  './js/pancha-herramientas-chat.js?v=2026-12-26b',
+  './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
+  './js/centro-360-core.js?v=2026-12-26b',
+  './js/kpis-compartidos-core.js?v=2026-12-26c',
+  './js/cruce-ciclos-sap.js?v=2026-12-26r29',
+  './js/paradas-core.js?v=2026-12-26r36',
+  './js/confiabilidad-core.js?v=2026-12-26r32',
+  './js/fichas-equipo-core.js?v=2026-12-26a',
+  './js/decision-rul.js?v=2026-12-26r09',
+  './js/rtdb-lectura-core.js?v=2026-12-22a',
+  './js/buscador-equipos.js?v=2026-12-26ey',
+  './js/indice-salud.js?v=2026-12-26r31',
+  './js/equipos-maestro.js?v=2026-12-26r29',
+  './js/vendor/minisearch.js?v=7.2.0'
 ];
 
 // Dominios externos seguros para cachear (CDNs de UI y SDK de Firebase)

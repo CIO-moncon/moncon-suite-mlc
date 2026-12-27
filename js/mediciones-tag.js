@@ -12,7 +12,7 @@ import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-22h';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';

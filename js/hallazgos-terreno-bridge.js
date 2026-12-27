@@ -19,7 +19,7 @@ import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './r
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-22h';
+} from './pancha-router.js?v=2026-12-26a';
 import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-22h';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';

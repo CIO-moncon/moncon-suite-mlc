@@ -9,10 +9,22 @@
 //   foco en el campo al abrir, Escape cierra y devuelve el foco al botón.
 // - Detecta el equipo MH que el usuario está mirando y ofrece analizarlo.
 // - Se adapta a los temas claro/oscuro de css/theme.css (--mp-* / --status-*).
+// - 2026-12-26: asistente con razonamiento. Bucle de herramientas
+//   (pancha-agente-chat.js) con modelo abierto vía Worker; las herramientas de
+//   lectura (pancha-herramientas-chat.js) corren aquí con la sesión del
+//   usuario y las mismas funciones de cada módulo. Contexto de la página,
+//   sugerencias por módulo, botones de acción y borradores de hallazgo o
+//   correo. Un hallazgo SOLO se guarda con el clic del usuario en
+//   «Confirmar» (con Deshacer). Si el Worker no responde, vuelve al
+//   /agente anterior.
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { consultarAgentePancha } from './pancha-router.js?v=2026-12-22h';
+import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-26b';
+import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-26a';
+import { leerContextoPagina, sugerenciasModulo } from './pancha-contexto.js?v=2026-12-26a';
+import { crearAccionesPagina, crearConfirmacionUsuario, confirmarPropuesta, ejecutarAccionEnPagina } from './pancha-acciones.js?v=2026-12-26a';
+import { ejecutarAgenteChat, crearLlamadorModeloWorker } from './pancha-agente-chat.js?v=2026-12-26a';
 import {
   CHAT_STORAGE_KEY,
   CHAT_MAX_CARACTERES,
@@ -25,7 +37,7 @@ import {
   formatearRespuestaAgente,
   mensajeErrorChat,
   construirPanelChatHtml
-} from './pancha-chat-core.js?v=2026-12-20e';
+} from './pancha-chat-core.js?v=2026-12-26a';
 
 const FAB_ID = 'panchaFloatingRoot';
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
@@ -40,6 +52,51 @@ const dismissedPrompts = new Set();
 // coletes rojos y casco minero rosado). Imagen propia en assets/.
 const PANCHA_AVATAR_URL = new URL('../assets/pancha-avatar.webp', import.meta.url).href;
 const PANCHA_AVATAR_SVG = `<img src="${PANCHA_AVATAR_URL}" alt="" aria-hidden="true" width="28" height="28" class="w-7 h-7 shrink-0 rounded-full object-cover" decoding="async" />`;
+
+const ETIQUETAS_HERRAMIENTA = {
+  resumenEquipo: 'la ficha 360° del equipo',
+  aceiteEquipo: 'el análisis de aceite',
+  equiposFueraDeCiclo: 'Control de Ciclos',
+  hallazgosAbiertos: 'los hallazgos abiertos',
+  controlSap: 'Control SAP',
+  dynamox: 'los sensores Dynamox',
+  paradas: 'Paradas',
+  confiabilidad: 'Confiabilidad',
+  fichaTecnica: 'la ficha técnica',
+  frecuenciasRodamiento: 'la base de rodamientos',
+  buscarEquipos: 'el buscador de equipos',
+  kpisPlanta: 'los KPI del portal',
+  pendientesHoy: 'los pendientes del turno',
+  graficosPagina: 'los gráficos de la página'
+};
+
+let herramientasLecturaPromesa = null;
+function herramientasLectura() {
+  if (!herramientasLecturaPromesa) {
+    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-26b').then((m) => m.crearHerramientasLectura(lectorRtdb, {
+      cargarRodamientos: () => import('./biblioteca-rodamientos-datos.js?v=2026-12-20a').then((r) => r.RODAMIENTOS || [])
+    })).catch((e) => { herramientasLecturaPromesa = null; throw e; });
+  }
+  return herramientasLecturaPromesa;
+}
+
+const llamarModeloPancha = crearLlamadorModeloWorker({
+  obtenerUrl: async () => (await obtenerConfigPancha()).workerUrl,
+  obtenerToken: () => obtenerTokenPancha()
+});
+
+function fechaHoyChile() {
+  try {
+    return new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+  } catch (_) { return ''; }
+}
+
+function graficosVisibles() {
+  const C = typeof window !== 'undefined' && window.Chart;
+  if (!C) return [];
+  const lista = C.instances ? Object.values(C.instances) : [];
+  return lista.filter((ch) => ch && ch.canvas && ch.canvas.offsetParent !== null);
+}
 
 function guardarHistorial() {
   try { sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(historial)); } catch (e) {}
@@ -129,6 +186,7 @@ export function mountPanchaFloatingWidget() {
   const sendBtn = document.getElementById('panchaSendBtn');
   const log = document.getElementById('panchaChatLog');
   const estado = document.getElementById('panchaChatEstado');
+  const sugerencias = document.getElementById('panchaSugerencias');
   const autoPrompt = document.getElementById('panchaAutoPrompt');
   const autoPromptText = document.getElementById('panchaAutoPromptText');
   const autoAccept = document.getElementById('panchaAutoAccept');
@@ -167,6 +225,7 @@ export function mountPanchaFloatingWidget() {
     panel.classList.remove('hidden');
     fabBtn.setAttribute('aria-expanded', 'true');
     renderHistorialCompleto();
+    renderSugerencias();
     input.focus();
   }
 
@@ -176,25 +235,195 @@ export function mountPanchaFloatingWidget() {
     fabBtn.focus();
   }
 
+  function boton(texto, clase = 'px-2.5 py-1 rounded-lg bg-[var(--mp-surface-2)] border border-[var(--mp-border)] text-[11px] font-semibold text-[var(--mp-text-muted)] hover:text-[var(--mp-text)]') {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = clase;
+    b.textContent = texto;
+    return b;
+  }
+  const CLASE_BOTON_PRINCIPAL = 'px-2.5 py-1 rounded-lg bg-[var(--mp-accent)] text-white text-[11px] font-bold hover:opacity-90';
+
+  function renderSugerencias(ctx) {
+    if (!sugerencias) return;
+    sugerencias.textContent = '';
+    const c = ctx || leerContextoPagina(document, window.location, { raizExcluida: root });
+    sugerenciasModulo(c.modulo, c.mh || currentDetectedMh).forEach((txt) => {
+      const b = boton(txt);
+      b.addEventListener('click', () => enviarPregunta(txt));
+      sugerencias.appendChild(b);
+    });
+  }
+
+  function tarjeta(titulo) {
+    const card = document.createElement('div');
+    card.className = 'max-w-[19rem] rounded-xl px-3 py-2 bg-[var(--mp-surface-2)] border border-[var(--mp-accent-border)] text-[var(--mp-text)] space-y-2';
+    const h = document.createElement('p');
+    h.className = 'text-xs font-bold leading-snug';
+    h.textContent = titulo;
+    card.appendChild(h);
+    return card;
+  }
+
+  function lineaDato(card, etiqueta, valor) {
+    if (!valor && valor !== 0) return;
+    const p = document.createElement('p');
+    p.className = 'whitespace-pre-line leading-snug';
+    p.textContent = `${etiqueta}: ${valor}`;
+    card.appendChild(p);
+  }
+
+  function renderAcciones(acciones = []) {
+    if (!acciones.length) return;
+    const fila = document.createElement('div');
+    fila.className = 'flex flex-wrap gap-1.5';
+    fila.setAttribute('role', 'group');
+    fila.setAttribute('aria-label', 'Acciones sugeridas por PanchItA');
+    acciones.slice(0, 4).forEach((acc) => {
+      const b = boton(acc.etiqueta, CLASE_BOTON_PRINCIPAL);
+      b.addEventListener('click', () => {
+        const r = ejecutarAccionEnPagina(acc, { doc: document, loc: window.location });
+        estado.textContent = r.ok ? `Listo: ${acc.etiqueta}.` : (r.error || 'No pude hacer esa acción en esta página.');
+      });
+      fila.appendChild(b);
+    });
+    log.appendChild(fila);
+  }
+
+  function renderPropuestaHallazgo(prop) {
+    const h = prop.registro;
+    const card = tarjeta(`Borrador: ${prop.titulo}`);
+    lineaDato(card, 'Equipo', `${h.equipo}${h.area ? ` · ${h.area}` : ''}`);
+    lineaDato(card, 'Técnica', h.tecnica);
+    lineaDato(card, 'Componente', h.componente);
+    lineaDato(card, 'Descripción', h.descripcion);
+    lineaDato(card, 'Acción recomendada', h.accion);
+    lineaDato(card, 'Próximo seguimiento', `${h.proximoSeg} (cada ${h.freqDias} d)`);
+    const aviso = document.createElement('p');
+    aviso.className = 'text-[10px] text-[var(--mp-text-muted)]';
+    aviso.textContent = 'No se ha guardado nada. Revisa y toca «Confirmar y guardar» para crearlo en Hallazgos.';
+    card.appendChild(aviso);
+    const fila = document.createElement('div');
+    fila.className = 'flex items-center justify-end gap-1.5';
+    const descartar = boton('Descartar');
+    const confirmar = boton('Confirmar y guardar', CLASE_BOTON_PRINCIPAL);
+    fila.append(descartar, confirmar);
+    card.appendChild(fila);
+    descartar.addEventListener('click', () => {
+      fila.textContent = '';
+      aviso.textContent = 'Borrador descartado. No se guardó nada.';
+    });
+    confirmar.addEventListener('click', async (ev) => {
+      const confirmacion = crearConfirmacionUsuario(prop, { evento: ev });
+      confirmar.disabled = true;
+      const res = await confirmarPropuesta(prop, confirmacion, escritorHallazgos);
+      if (!res.ok) {
+        confirmar.disabled = false;
+        aviso.textContent = res.error === 'SIN_PERMISO'
+          ? 'Tu rol no permite crear hallazgos. Pídeselo a un analista o administrador.'
+          : (res.error === 'YA_GUARDADA' ? 'Este borrador ya se guardó.' : 'No pude guardar el hallazgo. Inténtalo de nuevo.');
+        return;
+      }
+      fila.textContent = '';
+      aviso.textContent = `Guardado en Hallazgos como ${res.id} (lo confirmaste tú).`;
+      const deshacer = boton('Deshacer');
+      deshacer.addEventListener('click', async () => {
+        deshacer.disabled = true;
+        const r = await res.deshacer();
+        aviso.textContent = r.ok ? `Deshecho: ${res.id} se eliminó de Hallazgos.` : 'No se puede deshacer: el hallazgo ya fue modificado en el módulo.';
+      });
+      fila.appendChild(deshacer);
+    });
+    log.appendChild(card);
+  }
+
+  function renderPropuestaCorreo(prop) {
+    const card = tarjeta(`Borrador de correo: ${prop.asunto}`);
+    lineaDato(card, 'Para', prop.para);
+    lineaDato(card, 'Cuerpo', prop.cuerpo);
+    const fila = document.createElement('div');
+    fila.className = 'flex items-center justify-end gap-1.5';
+    const copiar = boton('Copiar');
+    copiar.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`Asunto: ${prop.asunto}\n\n${prop.cuerpo}`);
+        estado.textContent = 'Correo copiado al portapapeles.';
+      } catch (_) { estado.textContent = 'No pude copiar; selecciona el texto a mano.'; }
+    });
+    const abrir = document.createElement('a');
+    abrir.className = CLASE_BOTON_PRINCIPAL;
+    abrir.textContent = 'Abrir en correo';
+    abrir.href = `mailto:${encodeURIComponent(prop.para || '')}?subject=${encodeURIComponent(prop.asunto)}&body=${encodeURIComponent(prop.cuerpo)}`;
+    fila.append(copiar, abrir);
+    card.appendChild(fila);
+    log.appendChild(card);
+  }
+
+  function renderExtras(res) {
+    renderAcciones(res.acciones || []);
+    (res.propuestas || []).slice(0, 3).forEach((p) => {
+      if (p.tipo === 'hallazgo') renderPropuestaHallazgo(p);
+      else if (p.tipo === 'correo') renderPropuestaCorreo(p);
+    });
+    scrollAlFinal();
+  }
+
+  async function responderConAgente(texto, historialPrevio, ctx) {
+    const lectura = await herramientasLectura();
+    const acciones = crearAccionesPagina({
+      doc: document,
+      raizExcluida: root,
+      graficos: graficosVisibles,
+      contexto: ctx,
+      autor: (window.MonconAuth && window.MonconAuth.user && window.MonconAuth.user.email) || ''
+    });
+    return ejecutarAgenteChat({
+      pregunta: texto,
+      historial: historialPrevio,
+      contexto: ctx,
+      conjuntos: [lectura, acciones],
+      llamarModelo: llamarModeloPancha,
+      fechaHoy: fechaHoyChile(),
+      alProgreso: ({ herramienta }) => {
+        estado.textContent = `PanchItA está revisando ${ETIQUETAS_HERRAMIENTA[herramienta] || 'los datos de la suite'}…`;
+      }
+    });
+  }
+
   async function enviarPregunta(textoCrudo, { mh = '' } = {}) {
     const texto = String(textoCrudo || '').trim().slice(0, CHAT_MAX_CARACTERES);
     if (!texto || isBusy) return;
     // Turnos previos (sin la pregunta actual), solo en memoria/sessionStorage
     const historialPrevio = construirHistorialParaAgente(historial);
+    const ctx = leerContextoPagina(document, window.location, { raizExcluida: root });
+    if (!ctx.mh && (mh || currentDetectedMh)) ctx.mh = mh || currentDetectedMh;
     publicar({ autor: 'usuario', texto });
     setBusy(true);
     try {
-      const json = await consultarAgentePancha({
-        prompt: texto,
-        modulo: moduloDesdeRuta(window.location && window.location.pathname),
-        mh: mh || detectarMhEnTexto(texto),
-        historial: historialPrevio
-      });
-      publicar(formatearRespuestaAgente(json));
+      const res = await responderConAgente(texto, historialPrevio, ctx);
+      publicar({ autor: 'pancha', texto: res.texto, fuentes: res.fuentes });
+      renderExtras(res);
     } catch (err) {
-      publicar({ autor: 'pancha', texto: mensajeErrorChat(err), error: true });
+      const code = String((err && err.message) || err || '');
+      // Plan B: el /agente anterior (cifras directas), salvo que el problema sea de sesión, límite o configuración.
+      if (/RATE_LIMITED|429|NO_AUTH_SESSION|WORKER_NOT_CONFIGURED|401|403/.test(code)) {
+        publicar({ autor: 'pancha', texto: mensajeErrorChat(err), error: true });
+      } else {
+        try {
+          const json = await consultarAgentePancha({
+            prompt: texto,
+            modulo: ctx.modulo || moduloDesdeRuta(window.location && window.location.pathname),
+            mh: mh || detectarMhEnTexto(texto) || ctx.mh,
+            historial: historialPrevio
+          });
+          publicar(formatearRespuestaAgente(json));
+        } catch (err2) {
+          publicar({ autor: 'pancha', texto: mensajeErrorChat(err2), error: true });
+        }
+      }
     } finally {
       setBusy(false);
+      renderSugerencias(ctx);
       if (!panel.classList.contains('hidden')) input.focus();
     }
   }
@@ -236,6 +465,7 @@ export function mountPanchaFloatingWidget() {
     historial = [];
     guardarHistorial();
     renderHistorialCompleto();
+    renderSugerencias();
     estado.textContent = 'Conversación borrada. PanchItA ya no recuerda lo anterior.';
     input.focus();
   });

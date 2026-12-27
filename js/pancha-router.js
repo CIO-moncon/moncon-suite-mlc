@@ -122,6 +122,11 @@ async function getFirebaseIdToken() {
   return user.getIdToken();
 }
 
+/** Token de sesión para el chat de PanchItA (el Worker lo verifica; nunca hay claves de IA en el cliente). */
+export function obtenerTokenPancha() {
+  return getFirebaseIdToken();
+}
+
 function classifyClientFetchError(err) {
   if (!err) return { estado: 'error', detalle: 'Error desconocido' };
   if (err.name === 'AbortError') return { estado: 'timeout', detalle: 'Tiempo de espera agotado' };
