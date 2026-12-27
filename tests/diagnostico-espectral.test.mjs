@@ -102,3 +102,17 @@ test('rodamiento: 22211 (Dodge/SKF) encuentra 22211B de NTN', async () => {
   assert.equal(frecuenciasRodamiento('22211', 1652, RODAMIENTOS).codigo, '22211B');
   assert.equal(frecuenciasRodamiento('22211EK C3', 1652, RODAMIENTOS).encontrado, true);
 });
+
+test('engrane: GMF = dientes × 1X; bandas laterales ±1X marcan modulación', async () => {
+  const { analizarEngrane } = await import('../js/diagnostico-espectral.js');
+  const eje = 24.75;
+  const gmf = 12 * eje; // 297 Hz
+  const mod = analizarEngrane(espectro([[gmf, 1], [gmf - eje, 0.4], [gmf + eje, 0.4], [gmf - 2 * eje, 0.2]]), { ejeHz: eje, dientes: 12 });
+  assert.equal(mod.gmfHz, 297);
+  assert.equal(mod.estado, 'modulado');
+  assert.ok(mod.bandasLaterales >= 2 && mod.ser >= 0.8);
+  assert.equal(analizarEngrane(espectro([[gmf, 1]]), { ejeHz: eje, dientes: 12 }).estado, 'normal');
+  assert.equal(analizarEngrane(espectro([]), { ejeHz: eje, dientes: 12 }).estado, 'gmf_ausente');
+  assert.equal(analizarEngrane(espectro([]), { ejeHz: eje, dientes: 40 }).estado, 'fuera_rango');
+  assert.equal(analizarEngrane(espectro([]), { ejeHz: eje }).estado, 'sin_datos');
+});

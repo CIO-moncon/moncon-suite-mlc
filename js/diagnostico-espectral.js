@@ -343,6 +343,61 @@ export function patronesEje(esp, ejeHz, { direccion = '' } = {}) {
 }
 
 /**
+ * Engranajes: frecuencia de engrane GMF = dientes × giro del eje y sus bandas
+ * laterales GMF ± k·1X (k = 1…bandas), en 1×, 2× y 3× GMF. Cada línea pasa
+ * la misma prueba OS-CFAR contra el piso local. Bandas laterales a ±1X
+ * alrededor del GMF indican modulación (excentricidad, diente dañado o
+ * desgaste); el cociente de bandas laterales (SER) es la suma de sus
+ * amplitudes sobre la del GMF.
+ * @param esp { freqs, mags, df } — espectro (aceleración o velocidad)
+ * @param {{ejeHz:number, dientes:number, bandas?:number, armonicos?:number}} o
+ */
+export function analizarEngrane(esp, { ejeHz, dientes, bandas = 3, armonicos = 3 } = {}) {
+  const z = Math.round(Number(dientes));
+  const f1 = Number(ejeHz);
+  if (!(z > 0) || !(f1 > 0)) return { estado: 'sin_datos', gmfHz: null, lineas: [], texto: 'Falta el número de dientes o la RPM para calcular el engrane.' };
+  const gmf = z * f1;
+  const fmax = esp.freqs[esp.freqs.length - 1];
+  if (gmf + f1 > fmax) return { estado: 'fuera_rango', gmfHz: r3(gmf), lineas: [], texto: `El GMF (${r2(gmf)} Hz) queda sobre el rango del espectro (${r2(fmax)} Hz): se necesita más frecuencia de muestreo.` };
+  if (f1 / esp.df < 4) return { estado: 'resolucion', gmfHz: r3(gmf), lineas: [], texto: `La resolución (${r2(esp.df)} Hz) no separa bandas laterales a ±${r2(f1)} Hz: se necesita una colecta más larga.` };
+  const ancho = (c) => Math.max(MIN_BINS_VENTANA_ANGOSTA * esp.df, Math.min(FRACCION_VENTANA_ANGOSTA * c, f1 * 0.25));
+  const medir = (c) => decidirLinea(medirLinea(esp, c, ancho(c)), PFA_CORROBORACION);
+  const lineas = [];
+  for (let h = 1; h <= armonicos; h++) {
+    const c = h * gmf;
+    if (c + f1 > fmax) break;
+    const m = medir(c);
+    lineas.push({ clase: h === 1 ? 'GMF' : `${h}×GMF`, h, k: 0, esperadoHz: r3(c), picoHz: r3(m.picoHz), amplitud: m.amplitud ?? null, significativa: !!m.significativa, testeable: !!m.testeable });
+    for (let k = 1; k <= bandas; k++) {
+      for (const s of [-1, 1]) {
+        const cb = c + s * k * f1;
+        if (cb <= 0 || cb > fmax) continue;
+        const mb = medir(cb);
+        lineas.push({ clase: 'banda lateral', h, k: s * k, esperadoHz: r3(cb), picoHz: r3(mb.picoHz), amplitud: mb.amplitud ?? null, significativa: !!mb.significativa, testeable: !!mb.testeable });
+      }
+    }
+  }
+  const principal = lineas.find((l) => l.h === 1 && l.k === 0);
+  const laterales = lineas.filter((l) => l.h === 1 && l.k !== 0 && l.significativa);
+  const ser = principal && principal.significativa && principal.amplitud > 0
+    ? laterales.reduce((a, l) => a + (l.amplitud || 0), 0) / principal.amplitud : null;
+  const armSig = lineas.filter((l) => l.h > 1 && l.k === 0 && l.significativa).map((l) => l.clase);
+  let estado;
+  let texto;
+  if (!principal || !principal.significativa) {
+    estado = 'gmf_ausente';
+    texto = `No aparece una línea clara en el GMF (${r2(gmf)} Hz = ${z} dientes × ${r2(f1)} Hz).`;
+  } else if (laterales.length >= 2) {
+    estado = 'modulado';
+    texto = `GMF ${r2(principal.picoHz)} Hz con ${laterales.length} bandas laterales a ±1X (SER ${r2(ser)}): modulación por el eje (excentricidad, diente dañado o desgaste). Revisar tendencia y forma de onda.`;
+  } else {
+    estado = 'normal';
+    texto = `GMF ${r2(principal.picoHz)} Hz presente${armSig.length ? ` con ${armSig.join(', ')}` : ''} y sin familia de bandas laterales: engrane sin modulación marcada.`;
+  }
+  return { estado, gmfHz: r3(gmf), dientes: z, ejeHz: r3(f1), ser: r2(ser), bandasLaterales: laterales.length, armonicos: armSig, lineas, texto };
+}
+
+/**
  * Pasa un espectro de aceleración (g pico) a velocidad (mm/s pico): v = a·g/(2πf).
  * Los patrones de eje del original comparan amplitudes en VELOCIDAD; en
  * aceleración los armónicos altos dominan solos y falsean la desalineación.

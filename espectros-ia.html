@@ -307,6 +307,92 @@
       <div id="dxResultado" class="hidden space-y-2 pt-2 border-t border-slate-200" aria-live="polite"></div>
     </section>
 
+    <!-- FORMA DE ONDA (UFF 58 / CSV / WAV) — se guarda solo en este equipo -->
+    <section id="foSection" class="glass-card rounded-xl p-5 space-y-3" aria-labelledby="foTitulo">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="foTitulo" class="text-sm font-extrabold text-slate-900 flex items-center gap-2"><i class="fa-solid fa-wave-square text-sky-600"></i> Forma de onda (UFF, CSV, WAV)</h2>
+        <span class="text-[10px] text-slate-500">La señal queda solo en este equipo · sin IA externa · usa RPM, MH y rodamiento de arriba</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="space-y-1">
+          <label for="foArchivoInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Archivo de forma de onda</label>
+          <input id="foArchivoInput" type="file" accept=".uff,.unv,.csv,.txt,.tsv,.wav,text/csv,text/plain,audio/wav" class="w-full text-xs" />
+        </div>
+        <div class="space-y-1">
+          <label for="foFsInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Muestreo (Hz) si trae solo valores</label>
+          <input id="foFsInput" type="number" min="0" step="1" placeholder="Ej. 25600" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div class="space-y-1">
+          <label for="foCanalSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Canal</label>
+          <select id="foCanalSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="">Sin señal</option></select>
+        </div>
+        <div class="space-y-1">
+          <label for="foEscalaInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Factor de escala</label>
+          <input id="foEscalaInput" type="number" step="any" value="1" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="space-y-1">
+          <label for="foSintTipoSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Señal de prueba (sin sensor)</label>
+          <select id="foSintTipoSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"></select>
+        </div>
+        <div class="flex items-end">
+          <button id="foSintBtn" type="button" class="w-full py-2 px-4 rounded-lg text-xs font-extrabold text-sky-800 bg-white border border-slate-200 hover:border-sky-500 transition flex items-center justify-center gap-2"><i class="fa-solid fa-flask"></i> Generar y analizar</button>
+        </div>
+        <div class="space-y-1">
+          <label for="foGuardadasSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Guardadas en este equipo</label>
+          <select id="foGuardadasSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="">Sin señales guardadas</option></select>
+        </div>
+        <div class="flex items-end gap-2">
+          <button id="foGuardarBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-lg text-xs font-extrabold text-sky-800 bg-white border border-slate-200 hover:border-sky-500 transition flex items-center justify-center gap-2"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+          <button id="foBorrarBtn" type="button" disabled class="flex-1 py-2 px-3 rounded-lg text-xs font-extrabold text-rose-700 bg-white border border-slate-200 hover:border-rose-500 transition flex items-center justify-center gap-2"><i class="fa-solid fa-trash"></i> Borrar</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div class="space-y-1">
+          <label for="foBandaModo" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Banda envolvente</label>
+          <select id="foBandaModo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="auto">Kurtograma</option><option value="manual">Manual</option></select>
+        </div>
+        <div class="space-y-1">
+          <label for="foF1Input" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">f1 (Hz)</label>
+          <input id="foF1Input" type="number" min="0" step="1" disabled class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div class="space-y-1">
+          <label for="foF2Input" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">f2 (Hz)</label>
+          <input id="foF2Input" type="number" min="0" step="1" disabled class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div class="space-y-1">
+          <label for="foDientesInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Dientes (engrane)</label>
+          <input id="foDientesInput" type="number" min="0" step="1" placeholder="Opcional" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div class="space-y-1">
+          <label for="foLineasSelect" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Líneas FFT</label>
+          <select id="foLineasSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900"><option value="4096">4096</option><option value="8192">8192</option><option value="16384" selected>16384</option><option value="65536">65536</option></select>
+        </div>
+        <div class="space-y-1">
+          <label for="foZoomInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Ver hasta (Hz)</label>
+          <input id="foZoomInput" type="number" min="0" step="1" placeholder="Auto" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="foAnalizarBtn" type="button" class="py-2 px-4 rounded-lg text-xs font-extrabold text-white bg-sky-700 hover:bg-sky-600 transition flex items-center gap-2"><i class="fa-solid fa-calculator"></i> Analizar forma de onda</button>
+        <p id="foInfo" class="text-[11px] text-slate-600 mono" aria-live="polite"></p>
+      </div>
+      <div id="foResultado" class="hidden space-y-3 pt-2 border-t border-slate-200">
+        <dl id="foMetricas" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></dl>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <figure class="space-y-1"><figcaption class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Forma de onda</figcaption><canvas id="foOndaCanvas" class="w-full h-48" role="img" aria-label="Forma de onda en el tiempo"></canvas></figure>
+          <figure class="space-y-1"><figcaption class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Espectro (1X, 2X, 3X, GMF)</figcaption><canvas id="foEspectroCanvas" class="w-full h-48" role="img" aria-label="Espectro de amplitud con marcas de giro y engrane"></canvas></figure>
+          <figure class="space-y-1"><figcaption class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Espectro de envolvente (BPFO, BPFI, BSF, FTF)</figcaption><canvas id="foEnvCanvas" class="w-full h-48" role="img" aria-label="Espectro de envolvente con frecuencias de falla del rodamiento"></canvas></figure>
+          <figure class="space-y-1"><figcaption class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Espectrograma (STFT)</figcaption><canvas id="foStftCanvas" class="w-full h-48" role="img" aria-label="Espectrograma: frecuencia en el tiempo"></canvas></figure>
+          <figure class="space-y-1 lg:col-span-2"><figcaption class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Kurtograma rápido (curtosis espectral por banda)</figcaption><canvas id="foKurtCanvas" class="w-full h-48" role="img" aria-label="Kurtograma: curtosis espectral por nivel y banda"></canvas></figure>
+        </div>
+        <p id="foBandaInfo" class="text-[11px] text-slate-600"></p>
+        <div id="foDiagnostico" class="space-y-2" aria-live="polite"></div>
+        <p id="foRendimiento" class="text-[10px] text-slate-500"></p>
+      </div>
+    </section>
+
     <!-- RESULTADO DEL DIAGNÓSTICO IA -->
     <section id="resultSection" class="hidden space-y-4">
 
@@ -437,6 +523,7 @@
   </div>
 
   <script type="module" src="./js/espectros-ia.js?v=2026-12-26g"></script>
-  <script type="module" src="./js/diagnostico-espectral-ui.js?v=2026-12-26f"></script>
+  <script type="module" src="./js/diagnostico-espectral-ui.js?v=2026-12-26g"></script>
+  <script type="module" src="./js/forma-onda-ui.js?v=2026-12-26b"></script>
 </body>
 </html>

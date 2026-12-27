@@ -67,8 +67,16 @@ const ETIQUETAS_HERRAMIENTA = {
   buscarEquipos: 'el buscador de equipos',
   kpisPlanta: 'los KPI del portal',
   pendientesHoy: 'los pendientes del turno',
-  graficosPagina: 'los gráficos de la página'
+  graficosPagina: 'los gráficos de la página',
+  formaOndaCargada: 'la forma de onda cargada'
 };
+
+// Herramientas que registra la página abierta (p. ej. formaOndaCargada en
+// Espectros IA): solo lectura, sobre lo que el usuario cargó en esa pantalla.
+export function herramientasDePagina(win = typeof window !== 'undefined' ? window : null) {
+  const lista = win && Array.isArray(win.MonconPanchaHerramientasPagina) ? win.MonconPanchaHerramientasPagina : [];
+  return lista.filter((c) => c && Array.isArray(c.herramientas) && Array.isArray(c.nombres) && typeof c.ejecutar === 'function');
+}
 
 let herramientasLecturaPromesa = null;
 function herramientasLectura() {
@@ -381,7 +389,7 @@ export function mountPanchaFloatingWidget() {
       pregunta: texto,
       historial: historialPrevio,
       contexto: ctx,
-      conjuntos: [lectura, acciones],
+      conjuntos: [lectura, acciones, ...herramientasDePagina()],
       llamarModelo: llamarModeloPancha,
       fechaHoy: fechaHoyChile(),
       alProgreso: ({ herramienta }) => {

@@ -8,7 +8,7 @@ import { construirPanelChatHtml, MENSAJE_BIENVENIDA, formatearRespuestaAgente } 
 test('el widget usa el agente con herramientas y deja el /agente anterior como plan B', () => {
   const w = fs.readFileSync('js/pancha-widget.js', 'utf8');
   assert.match(w, /ejecutarAgenteChat\(\{/);
-  assert.match(w, /conjuntos: \[lectura, acciones\]/);
+  assert.match(w, /conjuntos: \[lectura, acciones(, \.\.\.herramientasDePagina\(\))?\]/);
   assert.match(w, /leerContextoPagina\(document, window\.location, \{ raizExcluida: root \}\)/);
   assert.match(w, /consultarAgentePancha\(\{/);
   assert.match(w, /renderSugerencias/);
