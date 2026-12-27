@@ -35,6 +35,11 @@ jobs:
           # Toma todas las pruebas, también las que se agreguen después
           node --test tests/*.test.mjs
 
+      - name: Lint de errores de código (oxlint, Rust, MIT)
+        # .oxlintrc.json: categoría correctness como error; las reglas con patrones
+        # intencionales que ya existen quedan como aviso. --quiet muestra solo errores.
+        run: npx oxlint --quiet
+
       - name: Chequeo de tipos sin migrar (TypeScript checkJs, Apache-2.0)
         run: npx tsc -p tsconfig.json
 

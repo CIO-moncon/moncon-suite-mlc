@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-unused-vars": "warn",
+    "no-useless-escape": "warn",
+    "no-unused-expressions": "warn",
+    "no-misleading-character-class": "warn",
+    "no-control-regex": "warn",
+    "no-eval": "warn",
+    "unicorn/no-useless-fallback-in-spread": "warn",
+    "unicorn/prefer-string-starts-ends-with": "warn",
+    "unicorn/no-new-array": "warn",
+    "unicorn/no-useless-spread": "warn",
+    "unicorn/no-thenable": "warn"
+  },
+  "ignorePatterns": ["js/vendor/**", "dist/**", "**/node_modules/**", ".lighthouseci-informes/**"]
+}
