@@ -16,6 +16,14 @@ on:
       - 'js/ciclos-indice.js'
       - 'js/dynamox-core.js'
       - 'js/config-planta.js'
+      # Resto de módulos que el Worker empaqueta (kpis-compartidos-core y equipos-maestro)
+      - 'js/equipos-maestro.js'
+      - 'js/umbrales-norma.js'
+      - 'js/semana-pms.js'
+      - 'js/import-incremental-core.js'
+      - 'js/fechas-excel.js'
+      - 'js/faena-context.js'
+      - 'js/faenas/**'
       - '.github/workflows/deploy-worker-pancha.yml'
   workflow_dispatch:
 

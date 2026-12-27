@@ -22,7 +22,7 @@ import { ejecutarFlujoAgente } from './agentes/orquestador.ts';
 import { validarHistorial } from './agentes/historial-chat.ts';
 import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.ts';
 import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.ts';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.ts';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, contarEquipos } from './agentes/kpis-compartidos.ts';
 import { ejecutarRondaProgramada } from './agentes/ronda-turno.ts';
 import { validarMensajesChat, aEntradaResponses, aToolsResponses } from './agentes/mensajes-chat.ts';
 import type { ArgsHerramienta } from './agentes/herramientas-mcp.ts';
@@ -50,8 +50,6 @@ import type {
   MensajeChat,
   MensajeProveedor,
   NodoAccion,
-  NodoActivoCritico,
-  NodoHallazgo,
   NodoConfigAutonomia,
   NodoKpisPortal,
   NodoMatrizAutonomia,
@@ -81,6 +79,7 @@ import type {
 export interface ManejadorPancha {
   (request: Request, env?: Env, ctx?: ExecutionContext): Promise<Response>;
   rondaProgramada: (env: Env, opciones?: { ahora?: Date; forzar?: boolean }) => Promise<ResultadoRonda>;
+  recalcularKpisPortal: (env: Env, opciones?: { ahora?: Date }) => Promise<NodoKpisPortal>;
 }
 
 interface EntradaRateLimit {
@@ -1281,6 +1280,64 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     };
   }
 
+  // KPI del portal (cron): recalcula kpis_portal_v1 con las MISMAS funciones que
+  // el portal y los módulos (equipos-maestro.contarEquipos y kpis-compartidos-core)
+  // y lo escribe con PATCH por rtdbRequest, igual que la ronda, las alarmas y
+  // pancha_resumen_diario (token de getFirebaseServiceAccessToken; sin cuenta de
+  // servicio solo el emulador en DEV_MODE). Si una lectura o la escritura falla,
+  // lanza: la cron lo registra y sigue con la ronda.
+  // No escribe fallasEvitadas/horasEvitadas: el portal las calcula leyendo los
+  // hallazgos con calcularRoiFallasEvitadas (fallasEvitadasPortal, ventana de
+  // 365 días en hora local), igual que Confiabilidad, y ese valor manda sobre el
+  // del nodo. Ese filtro vive en portal-moncon-pro.js (módulo del navegador con el
+  // SDK de Firebase) y copiarlo aquí abriría una segunda regla; el PATCH deja
+  // intacto lo que el nodo ya tenga en esos campos.
+  async function recalcularKpisPortal(env: Env, { ahora = new Date(nowFn()) }: { ahora?: Date } = {}): Promise<NodoKpisPortal> {
+    const leerEstricto = (p: string): Promise<any> => rtdbRequest(env, p, 'GET');
+    const storeLectura: StoreLectura = {
+      read: (n) => rtdbRequest(env, n, 'GET').catch(() => null),
+      queryRange: (n, { orderBy, startAt, limitToLast } = {}) => rtdbRequest(env, n, 'GET', undefined, {
+        orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
+        startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
+        limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
+      }).catch(() => null)
+    };
+    // activos y hallazgos son obligatorios: si no se pueden leer no se escribe un 0.
+    const [activosCriticos, hallazgos, fuentesCiclos] = await Promise.all([
+      leerEstricto('activos_criticos'),
+      leerEstricto('moncon_hallazgos_v4'),
+      leerFuentesCiclos(storeLectura, { ahoraMs: ahora.getTime() })
+    ]);
+    const fuentes = { activosCriticos: activosCriticos || {}, hallazgos: hallazgos || {} };
+    const activosInfo = contarEquipos(fuentes, { universo: 'activos_criticos' });
+    const criticosInfo = contarEquipos(fuentes, { universo: 'activos_criticos', criticidad: 'CRITICO' });
+    const alertaInfo = contarEquipos(fuentes, { universo: 'activos_criticos', criticidad: 'ALERTA' });
+    const hallRegs = contarEquipos(fuentes, { universo: 'hallazgos_activos_registros' });
+    const hallEqs = Number(hallRegs.equiposUnicos || 0);
+    const ciclo = calcularFueraDeCiclo(fuentesCiclos);
+    const dyn = calcularDynamox(fuentesCiclos.dynamoxRaw, { ahora });
+    const payload: NodoKpisPortal = {
+      calculadoEn: ahora.toISOString(),
+      criticosActivos: { valor: criticosInfo.total, enAlerta: alertaInfo.total, universo: 'activos_criticos', universoTotal: activosInfo.total, etiqueta: activosInfo.textoKpi },
+      hallazgosActivos: { valor: hallRegs.total, equiposUnicos: hallEqs, universo: 'hallazgos_activos_registros', etiqueta: `${hallEqs} equipos con hallazgo activo` },
+      equiposCiclo: {
+        valor: ciclo.totalUniverso,
+        dentroCiclo: ciclo.enCiclo,
+        fueraCiclo: ciclo.totalFueraDeCiclo,
+        sinMedicion: ciclo.sinMedicion,
+        fueraLinea: ciclo.fueraLinea,
+        porcentaje: ciclo.totalUniverso ? Math.round((ciclo.enCiclo / ciclo.totalUniverso) * 100) : 0,
+        universo: 'ruta_ciclo',
+        regla: 'ciclos-indice',
+        fechaReferencia: ciclo.fechaReferencia,
+        etiqueta: `${ciclo.totalUniverso} en ruta de ciclo (universo Ciclos)`
+      },
+      dynamox: dyn
+    };
+    await rtdbRequest(env, 'kpis_portal_v1', 'PATCH', payload);
+    return payload;
+  }
+
   // Ronda programada (cron): ciclo autónomo + brief de turno + aviso + memoria.
   async function rondaProgramada(env: Env, { ahora = new Date(nowFn()), forzar = false }: { ahora?: Date; forzar?: boolean } = {}): Promise<ResultadoRonda> {
     const memorizar = async ({ especialista, resumen }: EntradaMemoria) => {
@@ -1639,6 +1696,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return jsonResponse({ ok: false, errorCode: 'NOT_FOUND' }, 404, origin);
   }
   fetchHandler.rondaProgramada = rondaProgramada;
+  fetchHandler.recalcularKpisPortal = recalcularKpisPortal;
   return fetchHandler;
 }
 
@@ -1803,87 +1861,41 @@ export class PanchaAgentDO {
   }
 }
 
+/**
+ * Tick de la cron (wrangler.toml [triggers], cada 2 h en punto UTC):
+ * 1) recalcula kpis_portal_v1 (handler.recalcularKpisPortal) y 2) corre la ronda
+ * de turno. Un fallo del paso 1 se registra con console.error y no impide la ronda.
+ */
+export async function ejecutarCron(handler: ManejadorPancha, event: { cron?: string }, env: Env): Promise<void> {
+  console.log('[Pancha Cron] Tick programado:', event && event.cron, new Date().toISOString());
+  const hasAuth = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (String(env.DEV_MODE || '').toLowerCase() === 'true' && Boolean(env.EMULATOR_AUTH_SECRET));
+  if (!hasAuth) {
+    console.error('[Pancha Cron] Falta FIREBASE_SERVICE_ACCOUNT_JSON en el Worker: no se recalcula kpis_portal_v1.');
+  } else {
+    try {
+      const k = await handler.recalcularKpisPortal(env);
+      console.log('[Pancha Cron] kpis_portal_v1:', JSON.stringify({ calculadoEn: k.calculadoEn, criticos: k.criticosActivos.valor, hallazgos: k.hallazgosActivos.valor, ciclo: k.equiposCiclo.valor }));
+    } catch (err) {
+      const e = err as ErrorConEstado;
+      console.error('[Pancha Cron] Error recalculando kpis_portal_v1:', (e && e.message) || err, e && e.detail ? e.detail : '');
+    }
+  }
+  // Ronda de turno: Panchita observa, propone, deja el brief y avisa si corresponde.
+  try {
+    const res = await handler.rondaProgramada(env, { ahora: new Date() });
+    console.log('[Pancha Cron] Ronda:', JSON.stringify({ ok: res.ok, omitida: Boolean(res.omitida), motivo: res.motivo || '', decisiones: (res.decisiones || []).length, avisado: Boolean(res.avisado) }));
+  } catch (err) {
+    console.warn('[Pancha Cron] Error en la ronda de turno:', err && (err as Error).message ? (err as Error).message : err);
+  }
+}
+
 const defaultHandler = createPanchaWorkerHandler();
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return defaultHandler(request, env, ctx);
   },
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Hook Cron Trigger diario (08:00 Chile): recalcula kpis_portal_v1 si hay credenciales
-    console.log('[Pancha Cron] Tick programado:', event.cron, new Date().toISOString());
-    try {
-      const hasAuth = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (String(env.DEV_MODE || '').toLowerCase() === 'true' && env.EMULATOR_AUTH_SECRET);
-      if (!hasAuth) { console.warn('[Pancha Cron] Falta FIREBASE_SERVICE_ACCOUNT_JSON en el Worker: Panchita no puede leer la base.'); return; }
-      const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
-      // BUG conservado a propósito (migración a TS sin cambiar comportamiento):
-      // getFirebaseServiceAccessToken vive dentro de createPanchaWorkerHandler, así
-      // que aquí no existe: esta línea lanza ReferenceError, el catch de abajo lo
-      // registra y la cron NO escribe kpis_portal_v1 (la ronda de turno sí corre).
-      // Arreglarlo cambiaría lo que escribe la cron: decisión del dueño.
-      // @ts-expect-error -- getFirebaseServiceAccessToken no está en este ámbito (ver arriba)
-      const tok = await getFirebaseServiceAccessToken(env).catch(() => null);
-      if (!tok) { console.warn('[Pancha Cron] La cuenta de servicio no entregó token: revisa FIREBASE_SERVICE_ACCOUNT_JSON.'); return; }
-      const readNode = async (n: string, params: Record<string, unknown> | null = null): Promise<any> => {
-        const qs = new URLSearchParams({ access_token: tok });
-        if (params) Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null) qs.set(k, String(v)); });
-        const r = await fetch(`${dbBase}/${n}.json?${qs.toString()}`);
-        return r.ok ? r.json() : null;
-      };
-      // Solo lectura de fuentes; misma ventana y reglas que ciclos.html y sensores-dynamox.html
-      const storeLectura: StoreLectura = {
-        read: (n) => readNode(n),
-        queryRange: (n, { orderBy, startAt, limitToLast } = {}) => readNode(n, {
-          orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
-          startAt: startAt !== undefined ? JSON.stringify(startAt) : undefined,
-          limitToLast
-        })
-      };
-      const [activos, hallazgos, fuentesCiclos] = await Promise.all([
-        readNode('activos_criticos'),
-        readNode('moncon_hallazgos_v4'),
-        leerFuentesCiclos(storeLectura)
-      ]);
-      const mhRe = /^MH\d{3,6}[A-Z]?$/i;
-      const activosKeys = Object.entries<NodoActivoCritico | null>(activos || {}).filter(([k]) => mhRe.test(k));
-      const criticos = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'CRITICO').length;
-      const alerta = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'ALERTA').length;
-      const hallAct = Object.values<NodoHallazgo | null>(hallazgos || {}).filter((h) => h && mhRe.test(String(h.equipo || '').trim()) && !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase()));
-      const hallEqs = new Set(hallAct.map((h) => String(h!.equipo).trim().toUpperCase())).size;
-      const ciclo = calcularFueraDeCiclo(fuentesCiclos);
-      const dyn = calcularDynamox(fuentesCiclos.dynamoxRaw);
-      const payload: NodoKpisPortal = {
-        calculadoEn: new Date().toISOString(),
-        criticosActivos: { valor: criticos, enAlerta: alerta, universo: 'activos_criticos', universoTotal: activosKeys.length, etiqueta: `${activosKeys.length} activos críticos` },
-        hallazgosActivos: { valor: hallAct.length, equiposUnicos: hallEqs, universo: 'hallazgos_activos_registros', etiqueta: `${hallEqs} equipos con hallazgo activo` },
-        equiposCiclo: {
-          valor: ciclo.totalUniverso,
-          dentroCiclo: ciclo.enCiclo,
-          fueraCiclo: ciclo.totalFueraDeCiclo,
-          sinMedicion: ciclo.sinMedicion,
-          fueraLinea: ciclo.fueraLinea,
-          porcentaje: ciclo.totalUniverso ? Math.round((ciclo.enCiclo / ciclo.totalUniverso) * 100) : 0,
-          universo: 'ruta_ciclo',
-          regla: 'ciclos-indice',
-          fechaReferencia: ciclo.fechaReferencia,
-          etiqueta: `${ciclo.totalUniverso} en ruta de ciclo (universo Ciclos)`
-        },
-        dynamox: dyn
-      };
-      await fetch(`${dbBase}/kpis_portal_v1.json?access_token=${encodeURIComponent(tok)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.warn('[Pancha Cron] Error recalculando kpis_portal_v1:', err && (err as Error).message ? (err as Error).message : err);
-    }
-    // Ronda de turno: Panchita observa, propone, deja el brief y avisa si corresponde.
-    try {
-      const res = await defaultHandler.rondaProgramada(env, { ahora: new Date() });
-      console.log('[Pancha Cron] Ronda:', JSON.stringify({ ok: res.ok, omitida: Boolean(res.omitida), motivo: res.motivo || '', decisiones: (res.decisiones || []).length, avisado: Boolean(res.avisado) }));
-    } catch (err) {
-      console.warn('[Pancha Cron] Error en la ronda de turno:', err && (err as Error).message ? (err as Error).message : err);
-    }
+  scheduled(event: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+    return ejecutarCron(defaultHandler, event, env);
   }
 };

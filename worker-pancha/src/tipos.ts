@@ -681,7 +681,7 @@ export interface NodoHallazgo {
   [campo: string]: unknown;
 }
 
-/** kpis_portal_v1 (PATCH de la cron; ver pendiente en el informe). */
+/** kpis_portal_v1 (PATCH de la cron cada 2 h; sin fallasEvitadas/horasEvitadas, que calcula el portal). */
 export interface NodoKpisPortal {
   calculadoEn: string;
   criticosActivos: { valor: number; enAlerta: number; universo: 'activos_criticos'; universoTotal: number; etiqueta: string };
