@@ -1,0 +1,52 @@
+name: Backtest del RUL probabilístico (manual, solo lectura)
+
+# Mide el acierto del RUL con incertidumbre sobre los historiales reales que
+# terminaron en una falla (Paradas) o una intervención (hallazgo cerrado):
+# cobertura del intervalo P10–P90 y error del P50. Solo LEE la RTDB (GET);
+# scripts/backtest_rul.py no tiene ninguna llamada de escritura y su test lo
+# verifica. El informe queda como artefacto y en el resumen del run.
+on:
+  workflow_dispatch:
+    inputs:
+      origen:
+        description: "produccion (lee la RTDB, solo lectura) o sintetico"
+        required: true
+        default: produccion
+        type: choice
+        options: [produccion, sintetico]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backtest-rul
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencias (numpy, lifelines MIT, lectura con cuenta de servicio)
+        run: python -m pip install --quiet numpy scipy lifelines google-auth requests
+      - name: Backtest
+        env:
+          FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ "${{ inputs.origen }}" = "sintetico" ]; then
+            python scripts/backtest_rul.py --sintetico --salida artifacts/backtest-rul
+          else
+            python scripts/backtest_rul.py --produccion --salida artifacts/backtest-rul
+          fi
+      - name: Subir informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-rul
+          path: artifacts/backtest-rul
+          if-no-files-found: warn
