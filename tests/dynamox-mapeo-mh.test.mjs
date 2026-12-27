@@ -99,7 +99,7 @@ test('el KPI Dynamox del portal no cambia con el mapeo nuevo', () => {
 });
 
 test('Centro 360° consulta tagEquipo y usa el mapeo de dynamox-core', () => {
-  const src = fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
+  const src = (fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../js/centro-360-core.js', import.meta.url), 'utf8'));
   assert.match(src, /from '\.\/dynamox-core\.js\?v=/);
   assert.match(src, /safeQueryEq\(NODE_DYN_V2, 'tagEquipo', v\)/);
   assert.match(src, /registrosVibracionDynamox\(dynLecturas, dynSensores\)/);

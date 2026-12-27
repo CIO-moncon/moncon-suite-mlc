@@ -19,6 +19,7 @@ import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r30';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
 import { dictaminarEquipo, textoJefatura, calcularRul } from './decision-rul.js?v=2026-12-26r09';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26b';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -127,18 +128,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function parseNum(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  const s = String(v).trim();
-  if (!s || /^(\?|-|sinreg|no\s*se|sin\s*insumos|n\/a|s\/m)/i.test(s)) return null;
-  let cleaned = s.replace(/\*+$/g, '').replace(/\s*(mm\/s|°c|ppm|cst)\s*$/i, '').trim();
-  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) cleaned = cleaned.replace(/,/g, '');
-  else if (/^\d+,\d+$/.test(cleaned)) cleaned = cleaned.replace(',', '.');
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
-}
-
 function setBadge(id, text, cls) {
   const el = $(id);
   if (!el) return;
@@ -146,217 +135,13 @@ function setBadge(id, text, cls) {
   el.className = `px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}`;
 }
 
-function normalizeFechaIso(raw) {
-  const s = String(raw ?? '').trim();
-  if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  if (/^\d{5}$/.test(s)) {
-    const ms = (Number(s) - 25569) * 86400000;
-    return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : s;
-  }
-  const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{2,4})$/);
-  if (m) {
-    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
-    return `${y}-${m[2]}-${m[1]}`;
-  }
-  const dt = new Date(s);
-  return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : s;
-}
-
-// ============================================================================
-// Extracción de series históricas (Vibraciones/Temp + Aceite) para gráfico cruzado
-// ============================================================================
-function buildCrossSeries(vibRecords, oilComponents) {
-  const series = [];
-
-  // 1. Series desde Mediciones TAG (Vibraciones / Temperatura / CF+) + Máximo Global por fecha
-  const orderedVib = [...(vibRecords || [])]
-    .map((r) => ({ ...r, _isoFecha: normalizeFechaIso(r && r.fecha) }))
-    .filter((r) => r._isoFecha)
-    .sort((a, b) => a._isoFecha.localeCompare(b._isoFecha));
-
-  const vibBuckets = {};
-  const globalVibByDate = {};
-  const globalTempByDate = {};
-  const globalCfByDate = {};
-
-  orderedVib.forEach((rec) => {
-    const fecha = rec._isoFecha;
-    const pushPoint = (id, label, unit, val) => {
-      if (!vibBuckets[id]) vibBuckets[id] = { id, label, unit, source: 'vib', points: [] };
-      vibBuckets[id].points.push({ fecha, val });
-    };
-
-    if (Array.isArray(rec.sections)) {
-      rec.sections.forEach((sec) => {
-        const textCols = (sec.columns || []).filter((c) => c.type === 'text');
-        const numCols = (sec.columns || []).filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
-        (sec.rows || []).forEach((row, rIdx) => {
-          const rowName = textCols.map((c) => String(row[c.key] || '').trim()).filter(Boolean).join(' ') || `Fila ${rIdx + 1}`;
-          numCols.forEach((col) => {
-            const val = parseNum(row[col.key]);
-            if (val === null) return;
-            const unit = col.type === 'temp' ? '°C' : (col.type === 'cf' ? 'CF+' : 'mm/s');
-            const label = `[VIB] ${rowName}${col.group ? ' ' + col.group : ''} (${col.label || unit})`;
-            pushPoint(`VIB::${label}`, label, unit, val);
-            if (col.type === 'vib' && (globalVibByDate[fecha] === undefined || val > globalVibByDate[fecha])) globalVibByDate[fecha] = val;
-            if (col.type === 'temp' && (globalTempByDate[fecha] === undefined || val > globalTempByDate[fecha])) globalTempByDate[fecha] = val;
-            if (col.type === 'cf' && (globalCfByDate[fecha] === undefined || val > globalCfByDate[fecha])) globalCfByDate[fecha] = val;
-          });
-        });
-      });
-    } else if (Array.isArray(rec.pulleys)) {
-      rec.pulleys.forEach((pl, idx) => {
-        const name = String(pl.elemento || pl.nombre || `Polea ${idx + 1}`).trim();
-        [['laVib', 'L/A'], ['lbVib', 'L/B']].forEach(([k, side]) => {
-          const v = parseNum(pl[k]);
-          if (v !== null) {
-            pushPoint(`VIB::[VIB] ${name} ${side} (mm/s)`, `[VIB] ${name} ${side} (mm/s)`, 'mm/s', v);
-            if (globalVibByDate[fecha] === undefined || v > globalVibByDate[fecha]) globalVibByDate[fecha] = v;
-          }
-        });
-        [['laTemp', 'L/A'], ['lbTemp', 'L/B']].forEach(([k, side]) => {
-          const t = parseNum(pl[k]);
-          if (t !== null) {
-            pushPoint(`VIB::[TEMP] ${name} ${side} (°C)`, `[TEMP] ${name} ${side} (°C)`, '°C', t);
-            if (globalTempByDate[fecha] === undefined || t > globalTempByDate[fecha]) globalTempByDate[fecha] = t;
-          }
-        });
-        [['laCf', 'L/A'], ['lbCf', 'L/B']].forEach(([k, side]) => {
-          const c = parseNum(pl[k]);
-          if (c !== null) {
-            pushPoint(`VIB::[CF+] ${name} ${side} (CF+)`, `[CF+] ${name} ${side} (CF+)`, 'CF+', c);
-            if (globalCfByDate[fecha] === undefined || c > globalCfByDate[fecha]) globalCfByDate[fecha] = c;
-          }
-        });
-      });
-    } else {
-      (rec.points || []).forEach((pt) => {
-        const v = parseNum(pt.vib);
-        if (v !== null) {
-          const label = `[VIB] ${pt.componente} ${pt.punto} (mm/s)`;
-          pushPoint(`VIB::${label}`, label, 'mm/s', v);
-          if (globalVibByDate[fecha] === undefined || v > globalVibByDate[fecha]) globalVibByDate[fecha] = v;
-        }
-        const t = parseNum(pt.temp);
-        if (t !== null) {
-          const label = `[TEMP] ${pt.componente} ${pt.punto} (°C)`;
-          pushPoint(`VIB::${label}`, label, '°C', t);
-          if (globalTempByDate[fecha] === undefined || t > globalTempByDate[fecha]) globalTempByDate[fecha] = t;
-        }
-      });
-    }
-  });
-
-  const gVibPts = Object.entries(globalVibByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
-  if (gVibPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_MAX__', label: '[VIB] máximo global del equipo (mm/s)', unit: 'mm/s', source: 'vib', limit: 11.0, points: gVibPts });
-  }
-  const gTempPts = Object.entries(globalTempByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
-  if (gTempPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_TEMP__', label: '[TEMP] máxima global del equipo (°C)', unit: '°C', source: 'vib', limit: 75, points: gTempPts });
-  }
-  const gCfPts = Object.entries(globalCfByDate).sort((a, b) => a[0].localeCompare(b[0])).map(([fecha, val]) => ({ fecha, val }));
-  if (gCfPts.length) {
-    series.push({ id: 'VIB::__GLOBAL_CF__', label: '[CF+] máximo global del equipo (CF+)', unit: 'CF+', source: 'vib', limit: 15, points: gCfPts });
-  }
-
-  Object.values(vibBuckets).forEach((s) => {
-    if (s.points.length) series.push(s);
-  });
-
-  // 2. Series desde Análisis de Aceite (incluyendo límite real configurado en la variable)
-  Object.values(oilComponents || {}).forEach((comp) => {
-    if (!comp || !Array.isArray(comp.variables) || !Array.isArray(comp.samples)) return;
-    const compShort = comp.id || comp.sheetName || 'Aceite';
-    comp.variables.forEach((v) => {
-      const pts = [];
-      comp.samples.forEach((s) => {
-        const fIso = normalizeFechaIso(s && s.fecha);
-        if (!fIso) return;
-        const val = parseNum(s.values && s.values[v.key]);
-        if (val !== null) pts.push({ fecha: fIso, val });
-      });
-      if (pts.length) {
-        pts.sort((a, b) => a.fecha.localeCompare(b.fecha));
-        const vName = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
-        const label = `[ACEITE ${compShort}] ${vName}`;
-        const realLim = parseNum(v.limit);
-        const unit = /ppm/i.test(vName) ? 'ppm' : (/^>\s*(4|6|14)/.test(v.name) ? 'ISO' : (/cst|visc/i.test(vName) ? 'cSt' : ''));
-        series.push({ id: `OIL::${compShort}::${v.key}`, label, unit, source: 'oil', limit: realLim, points: pts });
-      }
-    });
-  });
-
-  return series;
-}
-
-function parseFechaRulMs(raw) {
-  const iso = normalizeFechaIso(raw);
-  if (!iso) return NaN;
-  return new Date(`${iso}T00:00:00`).getTime();
-}
-
-// Límite por defecto de una serie: en vibración (mm/s) es la frontera C/D ISO
-// del equipo, la misma del dictamen y del RUL nocturno; el "colapso" queda
-// como segunda referencia con su nombre.
+// Límite por defecto de una serie (centro-360-core): en mm/s es la frontera C/D ISO del equipo.
 function getDefaultLimitForSeries(s) {
-  const cdEquipo = limitesIsoCentro(currentData && currentData.asset).cd;
-  if (!s) return cdEquipo;
-  if (s.source === 'vib') {
-    if (s.unit === 'mm/s') return cdEquipo;
-    if (s.unit === '°C') return 75;
-    if (s.unit === 'CF+') return 15;
-  }
-  if (Number.isFinite(s.limit) && s.limit > 0) return s.limit;
-  const lbl = String(s.label || '').toLowerCase();
-  if (/fierro|\(fe\)/i.test(lbl)) return 120;
-  if (/silicio|\(si\)/i.test(lbl)) return 35;
-  if (/cobre|\(cu\)/i.test(lbl)) return 50;
-  if (/aluminio|\(al\)/i.test(lbl)) return 25;
-  if (/cromo|\(cr\)/i.test(lbl)) return 20;
-  if (/plomo|\(pb\)/i.test(lbl)) return 40;
-  if (/ferrocheck|\bpq\b/i.test(lbl)) return 500;
-  if (/^.*>\s*6\b/i.test(lbl)) return 21;
-  if (/^.*>\s*14\b/i.test(lbl)) return 18;
-  if (/agua/i.test(lbl)) return 500;
-  return 100;
+  return limiteDefectoSerie(s, limitesIsoCentro(currentData && currentData.asset).cd);
 }
 
 function enrichAndSortSeries(list, minPoints = 1) {
-  const valid = (list || []).filter((s) => s && Array.isArray(s.points) && s.points.length >= minPoints);
-  if (!valid.length) return [];
-  let maxLastMs = 0;
-  const enriched = valid.map((s) => {
-    const sortedPts = s.points
-      .map((p) => ({ ...p, fechaIso: normalizeFechaIso(p.fecha), ms: parseFechaRulMs(p.fecha) }))
-      .filter((p) => p.fechaIso && Number.isFinite(p.ms))
-      .sort((a, b) => a.ms - b.ms);
-    const last = sortedPts[sortedPts.length - 1] || null;
-    const lastMs = last ? last.ms : 0;
-    if (lastMs > maxLastMs) maxLastMs = lastMs;
-    const lim = getDefaultLimitForSeries(s);
-    const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(s.label || '');
-    const ratio = last && lim > 0 && !isMetaOrAdd ? (last.val / lim) : 0;
-    return { series: s, last, lastMs, lim, ratio, isMetaOrAdd, count: sortedPts.length };
-  });
-
-  const freshCutoff = maxLastMs - 90 * 86400000;
-  enriched.sort((a, b) => {
-    const aFresh = a.lastMs >= freshCutoff ? 1 : 0;
-    const bFresh = b.lastMs >= freshCutoff ? 1 : 0;
-    if (aFresh !== bFresh) return bFresh - aFresh;
-    if (a.isMetaOrAdd !== b.isMetaOrAdd) return a.isMetaOrAdd ? 1 : -1;
-    const aTier = a.ratio >= 1 ? 3 : (a.ratio >= 0.7 ? 2 : (a.ratio >= 0.4 ? 1 : 0));
-    const bTier = b.ratio >= 1 ? 3 : (b.ratio >= 0.7 ? 2 : (b.ratio >= 0.4 ? 1 : 0));
-    if (aTier !== bTier) return bTier - aTier;
-    if (Math.abs(b.ratio - a.ratio) > 0.08) return b.ratio - a.ratio;
-    if (b.lastMs !== a.lastMs) return b.lastMs - a.lastMs;
-    if (a.series.id === 'VIB::__GLOBAL_MAX__') return -1;
-    if (b.series.id === 'VIB::__GLOBAL_MAX__') return 1;
-    return 0;
-  });
-  return enriched;
+  return enrichAndSortSeriesCore(list, minPoints, getDefaultLimitForSeries);
 }
 
 function formatSeriesOptionText(item) {
@@ -1008,50 +793,12 @@ function evaluateAndRender360(data) {
     pendingSap.length ? 'bg-amber-100 text-amber-800' : (sapOrders.length ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')
   );
 
-  // 4. Vibraciones / Temp (peor valor en la última medición)
-  const sortedVib = [...vibRecords].sort((a, b) => normalizeFechaIso(b && b.fecha).localeCompare(normalizeFechaIso(a && a.fecha)));
-  const lastVib = sortedVib[0] || null;
-  let maxVib = null;
-  let maxTemp = null;
-  let maxCf = null;
-  if (lastVib) {
-    if (Array.isArray(lastVib.sections)) {
-      lastVib.sections.forEach((sec) => {
-        (sec.columns || []).forEach((col) => {
-          if (col.type !== 'vib' && col.type !== 'temp' && col.type !== 'cf') return;
-          (sec.rows || []).forEach((r) => {
-            const n = parseNum(r[col.key]);
-            if (n === null) return;
-            if (col.type === 'vib' && (maxVib === null || n > maxVib)) maxVib = n;
-            if (col.type === 'temp' && (maxTemp === null || n > maxTemp)) maxTemp = n;
-            if (col.type === 'cf' && (maxCf === null || n > maxCf)) maxCf = n;
-          });
-        });
-      });
-    } else if (Array.isArray(lastVib.pulleys)) {
-      lastVib.pulleys.forEach((pl) => {
-        ['laVib', 'lbVib'].forEach((k) => { const v = parseNum(pl[k]); if (v !== null && (maxVib === null || v > maxVib)) maxVib = v; });
-        ['laTemp', 'lbTemp'].forEach((k) => { const t = parseNum(pl[k]); if (t !== null && (maxTemp === null || t > maxTemp)) maxTemp = t; });
-        ['laCf', 'lbCf'].forEach((k) => { const c = parseNum(pl[k]); if (c !== null && (maxCf === null || c > maxCf)) maxCf = c; });
-      });
-    } else {
-      (lastVib.points || []).forEach((pt) => {
-        const v = parseNum(pt.vib);
-        const t = parseNum(pt.temp);
-        if (v !== null && (maxVib === null || v > maxVib)) maxVib = v;
-        if (t !== null && (maxTemp === null || t > maxTemp)) maxTemp = t;
-      });
-    }
-  }
+  // 4. Vibraciones / Temp (peor valor en la última medición) — centro-360-core
+  const { lastVib, maxVib, maxTemp, maxCf } = maximosUltimaMedicion(vibRecords);
   // Vibración contra los límites ISO del equipo (los mismos del dictamen y la
   // línea de tiempo); temperatura y CF+ se evalúan aparte con sus propios umbrales.
   const limIso = limitesIsoCentro(asset);
-  const evalVibIso = evaluarVibracionConLimites(maxVib, limIso);
-  const nivelVibIso = evalVibIso.nivel;
-  const nivelTemp = maxTemp === null ? 'SIN_DATO' : (maxTemp > 66 ? 'CRITICO' : (maxTemp > 46 ? 'ALERTA' : 'NORMAL'));
-  const nivelCf = maxCf === null ? 'SIN_DATO' : (maxCf > 15 ? 'CRITICO' : (maxCf > 10 ? 'ALERTA' : 'NORMAL'));
-  const vibCrit = [nivelVibIso, nivelTemp, nivelCf].includes('CRITICO');
-  const vibWarn = !vibCrit && [nivelVibIso, nivelTemp, nivelCf].includes('ALERTA');
+  const { evalVibIso, nivelVibIso, vibCrit, vibWarn } = nivelesVibracion360({ maxVib, maxTemp, maxCf }, limIso);
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
   $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)${maxVib !== null ? ` · ${evalVibIso.zona} ${limIso.norma}` : ''}` : (resumenDynamoxSinValores(data) || 'Carga mediciones en mediciones TAG');
   setBadge(
@@ -1062,36 +809,7 @@ function evaluateAndRender360(data) {
 
   // 5. Análisis de Aceite (revisar TODAS las variables de cada componente contra su límite real o catálogo)
   const oilComps = Object.values(oilComponents || {});
-  let oilCrit = false;
-  let oilWarn = false;
-  let oilFeHigh = false;
-  let oilSiHigh = false;
-  let oilWaterHigh = false;
-  let oilSummaryParts = [];
-  let lastOilDate = '';
-  oilComps.forEach((comp) => {
-    if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
-    const compShort = comp.id || comp.sheetName || '';
-    const s = comp.samples[comp.samples.length - 1];
-    if (s.fecha && s.fecha > lastOilDate) lastOilDate = s.fecha;
-    (comp.variables || []).forEach((v) => {
-      const n = parseNum(s.values && s.values[v.key]);
-      if (n === null) return;
-      const name = String(v.name || '').toLowerCase();
-      if (/\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(name)) return;
-      const realLim = parseNum(v.limit);
-      const lim = realLim && realLim > 0 ? realLim : getDefaultLimitForSeries({ source: 'oil', label: v.name, limit: realLim });
-      const ratio = lim > 0 ? n / lim : 0;
-      if (ratio >= 0.7 || (name.includes('agua') && n >= 200)) {
-        if (ratio >= 1 || (name.includes('agua') && n >= 500)) oilCrit = true;
-        else oilWarn = true;
-        if (name.includes('fierro') || name.includes('ferrocheck')) oilFeHigh = true;
-        if (name.includes('silicio')) oilSiHigh = true;
-        if (name.includes('agua')) oilWaterHigh = true;
-        oilSummaryParts.push(`${compShort ? compShort + ' ' : ''}${v.name}=${n}`);
-      }
-    });
-  });
+  const { oilCrit, oilWarn, oilFeHigh, oilSiHigh, oilWaterHigh, oilSummaryParts, lastOilDate } = evaluarAceite360(oilComponents, getDefaultLimitForSeries);
   $('kpiOilVal').textContent = oilComps.length ? (oilSummaryParts.length ? oilSummaryParts.slice(0, 2).join(' · ') : `${oilComps.length} comp. OK`) : 'Sin datos';
   $('kpiOilSub').textContent = oilComps.length ? `Última muestra: ${lastOilDate || '—'}` : 'Carga Excel en análisis aceite';
   setBadge(
@@ -1123,27 +841,7 @@ function evaluateAndRender360(data) {
   // mediciones en días reales, contado desde HOY. Lo usan la tarjeta, el KPI,
   // la ventana crítica, el dictamen y la tabla (antes eran cuatro cálculos).
   const ahoraRul = Date.now();
-  const calcSeriesRul = (seriesObj, threshold) => {
-    if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
-    const pts = filterPointsByRulRange(seriesObj.points);
-    if (pts.length < 2) return null;
-    const r = calcularRul({ pts: pts.map((p) => ({ ms: p.ms, val: p.val })), umbral: threshold, ahora: ahoraRul });
-    if (!r) return null;
-    return {
-      dias: r.superado || r.yaCruzo ? 0 : (Number.isFinite(r.dias) ? r.dias : null),
-      diasProy: Number.isFinite(r.diasDesdeUltimo) ? r.diasDesdeUltimo : null,
-      yaCruzo: r.yaCruzo,
-      antiguedad: r.antiguedad,
-      superado: r.superado,
-      estable: r.estable,
-      slope: r.pendiente,
-      r2: r.r2,
-      lastVal: r.ultimo.val,
-      threshold,
-      pts,
-      series: seriesObj
-    };
-  };
+  const calcSeriesRul = (seriesObj, threshold) => rulDeSerie(seriesObj, threshold, { ahora: ahoraRul, filtrar: filterPointsByRulRange });
 
   // Poblar selectores de variable RUL (Principal + Cruce Aceite/Vibración)
   const populateRulSeriesSelector = () => {
@@ -1289,12 +987,7 @@ function evaluateAndRender360(data) {
     fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
 
     const chartTarget = activeRul || crossRul || vibRul || oilRul;
-    const rulEffDays = (r) => {
-      if (!r) return Infinity;
-      if (r.superado || r.yaCruzo) return 0;
-      if (r.estable || r.dias === null) return Infinity;
-      return r.dias;
-    };
+    const rulEffDays = rulDiasEfectivos;
 
     // Ventana Crítica y KPI: vibración (máximo global vs C/D ISO del equipo) y
     // aceite (peor variable vs su límite). Las variables que se eligen a mano
@@ -2099,53 +1792,12 @@ async function loadEquipo360(mhRaw) {
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
-  const hallazgos = allHallazgos.filter((h) => normalizarCodigoEquipo(h.equipo || h.tag) === mh);
-  const sapV2List = Object.values(sapV2Raw || {});
-  const sapOrders = sapV2List.length
-    ? sapV2List
-    : allSapOrders.filter((o) => normalizarCodigoEquipo(o.tagEquipo) === mh);
-
-  const tagRecords = vibRaw ? Object.values(vibRaw).filter(Boolean) : [];
-  // Mapeo MH ↔ sensor Dynamox por tagEquipo normalizado (dynamox-core).
-  // Solo las lecturas con valor numérico generan series; el formato
-  // { fecha, points: [{ vib, temp }] } es el que entiende buildCrossSeries.
-  const dynSensores = sensoresDynamoxDeEquipo(sensoresRaw || {}, mh);
-  const dynLecturas = lecturasDynamoxDeEquipo(dynRaw || {}, mh, dynSensores.map((s) => s.idSensor));
-  const dynRecords = registrosVibracionDynamox(dynLecturas, dynSensores);
-  const vibRecords = [...tagRecords, ...dynRecords];
-
-  let oilComponents = oilRaw || {};
-  const oilV2List = Object.values(oilV2Raw || {}).filter(Boolean);
-  if ((!oilComponents || Object.keys(oilComponents).length === 0) && oilV2List.length > 0) {
-    oilComponents = {
-      GENERAL: {
-        id: 'GENERAL',
-        sheetName: 'Aceite v2',
-        variables: [],
-        samples: oilV2List
-      }
-    };
-  }
-
-  const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
-    ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
-    : 30;
-
-  currentData = {
-    mh,
-    asset: activosMap[mh] || null,
-    cicloCfg,
-    rul: rulRaw || null,
-    salud: null,
-    diasSinMedir,
-    hallazgos,
-    sapOrders,
-    detenciones: detencionesDeEquipo(allDetenciones, mh),
-    sapDesdeV2: sapV2List.length > 0,
-    vibRecords,
-    oilComponents,
-    dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length }
-  };
+  // Mismo armado que PanchItA (centro-360-core): hallazgos, SAP, TAG + Dynamox, aceite y días sin medir.
+  currentData = ensamblarDatosEquipo360(mh, {
+    activos: activosMap, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw,
+    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones
+  });
+  const { vibRecords, oilComponents } = currentData;
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
   evaluateAndRender360(currentData);

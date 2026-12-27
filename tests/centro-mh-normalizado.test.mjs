@@ -10,7 +10,7 @@ test('variantes de escritura del MH dan el mismo código', () => {
 });
 
 test('Centro 360° compara hallazgos y órdenes SAP con el código normalizado', () => {
-  const src = fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
+  const src = (fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../js/centro-360-core.js', import.meta.url), 'utf8'));
   assert.doesNotMatch(src, /\.toUpperCase\(\) === mh\b/);
   assert.equal((src.match(/normalizarCodigoEquipo\(h\.equipo \|\| h\.tag\) === mh/g) || []).length, 2);
 });

@@ -98,12 +98,12 @@ test('Bad Actors y MTBF por familia cuentan las detenciones imprevistas', () => 
 });
 
 test('cableado: Centro 360° y Confiabilidad leen moncon_paradas_v1/detenciones (solo lectura)', () => {
-  const co = fs.readFileSync('js/centro-operaciones.js', 'utf8');
+  const co = fs.readFileSync('js/centro-operaciones.js', 'utf8') + fs.readFileSync('js/centro-360-core.js', 'utf8');
   assert.match(co, /from '\.\/detenciones-equipo\.js\?v=/);
   assert.match(co, /clave: 'rtdb_paradas_detenciones'[\s\S]*?\/detenciones`\)/);
   assert.match(co, /detencionesRecientes: detencionesDesde\(data\.detenciones, DIAS_DETENCION_SALUD\)/);
   assert.match(co, /detenciones: detencionesDesde\(currentData && currentData\.detenciones, DIAS_DETENCION_RECIENTE\)/);
-  assert.match(co, /detenciones: detencionesDeEquipo\(allDetenciones, mh\)/);
+  assert.match(co, /detenciones: detencionesDeEquipo\(detencionesRaw \|\| \{\}, mh\)[\s\S]*detencionesRaw: allDetenciones|detencionesRaw: allDetenciones[\s\S]*detenciones: detencionesDeEquipo\(detencionesRaw \|\| \{\}, mh\)/);
   assert.match(co, /resumenImprevistasPorMh\(allDetenciones/);
   assert.match(co, /\['Detención', 'Vibración'/);
   const cf = fs.readFileSync('js/confiabilidad.js', 'utf8');

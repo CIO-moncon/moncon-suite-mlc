@@ -10,7 +10,7 @@ import { limitesVibracionEquipo } from '../js/umbrales-norma.js';
 
 const DIA = 86400000;
 const ahora = Date.UTC(2026, 11, 26, 12);
-const src = fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
+const src = (fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../js/centro-360-core.js', import.meta.url), 'utf8'));
 
 test('serie 6,5 → 6,9 a 0,008 mm/s/día: tarjeta/KPI y dictamen dan los mismos días', () => {
   const pts = [0, 1, 2, 3, 4, 5].map((i) => ({ ms: ahora - (50 - i * 10) * DIA, val: 6.5 + 0.08 * i }));
