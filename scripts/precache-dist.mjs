@@ -49,11 +49,11 @@ export function grafoEstaticoDist(dist, paginas = PAGINAS_OFFLINE) {
     if (archivo.endsWith('.js')) {
       const js = readFileSync(join(dist, archivo), 'utf8');
       // import{a}from"./x.js" · import"./x.js" · export*from"./x.js" · import("./x.js")
-      for (const m of js.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) cola.push(posix.join(dir, m[1]));
+      for (const m of js.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`](\.{1,2}\/[^"'`$]+)["'`]/g)) cola.push(posix.join(dir, m[1]));
       // new URL("x.webp", import.meta.url): imágenes que el JS pide por ruta
-      for (const m of js.matchAll(/new URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url/g)) if (!externa(m[1])) cola.push(posix.join(dir, m[1]));
+      for (const m of js.matchAll(/new URL\(\s*["'`]([^"'`$]+)["'`]\s*,\s*import\.meta\.url/g)) if (!externa(m[1])) cola.push(posix.join(dir, m[1]));
       // __vite__mapDeps(...) lista las dependencias de los import() desde la raíz: "assets/x.js"
-      for (const m of js.matchAll(/["'](assets\/[^"'\s]+\.(?:js|css))["']/g)) cola.push(m[1]);
+      for (const m of js.matchAll(/["'`](assets\/[^"'`\s]+\.(?:js|css))["'`]/g)) cola.push(m[1]);
     } else if (archivo.endsWith('.css')) {
       const css = readFileSync(join(dist, archivo), 'utf8');
       for (const m of css.matchAll(/url\(\s*["']?([^"')]+?)["']?\s*\)/g)) {

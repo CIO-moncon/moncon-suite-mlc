@@ -68,3 +68,17 @@ test('vite.config.js usa el generador y el CI corre offline-terreno sobre dist/'
   assert.match(ci, /run: SITIO=dist node tests\/e2e\/offline-terreno\.mjs/);
   assert.ok(ci.indexOf('npx vite build') < ci.indexOf('npm install --no-save playwright'), 'npm ci antes de Playwright (npm ci borra node_modules)');
 });
+
+test('Rolldown/Oxc (Vite 8) escribe los import() y las listas con comillas invertidas: también entran al grafo', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dist-'));
+  const w = (f, t) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); };
+  w('terreno.html', '<script type="module" crossorigin src="./assets/terreno-X1.js"></script>');
+  w('assets/terreno-X1.js', 'import{t as e}from"./rolldown-runtime-R0.js";let m=()=>se(()=>import(`./pancha-widget-P6.js`),__vite__mapDeps([0,1]));const l=[`assets/paleta-Q7.js`];let x=`./no-${e}.js`;');
+  w('assets/rolldown-runtime-R0.js', 'export const t=1;');
+  w('assets/pancha-widget-P6.js', 'const a=new URL(`pancha-avatar-V8.webp`,import.meta.url);');
+  w('assets/paleta-Q7.js', 'export const p=1;');
+  w('assets/pancha-avatar-V8.webp', 'v');
+  const g = grafoEstaticoDist(d);
+  for (const u of ['assets/terreno-X1.js', 'assets/rolldown-runtime-R0.js', 'assets/pancha-widget-P6.js', 'assets/paleta-Q7.js', 'assets/pancha-avatar-V8.webp']) assert.ok(g.includes(u), `falta ${u}`);
+  assert.ok(!g.some((u) => u.includes('${')), 'una plantilla con ${} no es una ruta');
+});
