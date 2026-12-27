@@ -176,7 +176,7 @@ export function construirPanelChatHtml(avatarSvg = '') {
       <form id="panchaChatForm" class="p-3 pt-1 space-y-1.5 border-t border-[var(--mp-border)]" novalidate>
         <label for="panchaChatInput" class="sr-only">Escribe tu pregunta para PanchItA</label>
         <div class="flex items-end gap-2">
-          <textarea id="panchaChatInput" rows="2" maxlength="${CHAT_MAX_CARACTERES}" aria-describedby="panchaChatAyuda" placeholder="Escribe tu pregunta…" class="flex-1 w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)] resize-none"></textarea>
+          <textarea id="panchaChatInput" rows="2" maxlength="${CHAT_MAX_CARACTERES}" aria-describedby="panchaChatAyuda" placeholder="Escribe tu pregunta…" class="flex-1 w-full rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-hidden px-3 py-2 text-xs text-[var(--mp-text)] placeholder-[var(--mp-text-muted)] resize-none"></textarea>
           <button id="panchaSendBtn" type="submit" class="py-2.5 px-3 rounded-xl bg-[var(--mp-accent)] hover:opacity-90 text-white text-xs font-bold transition flex items-center justify-center gap-2" aria-label="Enviar pregunta">
             <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
           </button>

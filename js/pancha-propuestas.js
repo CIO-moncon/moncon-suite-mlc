@@ -173,7 +173,7 @@ function renderBandeja() {
         const mhAcc = extraerMhAccion(a);
         const tipoAcc = a.tipo || 'general';
         return `
-        <div class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-2 space-y-1.5">
+        <div class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-2 space-y-1.5">
           <div class="flex items-center justify-between gap-2 text-[11px]">
             <span class="truncate text-[var(--mp-text)]">${esc(a.rutaDestino)}</span>
             <button type="button" data-acc-undo="${esc(a.id)}" data-write-action="1" class="mp-btn py-0.5 px-2 text-[10px]"><i class="fa-solid fa-rotate-left mr-1"></i>Deshacer</button>

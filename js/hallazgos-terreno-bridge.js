@@ -89,7 +89,7 @@ function mountUiElements() {
   // Modal visor multimedia (fotos + video streaming preload="metadata")
   const modal = document.createElement('div');
   modal.id = 'terrenoMediaModal';
-  modal.className = 'fixed inset-0 z-[70] hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4';
+  modal.className = 'fixed inset-0 z-[70] hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4';
   modal.innerHTML = `
     <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
@@ -354,7 +354,7 @@ export function openTerrenoMediaModal(finding) {
     html += `
       <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <label class="inline-flex items-center gap-2 font-semibold text-emerald-200 cursor-pointer">
-          <input id="tmAvoidedCheck" type="checkbox" ${checked} class="rounded border-emerald-400" />
+          <input id="tmAvoidedCheck" type="checkbox" ${checked} class="rounded-sm border-emerald-400" />
           <span><i class="fa-solid fa-shield-halved mr-1"></i>Marcar como falla evitada (valor MONCON)</span>
         </label>
         <div class="flex items-center gap-2">

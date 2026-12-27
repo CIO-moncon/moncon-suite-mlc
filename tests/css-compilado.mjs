@@ -4,26 +4,23 @@
 // Pages publica la raíz de la rama, así que css/tailwind.min.css se sirve tal
 // cual está en git. Si alguien usa una clase nueva y no corre `npm run build:css`,
 // la clase no existe en producción (pasó con h-64, md:grid-cols-6, etc.).
-// Este chequeo compila a un archivo temporal y falla si difiere del comiteado.
+// Este chequeo compila en memoria y falla si difiere del comiteado.
 // Uso: node tests/css-compilado.mjs   (requiere `npm ci` en la raíz)
 // ============================================================================
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CLI = path.join(RAIZ, 'node_modules/tailwindcss/lib/cli.js');
-if (!fs.existsSync(CLI)) {
-  console.error('Falta tailwindcss: corre `npm ci` en la raíz antes de este chequeo.');
+if (!fs.existsSync(path.join(RAIZ, 'node_modules/@tailwindcss/cli/dist/index.mjs'))) {
+  console.error('Falta @tailwindcss/cli: corre `npm ci` en la raíz antes de este chequeo.');
   process.exit(2);
 }
-const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tw-')), 'tailwind.min.css');
-execFileSync(process.execPath, [CLI, '-i', './css/tailwind-input.css', '-o', tmp, '--minify'], { cwd: RAIZ, stdio: 'pipe' });
+// Mismo proceso que `npm run build:css` (Tailwind v4 + opacidades en rgb + Lightning CSS).
+const { compilarTailwind } = await import('../scripts/compilar-tailwind.mjs');
 
 const comiteado = fs.readFileSync(path.join(RAIZ, 'css/tailwind.min.css'), 'utf8');
-const compilado = fs.readFileSync(tmp, 'utf8');
+const compilado = await compilarTailwind();
 if (comiteado === compilado) {
   console.log('[css] css/tailwind.min.css coincide con las clases usadas.');
   process.exit(0);

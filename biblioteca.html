@@ -115,7 +115,7 @@
 
   <main class="max-w-[1450px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5 flex-1">
 
-    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 shadow-[0_24px_60px_-24px_rgba(11,37,69,0.65)]">
+    <section class="relative overflow-hidden rounded-2xl bg-linear-to-br/srgb from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 shadow-[0_24px_60px_-24px_rgba(11,37,69,0.65)]">
       <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
       <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
       <div class="relative grid lg:grid-cols-12 gap-6 items-center">
@@ -124,7 +124,7 @@
             <span class="h-px w-8 bg-sky-400/70"></span>
             Conocimiento técnico aplicado
           </div>
-          <h2 class="mt-3 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
+          <h2 class="mt-3 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight sm:leading-9 xl:leading-10">
             Entiende la firma antes de<br class="hidden sm:block" /> decidir la intervención.
           </h2>
           <p class="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/80">
@@ -144,17 +144,17 @@
           </div>
         </div>
         <div class="lg:col-span-5 grid grid-cols-3 gap-2.5">
-          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-xs">
             <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Conceptos</div>
             <div class="mt-1 text-2xl font-extrabold text-white mono">14</div>
             <div class="text-[9px] text-blue-100/55 mt-0.5">por nivel de lectura</div>
           </div>
-          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-xs">
             <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Glosario</div>
             <div class="mt-1 text-2xl font-extrabold text-white mono">36</div>
             <div class="text-[9px] text-blue-100/55 mt-0.5">términos simples</div>
           </div>
-          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-xs">
             <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Catálogo</div>
             <div class="mt-1 text-2xl font-extrabold text-white mono">14</div>
             <div class="text-[9px] text-blue-100/55 mt-0.5">fallas con simulación</div>
@@ -549,7 +549,7 @@
             <div class="mt-3 space-y-3">
               <div>
                 <label for="simFault" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo de falla</label>
-                <select id="simFault" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
+                <select id="simFault" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
                   <optgroup label="Referencia">
                     <option value="healthy">Máquina sana</option>
                   </optgroup>
@@ -583,11 +583,11 @@
                 <div>
                   <label for="simRpm" class="block text-[11px] font-semibold text-slate-600 mb-1">RPM</label>
                   <input id="simRpm" type="number" min="100" max="12000" step="10" value="1780"
-                    class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                 </div>
                 <div>
                   <label for="simPattern" class="block text-[11px] font-semibold text-slate-600 mb-1">Patrón</label>
-                  <select id="simPattern" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+                  <select id="simPattern" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
                     <option value="typical" selected>Típico</option>
                     <option value="atypical">Atípico</option>
                   </select>
@@ -618,19 +618,19 @@
                 <div class="grid grid-cols-2 gap-2 mt-2">
                   <div>
                     <label for="simNb" class="block text-[10px] font-semibold text-slate-500 mb-1">N° elementos (N)</label>
-                    <input id="simNb" type="number" min="3" max="30" step="1" value="8" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simNb" type="number" min="3" max="30" step="1" value="8" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                   <div>
                     <label for="simBd" class="block text-[10px] font-semibold text-slate-500 mb-1">Diám. bola bd (mm)</label>
-                    <input id="simBd" type="number" min="1" max="100" step="0.1" value="12.7" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simBd" type="number" min="1" max="100" step="0.1" value="12.7" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                   <div>
                     <label for="simPd" class="block text-[10px] font-semibold text-slate-500 mb-1">Diám. paso pd (mm)</label>
-                    <input id="simPd" type="number" min="5" max="500" step="0.1" value="39" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simPd" type="number" min="5" max="500" step="0.1" value="39" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                   <div>
                     <label for="simAngle" class="block text-[10px] font-semibold text-slate-500 mb-1">Ángulo contacto (°)</label>
-                    <input id="simAngle" type="number" min="0" max="45" step="0.5" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simAngle" type="number" min="0" max="45" step="0.5" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                 </div>
                 <p id="geometryWarning" class="hidden mt-2 text-[10px] font-semibold text-rose-600">
@@ -646,22 +646,22 @@
                 <div class="grid grid-cols-2 gap-2 mt-3">
                   <div>
                     <label for="simTeeth" class="block text-[10px] font-semibold text-slate-500 mb-1">Dientes engranaje</label>
-                    <input id="simTeeth" type="number" min="4" max="200" step="1" value="24" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simTeeth" type="number" min="4" max="200" step="1" value="24" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                   <div>
                     <label for="simBelt" class="block text-[10px] font-semibold text-slate-500 mb-1">Factor correa (×1X)</label>
-                    <input id="simBelt" type="number" min="1" max="10" step="0.1" value="3.5" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simBelt" type="number" min="1" max="10" step="0.1" value="3.5" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                   <div>
                     <label for="simLine" class="block text-[10px] font-semibold text-slate-500 mb-1">Red eléctrica</label>
-                    <select id="simLine" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+                    <select id="simLine" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
                       <option value="50" selected>50 Hz</option>
                       <option value="60">60 Hz</option>
                     </select>
                   </div>
                   <div>
                     <label for="simNatural" class="block text-[10px] font-semibold text-slate-500 mb-1">Frec. natural (hz)</label>
-                    <input id="simNatural" type="number" min="100" max="5000" step="10" value="1200" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                    <input id="simNatural" type="number" min="100" max="5000" step="10" value="1200" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
                   </div>
                 </div>
               </details>
@@ -817,7 +817,7 @@
             <div class="relative">
               <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
               <input id="catalogSearch" type="search" placeholder="Buscar falla, síntoma o acción…"
-                class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+                class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
             </div>
           </div>
         </div>

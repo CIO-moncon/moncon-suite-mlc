@@ -777,12 +777,12 @@ function renderAreaComplianceCards(areasResumen, allEquipments) {
       : 'Monitoreo estándar';
 
     return `
-      <button type="button" onclick="filterByAreaCard(${jsArg(ar.area)})" class="area-card text-left rounded-xl border ${borderClass} p-3 transition space-y-2 shadow-sm">
+      <button type="button" onclick="filterByAreaCard(${jsArg(ar.area)})" class="area-card text-left rounded-xl border ${borderClass} p-3 transition space-y-2 shadow-xs">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
               <span>${escapeHtml(ar.area)}</span>
-              ${ar.enActivosCriticos > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--mp-accent-bg)] text-[var(--mp-text)] border border-[var(--mp-border)]" title="${ar.enActivosCriticos} equipo(s) en el catálogo de activos críticos">${ar.enActivosCriticos} activos críticos</span>` : ''}
+              ${ar.enActivosCriticos > 0 ? `<span class="px-1.5 py-0.5 rounded-sm text-[9px] font-bold bg-[var(--mp-accent-bg)] text-[var(--mp-text)] border border-[var(--mp-border)]" title="${ar.enActivosCriticos} equipo(s) en el catálogo de activos críticos">${ar.enActivosCriticos} activos críticos</span>` : ''}
             </div>
             <p class="text-[10px] text-slate-500 truncate mt-0.5" title="${escapeHtml(ar.proceso)}">${escapeHtml(ar.proceso)}</p>
           </div>
@@ -1117,15 +1117,15 @@ function renderConsolidadoTable(allEquipments) {
         ? `<span title="Sin datos de ciclo, aceite ni vibración desde ${escapeHtml(formatDateDisplay(item.ultimoDatoIso))} (más de 12 meses). Usa «En servicio» si está operando." class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-500 border border-slate-300"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By · sin datos &gt;12 m</span>`
         : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-500 border border-slate-300"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By / F/S</span>';
       rowTint = 'bg-slate-50 text-slate-500 opacity-75 hover:opacity-100';
-      restBadge = '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold mono text-[11px]">En pausa</span>';
+      restBadge = '<span class="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-500 font-semibold mono text-[11px]">En pausa</span>';
     } else if (item.status === 'VENCIDO') {
       badge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-circle-exclamation"></i> Vencido</span>';
       rowTint = 'bg-rose-50 hover:bg-rose-100';
-      restBadge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold mono">${item.diasRestantes} d</span>`;
+      restBadge = `<span class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-700 font-bold mono">${item.diasRestantes} d</span>`;
     } else if (item.status === 'PROXIMO') {
       badge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-clock"></i> Próximo</span>';
       rowTint = 'bg-amber-50 hover:bg-amber-100';
-      restBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-bold mono">+${item.diasRestantes} d</span>`;
+      restBadge = `<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 font-bold mono">+${item.diasRestantes} d</span>`;
     } else if (item.status === 'ALDIA') {
       badge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-check"></i> Al día</span>';
       restBadge = `<span class="text-emerald-700 font-semibold mono">+${item.diasRestantes} d</span>`;
@@ -1134,7 +1134,7 @@ function renderConsolidadoTable(allEquipments) {
     }
 
     const critIcon = item.critico
-      ? `<span title="Equipo Crítico" class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.isStandBy ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-orange-100 text-orange-700 border border-orange-200'}">CRÍTICO</span>`
+      ? `<span title="Equipo Crítico" class="ml-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${item.isStandBy ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-orange-100 text-orange-700 border border-orange-200'}">CRÍTICO</span>`
       : '';
 
     const rawEqCfg = eqConfig[item.equipo] || {};
@@ -1165,32 +1165,32 @@ function renderConsolidadoTable(allEquipments) {
         : (item.lastMotivo ? `<span class="text-slate-500 italic">${escapeHtml(item.lastMotivo)}</span>` : '<span class="text-slate-500">—</span>'));
 
     const standByBtn = item.isStandBy
-      ? `<button onclick="toggleStandBy(${jsArg(item.equipo)}, false)" title="Reactivar equipo (volver a en servicio)" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-700 border border-sky-200 text-[11px] font-semibold">
+      ? `<button onclick="toggleStandBy(${jsArg(item.equipo)}, false)" title="Reactivar equipo (volver a en servicio)" class="px-2 py-1 rounded-sm bg-sky-100 hover:bg-sky-200 text-sky-700 border border-sky-200 text-[11px] font-semibold">
            <i class="fa-solid fa-play"></i>
          </button>`
-      : `<button onclick="toggleStandBy(${jsArg(item.equipo)}, true)" title="Dejar en Stand By / Fuera de Línea (Plomo)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 text-[11px]">
+      : `<button onclick="toggleStandBy(${jsArg(item.equipo)}, true)" title="Dejar en Stand By / Fuera de Línea (Plomo)" class="px-2 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 text-[11px]">
            <i class="fa-solid fa-power-off"></i>
          </button>`;
 
-    const omQuickLink = `<a href="./informes-om.html?mh=${encodeURIComponent(item.equipo)}" title="Abrir Informe Técnico OM para ${escapeHtml(item.equipo)}" class="inline-flex items-center justify-center px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold">
+    const omQuickLink = `<a href="./informes-om.html?mh=${encodeURIComponent(item.equipo)}" title="Abrir Informe Técnico OM para ${escapeHtml(item.equipo)}" class="inline-flex items-center justify-center px-2 py-1 rounded-sm bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold">
       <i class="fa-solid fa-file-shield"></i>
     </a>`;
 
     const cycleCellContent = editable
       ? `<input type="number" min="${CYCLE_MIN}" max="${CYCLE_MAX}" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''}
             onchange="quickUpdateCycle(${jsArg(item.equipo)}, this.value)"
-            class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded border ${item.isStandBy ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-50 border-purple-300 text-purple-700' : 'bg-white border-slate-200 text-slate-900')} focus:outline-none focus:border-blue-500"
+            class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded-sm border ${item.isStandBy ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-50 border-purple-300 text-purple-700' : 'bg-white border-slate-200 text-slate-900')} focus:outline-hidden focus:border-blue-500"
             title="Modificar días de ciclo para este equipo" />`
-      : `<span class="mono font-bold text-xs px-2 py-0.5 rounded ${item.isSeguimiento ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'text-slate-800'}">${item.cycleDays}D</span>`;
+      : `<span class="mono font-bold text-xs px-2 py-0.5 rounded-sm ${item.isSeguimiento ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'text-slate-800'}">${item.cycleDays}D</span>`;
 
     const actionsCell = editable
       ? `<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
           ${omQuickLink}
           ${standByBtn}
-          <button onclick="markMeasuredToday(${jsArg(item.equipo)}, ${jsArg(item.area)})" title="Marcar medido en fecha de corte (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+          <button onclick="markMeasuredToday(${jsArg(item.equipo)}, ${jsArg(item.area)})" title="Marcar medido en fecha de corte (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
             <i class="fa-solid fa-check"></i>
           </button>
-          <button onclick="openEditModal(${jsArg(item.equipo)})" title="Configurar seguimiento, estado y nota" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px]">
+          <button onclick="openEditModal(${jsArg(item.equipo)})" title="Configurar seguimiento, estado y nota" class="px-2 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px]">
             <i class="fa-solid fa-pen"></i>
           </button>
         </td>`
@@ -1198,7 +1198,7 @@ function renderConsolidadoTable(allEquipments) {
 
     const sapEntry = sapCruceSemana.porEquipo[item.equipo] || null;
     const sapWeekChip = sapEntry
-      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${sapChipStyle[sapEntry.estadoCruce] || 'bg-slate-100 text-slate-600 border-slate-200'}" title="Cruce ${escapeHtml(sapEntry.semana)}: ${escapeHtml(sapEntry.detalleEstado)}">SAP: ${escapeHtml(sapEntry.estadoCruce === 'NO_MEDIDO' && sapEntry.tieneReprog ? 'REPROG' : sapEntry.etiquetaEstado)}</span>`
+      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-bold border ${sapChipStyle[sapEntry.estadoCruce] || 'bg-slate-100 text-slate-600 border-slate-200'}" title="Cruce ${escapeHtml(sapEntry.semana)}: ${escapeHtml(sapEntry.detalleEstado)}">SAP: ${escapeHtml(sapEntry.estadoCruce === 'NO_MEDIDO' && sapEntry.tieneReprog ? 'REPROG' : sapEntry.etiquetaEstado)}</span>`
       : '';
 
     return `
@@ -1294,8 +1294,8 @@ function renderHistorial() {
       <td class="py-2 px-3 text-slate-500 max-w-[260px] truncate" title="${escapeHtml(r.ac)}">${escapeHtml(r.ac)}</td>
       <td class="py-2 px-3 text-center">
         ${r.r === 1
-          ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">✓ Realizado</span>'
-          : '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Pendiente</span>'}
+          ? '<span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 font-bold text-[10px]">✓ Realizado</span>'
+          : '<span class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Pendiente</span>'}
       </td>
       <td class="py-2 px-3 mono text-slate-700">${r.fe ? escapeHtml(formatDateDisplay(r.fe)) : '—'}</td>
       <td class="py-2 px-3 text-slate-500 italic max-w-[240px] truncate" title="${escapeHtml(r.m)}">${escapeHtml(r.m || '—')}</td>

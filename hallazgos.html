@@ -186,17 +186,17 @@
       <div id="filtersBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-          <input type="text" id="searchInput" placeholder="Buscar equipo, componente, aviso, falla o seguimiento..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="searchInput" placeholder="Buscar equipo, componente, aviso, falla o seguimiento..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
-          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
-          <select id="origenFilter" aria-label="Filtrar por origen" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="origenFilter" aria-label="Filtrar por origen" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todos los orígenes</option>
             <option value="TERRENO">Terreno / inspección</option>
             <option value="PLATAFORMA">Plataforma de análisis</option>
@@ -206,7 +206,7 @@
         </div>
 
         <div>
-          <select id="sevFilter" aria-label="Filtrar por severidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="sevFilter" aria-label="Filtrar por severidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todas las severidades</option>
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA">🟠 Alta (Alarma)</option>
@@ -215,7 +215,7 @@
         </div>
 
         <div>
-          <select id="techFilter" aria-label="Filtrar por técnica" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="techFilter" aria-label="Filtrar por técnica" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todas las técnicas</option>
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
@@ -226,7 +226,7 @@
         </div>
 
         <div>
-          <select id="sortFilter" aria-label="Ordenar hallazgos" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="sortFilter" aria-label="Ordenar hallazgos" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="RECIENTES" selected>Orden: Más recientes primero</option>
             <option value="CRITICIDAD">Orden: Más críticos primero</option>
             <option value="SEGUIMIENTO">Orden: Próximo seguimiento</option>
@@ -282,7 +282,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="text-[11px] font-semibold text-slate-500" for="analysisPeriod">Periodo:</label>
-            <select id="analysisPeriod" onchange="setAnalysisPeriod(this.value)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500">
+            <select id="analysisPeriod" onchange="setAnalysisPeriod(this.value)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden focus:border-sky-500">
               <option value="ALL">Todo el histórico</option>
               <option value="12">Últimos 12 meses</option>
               <option value="6">Últimos 6 meses</option>
@@ -305,8 +305,8 @@
               <p id="trendSubtitle" class="text-xs text-slate-500 mt-0.5">Hallazgos detectados vs. resueltos en los últimos 6 meses.</p>
             </div>
             <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
-              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Detectados</span>
-              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Resueltos</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-xs bg-sky-500"></span>Detectados</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Resueltos</span>
             </div>
           </div>
           <div id="trendChart" class="space-y-3"></div>
@@ -367,7 +367,7 @@
 
   
   <!-- MODAL: MINUTA GERENCIA DESDE PANTALLAZO WHATSAPP (OCR) -->
-  <div id="gerenciaModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="gerenciaModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl my-8">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -395,7 +395,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-500 mb-1">Texto extraído / editado del chat:</label>
-            <textarea id="ocrTextResult" rows="7" placeholder="El texto detectado aparecerá aquí, o puedes escribir/pegar notas directas..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3 text-xs text-slate-700 mono focus:outline-none focus:border-sky-500"></textarea>
+            <textarea id="ocrTextResult" rows="7" placeholder="El texto detectado aparecerá aquí, o puedes escribir/pegar notas directas..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3 text-xs text-slate-700 mono focus:outline-hidden focus:border-sky-500"></textarea>
           </div>
           <button onclick="generateGerenciaReportFromText()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-file-lines"></i>
@@ -410,7 +410,7 @@
               <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Vista previa (minuta jefatura)</span>
               <span class="text-[10px] text-slate-500 mono">Mina Los Colorados</span>
             </div>
-            <textarea id="gerenciaReportOutput" aria-label="Vista previa de la minuta para jefatura" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
+            <textarea id="gerenciaReportOutput" aria-label="Vista previa de la minuta para jefatura" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-hidden resize-none" readonly></textarea>
           </div>
           <div class="flex gap-2">
             <button onclick="copyGerenciaReport()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5">
@@ -427,7 +427,7 @@
   </div>
 
   <!-- MODAL: NUEVO / EDITAR HALLAZGO -->
-  <div id="findingModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="findingModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 id="findingModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -445,7 +445,7 @@
             <span class="text-[10px] text-slate-500">Autocompleta equipo, componente y severidad</span>
           </label>
           <div class="flex gap-2">
-            <textarea id="waQuickParse" rows="2" placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-lg p-2 text-xs text-slate-700 mono focus:outline-none focus:border-sky-500"></textarea>
+            <textarea id="waQuickParse" rows="2" placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-lg p-2 text-xs text-slate-700 mono focus:outline-hidden focus:border-sky-500"></textarea>
             <button type="button" onclick="parseWhatsappMessage()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition whitespace-nowrap self-end shadow-md">
               <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Analizar
             </button>
@@ -454,21 +454,21 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Código equipo *</label>
-          <input type="text" id="fEquipo" list="eqList" oninput="autoFillArea(this.value)" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fEquipo" list="eqList" oninput="autoFillArea(this.value)" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           <datalist id="eqList"></datalist>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Área *</label>
-          <input type="text" id="fArea" placeholder="Ej: AR50" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fArea" placeholder="Ej: AR50" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Componente / posición *</label>
-          <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Técnica / especialidad</label>
-          <select id="fTecnica" aria-label="Técnica o especialidad" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fTecnica" aria-label="Técnica o especialidad" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
             <option value="Ultrasonido / END">Ultrasonido / END</option>
@@ -479,7 +479,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Origen del hallazgo *</label>
-          <select id="fOrigen" aria-label="Origen del hallazgo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fOrigen" aria-label="Origen del hallazgo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="TERRENO">Terreno / inspección en planta</option>
             <option value="PLATAFORMA">Plataforma de análisis</option>
             <option value="SAP">Aviso SAP / OM</option>
@@ -489,7 +489,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Severidad</label>
-          <select id="fSeveridad" aria-label="Severidad" onchange="applySeveritySuggestion()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fSeveridad" aria-label="Severidad" onchange="applySeveritySuggestion()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA" selected>🟠 Alta (Alarma)</option>
             <option value="MEDIA">🟡 Media (Observación)</option>
@@ -498,22 +498,22 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Aviso SAP (A1/A2) / OM</label>
-          <input type="text" id="fAviso" placeholder="Ej: A1 15984133" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fAviso" placeholder="Ej: A1 15984133" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha detección *</label>
-          <input type="date" id="fFechaDeteccion" aria-label="Fecha de detección" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          <input type="date" id="fFechaDeteccion" aria-label="Fecha de detección" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Frecuencia seguimiento (días)</label>
           <div class="flex flex-wrap gap-1.5">
-            <input type="number" id="fFreqDias" aria-label="Frecuencia de seguimiento en días" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
-            <button type="button" onclick="setFollowFreq(3)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">3D</button>
-            <button type="button" onclick="setFollowFreq(7)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">7D</button>
-            <button type="button" onclick="setFollowFreq(15)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">15D</button>
-            <button type="button" onclick="setFollowFreq(30)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">30D</button>
+            <input type="number" id="fFreqDias" aria-label="Frecuencia de seguimiento en días" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
+            <button type="button" onclick="setFollowFreq(3)" class="px-1.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">3D</button>
+            <button type="button" onclick="setFollowFreq(7)" class="px-1.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">7D</button>
+            <button type="button" onclick="setFollowFreq(15)" class="px-1.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">15D</button>
+            <button type="button" onclick="setFollowFreq(30)" class="px-1.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">30D</button>
           </div>
           <p class="text-[10px] text-slate-500 mt-1">
             Sugerido: crítica <span id="freqHintCritica">3</span>D · Alta <span id="freqHintAlta">7</span>D · Media <span id="freqHintMedia">15</span>D.
@@ -523,12 +523,12 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo seguimiento *</label>
-          <input type="date" id="fProximoSeg" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-blue-500" />
+          <input type="date" id="fProximoSeg" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Modo de falla (ISO 14224)</label>
-          <select id="fModoFalla" aria-label="Modo de falla ISO 14224" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fModoFalla" aria-label="Modo de falla ISO 14224" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="">Sin clasificar</option>
             <option value="Rodamiento / Descanso">Rodamiento / Descanso</option>
             <option value="Desalineación">Desalineación</option>
@@ -546,7 +546,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Criticidad de proceso</label>
-          <select id="fCriticidadProceso" aria-label="Criticidad de proceso" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fCriticidadProceso" aria-label="Criticidad de proceso" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="A">A · Crítico planta (sin respaldo)</option>
             <option value="B" selected>B · Importante</option>
             <option value="C">C · Con respaldo</option>
@@ -555,12 +555,12 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Ventana de parada</label>
-          <input type="text" id="fVentanaParada" placeholder="Ej: Parada Próxima / Mantención Mayor" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fVentanaParada" placeholder="Ej: Parada Próxima / Mantención Mayor" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Condición operacional</label>
-          <select id="fCondicionOp" aria-label="Condición operacional" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="fCondicionOp" aria-label="Condición operacional" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="PLENA_CARGA">Plena carga</option>
             <option value="CARGA_PARCIAL">Carga parcial</option>
             <option value="VACIO">En vacío</option>
@@ -570,11 +570,11 @@
 
         <div class="sm:col-span-2">
           <label class="block text-xs font-semibold text-slate-500 mb-1">Lectura inicial As-Found (antes de intervenir)</label>
-          <input type="text" id="fValorAntes" placeholder="Ej: 11.2 mm/s RMS · 88 °C · ISO 22/19/16" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fValorAntes" placeholder="Ej: 11.2 mm/s RMS · 88 °C · ISO 22/19/16" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <label class="sm:col-span-3 flex items-start gap-2.5 bg-sky-50 border border-sky-200 rounded-xl p-3 cursor-pointer">
-          <input type="checkbox" id="fSyncCiclos" checked class="mt-0.5 rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500" />
+          <input type="checkbox" id="fSyncCiclos" checked class="mt-0.5 rounded-sm bg-white border-slate-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-[11px] text-sky-800 leading-relaxed">
             <strong class="font-bold">Crear / actualizar seguimiento automático en control de ciclos.</strong>
             Mientras el hallazgo esté activo, el equipo aparecerá en seguimiento con esta frecuencia y una nota con la última observación. Al resolverlo, el ciclo vuelve a 30D si no quedan otros hallazgos activos.
@@ -583,12 +583,12 @@
 
         <div class="sm:col-span-3">
           <label class="block text-xs font-semibold text-slate-500 mb-1">Descripción del hallazgo / parámetro medido *</label>
-          <textarea id="fDescripcion" rows="2" placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
+          <textarea id="fDescripcion" rows="2" placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500"></textarea>
         </div>
 
         <div class="sm:col-span-3">
           <label class="block text-xs font-semibold text-slate-500 mb-1">Acción recomendada / plan de seguimiento</label>
-          <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <!-- EVIDENCIA MULTIMEDIA (MÚLTIPLES FOTOS Y VIDEOS COMPRIMIDOS) -->
@@ -622,7 +622,7 @@
   </div>
 
   <!-- MODAL: DETALLE DE HALLAZGO -->
-  <div id="findingDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="findingDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
@@ -636,7 +636,7 @@
   </div>
 
   <!-- MODAL: MARCAR PROBLEMA RESUELTO -->
-  <div id="resolveModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="resolveModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -652,7 +652,7 @@
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Trabajo realizado / cierre técnico *</label>
-        <textarea id="rNotaCierre" rows="3" placeholder="Ej: Cambio de rodamiento polea P5 en parada programada, valores normales (1.8 mm/s RMS)." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"></textarea>
+        <textarea id="rNotaCierre" rows="3" placeholder="Ej: Cambio de rodamiento polea P5 en parada programada, valores normales (1.8 mm/s RMS)." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-hidden focus:border-emerald-500"></textarea>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3">
         <div class="sm:col-span-2 text-[11px] font-bold text-slate-700">Verificación post-intervención (As-Found → As-Left) &amp; ROI</div>
@@ -677,7 +677,7 @@
           <input type="number" id="rHorasEvitadas" min="0" max="500" step="1" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono" />
         </div>
         <label class="sm:col-span-2 flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-          <input type="checkbox" id="rFallaEvitada" checked class="rounded border-slate-300 text-emerald-600" />
+          <input type="checkbox" id="rFallaEvitada" checked class="rounded-sm border-slate-300 text-emerald-600" />
           <span>Contabilizar como <strong>falla evitada</strong> en el módulo Confiabilidad y ROI</span>
         </label>
       </div>
@@ -689,7 +689,7 @@
   </div>
 
   <!-- MODAL: DETALLE DE ÁREA -->
-  <div id="areaDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="areaDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-4xl w-full p-6 space-y-4 shadow-2xl my-8">
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
@@ -703,7 +703,7 @@
   </div>
 
   <!-- MODAL: CONFIGURAR FRECUENCIAS SUGERIDAS -->
-  <div id="freqConfigModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="freqConfigModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -718,17 +718,17 @@
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold text-rose-700 mb-1">🔴 Crítica</label>
-          <input type="number" id="cfgFreqCritica" aria-label="Frecuencia para severidad crítica, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-rose-400" />
+          <input type="number" id="cfgFreqCritica" aria-label="Frecuencia para severidad crítica, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-rose-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
         <div>
           <label class="block text-xs font-semibold text-amber-700 mb-1">🟠 Alta</label>
-          <input type="number" id="cfgFreqAlta" aria-label="Frecuencia para severidad alta, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-amber-400" />
+          <input type="number" id="cfgFreqAlta" aria-label="Frecuencia para severidad alta, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-amber-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
         <div>
           <label class="block text-xs font-semibold text-sky-700 mb-1">🟡 Media</label>
-          <input type="number" id="cfgFreqMedia" aria-label="Frecuencia para severidad media, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-400" />
+          <input type="number" id="cfgFreqMedia" aria-label="Frecuencia para severidad media, en días" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-sky-400" />
           <span class="text-[10px] text-slate-500">días</span>
         </div>
       </div>
@@ -745,7 +745,7 @@
   </div>
 
   <!-- MODAL: ELEGIR QUÉ HALLAZGOS VAN AL PDF -->
-  <div id="pdfSelModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="pdfSelTitulo">
+  <div id="pdfSelModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="pdfSelTitulo">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 id="pdfSelTitulo" class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -819,7 +819,7 @@
   </div>
 
   <!-- MODAL: REGISTRAR SEGUIMIENTO -->
-  <div id="followupModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+  <div id="followupModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-8">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -832,16 +832,16 @@
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de control *</label>
-          <input type="date" id="fuFecha" aria-label="Fecha de control" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
+          <input type="date" id="fuFecha" aria-label="Fecha de control" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-sky-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo seguimiento</label>
-          <input type="date" id="fuProxima" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-sky-500" />
+          <input type="date" id="fuProxima" aria-label="Próximo seguimiento" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-hidden focus:border-sky-500" />
         </div>
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Observación / parámetro observado *</label>
-        <textarea id="fuNota" rows="3" placeholder="Ej: Se controla temperatura, se mantiene en 96 °C sin aumento. Se solicita inspección de lubricación..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"></textarea>
+        <textarea id="fuNota" rows="3" placeholder="Ej: Se controla temperatura, se mantiene en 96 °C sin aumento. Se solicita inspección de lubricación..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-hidden focus:border-sky-500"></textarea>
         <p class="text-[10px] text-slate-500 mt-1">Quedará guardado en la memoria del hallazgo y se reflejará en la nota de Control de Ciclos.</p>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -852,7 +852,7 @@
   </div>
 
   <!-- MODAL: VER FOTO AMPLIADA -->
-  <div id="photoViewerModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModal('photoViewerModal')">
+  <div id="photoViewerModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModal('photoViewerModal')">
     <div class="max-w-4xl w-full bg-[#F4F6F8] border border-slate-200 rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between">
         <h4 id="pvTitle" class="text-sm font-bold text-slate-900"></h4>
@@ -864,7 +864,7 @@
   </div>
 
   <!-- MODAL: HISTORIAL POR EQUIPO -->
-  <div id="eqHistModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="eqHistModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
@@ -878,7 +878,7 @@
   </div>
 
   <!-- MODAL: REPORTE WHATSAPP -->
-  <div id="waModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="waModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -887,7 +887,7 @@
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('waModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <textarea id="waText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-none"></textarea>
+      <textarea id="waText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-hidden"></textarea>
       <div class="flex justify-end gap-2">
         <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
         <button onclick="copyWaText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2">

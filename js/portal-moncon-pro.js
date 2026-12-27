@@ -65,7 +65,7 @@ function mountPortalWidgets() {
       <label for="proMhSearch" class="sr-only">Buscar equipo MH para abrir su Centro 360°</label>
       <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar equipo (ej. 2712, MH-2712 o 5101)…"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proMhResults"
-        class="w-full rounded-md bg-[var(--mp-surface-2)] border border-[var(--mp-border)] px-3 py-2 text-xs font-bold uppercase text-[var(--mp-text)] focus:outline-none focus:border-sky-500" />
+        class="w-full rounded-md bg-[var(--mp-surface-2)] border border-[var(--mp-border)] px-3 py-2 text-xs font-bold uppercase text-[var(--mp-text)] focus:outline-hidden focus:border-sky-500" />
       <div id="proMhResults" role="listbox" aria-label="Equipos encontrados" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-md bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
       <p id="proMhStatus" class="sr-only" role="status" aria-live="polite"></p>
     </div>
@@ -88,7 +88,7 @@ function mountPortalWidgets() {
   // Modal Hoja de Vida 360°
   const modal = document.createElement('div');
   modal.id = 'proAsset360Modal';
-  modal.className = 'fixed inset-0 z-[85] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
+  modal.className = 'fixed inset-0 z-[85] hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4';
   modal.innerHTML = `
     <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
@@ -162,7 +162,7 @@ function mountPortalWidgets() {
           <div class="font-bold text-slate-900 text-xs">${esc(op.mh)}</div>
           <div class="text-[11px] text-slate-500 truncate">${esc(op.enIndice ? (op.descripcion || 'Abrir centro 360°') : 'Abrir Centro 360° de este código')}</div>
         </div>
-        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">${esc(op.area || '—')}</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700 shrink-0">${esc(op.area || '—')}</span>
       `;
       item.addEventListener('mousedown', (e) => e.preventDefault());
       item.addEventListener('click', () => abrir(op.mh));
@@ -298,7 +298,7 @@ function renderMonconProAnalytics() {
             <span class="font-bold text-white">${esc(eq)}</span>
             <span class="text-[11px] text-slate-400 ml-1.5 truncate">${esc(last.area || '')}</span>
           </div>
-          <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">${list.length} hallazgos</span>
+          <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-sm bg-rose-500/20 text-rose-300">${list.length} hallazgos</span>
         `;
         row.addEventListener('click', () => openAsset360(eq));
         baList.appendChild(row);

@@ -333,12 +333,12 @@ html[data-skin="hark"] a.bg-\[\#0B5FA5\] {
  * Los chips de estado (.mp-chip) son etiquetas, no controles: quedan igual. */
 html[data-skin="hark"] .mp-btn,
 html[data-skin="hark"] .quick-pill,
-html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]) {
+html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]) {
   border-radius: 999px !important;
 }
 
 html[data-skin="hark"] :is(.mp-btn, .quick-pill, .dia-btn):not(:where(table, .mp-table-wrap, .table-wrap) *),
-html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]):not(:where(table, .mp-table-wrap, .table-wrap) *) {
+html[data-skin="hark"] :is(button, a[role="button"], label[role="button"]):is(.rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-full, [class*="rounded-["]):not(:where(table, .mp-table-wrap, .table-wrap) *) {
   min-height: 44px;
   min-width: 44px;
   padding-inline: max(16px, 1em);
@@ -429,8 +429,8 @@ html[data-skin="hark"] .rounded-3xl {
   border-radius: 28px !important;
 }
 
+html[data-skin="hark"] .shadow-xs,
 html[data-skin="hark"] .shadow-sm,
-html[data-skin="hark"] .shadow,
 html[data-skin="hark"] .shadow-md,
 html[data-skin="hark"] .shadow-lg,
 html[data-skin="hark"] .shadow-xl {
@@ -1640,7 +1640,7 @@ html[data-skin="hark"] :is(h2, h3) > i.fa-solid:first-child {
  * claro (#1d1d1f sobre #e8e8ea ≈ 14:1) y oscuro (#f5f4f2 sobre #2a2826 ≈ 13:1).
  * ============================================================================ */
 html[data-skin="hark"] #coLinkRufRul,
-html[data-skin="hark"] :is(.rounded, .rounded-md, .rounded-lg):not([class*="mp-chip--"]):is([class~="bg-cyan-50"], [class~="bg-sky-50"], [class~="bg-blue-50"], [class~="bg-indigo-50"], [class~="bg-cyan-100"], [class~="bg-sky-100"], [class~="bg-blue-100"], [class~="bg-indigo-100"]):is([class*="text-cyan-"], [class*="text-sky-"], [class*="text-blue-"], [class*="text-indigo-"]) {
+html[data-skin="hark"] :is(.rounded-sm, .rounded-md, .rounded-lg):not([class*="mp-chip--"]):is([class~="bg-cyan-50"], [class~="bg-sky-50"], [class~="bg-blue-50"], [class~="bg-indigo-50"], [class~="bg-cyan-100"], [class~="bg-sky-100"], [class~="bg-blue-100"], [class~="bg-indigo-100"]):is([class*="text-cyan-"], [class*="text-sky-"], [class*="text-blue-"], [class*="text-indigo-"]) {
   background: var(--hark-tint) !important;
   border-color: transparent !important;
   color: var(--hark-text) !important;

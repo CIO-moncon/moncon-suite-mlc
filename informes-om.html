@@ -162,7 +162,7 @@
         <div class="lg:col-span-1">
           <label for="mhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código equipo (MH) *</label>
           <div class="relative">
-            <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
             <datalist id="mhDatalist"></datalist>
           </div>
           <p id="mhStatusHint" class="text-[10px] text-slate-500 mt-1">Regla MH: MH + 3–6 dígitos + letra opcional</p>
@@ -171,7 +171,7 @@
         <!-- Área -->
         <div class="lg:col-span-1">
           <label for="areaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área planta *</label>
-          <select id="areaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="areaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="">Seleccionar área…</option>
           </select>
         </div>
@@ -179,13 +179,13 @@
         <!-- Descripción Equipo -->
         <div class="lg:col-span-2">
           <label for="equipoDescInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción / tag operacional</label>
-          <input id="equipoDescInput" type="text" placeholder="Ej. Correa Transportadora Alimentación Primaria" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="equipoDescInput" type="text" placeholder="Ej. Correa Transportadora Alimentación Primaria" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <!-- N° OM SAP -->
         <div class="lg:col-span-1">
           <label for="omInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° OM SAP *</label>
-          <input id="omInput" list="omDatalist" type="text" placeholder="Ej. 31725905" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          <input id="omInput" list="omDatalist" type="text" placeholder="Ej. 31725905" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           <datalist id="omDatalist"></datalist>
           <p id="omSapMatchBadge" class="text-[10px] text-slate-500 mt-1">Vinculación automática con Control SAP</p>
         </div>
@@ -193,22 +193,22 @@
         <!-- Fecha Inspección -->
         <div class="lg:col-span-1">
           <label for="fechaInspeccionInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha inspección *</label>
-          <input id="fechaInspeccionInput" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          <input id="fechaInspeccionInput" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label for="avisoSapInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° Aviso SAP (opcional)</label>
-          <input id="avisoSapInput" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          <input id="avisoSapInput" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
         </div>
         <div>
           <label for="analistaInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Analista / Inspector</label>
-          <input id="analistaInput" type="text" placeholder="Nombre del analista" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="analistaInput" type="text" placeholder="Nombre del analista" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
         <div>
           <label for="condicionOperacionalInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Condición operacional / carga</label>
-          <input id="condicionOperacionalInput" type="text" placeholder="Ej. En servicio · 100% carga nominal" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="condicionOperacionalInput" type="text" placeholder="Ej. En servicio · 100% carga nominal" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
       </div>
 
@@ -219,7 +219,7 @@
           <p id="firmaInspectorAviso" class="text-[11px] text-slate-500">Firma con el dedo o el mouse. No se guarda en la base de datos.</p>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input id="firmaInspectorRecordar" type="checkbox" class="rounded border-slate-300" />
+              <input id="firmaInspectorRecordar" type="checkbox" class="rounded-sm border-slate-300" />
               <span>Recordar en este equipo</span>
             </label>
             <button id="firmaInspectorLimpiar" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">Borrar firma</button>
@@ -242,10 +242,10 @@
             <i class="fa-solid fa-bolt text-sky-600 mr-1"></i>Activos registrados y estado en ciclo actual:
           </span>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="filterAssetsAreaSelect" aria-label="Filtrar activos por área real" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500">
+            <select id="filterAssetsAreaSelect" aria-label="Filtrar activos por área real" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Todas las áreas reales</option>
             </select>
-            <select id="filterAssetsCycleSelect" aria-label="Filtrar activos por estado en el ciclo actual" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500">
+            <select id="filterAssetsCycleSelect" aria-label="Filtrar activos por estado en el ciclo actual" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Ciclo: todos</option>
               <option value="PENDIENTE_EN_CICLO">⏳ Pendiente en ciclo</option>
               <option value="MEDIDO_EN_CICLO">✓ Medido en ciclo</option>
@@ -338,7 +338,7 @@
             <i class="fa-solid fa-ban text-slate-500"></i>
             <span>Equipo no medido</span>
           </button>
-          <button id="btnAddComponent" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center gap-1.5 shadow-sm">
+          <button id="btnAddComponent" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center gap-1.5 shadow-xs">
             <i class="fa-solid fa-plus"></i>
             <span>Agregar componente</span>
           </button>
@@ -387,7 +387,7 @@
         </div>
       </div>
 
-      <textarea id="resumenEjecutivoInput" rows="3" placeholder="Ej. Equipo operando dentro de parámetros normales tras monitoreo de vibraciones y termografía. Se recomienda continuar con plan de monitoreo mensual..." class="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
+      <textarea id="resumenEjecutivoInput" rows="3" placeholder="Ej. Equipo operando dentro de parámetros normales tras monitoreo de vibraciones y termografía. Se recomienda continuar con plan de monitoreo mensual..." class="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500"></textarea>
 
       <div id="validationAlertBox" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1">
         <p class="font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Completa los campos obligatorios antes de emitir el PDF:</p>
@@ -396,7 +396,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-          <input id="autoSyncSapCheck" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <input id="autoSyncSapCheck" type="checkbox" class="rounded-sm border-slate-300 text-emerald-600 focus:ring-emerald-500" />
           <span>Marcar automáticamente <strong>Adjunto OK</strong> en Control SAP (<code class="mono">moncon_control_sap_v1</code>) al emitir</span>
         </label>
 
@@ -445,11 +445,11 @@
             <p class="text-[11px] text-slate-500 mt-0.5">Base histórica usada para calcular variaciones % dentro de la línea base vigente</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="filterHistoryAreaSelect" aria-label="Filtrar historial por área" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-500">
+            <select id="filterHistoryAreaSelect" aria-label="Filtrar historial por área" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Todas las áreas</option>
             </select>
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
-              <input id="filterHistoryByMhCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600" />
+              <input id="filterHistoryByMhCheck" type="checkbox" checked class="rounded-sm border-slate-300 text-blue-600" />
               <span>Solo MH actual</span>
             </label>
             <span id="historyCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 mono">0</span>
@@ -498,7 +498,7 @@
       <form id="cloneForm" class="mt-4 space-y-4" autocomplete="off">
         <div>
           <label for="cloneSourceMh" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Equipo origen (MH existente) *</label>
-          <select id="cloneSourceMh" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500">
+          <select id="cloneSourceMh" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500">
             <option value="">Seleccionar MH a clonar…</option>
           </select>
         </div>
@@ -506,11 +506,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="cloneTargetMh" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nuevo código MH destino *</label>
-            <input id="cloneTargetMh" type="text" required placeholder="Ej. MH2402" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="cloneTargetMh" type="text" required placeholder="Ej. MH2402" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           </div>
           <div>
             <label for="cloneTargetArea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área planta *</label>
-            <select id="cloneTargetArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="cloneTargetArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="">Seleccionar área…</option>
             </select>
           </div>
@@ -518,7 +518,7 @@
 
         <div>
           <label for="cloneTargetDesc" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción nuevo equipo</label>
-          <input id="cloneTargetDesc" type="text" placeholder="Ej. Correa Alimentadora Línea 2" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="cloneTargetDesc" type="text" placeholder="Ej. Correa Alimentadora Línea 2" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
@@ -556,13 +556,13 @@
 
         <div>
           <label for="compNombre" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nombre del componente / punto *</label>
-          <input id="compNombre" type="text" required placeholder="Ej. Motor Principal Lado Acople / Reductor / Polea Motriz" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="compNombre" type="text" required placeholder="Ej. Motor Principal Lado Acople / Reductor / Polea Motriz" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="compTipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Técnica / tipo *</label>
-            <select id="compTipo" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="compTipo" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="vibracion">Vibración (mm/s RMS)</option>
               <option value="termografia">Termografía (°C)</option>
               <option value="ultrasonido">Ultrasonido (dB)</option>
@@ -572,18 +572,18 @@
           </div>
           <div>
             <label for="compUnidad" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Unidad de medición *</label>
-            <input id="compUnidad" type="text" required value="mm/s" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="compUnidad" type="text" required value="mm/s" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="compUmbralAlerta" class="block text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1">Umbral alerta (ámbar) *</label>
-            <input id="compUmbralAlerta" type="number" step="0.1" required value="4.5" class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-amber-500" />
+            <input id="compUmbralAlerta" type="number" step="0.1" required value="4.5" class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-amber-500" />
           </div>
           <div>
             <label for="compUmbralCritico" class="block text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-1">Umbral crítico (rojo) *</label>
-            <input id="compUmbralCritico" type="number" step="0.1" required value="7.1" class="w-full bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-rose-500" />
+            <input id="compUmbralCritico" type="number" step="0.1" required value="7.1" class="w-full bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-rose-500" />
           </div>
         </div>
 
@@ -623,17 +623,17 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="repFecha" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha de reemplazo *</label>
-            <input id="repFecha" type="date" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-indigo-500" />
+            <input id="repFecha" type="date" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-indigo-500" />
           </div>
           <div>
             <label for="repOm" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° OM de Cambio *</label>
-            <input id="repOm" type="text" required placeholder="Ej. 31725999" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-indigo-500" />
+            <input id="repOm" type="text" required placeholder="Ej. 31725999" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-hidden focus:border-indigo-500" />
           </div>
         </div>
 
         <div>
           <label for="repMotivo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Motivo técnico del reemplazo *</label>
-          <textarea id="repMotivo" rows="3" required placeholder="Ej. Cambio de motor principal por daño severo en rodamiento lado acople detectado en monitoreo predictivo." class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"></textarea>
+          <textarea id="repMotivo" rows="3" required placeholder="Ej. Cambio de motor principal por daño severo en rodamiento lado acople detectado en monitoreo predictivo." class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-900 focus:outline-hidden focus:border-indigo-500"></textarea>
         </div>
 
         <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

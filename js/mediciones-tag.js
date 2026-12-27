@@ -507,7 +507,7 @@ function renderTables() {
     const metricCols = visibleCols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
 
     const sectionEl = document.createElement('section');
-    sectionEl.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3';
+    sectionEl.className = 'bg-white border border-slate-200 rounded-2xl shadow-xs p-4 space-y-3';
 
     const rowsHtml = rows.map((row, rIdx) => {
       let tempActivaPorGrupo = {};
@@ -554,7 +554,7 @@ function renderTables() {
             : '';
           return `<td class="py-1.5 px-1 text-center align-top">
             <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-mtype="${col.type}" value="${escapeHtml(val)}" placeholder="S/M"
-              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
+              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500 ${ev.cls}" />
             ${prevTxt}
             <div class="mt-0.5" data-trend-slot="1">${trB}</div>
           </td>`;
@@ -562,7 +562,7 @@ function renderTables() {
         if (col.type === 'aviso') {
           return `<td class="py-1.5 px-1.5 text-center align-top">
             <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="${sugSap}"
-              class="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-center font-semibold text-amber-800 focus:outline-none focus:border-blue-500" />
+              class="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-center font-semibold text-amber-800 focus:outline-hidden focus:border-blue-500" />
           </td>`;
         }
         if (col.type === 'obs') {
@@ -570,7 +570,7 @@ function renderTables() {
           return `<td class="py-1.5 px-1.5 align-top">
             <div class="flex items-center gap-1 min-w-[165px]">
               <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-obs-open="1" data-row-label="${escapeHtml(rowIdLbl)}" value="${escapeHtml(val)}" placeholder="Observaciones..." readonly title="Haz clic para ver o editar la observación completa"
-                class="w-full cursor-pointer rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:border-blue-400 focus:outline-none focus:border-blue-500 truncate" />
+                class="w-full cursor-pointer rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:border-blue-400 focus:outline-hidden focus:border-blue-500 truncate" />
               <button type="button" data-obs-btn="1" data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-row-label="${escapeHtml(rowIdLbl)}" title="Abrir observación completa"
                 class="shrink-0 px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-600 border border-slate-200 text-[10px] transition">
                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
@@ -582,7 +582,7 @@ function renderTables() {
         const isNarrow = col.width === 'w-12' || /^(n°|items?|#)$/i.test(col.label);
         return `<td class="py-1.5 px-1.5 align-top">
           <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}"
-            class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" />
+            class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-hidden focus:border-blue-500" />
         </td>`;
       }).join('');
 
@@ -592,7 +592,7 @@ function renderTables() {
 
       const delBtn = `<td class="py-1.5 px-1 text-center align-top">
         <button type="button" data-del-sidx="${sIdx}" data-del-ridx="${rIdx}" title="Eliminar fila"
-          class="text-slate-400 hover:text-rose-600 p-1 rounded transition"><i class="fa-solid fa-xmark"></i></button>
+          class="text-slate-400 hover:text-rose-600 p-1 rounded-sm transition"><i class="fa-solid fa-xmark"></i></button>
       </td>`;
 
       return `<tr class="hover:bg-slate-50/80">${tds}${extraEstado}${delBtn}</tr>`;

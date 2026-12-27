@@ -107,7 +107,7 @@
               <i class="fa-solid fa-wave-square text-sky-600 mr-1.5"></i>1. Pantallazo de espectro FFT / forma de onda
             </h2>
             <p class="text-[11px] text-slate-500 mt-0.5">
-              Pega directamente con <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-bold mono">Ctrl + V</kbd>, arrastra una captura o sube desde archivo/cámara.
+              Pega directamente con <kbd class="px-1.5 py-0.5 rounded-sm bg-slate-100 border border-slate-300 text-[10px] font-bold mono">Ctrl + V</kbd>, arrastra una captura o sube desde archivo/cámara.
             </p>
           </div>
           <div class="flex items-center gap-2">
@@ -147,7 +147,7 @@
           </div>
 
           <div id="previewContainer" class="hidden w-full h-full flex flex-col items-center gap-2">
-            <img id="spectrumPreviewImg" alt="Vista previa del espectro FFT" class="max-h-[380px] w-auto object-contain rounded-lg border border-slate-200 shadow-sm bg-slate-950/5" />
+            <img id="spectrumPreviewImg" alt="Vista previa del espectro FFT" class="max-h-[380px] w-auto object-contain rounded-lg border border-slate-200 shadow-xs bg-slate-950/5" />
             <div class="flex flex-wrap items-center justify-between w-full gap-2 pt-1 text-[11px] text-slate-500">
               <span id="imageMetaInfo" class="mono font-semibold">—</span>
               <button id="btnZoomImage" type="button" class="text-sky-700 hover:underline font-semibold inline-flex items-center gap-1">
@@ -175,12 +175,12 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="mhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código equipo (MH) *</label>
-              <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+              <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
               <datalist id="mhDatalist"></datalist>
             </div>
             <div>
               <label for="colectorSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Equipo / plataforma</label>
-              <select id="colectorSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+              <select id="colectorSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
                 <option value="Dynamox">Dynamox (DynaLogger)</option>
                 <option value="SKF">SKF (@ptitude / Microlog)</option>
                 <option value="Fluke">Fluke (810 / vibraciones)</option>
@@ -203,7 +203,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="componenteInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Componente *</label>
-              <input id="componenteInput" list="componentesDatalist" type="text" placeholder="Ej. Motor Lado Acople" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500" />
+              <input id="componenteInput" list="componentesDatalist" type="text" placeholder="Ej. Motor Lado Acople" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500" />
               <datalist id="componentesDatalist">
                 <option value="Motor Principal Lado Acople"></option>
                 <option value="Motor Principal Lado Libre"></option>
@@ -218,7 +218,7 @@
             </div>
             <div>
               <label for="direccionSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Dirección de medición *</label>
-              <select id="direccionSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+              <select id="direccionSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
                 <option value="Horizontal">Horizontal (H)</option>
                 <option value="Vertical">Vertical (V)</option>
                 <option value="Axial">Axial (A)</option>
@@ -235,7 +235,7 @@
               <span id="freq1xBadge" class="text-[11px] font-bold text-sky-700 mono">1X = 24.67 Hz</span>
             </div>
             <div class="flex items-center gap-2">
-              <input id="rpmInput" type="number" min="1" max="30000" step="1" value="1480" class="glass-input w-32 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 mono mp-tabular focus:outline-none focus:border-cyan-500" />
+              <input id="rpmInput" type="number" min="1" max="30000" step="1" value="1480" class="glass-input w-32 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 mono mp-tabular focus:outline-hidden focus:border-cyan-500" />
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" data-rpm-preset="980" class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 mono transition">980</button>
                 <button type="button" data-rpm-preset="1480" class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 mono transition">1480</button>
@@ -248,13 +248,13 @@
           <!-- Notas adicionales -->
           <div>
             <label for="notasAnalistaInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Observaciones adicionales (opcional)</label>
-            <textarea id="notasAnalistaInput" rows="2" placeholder="Ej. Ruido metálico audible, temperatura en descanso 68°C, reciente cambio de acople..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
+            <textarea id="notasAnalistaInput" rows="2" placeholder="Ej. Ruido metálico audible, temperatura en descanso 68°C, reciente cambio de acople..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500"></textarea>
           </div>
         </div>
 
         <!-- BOTÓN ANALIZAR -->
         <div class="pt-3 border-t border-slate-200 space-y-2">
-          <button id="btnAnalyzeSpectrum" type="button" class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+          <button id="btnAnalyzeSpectrum" type="button" class="w-full py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-linear-to-r/srgb from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-brain"></i>
             <span id="btnAnalyzeLabel">Analizar espectro con Panch<span class="panchita-ia">I</span>t<span class="panchita-ia">A</span></span>
           </button>
@@ -469,7 +469,7 @@
           <!-- ACCIONES DE INTEGRACIÓN -->
           <div class="pt-4 border-t border-slate-200 space-y-3">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer" data-roles="administrador,analista">
-              <input id="updateAssetCritCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <input id="updateAssetCritCheck" type="checkbox" checked class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500" />
               <span>Actualizar criticidad del equipo en <code class="mono">activos_criticos/{MH}</code> al guardar</span>
             </label>
 
@@ -513,7 +513,7 @@
   </main>
 
   <!-- MODAL: ZOOM DE IMAGEN -->
-  <div id="imageZoomModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="imageZoomModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="relative max-w-[95vw] max-h-[92vh] flex flex-col items-end gap-2">
       <button type="button" data-close-modal="imageZoomModal" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" aria-label="Cerrar zoom">
         <i class="fa-solid fa-xmark"></i>

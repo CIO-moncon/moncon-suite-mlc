@@ -134,7 +134,7 @@ function setBadge(id, text, cls) {
   const el = $(id);
   if (!el) return;
   el.textContent = text;
-  el.className = `px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}`;
+  el.className = `px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${cls}`;
 }
 
 // Límite por defecto de una serie (centro-360-core): en mm/s es la frontera C/D ISO del equipo.
@@ -603,7 +603,7 @@ function renderAllVarsTableOnly() {
               <td class="py-1.5 px-2 text-right mono font-extrabold">${r.pct}%</td>
               <td class="py-1.5 px-2 text-right mono">${escapeHtml(r.rulTxt)}</td>
               <td class="py-1.5 px-2 whitespace-nowrap text-slate-500">${escapeHtml(r.lastFecha)}</td>
-              <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${r.estado}</span></td>
+              <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${badgeCls}">${r.estado}</span></td>
             </tr>`;
         }).join('')}
       </tbody>

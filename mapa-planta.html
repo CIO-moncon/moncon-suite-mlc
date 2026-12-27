@@ -264,7 +264,7 @@
             <i class="fa-solid fa-magnifying-glass mr-1 text-sky-600"></i>Buscar MH (salta al nivel y centra pin)
           </label>
           <div class="flex gap-1.5">
-            <input id="searchMhInput" list="mapMhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold uppercase mono focus:outline-none focus:border-sky-500" />
+            <input id="searchMhInput" list="mapMhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold uppercase mono focus:outline-hidden focus:border-sky-500" />
             <datalist id="mapMhDatalist"></datalist>
             <button id="btnGoToMh" type="button" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shrink-0">
               <i class="fa-solid fa-location-crosshairs mr-1"></i>Ubicar
@@ -274,14 +274,14 @@
 
         <div class="md:col-span-3">
           <label for="filterAreaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por área</label>
-          <select id="filterAreaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+          <select id="filterAreaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-sky-500">
             <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div class="md:col-span-3">
           <label for="filterCritSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por criticidad</label>
-          <select id="filterCritSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+          <select id="filterCritSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-sky-500">
             <option value="ALL">Todas las criticidades</option>
             <option value="CRITICO">🔴 Crítico</option>
             <option value="ALERTA">🟡 Alerta</option>
@@ -292,7 +292,7 @@
 
         <div class="md:col-span-3">
           <label for="filterDynamoxSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Capa sensores Dynamox</label>
-          <select id="filterDynamoxSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+          <select id="filterDynamoxSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-sky-500">
             <option value="ALL">Todos los activos</option>
             <option value="WITH_SENSORS">📡 Solo con sensores Dynamox</option>
             <option value="ONLINE">🟢 Cobertura 100% en línea</option>
@@ -326,13 +326,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
           <div class="sm:col-span-5">
             <label for="placeMhSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Equipo MH a posicionar</label>
-            <select id="placeMhSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold mono focus:outline-none focus:border-amber-500">
+            <select id="placeMhSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold mono focus:outline-hidden focus:border-amber-500">
               <option value="">Seleccionar equipo MH…</option>
             </select>
           </div>
           <div class="sm:col-span-3">
             <label for="placeLevelSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Nivel destino</label>
-            <select id="placeLevelSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-amber-500">
+            <select id="placeLevelSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-hidden focus:border-amber-500">
               <option value="3">Nivel +3 (altura superior)</option>
               <option value="2">Nivel +2 (plataformas)</option>
               <option value="1">Nivel +1 (elevado)</option>
@@ -343,7 +343,7 @@
           </div>
           <div class="sm:col-span-4 flex items-center gap-2">
             <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-              <input id="placeOnlyUnlocatedChk" type="checkbox" class="rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
+              <input id="placeOnlyUnlocatedChk" type="checkbox" class="rounded-sm border-amber-400 text-amber-600 focus:ring-amber-500" />
               <span>Solo sin ubicar</span>
             </label>
             <span id="placeInstructionPill" class="ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950">
@@ -418,7 +418,7 @@
 
         <div class="relative">
           <div id="plantMap" role="application" aria-label="Mapa interactivo multi-nivel de Mina Los Colorados"></div>
-          <div id="mapCursorCoords" class="absolute bottom-2.5 left-2.5 z-[500] px-2.5 py-1 rounded-md bg-slate-950/80 text-slate-100 text-[11px] mono backdrop-blur-sm border border-white/15 pointer-events-none">
+          <div id="mapCursorCoords" class="absolute bottom-2.5 left-2.5 z-[500] px-2.5 py-1 rounded-md bg-slate-950/80 text-slate-100 text-[11px] mono backdrop-blur-xs border border-white/15 pointer-events-none">
             Lat -28.29083 · lng -70.81222
           </div>
         </div>
@@ -471,7 +471,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <span id="detailMhCode" class="text-lg font-extrabold mono text-slate-900 block leading-none">MH----</span>
-                <p id="detailMhDesc" class="text-xs text-slate-600 mt-1 break-words">—</p>
+                <p id="detailMhDesc" class="text-xs text-slate-600 mt-1 wrap-break-word">—</p>
               </div>
               <span id="detailCritBadge" class="mp-chip mp-chip--neutral shrink-0">SIN DATOS</span>
             </div>
@@ -671,7 +671,7 @@
   </main>
 
   <!-- MODAL EXPEDIENTE COMPLETO DEL EQUIPO MH -->
-  <div id="expedienteModal" class="hidden fixed inset-0 z-[10000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="expedienteModal" class="hidden fixed inset-0 z-[10000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="expModalTitle" class="w-full max-w-2xl max-h-[88vh] rounded-2xl glass-card border-t-4 border-t-sky-600 flex flex-col overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200">
         <div>

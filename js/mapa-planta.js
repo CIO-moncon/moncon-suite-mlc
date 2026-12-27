@@ -1230,10 +1230,10 @@ function renderDetailPanel() {
       const gwTxt = dx.gateways.length ? dx.gateways.join(' · ') : 'Sin Gateway (Manual)';
       dxBox.innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">${dx.total} sensores</span>
-          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${dx.online} En Línea</span>
-          ${dx.manual ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">${dx.manual} Manual</span>` : ''}
-          ${dx.stale ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">${dx.stale} > 15d</span>` : ''}
+          <span class="px-2 py-0.5 rounded-sm bg-blue-100 text-blue-800 font-bold text-[10px]">${dx.total} sensores</span>
+          <span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-bold text-[10px]">${dx.online} En Línea</span>
+          ${dx.manual ? `<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 font-bold text-[10px]">${dx.manual} Manual</span>` : ''}
+          ${dx.stale ? `<span class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-800 font-bold text-[10px]">${dx.stale} > 15d</span>` : ''}
         </div>
         <div class="text-[11px] text-slate-600 space-y-0.5">
           <div><strong>Batería mín.:</strong> <span class="font-mono">${escapeHtml(batTxt)}</span>${dx.lowBat ? ` <span class="text-rose-600 font-semibold">(${dx.lowBat} ≤ 50% / sin estado)</span>` : ''}</div>
@@ -1596,7 +1596,7 @@ function renderAreaRankingTable(areaRows) {
 
   tbody.innerHTML = areaRows.map((r, idx) => {
     const sev = r.critico > 0 ? 'crit' : r.alerta > 0 ? 'warn' : 'ok';
-    const crown = idx === 0 && r.riesgo > 0 ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-extrabold uppercase">Más crítica</span>' : '';
+    const crown = idx === 0 && r.riesgo > 0 ? ' <span class="ml-1 px-1.5 py-0.5 rounded-sm bg-rose-600 text-white text-[9px] font-extrabold uppercase">Más crítica</span>' : '';
     return `
       <tr data-severity="${sev}" data-filter-area="${escapeHtml(r.area)}" class="cursor-pointer" title="Clic para filtrar el mapa por ${escapeHtml(r.area)}">
         <td class="num font-bold">${idx + 1}</td>

@@ -903,7 +903,7 @@ function openMappingModal() {
       return `
         <div>
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1" for="map_${field.key}">${escapeHtml(field.label)}</label>
-          <select id="map_${field.key}" data-map-field="${field.key}" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="map_${field.key}" data-map-field="${field.key}" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             ${options}
           </select>
         </div>
@@ -947,8 +947,8 @@ function renderMappingPreview() {
   tbody.innerHTML = rows.slice(0, 40).map((r) => {
     const p = r.payload;
     const upsertBadge = r.isUpdate
-      ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
-      : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">NUEVA</span>';
+      ? '<span class="px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
+      : '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 font-bold">NUEVA</span>';
     const est = ESTADO_META[p.estadoSAP] || ESTADO_META.PENDIENTE;
     const tipo = TIPO_META[p.tipoOrden] || TIPO_META.PMS_PROGRAMADO;
 
@@ -959,8 +959,8 @@ function renderMappingPreview() {
         <td class="py-1.5 px-2.5 mono">${escapeHtml(p.semanaPlanificada)}</td>
         <td class="py-1.5 px-2.5 font-bold mono">${escapeHtml(p.tagEquipo)}</td>
         <td class="py-1.5 px-2.5 mono">${escapeHtml(p.area)}</td>
-        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${tipo.badgeClass}">${escapeHtml(tipo.short)}</span></td>
-        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${est.badgeClass}">${escapeHtml(est.label)}</span></td>
+        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-bold ${tipo.badgeClass}">${escapeHtml(tipo.short)}</span></td>
+        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-bold ${est.badgeClass}">${escapeHtml(est.label)}</span></td>
         <td class="py-1.5 px-2.5 max-w-[200px] truncate">${escapeHtml(p.descripcionTrabajo || '—')}</td>
       </tr>
     `;
@@ -1239,7 +1239,7 @@ function setPeriodMode(mode) {
     const isActive = btn.dataset.periodMode === mode;
     btn.classList.toggle('bg-blue-600', isActive);
     btn.classList.toggle('text-white', isActive);
-    btn.classList.toggle('shadow-sm', isActive);
+    btn.classList.toggle('shadow-xs', isActive);
     btn.classList.toggle('text-slate-600', !isActive);
   });
 
@@ -1922,7 +1922,7 @@ function renderTable() {
     const isNotified = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
 
     const estadoControl = editable
-      ? `<select data-inline-action="estado" data-key="${escapeHtml(o.key)}" class="rounded-md border px-2 py-1 text-[11px] font-bold mono cursor-pointer focus:outline-none ${est.badgeClass}">
+      ? `<select data-inline-action="estado" data-key="${escapeHtml(o.key)}" class="rounded-md border px-2 py-1 text-[11px] font-bold mono cursor-pointer focus:outline-hidden ${est.badgeClass}">
            <option value="PENDIENTE" ${estVis === 'PENDIENTE' ? 'selected' : ''}>PENDIENTE</option>
            <option value="REPROG" ${estVis === 'REPROG' ? 'selected' : ''}>REPROG</option>
            <option value="NOTI" ${estVis === 'NOTI' ? 'selected' : ''}>NOTI</option>
@@ -1949,7 +1949,7 @@ function renderTable() {
     }
 
     const motivoControl = editable
-      ? `<select data-inline-action="motivo" data-key="${escapeHtml(o.key)}" class="max-w-[175px] w-full bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-800 focus:outline-none focus:border-blue-500">
+      ? `<select data-inline-action="motivo" data-key="${escapeHtml(o.key)}" class="max-w-[175px] w-full bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-800 focus:outline-hidden focus:border-blue-500">
            ${reasonOptions.join('')}
          </select>`
       : `<span class="text-[11px] text-slate-600">${escapeHtml(o.motivoDesviacion || '—')}</span>`;
@@ -1962,7 +1962,7 @@ function renderTable() {
       ? `<button type="button" data-action="toggle-reprog" data-key="${escapeHtml(o.key)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition ${reprogClass}" title="Enviar o quitar de Bandeja de Reprogramación">
            <i class="fa-solid fa-rotate-right text-[10px]"></i><span>${reprogVigente(o) ? 'REPROG' : 'No'}</span>
          </button>`
-      : (reprogVigente(o) ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold text-[10px]">REPROG</span>' : '<span class="text-slate-400">—</span>');
+      : (reprogVigente(o) ? '<span class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-700 font-bold text-[10px]">REPROG</span>' : '<span class="text-slate-400">—</span>');
 
     const actionsCell = editable ? `
       <td class="py-2.5 px-3 text-right whitespace-nowrap">
@@ -1999,11 +1999,11 @@ function renderTable() {
     })();
     const cicloSt = getCicloCrossStatus(o);
     const cicloBadge = cicloSt === 'MEDIDO_FALTA_SAP'
-      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En ciclos · falta CTEC</span></div>'
+      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En ciclos · falta CTEC</span></div>'
       : cicloSt === 'OK'
-        ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
+        ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
         : cicloSt === 'CTEC_SIN_CICLO'
-          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro ciclos</span></div>'
+          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro ciclos</span></div>'
           : '';
 
     return `
@@ -2056,7 +2056,7 @@ function switchSapMainTab(tabName) {
   const panelOrd = document.getElementById('panelSapOrdenes');
   const panelCruce = document.getElementById('panelCruceCiclosSap');
 
-  const activeCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-sm transition';
+  const activeCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-xs transition';
   const inactiveCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition';
 
   if (btnOrd) btnOrd.className = activeSapMainTab === 'ordenes' ? activeCls : inactiveCls;
@@ -2142,7 +2142,7 @@ function renderCruceCiclosSap() {
       : 'Sin OM SAP';
     const obsTxt = [
       item.observacionPlanilla ? escapeHtml(item.observacionPlanilla) : '',
-      item.tieneReprog ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">REPROG SAP</span>' : ''
+      item.tieneReprog ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">REPROG SAP</span>' : ''
     ].filter(Boolean).join(' ') || '<span class="text-slate-400">—</span>';
 
     return `
@@ -2545,7 +2545,7 @@ function openCloseWeekModal() {
       return `
         <tr data-close-row="${escapeHtml(o.key)}">
           <td class="py-2 px-2.5 text-center">
-            <input type="checkbox" class="close-week-check rounded border-slate-300 text-rose-600" data-key="${escapeHtml(o.key)}" checked />
+            <input type="checkbox" class="close-week-check rounded-sm border-slate-300 text-rose-600" data-key="${escapeHtml(o.key)}" checked />
           </td>
           <td class="py-2 px-2.5 font-bold text-blue-700 mono whitespace-nowrap">${escapeHtml(o.numeroOrden)}</td>
           <td class="py-2 px-2.5 mono whitespace-nowrap">${escapeHtml(o.semanaPlanificada)}</td>
@@ -2555,7 +2555,7 @@ function openCloseWeekModal() {
           </td>
           <td class="py-2 px-2.5 max-w-[220px] truncate" title="${escapeHtml(o.descripcionTrabajo)}">${escapeHtml(o.descripcionTrabajo || '—')}</td>
           <td class="py-2 px-2.5">
-            <select class="close-week-reason w-full bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-800 focus:outline-none focus:border-rose-500" data-key="${escapeHtml(o.key)}">
+            <select class="close-week-reason w-full bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-800 focus:outline-hidden focus:border-rose-500" data-key="${escapeHtml(o.key)}">
               ${reasonOptions.join('')}
             </select>
           </td>

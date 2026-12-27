@@ -123,7 +123,7 @@
         <div class="flex flex-wrap items-center gap-3">
           <!-- Selector Triple de Modo de Período -->
           <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="Modo de período">
-            <button type="button" data-period-mode="week" class="period-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-blue-600 text-white shadow-sm">
+            <button type="button" data-period-mode="week" class="period-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-blue-600 text-white shadow-xs">
               <i class="fa-solid fa-calendar-week mr-1"></i>Semana
             </button>
             <button type="button" data-period-mode="month" class="period-mode-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition text-slate-600 hover:text-slate-900">
@@ -137,7 +137,7 @@
           <!-- Modo 1: Por Semana -->
           <div id="periodWeekWrap" class="flex items-center gap-2">
             <label for="weekFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Semana:</label>
-            <select id="weekFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500">
+            <select id="weekFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Todas las semanas</option>
             </select>
           </div>
@@ -145,7 +145,7 @@
           <!-- Modo 2: Por Mes Calendario -->
           <div id="periodMonthWrap" class="hidden flex items-center gap-2">
             <label for="monthFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Mes:</label>
-            <select id="monthFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="monthFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Todos los Meses</option>
             </select>
           </div>
@@ -153,9 +153,9 @@
           <!-- Modo 3: Por Rango de Fechas Libre -->
           <div id="periodRangeWrap" class="hidden flex flex-wrap items-center gap-2">
             <label for="dateFromFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Desde:</label>
-            <input id="dateFromFilter" type="date" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="dateFromFilter" type="date" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
             <label for="dateToFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Hasta:</label>
-            <input id="dateToFilter" type="date" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="dateToFilter" type="date" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
           </div>
 
           <!-- Área Planta -->
@@ -163,7 +163,7 @@
             <label for="areaFilter" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
               <i class="fa-solid fa-industry text-sky-600 mr-1"></i>Área:
             </label>
-            <select id="areaFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="areaFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="ALL">Todas las áreas</option>
             </select>
           </div>
@@ -174,10 +174,10 @@
             <label for="metaKpiInput" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
               <i class="fa-solid fa-bullseye text-emerald-600 mr-1"></i>Meta (%):
             </label>
-            <input id="metaKpiInput" type="number" min="50" max="100" step="1" value="90" class="w-16 bg-white border border-slate-200 rounded px-2 py-0.5 text-xs font-extrabold text-slate-900 mono text-center focus:outline-none focus:border-blue-500" />
+            <input id="metaKpiInput" type="number" min="50" max="100" step="1" value="90" class="w-16 bg-white border border-slate-200 rounded-sm px-2 py-0.5 text-xs font-extrabold text-slate-900 mono text-center focus:outline-hidden focus:border-blue-500" />
           </div>
 
-          <button id="btnCerrarSemana" type="button" data-roles="administrador,analista" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition shadow-sm" title="Marcar los PMS pendientes (!= NOTI y != CTEC) del período activo como REPROG con motivo de desviación">
+          <button id="btnCerrarSemana" type="button" data-roles="administrador,analista" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition shadow-xs" title="Marcar los PMS pendientes (!= NOTI y != CTEC) del período activo como REPROG con motivo de desviación">
             <i class="fa-solid fa-calendar-check"></i>
             <span>Cerrar semana / pasar pendientes a reprogramación</span>
           </button>
@@ -365,31 +365,31 @@
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <div>
             <label for="rulePmsClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases preventivas / predictivas (PMS)</label>
-            <input id="rulePmsClasses" type="text" placeholder="PM01, PM02, MP01, MP02" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="rulePmsClasses" type="text" placeholder="PM01, PM02, MP01, MP02" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
             <p class="text-[10px] text-slate-400 mt-0.5">Separadas por coma. también clasifica PMS si tiene plan mant. / hoja de ruta.</p>
           </div>
 
           <div>
             <label for="ruleEmergClasses" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Clases de orden emergentes</label>
-            <input id="ruleEmergClasses" type="text" placeholder="PM03, ZEM, EMG" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="ruleEmergClasses" type="text" placeholder="PM03, ZEM, EMG" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
             <p class="text-[10px] text-slate-400 mt-0.5">Códigos SAP que se marcan directo como Emergente.</p>
           </div>
 
           <div>
             <label for="ruleEmergPriorities" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Prioridades emergentes</label>
-            <input id="ruleEmergPriorities" type="text" placeholder="1, EMERGENCIA, URGENTE" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="ruleEmergPriorities" type="text" placeholder="1, EMERGENCIA, URGENTE" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
             <p class="text-[10px] text-slate-400 mt-0.5">Valores en columna prioridad que disparan emergente.</p>
           </div>
 
           <div>
             <label for="ruleEmergKeywords" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Palabras clave texto breve</label>
-            <input id="ruleEmergKeywords" type="text" placeholder="EMG, EMERG, URGENTE, FALLA, DETENCION" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="ruleEmergKeywords" type="text" placeholder="EMG, EMERG, URGENTE, FALLA, DETENCION" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
             <p class="text-[10px] text-slate-400 mt-0.5">Si el texto breve contiene alguna, clasifica emergente.</p>
           </div>
         </div>
 
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-          <input id="ruleSameWeekBreak" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+          <input id="ruleSameWeekBreak" type="checkbox" checked class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500" />
           <span>Detectar quiebre de programa: marcar como <strong>EMERGENTE</strong> si NO tiene plan de mantenimiento y su fecha de creación cae en la misma semana operativa.</span>
         </label>
       </div>
@@ -438,11 +438,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-          <input type="text" id="searchInput" placeholder="Buscar por N° Orden, Aviso, TAG (MH...), descripción o motivo..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="searchInput" placeholder="Buscar por N° Orden, Aviso, TAG (MH...), descripción o motivo..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
-          <select id="tipoFilter" aria-label="Filtrar por tipo de orden" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="tipoFilter" aria-label="Filtrar por tipo de orden" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Tipo orden: todos</option>
             <option value="PMS_PROGRAMADO">PMS Programado</option>
             <option value="EMERGENTE">Emergente</option>
@@ -451,7 +451,7 @@
         </div>
 
         <div>
-          <select id="estadoFilter" aria-label="Filtrar por estado SAP" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="estadoFilter" aria-label="Filtrar por estado SAP" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Estado SAP: todos</option>
             <option value="PENDIENTE">Pendiente (LIB)</option>
             <option value="REPROG">Reprogramada (REPROG)</option>
@@ -461,7 +461,7 @@
         </div>
 
         <div>
-          <select id="adjuntoFilter" aria-label="Filtrar por adjunto" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="adjuntoFilter" aria-label="Filtrar por adjunto" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Adjunto: todos</option>
             <option value="CON">Con Adjunto OK</option>
             <option value="SIN">Sin Adjunto</option>
@@ -472,7 +472,7 @@
 
     <!-- SELECTOR DE PESTAÑAS: ÓRDENES SAP vs CRUCE CICLOS / SAP -->
     <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-      <button id="tabBtnSapOrdenes" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-sm transition">
+      <button id="tabBtnSapOrdenes" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-xs transition">
         <i class="fa-solid fa-table-list"></i>
         <span>Órdenes SAP</span>
       </button>
@@ -534,7 +534,7 @@
             Solo lectura. La regla de 28 días y las observaciones de no medición provienen exclusivamente de la planilla interna de Ciclos.
           </p>
         </div>
-        <button id="btnExportCruceExcel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+        <button id="btnExportCruceExcel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
           <i class="fa-solid fa-file-excel"></i>
           <span>Exportar cruce Excel</span>
         </button>
@@ -576,10 +576,10 @@
       <div class="p-3 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/60">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-          <input type="text" id="cruceSearchInput" placeholder="Buscar MH, OM u observación..." class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="cruceSearchInput" placeholder="Buscar MH, OM u observación..." class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
         <div>
-          <select id="cruceEstadoFilter" aria-label="Filtrar cruce por estado" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="cruceEstadoFilter" aria-label="Filtrar cruce por estado" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Estado cruce: todos</option>
             <option value="REVISAR_RESPALDO">Revisar respaldo (NOTI sin medición)</option>
             <option value="FALTA_NOTI">Falta NOTI en SAP</option>
@@ -589,7 +589,7 @@
           </select>
         </div>
         <div>
-          <select id="cruceAreaFilter" aria-label="Filtrar cruce por área" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="cruceAreaFilter" aria-label="Filtrar cruce por área" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Área: todas</option>
           </select>
         </div>
@@ -641,37 +641,37 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label for="fNumeroOrden" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° Orden SAP *</label>
-            <input id="fNumeroOrden" type="text" required placeholder="Ej. 31725905" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="fNumeroOrden" type="text" required placeholder="Ej. 31725905" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           </div>
           <div>
             <label for="fNumeroAviso" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° Aviso SAP</label>
-            <input id="fNumeroAviso" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="fNumeroAviso" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           </div>
           <div>
             <label for="fSemanaPlanificada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Semana planificada *</label>
-            <input id="fSemanaPlanificada" type="text" required placeholder="Ej. PMS49-2026" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="fSemanaPlanificada" type="text" required placeholder="Ej. PMS49-2026" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
           </div>
           <div>
             <label for="fFechaProgramada" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha programada / ejec.</label>
-            <input id="fFechaProgramada" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input id="fFechaProgramada" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label for="fTagEquipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">TAG Equipo *</label>
-            <input id="fTagEquipo" list="equiposDatalist" type="text" required placeholder="Ej. MH3471" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <input id="fTagEquipo" list="equiposDatalist" type="text" required placeholder="Ej. MH3471" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" />
             <datalist id="equiposDatalist"></datalist>
           </div>
           <div>
             <label for="fArea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área *</label>
-            <select id="fArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="fArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="">Seleccionar área…</option>
             </select>
           </div>
           <div>
             <label for="fTipoOrden" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo orden *</label>
-            <select id="fTipoOrden" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="fTipoOrden" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="PMS_PROGRAMADO">PMS Programado</option>
               <option value="EMERGENTE">Emergente</option>
               <option value="CORRECTIVO">Correctivo</option>
@@ -681,13 +681,13 @@
 
         <div>
           <label for="fDescripcionTrabajo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción del trabajo *</label>
-          <input id="fDescripcionTrabajo" type="text" required placeholder="Ej. ANALIS.VIBR/TERMOGR.MON.CORREA EF_28D" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          <input id="fDescripcionTrabajo" type="text" required placeholder="Ej. ANALIS.VIBR/TERMOGR.MON.CORREA EF_28D" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="fEstadoSAP" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Estado SAP *</label>
-            <select id="fEstadoSAP" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="fEstadoSAP" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="PENDIENTE">PENDIENTE (abierta / LIB)</option>
               <option value="NOTI">NOTI (notificada / ejecutada)</option>
               <option value="CTEC">CTEC (cierre técnico)</option>
@@ -695,7 +695,7 @@
           </div>
           <div>
             <label for="fMotivoDesviacion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Motivo de desviación</label>
-            <select id="fMotivoDesviacion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="fMotivoDesviacion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="">— Sin desviación —</option>
             </select>
           </div>
@@ -703,11 +703,11 @@
 
         <div class="flex flex-wrap items-center gap-6 pt-1">
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input id="fTieneAdjunto" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <input id="fTieneAdjunto" type="checkbox" class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500" />
             <span>Informe técnico / evidencia adjunta (KPI Adjunto OK)</span>
           </label>
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 cursor-pointer">
-            <input id="fReprogramado" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+            <input id="fReprogramado" type="checkbox" class="rounded-sm border-slate-300 text-rose-600 focus:ring-rose-500" />
             <span>Marcar en bandeja de reprogramación (REPROG)</span>
           </label>
         </div>
@@ -773,7 +773,7 @@
 
         <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input id="rememberMappingCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <input id="rememberMappingCheck" type="checkbox" checked class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500" />
             <span>Guardar este mapeo en este navegador para próximas cargas automáticas</span>
           </label>
           <div class="flex items-center gap-2">
@@ -809,7 +809,7 @@
           </div>
           <div class="flex items-center gap-2">
             <label for="closeWeekDefaultReason" class="text-[11px] font-bold uppercase tracking-wider text-rose-800 whitespace-nowrap">Motivo por defecto:</label>
-            <select id="closeWeekDefaultReason" class="bg-white border border-rose-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-rose-500"></select>
+            <select id="closeWeekDefaultReason" class="bg-white border border-rose-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-rose-500"></select>
             <button id="btnApplyDefaultReason" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Aplicar a todas</button>
           </div>
         </div>
@@ -819,7 +819,7 @@
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 uppercase sticky top-0">
               <tr>
                 <th class="py-2 px-2.5 text-center w-10">
-                  <input id="closeWeekSelectAll" aria-label="Seleccionar todas las órdenes pendientes" type="checkbox" checked class="rounded border-slate-300 text-rose-600" />
+                  <input id="closeWeekSelectAll" aria-label="Seleccionar todas las órdenes pendientes" type="checkbox" checked class="rounded-sm border-slate-300 text-rose-600" />
                 </th>
                 <th class="py-2 px-2.5">Orden SAP</th>
                 <th class="py-2 px-2.5">Semana</th>
@@ -861,11 +861,11 @@
       <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
           <span>Fecha del reporte:</span>
-          <input id="waDateInput" type="date" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-none focus:border-emerald-500" />
+          <input id="waDateInput" type="date" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-hidden focus:border-emerald-500" />
         </label>
         <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
           <span>Hallazgos:</span>
-          <select id="waHallazgosScope" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500">
+          <select id="waHallazgosScope" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-emerald-500">
             <option value="DAY">Del día (creados o con seguimiento hoy)</option>
             <option value="WEEK">De la semana PMS</option>
             <option value="ACTIVE">Todos los activos</option>
@@ -875,15 +875,15 @@
           <input id="waCompromisoChk" type="checkbox" />
           <span>Agregar compromiso para los pendientes</span>
         </label>
-        <input id="waCompromisoTxt" type="text" aria-label="Texto del compromiso para los pendientes" maxlength="160" class="hidden w-64 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500" />
+        <input id="waCompromisoTxt" type="text" aria-label="Texto del compromiso para los pendientes" maxlength="160" class="hidden w-64 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-hidden focus:border-emerald-500" />
         <span id="waCountBadge" class="text-xs font-semibold text-slate-500"></span>
       </div>
 
-      <textarea id="waPreviewText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 mono leading-relaxed focus:outline-none focus:border-emerald-500"></textarea>
+      <textarea id="waPreviewText" aria-label="Texto del reporte para WhatsApp" rows="14" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 mono leading-relaxed focus:outline-hidden focus:border-emerald-500"></textarea>
 
       <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
         <button type="button" data-close-modal="whatsappModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cerrar</button>
-        <button id="btnCopyWhatsapp" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-[var(--mp-accent)] hover:opacity-90 text-white border border-[var(--mp-accent-border)] shadow-sm transition inline-flex items-center gap-1.5">
+        <button id="btnCopyWhatsapp" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-[var(--mp-accent)] hover:opacity-90 text-white border border-[var(--mp-accent-border)] shadow-xs transition inline-flex items-center gap-1.5">
           <i class="fa-regular fa-copy"></i><span>Copiar texto</span>
         </button>
         <button id="btnOpenWhatsappWeb" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1.5">

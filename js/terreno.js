@@ -600,7 +600,7 @@ function renderEquipoSuggestions(rawQuery) {
         <div class="text-sm font-bold text-white">${esc(mh)}</div>
         <div class="text-[11px] text-slate-300 truncate">${esc(tipo || 'Sin descripción')}</div>
       </div>
-      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">${esc(area || 'Área')}</span>
+      <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-sm bg-slate-800 text-blue-300 border border-slate-700">${esc(area || 'Área')}</span>
     `;
     btn.addEventListener('click', () => selectActivo(mh));
     resultsEl.appendChild(btn);
@@ -689,13 +689,13 @@ function renderMediaPreviews() {
       : `<div class="w-full h-full flex items-center justify-center text-slate-400"><i class="fa-solid fa-film text-2xl"></i></div>`;
 
     const badge = m.tipo === 'video'
-      ? `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 text-purple-300"><i class="fa-solid fa-video mr-1"></i>${m.durationSec ? m.durationSec + 's' : 'Video'}</span>`
-      : `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/75 ${m.etiqueta ? 'text-amber-300' : 'text-blue-300'}">${esc(m.etiqueta || formatBytes(m.sizeBytes))}</span>`;
+      ? `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 text-purple-300"><i class="fa-solid fa-video mr-1"></i>${m.durationSec ? m.durationSec + 's' : 'Video'}</span>`
+      : `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 ${m.etiqueta ? 'text-amber-300' : 'text-blue-300'}">${esc(m.etiqueta || formatBytes(m.sizeBytes))}</span>`;
 
     card.innerHTML = `
       ${thumb}
       ${badge}
-      <button type="button" data-remove="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow">
+      <button type="button" data-remove="${idx}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow-sm">
         <i class="fa-solid fa-xmark"></i>
       </button>
     `;

@@ -72,7 +72,7 @@
         <div class="flex items-center gap-2 bg-white/10 border border-white/15 rounded-lg px-3 py-1.5">
           <i class="fa-regular fa-calendar-check text-blue-200 text-xs"></i>
           <span class="text-xs text-blue-100/80 hidden sm:inline">Fecha corte:</span>
-          <input type="date" id="refDateInput" aria-label="Fecha de corte" class="bg-transparent text-xs font-semibold text-white focus:outline-none mono" />
+          <input type="date" id="refDateInput" aria-label="Fecha de corte" class="bg-transparent text-xs font-semibold text-white focus:outline-hidden mono" />
         </div>
 
         <!-- Subir Excel -->
@@ -276,17 +276,17 @@
       <div class="mp-filtros grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-          <input type="text" id="searchInput" placeholder="Buscar equipo (ej. MH3471, MH2702), OM, actividad..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+          <input type="text" id="searchInput" placeholder="Buscar equipo (ej. MH3471, MH2702), OM, actividad..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500" />
         </div>
 
         <div>
-          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="areaFilter" aria-label="Filtrar por área" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todas las áreas</option>
           </select>
         </div>
 
         <div>
-          <select id="statusFilter" aria-label="Filtrar por estado" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="statusFilter" aria-label="Filtrar por estado" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todos los estados</option>
             <option value="CICLO_PENDIENTE">⏳ Ciclo actual: pendiente en ciclo</option>
             <option value="CICLO_MEDIDO">✓ Ciclo actual: medido en ciclo</option>
@@ -302,7 +302,7 @@
         </div>
 
         <div>
-          <select id="criticoFilter" aria-label="Filtrar por criticidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="criticoFilter" aria-label="Filtrar por criticidad" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Criticidad: todos</option>
             <option value="CRITICO">🔥 Solo equipos críticos</option>
             <option value="NORMAL">Estándar</option>
@@ -310,7 +310,7 @@
         </div>
 
         <div>
-          <select id="sortFilter" aria-label="Ordenar" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="sortFilter" aria-label="Ordenar" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="URGENCIA">Orden: más urgentes primero</option>
             <option value="RECIENTES">Orden: medidos más reciente</option>
             <option value="EQUIPO">Orden: código equipo (A-Z)</option>
@@ -363,10 +363,10 @@
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <span class="text-xs text-slate-500 font-semibold">Filtrar semana Excel:</span>
-          <select id="semanaFilter" aria-label="Filtrar por semana del Excel" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="semanaFilter" aria-label="Filtrar por semana del Excel" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todas las semanas</option>
           </select>
-          <select id="realizadoFilter" aria-label="Filtrar por realizados o pendientes" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="realizadoFilter" aria-label="Filtrar por realizados o pendientes" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             <option value="ALL">Todos (realizados + pendientes)</option>
             <option value="TRUE">Solo realizados (✓)</option>
             <option value="FALSE">Solo no realizados (✕)</option>
@@ -403,13 +403,13 @@
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="text-xs font-extrabold text-slate-800">Programa proyectado:</span>
-          <select id="proyeccionWeekSelect" aria-label="Semana del programa proyectado" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-none focus:border-indigo-500"></select>
+          <select id="proyeccionWeekSelect" aria-label="Semana del programa proyectado" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 mono focus:outline-hidden focus:border-indigo-500"></select>
           <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
             <span>Cupo máx.:</span>
-            <input id="proyeccionMaxInput" type="number" min="1" max="500" value="40" class="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 mono text-center focus:outline-none focus:border-indigo-500" />
+            <input id="proyeccionMaxInput" type="number" min="1" max="500" value="40" class="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 mono text-center focus:outline-hidden focus:border-indigo-500" />
           </label>
           <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
-            <input id="proyeccionIncludeOverdue" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <input id="proyeccionIncludeOverdue" type="checkbox" checked class="rounded-sm border-slate-300 text-indigo-600 focus:ring-indigo-500" />
             <span>Incluir arrastre vencido</span>
           </label>
           <span id="proyeccionSummary" class="text-xs text-slate-500 font-medium"></span>
@@ -452,7 +452,7 @@
   </footer>
 
   <!-- MODAL: EDITAR CICLO / SEGUIMIENTO DE EQUIPO -->
-  <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
@@ -471,27 +471,27 @@
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1.5">Días del ciclo de medición</label>
           <div class="flex flex-wrap gap-2 mb-2">
-            <button type="button" onclick="setModalDays(7)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">7D (Semanal)</button>
-            <button type="button" onclick="setModalDays(14)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">14D (Quincenal)</button>
-            <button type="button" onclick="setModalDays(15)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">15D (Seguimiento)</button>
-            <button type="button" onclick="setModalDays(21)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">21D</button>
-            <button type="button" onclick="setModalDays(28)" class="px-2.5 py-1 rounded bg-emerald-100 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">28D (Estándar)</button>
+            <button type="button" onclick="setModalDays(7)" class="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">7D (Semanal)</button>
+            <button type="button" onclick="setModalDays(14)" class="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">14D (Quincenal)</button>
+            <button type="button" onclick="setModalDays(15)" class="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">15D (Seguimiento)</button>
+            <button type="button" onclick="setModalDays(21)" class="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">21D</button>
+            <button type="button" onclick="setModalDays(28)" class="px-2.5 py-1 rounded-sm bg-emerald-100 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">28D (Estándar)</button>
           </div>
-          <input type="number" id="editCycleDays" aria-label="Días de ciclo" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 mono focus:outline-none focus:border-purple-300" />
+          <input type="number" id="editCycleDays" aria-label="Días de ciclo" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 mono focus:outline-hidden focus:border-purple-300" />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-500 mb-1">Última fecha ejecución</label>
-            <input type="date" id="editLastDate" aria-label="Última fecha de ejecución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <input type="date" id="editLastDate" aria-label="Última fecha de ejecución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" />
           </div>
           <div class="flex flex-col justify-end gap-2 pb-1">
             <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-500">
-              <input type="checkbox" id="editCritico" class="rounded bg-white border-slate-200 text-blue-600 focus:ring-blue-500" />
+              <input type="checkbox" id="editCritico" class="rounded-sm bg-white border-slate-200 text-blue-600 focus:ring-blue-500" />
               <span>Equipo crítico 🔥</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-500">
-              <input type="checkbox" id="editStandBy" class="rounded bg-white border-slate-200 text-slate-500 focus:ring-slate-400" />
+              <input type="checkbox" id="editStandBy" class="rounded-sm bg-white border-slate-200 text-slate-500 focus:ring-slate-400" />
               <span>Stand by / fuera de línea (plomo)</span>
             </label>
           </div>
@@ -499,7 +499,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Motivo / nota técnica de seguimiento</label>
-          <input type="text" id="editNote" placeholder="Ej: Alza en Dynamox, temperatura reductor >95°C, monitoreo semanal..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-purple-300" />
+          <input type="text" id="editNote" placeholder="Ej: Alza en Dynamox, temperatura reductor >95°C, monitoreo semanal..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-purple-300" />
         </div>
       </div>
 
@@ -511,7 +511,7 @@
   </div>
 
   <!-- MODAL: REGISTRAR NUEVA MEDICIÓN RÁPIDA -->
-  <div id="newMedModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="newMedModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -524,37 +524,37 @@
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Código equipo *</label>
-          <input type="text" id="nmEquipo" list="equiposDatalist" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-sky-500" />
+          <input type="text" id="nmEquipo" list="equiposDatalist" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-sky-500" />
           <datalist id="equiposDatalist"></datalist>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Área Real</label>
-          <select id="nmArea" aria-label="Área real" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 font-semibold focus:outline-none focus:border-sky-500">
+          <select id="nmArea" aria-label="Área real" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 font-semibold focus:outline-hidden focus:border-sky-500">
             <option value="">Auto según activo…</option>
           </select>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha ejecución *</label>
-          <input type="date" id="nmFecha" aria-label="Fecha de ejecución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
+          <input type="date" id="nmFecha" aria-label="Fecha de ejecución" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-sky-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Semana / OM</label>
-          <input type="text" id="nmSemana" placeholder="Ej: 49" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
+          <input type="text" id="nmSemana" placeholder="Ej: 49" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-sky-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Resultado en ciclo *</label>
-          <select id="nmEstadoResultado" aria-label="Resultado en ciclo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-sky-500">
+          <select id="nmEstadoResultado" aria-label="Resultado en ciclo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-sky-500">
             <option value="MEDIDO">✓ Medido / cumplido</option>
             <option value="NO_MEDIDO">⊘ No medido (registrar motivo)</option>
           </select>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Motivo si no medido</label>
-          <input type="text" id="nmMotivoNoMedido" placeholder="Ej: Equipo detenido / Sin acceso" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500" />
+          <input type="text" id="nmMotivoNoMedido" placeholder="Ej: Equipo detenido / Sin acceso" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-sky-500" />
         </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-slate-500 mb-1">Actividad / observación</label>
-          <input type="text" id="nmActividad" aria-label="Actividad u observación" value="MONCON VIB Y TERMOGRAFÍA (SEGUIMIENTO)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500" />
+          <input type="text" id="nmActividad" aria-label="Actividad u observación" value="MONCON VIB Y TERMOGRAFÍA (SEGUIMIENTO)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-sky-500" />
         </div>
       </div>
 
@@ -566,7 +566,7 @@
   </div>
 
   <!-- MODAL: AJUSTE MASIVO DE CICLOS -->
-  <div id="batchModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="batchModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900">Ajuste masivo de días de ciclo</h3>
@@ -575,7 +575,7 @@
       <p class="text-xs text-slate-500">Aplica un ciclo personalizado a varios equipos a la vez (separados por coma o espacio) o restablece todos a 28 días.</p>
       <div>
         <label class="block text-xs font-semibold text-slate-500 mb-1">Equipos (ej: MH2702, MH3321, MH3323, MH2706)</label>
-        <textarea id="batchEquipos" rows="3" placeholder="MH2702, MH3321, MH3323..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 mono uppercase focus:outline-none focus:border-purple-300"></textarea>
+        <textarea id="batchEquipos" rows="3" placeholder="MH2702, MH3321, MH3323..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 mono uppercase focus:outline-hidden focus:border-purple-300"></textarea>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
@@ -598,7 +598,7 @@
   </div>
 
   <!-- MODAL: REPORTE WHATSAPP -->
-  <div id="waModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="waModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -607,7 +607,7 @@
         </h3>
         <button type="button" aria-label="Cerrar" onclick="closeModal('waModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <textarea id="waText" aria-label="Texto del resumen para WhatsApp" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-none"></textarea>
+      <textarea id="waText" aria-label="Texto del resumen para WhatsApp" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-hidden"></textarea>
       <div class="flex justify-end gap-2">
         <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
         <button onclick="copyWhatsappText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2">
@@ -619,7 +619,7 @@
   </div>
 
   <!-- MODAL: HISTORIAL DETALLADO POR EQUIPO -->
-  <div id="eqDetailModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="eqDetailModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-card border border-slate-200 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>

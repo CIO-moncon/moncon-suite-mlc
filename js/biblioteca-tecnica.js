@@ -83,7 +83,7 @@ function renderConceptos() {
         <div class="glass-card rounded-xl p-4">
           <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Buscar en conceptos</p>
           <input id="artFilter" type="search" value="${esc(articleFilter)}" placeholder="Ej.: fase, FFT, rodamiento…"
-            class="mt-2 w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+            class="mt-2 w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
         </div>
         <div id="artList" class="glass-card rounded-xl p-2 space-y-3 max-h-[70vh] overflow-y-auto"></div>
       </aside>
@@ -189,7 +189,7 @@ function renderGlosario() {
       <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Glosario</h2>
       <p class="text-[11px] text-slate-500 mt-0.5">Términos de vibraciones y monitoreo de condición, en lenguaje simple.</p>
       <input id="glosFilter" type="search" placeholder="Buscar término o definición…"
-        class="mt-3 w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+        class="mt-3 w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
     </div>
     <div id="glosList" class="grid md:grid-cols-2 gap-3"></div>
   `;
@@ -399,7 +399,7 @@ function renderSearch(query = lastQuery) {
       <div class="relative mt-3">
         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
         <input id="kbInput" type="search" value="${esc(query)}" list="kbList" placeholder="Ej.: desbalanceo, desalineación, soltura, bomba, órbita…"
-          class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+          class="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
         <datalist id="kbList">${aliases.map((a) => `<option value="${esc(a)}"></option>`).join('')}</datalist>
       </div>
       <div class="mt-3 flex flex-wrap gap-1.5">

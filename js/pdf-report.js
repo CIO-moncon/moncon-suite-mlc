@@ -1096,7 +1096,7 @@ function openPreview(doc, fileName) {
     const pages = doc.internal.getNumberOfPages();
     const overlay = document.createElement('div');
     overlay.id = 'moncon-pdf-preview';
-    overlay.className = 'fixed inset-0 z-[10002] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6';
+    overlay.className = 'fixed inset-0 z-[10002] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6';
     overlay.style.colorScheme = 'light';
     overlay.innerHTML = `
       <div role="dialog" aria-modal="true" aria-label="Vista previa del PDF" class="w-full max-w-5xl h-full max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900" style="color: #0F172A !important; background-color: #FFFFFF !important;">

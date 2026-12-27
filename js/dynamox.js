@@ -799,8 +799,8 @@ function openPackImportModal(pack) {
       tbody.innerHTML = pack.rows.slice(0, 40).map((r) => {
         const p = r.payload;
         const upsertBadge = r.isUpdate
-          ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
-          : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">NUEVO</span>';
+          ? '<span class="px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
+          : '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 font-bold">NUEVO</span>';
         const conn = CONEXION_META[p.estadoConexion] || CONEXION_META.SIN_GATEWAY;
         return `
           <tr>
@@ -809,7 +809,7 @@ function openPackImportModal(pack) {
             <td class="py-1.5 px-2.5 font-bold mono">${escapeHtml(p.tagEquipo)}</td>
             <td class="py-1.5 px-2.5 mono">${escapeHtml(p.area)}</td>
             <td class="py-1.5 px-2.5">${escapeHtml(p.puntoMedicion || '—')}</td>
-            <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${conn.badgeClass}">${escapeHtml(conn.label)}</span></td>
+            <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-bold ${conn.badgeClass}">${escapeHtml(conn.label)}</span></td>
             <td class="py-1.5 px-2.5 mono">${escapeHtml(p.gatewayAsociado)}</td>
             <td class="py-1.5 px-2.5 mono">${escapeHtml(formatDateDisplay(p.fechaUltimaDescarga))}</td>
             <td class="py-1.5 px-2.5 mono">${p.nivelBateria !== null ? `${p.nivelBateria}%` : '—'}</td>
@@ -968,7 +968,7 @@ function openMappingModal() {
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1" for="map_${field.key}">
             ${escapeHtml(field.label)}
           </label>
-          <select id="map_${field.key}" data-map-field="${field.key}" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+          <select id="map_${field.key}" data-map-field="${field.key}" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
             ${options}
           </select>
         </div>
@@ -1017,8 +1017,8 @@ function renderMappingPreview() {
   tbody.innerHTML = rows.slice(0, 40).map((r) => {
     const p = r.payload;
     const upsertBadge = r.isUpdate
-      ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
-      : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">NUEVO</span>';
+      ? '<span class="px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
+      : '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 font-bold">NUEVO</span>';
     const conn = CONEXION_META[p.estadoConexion] || CONEXION_META.SIN_GATEWAY;
 
     return `
@@ -1028,7 +1028,7 @@ function renderMappingPreview() {
         <td class="py-1.5 px-2.5 font-bold mono">${escapeHtml(p.tagEquipo)}</td>
         <td class="py-1.5 px-2.5 mono">${escapeHtml(p.area)}</td>
         <td class="py-1.5 px-2.5">${escapeHtml(p.puntoMedicion || '—')}</td>
-        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${conn.badgeClass}">${escapeHtml(conn.label)}</span></td>
+        <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-bold ${conn.badgeClass}">${escapeHtml(conn.label)}</span></td>
         <td class="py-1.5 px-2.5 mono">${escapeHtml(p.gatewayAsociado)}</td>
         <td class="py-1.5 px-2.5 mono">${escapeHtml(formatDateDisplay(p.fechaUltimaDescarga))}</td>
         <td class="py-1.5 px-2.5 mono">${p.nivelBateria !== null ? `${p.nivelBateria}%` : '—'}</td>
@@ -1536,14 +1536,14 @@ function renderTable() {
 
     const checkCell = editable ? `
       <td class="py-2.5 pl-3 pr-1 w-8">
-        <input type="checkbox" data-select-key="${escapeHtml(s.key)}" ${selectedSensorKeys.has(s.key) ? 'checked' : ''} aria-label="Seleccionar ${escapeHtml(s.tagEquipo)} ${escapeHtml(s.idSensor)}" class="rounded border-slate-300 cursor-pointer" />
+        <input type="checkbox" data-select-key="${escapeHtml(s.key)}" ${selectedSensorKeys.has(s.key) ? 'checked' : ''} aria-label="Seleccionar ${escapeHtml(s.tagEquipo)} ${escapeHtml(s.idSensor)}" class="rounded-sm border-slate-300 cursor-pointer" />
       </td>
     ` : '';
 
     const actionsCell = editable ? `
       <td class="py-2.5 px-3 text-right whitespace-nowrap">
         <div class="inline-flex items-center gap-1.5">
-          <button type="button" data-action="download-today" data-key="${escapeHtml(s.key)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1 shadow-sm" title="Registrar descarga hoy (${todayLocalISO()})">
+          <button type="button" data-action="download-today" data-key="${escapeHtml(s.key)}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1 shadow-xs" title="Registrar descarga hoy (${todayLocalISO()})">
             <i class="fa-solid fa-check-double"></i>
             <span class="hidden xl:inline">Descargar Hoy</span>
             <span class="xl:hidden">Hoy</span>
@@ -1577,7 +1577,7 @@ function renderTable() {
             <a href="./mapa-planta.html?mh=${encodeURIComponent(s.tagEquipo)}" class="text-sky-600 hover:text-sky-800 text-[11px]" title="Ver ${escapeHtml(s.tagEquipo)} en Mapa de Planta">
               <i class="fa-solid fa-map-location-dot"></i>
             </a>
-            ${activeFindingsByMh[s.tagEquipo] ? `<a href="./hallazgos.html" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-200 transition" title="${activeFindingsByMh[s.tagEquipo]} hallazgo(s) activo(s) en ${escapeHtml(s.tagEquipo)}"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>${activeFindingsByMh[s.tagEquipo]}</a>` : ''}
+            ${activeFindingsByMh[s.tagEquipo] ? `<a href="./hallazgos.html" class="px-1.5 py-0.5 rounded-sm bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-200 transition" title="${activeFindingsByMh[s.tagEquipo]} hallazgo(s) activo(s) en ${escapeHtml(s.tagEquipo)}"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>${activeFindingsByMh[s.tagEquipo]}</a>` : ''}
           </div>
           <div class="text-[11px] text-slate-500 truncate max-w-[200px]" title="${escapeHtml(s.nombreEquipo)}">${escapeHtml(s.nombreEquipo || '—')}</div>
         </td>
@@ -1788,8 +1788,8 @@ function renderGatewaysPanel() {
           <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
         </button>
         ${editableGw ? `<div class="absolute top-1 right-1 flex gap-0.5">
-          <button type="button" data-gw-edit="${escapeHtml(g.name)}" class="w-7 h-7 rounded text-slate-500 hover:text-blue-700 hover:bg-blue-100 flex items-center justify-center text-[11px] transition" title="Editar gateway ${escapeHtml(g.name)}" aria-label="Editar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-pen"></i></button>
-          <button type="button" data-gw-delete="${escapeHtml(g.name)}" class="w-7 h-7 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[12px] transition" title="Eliminar gateway ${escapeHtml(g.name)}" aria-label="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" data-gw-edit="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-100 flex items-center justify-center text-[11px] transition" title="Editar gateway ${escapeHtml(g.name)}" aria-label="Editar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" data-gw-delete="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-500 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[12px] transition" title="Eliminar gateway ${escapeHtml(g.name)}" aria-label="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>
         </div>` : ''}
       </div>
     `;

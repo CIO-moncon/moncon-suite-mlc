@@ -1077,7 +1077,7 @@ function renderVariableTables() {
   // Tarjeta superior: Datos · Últimas 4 Muestras (mismo formato del PDF oficial)
   if (last4.length) {
     const datosSec = document.createElement('details');
-    datosSec.className = 'oil-datos bg-white border border-slate-200 rounded-2xl shadow-sm p-3 space-y-2';
+    datosSec.className = 'oil-datos bg-white border border-slate-200 rounded-2xl shadow-xs p-3 space-y-2';
     datosSec.dataset.oilBloque = '__datos__';
     datosSec.open = oilBloqueAbierto('__datos__', true);
     const metaRows = [
@@ -1165,7 +1165,7 @@ function renderVariableTables() {
     const iconCls = iconEntry ? `${iconEntry[1].icon} ${iconEntry[1].color}` : 'fa-table text-slate-600';
 
     const sec = document.createElement('details');
-    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-sm';
+    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-xs';
     sec.dataset.oilBloque = grp.name;
     sec.open = soloFuera || oilBloqueAbierto(grp.name, true);
     sec.style.setProperty('--oil-acento', (iconEntry && iconEntry[1].acento) || '#64748b');
@@ -1195,7 +1195,7 @@ function renderVariableTables() {
         <tr class="hover:bg-slate-50/80">
           <td class="oil-celda py-0.5 px-1.5 font-semibold text-slate-800 text-[11px]">
             ${escapeHtml(v.name)}
-            ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
+            ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
           ${sampleCells}
           <td class="oil-celda py-0.5 px-1 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
@@ -1320,7 +1320,7 @@ function renderComponentEvents(comp) {
       <span class="font-extrabold">${escapeHtml(meta.label)}</span>
       <span class="font-mono font-bold">${escapeHtml(formatDisplayDate(ev.fecha))}</span>
       ${ev.nota ? `<span class="opacity-80">· ${escapeHtml(ev.nota)}</span>` : ''}
-      <button type="button" data-ev-graph="${escapeHtml(ev.fecha)}" class="ml-1 px-1.5 py-0.5 rounded bg-white/80 hover:bg-white text-blue-700 font-bold text-[10px] border border-blue-200 transition" title="Graficar tendencia desde esta fecha">
+      <button type="button" data-ev-graph="${escapeHtml(ev.fecha)}" class="ml-1 px-1.5 py-0.5 rounded-sm bg-white/80 hover:bg-white text-blue-700 font-bold text-[10px] border border-blue-200 transition" title="Graficar tendencia desde esta fecha">
         <i class="fa-solid fa-chart-line mr-0.5"></i>Graficar desde aquí
       </button>
       <button type="button" data-ev-del="${escapeHtml(ev.id)}" data-roles="administrador,analista" class="px-1 text-slate-400 hover:text-rose-600 font-bold" title="Eliminar evento">×</button>
@@ -1574,7 +1574,7 @@ function refreshSelectors() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = isActive
-          ? 'px-3.5 py-2 rounded-t-xl text-xs font-extrabold bg-white text-blue-700 border border-b-0 border-blue-300 shadow-xs flex items-center gap-2 transition'
+          ? 'px-3.5 py-2 rounded-t-xl text-xs font-extrabold bg-white text-blue-700 border border-b-0 border-blue-300 flex items-center gap-2 transition'
           : 'px-3 py-1.5 rounded-t-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 flex items-center gap-2 transition';
         btn.innerHTML = `
           <i class="fa-solid fa-file-excel ${isActive ? 'text-emerald-600' : 'text-slate-400'}"></i>
@@ -2493,7 +2493,7 @@ async function exportOilPdf() {
       const row = document.createElement('label');
       row.className = 'flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white cursor-pointer rounded-lg';
       const checked = batchSelected.has(item.uid);
-      const todayBadge = item.isToday ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
+      const todayBadge = item.isToday ? '<span class="px-1.5 py-0.5 rounded-sm bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
       const stateCls = item.state === 'critico'
         ? 'bg-rose-100 text-rose-700'
         : item.state === 'alerta'
@@ -2501,7 +2501,7 @@ async function exportOilPdf() {
           : 'bg-emerald-100 text-emerald-700';
       row.innerHTML = `
         <div class="flex items-center gap-2 min-w-0">
-          <input type="checkbox" data-batch-uid="${escapeHtml(item.uid)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600" />
+          <input type="checkbox" data-batch-uid="${escapeHtml(item.uid)}" ${checked ? 'checked' : ''} class="rounded-sm border-slate-300 text-emerald-600" />
           <div class="min-w-0">
             <div class="font-bold text-slate-800 truncate">${escapeHtml(item.mh)} · ${escapeHtml(etiquetaComponente(item.comp, item.mh) || item.compId)} ${todayBadge}</div>
             <div class="text-[10px] text-slate-500">Últ. muestra: ${escapeHtml(formatDisplayDate(item.sample.fecha))}${item.sample.muestraNro ? ` (#${escapeHtml(item.sample.muestraNro)})` : ''}</div>
@@ -2746,7 +2746,7 @@ async function exportOilPdf() {
         : item.state === 'alerta'
           ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Seguimiento · a1</span>'
           : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">NORMAL</span>';
-      const todayTag = item.isToday ? ' <span class="px-1 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
+      const todayTag = item.isToday ? ' <span class="px-1 py-0.5 rounded-sm bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
       return `
         <tr class="hover:bg-slate-50/90">
           <td class="py-2 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(item.mh)}${todayTag}</td>

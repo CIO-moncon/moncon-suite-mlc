@@ -499,7 +499,7 @@ const $ = (id) => document.getElementById(id);
       ];
 
       $('kpiGrid').innerHTML = items.map((item) => `
-        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" title="${item.hint}">
+        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-xs" title="${item.hint}">
           <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${item.label}</div>
           <div class="mt-1 text-lg font-extrabold text-slate-900 mono leading-none">${fmtHz(item.value)}<span class="text-[9px] font-semibold text-slate-400 ml-1">${freqName()}</span></div>
           <div class="text-[9px] text-slate-400 mt-1 leading-tight">${item.hint}</div>

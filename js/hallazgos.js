@@ -693,10 +693,10 @@ function renderActivosCards(activos, todayStr) {
     let sevBadge = '';
     let borderClass = 'border-slate-200';
     if (f.severidad === 'CRITICA') {
-      sevBadge = '<span class="px-1 py-0 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold">CRÍTICA</span>';
+      sevBadge = '<span class="px-1 py-0 rounded-sm bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold">CRÍTICA</span>';
       borderClass = 'border-rose-200';
     } else if (f.severidad === 'ALTA') {
-      sevBadge = '<span class="px-1 py-0 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[9px] font-bold">ALTA</span>';
+      sevBadge = '<span class="px-1 py-0 rounded-sm bg-amber-100 text-amber-700 border border-amber-300 text-[9px] font-bold">ALTA</span>';
       borderClass = 'border-amber-200';
     } else {
       sevBadge = '<span class="mp-chip mp-chip--caution text-[9px]">MEDIA</span>';
@@ -721,12 +721,12 @@ function renderActivosCards(activos, todayStr) {
 
     return `
       <article onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-2.5 py-2 border ${borderClass} flex items-center gap-2 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
-        <div class="w-9 h-9 flex-shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
+        <div class="w-9 h-9 shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
           ${thumbHtml}
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="px-1 py-0 rounded bg-slate-100 text-slate-500 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
+            <span class="px-1 py-0 rounded-sm bg-slate-100 text-slate-500 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
             <span class="text-xs font-extrabold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
             ${sevBadge}
             ${prioBadge}
@@ -760,13 +760,13 @@ function openFindingDetail(id) {
   const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
   const totalHistEq = findings.filter(x => x.equipo === f.equipo).length;
   const sevBadge = f.severidad === 'CRITICA'
-    ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 CRÍTICA</span>'
+    ? '<span class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 CRÍTICA</span>'
     : (f.severidad === 'ALTA'
-      ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[10px] font-bold">🟠 ALTA</span>'
+      ? '<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 border border-amber-300 text-[10px] font-bold">🟠 ALTA</span>'
       : '<span class="mp-chip mp-chip--caution text-[10px]">MEDIA</span>');
   const estadoBadge = f.estado === 'ACTIVO'
-    ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ACTIVO</span>'
-    : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">RESUELTO</span>';
+    ? '<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ACTIVO</span>'
+    : '<span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">RESUELTO</span>';
 
   const seguimientos = getSeguimientos(f).slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   const seguimientosHtml = seguimientos.length
@@ -819,8 +819,8 @@ function openFindingDetail(id) {
     <div class="flex flex-wrap items-center gap-2">
       ${sevBadge}
       ${estadoBadge}
-      ${f.aviso ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
-      ${f.syncCiclos !== false ? `<span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Ciclos ${freq}D</span>` : ''}
+      ${f.aviso ? `<span class="px-2 py-0.5 rounded-sm bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
+      ${f.syncCiclos !== false ? `<span class="px-2 py-0.5 rounded-sm bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Ciclos ${freq}D</span>` : ''}
     </div>
 
     ${photoHtml}
@@ -922,7 +922,7 @@ function renderHistoricoTable(resueltos) {
     <tr class="hover:bg-slate-100 transition">
       <td class="py-2.5 px-3.5">
         ${f.foto
-          ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
+          ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded-sm border border-slate-200 cursor-pointer hover:scale-110 transition" />`
           : '<span class="text-slate-500 text-[10px]">Sin foto</span>'}
       </td>
       <td class="py-2.5 px-3 font-semibold text-slate-500 mono">${escapeHtml(f.area)}</td>
@@ -936,10 +936,10 @@ function renderHistoricoTable(resueltos) {
       <td class="py-2.5 px-3 mono text-emerald-700 font-bold whitespace-nowrap">${escapeHtml(f.fechaResuelto)}</td>
       <td class="py-2.5 px-3 max-w-[240px] truncate text-emerald-200/90" title="${escapeHtml(f.notaCierre)}">${escapeHtml(f.notaCierre)}</td>
       <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
-        <button onclick="reopenFinding(${jsArg(f.id)})" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
+        <button onclick="reopenFinding(${jsArg(f.id)})" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded-sm bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
           <i class="fa-solid fa-rotate-left"></i>
         </button>
-        <button onclick="deleteFinding(${jsArg(f.id)})" title="Eliminar registro" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">
+        <button onclick="deleteFinding(${jsArg(f.id)})" title="Eliminar registro" class="px-2 py-1 rounded-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
@@ -1197,7 +1197,7 @@ function renderRankingTable() {
   document.getElementById('rankingTableBody').innerHTML = list.map((item, idx) => {
     const compSummary = Object.entries(item.componentes)
       .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `<span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 mr-1 mb-1">${escapeHtml(k)} (${v})</span>`)
+      .map(([k, v]) => `<span class="inline-block px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700 mr-1 mb-1">${escapeHtml(k)} (${v})</span>`)
       .join('');
 
     const techSummary = Object.entries(item.tecnicas)
@@ -1213,8 +1213,8 @@ function renderRankingTable() {
         <td class="py-3 px-3 font-semibold text-slate-500 mono">${escapeHtml(item.area)}</td>
         <td class="py-3 px-3 font-extrabold text-slate-900 mono">${escapeHtml(item.equipo)}</td>
         <td class="py-3 px-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold mono">${item.total}</span></td>
-        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-bold mono">${item.activos}</span></td>
-        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold mono">${item.resueltos}</span></td>
+        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 font-bold mono">${item.activos}</span></td>
+        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 font-bold mono">${item.resueltos}</span></td>
         <td class="py-3 px-3">${compSummary}</td>
         <td class="py-3 px-3 text-slate-500">${techSummary}</td>
         <td class="py-3 px-3 text-slate-500 text-[11px]">${originSummaryText || '—'}</td>
@@ -1241,9 +1241,9 @@ function renderRankingTable() {
         <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[11px] font-bold mono">${a.total}</span>
       </div>
       <div class="flex items-center gap-2 text-[10px] font-semibold">
-        <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">${a.activos} activos</span>
-        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">${a.resueltos} resueltos</span>
-        ${a.criticosActivos ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">${a.criticosActivos} crít.</span>` : ''}
+        <span class="px-1.5 py-0.5 rounded-sm bg-amber-50 text-amber-700 border border-amber-200">${a.activos} activos</span>
+        <span class="px-1.5 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200">${a.resueltos} resueltos</span>
+        ${a.criticosActivos ? `<span class="px-1.5 py-0.5 rounded-sm bg-rose-50 text-rose-700 border border-rose-200">${a.criticosActivos} crít.</span>` : ''}
       </div>
       <div class="flex items-center gap-1.5">
         <div class="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
@@ -1306,7 +1306,7 @@ function openAreaDetail(area) {
         <td class="py-2 px-2.5 text-center mono text-rose-700">${e.criticosActivos}</td>
         <td class="py-2 px-2.5 text-slate-600">${escapeHtml(mainComp[0])} <span class="text-slate-400">(${mainComp[1]})</span></td>
         <td class="py-2 px-2.5 text-right">
-          <button onclick="openEquipmentHistory(${jsArg(e.equipo)})" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-blue-700 text-[10px] font-semibold">Historial</button>
+          <button onclick="openEquipmentHistory(${jsArg(e.equipo)})" class="px-2 py-0.5 rounded-sm bg-slate-100 hover:bg-slate-200 text-blue-700 text-[10px] font-semibold">Historial</button>
         </td>
       </tr>
     `;
@@ -1317,8 +1317,8 @@ function openAreaDetail(area) {
     .sort((a, b) => (b.fechaDeteccion || '').localeCompare(a.fechaDeteccion || ''))
     .map(f => {
       const estadoBadge = f.estado === 'ACTIVO'
-        ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-bold">ACTIVO</span>'
-        : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">RESUELTO</span>';
+        ? '<span class="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-700 text-[9px] font-bold">ACTIVO</span>'
+        : '<span class="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 text-[9px] font-bold">RESUELTO</span>';
       const sevIcon = f.severidad === 'CRITICA' ? '🔴' : (f.severidad === 'ALTA' ? '🟠' : '🟡');
       return `
         <div class="border border-slate-200 rounded-lg p-2.5 space-y-1 bg-white">
@@ -1669,10 +1669,10 @@ function renderMediaPreviewList() {
       ${m.previewUrl
         ? `<img src="${escapeHtml(m.previewUrl)}" alt="Evidencia ${idx + 1}" class="w-full h-full object-cover" />`
         : '<div class="w-full h-full flex items-center justify-center text-slate-300 text-xs"><i class="fa-solid fa-film text-lg"></i></div>'}
-      <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-white text-[9px] font-bold mono">
+      <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-sm bg-slate-950/80 text-white text-[9px] font-bold mono">
         ${m.tipo === 'video' ? 'VIDEO' : 'FOTO'}${m.sizeBytes ? ` · ${formatMediaBytes(m.sizeBytes)}` : ''}
       </span>
-      <button type="button" onclick="removeMediaItem(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow" title="Quitar archivo">×</button>
+      <button type="button" onclick="removeMediaItem(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-sm" title="Quitar archivo">×</button>
     </div>
   `).join('');
 }
@@ -2090,13 +2090,13 @@ function openEquipmentHistory(equipo) {
 
   document.getElementById('eqHistList').innerHTML = eqItems.map(f => `
     <div class="bg-white/90 border ${f.estado === 'ACTIVO' ? 'border-amber-300' : 'border-emerald-200'} rounded-xl p-3.5 flex gap-3.5 items-start">
-      ${f.foto ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
+      ${f.foto ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer shrink-0" />` : ''}
       <div class="flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-xs text-amber-700">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
           ${f.estado === 'ACTIVO'
-            ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">ACTIVO</span>'
-            : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">RESUELTO (${escapeHtml(f.fechaResuelto)})</span>`}
+            ? '<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 text-[10px] font-bold">ACTIVO</span>'
+            : `<span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 text-[10px] font-bold">RESUELTO (${escapeHtml(f.fechaResuelto)})</span>`}
         </div>
         <p class="text-xs text-slate-700">${escapeHtml(f.descripcion)}</p>
         ${f.notaCierre ? `<p class="text-[11px] text-emerald-700"><strong>Solución:</strong> ${escapeHtml(f.notaCierre)}</p>` : ''}

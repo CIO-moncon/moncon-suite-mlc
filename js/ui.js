@@ -101,7 +101,7 @@ function toast(message, options = {}) {
   title.className = 'text-[11px] font-extrabold uppercase tracking-wider text-slate-500';
   title.textContent = options.title || tone.title;
   const text = document.createElement('p');
-  text.className = 'text-xs font-semibold text-slate-800 leading-relaxed whitespace-pre-line break-words mt-0.5';
+  text.className = 'text-xs font-semibold text-slate-800 leading-relaxed whitespace-pre-line wrap-break-word mt-0.5';
   text.textContent = String(message == null ? '' : message);
   body.append(title, text);
 
@@ -229,7 +229,7 @@ function promptDialog(options = {}) {
           <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Entrada requerida</p>
           <h2 id="uiPromptTitle" class="text-base font-extrabold text-slate-900 leading-tight"></h2>
           <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line" data-ui-message></p>
-          <input data-ui-input type="${inputType}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+          <input data-ui-input type="${inputType}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
         </div>
         <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button type="button" data-ui-cancel class="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition">
@@ -611,8 +611,8 @@ function updateEditModeToggle() {
     ? '<i class="fa-solid fa-pen-to-square text-amber-300"></i><span>Modo edición</span>'
     : '<i class="fa-solid fa-lock text-slate-300"></i><span>Solo lectura</span>';
   btn.className = active
-    ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-bold text-amber-200 transition shadow-sm cursor-pointer select-none'
-    : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-sm cursor-pointer select-none';
+    ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-bold text-amber-200 transition shadow-xs cursor-pointer select-none'
+    : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-xs cursor-pointer select-none';
 }
 
 function setEditMode(on) {

@@ -504,7 +504,7 @@ function populateMhCatalogUI() {
         const a = activosMap[mh];
         const active = mh === currentMh;
         const cls = active
-          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
           : 'bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200';
         return `<button type="button" data-select-mh="${escapeHtml(mh)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold mono border transition ${cls}">
           ${escapeHtml(mh)} <span class="opacity-75 font-sans text-[10px]">(${a.componentes.length})</span>
@@ -831,14 +831,14 @@ function renderComponentsTable() {
         <div class="flex flex-col items-center gap-0.5">
           <span class="mono font-bold text-slate-700">${ev.prev.valor} ${escapeHtml(comp.unidad)}</span>
           <span class="text-[10px] text-slate-400 mono">${escapeHtml(formatDateBusiness(ev.prev.fecha))}</span>
-          <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold mono border ${varCls}">${varTxt}</span>
+          <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-extrabold mono border ${varCls}">${varTxt}</span>
         </div>`;
     } else if (comp.ultimoCambio && comp.ultimoCambio.fecha) {
       prevHtml = '<span class="text-[10px] font-bold text-indigo-700">1ª lectura post-cambio</span>';
     }
 
     const motivoSelectHtml = ev.state.noMedido
-      ? `<select data-comp-motivo="${escapeHtml(comp.id)}" class="mt-1.5 w-full bg-white border ${!ev.state.motivoNoMedido ? 'border-rose-400' : 'border-slate-300'} rounded-md px-2 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500">
+      ? `<select data-comp-motivo="${escapeHtml(comp.id)}" class="mt-1.5 w-full bg-white border ${!ev.state.motivoNoMedido ? 'border-rose-400' : 'border-slate-300'} rounded-md px-2 py-1 text-[11px] font-semibold text-slate-800 focus:outline-hidden focus:border-blue-500">
           <option value="">Seleccionar motivo *</option>
           ${MOTIVOS_NO_MEDIDO.map((m) => `<option value="${escapeHtml(m)}" ${ev.state.motivoNoMedido === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('')}
         </select>`
@@ -872,7 +872,7 @@ function renderComponentsTable() {
         <td class="py-3 px-3 text-center">
           <div class="inline-flex items-center gap-1">
             <input type="number" step="0.01" data-comp-valor="${escapeHtml(comp.id)}" value="${ev.state.noMedido ? '' : escapeHtml(ev.state.valor)}" ${ev.state.noMedido ? 'disabled placeholder="NO MEDIDO"' : 'placeholder="0.00"'}
-              class="w-24 bg-white border ${ev.criticidad === 'CRITICO' ? 'border-rose-400 text-rose-700' : ev.criticidad === 'ALERTA' ? 'border-amber-400 text-amber-700' : ev.criticidad === 'NORMAL' ? 'border-emerald-400 text-emerald-700' : 'border-slate-200 text-slate-900'} rounded-lg px-2 py-1.5 text-xs font-extrabold mono text-center focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400" />
+              class="w-24 bg-white border ${ev.criticidad === 'CRITICO' ? 'border-rose-400 text-rose-700' : ev.criticidad === 'ALERTA' ? 'border-amber-400 text-amber-700' : ev.criticidad === 'NORMAL' ? 'border-emerald-400 text-emerald-700' : 'border-slate-200 text-slate-900'} rounded-lg px-2 py-1.5 text-xs font-extrabold mono text-center focus:outline-hidden focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400" />
             <span class="text-[10px] font-semibold text-slate-400 mono">${escapeHtml(comp.unidad)}</span>
           </div>
         </td>
@@ -916,14 +916,14 @@ function renderComponentsTable() {
               </div>
               <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 <div>
-                  <select data-comp-causa="${escapeHtml(comp.id)}" class="w-full bg-white border ${missingCause ? 'border-rose-400' : 'border-amber-300'} rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500">
+                  <select data-comp-causa="${escapeHtml(comp.id)}" class="w-full bg-white border ${missingCause ? 'border-rose-400' : 'border-amber-300'} rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-amber-500">
                     <option value="">Seleccionar causa principal *</option>
                     ${CAUSAS_AUMENTO.map((c) => `<option value="${escapeHtml(c)}" ${ev.state.causaAumento === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
                   </select>
                 </div>
                 <div class="md:col-span-2">
                   <input type="text" data-comp-detalle="${escapeHtml(comp.id)}" value="${escapeHtml(ev.state.detalleAumento || '')}" placeholder="Detalle técnico obligatorio (ej. espectro muestra pico 1X dominante en lado acople, se solicita balanceo en próxima parada) *"
-                    class="w-full bg-white border ${missingDetail ? 'border-rose-400' : 'border-amber-300'} rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500" />
+                    class="w-full bg-white border ${missingDetail ? 'border-rose-400' : 'border-amber-300'} rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-hidden focus:border-amber-500" />
                 </div>
               </div>
             </div>
@@ -1018,7 +1018,7 @@ function renderHistoryTable() {
 
   tbody.innerHTML = list.slice(0, 60).map((r) => {
     const sapBadge = r.sapAdjuntoSincronizado
-      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">OK</span>'
+      ? '<span class="px-1.5 py-0.5 rounded-sm text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">OK</span>'
       : '<span class="text-[10px] text-slate-400">—</span>';
     return `
       <tr>
@@ -1032,13 +1032,13 @@ function renderHistoryTable() {
         <td class="py-2 px-3 text-center">${sapBadge}</td>
         <td class="py-2 px-3 text-right">
           <div class="inline-flex items-center gap-1">
-            <button type="button" data-history-pdf="${escapeHtml(r.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition" title="Re-emitir PDF de este informe">
+            <button type="button" data-history-pdf="${escapeHtml(r.id)}" class="px-2 py-1 rounded-sm text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition" title="Re-emitir PDF de este informe">
               <i class="fa-regular fa-file-pdf mr-1"></i>PDF
             </button>
-            <button type="button" data-history-load="${escapeHtml(r.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 transition" title="Cargar datos en el editor">
+            <button type="button" data-history-load="${escapeHtml(r.id)}" class="px-2 py-1 rounded-sm text-[10px] font-bold bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 transition" title="Cargar datos en el editor">
               <i class="fa-solid fa-folder-open"></i>
             </button>
-            ${canWrite() ? `<button type="button" data-history-del="${escapeHtml(r.id)}" class="px-1.5 py-1 rounded text-[10px] text-slate-400 hover:text-rose-600 transition" title="Eliminar informe"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+            ${canWrite() ? `<button type="button" data-history-del="${escapeHtml(r.id)}" class="px-1.5 py-1 rounded-sm text-[10px] text-slate-400 hover:text-rose-600 transition" title="Eliminar informe"><i class="fa-solid fa-trash-can"></i></button>` : ''}
           </div>
         </td>
       </tr>

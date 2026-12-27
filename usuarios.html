@@ -73,19 +73,19 @@
         <form id="userForm" class="grid grid-cols-1 md:grid-cols-12 gap-3" autocomplete="off">
           <div class="md:col-span-3">
             <label class="block text-xs font-semibold text-slate-500 mb-1" for="uUid">UID de Firebase Auth *</label>
-            <input id="uUid" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" placeholder="Ej. AbC123..." />
+            <input id="uUid" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-hidden focus:border-blue-500" placeholder="Ej. AbC123..." />
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-500 mb-1" for="uName">Nombre *</label>
-            <input id="uName" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" placeholder="Juan Pérez" />
+            <input id="uName" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" placeholder="Juan Pérez" />
           </div>
           <div class="md:col-span-3">
             <label class="block text-xs font-semibold text-slate-500 mb-1" for="uEmail">Correo *</label>
-            <input id="uEmail" type="email" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" placeholder="juan@cpf.cl" />
+            <input id="uEmail" type="email" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500" placeholder="juan@cpf.cl" />
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-500 mb-1" for="uRole">Rol *</label>
-            <select id="uRole" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <select id="uRole" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500">
               <option value="usuario">Usuario</option>
               <option value="analista">Analista</option>
               <option value="administrador">Administrador</option>
@@ -93,12 +93,12 @@
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-500 mb-1" for="uAreas">Áreas (opcional)</label>
-            <input id="uAreas" type="text" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" placeholder="AR50, AR52" />
+            <input id="uAreas" type="text" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-hidden focus:border-blue-500" placeholder="AR50, AR52" />
           </div>
 
           <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
             <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
-              <input id="uActive" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <input id="uActive" type="checkbox" checked class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500" />
               Cuenta activa
             </label>
             <div class="flex items-center gap-2">

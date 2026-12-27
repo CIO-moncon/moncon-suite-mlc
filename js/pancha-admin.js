@@ -66,24 +66,24 @@ async function mountPanchaAdminPanel() {
         </label>
         <input id="panchaWorkerUrl" type="url" autocomplete="off"
           placeholder="https://moncon-pancha-proxy.<tu-subdominio>.workers.dev"
-          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-hidden px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
       </div>
 
       <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
         <label class="flex items-center gap-2 text-xs font-bold text-[var(--mp-text)] cursor-pointer">
-          <input id="panchaOllamaEnabled" type="checkbox" class="rounded border-[var(--mp-border)]" />
+          <input id="panchaOllamaEnabled" type="checkbox" class="rounded-sm border-[var(--mp-border)]" />
           <span>Habilitar Ollama local (opcional)</span>
         </label>
         <input id="panchaOllamaEndpoint" type="url" autocomplete="off"
           placeholder="http://127.0.0.1:11434/v1/chat/completions"
-          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-hidden px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
       </div>
 
       <div class="rounded-xl bg-[var(--mp-surface-2)] border border-[var(--mp-border)] p-3 space-y-2">
         <label for="panchaOllamaModel" class="block text-xs font-bold text-[var(--mp-text)]">Modelo Ollama local</label>
         <input id="panchaOllamaModel" type="text" autocomplete="off"
           placeholder="qwen2.5:7b-instruct"
-          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-none px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
+          class="w-full rounded-lg bg-[var(--mp-surface)] border border-[var(--mp-border)] focus:border-[var(--mp-accent)] focus:outline-hidden px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" />
         <p class="text-[11px] text-[var(--mp-text-muted)]">Requiere <code class="mono">OLLAMA_ORIGINS=https://cio-moncon.github.io</code>.</p>
       </div>
     </div>
@@ -164,8 +164,8 @@ async function mountPanchaAdminPanel() {
       return `
         <tr>
           <td class="py-1.5 pr-3 mono font-semibold">${t.name}</td>
-          <td class="py-1.5 px-2"><select data-mat-role="analista" data-mat-tool="${t.name}" class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vA)}</select></td>
-          <td class="py-1.5 px-2"><select data-mat-role="administrador" data-mat-tool="${t.name}" class="rounded border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vD)}</select></td>
+          <td class="py-1.5 px-2"><select data-mat-role="analista" data-mat-tool="${t.name}" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vA)}</select></td>
+          <td class="py-1.5 px-2"><select data-mat-role="administrador" data-mat-tool="${t.name}" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vD)}</select></td>
         </tr>
       `;
     }).join('');

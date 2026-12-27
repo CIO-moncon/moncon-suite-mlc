@@ -30,7 +30,7 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
 
     const modal = document.createElement('div');
     modal.id = 'monconIncrementalPreviewModal';
-    modal.className = 'fixed inset-0 z-[10050] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4';
+    modal.className = 'fixed inset-0 z-[10050] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4';
     modal.innerHTML = `
       <div class="w-full max-w-2xl rounded-2xl border border-[var(--mp-border)] bg-[var(--mp-surface)] text-[var(--mp-text)] shadow-2xl overflow-hidden">
         <div class="px-5 py-3.5 border-b border-[var(--mp-border)] flex items-center justify-between gap-2">
