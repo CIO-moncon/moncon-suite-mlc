@@ -42,9 +42,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Pruebas del análisis nocturno, RUL probabilístico, anomalías Dynamox y backtest sintético (pytest)
+      - name: Pruebas del análisis nocturno, RUL probabilístico, anomalías Dynamox, informe mensual y backtest sintético (pytest)
         run: |
-          python -m pip install --quiet numpy pytest scikit-learn
+          python -m pip install --quiet numpy pytest scikit-learn matplotlib reportlab pypdf
           python -m pytest scripts -q
 
       - name: Pruebas unitarias del Worker Pancha

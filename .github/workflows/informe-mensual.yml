@@ -1,0 +1,79 @@
+name: Informe mensual (PDF, solo lectura)
+
+# Informe mensual de monitoreo de condición: hallazgos, ciclos, SAP, RUL,
+# anomalías Dynamox, paradas, confiabilidad y Backtest RUL. Solo LEE la RTDB
+# (GET); scripts/informe_mensual.py no tiene llamadas de escritura ni envía
+# correos (su test lo verifica). El PDF queda como artefacto del run.
+#
+# Día 1 de cada mes a las 08:00 America/Santiago. GitHub programa en UTC y
+# Santiago cambia de horario (UTC-3 en verano, UTC-4 en invierno): se agenda a
+# las 11:00 y 12:00 UTC y solo sigue la corrida en que en Santiago son las 08.
+on:
+  schedule:
+    - cron: "0 11 1 * *"
+    - cron: "0 12 1 * *"
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: "Mes a informar (YYYY-MM). Vacío = mes anterior."
+        required: false
+        default: ""
+      origen:
+        description: "produccion (lee la RTDB, solo lectura) o sintetico"
+        required: true
+        default: produccion
+        type: choice
+        options: [produccion, sintetico]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: informe-mensual
+  cancel-in-progress: false
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: ¿Son las 08:00 en Santiago?
+        id: hora
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=America/Santiago date +%H)" != "08" ]; then
+            echo "seguir=no" >> "$GITHUB_OUTPUT"; echo "En Santiago son las $(TZ=America/Santiago date +%H:%M): esta corrida no aplica."
+          else
+            echo "seguir=si" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.hora.outputs.seguir == 'si'
+      - uses: actions/setup-python@v5
+        if: steps.hora.outputs.seguir == 'si'
+        with:
+          python-version: "3.11"
+      - name: Dependencias (matplotlib PSF/BSD, reportlab BSD, numpy, lifelines MIT; lectura con cuenta de servicio)
+        if: steps.hora.outputs.seguir == 'si'
+        run: python -m pip install --quiet numpy scipy lifelines matplotlib reportlab google-auth requests
+      - name: Generar informe
+        if: steps.hora.outputs.seguir == 'si'
+        env:
+          FIREBASE_DB_URL: https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          MES: ${{ inputs.mes }}
+          ORIGEN: ${{ inputs.origen || 'produccion' }}
+        run: |
+          ARGS="--salida artifacts/informe-mensual"
+          [ -n "$MES" ] && ARGS="$ARGS --mes $MES"
+          if [ "$ORIGEN" = "sintetico" ]; then
+            python scripts/informe_mensual.py --sintetico $ARGS
+          else
+            python scripts/informe_mensual.py --produccion $ARGS
+          fi
+      - name: Subir PDF
+        if: always() && steps.hora.outputs.seguir == 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-mensual
+          path: artifacts/informe-mensual
+          if-no-files-found: warn
+          retention-days: 90
