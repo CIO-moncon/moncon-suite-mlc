@@ -20,7 +20,7 @@ import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-26a';
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';

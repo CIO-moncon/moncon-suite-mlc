@@ -13,13 +13,13 @@
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
   resolverLimitesVibracionEquipo,
   esHallazgoAbierto
-} from './umbrales-norma.js?v=2026-12-26r30';
+} from './umbrales-norma.js?v=2026-12-26r31';
 
 /**
  * Técnica (VIBRACION, ACEITE o TERMOGRAFIA) a partir del texto.

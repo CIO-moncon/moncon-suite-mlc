@@ -4,7 +4,8 @@ rul_compartido.py — Copia en Python del RUL y de los límites ISO de MONCON
 ---------------------------------------------------------------------------
 Réplica exacta (solo biblioteca estándar) de:
   - js/decision-rul.js        → tendencia(), calcular_rul()  (calcularRul)
-  - js/umbrales-norma.js      → resolver_limites_vibracion_equipo()
+  - js/umbrales-norma.js      → resolver_limites_vibracion_equipo() (con los
+                                umbrales propios limitesIsoEquipo)
   - js/centro-operaciones.js  → construir_series_vibracion()  (buildCrossSeries,
                                 parte vibración: una serie por punto + eje y el
                                 máximo global del equipo por fecha)
@@ -49,8 +50,41 @@ def js_round(x: float) -> int:
     return int(math.floor(x + 0.5))
 
 
-def resolver_limites_vibracion_equipo(ficha: dict[str, Any] | None) -> dict[str, Any]:
-    ficha = ficha if isinstance(ficha, dict) else {}
+LIMITE_ISO_EQUIPO_MAX = 50
+
+
+def _numero_limite(v: Any) -> float | None:
+    """Copia de numeroLimite (js/umbrales-norma.js): número o texto '4,5'."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) if math.isfinite(v) else None
+    if not isinstance(v, str):
+        return None
+    t = v.strip().replace(",", ".", 1)
+    if not re.match(r"^\d+(\.\d+)?$", t):
+        return None
+    n = float(t)
+    return n if math.isfinite(n) else None
+
+
+def normalizar_limites_iso_equipo(raw: Any) -> dict[str, Any] | None:
+    """activos_criticos/{mh}/limitesIsoEquipo validado (normalizarLimitesIsoEquipo de JS):
+    0 < B/C < C/D <= 50 mm/s, a 2 decimales; None si falta, es inválido o activo es False."""
+    if not isinstance(raw, dict) or raw.get("activo") is False:
+        return None
+    bc0 = _numero_limite(raw.get("bc"))
+    cd0 = _numero_limite(raw.get("cd"))
+    if bc0 is None or cd0 is None:
+        return None
+    bc = js_round(bc0 * 100) / 100
+    cd = js_round(cd0 * 100) / 100
+    if not (bc > 0) or not (cd > bc) or cd > LIMITE_ISO_EQUIPO_MAX:
+        return None
+    return {"bc": bc, "cd": cd, "autor": str(raw.get("autor") or ""), "fecha": str(raw.get("fecha") or "")}
+
+
+def _limites_iso_por_grupo(ficha: dict[str, Any]) -> dict[str, Any]:
     txt = " ".join(str(ficha.get(k) or "") for k in ("tipo", "tipoEquipo", "descripcion", "nombre")).lower()
     if re.search(r"reductor|planetario|hpgr|engranaj|caja\s+de\s+eng", txt):
         return {**LIMITES_ISO_20816["reductor"]["rigido"], "grupo": "reductor", "soporte": "rigido"}
@@ -61,6 +95,26 @@ def resolver_limites_vibracion_equipo(ficha: dict[str, Any] | None) -> dict[str,
         grupo = "grupo1" if re.search(r"chancad|molino|hpgr|correa\s+principal|harnero\s+prim", txt) else "grupo2"
     soporte = "flexible" if "flex" in soporte_raw else "rigido"
     return {**LIMITES_ISO_20816[grupo][soporte], "grupo": grupo, "soporte": soporte}
+
+
+def resolver_limites_vibracion_equipo(ficha: dict[str, Any] | None) -> dict[str, Any]:
+    """Límites ISO del equipo; limitesIsoEquipo (umbrales propios) manda sobre grupo y soporte."""
+    ficha = ficha if isinstance(ficha, dict) else {}
+    base = _limites_iso_por_grupo(ficha)
+    propio = normalizar_limites_iso_equipo(ficha.get("limitesIsoEquipo"))
+    if not propio:
+        return base
+    ab = base["ab"] if base["ab"] < propio["bc"] else js_round(propio["bc"] * 50) / 100
+    return {
+        **base,
+        "ab": ab,
+        "bc": propio["bc"],
+        "cd": propio["cd"],
+        "norma": f"{base['norma']} · B/C y C/D propios del equipo",
+        "porEquipo": True,
+        "autorLimites": propio["autor"],
+        "fechaLimites": propio["fecha"],
+    }
 
 
 def tendencia(pts: list[dict[str, float]], ventana: int = VENTANA_RUL) -> dict[str, Any] | None:

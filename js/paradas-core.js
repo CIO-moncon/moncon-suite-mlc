@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r13';
-import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r30';
+import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r31';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },

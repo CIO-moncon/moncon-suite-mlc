@@ -7,7 +7,7 @@
 //   en el nodo nuevo `moncon_alarmas_estado_v1`.
 // ============================================================================
 
-import { NIVELES_SEMAFORO } from './umbrales-norma.js?v=2026-12-26r30';
+import { NIVELES_SEMAFORO } from './umbrales-norma.js?v=2026-12-26r31';
 
 export const PATH_ALARMAS_ESTADO = 'alarmas_estado_v2';
 export const PATH_ALARMAS_ESTADO_LEGACY = 'moncon_alarmas_estado_v1';

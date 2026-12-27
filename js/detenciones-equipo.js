@@ -5,7 +5,7 @@
 // de tiempo, al índice de salud, al dictamen, a Bad Actors ni a Confiabilidad.
 // MH normalizado con normalizarCodigoMh ("MH 2783", "mh2783" → MH2783).
 // ============================================================================
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 
 /** Ventana por defecto para "detención reciente" en el dictamen y Bad Actors. */
 export const DIAS_DETENCION_RECIENTE = 90;

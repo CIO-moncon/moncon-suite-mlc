@@ -21,7 +21,7 @@ import {
   initAutoSync,
   registerBackgroundSync
 } from './terreno-sync.js?v=2026-12-26ez';
-import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r30';
+import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
 // Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.

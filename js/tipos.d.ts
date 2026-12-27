@@ -48,6 +48,8 @@ declare namespace Moncon {
     soporteIso?: string;
     isoSoporte?: string;
     proceso?: string;
+    /** Umbrales ISO propios del equipo (roadmap fase 4); mandan sobre grupo y soporte. */
+    limitesIsoEquipo?: LimitesIsoEquipo | null;
     ultimoDiagnosticoIa?: { fecha?: string; fallaDetectada?: string; [k: string]: any } | null;
     bitacora?: Record<string, any> | any[];
     actualizadoEn?: number | string;
@@ -62,6 +64,27 @@ declare namespace Moncon {
     norma?: string;
     grupo?: string;
     soporte?: string;
+    /** true cuando B/C y C/D vienen de limitesIsoEquipo. */
+    porEquipo?: boolean;
+    autorLimites?: string;
+    fechaLimites?: string;
+  }
+
+  /**
+   * activos_criticos/{mh}/limitesIsoEquipo — umbrales propios del equipo (mm/s RMS).
+   * Solo los escribe un Administrador desde la ficha técnica, con confirmación y
+   * auditoría (js/limites-equipo-core.js). `activo: false` = retirados (se vuelve
+   * a la norma sin borrar el registro). Leídos por resolverLimitesVibracionEquipo
+   * y scripts/rul_compartido.py con prioridad sobre el grupo o el soporte.
+   */
+  interface LimitesIsoEquipo {
+    bc: number;
+    cd: number;
+    /** Nombre o correo de quien los fijó. */
+    autor: string;
+    /** ISO 8601 (UTC) del cambio. */
+    fecha: string;
+    activo?: boolean;
   }
 
   // --------------------------------------------------------------------------

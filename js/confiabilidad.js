@@ -19,8 +19,8 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r33';
-import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26c';
+} from './confiabilidad-core.js?v=2026-12-26r34';
+import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26d';
 import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';

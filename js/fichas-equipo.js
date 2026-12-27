@@ -16,6 +16,8 @@ import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
 } from './fichas-equipo-core.js?v=2026-12-26b';
+import { resolverLimitesVibracionEquipo, normalizarLimitesIsoEquipo } from './umbrales-norma.js?v=2026-12-26r31';
+import { puedeEditarLimitesEquipo, guardarLimitesEquipo, CAMPO_LIMITES_EQUIPO } from './limites-equipo-core.js?v=2026-12-26b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
@@ -128,6 +130,71 @@ function pintarDocs(docs) {
     : '<li class="text-[var(--mp-text-muted)]">Sin documentos.</li>';
 }
 
+// ---------------------------------------------------------------- umbrales del equipo
+// activos_criticos/{MH}/limitesIsoEquipo (js/limites-equipo-core.js): solo
+// Administrador, con confirmación y registro en la auditoría.
+const rolActual = () => String((window.MonconAuth && window.MonconAuth.role) || '');
+const fmtMm = (v) => String(v).replace('.', ',');
+
+function pintarLimitesEquipo() {
+  const est = $('limEquipoEstado');
+  if (!est || !state.mh) return;
+  const a = state.activos[state.mh] || {};
+  const lim = resolverLimitesVibracionEquipo(a);
+  const raw = a[CAMPO_LIMITES_EQUIPO];
+  const propio = normalizarLimitesIsoEquipo(raw);
+  const fecha = (iso) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
+  };
+  est.textContent = propio
+    ? `Umbrales propios: B/C ${fmtMm(propio.bc)} · C/D ${fmtMm(propio.cd)} mm/s${propio.autor ? ` · ${propio.autor}` : ''}${propio.fecha ? ` · ${fecha(propio.fecha)}` : ''}. Base: ${lim.norma.replace(' · B/C y C/D propios del equipo', '')}.`
+    : `Según norma: ${lim.norma} (B/C ${fmtMm(lim.bc)} · C/D ${fmtMm(lim.cd)} mm/s).${raw && raw.activo === false ? ` Umbrales propios retirados${raw.autor ? ` por ${raw.autor}` : ''}${raw.fecha ? ` el ${fecha(raw.fecha)}` : ''}.` : ''}`;
+  setVal('limBc', propio ? propio.bc : lim.bc);
+  setVal('limCd', propio ? propio.cd : lim.cd);
+  const admin = puedeEditarLimitesEquipo(rolActual());
+  ['limBc', 'limCd'].forEach((id) => { const el = $(id); if (el) el.disabled = !admin; });
+  const g = $('limGuardarBtn'); const q = $('limQuitarBtn');
+  // .hidden no gana a display:flex de .mp-btn: se oculta con style.display
+  if (g) g.style.display = admin ? '' : 'none';
+  if (q) q.style.display = admin && propio ? '' : 'none';
+}
+
+async function refrescarLimitesEquipo(mh) {
+  try {
+    const s = await get(ref(db, `${COL.activosCriticos || 'activos_criticos'}/${mh}/${CAMPO_LIMITES_EQUIPO}`));
+    if (state.mh !== mh) return;
+    state.activos[mh] = { ...(state.activos[mh] || {}), [CAMPO_LIMITES_EQUIPO]: s.exists() ? s.val() : null };
+  } catch (_) { /* sin red: queda lo de la caché */ }
+  if (state.mh === mh) pintarLimitesEquipo();
+}
+
+async function cambiarLimitesEquipo(quitar) {
+  if (!state.mh) return;
+  const mh = state.mh;
+  const r = await guardarLimitesEquipo({
+    mh,
+    bc: getVal('limBc'),
+    cd: getVal('limCd'),
+    quitar,
+    actual: (state.activos[mh] || {})[CAMPO_LIMITES_EQUIPO],
+    rol: rolActual(),
+    autor: quien(),
+    confirmar: (pregunta) => (window.MonconUI && window.MonconUI.confirm
+      ? window.MonconUI.confirm({ title: quitar ? 'Volver a la norma' : 'Umbrales del equipo', message: pregunta, confirmText: quitar ? 'Volver a la norma' : 'Guardar umbrales' })
+      : window.confirm(pregunta)),
+    escribir: (ruta, valor) => update(ref(db), { [ruta.replace(/^activos_criticos\//, `${COL.activosCriticos || 'activos_criticos'}/`)]: valor }),
+    auditar: (accion, entidad, detalle) => window.MonconAudit && window.MonconAudit.log('fichas-equipo', accion, entidad, detalle)
+  }).catch((err) => ({ ok: false, motivo: `No se pudo guardar: ${err.message}` }));
+  if (!r.ok) {
+    if (r.motivo !== 'cancelado') toast(r.motivo, 'warning');
+    return;
+  }
+  state.activos[mh] = { ...(state.activos[mh] || {}), [CAMPO_LIMITES_EQUIPO]: r.valor };
+  pintarLimitesEquipo();
+  toast(quitar ? `${mh} vuelve a los límites de la norma.` : `Umbrales de ${mh} guardados.`, 'success');
+}
+
 // ---------------------------------------------------------------- apertura
 function abrir(mhRaw) {
   const mh = normMh(mhRaw);
@@ -137,6 +204,8 @@ function abrir(mhRaw) {
   const a = state.activos[mh] || {};
   $('fichaEquipoInfo').textContent = [mh, a.area, a.descripcion || a.nombre].filter(Boolean).join(' · ');
   $('fichaCuerpo').classList.remove('hidden');
+  pintarLimitesEquipo();
+  refrescarLimitesEquipo(mh);
   try { history.replaceState(null, '', `?mh=${encodeURIComponent(mh)}`); } catch (_) { /* sin historial */ }
   if (state.off) { try { state.off(); } catch (_) { /* ya cerrada */ } }
   let primera = true;
@@ -365,6 +434,8 @@ function bind() {
   $('fichaAbrirBtn').addEventListener('click', () => abrir($('fichaMh').value));
   $('fichaMh').addEventListener('keydown', (e) => { if (e.key === 'Enter') abrir($('fichaMh').value); });
   $('fichaGuardarBtn').addEventListener('click', guardar);
+  $('limGuardarBtn').addEventListener('click', () => cambiarLimitesEquipo(false));
+  $('limQuitarBtn').addEventListener('click', () => cambiarLimitesEquipo(true));
   $('rodAgregarBtn').addEventListener('click', () => { state.rodamientos.push({ punto: 'Motor LA', codigo: '', rpm: null, nota: '' }); pintarRodamientos(); });
   $('mRpm').addEventListener('change', pintarRodamientos);
   $('rodBody').addEventListener('change', (e) => {
@@ -407,7 +478,15 @@ function init() {
     clave: 'rtdb_activos_criticos',
     consulta: ref(db, COL.activosCriticos || 'activos_criticos'),
     ttlMs: TTL_LECTURA.activosCriticos,
-    alRecibir: (val) => { state.activos = val || {}; poblarLista(); }
+    alRecibir: (val) => {
+      // No pisar los umbrales recién leídos/escritos con una caché más antigua
+      const lim = state.mh && state.activos[state.mh] && Object.prototype.hasOwnProperty.call(state.activos[state.mh], CAMPO_LIMITES_EQUIPO)
+        ? state.activos[state.mh][CAMPO_LIMITES_EQUIPO] : undefined;
+      state.activos = val || {};
+      if (lim !== undefined) state.activos[state.mh] = { ...(state.activos[state.mh] || {}), [CAMPO_LIMITES_EQUIPO]: lim };
+      poblarLista();
+      pintarLimitesEquipo();
+    }
   });
   escuchar(() => onValue(ref(db, `${NODE}/indice`), (snap) => {
     state.indice = snap.val() || {};

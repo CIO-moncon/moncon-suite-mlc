@@ -5,8 +5,8 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
-import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r33';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
+import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r34';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ez';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-26a';

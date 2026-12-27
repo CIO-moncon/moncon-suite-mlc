@@ -9,7 +9,7 @@
 //   - Salud Tribológica por área (ISO 4406 / desgaste / contaminación)
 // ============================================================================
 
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 
 export const TARIFAS_HORA_DEFECTO = {
   default: 4500,

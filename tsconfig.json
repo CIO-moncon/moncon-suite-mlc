@@ -28,6 +28,7 @@
     "js/fichas-equipo-core.js",
     "js/hallazgos-pdf-core.js",
     "js/historial-contador-core.js",
+    "js/limites-equipo-core.js",
     "js/import-incremental-core.js",
     "js/informe-gestion-core.js",
     "js/informes-om-core.js",

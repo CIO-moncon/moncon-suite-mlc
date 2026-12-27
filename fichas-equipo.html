@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-26m1" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-26l"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-26m"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
@@ -110,6 +110,21 @@
         <p class="px-4 py-2 text-[11px] text-[var(--mp-text-muted)]">Frecuencias calculadas con la base de rodamientos NTN de la Biblioteca. Si la RPM del punto va vacía, usa la del motor.</p>
       </section>
 
+      <!-- Umbrales ISO propios del equipo (activos_criticos/{MH}/limitesIsoEquipo): solo Administrador, con confirmación y auditoría -->
+      <section id="limEquipoSeccion" class="mp-card p-4 space-y-3" aria-labelledby="limTitulo">
+        <h2 id="limTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Umbrales de vibración del equipo (ISO 20816)</span></h2>
+        <p id="limEquipoEstado" class="text-xs text-[var(--mp-text-muted)]" aria-live="polite"></p>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div><label for="limBc" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">B/C (mm/s)</label><input id="limBc" type="number" step="0.01" min="0" inputmode="decimal" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" /></div>
+          <div><label for="limCd" class="block text-[10px] font-bold uppercase text-[var(--mp-text-muted)] mb-1">C/D (mm/s)</label><input id="limCd" type="number" step="0.01" min="0" inputmode="decimal" class="w-full rounded-md border border-[var(--mp-border)] bg-[var(--mp-surface-2)] px-2.5 py-1.5 text-xs text-[var(--mp-text)] mono" /></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="limGuardarBtn" type="button" data-mandante-hide="1" class="mp-btn mp-btn--primary py-1.5 px-3 text-xs"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Guardar umbrales</span></button>
+          <button id="limQuitarBtn" type="button" data-mandante-hide="1" class="mp-btn py-1.5 px-3 text-xs"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>Volver a la norma</span></button>
+        </div>
+        <p class="text-[11px] text-[var(--mp-text-muted)]">Solo un Administrador puede cambiarlos; se pide confirmación y el cambio queda en la auditoría. Mandan sobre el grupo y el soporte ISO en el Centro 360°, el dictamen, el RUL y el análisis nocturno. Sin umbrales propios se usa la norma.</p>
+      </section>
+
       <section class="mp-card p-4 space-y-3" aria-labelledby="docTitulo">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="docTitulo" class="text-sm font-extrabold text-[var(--mp-text)] flex items-center gap-2"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span>Documentos (data sheet, manual, plano)</span></h2>
@@ -129,6 +144,7 @@
     </div>
   </main>
 
-  <script type="module" src="./js/fichas-equipo.js?v=2026-12-26c"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+  <script type="module" src="./js/fichas-equipo.js?v=2026-12-26d"></script>
 </body>
 </html>

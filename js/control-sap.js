@@ -13,7 +13,7 @@ import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rt
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';

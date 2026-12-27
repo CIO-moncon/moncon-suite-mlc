@@ -16,17 +16,17 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26h';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26i';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26e';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
-import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r40';
-import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r33';
+import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r41';
+import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r34';
 import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
-import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
+import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
 import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r13';
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
-import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26c';
+import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26d';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ez';
 import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-26a';
 

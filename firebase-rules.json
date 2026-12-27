@@ -46,7 +46,10 @@
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
       "$mh": {
-        ".validate": "$mh.matches(/^MH[0-9]{3,6}[A-Z]?$/)"
+        ".validate": "$mh.matches(/^MH[0-9]{3,6}[A-Z]?$/)",
+        "limitesIsoEquipo": {
+          ".validate": "(newData.child('bc').val() === data.child('bc').val() && newData.child('cd').val() === data.child('cd').val() && newData.child('fecha').val() === data.child('fecha').val() && newData.child('activo').val() === data.child('activo').val()) || (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' && newData.hasChildren(['bc', 'cd', 'autor', 'fecha', 'activo']) && newData.child('bc').isNumber() && newData.child('cd').isNumber() && newData.child('bc').val() > 0 && newData.child('cd').val() > newData.child('bc').val() && newData.child('cd').val() <= 50 && newData.child('autor').isString() && newData.child('fecha').isString() && newData.child('activo').isBoolean())"
+        }
       }
     },
 

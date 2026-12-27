@@ -32,12 +32,71 @@ export const LIMITES_ISO_20816 = {
   }
 };
 
+// Umbrales propios del equipo (roadmap fase 4): activos_criticos/{mh}/limitesIsoEquipo
+// = { bc, cd (mm/s), autor, fecha, activo? }. Los edita solo un Administrador
+// desde la ficha técnica (js/limites-equipo-core.js). Mandan sobre el grupo y el
+// soporte (de la ficha o del selector manual del Centro 360°). Sin el campo, o
+// con valores inválidos o activo === false, todo sigue igual. Copia exacta en
+// scripts/rul_compartido.py (normalizar_limites_iso_equipo).
+export const LIMITE_ISO_EQUIPO_MAX = 50;
+
+/** Número de un campo de límites ('4,5' o 4.5); null si no es un número finito. */
+function numeroLimite(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  const t = v.trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Valida limitesIsoEquipo: 0 < B/C < C/D ≤ 50 mm/s, redondeados a 2 decimales.
+ * @param {unknown} raw
+ * @returns {Moncon.LimitesIsoEquipo|null}
+ */
+export function normalizarLimitesIsoEquipo(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = /** @type {Record<string, any>} */ (raw);
+  if (r.activo === false) return null;
+  const bc0 = numeroLimite(r.bc);
+  const cd0 = numeroLimite(r.cd);
+  if (bc0 === null || cd0 === null) return null;
+  const bc = Math.round(bc0 * 100) / 100;
+  const cd = Math.round(cd0 * 100) / 100;
+  if (!(bc > 0) || !(cd > bc) || cd > LIMITE_ISO_EQUIPO_MAX) return null;
+  return { bc, cd, autor: String(r.autor || ''), fecha: String(r.fecha || '') };
+}
+
 /**
  * Límites ISO 20816 del equipo (grupo y soporte de la ficha, o inferidos del tipo).
+ * Con limitesIsoEquipo válido, B/C y C/D son los del equipo (porEquipo: true).
  * @param {Moncon.Equipo|null} [fichaEquipo]
  * @returns {Moncon.LimitesIso & {norma:string, grupo:string, soporte:string}}
  */
 export function resolverLimitesVibracionEquipo(fichaEquipo = {}) {
+  const base = limitesIsoPorGrupo(fichaEquipo || {});
+  return aplicarLimitesIsoEquipo(base, fichaEquipo && fichaEquipo.limitesIsoEquipo);
+}
+
+/** B/C y C/D del equipo sobre unos límites de grupo; A/B se conserva si queda bajo B/C. */
+function aplicarLimitesIsoEquipo(base, raw) {
+  const propio = normalizarLimitesIsoEquipo(raw);
+  if (!propio) return base;
+  const ab = base.ab < propio.bc ? base.ab : Math.round(propio.bc * 50) / 100;
+  return {
+    ...base,
+    ab,
+    bc: propio.bc,
+    cd: propio.cd,
+    norma: `${base.norma} · B/C y C/D propios del equipo`,
+    porEquipo: true,
+    autorLimites: propio.autor,
+    fechaLimites: propio.fecha
+  };
+}
+
+function limitesIsoPorGrupo(fichaEquipo) {
   const txt = `${fichaEquipo.tipo || ''} ${fichaEquipo.tipoEquipo || ''} ${fichaEquipo.descripcion || ''} ${fichaEquipo.nombre || ''}`.toLowerCase();
   const isReductor = /reductor|planetario|hpgr|engranaj|caja\s+de\s+eng/.test(txt);
   if (isReductor) return { ...LIMITES_ISO_20816.reductor.rigido, grupo: 'reductor', soporte: 'rigido' };
@@ -76,10 +135,11 @@ function normSoporteIso(v) {
  * Límites de vibración del equipo según su ficha, con sobrescritura manual opcional.
  * @param {object} fichaEquipo   activo (tipo, descripcion, grupoIso, soporteIso…)
  * @param {{grupo?:string, soporte?:string}} [manual]  'auto' o vacío = según ficha
- * @returns {{ab,bc,cd,norma,grupo,soporte,origen:'ficha'|'manual'}}
+ * @returns {{ab,bc,cd,norma,grupo,soporte,origen:'ficha'|'manual'|'equipo'}}  'equipo' = limitesIsoEquipo (manda sobre el selector)
  */
 export function limitesVibracionEquipo(fichaEquipo = {}, manual = {}) {
   const base = resolverLimitesVibracionEquipo(fichaEquipo || {});
+  if (base.porEquipo) return { ...base, origen: 'equipo' };
   const g = normGrupoIso(manual && manual.grupo);
   const sop = normSoporteIso(manual && manual.soporte);
   if (!g && !sop) return { ...base, origen: 'ficha' };
