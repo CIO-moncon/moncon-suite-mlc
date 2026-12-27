@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // kpis-compartidos-core.js — KPI de Ciclos y Dynamox con la MISMA regla que los
 // módulos de la suite (js/ciclos-indice.js y js/dynamox-core.js).
@@ -15,8 +16,8 @@ import {
   ventanaHistorialOm,
   calcularEstadoCiclos,
   resumirKpisCiclos
-} from './ciclos-indice.js?v=2026-12-26ey';
-import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-26ey';
+} from './ciclos-indice.js?v=2026-12-26ez';
+import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-26ez';
 import { normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 
 /** Fecha de hoy (YYYY-MM-DD) en America/Santiago, la misma que ve el usuario en Ciclos. */

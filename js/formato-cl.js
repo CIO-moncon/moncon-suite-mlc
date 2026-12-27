@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // js/formato-cl.js — Formato chileno común para informes PDF y textos WhatsApp
 // ----------------------------------------------------------------------------
@@ -71,7 +72,11 @@ export function horaCL(valor = new Date()) {
   return `${z.hh}:${z.mi}`;
 }
 
-/** aaaa-mm-dd para nombres de archivo (se ordenan bien). */
+/**
+ * aaaa-mm-dd para nombres de archivo (se ordenan bien).
+ * @param {Date|string|number} [valor]
+ * @returns {string}
+ */
 export function fechaArchivo(valor = new Date()) {
   const p = partesFecha(valor) || partesFecha(new Date());
   return `${p.y}-${p.m}-${p.d}`;
@@ -156,7 +161,13 @@ export function slugArchivo(valor) {
     .replace(/^[-.]+|[-.]+$/g, '');
 }
 
-/** Nombre común de los PDF: MONCON_<Modulo>_<detalle>_<aaaa-mm-dd>.pdf */
+/**
+ * Nombre común de los PDF: MONCON_<Modulo>_<detalle>_<aaaa-mm-dd>.pdf
+ * @param {string} modulo
+ * @param {string|string[]} [detalle]  uno o varios tramos
+ * @param {Date|string|number} [fecha]
+ * @returns {string}
+ */
 export function nombreArchivoPdf(modulo, detalle = '', fecha = new Date()) {
   const partes = ['MONCON', slugArchivo(modulo) || 'Reporte', ...[].concat(detalle).map(slugArchivo).filter(Boolean), fechaArchivo(fecha)];
   return `${partes.join('_')}.pdf`;

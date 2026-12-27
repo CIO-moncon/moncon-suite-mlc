@@ -9,14 +9,14 @@
 
 import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-22j';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ey';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-26a';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
-import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r29';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26c';
-import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26c';
+import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
+import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import {
   parsearExcelEnWorker,
@@ -26,12 +26,12 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dx';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dx';
+} from './import-incremental.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
-import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ax';
-import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26bx';
+import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
+import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';

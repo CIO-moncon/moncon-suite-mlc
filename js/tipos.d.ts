@@ -1,0 +1,237 @@
+// ============================================================================
+// tipos.d.ts — Modelos de datos de MONCON para el chequeo de tipos (roadmap fase 2)
+// ----------------------------------------------------------------------------
+// Solo tipos: no se carga en el navegador, no entra al build y no cambia el
+// comportamiento. Los módulos JS los usan en su JSDoc como `Moncon.Hallazgo`,
+// `Moncon.ResultadoPredictivo`, etc. `npx tsc -p tsconfig.json` revisa los
+// módulos listados en tsconfig.json (ver AGENTS.md › Tipos).
+//
+// Son descripciones de lo que hay en la RTDB, no un esquema estricto: casi todo
+// es opcional porque los nodos se llenaron con importaciones de distintas épocas.
+// ============================================================================
+
+/**
+ * Los imports entre módulos llevan `?v=AAAA-MM-DDx` (cache-busting) y tsc no
+ * sabe quitar ese sufijo: esos imports quedan como `any` en `tsc -p`. El test
+ * tests/tipos-entre-modulos.test.mjs sí revisa los tipos ENTRE módulos (resuelve
+ * los imports sin el `?v=`).
+ */
+declare module '*';
+
+declare namespace Moncon {
+  /** Semáforo común de la suite (CONFIG_PLANTA.criticidad). */
+  type Nivel = 'CRITICO' | 'ALERTA' | 'PRECAUCION' | 'NORMAL' | 'SIN_DATO';
+
+  /** Código de equipo `MH` + 3–6 dígitos + letra opcional (regla MH). */
+  type CodigoMh = string;
+
+  /** Fecha de negocio `aaaa-mm-dd`. */
+  type FechaIso = string;
+
+  // --------------------------------------------------------------------------
+  // MH / equipo — activos_criticos/{mh}
+  // --------------------------------------------------------------------------
+  interface Equipo {
+    mh?: CodigoMh;
+    area?: string;
+    subarea?: string;
+    descripcion?: string;
+    nombre?: string;
+    tipo?: string;
+    tipoEquipo?: string;
+    criticidad?: string;
+    estado?: string;
+    /** ISO 20816-3: 'grupo1' | 'grupo2' (o texto con 1/2). */
+    grupoIso?: string;
+    isoGrupo?: string;
+    /** 'rigido' | 'flexible'. */
+    soporteIso?: string;
+    isoSoporte?: string;
+    proceso?: string;
+    ultimoDiagnosticoIa?: { fecha?: string; fallaDetectada?: string; [k: string]: any } | null;
+    bitacora?: Record<string, any> | any[];
+    actualizadoEn?: number | string;
+    [k: string]: any;
+  }
+
+  /** Límites ISO 20816 (mm/s RMS) del equipo: fronteras A/B, B/C y C/D. */
+  interface LimitesIso {
+    ab: number;
+    bc: number;
+    cd: number;
+    norma?: string;
+    grupo?: string;
+    soporte?: string;
+  }
+
+  // --------------------------------------------------------------------------
+  // Medición de vibración — moncon_mediciones_tag_v1/{mh}/{id} y dynamox_lecturas_v2
+  // --------------------------------------------------------------------------
+  interface ColumnaTag { key: string; type: 'text' | 'vib' | 'temp' | 'cf' | string; label?: string; group?: string }
+  interface SeccionTag { columns?: ColumnaTag[]; rows?: Array<Record<string, any>> }
+  interface PoleaTag { elemento?: string; nombre?: string; laVib?: number | string; lbVib?: number | string; laTemp?: number | string; lbTemp?: number | string; [k: string]: any }
+  interface PuntoTag { componente?: string; punto?: string; vib?: number | string; temp?: number | string; cf?: number | string; [k: string]: any }
+
+  /** Registro de Mediciones TAG: secciones con columnas, poleas o puntos sueltos. */
+  interface MedicionVibracion {
+    fecha?: string;
+    sections?: SeccionTag[];
+    pulleys?: PoleaTag[];
+    points?: PuntoTag[];
+    [k: string]: any;
+  }
+
+  /** Lectura diaria de un sensor Dynamox (dynamox_lecturas_v2). */
+  interface LecturaDynamox {
+    equipo?: CodigoMh;
+    tagEquipo?: string;
+    idSensor?: string;
+    fechaIso?: FechaIso;
+    fechaHoraDescarga?: string;
+    metrica?: 'velocidad' | 'temperatura' | 'aceleracion' | string;
+    rms?: number | null;
+    temperatura?: number | null;
+    aceleracionRms?: number | null;
+    ejeX?: number | null;
+    ejeY?: number | null;
+    ejeZ?: number | null;
+    maximo?: number | null;
+    muestras?: number;
+    equipoDetenido?: boolean;
+    [k: string]: any;
+  }
+
+  // --------------------------------------------------------------------------
+  // Aceite — moncon_analisis_aceite_v1/{mh}/{componente} y aceite_muestras_v2
+  // --------------------------------------------------------------------------
+  interface VariableAceite { key: string; name: string; limit?: number | string | null; sublabel?: string }
+  interface MuestraAceite { fecha?: string; values?: Record<string, number | string | null>; [k: string]: any }
+  interface ComponenteAceite {
+    id?: string;
+    sheetName?: string;
+    variables?: VariableAceite[];
+    samples?: MuestraAceite[];
+    [k: string]: any;
+  }
+
+  // --------------------------------------------------------------------------
+  // Hallazgo — moncon_hallazgos_v4/{id}
+  // --------------------------------------------------------------------------
+  interface Hallazgo {
+    id?: string;
+    equipo?: CodigoMh;
+    mh?: CodigoMh;
+    tag?: string;
+    area?: string;
+    /** ACTIVO | RESUELTO | CERRADO | MITIGADO | DESCARTADO | … */
+    estado?: string;
+    /** CRITICA | ALTA | MEDIA (o CRITICO/ALERTA/A1/A2 en datos antiguos). */
+    severidad?: string;
+    criticidad?: string;
+    fechaDeteccion?: FechaIso;
+    fechaResuelto?: FechaIso;
+    proximoSeg?: FechaIso;
+    descripcion?: string;
+    componente?: string;
+    tecnica?: string;
+    modoFalla?: string;
+    resultadoIntervencion?: string;
+    [k: string]: any;
+  }
+
+  // --------------------------------------------------------------------------
+  // OM / SAP — sap_ordenes_v2/{llave} (y moncon_control_sap_v1 legado)
+  // --------------------------------------------------------------------------
+  interface OrdenSap {
+    numeroOrden?: string;
+    numeroAviso?: string;
+    operacion?: string;
+    tagEquipo?: string;
+    descripcionTrabajo?: string;
+    area?: string;
+    /** PMSss-aaaa */
+    semanaPlanificada?: string;
+    fechaProgramada?: string;
+    fechaCreacion?: string;
+    claseOrden?: string;
+    prioridad?: string;
+    tipoOrden?: string;
+    /** PENDIENTE | NOTI | CTEC */
+    estadoSAP?: 'PENDIENTE' | 'NOTI' | 'CTEC' | string;
+    reprogramado?: boolean;
+    tieneAdjunto?: boolean;
+    motivoDesviacion?: string;
+    [k: string]: any;
+  }
+
+  // --------------------------------------------------------------------------
+  // Parada / detención — moncon_paradas_v1/detenciones/{id}
+  // --------------------------------------------------------------------------
+  interface Detencion {
+    mh?: CodigoMh;
+    fecha?: FechaIso;
+    /** IMPREVISTA | PLANIFICADA */
+    tipo?: string;
+    imprevista?: boolean;
+    catastrofica?: boolean;
+    horas?: number;
+    causa?: string;
+    [k: string]: any;
+  }
+
+  // --------------------------------------------------------------------------
+  // Resultado RUL
+  // --------------------------------------------------------------------------
+  /** Punto de una serie para el RUL: fecha en ms y valor. */
+  interface PuntoSerie { ms: number; val: number; fecha?: string; fechaIso?: string }
+
+  /** Resultado de calcularRul (js/decision-rul.js). `dias` cuenta desde hoy. */
+  interface ResultadoRul {
+    n: number;
+    ultimo: PuntoSerie;
+    pendiente: number;
+    r2: number;
+    antiguedad: number;
+    umbral: number;
+    superado: boolean;
+    sube: boolean;
+    estable: boolean;
+    tendenciaFirme: boolean;
+    diasDesdeUltimo: number;
+    /** 0 si ya está o ya habría cruzado; Infinity si no sube. */
+    dias: number;
+    yaCruzo: boolean;
+    fechaCruceMs: number | null;
+  }
+
+  /** Elemento de `puntos` en resultados_predictivos_v1/{mh}. */
+  interface RulPunto {
+    punto: string;
+    mediciones?: number;
+    ultimoValor?: number;
+    rulDias?: number | null;
+    tendenciaFirme?: boolean;
+    rulP10?: number | null;
+    rulP50?: number | null;
+    rulP90?: number | null;
+    rulModelo?: 'lineal' | 'exponencial' | 'medido' | null;
+    rulConfianza?: 'alta' | 'media' | 'baja' | 'insuficiente';
+    probZonaD30d?: number | null;
+  }
+
+  /** resultados_predictivos_v1/{mh}, escrito por scripts/predictivo_nocturno.py. */
+  interface ResultadoPredictivo extends Omit<RulPunto, 'punto'> {
+    mh?: CodigoMh;
+    actualizadoEn?: string;
+    /** 'dias' desde 2026-12-26; los anteriores estaban en muestras y se ignoran. */
+    rulUnidad?: 'dias' | string;
+    rulLimite?: number;
+    rulNorma?: string;
+    rulSuperado?: boolean;
+    rulTendenciaFirme?: boolean;
+    puntos?: RulPunto[] | Record<string, RulPunto>;
+    rulProbabilistico?: Record<string, any> | null;
+    pronostico?: Record<string, any>;
+    [k: string]: any;
+  }
+}

@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // informe-gestion-core.js — Informe de Gestión mensual (lógica pura)
 // ----------------------------------------------------------------------------
@@ -40,6 +41,11 @@ export function periodoCerrado(hoyIso) {
   return m === 1 ? periodoGestion(a - 1, 12) : periodoGestion(a, m - 1);
 }
 
+/**
+ * Tipo de registro de Ciclos: Emergente, Seguimiento o Programada.
+ * @param {Record<string, any>} r
+ * @returns {'Emergente'|'Seguimiento'|'Programada'}
+ */
 export function tipoRegistro(r) {
   const tp = String((r && (r.tp || r.tipo)) || '').toUpperCase();
   if (tp.startsWith('EMERG')) return 'Emergente';
@@ -109,6 +115,13 @@ export function resumirGestion(registros, periodo) {
   };
 }
 
+/**
+ * Texto del correo del informe de gestión.
+ * @param {Record<string, any>} resumen  resumirGestion
+ * @param {{etiqueta?:string, desde?:string, hasta?:string, [k:string]:any}} periodo
+ * @param {string} [firma]
+ * @returns {string}
+ */
 export function textoCorreo(resumen, periodo, firma = 'Francisco Leiva Herrera') {
   const pct = resumen.cumplimiento == null ? 'sin programa' : `${Math.round(resumen.cumplimiento * 100)}%`;
   return [

@@ -7,16 +7,16 @@
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
-import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dx';
-import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26dx';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
+import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dy';
+import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-26dy';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
 import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-22f';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ax';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ay';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;

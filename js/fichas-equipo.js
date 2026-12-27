@@ -9,13 +9,13 @@
 // ============================================================================
 import { db, ref, onValue, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
+import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
-} from './fichas-equipo-core.js?v=2026-12-26a';
+} from './fichas-equipo-core.js?v=2026-12-26b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE = COL.fichasEquipo || 'moncon_fichas_equipo_v1';

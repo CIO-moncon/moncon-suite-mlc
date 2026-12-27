@@ -1,14 +1,20 @@
+// @ts-check
 // ============================================================================
 // presentacion-semanal-core.js — Datos de la presentación semanal (sin DOM)
 // ----------------------------------------------------------------------------
 // Semana PMS (lunes a domingo, con semanas fusionadas) desde Ciclos y hallazgos
 // activos. Funciones puras para poder probarlas en Node.
 // ============================================================================
-import { resumirGestion } from './informe-gestion-core.js?v=2026-12-22a';
-import { inicioSemanaPmsISO, finSemanaPmsISO } from './semana-pms.js?v=2026-12-22a';
+import { resumirGestion } from './informe-gestion-core.js?v=2026-12-26a';
+import { inicioSemanaPmsISO, finSemanaPmsISO } from './semana-pms.js?v=2026-12-26a';
 
 const ORDEN_SEV = { CRITICA: 0, ALTA: 1, MEDIA: 2, BAJA: 3 };
 
+/**
+ * Rango de fechas de una semana PMS.
+ * @param {string} code  PMSss-aaaa
+ * @returns {{code:string, desde:string, hasta:string, etiqueta:string}}
+ */
 export function periodoSemana(code) {
   const desde = inicioSemanaPmsISO(code);
   const hasta = finSemanaPmsISO(code);
@@ -30,6 +36,11 @@ export function datosSemana(registros, semanas) {
   return { periodo, resumen: resumirGestion(lista, periodo), tendencia };
 }
 
+/**
+ * Hallazgos ACTIVO por severidad para la presentación semanal.
+ * @param {Moncon.Hallazgo[]|Record<string, Moncon.Hallazgo>} hallazgos
+ * @returns {{total:number, porSeveridad:Record<string, number>, filas:any[]}}
+ */
 export function resumirHallazgos(hallazgos) {
   const lista = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || {}))
     .filter((h) => h && typeof h === 'object' && String(h.estado || '').toUpperCase() === 'ACTIVO');

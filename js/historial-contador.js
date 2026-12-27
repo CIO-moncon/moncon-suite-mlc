@@ -16,7 +16,7 @@ import {
   registrarAltasHistorial,
   registrarBajasHistorial,
   recalcularAgregadoHistorial
-} from './historial-contador-core.js?v=2026-12-20a';
+} from './historial-contador-core.js?v=2026-12-26a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODOS = {

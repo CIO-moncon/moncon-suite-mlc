@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // js/dynamox-tendencias-core.js — CSV de tendencias exportados desde Dynamox
 // ----------------------------------------------------------------------------
@@ -12,8 +13,8 @@
 // El CSV del espectro ("Frequency (CPM)") se reconoce y se rechaza aquí.
 // ============================================================================
 
-import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26bx';
-import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26dx';
+import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26by';
+import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26dy';
 
 export const METRICAS_TENDENCIA = {
   velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },
@@ -200,6 +201,9 @@ function redondear(v, d = 3) {
  * Velocidad deja `rms` (el valor que leen 360°/RUL) = máximo de los 3 ejes,
  * salvo los días con el equipo detenido (`equipoDetenido`);
  * temperatura deja `temperatura`; aceleración deja `aceleracionRms`.
+ * @param {Array<{dia:string, iso:string, x:number|null, y:number|null, z:number|null}>} [filas]  leerCsvTendencia
+ * @param {{sensor?:{idSensor:string, tagEquipo?:string, [k:string]:any}, metrica?:string, usuario?:string, archivo?:string}} [opciones]
+ * @returns {Moncon.LecturaDynamox[]}
  */
 export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario = '', archivo = '' } = {}) {
   const m = METRICAS_TENDENCIA[metrica];
@@ -256,8 +260,12 @@ export function lecturasDiariasTendencia(filas = [], { sensor, metrica, usuario 
  * Un segundo CSV puede cubrir solo parte del día: el máximo del día es el mayor
  * de los dos (por eje), así un día parcial nunca baja el máximo real. El día
  * queda "detenido" solo si ninguno de los dos archivos vio el equipo andando.
+ * @param {Moncon.LecturaDynamox} [actual]
+ * @param {Moncon.LecturaDynamox} [nuevo]
+ * @returns {Moncon.LecturaDynamox}
  */
 export function fusionarLecturaDiariaTendencia(actual = {}, nuevo = {}) {
+  /** @type {Moncon.LecturaDynamox} */
   const a = actual && typeof actual === 'object' ? actual : {};
   if (!Object.keys(a).length) return nuevo;
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

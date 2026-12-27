@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // decision-rul.js — Dictamen de decisión para jefatura (módulo puro)
 // ----------------------------------------------------------------------------
@@ -10,9 +11,9 @@
 // Sin Firebase ni DOM.
 // ============================================================================
 
-import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26b';
-import { fechaCL, textoCL, numCL } from './formato-cl.js?v=2026-12-26c';
-import { separarUnidad } from './reportes-wa.js?v=2026-12-26c';
+import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26c';
+import { fechaCL, textoCL, numCL } from './formato-cl.js?v=2026-12-26d';
+import { separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 
 const DIA = 86400000;
 
@@ -68,12 +69,13 @@ export const PENDIENTE_MIN_RUL = 0.005;
 export const VENTANA_RUL = 8;
 
 /**
- * @param {object} o
- * @param {Array<{ms,val}>} o.pts  serie (cualquier orden)
- * @param {number} o.umbral        límite (p. ej. la frontera C/D ISO del equipo)
+ * @param {object} [o]
+ * @param {Array<{ms:number, val:number}>} [o.pts]  serie (cualquier orden)
+ * @param {number|string} [o.umbral]  límite (p. ej. la frontera C/D ISO del equipo); sin número → null
  * @param {number} [o.ahora]       ms; por defecto Date.now()
- * @returns {null|{n,ultimo,pendiente,r2,antiguedad,umbral,superado,sube,estable,
- *   tendenciaFirme,diasDesdeUltimo,dias,yaCruzo,fechaCruceMs}}
+ * @param {number} [o.ventana]     mediciones recientes en la regresión (VENTANA_RUL)
+ * @param {number} [o.pendienteMin]  pendiente mínima por día para "sube" (PENDIENTE_MIN_RUL)
+ * @returns {Moncon.ResultadoRul|null}
  *   `dias` = días desde hoy (0 si ya está o ya habría cruzado; Infinity si no sube).
  */
 export function calcularRul({ pts = [], umbral, ahora = Date.now(), ventana = VENTANA_RUL, pendienteMin = PENDIENTE_MIN_RUL } = {}) {
@@ -243,13 +245,14 @@ function fechaCorta(ms) {
 }
 
 /**
- * @param {object} e
- * @param {Array<{ms,val}>} e.vibPts      máximo global de vibración por fecha (mm/s)
- * @param {{ab,bc,cd}} e.limites          límites ISO 20816 del equipo
- * @param {{label,lastVal,limite,dias,superado,degradando}|null} e.aceite  peor variable de aceite
- * @param {Array<{nivel,descripcion}>} e.hallazgosActivos  nivel del semáforo
- * @param {number|null} e.cf              CF+ máximo de la última medición
- * @param {number} e.ahora                ms
+ * @param {object} [e]
+ * @param {Array<{ms:number, val:number}>} [e.vibPts]  máximo global de vibración por fecha (mm/s)
+ * @param {{ab:number, bc:number, cd:number}} [e.limites]  límites ISO 20816 del equipo
+ * @param {{label:string, lastVal:number, limite:number, dias?:number, superado?:boolean, degradando?:boolean, unidad?:string}|null} [e.aceite]  peor variable de aceite
+ * @param {Array<{nivel:string, descripcion?:string}>} [e.hallazgosActivos]  nivel del semáforo
+ * @param {Array<Moncon.Detencion>} [e.detenciones]  detenciones de Paradas (quien llama pasa las de 90 días)
+ * @param {number|null} [e.cf]            CF+ máximo de la última medición
+ * @param {number} [e.ahora]              ms
  * @param {RangoRul|null} [e.rangoRul]   rango P10/P50/P90 del nightly (rangoRulDePrediccion)
  */
 export function dictaminarEquipo(e = {}) {
@@ -391,6 +394,13 @@ export function dictaminarEquipo(e = {}) {
 // Texto para jefatura (WhatsApp/portapapeles): título del equipo, decisión en
 // negrita, base en viñetas y acción en líneas cortas; números con coma decimal y
 // fechas dd-mm-aaaa (js/formato-cl.js). No cambia el dictamen, sólo cómo se escribe.
+/**
+ * Texto para jefatura (WhatsApp/portapapeles) del dictamen.
+ * @param {string} mh
+ * @param {{titulo?:string, frase?:string, motivos?:string[], razones?:string[], accion?:string, proximaMedicion?:string|null, confianza?:string, avisos?:string[]}} r  resultado de dictaminarEquipo
+ * @param {string} [area]
+ * @returns {string}
+ */
 export function textoJefatura(mh, r, area = '') {
   const frases = (txt) => textoCL(limpio(txt, '')).split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ])/).filter(Boolean);
   const accion = frases(r.accion);

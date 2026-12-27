@@ -1,5 +1,5 @@
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
-import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-22a';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
+import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 // ============================================================================
 // equipos-maestro.js — Maestro de equipos MH y conteo unificado (MONCON Suite)
 // ============================================================================

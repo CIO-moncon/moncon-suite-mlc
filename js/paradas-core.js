@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // js/paradas-core.js — Motor puro de Paradas de Planta & Certificación Post-Partida
 // ----------------------------------------------------------------------------
@@ -5,8 +6,8 @@
 // (Criticidad de Proceso A/B/C × Condición) y consolidación de alcance.
 // ============================================================================
 
-import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r10';
-import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r29';
+import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r11';
+import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r30';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },
@@ -22,6 +23,12 @@ function normUpper(v) {
     .toUpperCase();
 }
 
+/**
+ * Prioridad P1/P2/P3 por severidad del hallazgo y criticidad de proceso (A/B/C).
+ * @param {string} severidad
+ * @param {string} [criticidadProceso]
+ * @returns {{codigo:'P1'|'P2'|'P3', etiqueta:string, score:number, tono:string}}
+ */
 export function calcularPrioridadRiesgo(severidad, criticidadProceso = 'B') {
   const sev = normUpper(severidad);
   const cpRaw = normUpper(criticidadProceso);
@@ -58,6 +65,11 @@ function esMh(code) {
   return /^MH\d{3,6}[A-Z]?$/i.test(String(code || '').trim());
 }
 
+/**
+ * Alcance de la próxima parada: hallazgos abiertos, RUL corto del nightly y avisos SAP, ordenados por riesgo.
+ * @param {{hallazgos?:Moncon.Hallazgo[], activos?:Record<string, Moncon.Equipo>, predictivos?:Record<string, Moncon.ResultadoPredictivo>, sapOrdenes?:Moncon.OrdenSap[], certificaciones?:Record<string, any>, ventanaFiltro?:string}} [entrada]
+ * @returns {Array<Record<string, any>>}
+ */
 export function construirAlcanceParada({
   hallazgos = [],
   activos = {},
@@ -208,6 +220,11 @@ export function construirAlcanceParada({
   return filtered;
 }
 
+/**
+ * Conteo P1/P2/P3 y avance del alcance de parada.
+ * @param {Array<Record<string, any>>} [items]
+ * @returns {Record<string, any>}
+ */
 export function resumirEstadoParada(items = []) {
   const list = Array.isArray(items) ? items : [];
   const p1 = list.filter((i) => i.riesgo && i.riesgo.codigo === 'P1').length;
@@ -252,6 +269,12 @@ export function normalizarHoraInicio(v) {
 // "MH 2783", "mh2783" y "MH2783" son el mismo equipo.
 const normMh = (v) => normUpper(v).replace(/\s+/g, '');
 
+/**
+ * ¿Había un hallazgo abierto para ese equipo antes de la detención?
+ * @param {Moncon.Detencion|null|undefined} det
+ * @param {Moncon.Hallazgo[]|Record<string, Moncon.Hallazgo>} [hallazgos]
+ * @returns {boolean}
+ */
 export function teniaAlertaPrevia(det, hallazgos = []) {
   const mh = normMh(det && det.mh);
   const f = soloFecha(det && det.fecha);

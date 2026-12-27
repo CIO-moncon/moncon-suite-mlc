@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // arbol-activos-core.js — Jerarquía Faena > Área > Equipo > Componente (puro)
 // ----------------------------------------------------------------------------
@@ -9,6 +10,11 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 
 const ORDEN_NIVEL = { CRITICO: 4, ALERTA: 3, PRECAUCION: 2, NORMAL: 1, SIN_DATO: 0 };
 
+/**
+ * Nivel del semáforo a partir de un texto libre de criticidad/estado.
+ * @param {unknown} v
+ * @returns {Moncon.Nivel}
+ */
 export function nivelDeTexto(v) {
   const s = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   if (/CRITIC|INACEPT|P1\b|ROJO/.test(s)) return 'CRITICO';
@@ -65,6 +71,7 @@ export function construirArbol({ activos = {}, resumen = {}, faena = (CONFIG_PLA
   for (const e of equipos.values()) {
     const area = normalizarAreaPlanta(e.area || '', e.mh) || 'SIN ÁREA';
     if (!areas.has(area)) {
+      /** @type {Record<string, any>} */
       const cat = catalogo.get(area) || {};
       areas.set(area, { area, proceso: cat.proceso || '', nivel: 'SIN_DATO', conteo: { CRITICO: 0, ALERTA: 0, PRECAUCION: 0, NORMAL: 0, SIN_DATO: 0 }, equipos: [] });
     }
@@ -75,7 +82,7 @@ export function construirArbol({ activos = {}, resumen = {}, faena = (CONFIG_PLA
   }
   const lista = Array.from(areas.values());
   for (const g of lista) g.equipos.sort((a, b) => (ORDEN_NIVEL[b.nivel] - ORDEN_NIVEL[a.nivel]) || a.mh.localeCompare(b.mh, 'es', { numeric: true }));
-  lista.sort((a, b) => (a.area === 'SIN ÁREA') - (b.area === 'SIN ÁREA') || a.area.localeCompare(b.area, 'es', { numeric: true }));
+  lista.sort((a, b) => Number(a.area === 'SIN ÁREA') - Number(b.area === 'SIN ÁREA') || a.area.localeCompare(b.area, 'es', { numeric: true }));
   return {
     faena,
     nivel: lista.reduce((n, g) => peor(n, g.nivel), 'SIN_DATO'),

@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // centro-360-core.js — Cálculos puros del Centro 360° por equipo (sin DOM)
 // ----------------------------------------------------------------------------
@@ -8,17 +9,22 @@
 // resumenEquipo), así las cifras del chat son las mismas de la pantalla.
 // ============================================================================
 
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
-import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion } from './decision-rul.js?v=2026-12-26r10';
-import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
+import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion } from './decision-rul.js?v=2026-12-26r11';
+import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import {
   normalizarCodigoEquipo,
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
-} from './dynamox-core.js?v=2026-12-26ey';
+} from './dynamox-core.js?v=2026-12-26ez';
 
+/**
+ * Número de una celda de medición ("3,2", "1,234.5", "4.5 mm/s"); null si no es un valor.
+ * @param {unknown} v
+ * @returns {number|null}
+ */
 export function parseNum(v) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -31,6 +37,11 @@ export function parseNum(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Fecha de medición → `aaaa-mm-dd` (ISO, serial Excel o dd-mm-aa); '' si está vacía.
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function normalizeFechaIso(raw) {
   const s = String(raw ?? '').trim();
   if (!s) return '';
@@ -51,6 +62,12 @@ export function normalizeFechaIso(raw) {
 // ============================================================================
 // Extracción de series históricas (Vibraciones/Temp + Aceite) para gráfico cruzado
 // ============================================================================
+/**
+ * Series del Centro 360°: una por punto + eje de vibración/temperatura/CF+, los máximos globales del equipo por fecha y una por variable de aceite.
+ * @param {Moncon.MedicionVibracion[]} vibRecords
+ * @param {Record<string, Moncon.ComponenteAceite>} oilComponents
+ * @returns {Array<{id:string, label:string, unit:string, source:string, limit:number|null, points:Array<{fecha:string, val:number}>}>}  source: 'vib' | 'oil'
+ */
 export function buildCrossSeries(vibRecords, oilComponents) {
   const series = [];
 
@@ -176,6 +193,11 @@ export function buildCrossSeries(vibRecords, oilComponents) {
   return series;
 }
 
+/**
+ * Fecha → ms a medianoche local (NaN si no es fecha).
+ * @param {unknown} raw
+ * @returns {number}
+ */
 export function parseFechaRulMs(raw) {
   const iso = normalizeFechaIso(raw);
   if (!iso) return NaN;
@@ -185,6 +207,12 @@ export function parseFechaRulMs(raw) {
 // Límite por defecto de una serie: en vibración (mm/s) es la frontera C/D ISO
 // del equipo, la misma del dictamen y del RUL nocturno; el "colapso" queda
 // como segunda referencia con su nombre.
+/**
+ * Límite de una serie: C/D ISO del equipo para mm/s, 75 °C, 15 CF+ o el del catálogo de aceite.
+ * @param {{unit?:string, source?:string, label?:string, limit?:number|null}|null|undefined} s
+ * @param {number} cdEquipo
+ * @returns {number}
+ */
 export function limiteDefectoSerie(s, cdEquipo) {
   if (!s) return cdEquipo;
   if (s.source === 'vib') {

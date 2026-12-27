@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // js/confiabilidad-core.js — Motor puro de Confiabilidad, Bad Actors y ROI
 // ----------------------------------------------------------------------------
@@ -8,7 +9,7 @@
 //   - Salud Tribológica por área (ISO 4406 / desgaste / contaminación)
 // ============================================================================
 
-import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
 
 export const TARIFAS_HORA_DEFECTO = {
   default: 4500,
@@ -30,6 +31,13 @@ function norm(txt) {
     .trim();
 }
 
+/**
+ * Familia del equipo por su descripción (Chancadores, Bombas, …; 'Otros' si no calza).
+ * @param {string} [descripcion]
+ * @param {string} [componente]
+ * @param {string} [area]
+ * @returns {string}
+ */
 export function clasificarFamiliaEquipo(descripcion = '', componente = '', area = '') {
   const t = norm(`${descripcion} ${componente} ${area}`);
   if (/hpgr|molino|sag|bolas/.test(t)) return 'Molinos / HPGR';
@@ -43,6 +51,11 @@ export function clasificarFamiliaEquipo(descripcion = '', componente = '', area 
   return 'Otros';
 }
 
+/**
+ * Modo de falla ISO 14224 del hallazgo (su `modoFalla` o inferido del texto).
+ * @param {Moncon.Hallazgo} [hallazgo]
+ * @returns {string}
+ */
 export function inferirModoFallaIso14224(hallazgo = {}) {
   if (hallazgo && hallazgo.modoFalla && String(hallazgo.modoFalla).trim()) {
     return String(hallazgo.modoFalla).trim();
@@ -79,6 +92,13 @@ function diasEntre(desdeStr, hastaStr) {
   return Math.max(0, Math.round((d2 - d1) / 86400000));
 }
 
+/**
+ * Equipos con más hallazgos críticos/alerta y Pareto de modos de falla.
+ * @param {Moncon.Hallazgo[]} [hallazgos]
+ * @param {Record<string, Moncon.Equipo>} [activos]
+ * @param {{area?:string, top?:number, [k:string]:any}} [opciones]
+ * @returns {{topEquipos: any[], paretoModosFalla: Array<{modo:string, cantidad:number, pct:number, pctAcumulado:number}>}}
+ */
 export function calcularBadActors(hallazgos = [], activos = {}, opciones = {}) {
   // opciones.detenciones: detenciones de Paradas (objeto o lista) ya filtradas por la ventana.
   const list = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || []))
@@ -171,6 +191,14 @@ function sevConf(raw) {
   return 'OTRO';
 }
 
+/**
+ * Intervalo medio entre fallas por familia (tiempo calendario; ver comentario arriba).
+ * @param {Moncon.Hallazgo[]} [hallazgos]
+ * @param {Record<string, Moncon.Equipo>} [activos]
+ * @param {number|null} [diasVentana]  null = desde la primera falla hasta hoy
+ * @param {{area?:string, detenciones?:Moncon.Detencion[], hoy?:string}} [opciones]
+ * @returns {Array<{familia:string, equipos:number, eventos:number, mtbfDias:number|null, diasVentana:number, conParadas:boolean, horasDetenidas:number, mtbfOperacionDias:number|null}>}
+ */
 export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana = 365, opciones = {}) {
   const { area = '', detenciones = [], hoy = new Date().toISOString().slice(0, 10) } = opciones || {};
   const areaFiltro = String(area || '').toUpperCase();
@@ -253,6 +281,12 @@ export function calcularMtbfPorFamilia(hallazgos = [], activos = {}, diasVentana
     .sort((a, b) => b.eventos - a.eventos || (a.mtbfDias ?? Infinity) - (b.mtbfDias ?? Infinity) || a.familia.localeCompare(b.familia));
 }
 
+/**
+ * Costo evitado por hallazgos resueltos antes de la falla (horas de detención × tarifa).
+ * @param {Moncon.Hallazgo[]} [hallazgos]
+ * @param {Record<string, number>} [tarifas]  USD por hora según criticidad
+ * @returns {Record<string, any>}
+ */
 export function calcularRoiFallasEvitadas(hallazgos = [], tarifas = TARIFAS_HORA_DEFECTO) {
   const list = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || []))
     .filter((h) => h && typeof h === 'object' && /^MH\d{3,6}[A-Z]?$/i.test(String(h.equipo || '').trim()));
@@ -389,6 +423,12 @@ export function ultimaMuestraPorFecha(samples = []) {
   return mejor || list[list.length - 1];
 }
 
+/**
+ * Salud del aceite por área a partir de las muestras reales.
+ * @param {Record<string, Record<string, Moncon.ComponenteAceite>>} [aceiteRaw]
+ * @param {Record<string, Moncon.Equipo>} [activos]
+ * @returns {any[]}
+ */
 export function calcularSaludTribologica(aceiteRaw = {}, activos = {}) {
   const porArea = new Map();
 

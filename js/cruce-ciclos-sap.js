@@ -9,12 +9,12 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
 import {
   calcularSemanaPms,
   normalizarCodigoPms,
   hoySantiagoISO
-} from './semana-pms.js?v=2026-12-22a';
+} from './semana-pms.js?v=2026-12-26a';
 
 export const ESTADOS_CRUCE_SAP = {
   OK: {

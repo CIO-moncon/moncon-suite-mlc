@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // hallazgos-pdf-core.js — Selección y armado del PDF de hallazgos (sin DOM)
 // ----------------------------------------------------------------------------
@@ -10,7 +11,7 @@
 // Puro: no lee ni escribe la base; se prueba en tests/hallazgos-pdf.test.mjs.
 // ============================================================================
 
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -75,6 +76,11 @@ export function rangoPeriodo(sel = {}) {
   return null;
 }
 
+/**
+ * ¿El hallazgo está en un estado cerrado?
+ * @param {Moncon.Hallazgo|null|undefined} f
+ * @returns {boolean}
+ */
 export function esCerrado(f) {
   return ESTADOS_CERRADOS.includes(String((f && f.estado) || '').toUpperCase());
 }
@@ -266,6 +272,11 @@ export function fotosDeHallazgo(f) {
   return f && f.foto ? [{ grande: f.foto, chica: f.foto }] : [];
 }
 
+/**
+ * Fotos que caben en el PDF de hallazgos (máximo MAX_FOTOS_PDF) y cuántas columnas usar.
+ * @param {Moncon.Hallazgo[]} lista
+ * @returns {{columnas:number, porHallazgo:number, items:any[], conFoto:number, recortadas:boolean}}
+ */
 export function planFotos(lista) {
   const con = (Array.isArray(lista) ? lista : []).filter((f) => fotosDeHallazgo(f).length);
   const n = con.length;

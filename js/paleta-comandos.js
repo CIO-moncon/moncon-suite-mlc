@@ -4,7 +4,7 @@
 // Escribes "2704" y saltas al equipo en Centro 360° o Ciclos; escribes
 // "aceite" y abres el módulo. Recuerda los últimos equipos en localStorage.
 // ============================================================================
-import { sugerenciasPaleta, codigoEquipoDesdeTexto } from './paleta-comandos-core.js?v=2026-12-22a';
+import { sugerenciasPaleta, codigoEquipoDesdeTexto } from './paleta-comandos-core.js?v=2026-12-26a';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const CLAVE_RECIENTES = 'moncon_paleta_recientes_v1';

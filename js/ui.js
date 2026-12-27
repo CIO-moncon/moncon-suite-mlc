@@ -1661,7 +1661,7 @@ window.MonconUI = {
 
   function asegurarPaleta() {
     if (!paletaPromise) {
-      paletaPromise = import('./paleta-comandos.js?v=2026-12-22f')
+      paletaPromise = import('./paleta-comandos.js?v=2026-12-26a')
         .then((mod) => {
           if (typeof mod.iniciarPaleta === 'function') mod.iniciarPaleta(itemsPaleta());
           return mod;
@@ -1679,7 +1679,7 @@ window.MonconUI = {
     if (widgetsIniciados) return;
     widgetsIniciados = true;
     const arrancar = () => {
-      import('./pancha-widget.js?v=2026-12-26c').catch((e) => console.warn('[pancha]', e));
+      import('./pancha-widget.js?v=2026-12-26d').catch((e) => console.warn('[pancha]', e));
       asegurarPaleta();
       import('./recorrido-novedades.js?v=2026-12-22f')
         .then((mod) => {

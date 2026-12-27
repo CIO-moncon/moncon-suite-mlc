@@ -9,10 +9,10 @@
 import { db, ref, get, query, orderByChild, startAt, endAt, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
-import { ultimasSemanasPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-22a';
-import { datosSemana, resumirHallazgos, trozos, periodoSemana } from './presentacion-semanal-core.js?v=2026-12-25e';
+import { ultimasSemanasPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
+import { datosSemana, resumirHallazgos, trozos, periodoSemana } from './presentacion-semanal-core.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26c';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_CICLOS = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';

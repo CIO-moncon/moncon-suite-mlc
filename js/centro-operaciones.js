@@ -5,22 +5,22 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-22j';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ey';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-26a';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
-import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r30';
-import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto } from './decision-rul.js?v=2026-12-26r10';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26c';
-import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26b';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r31';
+import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto } from './decision-rul.js?v=2026-12-26r11';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26d';
+import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
@@ -29,7 +29,7 @@ import {
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
-} from './dynamox-core.js?v=2026-12-26ey';
+} from './dynamox-core.js?v=2026-12-26ez';
 
 // Texto de gráficos según el tema: gris oscuro en claro, casi blanco en oscuro.
 function coTextoGrafico() {

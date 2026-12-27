@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // ciclos-import-core.js — Lectura de la planilla semanal de Ciclos (PURO)
 // ----------------------------------------------------------------------------
@@ -7,13 +8,13 @@
 // No importa Firebase ni toca el DOM.
 // ============================================================================
 
-import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26bx';
+import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26by';
 import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-26bx';
 import {
   llaveCiclos,
   normalizarFechaIso,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dx';
+} from './import-incremental-core.js?v=2026-12-26dy';
 
 const HOJAS_OMITIDAS = new Set(['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e']);
 
@@ -27,8 +28,8 @@ export function fechaCeldaCiclos(val, opciones = {}) {
 
 /**
  * @param {{sheetNames:string[], sheets:Record<string, any[][]>, date1904?:boolean}} parsed
- * @param {object} deps
- * @param {(mh:string)=>boolean} deps.esMhValido
+ * @param {object} [deps]
+ * @param {(mh:string)=>boolean} [deps.esMhValido]  por defecto, la regla MH
  * @param {(mh:string, areaExcel:string)=>string} [deps.resolverArea]
  * @returns {{ items: Array<{llave:string, registro:object}>, resumenPorEquipo: object, skippedNonMh: number, avisos: string[] }}
  */

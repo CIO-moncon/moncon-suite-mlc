@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // pancha-herramientas-chat.js — Herramientas de LECTURA del chat de PanchItA
 // ----------------------------------------------------------------------------
@@ -15,19 +16,20 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26c';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26c';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r29';
-import { semanaPmsActiva } from './semana-pms.js?v=2026-12-22a';
-import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r37';
-import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r32';
-import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26a';
-import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r29';
-import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r10';
-import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26b';
-import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ey';
-import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-22a';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26d';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26d';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
+import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
+import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r38';
+import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r33';
+import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
+import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
+import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r11';
+import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26c';
+import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ez';
+import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-26a';
 
+/** @type {Record<string, string>} */
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const RUTA = {
   activos: COL.activosCriticos || 'activos_criticos',
@@ -54,6 +56,11 @@ const ORDEN_SEV = { CRITICO: 0, ALERTA: 1, PRECAUCION: 2, NORMAL: 3, SIN_DATO: 4
 const r1 = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 10) / 10 : null);
 const fin = (n) => (Number.isFinite(n) ? n : null);
 
+/**
+ * MH válido para las herramientas de PanchItA ("mh-2709" → "MH2709"); '' si no lo es.
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function normalizarMhPancha(raw) {
   const mh = normalizarCodigoEquipo(raw);
   return /^MH\d{3,6}[A-Z]?$/.test(mh) ? mh : '';
@@ -183,6 +190,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
   }
 
   const impl = {
+    /** @param {{mh?: string}} [a] */
     async resumenEquipo({ mh } = {}) {
       const eq = normalizarMhPancha(mh);
       if (!eq) return { error: 'Código MH inválido. Usa el formato MH2709.' };
@@ -224,6 +232,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       };
     },
 
+    /** @param {{mh?: string}} [a] */
     async aceiteEquipo({ mh } = {}) {
       const eq = normalizarMhPancha(mh);
       if (!eq) return { error: 'Código MH inválido.' };
@@ -349,6 +358,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       };
     },
 
+    /** @param {{mh?: string}} [a] */
     async fichaTecnica({ mh } = {}) {
       const eq = normalizarMhPancha(mh);
       if (!eq) return { error: 'Código MH inválido.' };
@@ -371,7 +381,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
     },
 
     async buscarEquipos({ texto = '' } = {}) {
-      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-26ey');
+      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-26ez');
       const [activos, resumen] = await Promise.all([L.get(RUTA.activos), L.get(RUTA.equiposResumen)]);
       const indice = construirIndiceEquipos({ activos: activos || {}, equiposResumen: resumen || {}, catalogo: CONFIG_PLANTA.areaPorEquipo || {} });
       return { fuente: 'Buscador de equipos', resultados: buscarEquipos(indice, texto, 10) };

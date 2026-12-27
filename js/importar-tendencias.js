@@ -10,15 +10,15 @@
 
 import { db, ref, auth } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-22j';
-import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-26ey';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
+import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-26ez';
 import {
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dx';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dx';
+} from './import-incremental.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
 import {
   METRICAS_TENDENCIA,
   leerCsvTendencia,
@@ -27,7 +27,7 @@ import {
   candidatosSensor,
   lecturasDiariasTendencia,
   fusionarLecturaDiariaTendencia
-} from './dynamox-tendencias-core.js?v=2026-12-26dx';
+} from './dynamox-tendencias-core.js?v=2026-12-26dy';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_SENSORES = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';

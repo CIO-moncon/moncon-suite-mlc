@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // umbrales-norma.js — Evaluación técnica de severidad según normas (MONCON)
 // ----------------------------------------------------------------------------
@@ -31,6 +32,11 @@ export const LIMITES_ISO_20816 = {
   }
 };
 
+/**
+ * Límites ISO 20816 del equipo (grupo y soporte de la ficha, o inferidos del tipo).
+ * @param {Moncon.Equipo|null} [fichaEquipo]
+ * @returns {Moncon.LimitesIso & {norma:string, grupo:string, soporte:string}}
+ */
 export function resolverLimitesVibracionEquipo(fichaEquipo = {}) {
   const txt = `${fichaEquipo.tipo || ''} ${fichaEquipo.tipoEquipo || ''} ${fichaEquipo.descripcion || ''} ${fichaEquipo.nombre || ''}`.toLowerCase();
   const isReductor = /reductor|planetario|hpgr|engranaj|caja\s+de\s+eng/.test(txt);
@@ -92,6 +98,13 @@ export function evaluarVibracionConLimites(valorMmS, lim) {
   return evaluarVibracionIso(val, null, lim);
 }
 
+/**
+ * Zona ISO 20816 y nivel del semáforo para un valor mm/s RMS.
+ * @param {unknown} valorMmS
+ * @param {Moncon.Equipo|null} [fichaEquipo]
+ * @param {Moncon.LimitesIso|null} [limites]  si viene, manda sobre la ficha
+ * @returns {{nivel:Moncon.Nivel, zona:string, valor:number|null, unidad:string, limites:Moncon.LimitesIso, norma:string, detalle:string}}
+ */
 export function evaluarVibracionIso(valorMmS, fichaEquipo = {}, limites = null) {
   const lim = limites || resolverLimitesVibracionEquipo(fichaEquipo || {});
   const val = Number(valorMmS);
@@ -110,12 +123,22 @@ export function evaluarVibracionIso(valorMmS, fichaEquipo = {}, limites = null) 
   return { nivel: 'NORMAL', zona: 'Zona A', valor: val, unidad: 'mm/s', limites: lim, norma: lim.norma, detalle: `${val.toFixed(2)} mm/s ≤ ${lim.ab} mm/s (Zona A)` };
 }
 
+/**
+ * Código ISO 4406 "18/16/13" → [18, 16, 13]; null si no calza.
+ * @param {unknown} raw
+ * @returns {[number, number, number]|null}
+ */
 export function parseCodigoIso4406(raw) {
   const m = String(raw || '').trim().match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
   if (!m) return null;
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
+/**
+ * Nivel del aceite por ISO 4406 contra el objetivo y por tendencia del parámetro.
+ * @param {{codigoIso?:string, objetivoIso?:string, valorParametro?:number|null, historialValores?:number[]}} [entrada]
+ * @returns {Record<string, any>}
+ */
 export function evaluarAceiteNorma({ codigoIso = '', objetivoIso = '18/16/13', valorParametro = null, historialValores = [] } = {}) {
   const actual = parseCodigoIso4406(codigoIso);
   const objetivo = parseCodigoIso4406(objetivoIso) || [18, 16, 13];
@@ -153,6 +176,11 @@ export function evaluarAceiteNorma({ codigoIso = '', objetivoIso = '18/16/13', v
   };
 }
 
+/**
+ * Prioridad NETA / ISO 18434-1 por ΔT (°C).
+ * @param {unknown} deltaT
+ * @returns {{nivel:Moncon.Nivel, valor:number|null, unidad:string, norma:string, detalle:string}}
+ */
 export function evaluarTermografiaNeta(deltaT) {
   const dt = Number(deltaT);
   if (!Number.isFinite(dt)) {
@@ -164,6 +192,11 @@ export function evaluarTermografiaNeta(deltaT) {
   return { nivel: 'NORMAL', valor: dt, unidad: '°C', norma: 'ISO 18434-1 / NETA normal', detalle: `ΔT ${dt.toFixed(1)} °C (< 10 °C)` };
 }
 
+/**
+ * Severidad de hallazgo (CRITICA/ALTA/MEDIA, A1/A2…) → nivel del semáforo.
+ * @param {unknown} raw
+ * @returns {Moncon.Nivel}
+ */
 export function normalizarSeveridadHallazgo(raw) {
   const s = String(raw || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (s === 'CRITICO' || s === 'CRITICA' || s === 'A2') return 'CRITICO';
@@ -177,6 +210,11 @@ export function normalizarSeveridadHallazgo(raw) {
 // toda la suite (antes había 6 distintas). Acepta masculino y femenino.
 export const ESTADOS_HALLAZGO_CERRADOS = Object.freeze(['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO', 'ATENDIDO', 'EJECUTADO', 'NORMALIZADO']);
 
+/**
+ * Estado del hallazgo en mayúsculas, sin tildes y en masculino (RESUELTA → RESUELTO).
+ * @param {Moncon.Hallazgo|string|null|undefined} h
+ * @returns {string}
+ */
 export function estadoHallazgoNorm(h) {
   const raw = h && typeof h === 'object' ? (h.estado ?? h.status ?? h.condicion) : h;
   const s = String(raw || 'ACTIVO').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -198,6 +236,12 @@ export function esHallazgoResuelto(h) {
   return !esHallazgoAbierto(h) && estadoHallazgoNorm(h) !== 'DESCARTADO';
 }
 
+/**
+ * HTML del chip del semáforo.
+ * @param {string} nivel
+ * @param {{texto?:string, noReconocida?:boolean}} [opciones]
+ * @returns {string}
+ */
 export function renderChipSemaforo(nivel, { texto = '', noReconocida = false } = {}) {
   const meta = NIVELES_SEMAFORO[nivel] || NIVELES_SEMAFORO.SIN_DATO;
   const unackCls = nivel === 'CRITICO' && noReconocida ? ' mp-alarm--unack' : '';

@@ -11,12 +11,12 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-22j';
+} from './rtdb-lectura.js?v=2026-12-26a';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r37';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
+import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r38';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';

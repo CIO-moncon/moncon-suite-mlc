@@ -28,10 +28,15 @@ jobs:
 
       - name: Pruebas unitarias de la suite
         run: |
+          # devDependencies (typescript lo usa tests/tipos-entre-modulos.test.mjs)
+          npm ci --no-audit --no-fund
           # jsdom lo usan las pruebas del widget de Pancha
           npm install --no-save jsdom
           # Toma todas las pruebas, también las que se agreguen después
           node --test tests/*.test.mjs
+
+      - name: Chequeo de tipos sin migrar (TypeScript checkJs, Apache-2.0)
+        run: npx tsc -p tsconfig.json
 
       - uses: actions/setup-python@v5
         with:

@@ -90,7 +90,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-26e"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-26f"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
@@ -689,7 +689,7 @@
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
       esCodigoMhValido
-    } from './js/ciclos-sync.js?v=2026-12-26ey';
+    } from './js/ciclos-sync.js?v=2026-12-26ez';
     import {
       VENTANA_CICLOS,
       fechaDesdeVentanaCiclos,
@@ -699,11 +699,11 @@
       resumirKpisCiclos,
       aplicarVentanaRegistrosV2,
       ultimosDatosDesdeResumen
-    } from './js/ciclos-indice.js?v=2026-12-26ey';
-    import { SEMANAS_PMS_FUSIONADAS } from './js/semana-pms.js?v=2026-12-22a';
-    import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-26ey';
-    import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-26r29';
-    import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-26r29';
+    } from './js/ciclos-indice.js?v=2026-12-26ez';
+    import { SEMANAS_PMS_FUSIONADAS } from './js/semana-pms.js?v=2026-12-26a';
+    import { calcularKpisDynamox } from './js/dynamox-core.js?v=2026-12-26ez';
+    import { cruzarCiclosSap } from './js/cruce-ciclos-sap.js?v=2026-12-26r30';
+    import { contarEquipos } from './js/equipos-maestro.js?v=2026-12-26r30';
     import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './js/cache-local.js?v=2026-12-22j';
     import {
       leerConCache,
@@ -717,12 +717,12 @@
       ESTADO_HALLAZGO_ACTIVO,
       fusionarHallazgos,
       unirHistorialOm
-    } from './js/rtdb-lectura.js?v=2026-12-22j';
+    } from './js/rtdb-lectura.js?v=2026-12-26a';
     import {
       agregadoHistorialValido,
       ultimoInformeDeMh,
       totalInformesPortal
-    } from './js/historial-contador-core.js?v=2026-12-20a';
+    } from './js/historial-contador-core.js?v=2026-12-26a';
 
     function paintPortalKpisObject(k, suffixAge = '') {
       if (!k || typeof k !== 'object') return;
@@ -757,8 +757,8 @@
       btnMensual.addEventListener('click', async () => {
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-            import('./js/informe-mensual.js?v=2026-12-26r31'),
-            import('./js/pdf-report.js?v=2026-12-26e')
+            import('./js/informe-mensual.js?v=2026-12-26r32'),
+            import('./js/pdf-report.js?v=2026-12-26f')
           ]);
           const resumen = construirResumenMensual({
             activos: state.activosRaw || {},
@@ -1736,9 +1736,9 @@
     }
   </script>
   <script type="module" src="./js/portal-clima-reloj.js?v=2026-12-22g"></script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-26r33"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-26r34"></script>
   <script type="module" src="./js/kpi-tendencia-portal.js?v=2026-12-20b"></script>
-  <script type="module" src="./js/portal-heatmap.js?v=2026-12-26r30"></script>
-  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-26a"></script>
+  <script type="module" src="./js/portal-heatmap.js?v=2026-12-26r31"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-26b"></script>
 </body>
 </html>

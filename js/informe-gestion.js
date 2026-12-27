@@ -7,10 +7,10 @@
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
-import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-22a';
+import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

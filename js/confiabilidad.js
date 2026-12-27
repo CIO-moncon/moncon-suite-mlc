@@ -10,7 +10,7 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-22j';
+} from './rtdb-lectura.js?v=2026-12-26a';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { escapeHtml as esc, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
 import {
@@ -19,11 +19,11 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r32';
-import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26b';
+} from './confiabilidad-core.js?v=2026-12-26r33';
+import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26c';
 import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
-import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
+import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';

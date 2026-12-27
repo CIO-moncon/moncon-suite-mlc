@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // paleta-comandos-core.js — Sugerencias del buscador rápido (módulo PURO)
 // ----------------------------------------------------------------------------
@@ -5,6 +6,11 @@
 // equipo. Sin DOM ni Firebase, para poder probarlo con node --test.
 // ============================================================================
 
+/**
+ * Minúsculas, sin tildes y sin espacios a los lados.
+ * @param {unknown} s
+ * @returns {string}
+ */
 export function normalizarTexto(s) {
   return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
@@ -24,6 +30,7 @@ export function codigoEquipoDesdeTexto(texto) {
  */
 export function sugerenciasPaleta(texto, modulos = [], recientes = []) {
   const q = normalizarTexto(texto);
+  /** @type {Array<{tipo:'equipo'|'modulo', etiqueta:string, detalle:string, href:string, icono:string}>} */
   const out = [];
   const mh = codigoEquipoDesdeTexto(texto);
   const equipos = mh ? [mh] : (!q ? recientes.slice(0, 4) : recientes.filter((r) => normalizarTexto(r).includes(q)).slice(0, 4));

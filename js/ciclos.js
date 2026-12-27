@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22j';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-26a';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-26ey';
+} from './ciclos-sync.js?v=2026-12-26ez';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,12 +44,12 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-26ey';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r29';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26c';
-import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26c';
+} from './ciclos-indice.js?v=2026-12-26ez';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26d';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import {
@@ -61,12 +61,12 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dx';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dx';
+} from './import-incremental.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
-import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-26dx';
-import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-26fx';
+import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-26dy';
+import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-26fy';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;

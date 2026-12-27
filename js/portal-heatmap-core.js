@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // portal-heatmap-core.js — Lógica pura del Mapa de Calor del Portal
 // ----------------------------------------------------------------------------
@@ -11,15 +12,20 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
 import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,
   resolverLimitesVibracionEquipo,
   esHallazgoAbierto
-} from './umbrales-norma.js?v=2026-12-26r29';
+} from './umbrales-norma.js?v=2026-12-26r30';
 
+/**
+ * Técnica (VIBRACION, ACEITE o TERMOGRAFIA) a partir del texto.
+ * @param {string} [texto]
+ * @returns {'VIBRACION'|'ACEITE'|'TERMOGRAFIA'}
+ */
 export function detectarTecnica(texto = '') {
   const t = String(texto || '').toLowerCase();
   if (/aceite|lubric|tribolog|iso\s*4406|visc|ferro/.test(t)) return 'ACEITE';
@@ -27,6 +33,11 @@ export function detectarTecnica(texto = '') {
   return 'VIBRACION';
 }
 
+/**
+ * Primera fecha del registro (fecha, fechaIso, fechaDeteccion…) como `aaaa-mm-dd`; '' si no hay.
+ * @param {Record<string, any>} [obj]
+ * @returns {string}
+ */
 export function extraerFechaIso(obj = {}) {
   const raw = obj.fecha || obj.fechaDeteccion || obj.fechaEmision || obj.fe || obj.fechaIso || obj.fp || '';
   const s = String(raw).trim();
@@ -163,7 +174,11 @@ export function construirMatrizHeatmap({
 
 const ETIQUETA_TECNICA = { VIBRACION: 'vibración', ACEITE: 'aceite', TERMOGRAFIA: 'termografía' };
 
-/** null si el mapa tiene al menos una celda; si no, { titulo, detalle } con la razón. */
+/**
+ * null si el mapa tiene al menos una celda; si no, { titulo, detalle } con la razón.
+ * @param {{cells?:Map<string, any>, stats?:Record<string, any>, semanas?:string[], filtroTecnica?:string, datosRecibidos?:boolean}} [entrada]
+ * @returns {{titulo:string, detalle:string}|null}
+ */
 export function diagnosticarVacio({ cells, stats, semanas = [], filtroTecnica = 'TODAS', datosRecibidos = true } = {}) {
   if (cells && cells.size > 0) return null;
   const rango = semanas.length ? `${semanas[0]} a ${semanas[semanas.length - 1]}` : 'las últimas 8 semanas PMS';

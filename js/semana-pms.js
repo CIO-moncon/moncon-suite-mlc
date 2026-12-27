@@ -71,6 +71,11 @@ export function formatearFechaCL(dateOrIso = new Date()) {
   return `${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`;
 }
 
+/**
+ * Semana PMS de una fecha (Date o texto aaaa-mm-dd / dd-mm-aaaa), en hora de Santiago.
+ * @param {Date|string} [dateOrIso]
+ * @param {string} [prefijo]
+ */
 export function calcularSemanaPms(dateOrIso = new Date(), prefijo = 'PMS') {
   const { year, month, day } = obtenerPartesFechaSantiago(dateOrIso);
   const utc = new Date(Date.UTC(year, month - 1, day));

@@ -7,7 +7,7 @@
 // lecturas nuevas a la base. Vibración según ISO 20816 (umbrales-norma.js).
 // ============================================================================
 
-import { evaluarVibracionIso, normalizarSeveridadHallazgo, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r29';
+import { evaluarVibracionIso, normalizarSeveridadHallazgo, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
 
 export function fechaIso(raw) {
   const s = String(raw ?? '').trim();

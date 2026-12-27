@@ -5,11 +5,11 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r29';
-import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r32';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r30';
+import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r33';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ey';
-import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-22j';
+import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ez';
+import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-26a';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
 import { db, ref, get, query, orderByChild, startAt } from './firebase-config.js';

@@ -52,7 +52,7 @@ import {
   partirEnLotes,
   planLecturaLlaves,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dx';
+} from './import-incremental-core.js?v=2026-12-26dy';
 
 export {
   sanearLlaveRtdb,

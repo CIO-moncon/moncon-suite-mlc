@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // js/fichas-equipo-core.js — Ficha técnica por equipo (funciones puras)
 // ----------------------------------------------------------------------------
@@ -26,6 +27,11 @@ const num = (s) => {
 
 const RE_ROD = /\b((?:NU|NJ|NUP|N|QJ)\s?\d{3,4}[A-Z]{0,3}|2[2-4]\d{3}[A-Z]{0,4}|23\d\/\d{3}[A-Z]{0,3}|1[0-3]\d{2}[A-Z]{0,2}|7[23]\d{2}[A-Z]{0,4}|6[0-4]\d{2})(?:[-\s.]?(?:2ZR?|ZZ|2RS1?|2Z|C3|C4|ECP|EK|K|MB|CC|E|W33))*\b/gi;
 
+/**
+ * Código de rodamiento sin marca ni espacios ("SKF 22211 E" → "22211E").
+ * @param {unknown} codigo
+ * @returns {string}
+ */
 export function normalizarCodigoRodamiento(codigo) {
   let c = String(codigo || '').toUpperCase().replace(/\s+/g, '').trim();
   if (!c) return '';
@@ -154,6 +160,11 @@ function bloque(obj, campos) {
   return o;
 }
 
+/**
+ * Ficha técnica (moncon_fichas_equipo_v1/{mh}) con los campos conocidos y tipos limpios.
+ * @param {Record<string, any>} [f]
+ * @returns {Record<string, any>}
+ */
 export function sanearFicha(f = {}) {
   return {
     descripcion: txt(f.descripcion, 160),

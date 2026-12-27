@@ -1,9 +1,9 @@
 // arbol-activos.js — Página Árbol de activos (solo lectura)
 import { db, ref, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-22j';
-import { renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r29';
-import { construirArbol, filtrarArbol } from './arbol-activos-core.js?v=2026-12-22a';
+import { suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-26a';
+import { renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r30';
+import { construirArbol, filtrarArbol } from './arbol-activos-core.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

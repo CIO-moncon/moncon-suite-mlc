@@ -19,12 +19,12 @@ import {
   obtenerReglasArea,
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-22l';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-22a';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import {
   llaveCiclos,
   calcularHuellaRegistro,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dx';
+} from './import-incremental-core.js?v=2026-12-26dy';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2026-12-26ey';
+} from './ciclos-indice.js?v=2026-12-26ez';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {

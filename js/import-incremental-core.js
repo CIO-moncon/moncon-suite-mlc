@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // import-incremental-core.js — Núcleo puro de carga incremental (FASE 1B)
 // ----------------------------------------------------------------------------
@@ -7,8 +8,13 @@
 // - Calcula huellas SHA-256 canónicas y compara contra índice de huellas.
 // ============================================================================
 
-import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-26bx';
+import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-26by';
 
+/**
+ * Llave válida en RTDB (sin . # $ [ ] /).
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function sanearLlaveRtdb(raw) {
   return String(raw == null ? '' : raw)
     .trim()
@@ -17,6 +23,11 @@ export function sanearLlaveRtdb(raw) {
     .replace(/^-|-$/g, '');
 }
 
+/**
+ * Texto en mayúsculas, sin tildes ni espacios repetidos, para armar llaves.
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function normalizarTextoLlave(raw) {
   return String(raw == null ? '' : raw)
     .normalize('NFD')
@@ -26,6 +37,11 @@ export function normalizarTextoLlave(raw) {
     .toUpperCase();
 }
 
+/**
+ * MH normalizado para llaves ("mh 2709" → "MH2709"); '' si no es MH.
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function normalizarMhLlave(raw) {
   const s = normalizarTextoLlave(raw).replace(/[\s\-_]+/g, '');
   const m = s.match(/^MH0*(\d{3,6}[A-Z]?)$/) || s.match(/(MH\d{3,6}[A-Z]?)/);
@@ -136,6 +152,11 @@ function normalizarNumeroOString(val) {
   return s;
 }
 
+/**
+ * Valor con llaves ordenadas y fechas/números normalizados, para comparar y sacar huellas.
+ * @param {unknown} val
+ * @returns {any}
+ */
 export function canonicalizarValor(val) {
   if (Array.isArray(val)) {
     return val.map((v) => canonicalizarValor(v));
@@ -155,13 +176,18 @@ export function canonicalizarValor(val) {
   return normalizarNumeroOString(val);
 }
 
+/**
+ * SHA-256 en hexadecimal (Web Crypto).
+ * @param {string|ArrayLike<number>} input
+ * @returns {Promise<string>}
+ */
 export async function calcularSha256Hex(input) {
   const bytes = typeof input === 'string'
     ? new TextEncoder().encode(input)
     : (input instanceof Uint8Array ? input : new Uint8Array(input));
   const subtle = globalThis.crypto && globalThis.crypto.subtle;
   if (!subtle) throw new Error('WEB_CRYPTO_UNAVAILABLE');
-  const digest = await subtle.digest('SHA-256', bytes);
+  const digest = await subtle.digest('SHA-256', /** @type {BufferSource} */ (bytes));
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -171,6 +197,11 @@ export async function calcularSha256Hex(input) {
 // ni cuentan como cambio (si no, toda orden existente salía "con cambios").
 export const CAMPOS_SELLO = ['updatedAt', 'updatedBy', 'importadoPor', 'archivo'];
 
+/**
+ * Huella corta (20 hex) del registro canonicalizado.
+ * @param {unknown} registro
+ * @returns {Promise<string>}
+ */
 export async function calcularHuellaRegistro(registro) {
   let base = registro;
   if (registro && typeof registro === 'object' && !Array.isArray(registro) && !(registro instanceof Date)) {
@@ -184,6 +215,11 @@ export async function calcularHuellaRegistro(registro) {
 
 // --- Llaves únicas por módulo (FASE 1B, ítem 10) ---
 
+/**
+ * Llave determinista de un registro de Ciclos: MH_fecha_OM_punto.
+ * @param {Record<string, any>} [rec]
+ * @returns {string}
+ */
 export function llaveCiclos(rec = {}) {
   const mh = normalizarMhLlave(rec.e || rec.equipo || rec.mh || '');
   const fechaIso = normalizarFechaIso(rec.fechaIso || rec.fe || rec.fp || '').slice(0, 10) || `SEM${String(rec.s || '00').padStart(2, '0')}`;
@@ -192,6 +228,11 @@ export function llaveCiclos(rec = {}) {
   return sanearLlaveRtdb(`${mh}_${fechaIso}_${om}_${punto}`);
 }
 
+/**
+ * Llave determinista de una orden SAP: OM_operación.
+ * @param {Moncon.OrdenSap} [rec]
+ * @returns {string}
+ */
 export function llaveSap(rec = {}) {
   const om = normalizarTextoLlave(rec.numeroOrden || rec.om || '').replace(/\s+/g, '');
   const op = normalizarTextoLlave(rec.operacion || rec.op || '0000').replace(/\s+/g, '') || '0000';
@@ -210,6 +251,11 @@ export function llaveDynamox(rec = {}) {
   return sanearLlaveRtdb(`${sensor}_${fechaHora.replace(/[:]/g, '')}`);
 }
 
+/**
+ * Llave determinista de una muestra de aceite: idMuestra o MH_componente_fecha.
+ * @param {Record<string, any>} [rec]
+ * @returns {string}
+ */
 export function llaveAceite(rec = {}) {
   const idMuestra = normalizarTextoLlave(rec.idMuestra || rec.sampleId || rec.nroMuestra || '').replace(/\s+/g, '');
   if (idMuestra) return sanearLlaveRtdb(idMuestra);
@@ -463,9 +509,14 @@ export function llaveMedicionTag(bloque = {}) {
  * Parche del resumen por equipo que nunca hace retroceder `ultimaMedicion`:
  * si lo importado es más antiguo que lo guardado, solo completa campos vacíos.
  * Devuelve { campo: valor } con los campos a escribir (rutas por campo).
+ * @param {Record<string, any>} [actual]
+ * @param {Record<string, any>} [patch]
+ * @returns {Record<string, any>}
  */
 export function fusionarResumenEquipo(actual = {}, patch = {}) {
+  /** @type {Record<string, any>} */
   const prev = actual && typeof actual === 'object' ? actual : {};
+  /** @type {Record<string, any>} */
   const out = {};
   if (!patch || typeof patch !== 'object') return out;
   const masAntiguo = Boolean(prev.ultimaMedicion && patch.ultimaMedicion && String(patch.ultimaMedicion) < String(prev.ultimaMedicion));
@@ -514,6 +565,12 @@ export function planLecturaLlaves(llaves = [], { minGrupo = 20, maxLimite = 5000
   return { grupos, sueltas };
 }
 
+/**
+ * Parte las escrituras en lotes de a lo más `maxPorLote` rutas.
+ * @param {Array<[string, any]>} [entries]  [ruta, valor]
+ * @param {number} [maxPorLote]
+ * @returns {Array<Record<string, any>>}  un objeto { ruta: valor } por lote
+ */
 export function partirEnLotes(entries = [], maxPorLote = 500) {
   const lotes = [];
   let actual = {};
@@ -531,6 +588,13 @@ export function partirEnLotes(entries = [], maxPorLote = 500) {
   return lotes;
 }
 
+/**
+ * Resumen por equipo (equipos_resumen_v1/{mh}) con lo importado; null si no es MH.
+ * @param {unknown} mh
+ * @param {Record<string, any>} [datos]
+ * @param {Record<string, any>} [prev]
+ * @returns {Record<string, any>|null}
+ */
 export function construirResumenEquipoPatch(mh, datos = {}, prev = {}) {
   const mhNorm = normalizarMhLlave(mh);
   if (!mhNorm) return null;

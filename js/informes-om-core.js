@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // informes-om-core.js — Lógica PURA del historial de Informes OM
 // ----------------------------------------------------------------------------
@@ -14,7 +15,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-22l';
-import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26ey';
+import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26ez';
 
 export const VENTANA_HISTORIAL_OM = 400;
 export const CAMPO_ORDEN_HISTORIAL = 'fechaInspeccion';
@@ -143,6 +144,10 @@ function restarDiasIso(iso, dias) {
 /**
  * Estado del equipo en su ciclo actual a partir de los informes (lista de
  * normalizarHistorialInformes): MEDIDO_EN_CICLO, NO_MEDIDO o PENDIENTE_EN_CICLO.
+ * @param {Array<Record<string, any>>} reportes
+ * @param {unknown} mhRaw
+ * @param {{hoyIso?:string, area?:string, cicloDias?:number}} [opciones]
+ * @returns {string}
  */
 export function estadoCicloInformeOm(reportes = [], mhRaw, { hoyIso, area = '', cicloDias } = {}) {
   const mh = normalizarCodigoEquipo(mhRaw);
@@ -158,7 +163,15 @@ export function estadoCicloInformeOm(reportes = [], mhRaw, { hoyIso, area = '', 
   return enCiclo.some(informeFueMedido) ? ESTADOS_CICLO_INFORME.MEDIDO : ESTADOS_CICLO_INFORME.NO_MEDIDO;
 }
 
-/** Filtra los MH de activos por estado de ciclo. filtro 'ALL' o vacío = todos. */
+/**
+ * Filtra los MH de activos por estado de ciclo. filtro 'ALL' o vacío = todos.
+ * @param {string[]} [mhs]
+ * @param {Array<Record<string, any>>} [reportes]
+ * @param {Record<string, Moncon.Equipo>} [activosMap]
+ * @param {string} [filtro]
+ * @param {{hoyIso?:string}} [opciones]
+ * @returns {string[]}
+ */
 export function filtrarActivosPorCiclo(mhs = [], reportes = [], activosMap = {}, filtro = 'ALL', { hoyIso } = {}) {
   const sel = String(filtro || 'ALL');
   if (sel === 'ALL') return (mhs || []).slice();
@@ -168,7 +181,14 @@ export function filtrarActivosPorCiclo(mhs = [], reportes = [], activosMap = {},
   });
 }
 
-/** Conteo por estado de ciclo para las etiquetas del selector. */
+/**
+ * Conteo por estado de ciclo para las etiquetas del selector.
+ * @param {string[]} [mhs]
+ * @param {Array<Record<string, any>>} [reportes]
+ * @param {Record<string, Moncon.Equipo>} [activosMap]
+ * @param {{hoyIso?:string}} [opciones]
+ * @returns {Record<string, number>}
+ */
 export function contarActivosPorCiclo(mhs = [], reportes = [], activosMap = {}, { hoyIso } = {}) {
   const out = { ALL: (mhs || []).length };
   Object.values(ESTADOS_CICLO_INFORME).forEach((estado) => {

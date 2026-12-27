@@ -1,0 +1,49 @@
+{
+  "//": "Chequeo de tipos SIN migrar (roadmap fase 2): JS con JSDoc + js/tipos.d.ts. No compila ni cambia el build (noEmit). Ver AGENTS.md › Tipos.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [],
+    "strict": false,
+    "skipLibCheck": true,
+    "maxNodeModuleJsDepth": 0
+  },
+  "files": [
+    "js/tipos.d.ts",
+    "js/arbol-activos-core.js",
+    "js/centro-360-core.js",
+    "js/ciclos-import-core.js",
+    "js/confiabilidad-core.js",
+    "js/dynamox-core.js",
+    "js/dynamox-tendencias-core.js",
+    "js/fichas-equipo-core.js",
+    "js/hallazgos-pdf-core.js",
+    "js/historial-contador-core.js",
+    "js/import-incremental-core.js",
+    "js/informe-gestion-core.js",
+    "js/informes-om-core.js",
+    "js/kpis-compartidos-core.js",
+    "js/orbitas-core.js",
+    "js/paleta-comandos-core.js",
+    "js/pancha-chat-core.js",
+    "js/paradas-core.js",
+    "js/portal-heatmap-core.js",
+    "js/presentacion-semanal-core.js",
+    "js/rtdb-lectura-core.js",
+    "js/sap-upsert-core.js",
+    "js/decision-rul.js",
+    "js/umbrales-norma.js",
+    "js/formato-cl.js",
+    "js/wa-texto.js",
+    "js/pancha-herramientas-chat.js"
+  ]
+}

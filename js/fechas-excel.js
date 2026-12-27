@@ -95,6 +95,8 @@ function horaDesde(resto) {
 /**
  * Texto de fecha → { y, mo, d, h?, mi?, s?, conHora } o null.
  * Acepta un prefijo de día de la semana ("Tue 2024-12-31 9:00 PM").
+ * @param {unknown} raw
+ * @returns {{y:number, mo:number, d:number, h?:number, mi?:number, s?:number, conHora:boolean}|null}
  */
 export function textoFechaAPartes(raw) {
   let s = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').trim();

@@ -6,11 +6,11 @@
 // equipo, PDF corporativo y CSV. No escribe en la base de datos.
 // ============================================================================
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26e';
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26c';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 import {
   UNIDADES, TOLERANCIAS, EXTREMOS, calcularPunto, trayectoria, analizarHarnero, elipse, aGPico, omega, G0
-} from './orbitas-core.js?v=2026-12-22a';
+} from './orbitas-core.js?v=2026-12-26a';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const CLAVE = 'moncon_orbitas_v1';

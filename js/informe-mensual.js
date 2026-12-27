@@ -6,8 +6,8 @@
 // planificado, backlog con antigüedad y los 10 equipos en mayor riesgo.
 // ============================================================================
 
-import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r29';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r31';
+import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r30';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
 
 export function construirResumenMensual({
   activos = {},

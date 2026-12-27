@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // historial-contador-core.js — Total de historial_informes sin bajar el nodo
 // ----------------------------------------------------------------------------
@@ -215,6 +216,7 @@ export async function registrarBajasHistorial(store, llaves = [], { nodoHistoria
   const borradas = [];
   const mhsAfectados = new Map();
   for (const llave of llavesRealmenteNuevas(llaves)) {
+    /** @type {any} lo asigna la transacción */
     let previo = null;
     const res = await store.transaccion(`${nodoHistorial}/${llave}`, (actual) => { previo = actual; return null; });
     if (res && res.committed && previo && typeof previo === 'object') {

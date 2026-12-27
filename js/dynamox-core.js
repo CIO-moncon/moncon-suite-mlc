@@ -1,3 +1,4 @@
+// @ts-check
 // ============================================================================
 // dynamox-core.js — Normalización y KPI de sensores Dynamox (módulo PURO)
 // ----------------------------------------------------------------------------
@@ -10,12 +11,17 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26dx';
-import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26bx';
+import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26dy';
+import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26by';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
 
+/**
+ * Date → `aaaa-mm-dd` en hora local.
+ * @param {Date} dt
+ * @returns {string}
+ */
 export function formatDateLocal(dt) {
   const yyyy = dt.getFullYear();
   const mm = String(dt.getMonth() + 1).padStart(2, '0');
@@ -23,12 +29,24 @@ export function formatDateLocal(dt) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+/**
+ * ¿Existe esa fecha del calendario (2000–2100)?
+ * @param {number} y
+ * @param {number} m  1–12
+ * @param {number} d
+ * @returns {boolean}
+ */
 export function isValidCalendarDate(y, m, d) {
   if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
   const dt = new Date(y, m - 1, d);
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+/**
+ * Fecha del Excel/CSV de Dynamox (Date, serial, dd-mm-aaaa, ISO…) → `aaaa-mm-dd`; '' si no se entiende.
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function parseFlexibleDate(raw) {
   if (raw === null || raw === undefined) return '';
   if (raw instanceof Date && !isNaN(raw.getTime())) {
@@ -83,6 +101,12 @@ export function parseFlexibleDate(raw) {
   return '';
 }
 
+/**
+ * Días desde `isoStr` hasta `hoy` (0 si es futuro; null si no es fecha).
+ * @param {string} isoStr
+ * @param {Date} [hoy]
+ * @returns {number|null}
+ */
 export function calcDaysElapsed(isoStr, hoy = new Date()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || ''))) return null;
   const [y, m, d] = isoStr.split('-').map(Number);
@@ -93,6 +117,11 @@ export function calcDaysElapsed(isoStr, hoy = new Date()) {
   return diff < 0 ? 0 : diff;
 }
 
+/**
+ * Estado de sincronización del sensor según los días sin descarga.
+ * @param {number|null} daysElapsed
+ * @returns {{code:'ROJO'|'AMBAR'|'VERDE'|string, label:string, severity:string, pdfTone:string, chipClass:string, dotClass:string}}
+ */
 export function classifySyncStatus(daysElapsed) {
   if (daysElapsed === null || daysElapsed >= 30) {
     return {
@@ -124,6 +153,11 @@ export function classifySyncStatus(daysElapsed) {
   };
 }
 
+/**
+ * ¿El gateway viene vacío ('-', 'n/a', 'sin gateway'…)?
+ * @param {unknown} raw
+ * @returns {boolean}
+ */
 export function isEmptyGatewayValue(raw) {
   const s = String(raw == null ? '' : raw)
     .normalize('NFD')
@@ -133,6 +167,11 @@ export function isEmptyGatewayValue(raw) {
   return !s || s === '-' || s === '--' || s === 'n/a' || s === 'na' || s === 'none' || s === 'null' || s === 'sin gateway' || s === 'no gateway' || s === 'manual' || s === 'ninguno';
 }
 
+/**
+ * ¿El texto indica fuera de servicio?
+ * @param {unknown} raw
+ * @returns {boolean}
+ */
 export function isOutOfServiceText(raw) {
   const s = String(raw == null ? '' : raw)
     .normalize('NFD')
@@ -142,6 +181,11 @@ export function isOutOfServiceText(raw) {
   return s === 'FUERA_DE_SERVICIO' || /FUERA\s*DE\s*SERVICIO|F\/S|^FS$|OUT\s*OF\s*SERVICE|DECOMMISSIONED|INACTIVO|DESINSTALADO|DETENIDO/.test(s);
 }
 
+/**
+ * Estado de conexión normalizado: EN_LINEA, SIN_GATEWAY, FUERA_DE_SERVICIO…
+ * @param {unknown} raw
+ * @returns {string}
+ */
 export function normalizeConexion(raw) {
   const s = String(raw == null ? '' : raw)
     .normalize('NFD')
@@ -156,6 +200,11 @@ export function normalizeConexion(raw) {
   return 'SIN_GATEWAY';
 }
 
+/**
+ * Batería 0–100 % (acepta 0–1, '85 %'); null sin dato.
+ * @param {unknown} raw
+ * @returns {number|null}
+ */
 export function parseBattery(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -181,6 +230,13 @@ export function parseBattery(raw) {
   return Math.max(0, Math.min(100, Math.round(val)));
 }
 
+/**
+ * Registro de sensor (moncon_sensores_dynamox_v1) normalizado para la pantalla.
+ * @param {string} key
+ * @param {Record<string, any>} raw
+ * @param {Date} [hoy]
+ * @returns {Record<string, any>}
+ */
 export function normalizeSensorRecord(key, raw, hoy = new Date()) {
   const tagEquipo = String((raw && raw.tagEquipo) || '').trim().toUpperCase();
   const idSensor = String((raw && raw.idSensor) || key || '').trim().toUpperCase();
@@ -312,7 +368,13 @@ export function tagEquipoDeRegistro(rec) {
     || normalizarCodigoEquipo(rec.assetName || rec.nombreEquipo);
 }
 
-/** Sensores de moncon_sensores_dynamox_v1 que pertenecen al equipo (normalizados). */
+/**
+ * Sensores de moncon_sensores_dynamox_v1 que pertenecen al equipo (normalizados).
+ * @param {Record<string, any>|null|undefined} rawSensores
+ * @param {unknown} mhRaw
+ * @param {Date} [hoy]
+ * @returns {Array<Record<string, any>>}
+ */
 export function sensoresDynamoxDeEquipo(rawSensores, mhRaw, hoy = new Date()) {
   const mh = normalizarCodigoEquipo(mhRaw);
   if (!mh) return [];
@@ -511,6 +573,8 @@ export function llaveLecturaDynamox(rec = {}) {
  * guarda en dynamox_lecturas_v2: agrega `equipo` (MH normalizado, indexado en
  * las reglas), `fechaHoraDescarga`, `fechaIso` y `tipoDato`, y deja fuera la
  * marca volátil `updatedAt` para que reimportar el mismo Excel dé la misma huella.
+ * @param {Record<string, any>} [payload]
+ * @returns {Moncon.LecturaDynamox}
  */
 export function construirLecturaDynamox(payload = {}) {
   const { updatedAt, updatedBy, actualizadoPor, ...resto } = payload || {};
@@ -536,6 +600,11 @@ export function construirLecturaDynamox(payload = {}) {
 
 const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
 
+/**
+ * Id de sensor apto como llave de RTDB.
+ * @param {unknown} idSensor
+ * @returns {string}
+ */
 export function sanitizeSensorKey(idSensor) {
   return String(idSensor || '')
     .trim()
@@ -551,6 +620,11 @@ export function sanitizeSensorKey(idSensor) {
  */
 // "[PP]" es el prefijo que Dynamox usa para los gateways y activos de Planta de Pellets.
 const OTRA_PLANTA_RE = /PEL+ETS?\b|PELETIZ|PELLETIZ|(?:^|[^A-Z0-9])\[PP\]/;
+/**
+ * ¿Alguno de los textos es de otra planta (Pellets)?
+ * @param {...unknown} textos
+ * @returns {boolean}
+ */
 export function esDeOtraPlanta(...textos) {
   return textos.flat().some((t) => {
     const s = String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
@@ -558,6 +632,12 @@ export function esDeOtraPlanta(...textos) {
   });
 }
 
+/**
+ * Separa el código MH y el nombre del equipo desde las columnas Asset/Name de Dynamox.
+ * @param {unknown} rawAsset
+ * @param {unknown} rawName
+ * @returns {{tagEquipo:string, nombreEquipo:string}}
+ */
 export function extractTagAndName(rawAsset, rawName) {
   const asset = String(rawAsset == null ? '' : rawAsset).trim();
   const name = String(rawName == null ? '' : rawName).trim();
