@@ -28,6 +28,8 @@ jobs:
 
       - name: Pruebas unitarias de la suite
         run: |
+          # jsdom lo usan las pruebas del widget de Pancha
+          npm install --no-save jsdom
           # Toma todas las pruebas, también las que se agreguen después
           node --test tests/*.test.mjs
 
