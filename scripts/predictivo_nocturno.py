@@ -13,6 +13,9 @@ El RUL usa días reales desde la fecha de cada medición, el máximo global del
 equipo por fecha y los límites ISO 20816 del equipo (scripts/rul_compartido.py,
 copia de js/decision-rul.js y js/umbrales-norma.js), y cuenta desde hoy.
   - Alarmas estadísticas por punto (media + 3*sigma).
+  - Comportamiento anómalo por sensor Dynamox (scripts/anomalia_dynamox.py):
+    z robusto + IsolationForest (scikit-learn BSD) sobre las lecturas diarias,
+    sin los días con equipoDetenido → anomaliaScore/anomaliaDesde/anomaliaVariables.
   - RUL con incertidumbre (scripts/rul_probabilistico.py): modelo lineal o
     exponencial por AICc, P10/P50/P90 por bootstrap de residuos, probabilidad
     de zona D a 30 días y tope Weibull de las fallas del equipo o su familia.
@@ -44,6 +47,7 @@ from rul_probabilistico import (  # noqa: E402  (fase 1 del roadmap: RUL con inc
     rul_probabilistico,
     weibull_para_equipo,
 )
+from anomalia_dynamox import anomalias_por_equipo  # noqa: E402  (fase 4: comportamiento anómalo Dynamox)
 
 
 def get_rtdb_token(sa_json: str) -> str:
@@ -310,7 +314,7 @@ def export_snapshot_parquet(rows: list[dict[str, Any]], output_path: str) -> dic
 
 
 def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detenciones: dict[str, Any],
-                     ahora: datetime.datetime) -> dict[str, Any]:
+                     ahora: datetime.datetime, lecturas_dynamox: Any = None) -> dict[str, Any]:
     """Arma `resultados_predictivos_v1/{mh}` sin tocar la red (se prueba aparte)."""
     ahora_ms = ahora.timestamp() * 1000.0
     now_iso = ahora.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -331,6 +335,17 @@ def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detencio
         mh_k = normalizar_codigo_mh(k)
         if mh_k and isinstance(v, dict):
             meds_norm[mh_k] = v
+
+    # Fase 4: comportamiento anómalo Dynamox por sensor, agrupado por equipo.
+    anomalias: dict[str, Any] = {}
+    if lecturas_dynamox:
+        limites_por_mh = {normalizar_codigo_mh(k): resolver_limites_vibracion_equipo(v)
+                          for k, v in (activos.items() if isinstance(activos, dict) else [])
+                          if normalizar_codigo_mh(k) and isinstance(v, dict)}
+        try:
+            anomalias = anomalias_por_equipo(lecturas_dynamox, limites_por_mh, ahora)
+        except Exception as exc:  # una falla aquí no detiene el RUL
+            print(f"Aviso: anomalías Dynamox no calculadas ({exc})")
 
     resultados: dict[str, Any] = {}
     for mh_raw, activo in (activos.items() if isinstance(activos, dict) else []):
@@ -376,6 +391,10 @@ def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detencio
             "probZonaD30d": prob["probZonaD30d"],
             "rulProbabilistico": prob["rulDetalle"],
         }
+        # Campos NUEVOS (fase 4), solo si el equipo tiene sensores Dynamox con base
+        # suficiente; los demás campos no cambian. js/anomalia-dynamox.js los lee.
+        if mh in anomalias:
+            resultados[mh].update(anomalias[mh])
     return resultados
 
 
@@ -396,8 +415,14 @@ def run_nightly() -> None:
     activos = requests.get(f"{db_url}/activos_criticos.json", headers=headers, timeout=60).json() or {}
     tag_meds = requests.get(f"{db_url}/moncon_mediciones_tag_v1.json", headers=headers, timeout=60).json() or {}
     paradas = requests.get(f"{db_url}/moncon_paradas_v1/detenciones.json", headers=headers, timeout=60).json() or {}
+    try:  # solo lectura; si falla, el nightly sigue sin anomalías Dynamox
+        lecturas_dyn = requests.get(f"{db_url}/dynamox_lecturas_v2.json", headers=headers, timeout=120).json() or {}
+    except Exception as exc:
+        print(f"Aviso: no se pudo leer dynamox_lecturas_v2 ({exc})")
+        lecturas_dyn = {}
 
-    resultados = analizar_equipos(activos, tag_meds, paradas, datetime.datetime.now(datetime.timezone.utc))
+    resultados = analizar_equipos(activos, tag_meds, paradas, datetime.datetime.now(datetime.timezone.utc),
+                                  lecturas_dynamox=lecturas_dyn)
 
     # Punto 55: Copia nocturna de solo lectura a Parquet (fuera de la RTDB)
     parquet_rows = [
@@ -411,6 +436,8 @@ def run_nightly() -> None:
             "rulP90": v.get("rulP90"),
             "probZonaD30d": v.get("probZonaD30d"),
             "anomalia": bool((v.get("anomalia") or {}).get("anomalia", False)),
+            "anomaliaScore": v.get("anomaliaScore"),
+            "anomaliaDesde": v.get("anomaliaDesde"),
             "modeloSeleccionado": str((v.get("seleccionModelo") or {}).get("modeloSeleccionado", "")),
             "media": (v.get("caracteristicas") or {}).get("media"),
             "max": (v.get("caracteristicas") or {}).get("max"),
