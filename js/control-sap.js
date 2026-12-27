@@ -14,7 +14,7 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
@@ -27,7 +27,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';

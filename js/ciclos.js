@@ -47,7 +47,7 @@ import {
 } from './ciclos-indice.js?v=2026-12-26ez';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26d';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
@@ -62,7 +62,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-26dy';

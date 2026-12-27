@@ -12,7 +12,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-26a';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ay';
@@ -25,7 +25,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
 import {
   formatDateLocal,
   isValidCalendarDate,

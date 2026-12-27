@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-26r73';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r74';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -34,7 +34,7 @@ const APP_SHELL_URLS = [
   './dynamox-prueba.html',
   './manifest.webmanifest',
   './css/theme.css?v=2026-12-26g2',
-  './css/skin-hark.css?v=2026-12-26m1',
+  './css/skin-hark.css?v=2026-12-27tw4',
   './css/fonts/Geist-Variable.woff2',
   './css/fonts/GeistMono-Variable.woff2',
   './css/tema-dia.css?v=2026-12-20a',
@@ -49,7 +49,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-22l',
   './js/auth.js?v=2026-12-22k',
-  './js/ui.js?v=2026-12-26o',
+  './js/ui.js?v=2026-12-27tw4',
   './js/tema-dia.js?v=2026-12-22m',
   './js/tarjetas.js?v=2026-12-22f',
   './js/cache-local.js?v=2026-12-22j',
@@ -57,12 +57,12 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-26ag1',
+  './css/tailwind.min.css?v=2026-12-27tw4',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-26r34',
+  './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-26a',
-  './js/pancha-widget.js?v=2026-12-26m',
+  './js/pancha-widget.js?v=2026-12-27tw4',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-19w',
   './js/terreno-media.js?v=2026-12-22m',
@@ -71,7 +71,7 @@ const APP_SHELL_URLS = [
   './js/faena-context.js?v=2026-12-22g',
   './js/paleta-comandos-core.js?v=2026-12-26a',
   './js/pancha-router.js?v=2026-12-26a',
-  './js/pancha-chat-core.js?v=2026-12-26c',
+  './js/pancha-chat-core.js?v=2026-12-27tw4',
   './js/storage-diferido.js?v=2026-12-22a',
   './js/fichas-fotos.js?v=2026-12-27b',
   './js/fichas-fotos-core.js?v=2026-12-27b',
@@ -97,9 +97,9 @@ const APP_SHELL_URLS = [
   './js/pancha-acciones.js?v=2026-12-26a',
   './js/pancha-agente-chat.js?v=2026-12-26a',
   './js/pancha-rtdb-chat.js?v=2026-12-26b',
-  './js/pancha-herramientas-chat.js?v=2026-12-26l',
+  './js/pancha-herramientas-chat.js?v=2026-12-27tw4',
   './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
-  './js/centro-360-core.js?v=2026-12-26j',
+  './js/centro-360-core.js?v=2026-12-27tw4',
   './js/kpis-compartidos-core.js?v=2026-12-26e',
   './js/cruce-ciclos-sap.js?v=2026-12-26r31',
   './js/paradas-core.js?v=2026-12-26r42',
@@ -107,7 +107,7 @@ const APP_SHELL_URLS = [
   './js/fichas-equipo-core.js?v=2026-12-26b',
   './js/limites-equipo-core.js?v=2026-12-26b',
   './js/decision-rul.js?v=2026-12-26r14',
-  './js/anomalia-dynamox.js?v=2026-12-26b',
+  './js/anomalia-dynamox.js?v=2026-12-27tw4',
   './js/rtdb-lectura-core.js?v=2026-12-26a',
   './js/buscador-equipos.js?v=2026-12-26ez',
   './js/indice-salud.js?v=2026-12-26r34',

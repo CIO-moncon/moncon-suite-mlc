@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
   <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />
   <link rel="stylesheet" href="./css/vendor/hark-hero.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-26ag1" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-27tw4" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
   <style>
@@ -77,7 +77,7 @@
   </style>
   <link rel="stylesheet" href="./css/theme.css?v=2026-12-26g2" />
   <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-26m1" />
+  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-27tw4" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
@@ -90,7 +90,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-26o"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-27tw4"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
@@ -758,7 +758,7 @@
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
             import('./js/informe-mensual.js?v=2026-12-26r34'),
-            import('./js/pdf-report.js?v=2026-12-26f')
+            import('./js/pdf-report.js?v=2026-12-27tw4')
           ]);
           const resumen = construirResumenMensual({
             activos: state.activosRaw || {},
@@ -1736,9 +1736,9 @@
     }
   </script>
   <script type="module" src="./js/portal-clima-reloj.js?v=2026-12-22g"></script>
-  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-26r35"></script>
+  <script type="module" src="./js/portal-moncon-pro.js?v=2026-12-27tw4"></script>
   <script type="module" src="./js/kpi-tendencia-portal.js?v=2026-12-20b"></script>
   <script type="module" src="./js/portal-heatmap.js?v=2026-12-26r32"></script>
-  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-26b"></script>
+  <script type="module" src="./js/pancha-propuestas.js?v=2026-12-27tw4"></script>
 </body>
 </html>

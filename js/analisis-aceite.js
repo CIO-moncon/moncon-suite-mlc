@@ -8,7 +8,7 @@
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-26f';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
 import {
@@ -21,7 +21,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-26dy';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-26a';
