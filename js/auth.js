@@ -148,7 +148,7 @@ function gateShell(content) {
 
       <div class="relative z-10 min-h-screen flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10">
         <div class="w-full max-w-6xl grid lg:grid-cols-[1.15fr_0.85fr] items-center gap-10 lg:gap-16">
-          <div class="ag-hero hidden lg:block">
+          <div class="ag-hero hidden lg:block lg:pb-18">
             <div class="ag-logo inline-flex items-center rounded-2xl px-5 py-3.5">
               <img src="${logoSrc}" alt="${orgTxt}" width="160" height="56" decoding="async" class="h-14 w-auto" />
             </div>
@@ -163,62 +163,14 @@ function gateShell(content) {
             </h2>
 
             <p class="ag-hero-text mt-5 max-w-lg text-[15px] leading-relaxed">
-              Suite integral de monitoreo de condiciones y confiabilidad de ${plantaTxt}.
-              Conecta la captura en terreno (App móvil offline) con la Sala de Monitoreo, análisis predictivo,
-              telemetría y control de gestión SAP para anticipar fallas y sostener la disponibilidad de planta.
+              Monitoreo de condiciones, hallazgos y confiabilidad de ${plantaTxt} en una sola suite.
             </p>
-
-            <ul class="mt-6 max-w-lg space-y-3.5">
-              <li class="flex gap-3.5">
-                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
-                  <i class="fa-solid fa-mobile-screen-button"></i>
-                </span>
-                <div>
-                  <p class="ag-feature-title text-sm font-semibold">App Terreno PWA Offline &amp; Hallazgos en Tiempo Real</p>
-                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Reporte sin señal con fotos, videos cortos, placas, voz, GPS, ruta por área y alertas inmediatas en Sala.</p>
-                </div>
-              </li>
-              <li class="flex gap-3.5">
-                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
-                  <i class="fa-solid fa-wave-square"></i>
-                </span>
-                <div>
-                  <p class="ag-feature-title text-sm font-semibold">Mediciones por TAG, RUF/RUL &amp; Espectros IA</p>
-                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Historial de vibraciones, °C y CF+ por punto (L/A Der · L/B Izq), severidad ISO (A1/A2), tendencias y diagnóstico espectral IA.</p>
-                </div>
-              </li>
-              <li class="flex gap-3.5">
-                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
-                  <i class="fa-solid fa-gauge-high"></i>
-                </span>
-                <div>
-                  <p class="ag-feature-title text-sm font-semibold">Ciclos PMS, Control SAP &amp; Informes OM</p>
-                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Cumplimiento de ciclos por área, adherencia semanal PMS, cierres CTEC, respaldos PDF y hoja de vida 360°.</p>
-                </div>
-              </li>
-              <li class="flex gap-3.5">
-                <span class="ag-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" aria-hidden="true">
-                  <i class="fa-solid fa-tower-broadcast"></i>
-                </span>
-                <div>
-                  <p class="ag-feature-title text-sm font-semibold">Sensores Dynamox, Mapa de Planta &amp; Biblioteca</p>
-                  <p class="ag-feature-text text-xs leading-relaxed mt-0.5">Telemetría inalámbrica, mapa satelital multi-nivel de criticidad, bad actors, fallas evitadas y fichas técnicas.</p>
-                </div>
-              </li>
+            <ul class="mt-6 flex max-w-sm flex-wrap gap-2 text-xs font-semibold" aria-label="Módulos de la suite">
+              <li class="ag-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>App Terreno offline</li>
+              <li class="ag-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5"><i class="fa-solid fa-wave-square" aria-hidden="true"></i>Mediciones y RUL</li>
+              <li class="ag-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Ciclos PMS y SAP</li>
+              <li class="ag-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>Sensores Dynamox</li>
             </ul>
-
-            <div class="mt-8 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
-                <i class="fa-solid fa-certificate" aria-hidden="true"></i> ISO 20816-3
-              </span>
-              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
-                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Firebase Auth
-              </span>
-              <span class="ag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
-                <i class="fa-solid fa-fingerprint" aria-hidden="true"></i> Trazabilidad por rol
-              </span>
-            </div>
-
             <p class="ag-fine mt-7 text-[11px]">© 2026 ${orgTxt} · ${equipoTxt}</p>
           ${devTxt ? `<p class="ag-fine mt-1 text-[11px]">Desarrollado por <strong class="ag-strong font-semibold">${devTxt}</strong></p>` : ''}
           </div>
