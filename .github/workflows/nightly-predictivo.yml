@@ -30,8 +30,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/requirements-predictivo.txt
 
-      - name: Pruebas del cálculo (RUL en días reales)
-        run: cd scripts && python -m unittest test_predictivo_nocturno
+      - name: Pruebas del cálculo (RUL en días reales y probabilístico)
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest scripts -q
 
       - name: Ejecutar análisis predictivo nocturno
         env:

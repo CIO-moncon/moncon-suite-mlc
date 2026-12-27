@@ -37,10 +37,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Pruebas del análisis nocturno (Python)
+      - name: Pruebas del análisis nocturno, RUL probabilístico y backtest sintético (pytest)
         run: |
-          python -m pip install --quiet numpy
-          cd scripts && python -m unittest test_predictivo_nocturno
+          python -m pip install --quiet numpy pytest
+          python -m pytest scripts -q
 
       - name: Pruebas unitarias del Worker Pancha
         run: npm --prefix worker-pancha test

@@ -13,6 +13,9 @@ El RUL usa días reales desde la fecha de cada medición, el máximo global del
 equipo por fecha y los límites ISO 20816 del equipo (scripts/rul_compartido.py,
 copia de js/decision-rul.js y js/umbrales-norma.js), y cuenta desde hoy.
   - Alarmas estadísticas por punto (media + 3*sigma).
+  - RUL con incertidumbre (scripts/rul_probabilistico.py): modelo lineal o
+    exponencial por AICc, P10/P50/P90 por bootstrap de residuos, probabilidad
+    de zona D a 30 días y tope Weibull de las fallas del equipo o su familia.
 Escribe los resultados únicamente en `resultados_predictivos_v1/{mh}`.
 """
 
@@ -35,6 +38,11 @@ from rul_compartido import (  # noqa: E402  (misma lógica que js/decision-rul.j
     construir_series_vibracion,
     normalizar_codigo_mh,
     resolver_limites_vibracion_equipo,
+)
+from rul_probabilistico import (  # noqa: E402  (fase 1 del roadmap: RUL con incertidumbre)
+    familia_de_activo,
+    rul_probabilistico,
+    weibull_para_equipo,
 )
 
 
@@ -135,21 +143,26 @@ def forecast_days_to_threshold(pts: list[dict[str, Any]], limites: dict[str, Any
 
 
 def rul_por_punto(puntos: dict[str, list[dict[str, Any]]], limites: dict[str, Any], ahora_ms: float,
-                  maximo: int = 5) -> list[dict[str, Any]]:
+                  maximo: int = 5, weibull: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """RUL de cada punto + eje (una serie por punto, no mezcladas). Devuelve los
-    `maximo` puntos que llegan antes a la frontera C/D."""
+    `maximo` puntos que llegan antes a la frontera C/D. Cada punto lleva además
+    el rango probabilístico (rulP10/rulP50/rulP90, rulModelo, rulConfianza,
+    probZonaD30d) de rul_probabilistico.py."""
     out = []
     for label, pts in (puntos or {}).items():
         r = calcular_rul(pts, float(limites["cd"]), ahora_ms)
         if not r:
             continue
         dias = r["dias"] if (r["superado"] or r["n"] >= 3) else None
+        prob = rul_probabilistico(pts, float(limites["cd"]), ahora_ms, weibull)
+        prob.pop("rulDetalle", None)
         out.append({
             "punto": label,
             "mediciones": r["n"],
             "ultimoValor": round(float(r["ultimo"]["val"]), 3),
             "rulDias": dias,
             "tendenciaFirme": bool(r["tendenciaFirme"]),
+            **prob,
         })
     out.sort(key=lambda x: (x["rulDias"] is None, x["rulDias"] if x["rulDias"] is not None else 0, -x["ultimoValor"]))
     return out[:maximo]
@@ -310,6 +323,9 @@ def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detencio
         if mh_d and d.get("fecha"):
             fallas_por_mh.setdefault(mh_d, []).append(str(d.get("fecha")))
 
+    familia_por_mh = {normalizar_codigo_mh(k): familia_de_activo(v) for k, v in (activos.items() if isinstance(activos, dict) else [])
+                      if normalizar_codigo_mh(k)}
+
     meds_norm: dict[str, Any] = {}
     for k, v in (tag_meds.items() if isinstance(tag_meds, dict) else []):
         mh_k = normalizar_codigo_mh(k)
@@ -330,12 +346,14 @@ def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detencio
 
         forecast = forecast_days_to_threshold(global_pts, limites, ahora_ms)
         rul_dias = forecast["diasCD"]["probable"] if forecast.get("diasCD") else None
+        weibull = weibull_para_equipo(mh, fallas_por_mh, familia_por_mh, ahora_ms)
+        prob = rul_probabilistico(global_pts, float(limites["cd"]), ahora_ms, weibull)
 
         resultados[mh] = {
             "mh": mh,
             "actualizadoEn": now_iso,
             "pronostico": forecast,
-            "puntos": rul_por_punto(series["puntos"], limites, ahora_ms),
+            "puntos": rul_por_punto(series["puntos"], limites, ahora_ms, weibull=weibull),
             "anomalia": detect_anomalies(valores),
             "confiabilidad": compute_weibull_mtbf(fallas_por_mh.get(mh, []), ahora_ms),
             "caracteristicas": compute_tsfresh_features(valores),
@@ -347,6 +365,16 @@ def analizar_equipos(activos: dict[str, Any], tag_meds: dict[str, Any], detencio
             "rulNorma": limites.get("norma", ""),
             "rulSuperado": bool(forecast.get("superado")),
             "rulTendenciaFirme": bool(forecast.get("tendenciaFirme")),
+            # Fase 1 del roadmap: rango con incertidumbre (campos nuevos; los de
+            # arriba no cambian). Días DESDE HOY hasta zona D; None = sin base o
+            # sin cruce a la vista. js/decision-rul.js → rangoRulDePrediccion.
+            "rulP10": prob["rulP10"],
+            "rulP50": prob["rulP50"],
+            "rulP90": prob["rulP90"],
+            "rulModelo": prob["rulModelo"],
+            "rulConfianza": prob["rulConfianza"],
+            "probZonaD30d": prob["probZonaD30d"],
+            "rulProbabilistico": prob["rulDetalle"],
         }
     return resultados
 
@@ -378,6 +406,10 @@ def run_nightly() -> None:
             "area": str((activos.get(v["mh"]) or {}).get("area", "")),
             "actualizadoEn": v["actualizadoEn"],
             "rulDias": v["rulDias"],
+            "rulP10": v.get("rulP10"),
+            "rulP50": v.get("rulP50"),
+            "rulP90": v.get("rulP90"),
+            "probZonaD30d": v.get("probZonaD30d"),
             "anomalia": bool((v.get("anomalia") or {}).get("anomalia", False)),
             "modeloSeleccionado": str((v.get("seleccionModelo") or {}).get("modeloSeleccionado", "")),
             "media": (v.get("caracteristicas") or {}).get("media"),
