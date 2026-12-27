@@ -5,6 +5,9 @@
 // falso y falla si el documento es más ancho que la pantalla o si el botón
 // "Salir" (#authLogout) queda fuera de la vista. El body tiene overflow-x
 // oculto, así que lo que se sale no se puede alcanzar desplazando.
+// Además (roadmap fase 4) abre páginas «con resultados a la vista»: el panel
+// de forma de onda con una señal sintética y el Centro 360° con el «por qué»,
+// la anomalía y la tendencia triaxial (tests/e2e/resultados-vista.mjs).
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,11 +15,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { DATOS_PRUEBA } from './datos-prueba.mjs';
+import { DATOS_RESULTADOS, PAGINAS_RESULTADOS, servirChartLocal, prepararResultados } from './resultados-vista.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
 const ANCHO = 390;
-const PAGINAS = (process.env.PAGINAS || fs.readdirSync(RAIZ).filter((f) => f.endsWith('.html')).map((f) => (f === 'centro-operaciones.html' ? `${f}?mh=MH2704` : f)).join(',')).split(',');
+const PAGINAS = (process.env.PAGINAS || fs.readdirSync(RAIZ).filter((f) => f.endsWith('.html')).map((f) => (f === 'centro-operaciones.html' ? `${f}?mh=MH2704` : f)).join(',')).split(',').concat(process.env.PAGINAS ? [] : PAGINAS_RESULTADOS);
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const srv = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -31,10 +35,12 @@ const nav = await chromium.launch();
 const fallas = [];
 for (const pagina of PAGINAS) {
   const ctx = await nav.newContext({ serviceWorkers: 'block', viewport: { width: ANCHO, height: 844 } });
+  const conResultados = PAGINAS_RESULTADOS.includes(pagina);
   await ctx.addInitScript((datos) => {
     globalThis.__monconDatos = datos; globalThis.__monconEscrituras = [];
     try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tema_modo', 'claro'); } catch (_) {}
-  }, DATOS_PRUEBA);
+  }, conResultados ? DATOS_RESULTADOS : DATOS_PRUEBA);
+  if (conResultados) await servirChartLocal(ctx);
   await ctx.route(/gstatic\.com\/firebasejs\/[^/]+\/firebase-(app|database|auth|storage)\.js/, (route) => {
     const n = route.request().url().match(/firebase-(app|database|auth|storage)\.js/)[1];
     route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(FALSO, `${n}.js`), 'utf8').replace(/from '\.\/estado\.js'/g, `from '${BASE}tests/e2e/firebase-falso/estado.js'`) });
@@ -46,6 +52,7 @@ for (const pagina of PAGINAS) {
     await page.goto(BASE + pagina, { waitUntil: 'load', timeout: 30000 });
     await page.waitForFunction(() => !document.documentElement.classList.contains('auth-pending'), null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(2000);
+    if (conResultados) problemas.push(...await prepararResultados(page, pagina));
     const m = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth;
       const salir = document.getElementById('authLogout');
