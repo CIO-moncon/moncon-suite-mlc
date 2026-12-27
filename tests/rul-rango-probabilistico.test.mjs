@@ -100,3 +100,39 @@ test('Centro 360° usa las funciones compartidas en tarjeta, tabla y dictamen (n
   assert.match(src, /rangoRul: rangoRulDePrediccion\(currentData && currentData\.prediccion/);
   assert.doesNotMatch(src, /rulP50|rulP10|rulP90|probZonaD30d/); // solo decision-rul.js lee los campos
 });
+
+test('KPI «RUL estimado» y «Ventana crítica»: con rango manda el P50 de vibración (rulQueManda)', async () => {
+  const { rulQueManda } = await import('../js/decision-rul.js');
+  const r = rangoRulDePrediccion(pred(), { ahora: AHORA }); // P50 26
+  assert.deepEqual(rulQueManda({ vibDias: 80, oilDias: 40, rango: r }), { fuente: 'vib', dias: 26, vibDias: 26, oilDias: 40, conRango: true });
+  assert.equal(rulQueManda({ vibDias: 80, oilDias: 10, rango: r }).fuente, 'oil');
+  assert.equal(rulQueManda({ vibDias: 5, oilDias: 10 }).dias, 5, 'sin rango: calcularRul');
+  assert.equal(rulQueManda({ vibDias: null, oilDias: null, rango: r }).dias, 26, 'rango sin serie lineal en el filtro');
+  assert.equal(rulQueManda({ vibDias: Infinity, oilDias: Infinity }).fuente, 'vib');
+  assert.equal(rulQueManda({}).fuente, null);
+  const sup = rangoRulDePrediccion(pred({ rulP10: 0, rulP50: 0, rulP90: 0, rulModelo: 'medido' }), { ahora: AHORA });
+  assert.equal(rulQueManda({ vibDias: 30, oilDias: 5, rango: sup }).dias, 0);
+});
+
+test('evaluarEquipo360 (PanchItA diasMinimo) usa el mismo P50 que la tarjeta', async () => {
+  const db = baseDemo();
+  const d = ensamblarDatosEquipo360('MH2709', {
+    activos: { MH2709: db.activos_criticos.MH2709 }, vibRaw: db.moncon_mediciones_tag_v1.MH2709, predRaw: pred({ rulP50: 3, rulP10: 1, rulP90: 9 })
+  }, { ahora: AHORA });
+  const ev = evaluarEquipo360(d, { ahora: AHORA });
+  assert.equal(ev.rul.diasGanador, 3);
+  assert.equal(ev.rul.fuenteGanador, 'vib');
+  const r = await crearHerramientasLectura(lectorMemoria({ ...db, resultados_predictivos_v1: { MH2709: pred({ rulP50: 3, rulP10: 1, rulP90: 9 }) } }), { ahora: () => AHORA }).ejecutar('resumenEquipo', { mh: 'MH2709' });
+  // PanchItA también lee el aceite de la base demo: manda el menor entre el P50 (3) y el aceite.
+  assert.equal(r.rul.diasMinimo, r.rul.aceite && Number.isFinite(r.rul.aceite.dias) ? Math.min(3, r.rul.aceite.dias) : (r.rul.aceite && r.rul.aceite.superado ? 0 : 3));
+  assert.ok(r.rul.diasMinimo <= 3);
+});
+
+test('Centro 360°: KPI y ventana crítica con rulQueManda; el rango avisa que no usa el filtro de fechas', () => {
+  const src = readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
+  assert.match(src, /const manda = rulQueManda\(\{ vibDias: vibRul \? rulEffDays\(vibRul\) : null, oilDias: oilRul \? rulEffDays\(oilRul\) : null, rango: rangoVib \}\)/);
+  assert.match(src, /\$\('kpiRulSub'\)\.textContent = `Vib · \$\{textoP50\(rangoVib\)\}\$\{notaRangoFiltro\}`/);
+  assert.match(src, /\$\('coRulMinSub'\)\.textContent = `Primero en Vibración · \$\{textoP50\(rangoVib\)\}/);
+  assert.match(src, /rango nocturno con todo el historial \(no usa el filtro de fechas\)/);
+  assert.doesNotMatch(src, /candidateRuls\.slice\(\)\.sort/, 'ya no elige el ganador sin el rango');
+});

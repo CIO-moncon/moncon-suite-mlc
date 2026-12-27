@@ -18,9 +18,9 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r31';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto } from './decision-rul.js?v=2026-12-26r11';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-26r12';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26e';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26f';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -263,6 +263,12 @@ function getActiveDateFilter() {
   const to = ($('coGlobalTo') && $('coGlobalTo').value) || '';
   const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || 'all';
   return { from, to, preset };
+}
+
+/** ¿Hay un filtro de fechas distinto de «Todo»? (el rango nocturno no lo usa). */
+function filtroFechasActivo() {
+  const { from, to, preset } = getActiveDateFilter();
+  return Boolean(from || to || (preset && preset !== 'all'));
 }
 
 function updateRangeDataSpanAndPills() {
@@ -993,10 +999,12 @@ function evaluateAndRender360(data) {
     fmtRulCard(vibRul, $('coRulVibVal'), $('coRulVibSub'), 'Requiere ≥ 2 mediciones mm/s', vibRul ? ` (C/D ISO)${colapsoTxt}` : '');
     fmtRulCard(oilRul, $('coRulOilVal'), $('coRulOilSub'), 'Requiere ≥ 2 muestras de aceite');
     // Rango del análisis nocturno (máximo global vs C/D ISO): reemplaza el valor lineal de la tarjeta.
+    // Se calcula con TODO el historial: con filtro de fechas se avisa en la tarjeta, el KPI y la ventana.
     const rangoVib = rangoRulDePrediccion(currentData && currentData.prediccion);
+    const notaRangoFiltro = rangoVib && filtroFechasActivo() ? ' · rango nocturno con todo el historial (no usa el filtro de fechas)' : '';
     if (rangoVib && $('coRulVibVal') && $('coRulVibSub')) {
       $('coRulVibVal').textContent = rangoVib.superado ? 'SUPERADO (0 d)' : `${rangoVib.p50} días`;
-      $('coRulVibSub').textContent = `${textoRangoRul(rangoVib)} (análisis nocturno, C/D ISO ${lim.cd} mm/s)`;
+      $('coRulVibSub').textContent = `${textoRangoRul(rangoVib)} (análisis nocturno, C/D ISO ${lim.cd} mm/s)${notaRangoFiltro}`;
     }
     // Comportamiento anómalo Dynamox (nightly, fase 4): aviso aunque no cruce ISO.
     const anom = anomaliaDePrediccion(currentData && currentData.prediccion);
@@ -1012,12 +1020,19 @@ function evaluateAndRender360(data) {
 
     // Ventana Crítica y KPI: vibración (máximo global vs C/D ISO del equipo) y
     // aceite (peor variable vs su límite). Las variables que se eligen a mano
-    // para el gráfico no cambian el KPI, así coincide con el dictamen.
-    const candidateRuls = [vibRul, oilRul].filter(Boolean);
-    const winnerRul = candidateRuls.slice().sort((a, b) => rulEffDays(a) - rulEffDays(b))[0] || null;
-    const winnerDays = rulEffDays(winnerRul);
+    // para el gráfico no cambian el KPI, así coincide con el dictamen. Con rango
+    // nocturno, la vibración vale su P50 (rulQueManda), igual que la tarjeta.
+    const manda = rulQueManda({ vibDias: vibRul ? rulEffDays(vibRul) : null, oilDias: oilRul ? rulEffDays(oilRul) : null, rango: rangoVib });
+    const mandaRango = manda.conRango && manda.fuente === 'vib';
+    const winnerRul = manda.fuente === 'vib' ? vibRul : (manda.fuente === 'oil' ? oilRul : null);
+    const winnerDays = manda.dias === null ? rulEffDays(null) : manda.dias;
+    const textoP50 = (r) => (r.superado ? 'ya en zona D (análisis nocturno)' : `P50 nocturno (P10–P90: ${r.p10}–${r.p90 ?? '?'} d)`);
 
-    if ($('coRulMinVal') && $('coRulMinSub')) {
+    if ($('coRulMinVal') && $('coRulMinSub') && mandaRango) {
+      const dOilR = manda.oilDias;
+      $('coRulMinVal').textContent = `${winnerDays} días`;
+      $('coRulMinSub').textContent = `Primero en Vibración · ${textoP50(rangoVib)}${Number.isFinite(dOilR) ? ` vs Aceite: ${dOilR}d` : ''}${notaRangoFiltro}`;
+    } else if ($('coRulMinVal') && $('coRulMinSub')) {
       if (!winnerRul) {
         $('coRulMinVal').textContent = 'S/D';
         $('coRulMinSub').textContent = 'Sin series suficientes en rango';
@@ -1035,7 +1050,7 @@ function evaluateAndRender360(data) {
         $('coRulMinSub').textContent = vibRul && oilRul ? 'Vib y aceite sin alza en rango' : (winnerRul.slope < 0 ? 'Tendencia a la baja en rango' : 'Sin degradación activa');
       } else {
         const srcTag = winnerRul.series.source === 'vib' ? 'Vibración' : 'Tribología';
-        const dVib = rulEffDays(vibRul);
+        const dVib = manda.vibDias === null ? rulEffDays(vibRul) : manda.vibDias;
         const dOil = rulEffDays(oilRul);
         const compNote = (Number.isFinite(dVib) && Number.isFinite(dOil))
           ? `Vib: ${dVib}d vs Aceite: ${dOil}d`
@@ -1115,7 +1130,12 @@ function evaluateAndRender360(data) {
 
     if ($('kpiRulVal') && $('kpiRulSub')) {
       const kpiTarget = winnerRul;
-      if (!hasVib && !hasOil) {
+      if (mandaRango) {
+        $('kpiRulVal').textContent = `${winnerDays} días`;
+        $('kpiRulSub').textContent = `Vib · ${textoP50(rangoVib)}${notaRangoFiltro}`;
+        if (winnerDays === 0) setBadge('kpiRulBadge', 'CRÍTICO', 'bg-rose-100 text-rose-800');
+        else setBadge('kpiRulBadge', winnerDays <= 15 ? 'ACOTADO' : 'ESTIMADO', winnerDays <= 15 ? 'bg-amber-100 text-amber-800' : 'bg-cyan-100 text-cyan-800');
+      } else if (!hasVib && !hasOil) {
         $('kpiRulVal').textContent = 'S/D';
         $('kpiRulSub').textContent = resumenDynamoxSinValores(currentData) ? 'Sin series: Dynamox vinculado sin valores RMS' : 'Sin series históricas';
         setBadge('kpiRulBadge', 'S/D', 'bg-slate-100 text-slate-600');

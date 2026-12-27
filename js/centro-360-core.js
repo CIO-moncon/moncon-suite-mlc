@@ -11,7 +11,7 @@
 
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion } from './decision-rul.js?v=2026-12-26r11';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-26r12';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-26b';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import {
@@ -498,12 +498,13 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   const gVibSerie = series.find((x) => x.id === 'VIB::__GLOBAL_MAX__') || vibSeries[0] || null;
   const vibRul = rulDeSerie(gVibSerie, limIso.cd, { ahora });
   const oilRul = rulDeSerie(oilSeries[0], limiteFn(oilSeries[0]), { ahora });
-  const candidatos = [vibRul, oilRul].filter(Boolean);
-  const ganador = candidatos.slice().sort((a, b) => rulDiasEfectivos(a) - rulDiasEfectivos(b))[0] || null;
-
-  const vibPts = gVibSerie ? puntosOrdenados(gVibSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
   // Rango probabilístico del nightly (máximo global del equipo); null → solo calcularRul.
   const rango = rangoRulDePrediccion(data.prediccion, { ahora });
+  // Mismo criterio que el KPI y la ventana crítica del Centro 360°: con rango, la vibración vale su P50.
+  const manda = rulQueManda({ vibDias: vibRul ? rulDiasEfectivos(vibRul) : null, oilDias: oilRul ? rulDiasEfectivos(oilRul) : null, rango });
+  const ganador = manda.fuente === 'vib' ? vibRul : (manda.fuente === 'oil' ? oilRul : null);
+
+  const vibPts = gVibSerie ? puntosOrdenados(gVibSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
   const decision = dictaminarEquipo({
     vibPts,
     limites: limIso,
@@ -531,7 +532,7 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     vibracion: { ...vib, ...niv, nivel: nivelVibracion },
     aceite: { ...oil, nivel: nivelAceite },
     salud,
-    rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: rulDiasEfectivos(ganador), rango },
+    rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: manda.dias === null ? rulDiasEfectivos(null) : manda.dias, fuenteGanador: manda.fuente, rango },
     // Comportamiento anómalo Dynamox del nightly (fase 4); null = sin anomalía vigente.
     anomalia: anomaliaDePrediccion(data.prediccion, { ahora }),
     decision: { ...decision, texto: textoJefatura(data.mh, decision, asset.area || '') },

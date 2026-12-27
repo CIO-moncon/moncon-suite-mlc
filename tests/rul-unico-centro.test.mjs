@@ -30,8 +30,8 @@ test('el Centro usa calcularRul para tarjeta, KPI, tabla y dictamen, contra C/D 
   assert.ok((src.match(/calcularRul\(\{/g) || []).length >= 2);
   assert.doesNotMatch(src, /slope <= 0\.01|slope > 0\.01/);
   assert.doesNotMatch(src, /expDias/);
-  // KPI y ventana crítica: solo vibración y aceite, igual que el dictamen.
-  assert.match(src, /const candidateRuls = \[vibRul, oilRul\]/);
+  // KPI y ventana crítica: solo vibración y aceite, igual que el dictamen (con rango, el P50: rulQueManda).
+  assert.match(src, /rulQueManda\(\{ vibDias: vibRul \? rulEffDays\(vibRul\) : null, oilDias: oilRul \? rulEffDays\(oilRul\) : null/);
   // El dictamen recibe el mismo instante que las tarjetas.
   assert.match(src, /ahora: ahoraRul/);
 });

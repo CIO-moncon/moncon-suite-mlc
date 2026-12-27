@@ -229,6 +229,26 @@ export function textoRangoRulCorto(r) {
 }
 
 /**
+ * RUL que manda en el KPI «RUL estimado» y en la «Ventana crítica»: vibración
+ * contra aceite, con la vibración en el P50 del rango nocturno cuando existe
+ * (0 si ya está en zona D), así coinciden con la tarjeta de vibración. Sin
+ * rango, la vibración usa los días de calcularRul. Empate: manda vibración.
+ * @param {{vibDias?:number|null, oilDias?:number|null, rango?:RangoRul|null}} [e]
+ *   días efectivos (0 = superado, Infinity = estable, null = sin dato)
+ * @returns {{fuente:'vib'|'oil'|null, dias:number|null, vibDias:number|null, oilDias:number|null, conRango:boolean}}
+ */
+export function rulQueManda({ vibDias = null, oilDias = null, rango = null } = {}) {
+  const ok = (v) => v !== null && v !== undefined && !Number.isNaN(Number(v));
+  const vib = rango ? (rango.superado ? 0 : rango.p50) : (ok(vibDias) ? Number(vibDias) : null);
+  const oil = ok(oilDias) ? Number(oilDias) : null;
+  /** @type {'vib'|'oil'|null} */
+  let fuente = null;
+  if (vib !== null && (oil === null || vib <= oil)) fuente = 'vib';
+  else if (oil !== null) fuente = 'oil';
+  return { fuente, dias: fuente === 'vib' ? vib : (fuente === 'oil' ? oil : null), vibDias: vib, oilDias: oil, conRango: Boolean(rango) };
+}
+
+/**
  * Línea de evidencia para el dictamen y el texto a jefatura.
  * @param {RangoRul|null} r
  * @returns {string}
