@@ -46,10 +46,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (Apache-2.0/MIT)
+        with:
+          version: "0.14.0"
+          enable-cache: false
 
       - name: Pruebas del análisis nocturno, RUL probabilístico, anomalías Dynamox, informe mensual y backtest sintético (pytest)
         run: |
-          python -m pip install --quiet numpy pytest scikit-learn matplotlib reportlab pypdf ruff==0.17.8
+          # uv (Astral, Rust, Apache-2.0/MIT): mismos paquetes que antes con pip, en el Python 3.11 de setup-python
+          uv pip install --system numpy pytest scikit-learn matplotlib reportlab pypdf ruff==0.17.8
           # Lint de los .py (Ruff, Rust, MIT; ruff.toml: solo sintaxis y pyflakes)
           python -m ruff check --no-cache .
           python -m pytest scripts -q

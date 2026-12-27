@@ -21,18 +21,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
-          cache-dependency-path: scripts/requirements-predictivo.txt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (Apache-2.0/MIT)
+        with:
+          version: "0.14.0"
+          # Reemplaza el caché de pip que tenía setup-python
+          enable-cache: true
+          cache-dependency-glob: scripts/requirements-predictivo.txt
+          cache-suffix: nightly-predictivo
 
       - name: Instalar dependencias predictivas open source
-        # PyTorch solo CPU (Chronos-Bolt): evita bajar ~2 GB de librerías CUDA
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/requirements-predictivo.txt
+        # PyTorch solo CPU (Chronos-Bolt): evita bajar ~2 GB de librerías CUDA.
+        # uv (Astral, Rust, Apache-2.0/MIT). unsafe-best-match = como pip: toma la versión
+        # más alta entre PyPI y el índice de PyTorch (por defecto uv usaría solo el primero).
+        run: uv pip install --system --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match -r scripts/requirements-predictivo.txt
 
       - name: Pruebas del cálculo (RUL en días reales y probabilístico)
         run: |
-          python -m pip install --quiet pytest
+          uv pip install --system pytest
           python -m pytest scripts -q
 
       - name: Ejecutar análisis predictivo nocturno
