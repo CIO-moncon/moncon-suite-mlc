@@ -48,13 +48,15 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.secreto.outputs.listo == 'si'
         with:
-          node-version: 20
+          # 22: las pruebas cargan los .ts del Worker sin compilar
+          node-version: 22
 
       - name: Pruebas del worker
         if: steps.secreto.outputs.listo == 'si'
         working-directory: worker-pancha
         run: |
           npm ci
+          npm run typecheck
           npm test
 
       - name: Desplegar con wrangler

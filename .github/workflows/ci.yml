@@ -43,7 +43,13 @@ jobs:
           python -m pytest scripts -q
 
       - name: Pruebas unitarias del Worker Pancha
+        # Node 22 corre los .ts del Worker directo (quita los tipos al cargar)
         run: npm --prefix worker-pancha test
+
+      - name: Tipos del Worker Pancha (tsc --noEmit, strict)
+        run: |
+          npm --prefix worker-pancha ci --no-audit --no-fund
+          npm --prefix worker-pancha run typecheck
 
       - name: Tailwind comiteado al día con las clases usadas
         run: |
