@@ -135,6 +135,16 @@ export function informeFueMedido(rep = {}) {
   return total === 0 ? true : medidos > 0;
 }
 
+/**
+ * «Hoy» en Chile (YYYY-MM-DD). toISOString() da el día UTC: entre las 21:00 y
+ * las 24:00 de Chile (20:00 en invierno) ya es mañana y corría el ciclo un día.
+ * @param {Date|number} [ahora]
+ * @returns {string}
+ */
+export function hoyChileIso(ahora = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora instanceof Date ? ahora : new Date(ahora));
+}
+
 function restarDiasIso(iso, dias) {
   const dt = new Date(`${iso}T00:00:00`);
   dt.setDate(dt.getDate() - dias);
@@ -146,12 +156,12 @@ function restarDiasIso(iso, dias) {
  * normalizarHistorialInformes): MEDIDO_EN_CICLO, NO_MEDIDO o PENDIENTE_EN_CICLO.
  * @param {Array<Record<string, any>>} reportes
  * @param {unknown} mhRaw
- * @param {{hoyIso?:string, area?:string, cicloDias?:number}} [opciones]
+ * @param {{hoyIso?:string, area?:string, cicloDias?:number, ahora?:Date|number}} [opciones]  sin hoyIso: hoy en Chile
  * @returns {string}
  */
-export function estadoCicloInformeOm(reportes = [], mhRaw, { hoyIso, area = '', cicloDias } = {}) {
+export function estadoCicloInformeOm(reportes = [], mhRaw, { hoyIso, area = '', cicloDias, ahora = new Date() } = {}) {
   const mh = normalizarCodigoEquipo(mhRaw);
-  const hoy = /^\d{4}-\d{2}-\d{2}$/.test(String(hoyIso || '')) ? hoyIso : new Date().toISOString().slice(0, 10);
+  const hoy = /^\d{4}-\d{2}-\d{2}$/.test(String(hoyIso || '')) ? hoyIso : hoyChileIso(ahora);
   const dias = Number(cicloDias) || cicloDiasArea(area);
   const desde = restarDiasIso(hoy, dias);
   const enCiclo = (reportes || []).filter((r) => {

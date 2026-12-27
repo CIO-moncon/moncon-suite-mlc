@@ -28,7 +28,7 @@ import {
   combinarHistorial,
   filtrarActivosPorCiclo,
   contarActivosPorCiclo
-} from './informes-om-core.js?v=2026-12-26ez';
+} from './informes-om-core.js?v=2026-12-26eza';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';

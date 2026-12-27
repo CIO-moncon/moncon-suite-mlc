@@ -128,3 +128,15 @@ test('el selector Ciclo de informes-om.html está conectado y sus valores coinci
   assert.match(src, /filterAssetsCycle\.addEventListener\('change', populateMhCatalogUI\)/);
   assert.match(src, /filtrarActivosPorCiclo\(areaKeys, reportesCiclo, activosMap, cicloFiltro/);
 });
+
+test('estadoCicloInformeOm sin hoyIso usa el día de Chile, no el UTC de toISOString()', async () => {
+  const { estadoCicloInformeOm, hoyChileIso } = await import('../js/informes-om-core.js');
+  // 31-12-2026 22:00 en Chile (UTC−3) = 01-01-2027 01:00 UTC
+  const ahora = new Date(Date.UTC(2027, 0, 1, 1, 0));
+  assert.equal(hoyChileIso(ahora), '2026-12-31');
+  assert.equal(new Date(ahora).toISOString().slice(0, 10), '2027-01-01');
+  // Ciclo de 28 días desde el 31-12 de Chile: entra el informe del 03-12 (con el día UTC quedaba fuera).
+  const rep = [{ mh: 'MH2712', fechaInspeccion: '2026-12-03', puntosTotales: 4, puntosMedidos: 4 }];
+  assert.equal(estadoCicloInformeOm(rep, 'MH2712', { cicloDias: 28, ahora }), 'MEDIDO_EN_CICLO');
+  assert.equal(estadoCicloInformeOm(rep, 'MH2712', { cicloDias: 28, hoyIso: '2027-01-01' }), 'PENDIENTE_EN_CICLO');
+});
