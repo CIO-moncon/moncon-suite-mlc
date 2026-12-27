@@ -95,6 +95,97 @@ function anomaliaResumen(a) {
   return { desde: fechaClAnomalia(a.desde), variables: a.variables, score: a.score, cruzaIso: a.cruzaIso, texto: textoAnomalia(a) };
 }
 
+// Tope del resultado de una herramienta (MAX_CARACTERES_RESULTADO en
+// pancha-agente-chat.js): sobre él, el agente corta el JSON a ciegas.
+export const TOPE_RESUMEN_EQUIPO = 2400;
+
+const corto = (t, n) => { const x = String(t ?? ''); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+
+/**
+ * Deja resumenEquipo bajo el tope sin perder lo que manda (RUL, zona y límites
+ * ISO, dictamen, anomalía y el «por qué»): recorta primero lo menos importante
+ * (bitácora, diagnóstico espectral, lista de hallazgos, variables de aceite,
+ * detalle de la regresión, razones repetidas) y anota en `recortado` (texto) qué abrevió o quitó.
+ * @param {Record<string, any>} resumen
+ * @param {number} [max]
+ * @returns {Record<string, any>}
+ */
+export function compactarResumenEquipo(resumen, max = TOPE_RESUMEN_EQUIPO) {
+  const r = structuredClone(resumen);
+  const recortado = [];
+  const largo = () => JSON.stringify(recortado.length ? { ...r, recortado: recortado.join(', ') } : r).length;
+  const h = r.hallazgosActivos;
+  /** @type {Array<[string, () => boolean]>} */
+  const pasos = [
+    ['bitácora', () => { if (r.bitacoraEspectral && r.bitacoraEspectral.length) { delete r.bitacoraEspectral; return true; } return false; }],
+    ['espectral', () => {
+      const u = r.ultimoDiagnosticoEspectral;
+      if (!u || typeof u !== 'object') return false;
+      r.ultimoDiagnosticoEspectral = { fecha: String(u.fecha || '').slice(0, 10), falla: corto(u.fallaDetectada || u.falla || '', 80) };
+      return true;
+    }],
+    ['hallazgos', () => {
+      if (!h || !Array.isArray(h.lista) || !h.lista.length) return false;
+      h.lista = h.lista.map((x) => ({ severidad: x.severidad, componente: corto(x.componente, 40), descripcion: corto(x.descripcion, 80), proximoSeguimiento: x.proximoSeguimiento }));
+      return true;
+    }],
+    ['hallazgos', () => { if (h && h.lista && h.lista.length > 3) { h.lista = h.lista.slice(0, 3); return true; } return false; }],
+    ['aceite', () => { if (r.aceite && r.aceite.variablesAltas && r.aceite.variablesAltas.length > 3) { r.aceite.variablesAltas = r.aceite.variablesAltas.slice(0, 3); return true; } return false; }],
+    ['regresión', () => {
+      let hizo = false;
+      ['vibracion', 'aceite'].forEach((k) => {
+        const x = r.rul && r.rul[k];
+        if (!x) return;
+        ['estable', 'pendientePorDia', 'r2', 'puntos', 'diasDesdeUltimaMedicion'].forEach((c) => { if (c in x) { delete x[c]; hizo = true; } });
+      });
+      return hizo;
+    }],
+    ['razones', () => { const d = r.dictamen; if (d && d.razones && d.razones.length) { d.razones = d.razones.slice(0, 3).map((t) => corto(t, 120)); return true; } return false; }],
+    ['espectral', () => { if (r.ultimoDiagnosticoEspectral) { delete r.ultimoDiagnosticoEspectral; return true; } return false; }],
+    ['hallazgos', () => { if (h && h.lista && h.lista.length > 1) { h.lista = h.lista.slice(0, 1); return true; } return false; }],
+    ['rango', () => {
+      const g = r.rul && r.rul.rangoZonaD;
+      if (!g) return false;
+      r.rul.rangoZonaD = { p10: g.p10, p50: g.p50, p90: g.p90, prob30: g.prob30, texto: g.texto };
+      return true;
+    }],
+    ['por qué', () => {
+      if (r.indiceSalud && r.indiceSalud.factores) r.indiceSalud.factores = r.indiceSalud.factores.map((t) => corto(t, 90));
+      if (r.dictamen && r.dictamen.factoresRiesgo) r.dictamen.factoresRiesgo = r.dictamen.factoresRiesgo.map((t) => corto(t, 90));
+      return true;
+    }],
+    ['razones', () => { if (r.dictamen && r.dictamen.razones) { delete r.dictamen.razones; return true; } return false; }],
+    ['hallazgos', () => { if (h && h.lista) { delete h.lista; return true; } return false; }],
+    ['aceite', () => { if (r.aceite && r.aceite.variablesAltas) { delete r.aceite.variablesAltas; return true; } return false; }],
+    ['fuente', () => { delete r.fuente; delete r.dynamox; return true; }],
+    ['por qué', () => {
+      if (r.indiceSalud && r.indiceSalud.factores) r.indiceSalud.factores = r.indiceSalud.factores.slice(0, 4).map((t) => corto(t, 70));
+      if (r.dictamen && r.dictamen.factoresRiesgo) r.dictamen.factoresRiesgo = r.dictamen.factoresRiesgo.slice(0, 4).map((t) => corto(t, 70));
+      if (r.dictamen && r.dictamen.frase) r.dictamen.frase = corto(r.dictamen.frase, 160);
+      if (r.comportamientoAnomalo && r.comportamientoAnomalo.texto) r.comportamientoAnomalo.texto = corto(r.comportamientoAnomalo.texto, 160);
+      return true;
+    }]
+  ];
+  for (const [etiqueta, paso] of pasos) {
+    if (largo() <= max) break;
+    if (paso() && !recortado.includes(etiqueta)) recortado.push(etiqueta);
+  }
+  if (recortado.length) r.recortado = recortado.join(', ');
+  if (JSON.stringify(r).length <= max) return r;
+  // Último recurso (textos patológicos): solo lo que manda, abreviado.
+  const v = r.vibracion || {}; const d = r.dictamen || {}; const rul = r.rul || {};
+  return {
+    mh: r.mh, encontrado: r.encontrado,
+    rul: { diasMinimo: rul.diasMinimo ?? null, rangoZonaD: rul.rangoZonaD ? corto(rul.rangoZonaD.texto, 140) : null },
+    vibracion: { zonaIso: v.zonaIso, nivel: v.nivel, limites: v.limites ? { bc: v.limites.bc, cd: v.limites.cd } : null },
+    dictamen: { codigo: d.codigo, frase: corto(d.frase, 200), factoresRiesgo: (d.factoresRiesgo || []).slice(0, 3).map((t) => corto(t, 100)) },
+    comportamientoAnomalo: r.comportamientoAnomalo ? corto(r.comportamientoAnomalo.texto, 200) : null,
+    indiceSalud: r.indiceSalud ? { valor: r.indiceSalud.valor, banda: r.indiceSalud.banda, factores: (r.indiceSalud.factores || []).slice(0, 3).map((t) => corto(t, 100)) } : null,
+    enlace: r.enlace,
+    recortado: 'todo salvo RUL, ISO, dictamen, anomalía y por qué'
+  };
+}
+
 function rulCompacto(r) {
   if (!r) return null;
   return {
@@ -206,40 +297,43 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       const asset = d.asset || {};
       const sinDatos = !d.asset && !d.vibRecords.length && !d.hallazgos.length && !d.sapOrders.length && !Object.keys(d.oilComponents || {}).length;
       const bitacora = valores(asset.bitacora).slice(-3).map((b) => ({ fecha: String(b.fecha || b.fechaISO || '').slice(0, 10), texto: String(b.texto || b.fallaDetectada || b.nota || '').slice(0, 140) }));
-      return {
-        fuente: 'Centro 360° (centro-360-core)',
+      // Orden por importancia (si algo se recorta, es lo del final): RUL, ISO,
+      // dictamen, anomalía y «por qué» primero; compactarResumenEquipo cuida el tope.
+      return compactarResumenEquipo({
         mh: eq,
         encontrado: !sinDatos,
         area: asset.area || '',
         descripcion: asset.descripcion || asset.nombre || '',
         criticidad: asset.criticidad || '',
-        ciclo: { cycleDays: ev.ciclo.cycleDays, diasSinMedir: d.diasSinMedir },
-        hallazgosActivos: { total: ev.hallazgos.activos.length, criticos: ev.hallazgos.criticos.length, lista: ev.hallazgos.activos.map(hallazgoCompacto).sort(ordenarHallazgos).slice(0, 5) },
-        sap: { total: ev.sap.total, pendientesOReprogramadas: ev.sap.pendientes.length, notiSinAdjunto: ev.sap.notiSinAdjunto.length },
+        rul: {
+          diasMinimo: fin(ev.rul.diasGanador),
+          // Rango del análisis nocturno hasta zona D (mismo texto que el Centro 360°); null = no hay, vale calcularRul.
+          rangoZonaD: ev.rul.rango ? { ...ev.rul.rango, texto: textoRangoRul(ev.rul.rango) } : null,
+          vibracion: rulCompacto(ev.rul.vibracion), aceite: rulCompacto(ev.rul.aceite)
+        },
         vibracion: {
+          zonaIso: ev.vibracion.evalVibIso.zona, nivel: ev.vibracion.nivel,
+          limites: { ab: ev.limites.ab, bc: ev.limites.bc, cd: ev.limites.cd, norma: ev.limites.norma },
           ultimaMedicion: ev.vibracion.lastVib ? String(ev.vibracion.lastVib.fecha || '').slice(0, 10) : null,
           registros: ev.vibracion.totalRegistros,
-          maxMmS: ev.vibracion.maxVib, maxTempC: ev.vibracion.maxTemp, maxCf: ev.vibracion.maxCf,
-          zonaIso: ev.vibracion.evalVibIso.zona, nivel: ev.vibracion.nivel,
-          limites: { ab: ev.limites.ab, bc: ev.limites.bc, cd: ev.limites.cd, norma: ev.limites.norma }
+          maxMmS: ev.vibracion.maxVib, maxTempC: ev.vibracion.maxTemp, maxCf: ev.vibracion.maxCf
         },
-        aceite: { nivel: ev.aceite.nivel, componentes: ev.aceite.componentes, ultimaMuestra: ev.aceite.lastOilDate || null, variablesAltas: ev.aceite.oilSummaryParts.slice(0, 6) },
-        // «Por qué»: factores que bajaron el índice (mismos que el Centro 360°), en texto corto para cuidar el tope de 2400 caracteres.
-        indiceSalud: { valor: ev.salud.indice, banda: ev.salud.banda, limitante: ev.salud.limitante || '', factores: (ev.salud.factores || []).map((f) => `${f.factor} ${f.puntos}: ${f.detalle}`) },
-        rul: {
-          vibracion: rulCompacto(ev.rul.vibracion), aceite: rulCompacto(ev.rul.aceite), diasMinimo: fin(ev.rul.diasGanador),
-          // Rango del análisis nocturno hasta zona D (mismo texto que el Centro 360°); null = no hay, vale calcularRul.
-          rangoZonaD: ev.rul.rango ? { ...ev.rul.rango, texto: textoRangoRul(ev.rul.rango) } : null
-        },
-        dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, razones: (ev.decision.razones || []).slice(0, 5), factoresRiesgo: (ev.decision.factores || []).map((f) => `${f.fuente}: ${f.motivo} (${f.nivel === 'INTERVENIR' ? 'intervenir' : 'seguimiento'})`) },
-        dynamox: { sensores: d.dynamox.sensores.length, lecturasConValores: d.dynamox.conValores },
+        dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, factoresRiesgo: (ev.decision.factores || []).map((f) => `${f.fuente}: ${f.motivo} (${f.nivel === 'INTERVENIR' ? 'intervenir' : 'seguimiento'})`), razones: (ev.decision.razones || []).slice(0, 5) },
         // Fase 4: «comportamiento anómalo desde dd-mm-aaaa … sin cruzar ISO todavía» (null = sin anomalía vigente).
         comportamientoAnomalo: anomaliaResumen(ev.anomalia),
+        // «Por qué»: factores que bajaron el índice (mismos que el Centro 360°), en texto corto.
+        indiceSalud: { valor: ev.salud.indice, banda: ev.salud.banda, limitante: ev.salud.limitante || '', factores: (ev.salud.factores || []).map((f) => `${f.factor} ${f.puntos}: ${f.detalle}`) },
+        hallazgosActivos: { total: ev.hallazgos.activos.length, criticos: ev.hallazgos.criticos.length, lista: ev.hallazgos.activos.map(hallazgoCompacto).sort(ordenarHallazgos).slice(0, 5) },
+        aceite: { nivel: ev.aceite.nivel, componentes: ev.aceite.componentes, ultimaMuestra: ev.aceite.lastOilDate || null, variablesAltas: ev.aceite.oilSummaryParts.slice(0, 6) },
+        sap: { total: ev.sap.total, pendientesOReprogramadas: ev.sap.pendientes.length, notiSinAdjunto: ev.sap.notiSinAdjunto.length },
+        ciclo: { cycleDays: ev.ciclo.cycleDays, diasSinMedir: d.diasSinMedir },
+        dynamox: { sensores: d.dynamox.sensores.length, lecturasConValores: d.dynamox.conValores },
         detencionesRegistradas: d.detenciones.length,
         ultimoDiagnosticoEspectral: asset.ultimoDiagnosticoIa || null,
         bitacoraEspectral: bitacora,
-        enlace: `centro-operaciones.html?mh=${eq}`
-      };
+        enlace: `centro-operaciones.html?mh=${eq}`,
+        fuente: 'Centro 360° (centro-360-core)'
+      });
     },
 
     /** @param {{mh?: string}} [a] */
