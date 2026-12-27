@@ -72,10 +72,19 @@ Reglas de uso:
 - Fechas de Excel/CSV: usa `js/fechas-excel.js` (serial con aritmética UTC, sistema 1904, dd-mm por defecto, fechas imposibles = ''). Ciclos lee con `raw:true`; con `raw:false` SheetJS entrega `m/d/yy` y se invierten día y mes.
 - Auditoría: `window.MonconAudit.log(modulo, accion, entidad, detalle)`. Es solo anexar y requiere `audit.js` cargado.
 
+## Tipos (chequeo sin migrar, roadmap fase 2)
+
+- El código sigue siendo JavaScript: **no** se renombra nada a `.ts`, no hay paso de compilación y el build (Vite) no cambia. TypeScript (`devDependency`, Apache-2.0) solo **revisa**: `npx tsc -p tsconfig.json` (`allowJs` + `checkJs` + `noEmit`). Corre en el CI (job `tests-y-accesibilidad`).
+- Alcance: los módulos listados en `files` de `tsconfig.json` (los `js/*core*.js`, `decision-rul.js`, `umbrales-norma.js`, `formato-cl.js`, `wa-texto.js` y `pancha-herramientas-chat.js`). Cada uno empieza con `// @ts-check` y sus funciones exportadas llevan JSDoc (`@param`/`@returns`). Para sumar un módulo: agrégalo a `files`, pon `// @ts-check` arriba, documenta lo exportado y deja `npx tsc -p tsconfig.json` en 0 errores.
+- Modelos de datos en `js/tipos.d.ts` (solo tipos, no se carga en el navegador): `Moncon.Equipo` (activos_criticos), `Moncon.MedicionVibracion` / `Moncon.LecturaDynamox`, `Moncon.ComponenteAceite`, `Moncon.Hallazgo`, `Moncon.OrdenSap`, `Moncon.Detencion`, `Moncon.ResultadoRul` (calcularRul) y `Moncon.ResultadoPredictivo` (resultados_predictivos_v1, con el rango P10/P50/P90). Úsalos en JSDoc: `@param {Moncon.Hallazgo[]} hallazgos`. Si cambias un nodo de la RTDB, actualiza su interfaz.
+- Imports con `?v=`: tsc no sabe quitar el sufijo de cache-busting, así que en `tsc -p` esos imports quedan como `any` (`declare module '*'` en `tipos.d.ts`). Los tipos **entre** módulos los revisa `tests/tipos-entre-modulos.test.mjs`, que arma el mismo programa con la API de TypeScript resolviendo los imports sin `?v=`; corre con `npm test` y solo exige 0 errores en los módulos de `files`.
+- Configuración no estricta a propósito (`strict: false`): primero se documenta; los errores que aparezcan se corrigen sin cambiar el comportamiento (anotación JSDoc, `/** @type {…} */ (x)`), y si un error es un bug real va en su propio commit con su test.
+
 ## Fechas y proyección
 
 - Fechas de negocio en `dd-mm-aa` y hora local: no uses `toISOString()` para formatearlas.
 - Informes (PDF, WhatsApp, presentación): fechas `dd-mm-aaaa`, números con coma decimal y nombres de archivo/referencias con `js/formato-cl.js` (`fechaCL`, `fechaHoraCL`, `numCL`, `nombreArchivoPdf`, `referenciaPdf`). No armes fechas a mano con `getDate()`/`padStart`.
+- RUL con incertidumbre (roadmap fase 1): el nightly (`scripts/rul_probabilistico.py`) publica en `resultados_predictivos_v1/{mh}` y en cada `puntos[i]` los campos nuevos `rulP10`, `rulP50`, `rulP90` (días desde la corrida hasta zona D), `rulModelo` (`lineal`/`exponencial`/`medido`), `rulConfianza` y `probZonaD30d`, sin tocar los anteriores. En JS se leen y se escriben **solo** con `rangoRulDePrediccion` / `textoRangoRul` / `textoRangoRulCorto` / `fraseRangoRul` de `js/decision-rul.js` (Centro 360°: tarjeta, tabla y dictamen; PanchItA: `resumenEquipo.rul.rangoZonaD`). Descuentan los días desde `actualizadoEn` y descartan corridas de más de 7 días; sin rango, cada lugar sigue con `calcularRul`. Acierto: `scripts/backtest_rul.py` (sintético en CI; producción solo lectura con el workflow manual `backtest-rul.yml`).
 - La proyección PMS usa semanas calendario: semana 1 = 1–7 de enero, formato `PMSss-aaaa`. No uses números ISO de semana.
 
 ## UI, TV y gráficos
