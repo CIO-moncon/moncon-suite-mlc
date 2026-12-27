@@ -17,7 +17,7 @@ import { diagnosticoFormaOnda, crearHerramientaFormaOnda } from './forma-onda-di
 
 const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-27a';
 const $ = (id) => document.getElementById(id);
-const estado = { canales: [], senal: null, resultado: null, opciones: null, diag: null, worker: null, pedido: 0 };
+const estado = { canales: [], senal: null, resultado: null, opciones: null, diag: null, worker: null, pedido: 0, pintado: 0 };
 let baseRod = null;
 
 async function cargarBase() {
@@ -113,10 +113,13 @@ async function diagnosticar() {
 }
 
 // ---------------------------------------------------------------- dibujo
-function lienzo(canvas) {
-  const dpr = Math.max(2, window.devicePixelRatio || 1);
-  const w = canvas.clientWidth || 600;
-  const h = canvas.clientHeight || 180;
+// tam: tamaño CSS leído antes (dibujo progresivo); sin él se lee del lienzo.
+// Resolución = la de la pantalla: en 2x/3x igual que antes; en 1x ya no se
+// rasteriza al doble para después achicar.
+function lienzo(canvas, tam) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const w = (tam ? tam.w : canvas.clientWidth) || 600;
+  const h = (tam ? tam.h : canvas.clientHeight) || 180;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
@@ -171,8 +174,8 @@ function dibujarOnda(canvas, s) {
   ctx.stroke();
 }
 
-function dibujarEspectro(canvas, esp, { fmax, marcadores = [], unidad = '' }) {
-  const { ctx, w, h } = lienzo(canvas);
+function dibujarEspectro(canvas, esp, { fmax, marcadores = [], unidad = '' }, tam) {
+  const { ctx, w, h } = lienzo(canvas, tam);
   const ct = getChartTheme();
   const tope = Math.min(fmax || Infinity, esp.freqs[esp.freqs.length - 1]);
   let kFin = esp.freqs.length - 1;
@@ -218,8 +221,8 @@ function colorMapa(t) {
   return p[i].map((c, j) => Math.round(c + f * (p[i + 1][j] - c)));
 }
 
-function dibujarEspectrograma(canvas, st, fmax) {
-  const { ctx, w, h } = lienzo(canvas);
+function dibujarEspectrograma(canvas, st, fmax, tam) {
+  const { ctx, w, h } = lienzo(canvas, tam);
   const ct = getChartTheme();
   const filasUso = st.frecs.findIndex((f) => f > (fmax || Infinity));
   const nf = filasUso > 0 ? filasUso : st.filas;
@@ -243,8 +246,8 @@ function dibujarEspectrograma(canvas, st, fmax) {
   ctx.drawImage(img, X(0), Y(st.frecs[nf - 1]), X(tMax) - X(0), Y(0) - Y(st.frecs[nf - 1]));
 }
 
-function dibujarKurtograma(canvas, k, elegida) {
-  const { ctx, w, h } = lienzo(canvas);
+function dibujarKurtograma(canvas, k, elegida, tam) {
+  const { ctx, w, h } = lienzo(canvas, tam);
   const ct = getChartTheme();
   if (!k || !k.niveles.length) return;
   const nyq = k.niveles[0].bandas[0].f2;
@@ -281,11 +284,19 @@ function chip(estadoTxt, nivel) {
   return `<span class="mp-chip ${cls} text-[10px]">${esc(estadoTxt)}</span>`;
 }
 
+// Corre fn después de que se pinte el cuadro actual (rAF + tarea), sin bloquear.
+const trasElCuadro = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+
+// Dibujo progresivo: métricas, forma de onda, espectro y textos en el acto;
+// envolvente, espectrograma y kurtograma después de pintar ese cuadro.
+// Los tamaños de los lienzos se leen todos al principio, como antes, así el
+// resultado final es el mismo pixel a pixel. Un repintado nuevo anula lo pendiente.
 function pintarTodo() {
   const s = estado.senal;
   const r = estado.resultado;
   const d = estado.diag;
   if (!s || !r || !d) return;
+  const turno = ++estado.pintado;
   const m = r.metricas;
   $('foMetricas').innerHTML = [
     ['RMS', fmt(m.rms, 4), s.unidad],
@@ -303,6 +314,9 @@ function pintarTodo() {
     [-1, 1].forEach((sg) => marcEsp.push({ hz: d.engrane.gmfHz + sg * d.ejeHz, etiqueta: sg < 0 ? '−1X' : '+1X' }));
   }
   const fmaxEsp = fmaxZoom || (d.engrane && d.engrane.gmfHz ? Math.min(s.fs / 2, d.engrane.gmfHz * 2.5) : (d.ejeHz ? Math.min(s.fs / 2, d.ejeHz * 12) : null));
+  const cvEnv = $('foEnvCanvas'); const cvStft = $('foStftCanvas'); const cvKurt = $('foKurtCanvas');
+  const tamDe = (cv) => ({ w: cv.clientWidth, h: cv.clientHeight });
+  const tamEnv = tamDe(cvEnv); const tamStft = tamDe(cvStft); const tamKurt = tamDe(cvKurt);
   dibujarOnda($('foOndaCanvas'), s);
   dibujarEspectro($('foEspectroCanvas'), r.espectro, { fmax: fmaxEsp, marcadores: marcEsp, unidad: `${s.unidad || ''} pico` });
   const marcEnv = [];
@@ -314,9 +328,12 @@ function pintarTodo() {
   });
   if (d.ejeHz) marcEnv.push({ hz: d.ejeHz, etiqueta: '1X' });
   const fmaxEnv = fmaxZoom || Math.min(r.envolvente.banda.ancho, fr ? Math.max(fr.bpfi || 0, fr.bpfo || 0) * 3.5 : (d.ejeHz ? d.ejeHz * 15 : 500));
-  dibujarEspectro($('foEnvCanvas'), r.envolvente, { fmax: fmaxEnv, marcadores: marcEnv, unidad: `${s.unidad || ''} env.` });
-  if (r.espectrograma) dibujarEspectrograma($('foStftCanvas'), r.espectrograma, fmaxZoom || s.fs / 2);
-  dibujarKurtograma($('foKurtCanvas'), r.kurtograma, r.envolvente.origenBanda === 'kurtograma' ? r.kurtograma.mejor : r.envolvente.banda);
+  trasElCuadro(() => {
+    if (turno !== estado.pintado) return;
+    dibujarEspectro(cvEnv, r.envolvente, { fmax: fmaxEnv, marcadores: marcEnv, unidad: `${s.unidad || ''} env.` }, tamEnv);
+    if (r.espectrograma) dibujarEspectrograma(cvStft, r.espectrograma, fmaxZoom || s.fs / 2, tamStft);
+    dibujarKurtograma(cvKurt, r.kurtograma, r.envolvente.origenBanda === 'kurtograma' ? r.kurtograma.mejor : r.envolvente.banda, tamKurt);
+  });
 
   const b = r.envolvente.banda;
   const origen = { kurtograma: 'elegida por el kurtograma', manual: 'manual', defecto: 'por defecto (sin banda impulsiva clara)' }[r.envolvente.origenBanda] || '';
@@ -357,6 +374,7 @@ function elegirCanal(i) {
   const datos = escala === 1 ? c.datos : Float64Array.from(c.datos, (v) => v * escala);
   estado.senal = { ...c, datos, mh: String($('mhInput')?.value || '').trim().toUpperCase() };
   estado.resultado = null;
+  estado.pintado++; // anula el dibujo progresivo pendiente de la señal anterior
   $('foResultado').classList.add('hidden');
   info(`${c.nombre} · ${c.formato || ''} · ${fmt(c.fs, 1)} Hz · ${fmt(c.datos.length / c.fs, 2)} s · ${c.datos.length.toLocaleString('es-CL')} muestras${c.unidad ? ` · ${c.unidad}` : ''}. Pulsa Analizar.`);
   $('foGuardarBtn').disabled = false;
