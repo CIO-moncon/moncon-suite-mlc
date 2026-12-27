@@ -68,6 +68,8 @@ export function calcularIndiceSaludEquipo({
   desglose.termografia = -pTer;
 
   let pHall = 0;
+  let nHallCrit = 0;
+  let nHallOtros = 0;
   for (const h of hallazgosAbiertos || []) {
     if (!h) continue;
     if (!esHallazgoAbierto(h)) continue;
@@ -76,6 +78,7 @@ export function calcularIndiceSaludEquipo({
     const nivelNorma = normalizarSeveridadHallazgo(sevRaw);
     const eh = nivelNorma !== 'SIN_DATO' ? nivelNorma : normEstado(sevRaw);
     pHall += eh === 'CRITICO' ? 10 : 5;
+    if (eh === 'CRITICO') nHallCrit += 1; else nHallOtros += 1;
     considerar(eh === 'CRITICO' ? 'CRITICO' : (eh === 'ALERTA' ? 'ALERTA' : 'PRECAUCION'), 'Hallazgo abierto');
   }
   pHall = Math.min(25, pHall);
@@ -84,12 +87,15 @@ export function calcularIndiceSaludEquipo({
 
   // Detenciones imprevistas de Paradas (las planificadas no cuentan).
   let pDet = 0;
+  let nCatas = 0;
+  let nImprev = 0;
   for (const det of detencionesRecientes || []) {
     if (!det) continue;
     const imprevista = det.imprevista !== undefined ? Boolean(det.imprevista) : String(det.tipo || '').trim().toUpperCase() !== 'PLANIFICADA';
     if (!imprevista) continue;
     const catastrofica = Boolean(det.catastrofica);
     pDet += catastrofica ? 10 : 5;
+    if (catastrofica) nCatas += 1; else nImprev += 1;
     considerar(catastrofica ? 'ALERTA' : 'PRECAUCION', 'Detención imprevista');
   }
   pDet = Math.min(15, pDet);
@@ -111,7 +117,36 @@ export function calcularIndiceSaludEquipo({
   else if (finalScore < 75) banda = 'ALERTA';
   else if (finalScore < 90) banda = 'PRECAUCION';
 
-  return { score: finalScore, indice: finalScore, banda, desglose, peorEstado: peor.estado, limitante: peor.fuente };
+  // «Por qué»: cada factor que bajó el índice, del que más pesa al que menos.
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const factores = [];
+  const nivelTxt = (n) => ({ CRITICO: 'crítico', ALERTA: 'alerta', PRECAUCION: 'precaución' }[n] || n.toLowerCase());
+  if (pVib) factores.push({ clave: 'vibracion', factor: 'Vibraciones', puntos: -pVib, detalle: `nivel ${nivelTxt(nVib)} (ISO 20816)` });
+  if (pAce) factores.push({ clave: 'aceite', factor: 'Aceite', puntos: -pAce, detalle: `nivel ${nivelTxt(nAce)}` });
+  if (pTer) factores.push({ clave: 'termografia', factor: 'Termografía', puntos: -pTer, detalle: `nivel ${nivelTxt(nTer)}` });
+  if (pHall) {
+    const partes = [nHallCrit ? `${plural(nHallCrit, 'crítico', 'críticos')} (−10 c/u)` : '', nHallOtros ? `${plural(nHallOtros, 'en alerta o media', 'en alerta o media')} (−5 c/u)` : ''].filter(Boolean);
+    factores.push({ clave: 'hallazgos', factor: 'Hallazgos abiertos', puntos: -pHall, detalle: `${partes.join(' y ')}${pHall === 25 && nHallCrit * 10 + nHallOtros * 5 > 25 ? ', tope −25' : ''}` });
+  }
+  if (pDet) {
+    const partes = [nCatas ? `${plural(nCatas, 'catastrófica', 'catastróficas')} (−10 c/u)` : '', nImprev ? `${plural(nImprev, 'imprevista', 'imprevistas')} (−5 c/u)` : ''].filter(Boolean);
+    factores.push({ clave: 'detenciones', factor: 'Detenciones recientes', puntos: -pDet, detalle: `${partes.join(' y ')}${pDet === 15 && nCatas * 10 + nImprev * 5 > 15 ? ', tope −15' : ''}` });
+  }
+  if (pCiclo) factores.push({ clave: 'ciclo', factor: 'Días sin medir', puntos: -pCiclo, detalle: `${Math.round(dias)} días (−1 por día sobre 28${pCiclo === 15 ? ', tope −15' : ''})` });
+  if (desglose.peorEstadoManda) factores.push({ clave: 'peorEstado', factor: 'El peor estado manda', puntos: desglose.peorEstadoManda, detalle: `${peor.fuente} en ${nivelTxt(peor.estado)}: el índice queda en ${tope} o menos` });
+  factores.sort((a, b) => a.puntos - b.puntos);
+
+  return { score: finalScore, indice: finalScore, banda, desglose, peorEstado: peor.estado, limitante: peor.fuente, factores };
+}
+
+/**
+ * Texto corto del «por qué» del índice: "Vibraciones −35: nivel crítico…; …".
+ * @param {{factores?: Array<{factor:string, puntos:number, detalle:string}>}} salud
+ */
+export function textoFactoresSalud(salud) {
+  const f = (salud && salud.factores) || [];
+  if (!f.length) return 'Ningún factor bajó el índice.';
+  return f.map((x) => `${x.factor} ${String(x.puntos).replace('-', '−')}: ${x.detalle}`).join('; ');
 }
 
 /**

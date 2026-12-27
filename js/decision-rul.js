@@ -265,6 +265,22 @@ function fechaCorta(ms) {
 }
 
 /**
+ * «Por qué» del dictamen: cada condición que subió el riesgo, con su técnica y
+ * si por sí sola manda intervenir o pedir seguimiento (las de intervenir primero).
+ * @param {string[]} intervenir
+ * @param {string[]} seguir
+ * @returns {Array<{fuente:string, motivo:string, nivel:'INTERVENIR'|'SEGUIMIENTO'}>}
+ */
+export function factoresDictamen(intervenir = [], seguir = []) {
+  const fuenteDe = (m) => (/aceite/i.test(m) ? 'Aceite' : /hallazgo/i.test(m) ? 'Hallazgos' : /detenci|fallas repetidas/i.test(m) ? 'Paradas' : /CF\+/.test(m) ? 'CF+' : 'Vibración');
+  /** @type {Array<{fuente:string, motivo:string, nivel:'INTERVENIR'|'SEGUIMIENTO'}>} */
+  const out = [];
+  intervenir.forEach((m) => out.push({ fuente: fuenteDe(m), motivo: m, nivel: 'INTERVENIR' }));
+  seguir.forEach((m) => out.push({ fuente: fuenteDe(m), motivo: m, nivel: 'SEGUIMIENTO' }));
+  return out;
+}
+
+/**
  * @param {object} [e]
  * @param {Array<{ms:number, val:number}>} [e.vibPts]  máximo global de vibración por fecha (mm/s)
  * @param {{ab:number, bc:number, cd:number}} [e.limites]  límites ISO 20816 del equipo
@@ -399,6 +415,7 @@ export function dictaminarEquipo(e = {}) {
   return {
     ...d,
     motivos,
+    factores: factoresDictamen(motivosIntervenir, motivosSeguir),
     razones,
     avisos,
     confianza,

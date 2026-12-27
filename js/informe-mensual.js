@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r30';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r33';
 
 export function construirResumenMensual({
   activos = {},

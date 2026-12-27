@@ -30,7 +30,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-26j"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-26k"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
@@ -137,6 +137,10 @@
             </div>
             <ul id="coActionsList" class="text-xs text-slate-800 space-y-1 list-disc pl-4"></ul>
           </div>
+        </div>
+        <div id="coSaludPorQue" class="hidden rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 text-xs text-slate-700" aria-live="polite">
+          <div id="coSaludPorQueTitulo" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">Índice de salud · por qué</div>
+          <ul id="coSaludFactores" class="space-y-1"></ul>
         </div>
       </div>
     </section>
@@ -411,6 +415,10 @@
         </div>
         <p id="coDecisionFrase" class="text-sm font-semibold text-slate-900"></p>
         <ul id="coDecisionRazones" class="list-disc pl-5 space-y-0.5"></ul>
+        <div id="coDecisionPorQue" class="hidden space-y-1">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Por qué subió el riesgo</p>
+          <ul id="coDecisionFactores" class="space-y-1"></ul>
+        </div>
         <p><strong class="text-slate-900">Qué hacer:</strong> <span id="coDecisionAccion"></span></p>
         <p id="coDecisionConfianza" class="text-[11px] text-slate-500"></p>
       </div>
@@ -511,6 +519,6 @@
 
   </main>
 
-  <script type="module" src="./js/centro-operaciones.js?v=2026-12-26r44"></script>
+  <script type="module" src="./js/centro-operaciones.js?v=2026-12-26r45"></script>
 </body>
 </html>

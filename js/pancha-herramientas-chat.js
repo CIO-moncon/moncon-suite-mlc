@@ -16,15 +16,15 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26f';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-26g';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26e';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r30';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
-import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r39';
+import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r40';
 import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r33';
 import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
-import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r12';
+import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r13';
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26c';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ez';
@@ -137,7 +137,7 @@ const fn = (name, description, parameters = obj()) => ({ type: 'function', funct
 const MH = { type: 'string', description: 'Código MH, ej. MH2709' };
 
 export const HERRAMIENTAS_LECTURA = [
-  fn('resumenEquipo', 'Ficha 360° de un equipo MH igual al Centro 360°: área, ciclo, hallazgos activos, SAP, última vibración vs límites ISO 20816 del equipo, aceite, índice de salud, RUL (días) y dictamen (INTERVENIR/SEGUIMIENTO/MONITOREO), comportamiento anómalo Dynamox (aunque no cruce ISO), último diagnóstico espectral.', obj({ mh: MH }, ['mh'])),
+  fn('resumenEquipo', 'Ficha 360° de un equipo MH igual al Centro 360°: área, ciclo, hallazgos activos, SAP, última vibración vs límites ISO 20816 del equipo, aceite, índice de salud con los factores que lo bajaron, RUL (días) y dictamen (INTERVENIR/SEGUIMIENTO/MONITOREO) con los factores que subieron el riesgo, comportamiento anómalo Dynamox (aunque no cruce ISO), último diagnóstico espectral.', obj({ mh: MH }, ['mh'])),
   fn('aceiteEquipo', 'Última muestra de aceite por componente de un MH: cada variable con su límite y % del límite (ISO 4406, Fe, Si, agua, viscosidad).', obj({ mh: MH }, ['mh'])),
   fn('equiposFueraDeCiclo', 'Equipos con ciclo vencido con la regla de Control de Ciclos (28 d o cycleDays; Stand By excluido). Total y lista ordenada por días.', obj({ area: { type: 'string', description: 'Área opcional' } })),
   fn('hallazgosAbiertos', 'Hallazgos abiertos (no cerrados) filtrables por MH, área, severidad (CRITICO/ALERTA/PRECAUCION) o texto; incluye próximo seguimiento.', obj({ mh: MH, area: { type: 'string' }, severidad: { type: 'string' }, texto: { type: 'string' } })),
@@ -224,13 +224,14 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
           limites: { ab: ev.limites.ab, bc: ev.limites.bc, cd: ev.limites.cd, norma: ev.limites.norma }
         },
         aceite: { nivel: ev.aceite.nivel, componentes: ev.aceite.componentes, ultimaMuestra: ev.aceite.lastOilDate || null, variablesAltas: ev.aceite.oilSummaryParts.slice(0, 6) },
-        indiceSalud: { valor: ev.salud.indice, banda: ev.salud.banda, limitante: ev.salud.limitante || '' },
+        // «Por qué»: factores que bajaron el índice (mismos que el Centro 360°), en texto corto para cuidar el tope de 2400 caracteres.
+        indiceSalud: { valor: ev.salud.indice, banda: ev.salud.banda, limitante: ev.salud.limitante || '', factores: (ev.salud.factores || []).map((f) => `${f.factor} ${f.puntos}: ${f.detalle}`) },
         rul: {
           vibracion: rulCompacto(ev.rul.vibracion), aceite: rulCompacto(ev.rul.aceite), diasMinimo: fin(ev.rul.diasGanador),
           // Rango del análisis nocturno hasta zona D (mismo texto que el Centro 360°); null = no hay, vale calcularRul.
           rangoZonaD: ev.rul.rango ? { ...ev.rul.rango, texto: textoRangoRul(ev.rul.rango) } : null
         },
-        dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, razones: (ev.decision.razones || []).slice(0, 5) },
+        dictamen: { codigo: ev.decision.codigo, titulo: ev.decision.titulo, frase: ev.decision.frase, razones: (ev.decision.razones || []).slice(0, 5), factoresRiesgo: (ev.decision.factores || []).map((f) => `${f.fuente}: ${f.motivo} (${f.nivel === 'INTERVENIR' ? 'intervenir' : 'seguimiento'})`) },
         dynamox: { sensores: d.dynamox.sensores.length, lecturasConValores: d.dynamox.conValores },
         // Fase 4: «comportamiento anómalo desde dd-mm-aaaa … sin cruzar ISO todavía» (null = sin anomalía vigente).
         comportamientoAnomalo: anomaliaResumen(ev.anomalia),

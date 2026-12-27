@@ -15,12 +15,12 @@ import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d'
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
+import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2026-12-26r33';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r31';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r30';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-26r12';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-26r13';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-26b';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26f';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-26g';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -840,6 +840,7 @@ function evaluateAndRender360(data) {
     // Detenciones imprevistas de Paradas del último mes.
     detencionesRecientes: detencionesDesde(data.detenciones, DIAS_DETENCION_SALUD)
   });
+  renderSaludPorQue(data.salud);
 
   const hasVib = Boolean(lastVib);
   const hasOil = oilComps.some((c) => c && Array.isArray(c.samples) && c.samples.length > 0);
@@ -1762,10 +1763,29 @@ function evaluateAndRender360(data) {
   });
 }
 
+// «Por qué» del índice de salud: cada factor que lo bajó, del que más pesa al que menos.
+function renderSaludPorQue(salud) {
+  const box = $('coSaludPorQue');
+  if (!box) return;
+  const f = (salud && salud.factores) || [];
+  box.classList.toggle('hidden', !salud);
+  if (!salud) return;
+  $('coSaludPorQueTitulo').textContent = `Índice de salud ${salud.score}/100 · por qué`;
+  $('coSaludFactores').innerHTML = f.length
+    ? f.map((x) => `<li class="flex flex-wrap items-baseline gap-2"><span class="mono font-extrabold ${x.puntos <= -20 ? 'text-rose-700' : 'text-amber-700'}">${escapeHtml(String(x.puntos).replace('-', '−'))}</span><strong class="text-slate-900">${escapeHtml(x.factor)}</strong><span class="text-slate-600">${escapeHtml(x.detalle)}</span></li>`).join('')
+    : '<li class="text-slate-600">Ningún factor bajó el índice: técnicas en normal, sin hallazgos abiertos ni detenciones recientes.</li>';
+  box.setAttribute('aria-label', `Índice de salud ${salud.score} de 100. ${textoFactoresSalud(salud)}`);
+}
+
 function renderDecision(r) {
   const box = $('coDecisionBox');
   if (!box) return;
   box.classList.remove('hidden');
+  const fac = Array.isArray(r.factores) ? r.factores : [];
+  if ($('coDecisionPorQue')) {
+    $('coDecisionPorQue').classList.toggle('hidden', !fac.length);
+    $('coDecisionFactores').innerHTML = fac.map((x) => `<li class="flex flex-wrap items-baseline gap-2"><span class="mp-chip ${x.nivel === 'INTERVENIR' ? 'mp-chip--crit' : 'mp-chip--warn'} text-[10px]">${x.nivel === 'INTERVENIR' ? 'Intervenir' : 'Seguimiento'}</span><strong class="text-slate-900">${escapeHtml(x.fuente)}</strong><span>${escapeHtml(x.motivo)}</span></li>`).join('');
+  }
   $('coDecisionChip').innerHTML = renderChipSemaforo(r.nivel, { texto: r.titulo });
   $('coDecisionFrase').textContent = r.frase + (r.motivos.length ? ` Motivo: ${r.motivos.join('; ')}.` : '');
   $('coDecisionRazones').innerHTML = r.razones.map((x) => `<li>${escapeHtml(x)}</li>`).join('');

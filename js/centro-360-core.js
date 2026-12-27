@@ -9,9 +9,9 @@
 // resumenEquipo), así las cifras del chat son las mismas de la pantalla.
 // ============================================================================
 
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r32';
+import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r33';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r30';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-26r12';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-26r13';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-26b';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26c';
 import {

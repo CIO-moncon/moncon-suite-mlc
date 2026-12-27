@@ -90,7 +90,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-22k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-26j"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-26k"></script>
   <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
   <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
@@ -757,7 +757,7 @@
       btnMensual.addEventListener('click', async () => {
         try {
           const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-            import('./js/informe-mensual.js?v=2026-12-26r32'),
+            import('./js/informe-mensual.js?v=2026-12-26r33'),
             import('./js/pdf-report.js?v=2026-12-26f')
           ]);
           const resumen = construirResumenMensual({

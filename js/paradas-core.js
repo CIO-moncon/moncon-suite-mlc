@@ -6,7 +6,7 @@
 // (Criticidad de Proceso A/B/C × Condición) y consolidación de alcance.
 // ============================================================================
 
-import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r12';
+import { rulDePrediccion } from './decision-rul.js?v=2026-12-26r13';
 import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r30';
 
 export const CRITICIDAD_PROCESO = {
