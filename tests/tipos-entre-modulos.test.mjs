@@ -32,3 +32,14 @@ test('tipos entre módulos: sin errores en los módulos de tsconfig.json', { ski
     });
   assert.deepEqual(errores, [], errores.join('\n'));
 });
+
+test('los .js que importa el Worker de PanchItA no llevan // @ts-check (su tsc es estricto con checkJs:false)', async () => {
+  const { readFileSync, readdirSync, statSync } = await import('node:fs');
+  const ts_ = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? ts_(p) : (p.endsWith('.ts') ? [p] : []); });
+  const usados = new Set();
+  for (const f of ts_(path.join(raiz, 'worker-pancha', 'src'))) {
+    for (const m of readFileSync(f, 'utf8').matchAll(/from\s+'((?:\.\.\/)+js\/[^'?]+\.js)/g)) usados.add(path.resolve(path.dirname(f), m[1]));
+  }
+  assert.ok(usados.size >= 1);
+  for (const js of usados) assert.doesNotMatch(readFileSync(js, 'utf8'), /^\s*\/\/\s*@ts-check/m, path.relative(raiz, js));
+});

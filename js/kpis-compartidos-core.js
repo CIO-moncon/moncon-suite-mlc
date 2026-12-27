@@ -1,4 +1,6 @@
-// @ts-check
+// Sin `// @ts-check`: el Worker de PanchItA importa este archivo con tsc estricto y
+// checkJs:false; el pragma lo obligaría a pasar `strict`. Igual lo revisa
+// `npx tsc -p tsconfig.json` (checkJs:true en la raíz).
 // ============================================================================
 // kpis-compartidos-core.js — KPI de Ciclos y Dynamox con la MISMA regla que los
 // módulos de la suite (js/ciclos-indice.js y js/dynamox-core.js).
