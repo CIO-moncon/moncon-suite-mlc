@@ -63,6 +63,25 @@ for (const pagina of PAGINAS) {
     if (m.sw > m.vw + 1) problemas.push(`documento de ${m.sw} px en pantalla de ${m.vw}`);
     if (m.salir !== null && m.salir > m.vw) problemas.push(`"Salir" termina en x=${m.salir}`);
     if (m.anchos.length) problemas.push(`se salen: ${m.anchos.join(', ')}`);
+    // El cajón "Menú" debe caber en la pantalla y poder desplazarse hasta el último módulo.
+    const btnMenu = await page.$('#monconMobileNavBtn');
+    if (btnMenu && await btnMenu.isVisible()) {
+      await btnMenu.click();
+      await page.waitForTimeout(300);
+      const mm = await page.evaluate(() => {
+        const p = document.getElementById('monconModulesDropdown');
+        if (!p || p.hidden) return null;
+        const r = p.getBoundingClientRect();
+        const items = p.querySelectorAll('[role="menuitem"]');
+        const ultimo = items[items.length - 1];
+        p.scrollTop = p.scrollHeight;
+        const ru = ultimo ? ultimo.getBoundingClientRect() : null;
+        return { abajo: Math.round(r.bottom), vh: window.innerHeight, ultimoAbajo: ru ? Math.round(ru.bottom) : 0 };
+      });
+      if (mm && mm.abajo > mm.vh + 1) problemas.push(`el menú termina en y=${mm.abajo} con pantalla de ${mm.vh}`);
+      if (mm && mm.ultimoAbajo > mm.vh + 1) problemas.push(`el último módulo del menú no se alcanza (y=${mm.ultimoAbajo})`);
+      await page.keyboard.press('Escape');
+    }
   } catch (e) { problemas.push(`no cargó: ${e.message.split('\n')[0]}`); }
   console.log(`${problemas.length ? '✗' : '✓'} ${pagina}`);
   for (const p of problemas) console.log(`    ${p}`);

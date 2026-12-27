@@ -1600,7 +1600,18 @@ window.MonconUI = {
       panel.hidden = !next;
       panel.classList.toggle('is-open', next);
       btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      if (next) ajustarAltoMenu();
     };
+    // El cajón debe caber en la pantalla visible y desplazarse en móvil.
+    const ajustarAltoMenu = () => {
+      try {
+        const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+        const top = panel.getBoundingClientRect().top;
+        const disponible = Math.max(160, Math.floor(vh - Math.max(0, top) - 12));
+        panel.style.setProperty('--moncon-menu-max', `${disponible}px`);
+      } catch (_) {}
+    };
+    window.addEventListener('resize', () => { if (!panel.hidden) ajustarAltoMenu(); });
     toggle(false);
 
     btn.addEventListener('click', (e) => {
