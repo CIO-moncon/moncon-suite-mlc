@@ -6,7 +6,134 @@
 // validada estrictamente antes de entregarse al usuario.
 // ============================================================================
 
-export function calcularZonaIso20816(rms, { grupo = 2, base = 'rigida' } = {}) {
+import type { Cita, RutaModelo, StoreRtdb, RespuestaCifraDirecta } from '../tipos.ts';
+
+export type Severidad = 'SIN_DATOS' | 'NORMAL' | 'ALERTA' | 'CRITICO';
+
+export interface LimitesIso20816 {
+  ab: number;
+  bc: number;
+  cd: number;
+}
+
+export interface ResultadoIso20816 {
+  norma: 'ISO 20816-3';
+  valor: number;
+  unidad: 'mm/s';
+  zona: string;
+  severidad: Severidad;
+  limites: LimitesIso20816;
+}
+
+export interface ResultadoAceite {
+  norma: 'ISO 4406 / ASTM D7720';
+  iso4406: string | null;
+  severidad: Severidad;
+  alertas: string[];
+}
+
+export interface ResultadoNeta {
+  norma: 'ISO 18434-1 / NETA';
+  deltaT: number;
+  unidad: '°C';
+  severidad: Severidad;
+  prioridad: string;
+}
+
+/** Mediciones y estado del equipo (cuerpo de /stream y datos del ciclo autónomo). */
+export interface EntradaNormas {
+  vibracionRms?: unknown;
+  isoGrupo?: unknown;
+  isoBase?: unknown;
+  iso4406?: unknown;
+  fePpm?: unknown;
+  siPpm?: unknown;
+  aguaPct?: unknown;
+  deltaT?: unknown;
+  estadoOperacional?: unknown;
+  condicion?: unknown;
+  equipoDetenido?: unknown;
+  rpm?: unknown;
+  antiguedadDias?: unknown;
+  fechaUltimaMedicion?: unknown;
+  ahoraMs?: unknown;
+  fallaSensor?: unknown;
+  sinGateway?: unknown;
+  bateriaPct?: unknown;
+  diasSinDescarga?: unknown;
+  pendienteAcelerada?: unknown;
+  tendencia30d?: unknown;
+  tendencia60d?: unknown;
+  tendencia90d?: unknown;
+  medicionesCount?: unknown;
+}
+
+export interface CalidadDato {
+  valido: boolean;
+  estado: 'VALIDO' | 'ANOMALIA_INSTRUMENTACION' | 'EQUIPO_DETENIDO' | 'DATO_OBSOLETO';
+  equipoDetenido: boolean;
+  datoObsoleto: boolean;
+  antiguedadDias: number | null;
+  fallaSensor: boolean;
+  suprimirAlarmaMecanica: boolean;
+  penalizacionConfianza: number;
+  alertasCalidad: string[];
+  datosFaltantes: string[];
+}
+
+export type Tecnica = 'vibraciones' | 'aceite' | 'termografia';
+
+export interface CorrelacionMultitecnica {
+  nivel: 'SIN_DATOS' | 'ANOMALIA_DATO' | 'ALTA' | 'MEDIA' | 'NORMAL';
+  esConvergente: boolean;
+  tecnicasPresentes: Tecnica[];
+  tecnicasEnAlarma: Tecnica[];
+  tendenciaAcelerada: boolean;
+  tecnicaComplementariaSugerida: Tecnica | null;
+  confianzaPct: number;
+  resumen: string;
+}
+
+export interface HechosParciales {
+  iso20816?: ResultadoIso20816 | null;
+  aceite?: ResultadoAceite | null;
+  neta?: ResultadoNeta | null;
+  calidadDato?: CalidadDato;
+}
+
+export interface HechosNormativos {
+  severidad_calculada: Severidad;
+  confianza_calculada: 'BAJA' | 'MEDIA' | 'ALTA';
+  confianzaPct: number;
+  medicionesCount: number;
+  iso20816: ResultadoIso20816 | null;
+  aceite: ResultadoAceite | null;
+  neta: ResultadoNeta | null;
+  tendencia30d: unknown;
+  calidadDato: CalidadDato;
+  correlacion: CorrelacionMultitecnica;
+  datosFaltantes: string[];
+}
+
+export type ValidacionRespuesta =
+  | { ok: false; motivo: string }
+  | { ok: true; data: Record<string, unknown> };
+
+/** Firma de ejecutarHerramientaMcp inyectada en responderPreguntaCifraDirecta. */
+export type EjecutarMcpFn = (
+  toolName: string,
+  args: Record<string, unknown>,
+  ctx: { store: StoreRtdb }
+) => Promise<{ ok: boolean; data?: any; citas?: Cita[]; error?: string } | null | undefined>;
+
+/** Métrica de evaluación por modelo (promptfoo). */
+export interface MetricaModelo {
+  total?: number | string;
+  aciertos?: number | string;
+  aciertosPct?: number | string;
+}
+
+export function calcularZonaIso20816(rms: unknown, { grupo = 2 as unknown, base = 'rigida' as unknown } = {}): ResultadoIso20816 | null {
   const val = Number(rms);
   if (!Number.isFinite(val) || val < 0) return null;
   const g = Number(grupo) === 1 ? 1 : 2;
@@ -16,7 +143,7 @@ export function calcularZonaIso20816(rms, { grupo = 2, base = 'rigida' } = {}) {
     : (rigida ? { ab: 1.4, bc: 2.8, cd: 4.5 } : { ab: 2.3, bc: 4.5, cd: 7.1 });
 
   let zona = 'A';
-  let severidad = 'NORMAL';
+  let severidad: Severidad = 'NORMAL';
   if (val > limites.cd) {
     zona = 'D';
     severidad = 'CRITICO';
@@ -30,8 +157,8 @@ export function calcularZonaIso20816(rms, { grupo = 2, base = 'rigida' } = {}) {
   return { norma: 'ISO 20816-3', valor: val, unidad: 'mm/s', zona, severidad, limites };
 }
 
-export function calcularIso4406YAstmD7720({ iso4406 = '', fePpm = null, siPpm = null, aguaPct = null } = {}) {
-  const res = { norma: 'ISO 4406 / ASTM D7720', iso4406: String(iso4406 || '').trim() || null, severidad: 'NORMAL', alertas: [] };
+export function calcularIso4406YAstmD7720({ iso4406 = '' as unknown, fePpm = null as unknown, siPpm = null as unknown, aguaPct = null as unknown }: EntradaNormas = {}): ResultadoAceite {
+  const res: ResultadoAceite = { norma: 'ISO 4406 / ASTM D7720', iso4406: String(iso4406 || '').trim() || null, severidad: 'NORMAL', alertas: [] };
   if (res.iso4406) {
     const parts = res.iso4406.split('/').map((n) => Number(n.trim())).filter((n) => Number.isFinite(n));
     if (parts.length === 3) {
@@ -72,10 +199,10 @@ export function calcularIso4406YAstmD7720({ iso4406 = '', fePpm = null, siPpm = 
   return res;
 }
 
-export function calcularSeveridadNetaDeltaT(deltaT) {
+export function calcularSeveridadNetaDeltaT(deltaT: unknown): ResultadoNeta | null {
   const dt = Number(deltaT);
   if (!Number.isFinite(dt)) return null;
-  let severidad = 'NORMAL';
+  let severidad: Severidad = 'NORMAL';
   let prioridad = 'Monitoreo rutinario';
   if (dt >= 40) {
     severidad = 'CRITICO';
@@ -90,7 +217,7 @@ export function calcularSeveridadNetaDeltaT(deltaT) {
   return { norma: 'ISO 18434-1 / NETA', deltaT: dt, unidad: '°C', severidad, prioridad };
 }
 
-const SEV_RANK = { SIN_DATOS: 0, NORMAL: 1, ALERTA: 2, CRITICO: 3 };
+const SEV_RANK: Record<Severidad, number> = { SIN_DATOS: 0, NORMAL: 1, ALERTA: 2, CRITICO: 3 };
 
 const ESTADOS_DETENIDOS = new Set([
   'DETENIDO',
@@ -110,14 +237,14 @@ const ESTADOS_DETENIDOS = new Set([
  * Auditoría determinista de calidad del dato e instrumentación antes de emitir
  * cualquier alarma mecánica o llamar al LLM.
  */
-export function auditarCalidadDato(input = {}) {
+export function auditarCalidadDato(input: EntradaNormas = {}): CalidadDato {
   const estadoRaw = String(input.estadoOperacional || input.condicion || '').trim().toUpperCase();
   const rpmNum = input.rpm !== undefined && input.rpm !== null && input.rpm !== '' ? Number(input.rpm) : NaN;
   const equipoDetenido = Boolean(input.equipoDetenido)
     || ESTADOS_DETENIDOS.has(estadoRaw)
     || (Number.isFinite(rpmNum) && rpmNum === 0);
 
-  let antiguedadDias = null;
+  let antiguedadDias: number | null = null;
   if (input.antiguedadDias !== undefined && input.antiguedadDias !== null && input.antiguedadDias !== '' && Number.isFinite(Number(input.antiguedadDias))) {
     antiguedadDias = Math.max(0, Number(input.antiguedadDias));
   } else if (input.fechaUltimaMedicion) {
@@ -136,8 +263,8 @@ export function auditarCalidadDato(input = {}) {
     || (Number.isFinite(bateriaPct) && bateriaPct < 15)
     || (Number.isFinite(diasSinDescarga) && diasSinDescarga >= 30);
 
-  const alertasCalidad = [];
-  const datosFaltantes = [];
+  const alertasCalidad: string[] = [];
+  const datosFaltantes: string[] = [];
 
   if (fallaSensor) {
     if (input.sinGateway) alertasCalidad.push('Sensor sin gateway activo');
@@ -157,7 +284,7 @@ export function auditarCalidadDato(input = {}) {
     datosFaltantes.push(`Actualizar medición en terreno (última hace ${antiguedadDias} días)`);
   }
 
-  let estado = 'VALIDO';
+  let estado: CalidadDato['estado'] = 'VALIDO';
   if (fallaSensor) estado = 'ANOMALIA_INSTRUMENTACION';
   else if (equipoDetenido) estado = 'EQUIPO_DETENIDO';
   else if (datoObsoleto) estado = 'DATO_OBSOLETO';
@@ -183,7 +310,7 @@ export function auditarCalidadDato(input = {}) {
  * Correlación determinista multitécnica (Vibraciones ISO 20816 + Aceite ISO 4406/ASTM D7720
  * + Termografía NETA ΔT + tendencia) con cálculo explícito de confianza %.
  */
-export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {}) {
+export function evaluarCorrelacionMultitecnica(input: EntradaNormas = {}, hechosParciales: HechosParciales = {}): CorrelacionMultitecnica {
   const iso20816 = hechosParciales.iso20816 !== undefined
     ? hechosParciales.iso20816
     : (input.vibracionRms !== undefined && input.vibracionRms !== null
@@ -201,15 +328,15 @@ export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {})
       : null);
   const calidadDato = hechosParciales.calidadDato || auditarCalidadDato(input);
 
-  const entradas = [
+  const entradas = ([
     { id: 'vibraciones', obj: iso20816 },
     { id: 'aceite', obj: aceite },
     { id: 'termografia', obj: neta }
-  ].filter((t) => Boolean(t.obj));
+  ] as Array<{ id: Tecnica; obj: { severidad: Severidad } | null | undefined }>).filter((t) => Boolean(t.obj));
 
   const tecnicasPresentes = entradas.map((t) => t.id);
   const tecnicasEnAlarma = entradas
-    .filter((t) => t.obj.severidad === 'ALERTA' || t.obj.severidad === 'CRITICO')
+    .filter((t) => t.obj!.severidad === 'ALERTA' || t.obj!.severidad === 'CRITICO')
     .map((t) => t.id);
 
   const tendenciaAcelerada = Boolean(input.pendienteAcelerada)
@@ -217,8 +344,8 @@ export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {})
     || /aceler|alza|crecient|subiend|empeor/i.test(String(input.tendencia60d || ''))
     || /aceler|alza|crecient|subiend|empeor/i.test(String(input.tendencia90d || ''));
 
-  const todasTecnicas = ['vibraciones', 'aceite', 'termografia'];
-  let tecnicaComplementariaSugerida = null;
+  const todasTecnicas: Tecnica[] = ['vibraciones', 'aceite', 'termografia'];
+  let tecnicaComplementariaSugerida: Tecnica | null = null;
   if (tecnicasEnAlarma.length === 1) {
     const unica = tecnicasEnAlarma[0];
     if (unica === 'vibraciones') tecnicaComplementariaSugerida = tecnicasPresentes.includes('aceite') ? 'termografia' : 'aceite';
@@ -226,7 +353,7 @@ export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {})
     else tecnicaComplementariaSugerida = todasTecnicas.find((t) => !tecnicasPresentes.includes(t)) || 'vibraciones';
   }
 
-  let nivel = 'SIN_DATOS';
+  let nivel: CorrelacionMultitecnica['nivel'] = 'SIN_DATOS';
   let esConvergente = false;
   let resumen = 'Sin evidencia técnica suficiente para correlacionar.';
 
@@ -270,7 +397,7 @@ export function evaluarCorrelacionMultitecnica(input = {}, hechosParciales = {})
   };
 }
 
-export function calcularHechosNormativos(input = {}) {
+export function calcularHechosNormativos(input: EntradaNormas = {}): HechosNormativos {
   const isoVib = input.vibracionRms !== undefined && input.vibracionRms !== null
     ? calcularZonaIso20816(input.vibracionRms, { grupo: input.isoGrupo, base: input.isoBase })
     : null;
@@ -281,8 +408,8 @@ export function calcularHechosNormativos(input = {}) {
     ? calcularSeveridadNetaDeltaT(input.deltaT)
     : null;
 
-  const list = [isoVib, aceite, neta].filter(Boolean);
-  let severidad = 'SIN_DATOS';
+  const list = [isoVib, aceite, neta].filter(Boolean) as Array<{ severidad: Severidad }>;
+  let severidad: Severidad = 'SIN_DATOS';
   for (const item of list) {
     if (SEV_RANK[item.severidad] > SEV_RANK[severidad]) {
       severidad = item.severidad;
@@ -293,7 +420,7 @@ export function calcularHechosNormativos(input = {}) {
   const correlacion = evaluarCorrelacionMultitecnica(input, { iso20816: isoVib, aceite, neta, calidadDato });
 
   const medicionesCount = Number(input.medicionesCount ?? 0);
-  let confianza = medicionesCount < 3 ? 'BAJA' : (list.length > 0 ? 'ALTA' : 'MEDIA');
+  let confianza: HechosNormativos['confianza_calculada'] = medicionesCount < 3 ? 'BAJA' : (list.length > 0 ? 'ALTA' : 'MEDIA');
 
   if (calidadDato.suprimirAlarmaMecanica) {
     severidad = list.length > 0 ? 'NORMAL' : 'SIN_DATOS';
@@ -328,7 +455,7 @@ const CAMPOS_REQUERIDOS = [
   'datos_faltantes'
 ];
 
-export function validarRespuestaEstructurada(obj, hechosFijos = null) {
+export function validarRespuestaEstructurada(obj: any, hechosFijos: Partial<HechosNormativos> | null = null): ValidacionRespuesta {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
     return { ok: false, motivo: 'json_no_objeto' };
   }
@@ -360,12 +487,12 @@ export function validarRespuestaEstructurada(obj, hechosFijos = null) {
   }
 
   // Verificar que toda cifra relevante del diagnóstico esté respaldada en evidencia[]
-  const evText = obj.evidencia.map((e) => String(e.valor)).join(' ');
+  const evText = obj.evidencia.map((e: { valor: unknown }) => String(e.valor)).join(' ');
   const textoSinNormas = obj.diagnostico
     .replace(/\b(?:ISO|ASTM|ISA|NETA)\s*[\d.-]+\b/gi, '')
     .replace(/\bMH\d{3,6}[A-Z]?\b/gi, '')
     .replace(/\b30\s*d[ií]as\b/gi, '');
-  const nums = textoSinNormas.match(/\b\d+(?:[.,]\d+)?\b/g) || [];
+  const nums: string[] = textoSinNormas.match(/\b\d+(?:[.,]\d+)?\b/g) || [];
   const sinRespaldo = nums.filter((n) => {
     const normN = n.replace(',', '.');
     return !evText.includes(n) && !evText.includes(normN);
@@ -384,7 +511,7 @@ export function validarRespuestaEstructurada(obj, hechosFijos = null) {
 /**
  * Responde preguntas directas de cifras desde las herramientas MCP sin llamar al LLM (< 5 s).
  */
-export async function responderPreguntaCifraDirecta(prompt, store, ejecutarMcpFn) {
+export async function responderPreguntaCifraDirecta(prompt: unknown, store: StoreRtdb, ejecutarMcpFn: EjecutarMcpFn): Promise<RespuestaCifraDirecta | null> {
   const q = String(prompt || '').trim().toLowerCase();
   if (!q || typeof ejecutarMcpFn !== 'function') return null;
 
@@ -456,7 +583,7 @@ export async function responderPreguntaCifraDirecta(prompt, store, ejecutarMcpFn
  * Ordena la cascada de modelos por porcentaje de aciertos en evaluación (mayor primero)
  * y excluye modelos que caigan bajo el umbral mínimo (80 % por defecto).
  */
-export function ordenarCascadaPorAciertos(routes = [], metricasPorModelo = {}, minAciertosPct = 80) {
+export function ordenarCascadaPorAciertos<R extends Pick<RutaModelo, 'id' | 'modelo' | 'prioridad'>>(routes: R[] = [], metricasPorModelo: Record<string, MetricaModelo | undefined> = {}, minAciertosPct = 80): R[] {
   const list = Array.isArray(routes) ? routes.slice() : [];
   return list
     .filter((r) => {

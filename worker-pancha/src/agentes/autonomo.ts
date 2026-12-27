@@ -8,8 +8,68 @@
 //   propone subir a Nivel 4; 3 rechazos/deshacer seguidos baja de nivel sola.
 // ============================================================================
 
-import { ACCIONES_PROHIBIDAS_AUTO } from './herramientas-mcp.js';
-import { auditarCalidadDato } from './normas-calculo.js';
+import { ACCIONES_PROHIBIDAS_AUTO } from './herramientas-mcp.ts';
+import { auditarCalidadDato } from './normas-calculo.ts';
+import type { ResultadoCruce } from './herramientas-mcp.ts';
+import type {
+  AvisoNtfy,
+  Evidencia,
+  FilaRutaRiesgo,
+  MatrizRol,
+  NodoActivoCritico,
+  NodoCicloDinamico,
+  NodoHallazgo,
+  NodoMetricaAutonomia,
+  NodoPredictivo,
+  NodoPropuesta,
+  NodoResumenDiario,
+  StoreRtdb
+} from '../tipos.ts';
+
+export interface EvaluacionNivel {
+  nivelSiguiente: number;
+  accion: 'BAJAR_AUTOMATICO' | 'PROPONER_SUBIDA_ADMIN' | 'MANTENER';
+  motivo?: string;
+  proponerSubidaANivel4?: boolean;
+  tasaAprobacion?: number;
+}
+
+/** Métrica tal como se guarda en pancha_metricas_autonomia_v1/{tipo}. */
+export interface MetricaRegistrada {
+  casos30d: number;
+  aprobados30d: number;
+  rechazosSeguidos: number;
+  nivelActual: number;
+  propuestaSubidaNivel?: boolean;
+  tasaAprobacion?: number;
+  precisionTerreno?: NodoMetricaAutonomia['precisionTerreno'];
+}
+
+export interface Decision {
+  tipo: 'ciclo_dinamico_sugerido' | 'pedir_remedicion' | 'borrador_hallazgo';
+  mh: string;
+  detalle: NodoCicloDinamico | NodoPropuesta;
+}
+
+export interface OpcionesCicloAutonomo {
+  autonomiaActiva?: boolean;
+  autonomiaConfig?: MatrizRol | null;
+  topeDiarioAcciones?: number;
+  accionesHoy?: number;
+  fechaHoyISO?: string;
+  activos?: Record<string, NodoActivoCritico | null>;
+  predictivos?: Record<string, NodoPredictivo | undefined>;
+  hallazgos?: Record<string, NodoHallazgo | null>;
+  cruceSemana?: ResultadoCruce | null;
+  store?: StoreRtdb;
+  notificarNtfy?: ((aviso: AvisoNtfy) => Promise<unknown>) | null;
+  /** Claves "tipo:MH" de propuestas que ya esperan decisión. */
+  yaPendientes?: Set<string> | null;
+}
+
+export type SalidaCicloAutonomo =
+  | { ok: false; motivo: string; decisiones: Decision[] }
+  | { ok: true; motivo?: undefined; decisiones: Decision[]; resumen: NodoResumenDiario; rutaSugerida: FilaRutaRiesgo[] };
 
 export const ACCIONES_NIVEL_4_PERMITIDAS = new Set([
   'armar_ruta_riesgo',
@@ -21,7 +81,7 @@ export const ACCIONES_NIVEL_4_PERMITIDAS = new Set([
   'pedir_remedicion'
 ]);
 
-export function evaluarAscensoODescenso(metrica = {}, promptfooScorePct = 100) {
+export function evaluarAscensoODescenso(metrica: NodoMetricaAutonomia = {}, promptfooScorePct = 100): EvaluacionNivel {
   const casos30d = Number(metrica.casos30d || 0);
   const aprobados30d = Number(metrica.aprobados30d || 0);
   const rechazosSeguidos = Number(metrica.rechazosSeguidos || 0);
@@ -59,8 +119,8 @@ export function evaluarAscensoODescenso(metrica = {}, promptfooScorePct = 100) {
   };
 }
 
-export function registrarResultadoDecision(metrica = {}, aprobado, promptfooScorePct = 100) {
-  const next = {
+export function registrarResultadoDecision(metrica: NodoMetricaAutonomia = {}, aprobado: boolean, promptfooScorePct = 100): { metrica: MetricaRegistrada; evaluacion: EvaluacionNivel } {
+  const next: MetricaRegistrada = {
     casos30d: Number(metrica.casos30d || 0) + 1,
     aprobados30d: Number(metrica.aprobados30d || 0) + (aprobado ? 1 : 0),
     rechazosSeguidos: aprobado ? 0 : Number(metrica.rechazosSeguidos || 0) + 1,
@@ -86,7 +146,7 @@ export async function ejecutarCicloAutonomo({
   store,
   notificarNtfy = null,
   yaPendientes = null
-} = {}) {
+}: OpcionesCicloAutonomo = {}): Promise<SalidaCicloAutonomo> {
   if (!autonomiaActiva) {
     return { ok: false, motivo: 'Kill Switch de autonomía apagado', decisiones: [] };
   }
@@ -97,19 +157,19 @@ export async function ejecutarCicloAutonomo({
   const hallazgosActivosPorMh = new Set(
     Object.values(hallazgos || {})
       .filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' && h.equipo)
-      .map((h) => String(h.equipo).trim().toUpperCase())
+      .map((h) => String(h!.equipo).trim().toUpperCase())
   );
 
   let disponibles = Math.max(0, Number(topeDiarioAcciones) - Number(accionesHoy));
-  const decisiones = [];
-  const rutaRiesgo = [];
+  const decisiones: Decision[] = [];
+  const rutaRiesgo: FilaRutaRiesgo[] = [];
 
   // 1. Observar + Evaluar deterministamente
   for (const [mhRaw, activo] of Object.entries(activos || {})) {
     const mh = String(mhRaw || '').trim().toUpperCase();
     if (!/^MH\d{3,6}[A-Z]?$/.test(mh) || !activo) continue;
 
-    const pred = (predictivos && predictivos[mh]) || {};
+    const pred: NodoPredictivo = (predictivos && predictivos[mh]) || {};
     const crit = String(activo.criticidad || activo.estado || 'NORMAL').toUpperCase();
     const rulDias = pred.rulDias ?? (pred.pronostico && pred.pronostico.diasCD && pred.pronostico.diasCD.probable);
     const anomalia = Boolean(pred.anomalia && pred.anomalia.anomalia);
@@ -145,7 +205,7 @@ export async function ejecutarCicloAutonomo({
     // Regla: Ciclo dinámico (14 o 7 días) si tendencia acelera, en nodo separado ciclos_dinamicos_v1
     if (disponibles > 0 && rulDias != null && rulDias <= 14) {
       const cicloSugerido = rulDias <= 7 ? 7 : 14;
-      const payload = {
+      const payload: NodoCicloDinamico = {
         mh,
         cicloSugeridoDias: cicloSugerido,
         rulDias,
@@ -165,7 +225,7 @@ export async function ejecutarCicloAutonomo({
     const yaPedida = yaPendientes instanceof Set && yaPendientes.has(`pedir_remedicion:${mh}`);
     if (disponibles > 0 && anomalia && !yaPedida) {
       const propId = `prop_rem_${mh}_${Date.now()}`;
-      const evidencia = [];
+      const evidencia: Evidencia[] = [];
       if (pred.anomalia && pred.anomalia.score !== undefined) {
         evidencia.push({ dato: 'Score anomalía', valor: String(pred.anomalia.score), fuente: 'resultados_predictivos_v1' });
       }
@@ -177,11 +237,11 @@ export async function ejecutarCicloAutonomo({
         : (pred.correlacion && Number.isFinite(Number(pred.correlacion.confianzaPct))
           ? Number(pred.correlacion.confianzaPct)
           : (calidad.datoObsoleto ? 45 : 70));
-      const prop = {
+      const prop: NodoPropuesta = {
         id: propId,
         tipo: 'pedir_remedicion',
         mh,
-        motivo: `Anomalía estadística detectada en ${mh} (score ${pred.anomalia.score || '3σ'}). Confirmar con remedición.`,
+        motivo: `Anomalía estadística detectada en ${mh} (score ${pred.anomalia!.score || '3σ'}). Confirmar con remedición.`,
         norma: 'ASTM D7720 / ISO 13374',
         nivelAutonomia: 'N2',
         confianzaPct,
@@ -211,9 +271,9 @@ export async function ejecutarCicloAutonomo({
       const propId = `prop_hal_${mh}_${Date.now()}`;
       const confianzaPct = Number.isFinite(Number(pred.confianzaPct))
         ? Number(pred.confianzaPct)
-        : (Number.isFinite(Number(pred.correlacion.confianzaPct)) ? Number(pred.correlacion.confianzaPct) : 80);
+        : (Number.isFinite(Number(pred.correlacion!.confianzaPct)) ? Number(pred.correlacion!.confianzaPct) : 80);
       const descripcion = `Convergencia multitécnica en equipo crítico ${mh}${rulDias != null ? ` (RUL ~${rulDias} d)` : ''}. Revisar en terreno y emitir seguimiento.`;
-      const prop = {
+      const prop: NodoPropuesta = {
         id: propId,
         tipo: 'borrador_hallazgo',
         mh,
@@ -237,7 +297,7 @@ export async function ejecutarCicloAutonomo({
         correlacion: pred.correlacion,
         evidencia: [
           { dato: 'Criticidad activo', valor: crit, fuente: 'activos_criticos' },
-          { dato: 'Correlación', valor: pred.correlacion.nivel || 'CONVERGENTE', fuente: 'resultados_predictivos_v1' }
+          { dato: 'Correlación', valor: pred.correlacion!.nivel || 'CONVERGENTE', fuente: 'resultados_predictivos_v1' }
         ],
         estado: 'PENDIENTE',
         creadoEn: Date.now()
@@ -260,7 +320,7 @@ export async function ejecutarCicloAutonomo({
     `Críticos activos: ${criticosCount} · Decisiones autónomas: ${decisiones.length}`,
     `Top riesgo: ${topRuta.slice(0, 5).map((r) => `${r.mh}(${r.riesgoScore})`).join(', ') || 'Sin críticos'}`
   ];
-  const resumen = {
+  const resumen: NodoResumenDiario = {
     fecha: fechaHoyISO,
     semanaPms: (cruceSemana && cruceSemana.semana) || '',
     brief: briefLineas.slice(0, 10).join('\n'),
@@ -287,7 +347,7 @@ export async function ejecutarCicloAutonomo({
   return { ok: true, decisiones, resumen, rutaSugerida: topRuta };
 }
 
-export function esAccionPermitidaNivel4(tipo) {
+export function esAccionPermitidaNivel4(tipo: string): boolean {
   if (ACCIONES_PROHIBIDAS_AUTO.has(tipo)) return false;
   return ACCIONES_NIVEL_4_PERMITIDAS.has(tipo);
 }

@@ -3,7 +3,7 @@
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.js';
+import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.ts';
 
 function createMockStore() {
   const queries = [];

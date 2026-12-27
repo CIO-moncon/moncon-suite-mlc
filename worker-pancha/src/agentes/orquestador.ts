@@ -16,15 +16,60 @@ import {
   NODOS_PRODUCCION_PROTEGIDOS,
   crearCacheLectura,
   ejecutarHerramientaMcp
-} from './herramientas-mcp.js';
+} from './herramientas-mcp.ts';
 import {
   validarHistorial,
   construirMensajesConversacion,
   mhDesdeHistorial,
   ultimaPreguntaUsuario
-} from './historial-chat.js';
+} from './historial-chat.ts';
+import type { ArgsHerramienta, CruzarCiclosSapFn, CtxHerramienta, LimitesVibracion, ResultadoCruce } from './herramientas-mcp.ts';
+import type { BorradorSugerido, Cita, MatrizRol, NodoAccion, NodoPropuesta, RegistroLibre, SalidaFlujoAgente, StoreRtdb, TurnoHistorial } from '../tipos.ts';
 
-export const ESPECIALISTAS_AGENTE = {
+export interface Especialista {
+  nombre: string;
+  modeloTier: 'chico' | 'grande';
+  herramientas: string[];
+}
+
+export type IdEspecialista =
+  | 'ciclos' | 'control_sap' | 'vibraciones' | 'modos_falla' | 'pronostico'
+  | 'lubricacion' | 'termografia' | 'hallazgos' | 'informes_om';
+
+/** Evaluación normativa inyectable (aceite o vibración). */
+export interface EvaluacionNorma {
+  nivel: string;
+  detalle: string;
+  norma: string;
+  zona?: string;
+}
+
+/** Funciones de la suite que se inyectan (pruebas y navegador). */
+export interface DepsAgente {
+  cruzarCiclosSap?: CruzarCiclosSapFn;
+  resolverLimitesVibracionEquipo?: (activo: RegistroLibre) => LimitesVibracion;
+  semanaPmsActiva?: () => string;
+  fechaReferencia?: string;
+  evaluarAceiteNorma?: (muestra: unknown) => EvaluacionNorma;
+  evaluarVibracionIso?: (valorMmS: unknown, activo: RegistroLibre) => EvaluacionNorma;
+  valorVibracionMmS?: number | string;
+}
+
+export interface OpcionesFlujoAgente {
+  prompt?: string;
+  modulo?: string;
+  mh?: string;
+  semanaPms?: string;
+  autonomiaActiva?: boolean;
+  nivelMaximo?: number;
+  autonomiaConfig?: MatrizRol | null;
+  solicitante?: string;
+  historial?: TurnoHistorial[] | unknown;
+  store: StoreRtdb;
+  deps?: DepsAgente;
+}
+
+export const ESPECIALISTAS_AGENTE: Record<IdEspecialista, Especialista> = {
   ciclos:       { nombre: 'Agente Ciclos y Ruta',      modeloTier: 'chico',  herramientas: ['semanaPmsActiva', 'historialMediciones', 'cruceSemana'] },
   control_sap:  { nombre: 'Agente Control SAP',        modeloTier: 'chico',  herramientas: ['semanaPmsActiva', 'cruceSemana'] },
   vibraciones:  { nombre: 'Agente Vibraciones ISO',    modeloTier: 'grande', herramientas: ['leerEquipo', 'umbralesEquipo', 'modosFallaEquipo', 'historialMediciones', 'crearBorradorHallazgo'] },
@@ -36,7 +81,7 @@ export const ESPECIALISTAS_AGENTE = {
   informes_om:  { nombre: 'Agente Informes OM',        modeloTier: 'grande', herramientas: ['leerEquipo', 'historialMediciones', 'listarHallazgos', 'crearBorradorInforme'] }
 };
 
-export function seleccionarEspecialista(modulo = '', prompt = '') {
+export function seleccionarEspecialista(modulo = '', prompt = ''): IdEspecialista {
   const txt = `${modulo} ${prompt}`.toLowerCase();
   if (/sap|noti|ctec|reprog|cruce/.test(txt)) return 'control_sap';
   if (/ciclo|28\s*d|ruta|vencid/.test(txt)) return 'ciclos';
@@ -65,7 +110,7 @@ export async function ejecutarFlujoAgente({
   historial = [],
   store,
   deps = {}
-}) {
+}: OpcionesFlujoAgente): Promise<SalidaFlujoAgente> {
   const cache = crearCacheLectura(30000);
   // Memoria corta de la conversación (validada y recortada; sin escribir en RTDB)
   const turnosPrevios = validarHistorial(historial);
@@ -77,13 +122,13 @@ export async function ejecutarFlujoAgente({
     if (previo) especialistaId = seleccionarEspecialista(modulo, `${previo} ${prompt}`);
   }
   const esp = ESPECIALISTAS_AGENTE[especialistaId];
-  const citas = [];
-  const observaciones = [];
-  const propuestasCreadas = [];
-  const borradoresSugeridos = [];
+  const citas: Cita[] = [];
+  const observaciones: string[] = [];
+  const propuestasCreadas: unknown[] = [];
+  const borradoresSugeridos: BorradorSugerido[] = [];
   let llamadasLlm = 0;
 
-  const ctx = {
+  const ctx: CtxHerramienta & { modeloUsado: string } = {
     store,
     cache,
     autonomiaActiva,
@@ -96,7 +141,7 @@ export async function ejecutarFlujoAgente({
     semanaPmsActivaFn: deps.semanaPmsActiva
   };
 
-  const runTool = (toolName, args) => {
+  const runTool = (toolName: string, args: ArgsHerramienta) => {
     const matVal = autonomiaConfig && Number.isFinite(Number(autonomiaConfig[toolName]))
       ? Number(autonomiaConfig[toolName])
       : nivelMaximo;
@@ -131,7 +176,7 @@ export async function ejecutarFlujoAgente({
     const cruceRes = await runTool('cruceSemana', { pms: semTarget, fechaReferencia: deps.fechaReferencia });
     if (cruceRes.ok && cruceRes.data) {
       if (cruceRes.citas) citas.push(...cruceRes.citas);
-      const c = cruceRes.data.conteos;
+      const c = (cruceRes.data as ResultadoCruce).conteos;
       observaciones.push(
         `Semana ${cruceRes.data.semana}: ${c.OK} OK, ${c.FALTA_NOTI} sin NOTI, ${c.FALTA_CTEC_ANEXO} sin CTEC/adjunto, ${c.REVISAR_RESPALDO} por revisar respaldo, ${c.fuera28d} fuera de ciclo 28 d.`
       );
@@ -167,7 +212,7 @@ export async function ejecutarFlujoAgente({
   // Nodo 4 (memoria por equipo en RTDB) retirado el 2026-12-26: el chat no
   // escribe en la base por su cuenta. La memoria corta va en el historial.
 
-  const salida = {
+  const salida: SalidaFlujoAgente = {
     ok: true,
     especialista: especialistaId,
     nombreEspecialista: esp.nombre,
@@ -198,7 +243,7 @@ export async function aprobarYAplicarPropuesta({
   rolAprobador,
   autonomiaActiva = true,
   store
-}) {
+}: { propuestaId: string; aprobadoPor: string; rolAprobador: string; autonomiaActiva?: boolean; store: StoreRtdb }): Promise<{ ok: false; error: string } | { ok: true; accion: NodoAccion }> {
   if (!autonomiaActiva) {
     return { ok: false, error: 'Interruptor general de autonomía apagado.' };
   }
@@ -207,7 +252,7 @@ export async function aprobarYAplicarPropuesta({
     return { ok: false, error: 'Rol insuficiente para aprobar propuestas.' };
   }
 
-  const prop = await store.read(`pancha_propuestas/${propuestaId}`);
+  const prop: NodoPropuesta | null = await store.read(`pancha_propuestas/${propuestaId}`);
   if (!prop) return { ok: false, error: `Propuesta ${propuestaId} no encontrada.` };
   if (prop.estado !== 'PENDIENTE') return { ok: false, error: `La propuesta ya está en estado ${prop.estado}.` };
 
@@ -224,7 +269,7 @@ export async function aprobarYAplicarPropuesta({
   const snapshotAnterior = await store.read(fullTargetPath);
   const accionId = `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-  const accionRecord = {
+  const accionRecord: NodoAccion = {
     id: accionId,
     propuestaId,
     rutaDestino: fullTargetPath,
@@ -239,7 +284,7 @@ export async function aprobarYAplicarPropuesta({
   };
 
   // Escritura atómica multi-ruta
-  await store.atomicUpdate({
+  await store.atomicUpdate!({
     [fullTargetPath]: prop.despues,
     [`pancha_propuestas/${propuestaId}/estado`]: 'APLICADA',
     [`pancha_propuestas/${propuestaId}/aprobadoPor`]: aprobadoPor,
@@ -253,16 +298,16 @@ export async function aprobarYAplicarPropuesta({
 /**
  * Revierte atómicamente una acción aprobada usando su `snapshotAnterior`.
  */
-export async function deshacerAccionPancha({ accionId, ejecutadoPor, rolEjecutor, store }) {
+export async function deshacerAccionPancha({ accionId, ejecutadoPor, rolEjecutor, store }: { accionId: string; ejecutadoPor: string; rolEjecutor: string; store: StoreRtdb }): Promise<{ ok: false; error: string } | { ok: true; accionId: string; restaurado: unknown }> {
   const rol = String(rolEjecutor || '').toLowerCase();
   if (rol !== 'administrador' && rol !== 'analista') {
     return { ok: false, error: 'Rol insuficiente para deshacer acciones.' };
   }
-  const acc = await store.read(`pancha_acciones/${accionId}`);
+  const acc: NodoAccion | null = await store.read(`pancha_acciones/${accionId}`);
   if (!acc) return { ok: false, error: `Acción ${accionId} no encontrada.` };
   if (acc.estado === 'DESHECHA') return { ok: false, error: 'La acción ya fue deshecha.' };
 
-  await store.atomicUpdate({
+  await store.atomicUpdate!({
     [acc.rutaDestino]: acc.snapshotAnterior ?? null,
     [`pancha_acciones/${accionId}/estado`]: 'DESHECHA',
     [`pancha_acciones/${accionId}/deshechaPor`]: ejecutadoPor,
@@ -276,18 +321,18 @@ export async function deshacerAccionPancha({ accionId, ejecutadoPor, rolEjecutor
  * Cron matinal (proactividad): genera resumen diario ordenado por prioridad ISA-18.2
  * en `pancha_resumen_diario/{fechaISO}`.
  */
-export async function generarResumenMatinal({ fechaISO, semanaPms, store, deps = {} }) {
+export async function generarResumenMatinal({ fechaISO, semanaPms, store, deps = {} }: { fechaISO: string; semanaPms: string; store: StoreRtdb; deps?: DepsAgente }) {
   const ciclos = (await store.read('ciclos_registros_v2')) || (await store.read('moncon_ciclos_records_v3')) || [];
   const sap = (await store.read('sap_ordenes_v2')) || (await store.read('moncon_control_sap_v1')) || [];
   const hallazgos = (await store.read('moncon_hallazgos_v4')) || {};
   const propuestas = (await store.read('pancha_propuestas')) || {};
 
-  const cruce = typeof deps.cruzarCiclosSap === 'function'
+  const cruce: Pick<ResultadoCruce, 'conteos'> & { items?: unknown[] } = typeof deps.cruzarCiclosSap === 'function'
     ? deps.cruzarCiclosSap(ciclos, sap, semanaPms, { fechaReferencia: fechaISO })
     : { conteos: { OK: 0, FALTA_NOTI: 0, FALTA_CTEC_ANEXO: 0, fuera28d: 0 }, items: [] };
 
-  const hallActivos = Object.values(hallazgos).filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
-  const propPendientes = Object.values(propuestas).filter((p) => p && p.estado === 'PENDIENTE');
+  const hallActivos = Object.values<RegistroLibre>(hallazgos).filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
+  const propPendientes = Object.values<RegistroLibre>(propuestas).filter((p) => p && p.estado === 'PENDIENTE');
 
   const resumen = {
     fecha: fechaISO,

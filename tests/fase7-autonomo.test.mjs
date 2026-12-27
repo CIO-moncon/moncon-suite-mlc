@@ -5,7 +5,7 @@ import {
   registrarResultadoDecision,
   ejecutarCicloAutonomo,
   esAccionPermitidaNivel4
-} from '../worker-pancha/src/agentes/autonomo.js';
+} from '../worker-pancha/src/agentes/autonomo.ts';
 
 test('FASE 7: autonomía que se gana (20 casos, >=90% y promptfoo >=90% propone subir; 3 rechazos baja sola)', () => {
   const sube = evaluarAscensoODescenso({ casos30d: 20, aprobados30d: 18, rechazosSeguidos: 0, nivelActual: 3 }, 92);

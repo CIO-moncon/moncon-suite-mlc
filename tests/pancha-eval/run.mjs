@@ -11,9 +11,9 @@ import {
   calcularHechosNormativos,
   validarRespuestaEstructurada,
   responderPreguntaCifraDirecta
-} from '../../worker-pancha/src/agentes/normas-calculo.js';
-import { ejecutarHerramientaMcp } from '../../worker-pancha/src/agentes/herramientas-mcp.js';
-import { buscarConocimientoCpm } from '../../worker-pancha/src/agentes/conocimiento-cpm.js';
+} from '../../worker-pancha/src/agentes/normas-calculo.ts';
+import { ejecutarHerramientaMcp } from '../../worker-pancha/src/agentes/herramientas-mcp.ts';
+import { buscarConocimientoCpm } from '../../worker-pancha/src/agentes/conocimiento-cpm.ts';
 
 const casosPath = path.resolve('tests/pancha-eval/casos.json');
 const casos = JSON.parse(fs.readFileSync(casosPath, 'utf8'));

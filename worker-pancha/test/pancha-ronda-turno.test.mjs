@@ -9,8 +9,8 @@ import {
   horaSantiago,
   clavesPendientes,
   cambiosDesdeAnterior
-} from '../src/agentes/ronda-turno.js';
-import { createPanchaWorkerHandler } from '../src/index.js';
+} from '../src/agentes/ronda-turno.ts';
+import { createPanchaWorkerHandler } from '../src/index.ts';
 
 // 2026-12-22 en Chile (UTC-3): 10:00 UTC = 07:00, 15:00 UTC = 12:00, 05:00 UTC = 02:00
 const INICIO = new Date('2026-12-22T10:00:00Z');

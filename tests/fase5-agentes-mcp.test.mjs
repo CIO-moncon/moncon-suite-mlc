@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   ejecutarHerramientaMcp,
   NODOS_PRODUCCION_PROTEGIDOS
-} from '../worker-pancha/src/agentes/herramientas-mcp.js';
-import { ejecutarFlujoAgente } from '../worker-pancha/src/agentes/orquestador.js';
+} from '../worker-pancha/src/agentes/herramientas-mcp.ts';
+import { ejecutarFlujoAgente } from '../worker-pancha/src/agentes/orquestador.ts';
 
 test('FASE 5: ninguna herramienta nivel 0..2 puede escribir en nodos de producción (incluyendo *_v2)', async () => {
   const writes = [];

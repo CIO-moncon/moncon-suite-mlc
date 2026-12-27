@@ -2,8 +2,8 @@
 // el Worker solo llama al modelo; las herramientas corren en el navegador.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPanchaWorkerHandler, DEFAULT_CASCADE } from '../src/index.js';
-import { validarMensajesChat, aEntradaResponses, aToolsResponses } from '../src/agentes/mensajes-chat.js';
+import { createPanchaWorkerHandler, DEFAULT_CASCADE } from '../src/index.ts';
+import { validarMensajesChat, aEntradaResponses, aToolsResponses } from '../src/agentes/mensajes-chat.ts';
 
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 function jwt() {

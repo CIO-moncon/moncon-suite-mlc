@@ -10,23 +10,38 @@
 export const MAX_MENSAJES_CHAT = 40;
 export const MAX_CARACTERES_MENSAJE = 12000;
 export const MAX_CARACTERES_CONVERSACION = 60000;
-const ROLES = new Set(['system', 'user', 'assistant', 'tool']);
+import type { EntradaResponses, HerramientaOpenAI, HerramientaResponses, LlamadaHerramienta, MensajeChat } from '../tipos.ts';
 
-function texto(v, max = MAX_CARACTERES_MENSAJE) {
+const ROLES = new Set<unknown>(['system', 'user', 'assistant', 'tool']);
+
+/** Mensaje tal como llega del navegador, antes de validarlo. */
+interface MensajeCrudo {
+  role?: unknown;
+  content?: unknown;
+  tool_call_id?: unknown;
+  tool_calls?: unknown;
+}
+
+interface LlamadaCruda {
+  id?: unknown;
+  function?: { name?: unknown; arguments?: unknown };
+}
+
+function texto(v: unknown, max = MAX_CARACTERES_MENSAJE): string {
   return String(v == null ? '' : v).slice(0, max);
 }
 
 /** Devuelve la conversación saneada o null si no es válida. */
-export function validarMensajesChat(raw) {
+export function validarMensajesChat(raw: unknown): MensajeChat[] | null {
   if (!Array.isArray(raw) || !raw.length) return null;
-  const out = [];
-  for (const m of raw.slice(-MAX_MENSAJES_CHAT)) {
+  const out: MensajeChat[] = [];
+  for (const m of raw.slice(-MAX_MENSAJES_CHAT) as MensajeCrudo[]) {
     if (!m || typeof m !== 'object' || !ROLES.has(m.role)) continue;
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
       out.push({
         role: 'assistant',
         content: texto(m.content),
-        tool_calls: m.tool_calls.slice(0, 6).map((c, i) => ({
+        tool_calls: (m.tool_calls.slice(0, 6) as Array<LlamadaCruda | null>).map((c, i): LlamadaHerramienta => ({
           id: texto((c && c.id) || `call_${i + 1}`, 80),
           type: 'function',
           function: { name: texto(c && c.function && c.function.name, 64), arguments: texto((c && c.function && c.function.arguments) || '{}', 2000) }
@@ -39,7 +54,7 @@ export function validarMensajesChat(raw) {
       continue;
     }
     const c = texto(m.content);
-    if (c.trim()) out.push({ role: m.role, content: c });
+    if (c.trim()) out.push({ role: m.role as 'system' | 'user' | 'assistant', content: c });
   }
   // Tope total: se recortan primero los resultados de herramientas más antiguos.
   let total = out.reduce((s, m) => s + (m.content || '').length, 0);
@@ -54,15 +69,15 @@ export function validarMensajesChat(raw) {
 }
 
 /** Herramientas en formato Responses (planas) para gpt-oss en Workers AI. */
-export function aToolsResponses(tools = []) {
-  return (Array.isArray(tools) ? tools : []).map((t) => (t && t.function
-    ? { type: 'function', name: t.function.name, description: t.function.description || '', parameters: t.function.parameters || { type: 'object', properties: {} } }
+export function aToolsResponses(tools: Array<HerramientaOpenAI | HerramientaResponses> = []): Array<HerramientaOpenAI | HerramientaResponses> {
+  return (Array.isArray(tools) ? tools : []).map((t): HerramientaOpenAI | HerramientaResponses => (t && (t as HerramientaOpenAI).function
+    ? { type: 'function', name: (t as HerramientaOpenAI).function.name, description: (t as HerramientaOpenAI).function.description || '', parameters: (t as HerramientaOpenAI).function.parameters || { type: 'object', properties: {} } }
     : t)).filter(Boolean);
 }
 
 /** Conversación en formato Responses `input` (function_call / function_call_output). */
-export function aEntradaResponses(messages = []) {
-  const input = [];
+export function aEntradaResponses(messages: MensajeChat[] = []): EntradaResponses[] {
+  const input: EntradaResponses[] = [];
   for (const m of messages) {
     if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
       if (m.content) input.push({ role: 'assistant', content: m.content });

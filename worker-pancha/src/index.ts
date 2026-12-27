@@ -17,14 +17,80 @@
 // - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
 //   modelos ausentes/retirados automáticamente.
 // - Cooldown en 429; exclusión hasta recarga en 404.
-import { ACCIONES_PROHIBIDAS_AUTO, CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.js';
-import { ejecutarFlujoAgente } from './agentes/orquestador.js';
-import { validarHistorial } from './agentes/historial-chat.js';
-import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.js';
-import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.js';
-import { ejecutarRondaProgramada } from './agentes/ronda-turno.js';
-import { validarMensajesChat, aEntradaResponses, aToolsResponses } from './agentes/mensajes-chat.js';
+import { ACCIONES_PROHIBIDAS_AUTO, CATALOGO_HERRAMIENTAS_MCP, ejecutarHerramientaMcp } from './agentes/herramientas-mcp.ts';
+import { ejecutarFlujoAgente } from './agentes/orquestador.ts';
+import { validarHistorial } from './agentes/historial-chat.ts';
+import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/autonomo.ts';
+import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.ts';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.ts';
+import { ejecutarRondaProgramada } from './agentes/ronda-turno.ts';
+import { validarMensajesChat, aEntradaResponses, aToolsResponses } from './agentes/mensajes-chat.ts';
+import type { ArgsHerramienta } from './agentes/herramientas-mcp.ts';
+import type { EntradaNormas } from './agentes/normas-calculo.ts';
+import type { ResultadoRonda } from './agentes/ronda-turno.ts';
+import type {
+  AuthInfo,
+  AuthOk,
+  AvisoNtfy,
+  CuerpoAgente,
+  CuerpoAnalizar,
+  CuerpoChatCompletions,
+  CuerpoFeedback,
+  CuerpoStream,
+  EntradaMemoria,
+  Env,
+  ErrorConEstado,
+  HerramientaResponses,
+  IntentoRuta,
+  JwtHeader,
+  JwtPayloadFirebase,
+  LlamadaHerramienta,
+  LlamadaHerramientaWorkersAI,
+  MatrizRol,
+  MensajeChat,
+  MensajeProveedor,
+  NodoAccion,
+  NodoActivoCritico,
+  NodoHallazgo,
+  NodoConfigAutonomia,
+  NodoKpisPortal,
+  NodoMatrizAutonomia,
+  NodoMemoriaFeedback,
+  NodoMetricaAutonomia,
+  NodoPropuesta,
+  NodoResumenDiario,
+  ParcheAlarmaEstado,
+  ParteContenido,
+  PayloadRuta,
+  PayloadWorkersAI,
+  PayloadWorkersAIChat,
+  PayloadWorkersAIResponses,
+  RespuestaChatCompletions,
+  RespuestaListaModelos,
+  RespuestaWorkersAIObjeto,
+  ResultadoAviso,
+  ResultadoRateLimit,
+  ResultadoRuta,
+  RutaModelo,
+  SalidaFlujoAgente,
+  StoreLectura,
+  StoreRtdb
+} from './tipos.ts';
+
+/** Manejador HTTP del Worker más la ronda programada que usa la cron. */
+export interface ManejadorPancha {
+  (request: Request, env?: Env, ctx?: ExecutionContext): Promise<Response>;
+  rondaProgramada: (env: Env, opciones?: { ahora?: Date; forzar?: boolean }) => Promise<ResultadoRonda>;
+}
+
+interface EntradaRateLimit {
+  minuteWindow: number;
+  minuteCount: number;
+  dayKey: string;
+  dayCount: number;
+}
+
+type ProveedorConModelos = 'groq' | 'openrouter';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -35,7 +101,7 @@ const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 
-export const DEFAULT_CASCADE = [
+export const DEFAULT_CASCADE: RutaModelo[] = [
   {
     id: 'groq_gpt_oss_120b',
     proveedor: 'groq',
@@ -130,7 +196,7 @@ const VALID_ROLES = new Set(['administrador', 'analista', 'usuario']);
 const TINY_TEST_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-function base64UrlToUint8Array(b64url) {
+function base64UrlToUint8Array(b64url: string): Uint8Array {
   const padLen = (4 - (b64url.length % 4)) % 4;
   const base64 = (b64url + '='.repeat(padLen)).replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(base64);
@@ -139,13 +205,13 @@ function base64UrlToUint8Array(b64url) {
   return out;
 }
 
-function decodeBase64UrlJson(segment) {
+function decodeBase64UrlJson<T = unknown>(segment: string): T {
   const bytes = base64UrlToUint8Array(segment);
   const str = new TextDecoder().decode(bytes);
   return JSON.parse(str);
 }
 
-export function extractJsonCandidate(rawText) {
+export function extractJsonCandidate(rawText: unknown): string {
   const str = String(rawText || '').trim();
   if (!str) return '';
 
@@ -187,23 +253,23 @@ export function extractJsonCandidate(rawText) {
   return lastValid;
 }
 
-export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Date.now() } = {}) {
-  let jwksCache = { keys: new Map(), expiresAt: 0 };
-  const modelsCache = {
+export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Date.now() }: { fetchImpl?: typeof fetch; nowFn?: () => number } = {}): ManejadorPancha {
+  let jwksCache = { keys: new Map<string, CryptoKey>(), expiresAt: 0 };
+  const modelsCache: Record<ProveedorConModelos, { ids: Set<string> | null; expiresAt: number }> = {
     groq: { ids: null, expiresAt: 0 },
     openrouter: { ids: null, expiresAt: 0 }
   };
-  const cooldown429Until = new Map();
-  const disabled404Routes = new Set();
-  const rateLimitState = new Map();
+  const cooldown429Until = new Map<string, number>();
+  const disabled404Routes = new Set<string>();
+  const rateLimitState = new Map<string, EntradaRateLimit>();
 
-  function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+  function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 20000): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     return fetchImpl(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
   }
 
-  function resolveAllowedOrigin(request, env) {
+  function resolveAllowedOrigin(request: Request, env: Env): string {
     const origin = request.headers.get('Origin') || '';
     if (!origin) return '';
     const allowedList = String(env.ALLOWED_ORIGIN || 'https://cio-moncon.github.io')
@@ -219,8 +285,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return '';
   }
 
-  function corsHeaders(origin) {
-    const h = {
+  function corsHeaders(origin: string): Record<string, string> {
+    const h: Record<string, string> = {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       Vary: 'Origin'
@@ -234,23 +300,23 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return h;
   }
 
-  function jsonResponse(body, status = 200, origin = '', extraHeaders = {}) {
+  function jsonResponse(body: unknown, status = 200, origin = '', extraHeaders: Record<string, string> = {}): Response {
     return new Response(JSON.stringify(body), {
       status,
       headers: { ...corsHeaders(origin), ...extraHeaders }
     });
   }
 
-  async function getFirebasePublicKeys() {
+  async function getFirebasePublicKeys(): Promise<Map<string, CryptoKey>> {
     const now = nowFn();
     if (jwksCache.keys.size > 0 && now < jwksCache.expiresAt) {
       return jwksCache.keys;
     }
     const res = await fetchWithTimeout(FIREBASE_JWKS_URL, { method: 'GET' }, 8000);
     if (!res.ok) throw new Error(`JWKS_HTTP_${res.status}`);
-    const data = await res.json();
-    const map = new Map();
-    const list = Array.isArray(data && data.keys) ? data.keys : [];
+    const data = await res.json<{ keys?: Array<JsonWebKey & { kid?: string }> }>();
+    const map = new Map<string, CryptoKey>();
+    const list = Array.isArray(data && data.keys) ? data.keys! : [];
     for (const jwk of list) {
       if (!jwk || !jwk.kid) continue;
       const key = await crypto.subtle.importKey(
@@ -269,7 +335,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return map;
   }
 
-  async function verifyFirebaseAuth(request, env) {
+  async function verifyFirebaseAuth(request: Request, env: Env): Promise<AuthInfo> {
     const authHeader = request.headers.get('Authorization') || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) return { ok: false, status: 401, error: 'MISSING_TOKEN' };
@@ -278,11 +344,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     const parts = token.split('.');
     if (parts.length !== 3) return { ok: false, status: 401, error: 'MALFORMED_TOKEN' };
 
-    let header;
-    let payload;
+    let header: JwtHeader;
+    let payload: JwtPayloadFirebase;
     try {
-      header = decodeBase64UrlJson(parts[0]);
-      payload = decodeBase64UrlJson(parts[1]);
+      header = decodeBase64UrlJson<JwtHeader>(parts[0]);
+      payload = decodeBase64UrlJson<JwtPayloadFirebase>(parts[1]);
     } catch (_) {
       return { ok: false, status: 401, error: 'INVALID_JWT_ENCODING' };
     }
@@ -302,10 +368,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
       return { ok: false, status: 401, error: 'INVALID_ISS' };
     }
-    if (!Number.isFinite(payload.exp) || payload.exp <= nowSec) {
+    if (!Number.isFinite(payload.exp) || payload.exp! <= nowSec) {
       return { ok: false, status: 401, error: 'TOKEN_EXPIRED' };
     }
-    if (!Number.isFinite(payload.iat) || payload.iat > nowSec + 300) {
+    if (!Number.isFinite(payload.iat) || payload.iat! > nowSec + 300) {
       return { ok: false, status: 401, error: 'INVALID_IAT' };
     }
 
@@ -322,13 +388,13 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, signature, signingInput);
         if (!valid) return { ok: false, status: 401, error: 'INVALID_SIGNATURE' };
       } catch (e) {
-        return { ok: false, status: 401, error: `VERIFY_FAILED:${e && e.message ? e.message : 'ERR'}` };
+        return { ok: false, status: 401, error: `VERIFY_FAILED:${e && (e as Error).message ? (e as Error).message : 'ERR'}` };
       }
     }
 
     // Verificar rol activo en roles/{uid} y usuarios/{uid}/activo
     const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
-    const uid = encodeURIComponent(payload.sub);
+    const uid = encodeURIComponent(payload.sub as string);
     const qs = `auth=${encodeURIComponent(token)}`;
     try {
       const [activoRes, rolRes] = await Promise.all([
@@ -343,13 +409,13 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (activo !== true || !VALID_ROLES.has(rol)) {
         return { ok: false, status: 403, error: 'USER_INACTIVE_OR_NO_ROLE' };
       }
-      return { ok: true, uid: payload.sub, email: String(payload.email || ''), role: rol };
+      return { ok: true, uid: payload.sub as string, email: String(payload.email || ''), role: rol };
     } catch (_) {
       return { ok: false, status: 503, error: 'RTDB_UNREACHABLE' };
     }
   }
 
-  function checkRateLimitInMemory(uid, env) {
+  function checkRateLimitInMemory(uid: string, env: Env): ResultadoRateLimit {
     const perMin = Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE || 12));
     const perDay = Math.max(1, Number(env.RATE_LIMIT_PER_DAY || 120));
     const now = nowFn();
@@ -382,7 +448,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return { allowed: true, retryAfter: 0, remainingDay: Math.max(0, perDay - entry.dayCount) };
   }
 
-  async function checkRateLimit(uid, env) {
+  async function checkRateLimit(uid: string, env: Env): Promise<ResultadoRateLimit> {
     const perMin = Math.max(1, Number(env.RATE_LIMIT_PER_MINUTE || 12));
     const perDay = Math.max(1, Number(env.RATE_LIMIT_PER_DAY || 120));
     if (env.RATE_LIMITER && typeof env.RATE_LIMITER.idFromName === 'function') {
@@ -393,14 +459,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ perMin, perDay, now: nowFn() })
       });
-      if (res.ok) return res.json();
+      if (res.ok) return res.json<ResultadoRateLimit>();
     }
     return checkRateLimitInMemory(uid, env);
   }
 
   let serviceTokenCache = { accessToken: '', expiresAt: 0 };
 
-  function pemToArrayBuffer(pem) {
+  function pemToArrayBuffer(pem: unknown): ArrayBuffer {
     const b64 = String(pem || '')
       .replace(/-----BEGIN [^-]+-----/g, '')
       .replace(/-----END [^-]+-----/g, '')
@@ -408,20 +474,20 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return bytes.buffer;
+    return bytes.buffer as ArrayBuffer;
   }
 
-  function uint8ToBase64Url(bytes) {
+  function uint8ToBase64Url(bytes: Uint8Array): string {
     let bin = '';
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
   }
 
-  function jsonToBase64Url(obj) {
+  function jsonToBase64Url(obj: unknown): string {
     return uint8ToBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
   }
 
-  async function getFirebaseServiceAccessToken(env) {
+  async function getFirebaseServiceAccessToken(env: Env): Promise<string> {
     const nowMs = nowFn();
     if (serviceTokenCache.accessToken && nowMs < serviceTokenCache.expiresAt) {
       return serviceTokenCache.accessToken;
@@ -462,7 +528,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     if (!tokenRes.ok) {
       throw new Error(`OAUTH_HTTP_${tokenRes.status}`);
     }
-    const tokenJson = await tokenRes.json();
+    const tokenJson = await tokenRes.json<{ access_token?: string; expires_in?: number | string }>();
     const accessToken = String(tokenJson.access_token || '');
     const expiresIn = Number(tokenJson.expires_in || 3600);
     if (!accessToken) throw new Error('OAUTH_NO_ACCESS_TOKEN');
@@ -470,7 +536,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return accessToken;
   }
 
-  async function rtdbRequest(env, path, method = 'GET', body = undefined, queryParams = null) {
+  async function rtdbRequest(env: Env, path: string, method = 'GET', body: unknown = undefined, queryParams: Record<string, unknown> | null = null): Promise<any> {
     const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
     const cleanPath = String(path || '').replace(/^\/+/, '').replace(/\.json$/, '');
     const allowEmulator =
@@ -492,7 +558,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       }
     }
     const url = `${dbBase}/${cleanPath}.json?${qs.toString()}`;
-    const headers = {};
+    const headers: Record<string, string> = {};
 
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetchWithTimeout(
@@ -506,7 +572,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     );
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      const err = new Error(`RTDB_HTTP_${res.status}`);
+      const err: ErrorConEstado = new Error(`RTDB_HTTP_${res.status}`);
       err.httpStatus = res.status;
       err.detail = txt.slice(0, 200);
       throw err;
@@ -514,11 +580,11 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return res.json();
   }
 
-  function sanitizeRtdbKey(id) {
+  function sanitizeRtdbKey(id: unknown): string {
     return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
   }
 
-  async function enviarAvisoNtfy(env, { titulo = 'MONCON Alerta', mensaje = '', prioridad = 'high', tags = 'warning' } = {}) {
+  async function enviarAvisoNtfy(env: Env, { titulo = 'MONCON Alerta', mensaje = '', prioridad = 'high', tags = 'warning' }: AvisoNtfy = {}): Promise<ResultadoAviso> {
     const topic = String(env.NTFY_TOPIC || '').trim();
     if (!topic || !mensaje) return { sent: false, reason: 'NO_TOPIC' };
     const base = String(env.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/+$/, '');
@@ -534,17 +600,17 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       }, 6000);
       return { sent: res.ok, status: res.status };
     } catch (err) {
-      return { sent: false, reason: err.message };
+      return { sent: false, reason: (err as Error).message };
     }
   }
 
-  function getConfiguredCascade(env) {
-    let base = DEFAULT_CASCADE.map((r) => ({ ...r }));
+  function getConfiguredCascade(env: Env): RutaModelo[] {
+    let base: RutaModelo[] = DEFAULT_CASCADE.map((r) => ({ ...r }));
     if (env.CASCADE_JSON) {
       try {
         const parsed = JSON.parse(env.CASCADE_JSON);
         if (Array.isArray(parsed) && parsed.length) {
-          base = parsed.filter((r) => r && r.id && r.modelo && r.modelo !== 'openrouter/free');
+          base = parsed.filter((r: RutaModelo | null) => r && r.id && r.modelo && r.modelo !== 'openrouter/free');
         }
       } catch (_) {}
     }
@@ -553,7 +619,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       .sort((a, b) => (a.prioridad || 100) - (b.prioridad || 100));
   }
 
-  async function fetchProviderModels(provider, env, forceRefresh = false) {
+  async function fetchProviderModels(provider: ProveedorConModelos, env: Env, forceRefresh = false): Promise<Set<string> | null> {
     const ttl = Number(env.MODELS_CACHE_TTL_MS || 900000);
     const now = nowFn();
     const cache = modelsCache[provider];
@@ -571,8 +637,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           7000
         );
         if (!res.ok) return cache.ids;
-        const json = await res.json();
-        const ids = new Set((Array.isArray(json && json.data) ? json.data : []).map((m) => m && m.id).filter(Boolean));
+        const json = await res.json<RespuestaListaModelos>();
+        const ids = new Set((Array.isArray(json && json.data) ? json.data! : []).map((m) => m && m.id).filter(Boolean) as string[]);
         cache.ids = ids;
         cache.expiresAt = now + ttl;
         return ids;
@@ -581,8 +647,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (provider === 'openrouter') {
         const res = await fetchWithTimeout(OPENROUTER_MODELS_URL, { method: 'GET' }, 7000);
         if (!res.ok) return cache.ids;
-        const json = await res.json();
-        const ids = new Set((Array.isArray(json && json.data) ? json.data : []).map((m) => m && m.id).filter(Boolean));
+        const json = await res.json<RespuestaListaModelos>();
+        const ids = new Set((Array.isArray(json && json.data) ? json.data! : []).map((m) => m && m.id).filter(Boolean) as string[]);
         cache.ids = ids;
         cache.expiresAt = now + ttl;
         return ids;
@@ -593,17 +659,17 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return null;
   }
 
-  async function invokeOpenAICompatible(route, reqPayload, env) {
+  async function invokeOpenAICompatible(route: RutaModelo, reqPayload: PayloadRuta, env: Env): Promise<ResultadoRuta> {
     const isGroq = route.proveedor === 'groq';
     const isOpenRouter = route.proveedor === 'openrouter';
     const apiKey = isGroq ? env.GROQ_API_KEY : isOpenRouter ? env.OPENROUTER_API_KEY : '';
     if (!apiKey) {
-      const err = new Error('MISSING_SECRET');
+      const err: ErrorConEstado = new Error('MISSING_SECRET');
       err.code = 'MISSING_SECRET';
       throw err;
     }
 
-    const headers = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`
     };
@@ -612,14 +678,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       headers['X-Title'] = 'Pancha MONCON';
     }
 
-    const userContent = reqPayload.imagen
+    const userContent: string | ParteContenido[] = reqPayload.imagen
       ? [
           { type: 'text', text: reqPayload.prompt },
           { type: 'image_url', image_url: { url: reqPayload.imagen } }
         ]
       : reqPayload.prompt;
 
-    let messages = [];
+    let messages: MensajeProveedor[] = [];
     if (Array.isArray(reqPayload.messages) && reqPayload.messages.length && !reqPayload.imagen) {
       // Conversación del chat con roles nativos (assistant.tool_calls / tool).
       messages = reqPayload.messages.map((m) => ({ ...m }));
@@ -631,7 +697,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       messages.push({ role: 'user', content: userContent });
     }
 
-    const body = {
+    const body: CuerpoChatCompletions = {
       model: route.modelo,
       messages,
       temperature: Math.min(0.1, Math.max(0, Number(reqPayload.temperatura ?? 0.05))),
@@ -653,22 +719,22 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
     const timeoutMs = Number(env.ROUTE_TIMEOUT_MS || 8000);
     const res = await fetchWithTimeout(
-      route.endpoint,
+      route.endpoint!,
       { method: 'POST', headers, body: JSON.stringify(body) },
       timeoutMs
     );
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      const err = new Error(`HTTP_${res.status}`);
+      const err: ErrorConEstado = new Error(`HTTP_${res.status}`);
       err.httpStatus = res.status;
       err.detail = errText.slice(0, 200);
       throw err;
     }
 
-    const data = await res.json();
+    const data = await res.json<RespuestaChatCompletions>();
     if (data && data.error) {
-      const err = new Error('PROVIDER_ERROR');
+      const err: ErrorConEstado = new Error('PROVIDER_ERROR');
       err.httpStatus = Number(data.error.code) || 502;
       err.detail = String(data.error.message || '').slice(0, 200);
       throw err;
@@ -696,7 +762,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
 
     if (!content) {
-      const err = new Error('EMPTY_CONTENT');
+      const err: ErrorConEstado = new Error('EMPTY_CONTENT');
       err.code = 'EMPTY_CONTENT';
       throw err;
     }
@@ -704,38 +770,38 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return { mode: 'text', content };
   }
 
-  async function invokeWorkersAI(route, reqPayload, env) {
+  async function invokeWorkersAI(route: RutaModelo, reqPayload: PayloadRuta, env: Env): Promise<ResultadoRuta> {
     if (!env.AI || typeof env.AI.run !== 'function') {
-      const err = new Error('NO_AI_BINDING');
+      const err: ErrorConEstado = new Error('NO_AI_BINDING');
       err.code = 'NO_AI_BINDING';
       throw err;
     }
 
     const conTools = Array.isArray(reqPayload.tools) && reqPayload.tools.length > 0 && route.soportaTools;
-    const conversacion = Array.isArray(reqPayload.messages) && reqPayload.messages.length
+    const conversacion: MensajeChat[] = Array.isArray(reqPayload.messages) && reqPayload.messages.length
       ? reqPayload.messages
-      : [...(reqPayload.systemPrompt ? [{ role: 'system', content: reqPayload.systemPrompt }] : []), { role: 'user', content: reqPayload.prompt }];
-    let payload;
+      : [...(reqPayload.systemPrompt ? [{ role: 'system' as const, content: reqPayload.systemPrompt }] : []), { role: 'user' as const, content: reqPayload.prompt }];
+    let payload: PayloadWorkersAI;
     if (route.formato === 'chat') {
       // Modelos con formato chat-completions (p. ej. GLM-4.7-Flash): messages + tools OpenAI.
       payload = { messages: conversacion, max_tokens: reqPayload.maxTokens ?? 1600, temperature: 0.2 };
       if (conTools) {
-        payload.tools = reqPayload.tools;
-        payload.tool_choice = reqPayload.tool_choice || 'auto';
+        (payload as PayloadWorkersAIChat).tools = reqPayload.tools;
+        (payload as PayloadWorkersAIChat).tool_choice = reqPayload.tool_choice || 'auto';
       }
     } else {
       // gpt-oss: formato Responses (input con function_call / function_call_output).
       payload = { input: aEntradaResponses(conversacion), reasoning: { effort: 'low' } };
-      if (conTools) payload.tools = aToolsResponses(reqPayload.tools);
+      if (conTools) (payload as PayloadWorkersAIResponses).tools = aToolsResponses(reqPayload.tools) as HerramientaResponses[];
     }
 
     const res = await env.AI.run(route.modelo, payload);
 
-    if (res && Array.isArray(res.tool_calls) && res.tool_calls.length) {
+    if (res && Array.isArray((res as RespuestaWorkersAIObjeto).tool_calls) && (res as RespuestaWorkersAIObjeto).tool_calls!.length) {
       return {
         mode: 'tool_calls',
-        toolCalls: res.tool_calls.map((c, i) => (c.function ? c : { id: c.id || `call_${i + 1}`, type: 'function', function: { name: c.name, arguments: typeof c.arguments === 'string' ? c.arguments : JSON.stringify(c.arguments || {}) } })),
-        content: typeof res.response === 'string' ? res.response : ''
+        toolCalls: (res as RespuestaWorkersAIObjeto).tool_calls!.map((c: LlamadaHerramientaWorkersAI, i: number): LlamadaHerramienta => (c.function ? c as LlamadaHerramienta : { id: c.id || `call_${i + 1}`, type: 'function', function: { name: c.name!, arguments: typeof c.arguments === 'string' ? c.arguments : JSON.stringify(c.arguments || {}) } })),
+        content: typeof (res as RespuestaWorkersAIObjeto).response === 'string' ? (res as RespuestaWorkersAIObjeto).response! : ''
       };
     }
 
@@ -745,20 +811,20 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     } else if (res && typeof res.response === 'string') {
       content = res.response.trim();
     } else if (res && Array.isArray(res.output)) {
-      const toolCalls = [];
-      const texts = [];
+      const toolCalls: LlamadaHerramienta[] = [];
+      const texts: string[] = [];
       for (const item of res.output) {
         if (!item) continue;
         if (item.type === 'function_call') {
           toolCalls.push({
             id: item.call_id || item.id || 'call_1',
             type: 'function',
-            function: { name: item.name, arguments: item.arguments || '{}' }
+            function: { name: item.name!, arguments: item.arguments || '{}' }
           });
         }
         if (Array.isArray(item.content)) {
           for (const part of item.content) {
-            if (part && (part.text || part.output_text)) texts.push(part.text || part.output_text);
+            if (part && (part.text || part.output_text)) texts.push((part.text || part.output_text)!);
           }
         } else if (typeof item.text === 'string') {
           texts.push(item.text);
@@ -779,14 +845,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     }
 
     if (!content) {
-      const err = new Error('EMPTY_CONTENT');
+      const err: ErrorConEstado = new Error('EMPTY_CONTENT');
       err.code = 'EMPTY_CONTENT';
       throw err;
     }
     return { mode: 'text', content };
   }
 
-  function classifyErrorStatus(err) {
+  function classifyErrorStatus(err: ErrorConEstado | null | undefined): { estado: string; httpStatus: number; detalle: string } {
     if (!err) return { estado: 'error', httpStatus: 0, detalle: 'Error desconocido' };
     if (err.name === 'AbortError') return { estado: 'timeout', httpStatus: 0, detalle: 'Tiempo de espera agotado' };
     if (err.httpStatus) {
@@ -797,12 +863,12 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return { estado: err.code || 'error', httpStatus: 0, detalle: String(err.message || 'error') };
   }
 
-  async function executeRoute(route, reqPayload, env) {
+  async function executeRoute(route: RutaModelo, reqPayload: PayloadRuta, env: Env): Promise<ResultadoRuta> {
     if (route.proveedor === 'workers_ai') return invokeWorkersAI(route, reqPayload, env);
     return invokeOpenAICompatible(route, reqPayload, env);
   }
 
-  async function handleAnalizar(request, env, authInfo, origin) {
+  async function handleAnalizar(request: Request, env: Env, authInfo: AuthOk, origin: string): Promise<Response> {
     const rl = await checkRateLimit(authInfo.uid, env);
     if (!rl.allowed) {
       return jsonResponse(
@@ -813,8 +879,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       );
     }
 
-    let body;
-    try { body = await request.json(); } catch (_) {
+    let body: CuerpoAnalizar;
+    try { body = await request.json<CuerpoAnalizar>(); } catch (_) {
       return jsonResponse({ ok: false, errorCode: 'INVALID_JSON_BODY' }, 400, origin);
     }
 
@@ -829,7 +895,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
     const imagen = body.imagen ? String(body.imagen) : '';
     const expectJson = body.expectJson !== false;
-    const reqPayload = {
+    const reqPayload: PayloadRuta = {
       especialista: String(body.especialista || 'vibraciones'),
       prompt,
       systemPrompt: String(body.systemPrompt || ''),
@@ -848,7 +914,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       fetchProviderModels('openrouter', env, forceRefresh)
     ]);
 
-    const attempts = [];
+    const attempts: IntentoRuta[] = [];
     const now = nowFn();
     const cooldownMs = Number(env.COOLDOWN_429_MS || 600000);
 
@@ -916,7 +982,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         );
       } catch (err) {
         const latenciaMs = Math.max(1, nowFn() - t0);
-        const info = classifyErrorStatus(err);
+        const info = classifyErrorStatus(err as ErrorConEstado);
         if (info.httpStatus === 429) cooldown429Until.set(route.id, nowFn() + cooldownMs);
         else if (info.httpStatus === 404) disabled404Routes.add(route.id);
         attempts.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, estado: info.estado, latenciaMs });
@@ -931,13 +997,13 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     );
   }
 
-  async function handleDiagnostico(request, env, authInfo, origin) {
+  async function handleDiagnostico(request: Request, env: Env, authInfo: AuthOk, origin: string): Promise<Response> {
     if (authInfo.role !== 'administrador') {
       return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
     }
 
-    let body = {};
-    try { body = await request.json(); } catch (_) {}
+    let body: { includeVision?: boolean } = {};
+    try { body = await request.json<{ includeVision?: boolean }>(); } catch (_) {}
 
     const includeVision = body.includeVision !== false;
     disabled404Routes.clear();
@@ -947,7 +1013,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     ]);
 
     const cascade = getConfiguredCascade(env);
-    const results = [];
+    const results: Array<{ id: string; proveedor: string; modelo: string; soportaVision: boolean; estado: string; latenciaMs: number; detalle: string }> = [];
 
     for (const route of cascade) {
       if (route.proveedor === 'groq' && groqModels && !groqModels.has(route.modelo)) {
@@ -975,7 +1041,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: jsonStr ? 'OK' : 'JSON_INVALIDO', latenciaMs, detalle: jsonStr ? 'Respuesta JSON válida' : 'Respondió sin JSON válido' });
       } catch (err) {
         const latenciaMs = Math.max(1, nowFn() - t0);
-        const info = classifyErrorStatus(err);
+        const info = classifyErrorStatus(err as ErrorConEstado);
         results.push({ id: route.id, proveedor: route.proveedor, modelo: route.modelo, soportaVision: Boolean(route.soportaVision), estado: info.estado, latenciaMs, detalle: info.detalle });
       }
     }
@@ -983,19 +1049,19 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     return jsonResponse({ ok: true, timestamp: nowFn(), rutas: results }, 200, origin);
   }
 
-  function isReviewerRole(role) {
+  function isReviewerRole(role: string): boolean {
     return role === 'administrador' || role === 'analista';
   }
 
-  async function handleAutonomia(request, env, authInfo, origin) {
+  async function handleAutonomia(request: Request, env: Env, authInfo: AuthOk, origin: string): Promise<Response> {
     if (authInfo.role !== 'administrador') {
       return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
     }
-    const body = await request.json().catch(() => null);
+    const body = await request.json<{ autonomiaActiva?: unknown }>().catch(() => null);
     if (!body || typeof body.autonomiaActiva !== 'boolean') {
       return jsonResponse({ ok: false, errorCode: 'INVALID_AUTONOMIA_PAYLOAD' }, 400, origin);
     }
-    const payload = {
+    const payload: NodoConfigAutonomia = {
       autonomiaActiva: body.autonomiaActiva,
       actualizadoEn: { '.sv': 'timestamp' },
       actualizadoPor: authInfo.email || authInfo.uid,
@@ -1005,7 +1071,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       await rtdbRequest(env, 'configuracion_ia/pancha/autonomia', 'PATCH', payload);
       return jsonResponse({ ok: true, autonomiaActiva: body.autonomiaActiva }, 200, origin);
     } catch (err) {
-      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+      return jsonResponse({ ok: false, errorCode: (err as Error).message || 'RTDB_WRITE_FAILED' }, 502, origin);
     }
   }
 
@@ -1021,26 +1087,26 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     'alarmas_estado_v2'
   ]);
 
-  async function actualizarMetricaAutonomia(env, tipoRaw, aprobado) {
+  async function actualizarMetricaAutonomia(env: Env, tipoRaw: unknown, aprobado: boolean): Promise<void> {
     const tipo = sanitizeRtdbKey(tipoRaw || 'general');
     if (!tipo) return;
-    const actual = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
+    const actual: NodoMetricaAutonomia | null = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
     const { metrica } = registrarResultadoDecision(actual || {}, aprobado);
     if (actual && actual.precisionTerreno) metrica.precisionTerreno = actual.precisionTerreno;
     await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'PUT', metrica);
   }
 
-  async function handlePropuestaDecision(request, env, authInfo, origin, decision) {
+  async function handlePropuestaDecision(request: Request, env: Env, authInfo: AuthOk, origin: string, decision: 'APROBADA' | 'RECHAZADA'): Promise<Response> {
     if (!isReviewerRole(authInfo.role)) {
       return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
     }
-    const body = await request.json().catch(() => null);
+    const body = await request.json<{ id?: unknown; motivo?: unknown; horas?: unknown }>().catch(() => null);
     const id = sanitizeRtdbKey(body && body.id);
     if (!id) {
       return jsonResponse({ ok: false, errorCode: 'MISSING_PROPUESTA_ID' }, 400, origin);
     }
     try {
-      const actual = await rtdbRequest(env, `pancha_propuestas/${id}`, 'GET');
+      const actual: NodoPropuesta | null = await rtdbRequest(env, `pancha_propuestas/${id}`, 'GET');
       if (!actual) {
         return jsonResponse({ ok: false, errorCode: 'PROPUESTA_NOT_FOUND' }, 404, origin);
       }
@@ -1064,7 +1130,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
       // Nivel 3 real: si la propuesta define nodoDestino seguro y payload `despues`, aplica el cambio atómicamente guardando `estadoAnterior`
       let rutaDestino = actual.rutaDestino || `pancha_propuestas/${id}`;
-      let estadoAnterior;
+      let estadoAnterior: unknown;
       let aplicadaEnProduccion = false;
 
       if (actual.nodoDestino && actual.despues !== undefined) {
@@ -1088,7 +1154,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       }
 
       const accionId = sanitizeRtdbKey(`acc_${id}_${nowFn()}`);
-      const accionRecord = {
+      const accionRecord: NodoAccion = {
         id: accionId,
         propuestaId: id,
         mh: actual.mh || '',
@@ -1112,21 +1178,21 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       await actualizarMetricaAutonomia(env, actual.tipo, true).catch(() => null);
       return jsonResponse({ ok: true, id, estado: 'APROBADA', accionId, rutaDestino, aplicadaEnProduccion }, 200, origin);
     } catch (err) {
-      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+      return jsonResponse({ ok: false, errorCode: (err as Error).message || 'RTDB_WRITE_FAILED' }, 502, origin);
     }
   }
 
-  async function handleAccionDeshacer(request, env, authInfo, origin) {
+  async function handleAccionDeshacer(request: Request, env: Env, authInfo: AuthOk, origin: string): Promise<Response> {
     if (!isReviewerRole(authInfo.role)) {
       return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
     }
-    const body = await request.json().catch(() => null);
+    const body = await request.json<{ id?: unknown; motivo?: unknown; horas?: unknown }>().catch(() => null);
     const id = sanitizeRtdbKey(body && body.id);
     if (!id) {
       return jsonResponse({ ok: false, errorCode: 'MISSING_ACCION_ID' }, 400, origin);
     }
     try {
-      const accion = await rtdbRequest(env, `pancha_acciones/${id}`, 'GET');
+      const accion: NodoAccion | null = await rtdbRequest(env, `pancha_acciones/${id}`, 'GET');
       if (!accion) {
         return jsonResponse({ ok: false, errorCode: 'ACCION_NOT_FOUND' }, 404, origin);
       }
@@ -1154,15 +1220,15 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       await actualizarMetricaAutonomia(env, accion.tipo, false).catch(() => null);
       return jsonResponse({ ok: true, id, estado: 'DESHECHA' }, 200, origin);
     } catch (err) {
-      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+      return jsonResponse({ ok: false, errorCode: (err as Error).message || 'RTDB_WRITE_FAILED' }, 502, origin);
     }
   }
 
-  async function handleAlarmaEstado(request, env, authInfo, origin, action) {
+  async function handleAlarmaEstado(request: Request, env: Env, authInfo: AuthOk, origin: string, action: 'SUPRIMIR' | 'RECONOCER'): Promise<Response> {
     if (!isReviewerRole(authInfo.role)) {
       return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
     }
-    const body = await request.json().catch(() => null);
+    const body = await request.json<{ id?: unknown; motivo?: unknown; horas?: unknown }>().catch(() => null);
     const id = sanitizeRtdbKey(body && body.id);
     if (!id) {
       return jsonResponse({ ok: false, errorCode: 'MISSING_ALARMA_ID' }, 400, origin);
@@ -1183,7 +1249,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           suprimidaPor: actor,
           suprimidaPorUid: authInfo.uid,
           suprimidaEn: { '.sv': 'timestamp' }
-        });
+        } satisfies ParcheAlarmaEstado);
         return jsonResponse({ ok: true, id, estado: 'SUPRIMIDA', suprimidaHasta }, 200, origin);
       }
 
@@ -1192,14 +1258,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         reconocidaPor: actor,
         reconocidaPorUid: authInfo.uid,
         reconocidaEn: { '.sv': 'timestamp' }
-      });
+      } satisfies ParcheAlarmaEstado);
       return jsonResponse({ ok: true, id, estado: 'ACTIVA_REC' }, 200, origin);
     } catch (err) {
-      return jsonResponse({ ok: false, errorCode: err.message || 'RTDB_WRITE_FAILED' }, 502, origin);
+      return jsonResponse({ ok: false, errorCode: (err as Error).message || 'RTDB_WRITE_FAILED' }, 502, origin);
     }
   }
 
-  function storeServicio(env) {
+  function storeServicio(env: Env): StoreRtdb {
     return {
       read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
       write: (p, val) => rtdbRequest(env, p, 'PUT', val),
@@ -1216,8 +1282,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
   }
 
   // Ronda programada (cron): ciclo autónomo + brief de turno + aviso + memoria.
-  async function rondaProgramada(env, { ahora = new Date(nowFn()), forzar = false } = {}) {
-    const memorizar = async ({ especialista, resumen }) => {
+  async function rondaProgramada(env: Env, { ahora = new Date(nowFn()), forzar = false }: { ahora?: Date; forzar?: boolean } = {}): Promise<ResultadoRonda> {
+    const memorizar = async ({ especialista, resumen }: EntradaMemoria) => {
       if (!env.PANCHA_AGENT || typeof env.PANCHA_AGENT.idFromName !== 'function') return null;
       const stub = env.PANCHA_AGENT.get(env.PANCHA_AGENT.idFromName('PLANTA'));
       return stub.fetch('https://pancha-agent/memorizar', {
@@ -1230,12 +1296,12 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       store: storeServicio(env),
       ahora,
       forzar,
-      notificar: (msg) => enviarAvisoNtfy(env, msg),
+      notificar: (msg: AvisoNtfy) => enviarAvisoNtfy(env, msg),
       memorizar
     });
   }
 
-  async function fetchHandler(request, env = {}) {
+  async function fetchHandler(request: Request, env: Env = {}): Promise<Response> {
     const url = new URL(request.url);
     const origin = resolveAllowedOrigin(request, env);
 
@@ -1252,7 +1318,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     if (request.method === 'POST' && url.pathname === '/api/pancha/mcp') {
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
-      const body = await request.json().catch(() => ({}));
+      const body = await request.json<{ jsonrpc?: string; id?: unknown; method?: string; params?: { name?: unknown; arguments?: ArgsHerramienta } }>().catch((): { id?: unknown; method?: string; params?: { name?: unknown; arguments?: ArgsHerramienta } } => ({}));
       if (body.method === 'tools/list') {
         return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, result: { tools: CATALOGO_HERRAMIENTAS_MCP } }, 200, origin);
       }
@@ -1260,7 +1326,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         const params = body.params || {};
         const toolName = String(params.name || '').trim();
         const args = params.arguments || {};
-        const store = {
+        const store: StoreRtdb = {
           read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
           write: (p, val) => rtdbRequest(env, p, 'PUT', val),
           queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
@@ -1273,10 +1339,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
             limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
           }).catch(() => null)
         };
-        const cfgAuto = await store.read('configuracion_ia/pancha/autonomia');
-        const cfgMatrix = await store.read('configuracion_ia/pancha/autonomiaConfig');
+        const cfgAuto: NodoConfigAutonomia | null = await store.read('configuracion_ia/pancha/autonomia');
+        const cfgMatrix: NodoMatrizAutonomia | null = await store.read('configuracion_ia/pancha/autonomiaConfig');
         const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
-        const roleMatrix = (cfgMatrix && cfgMatrix[authInfo.role]) || {};
+        const roleMatrix: MatrizRol = (cfgMatrix && cfgMatrix[authInfo.role]) || {};
         const nivelMaximo = Number.isFinite(Number(roleMatrix[toolName]))
           ? Number(roleMatrix[toolName])
           : (authInfo.role === 'usuario' ? 0 : 2);
@@ -1298,8 +1364,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       const rl = await checkRateLimit(authInfo.uid, env);
       if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin);
-      const body = await request.json().catch(() => ({}));
-      const store = {
+      const body = await request.json<CuerpoAgente>().catch((): CuerpoAgente => ({}));
+      const store: StoreRtdb = {
         read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
         write: (p, val) => rtdbRequest(env, p, 'PUT', val),
         queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
@@ -1316,13 +1382,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (directo) {
         return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
       }
-      const [cfgAuto, cfgMatrix] = await Promise.all([
+      const [cfgAuto, cfgMatrix]: [NodoConfigAutonomia | null, NodoMatrizAutonomia | null] = await Promise.all([
         store.read('configuracion_ia/pancha/autonomia'),
         store.read('configuracion_ia/pancha/autonomiaConfig')
       ]);
       const autonomiaActiva = cfgAuto && typeof cfgAuto.autonomiaActiva === 'boolean' ? cfgAuto.autonomiaActiva : true;
       const roleMatrix = (cfgMatrix && cfgMatrix[authInfo.role]) || null;
-      const out = await ejecutarFlujoAgente({
+      // `out` ya trae ok: true; la respuesta lo repite delante (mismo resultado).
+      const out: Omit<SalidaFlujoAgente, 'ok'> & { ok?: true } = await ejecutarFlujoAgente({
         prompt: String(body.prompt || ''),
         modulo: String(body.modulo || ''),
         mh: String(body.mh || ''),
@@ -1357,14 +1424,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (authInfo.role !== 'administrador') {
         return jsonResponse({ ok: false, errorCode: 'ADMIN_ONLY' }, 403, origin);
       }
-      const body = await request.json().catch(() => null);
+      const body = await request.json<{ tipo?: unknown; nivel?: unknown }>().catch(() => null);
       const tipo = sanitizeRtdbKey(body && body.tipo);
       const nivel = Number(body && body.nivel);
       if (!tipo || ![2, 3, 4].includes(nivel)) {
         return jsonResponse({ ok: false, errorCode: 'INVALID_NIVEL_PAYLOAD' }, 400, origin);
       }
-      const actual = (await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null)) || {};
-      const next = {
+      const actual: NodoMetricaAutonomia = (await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null)) || {};
+      const next: NodoMetricaAutonomia = {
         ...actual,
         nivelActual: nivel,
         propuestaSubidaNivel: false,
@@ -1403,7 +1470,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
-      const body = await request.json().catch(() => ({}));
+      const body = await request.json<CuerpoFeedback>().catch((): CuerpoFeedback => ({}));
       const tipo = sanitizeRtdbKey(body.tipo || 'general');
       const voto = String(body.voto || '').toLowerCase(); // 'util' | 'no_util' | 'corregir'
       const mh = sanitizeRtdbKey(body.mh || '').toUpperCase();
@@ -1415,12 +1482,12 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const accionId = sanitizeRtdbKey(body.accionId || body.propuestaId || '');
       const modoFallaReal = String(body.modoFallaReal || '').trim().slice(0, 200);
 
-      const metricaActual = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
+      const metricaActual: NodoMetricaAutonomia | null = await rtdbRequest(env, `pancha_metricas_autonomia_v1/${tipo}`, 'GET').catch(() => null);
       const esAcierto = resultadoIntervencion ? resultadoIntervencion === 'confirmada' : voto === 'util';
       const { metrica, evaluacion } = registrarResultadoDecision(metricaActual || {}, esAcierto);
 
       if (resultadoIntervencion) {
-        const prevPt = (metricaActual && metricaActual.precisionTerreno) || {};
+        const prevPt: Partial<NonNullable<NodoMetricaAutonomia['precisionTerreno']>> = (metricaActual && metricaActual.precisionTerreno) || {};
         const confirmadas = Number(prevPt.confirmadas || 0) + (resultadoIntervencion === 'confirmada' ? 1 : 0);
         const falsasAlarmas = Number(prevPt.falsasAlarmas || 0) + (resultadoIntervencion === 'falsa_alarma' ? 1 : 0);
         const otroModoFalla = Number(prevPt.otroModoFalla || 0) + (resultadoIntervencion === 'otro_modo_falla' ? 1 : 0);
@@ -1440,7 +1507,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (mh && (correccion || resultadoIntervencion)) {
         const memId = sanitizeRtdbKey(`fb_${nowFn()}`);
         await rtdbRequest(env, `pancha_memoria/${mh}/${memId}`, 'PUT', {
-          tipo: resultadoIntervencion ? 'post_intervencion' : 'correccion',
+          tipo: resultadoIntervencion ? 'post_intervencion' as const : 'correccion' as const,
           voto: voto || (esAcierto ? 'util' : 'no_util'),
           resultadoIntervencion: resultadoIntervencion || null,
           modoFallaReal: modoFallaReal || null,
@@ -1449,7 +1516,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           correccion,
           autor: authInfo.email || authInfo.uid,
           cuando: { '.sv': 'timestamp' }
-        });
+        } satisfies NodoMemoriaFeedback);
       }
       return jsonResponse({ ok: true, metrica, evaluacion, resultadoIntervencion: resultadoIntervencion || null }, 200, origin);
     }
@@ -1457,7 +1524,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
-      const store = {
+      const store: StoreRtdb = {
         read: (p) => rtdbRequest(env, p, 'GET').catch(() => null),
         write: (p, val) => rtdbRequest(env, p, 'PUT', val),
         queryByChild: (p, child, value) => rtdbRequest(env, p, 'GET', undefined, {
@@ -1470,12 +1537,18 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
           limitToLast: limitToLast !== undefined ? String(limitToLast) : undefined
         }).catch(() => null)
       };
+      // BUG conservado a propósito (migración a TS sin cambiar comportamiento):
+      // en esta ruta no existen `body` ni `rl`, así que /ciclo-autonomo lanza
+      // ReferenceError antes de correr el ciclo. Ningún cliente la usa; la cron
+      // corre el ciclo por ejecutarRondaProgramada. Arreglarlo es decisión del dueño.
+      // @ts-expect-error -- `body` no está definido en esta ruta (ver arriba)
       const directo = await responderPreguntaCifraDirecta(body.prompt, store, ejecutarHerramientaMcp);
       if (directo) {
+        // @ts-expect-error -- `rl` no está definido en esta ruta (ver arriba)
         return jsonResponse({ ok: true, ...directo }, 200, origin, { 'X-RateLimit-Remaining': String(rl.remainingDay) });
       }
       const fechaHoyISO = new Date(nowFn() - 3 * 3600 * 1000).toISOString().slice(0, 10);
-      const [cfgAuto, cfgMatrix, activos, predictivos, hallazgos, resumenPrevio] = await Promise.all([
+      const [cfgAuto, cfgMatrix, activos, predictivos, hallazgos, resumenPrevio]: [NodoConfigAutonomia | null, NodoMatrizAutonomia | null, any, any, any, Partial<NodoResumenDiario> | null] = await Promise.all([
         store.read('configuracion_ia/pancha/autonomia'),
         store.read('configuracion_ia/pancha/autonomiaConfig'),
         store.read('activos_criticos'),
@@ -1518,15 +1591,15 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       const rl = await checkRateLimit(authInfo.uid, env);
       if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin);
-      const body = await request.json().catch(() => ({}));
-      const hechos = calcularHechosNormativos(body.mediciones || {});
+      const body = await request.json<CuerpoStream>().catch((): CuerpoStream => ({}));
+      const hechos = calcularHechosNormativos((body.mediciones || {}) as EntradaNormas);
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         async start(controller) {
-          const send = (ev, data) => controller.enqueue(encoder.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`));
+          const send = (ev: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`));
           send('hechos', { hechos, timestamp: nowFn() });
           try {
-            const reqPayload = {
+            const reqPayload: PayloadRuta = {
               especialista: body.especialista || 'vibraciones',
               equipo: body.equipo || '',
               prompt: body.prompt || '',
@@ -1534,10 +1607,14 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
               mediciones: body.mediciones || {},
               hechosFijos: hechos
             };
+            // BUG conservado a propósito: runCascade no existe en el Worker, así que
+            // /stream siempre termina con el evento `error` (ReferenceError) después de
+            // enviar `hechos`. Ningún cliente usa /stream. Arreglarlo es decisión del dueño.
+            // @ts-expect-error -- runCascade no está definido (ver arriba)
             const res = await runCascade(env, reqPayload);
             send('done', { ok: true, ...res, hechos });
           } catch (err) {
-            send('error', { ok: false, error: err && err.message ? err.message : 'STREAM_ERROR' });
+            send('error', { ok: false, error: err && (err as Error).message ? (err as Error).message : 'STREAM_ERROR' });
           } finally {
             controller.close();
           }
@@ -1566,7 +1643,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 }
 
 export class RateLimiterDO {
-  constructor(ctx, env) {
+  declare ctx: DurableObjectState;
+  declare env: Env;
+
+  constructor(ctx: DurableObjectState, env: Env) {
     this.ctx = ctx;
     this.env = env;
     this.ctx.blockConcurrencyWhile(async () => {
@@ -1582,11 +1662,11 @@ export class RateLimiterDO {
     });
   }
 
-  async fetch(request) {
+  async fetch(request: Request): Promise<Response> {
     if (request.method !== 'POST') {
       return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
     }
-    const { perMin = 12, perDay = 120, now = Date.now() } = await request.json().catch(() => ({}));
+    const { perMin = 12, perDay = 120, now = Date.now() } = await request.json<{ perMin?: number; perDay?: number; now?: number }>().catch((): { perMin?: number; perDay?: number; now?: number } => ({}));
     const minuteWindow = Math.floor(now / 60000);
     const dayKey = new Date(now).toISOString().slice(0, 10);
 
@@ -1645,7 +1725,10 @@ export class RateLimiterDO {
 }
 
 export class PanchaAgentDO {
-  constructor(ctx, env) {
+  declare ctx: DurableObjectState;
+  declare env: Env;
+
+  constructor(ctx: DurableObjectState, env: Env) {
     this.ctx = ctx;
     this.env = env;
     this.ctx.blockConcurrencyWhile(async () => {
@@ -1667,19 +1750,19 @@ export class PanchaAgentDO {
     });
   }
 
-  async fetch(request) {
+  async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/cache') {
       const key = String(url.searchParams.get('key') || '');
       const now = Number(url.searchParams.get('now') || Date.now());
       const rows = [...this.ctx.storage.sql.exec('SELECT payload, expires_at FROM diagnosis_cache WHERE mh_enfoque = ?', key)];
       if (rows.length && Number(rows[0].expires_at) > now) {
-        return Response.json({ hit: true, payload: JSON.parse(rows[0].payload) });
+        return Response.json({ hit: true, payload: JSON.parse(rows[0].payload as string) });
       }
       return Response.json({ hit: false });
     }
     if (request.method === 'POST' && url.pathname === '/cache') {
-      const { key = '', payload = null, ttlMs = 600000, now = Date.now() } = await request.json().catch(() => ({}));
+      const { key = '', payload = null, ttlMs = 600000, now = Date.now() } = await request.json<{ key?: string; payload?: unknown; ttlMs?: number; now?: number }>().catch((): { key?: string; payload?: unknown; ttlMs?: number; now?: number } => ({}));
       if (key && payload) {
         this.ctx.storage.sql.exec(
           `INSERT INTO diagnosis_cache (mh_enfoque, payload, expires_at) VALUES (?, ?, ?)
@@ -1692,7 +1775,7 @@ export class PanchaAgentDO {
       return Response.json({ ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/confirmar') {
-      const { id = 0, decisionAnalista = '', confirmadoTerreno = null } = await request.json().catch(() => ({}));
+      const { id = 0, decisionAnalista = '', confirmadoTerreno = null } = await request.json<{ id?: number; decisionAnalista?: string; confirmadoTerreno?: boolean | null }>().catch((): { id?: number; decisionAnalista?: string; confirmadoTerreno?: boolean | null } => ({}));
       this.ctx.storage.sql.exec(
         'UPDATE agent_memory SET decision_analista = ?, confirmado_terreno = ? WHERE id = ?',
         String(decisionAnalista),
@@ -1702,7 +1785,7 @@ export class PanchaAgentDO {
       return Response.json({ ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/memorizar') {
-      const { especialista = 'general', resumen = '', decisionAnalista = '', now = Date.now() } = await request.json().catch(() => ({}));
+      const { especialista = 'general', resumen = '', decisionAnalista = '', now = Date.now() } = await request.json<{ especialista?: string; resumen?: string; decisionAnalista?: string; now?: number }>().catch((): { especialista?: string; resumen?: string; decisionAnalista?: string; now?: number } => ({}));
       this.ctx.storage.sql.exec(
         'INSERT INTO agent_memory (especialista, resumen, decision_analista, creado_en) VALUES (?, ?, ?, ?)',
         String(especialista),
@@ -1723,26 +1806,32 @@ export class PanchaAgentDO {
 const defaultHandler = createPanchaWorkerHandler();
 
 export default {
-  fetch(request, env, ctx) {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return defaultHandler(request, env, ctx);
   },
-  async scheduled(event, env, ctx) {
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     // Hook Cron Trigger diario (08:00 Chile): recalcula kpis_portal_v1 si hay credenciales
     console.log('[Pancha Cron] Tick programado:', event.cron, new Date().toISOString());
     try {
       const hasAuth = Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON) || (String(env.DEV_MODE || '').toLowerCase() === 'true' && env.EMULATOR_AUTH_SECRET);
       if (!hasAuth) { console.warn('[Pancha Cron] Falta FIREBASE_SERVICE_ACCOUNT_JSON en el Worker: Panchita no puede leer la base.'); return; }
       const dbBase = String(env.FIREBASE_DB_URL || 'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com').replace(/\/+$/, '');
+      // BUG conservado a propósito (migración a TS sin cambiar comportamiento):
+      // getFirebaseServiceAccessToken vive dentro de createPanchaWorkerHandler, así
+      // que aquí no existe: esta línea lanza ReferenceError, el catch de abajo lo
+      // registra y la cron NO escribe kpis_portal_v1 (la ronda de turno sí corre).
+      // Arreglarlo cambiaría lo que escribe la cron: decisión del dueño.
+      // @ts-expect-error -- getFirebaseServiceAccessToken no está en este ámbito (ver arriba)
       const tok = await getFirebaseServiceAccessToken(env).catch(() => null);
       if (!tok) { console.warn('[Pancha Cron] La cuenta de servicio no entregó token: revisa FIREBASE_SERVICE_ACCOUNT_JSON.'); return; }
-      const readNode = async (n, params = null) => {
+      const readNode = async (n: string, params: Record<string, unknown> | null = null): Promise<any> => {
         const qs = new URLSearchParams({ access_token: tok });
         if (params) Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null) qs.set(k, String(v)); });
         const r = await fetch(`${dbBase}/${n}.json?${qs.toString()}`);
         return r.ok ? r.json() : null;
       };
       // Solo lectura de fuentes; misma ventana y reglas que ciclos.html y sensores-dynamox.html
-      const storeLectura = {
+      const storeLectura: StoreLectura = {
         read: (n) => readNode(n),
         queryRange: (n, { orderBy, startAt, limitToLast } = {}) => readNode(n, {
           orderBy: orderBy ? JSON.stringify(orderBy) : undefined,
@@ -1756,14 +1845,14 @@ export default {
         leerFuentesCiclos(storeLectura)
       ]);
       const mhRe = /^MH\d{3,6}[A-Z]?$/i;
-      const activosKeys = Object.entries(activos || {}).filter(([k]) => mhRe.test(k));
+      const activosKeys = Object.entries<NodoActivoCritico | null>(activos || {}).filter(([k]) => mhRe.test(k));
       const criticos = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'CRITICO').length;
       const alerta = activosKeys.filter(([, v]) => String((v && (v.criticidad || v.estado)) || '').toUpperCase() === 'ALERTA').length;
-      const hallAct = Object.values(hallazgos || {}).filter((h) => h && mhRe.test(String(h.equipo || '').trim()) && !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase()));
-      const hallEqs = new Set(hallAct.map((h) => String(h.equipo).trim().toUpperCase())).size;
+      const hallAct = Object.values<NodoHallazgo | null>(hallazgos || {}).filter((h) => h && mhRe.test(String(h.equipo || '').trim()) && !['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(String(h.estado || 'ACTIVO').toUpperCase()));
+      const hallEqs = new Set(hallAct.map((h) => String(h!.equipo).trim().toUpperCase())).size;
       const ciclo = calcularFueraDeCiclo(fuentesCiclos);
       const dyn = calcularDynamox(fuentesCiclos.dynamoxRaw);
-      const payload = {
+      const payload: NodoKpisPortal = {
         calculadoEn: new Date().toISOString(),
         criticosActivos: { valor: criticos, enAlerta: alerta, universo: 'activos_criticos', universoTotal: activosKeys.length, etiqueta: `${activosKeys.length} activos críticos` },
         hallazgosActivos: { valor: hallAct.length, equiposUnicos: hallEqs, universo: 'hallazgos_activos_registros', etiqueta: `${hallEqs} equipos con hallazgo activo` },
@@ -1787,14 +1876,14 @@ export default {
         body: JSON.stringify(payload)
       });
     } catch (err) {
-      console.warn('[Pancha Cron] Error recalculando kpis_portal_v1:', err && err.message ? err.message : err);
+      console.warn('[Pancha Cron] Error recalculando kpis_portal_v1:', err && (err as Error).message ? (err as Error).message : err);
     }
     // Ronda de turno: Panchita observa, propone, deja el brief y avisa si corresponde.
     try {
       const res = await defaultHandler.rondaProgramada(env, { ahora: new Date() });
       console.log('[Pancha Cron] Ronda:', JSON.stringify({ ok: res.ok, omitida: Boolean(res.omitida), motivo: res.motivo || '', decisiones: (res.decisiones || []).length, avisado: Boolean(res.avisado) }));
     } catch (err) {
-      console.warn('[Pancha Cron] Error en la ronda de turno:', err && err.message ? err.message : err);
+      console.warn('[Pancha Cron] Error en la ronda de turno:', err && (err as Error).message ? (err as Error).message : err);
     }
   }
 };

@@ -7,8 +7,8 @@ import {
   calcularHechosNormativos,
   validarRespuestaEstructurada,
   responderPreguntaCifraDirecta
-} from '../src/agentes/normas-calculo.js';
-import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.js';
+} from '../src/agentes/normas-calculo.ts';
+import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.ts';
 
 test('Bloque 2B: calcularHechosNormativos calcula ISO 20816, ISO 4406/ASTM D7720, NETA y confianza baja < 3 med.', () => {
   const hechos = calcularHechosNormativos({

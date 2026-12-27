@@ -4,10 +4,10 @@
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.js';
-import { responderPreguntaCifraDirecta } from '../src/agentes/normas-calculo.js';
-import { hoySantiagoIso } from '../src/agentes/kpis-compartidos.js';
-import { createPanchaWorkerHandler } from '../src/index.js';
+import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.ts';
+import { responderPreguntaCifraDirecta } from '../src/agentes/normas-calculo.ts';
+import { hoySantiagoIso } from '../src/agentes/kpis-compartidos.ts';
+import { createPanchaWorkerHandler } from '../src/index.ts';
 import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,

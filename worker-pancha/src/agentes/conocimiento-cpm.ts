@@ -5,7 +5,19 @@
 // y criterios internos de Mina Los Colorados para citar sección exacta.
 // ============================================================================
 
-export const CORPUS_CPM = [
+/** Documento del corpus técnico indexado. */
+export interface DocumentoCpm {
+  id: string;
+  fuente: string;
+  seccion: string;
+  texto: string;
+}
+
+export interface HitConocimiento extends DocumentoCpm {
+  score: number;
+}
+
+export const CORPUS_CPM: DocumentoCpm[] = [
   {
     id: 'cpm-iso-20816-3',
     fuente: 'Biblioteca Técnica · Vibraciones',
@@ -44,7 +56,7 @@ export const CORPUS_CPM = [
   }
 ];
 
-function tokenizar(txt) {
+function tokenizar(txt: unknown): string[] {
   return String(txt || '')
     .toLowerCase()
     .normalize('NFD')
@@ -53,7 +65,7 @@ function tokenizar(txt) {
     .filter((t) => t.length >= 2);
 }
 
-export function buscarConocimientoCpm(consulta, topK = 3, corpus = CORPUS_CPM) {
+export function buscarConocimientoCpm(consulta: unknown, topK = 3, corpus: DocumentoCpm[] = CORPUS_CPM): HitConocimiento[] {
   const qTokens = tokenizar(consulta);
   if (qTokens.length === 0) return [];
   const scored = corpus.map((doc) => {

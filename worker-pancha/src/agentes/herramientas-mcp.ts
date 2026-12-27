@@ -6,8 +6,103 @@
 // Ninguna herramienta de nivel 0 a 2 puede escribir en nodos de producción.
 // ============================================================================
 
-import { buscarConocimientoCpm } from './conocimiento-cpm.js';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './kpis-compartidos.js';
+import { buscarConocimientoCpm } from './conocimiento-cpm.ts';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './kpis-compartidos.ts';
+import type { Cita, MensajeChat, RegistroLibre, StoreRtdb } from '../tipos.ts';
+
+export type NivelAutonomia = 0 | 1 | 2 | 3 | 4;
+
+/** Herramienta del catálogo MCP (tools/list). */
+export interface EspecHerramientaMcp {
+  name: string;
+  nivel: NivelAutonomia;
+  description: string;
+  inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
+}
+
+/** Argumentos que aceptan las herramientas (cada una usa los suyos). */
+export interface ArgsHerramienta {
+  mh?: string;
+  limite?: number | string;
+  fecha?: string;
+  area?: string;
+  pms?: string;
+  punto?: string;
+  variable?: string;
+  fechaReferencia?: string;
+  tipoEquipo?: string;
+  consulta?: string;
+  topK?: number | string;
+  nodoDestino?: string;
+  clave?: string;
+  antes?: unknown;
+  despues?: unknown;
+  motivo?: string;
+  descripcion?: string;
+  resumen?: string;
+  norma?: string;
+  criticidad?: string;
+  [campo: string]: unknown;
+}
+
+export interface CacheLectura {
+  get(key: string): unknown;
+  set(key: string, value: unknown): void;
+  stats(): { entries: number };
+}
+
+export interface ResultadoCruce {
+  semana: string;
+  conteos: Record<string, number>;
+  [campo: string]: unknown;
+}
+
+export type CruzarCiclosSapFn = (
+  registros: unknown,
+  ordenes: unknown,
+  pms: string,
+  opciones: { fechaReferencia?: string }
+) => ResultadoCruce;
+
+export interface LimitesVibracion {
+  ab: number;
+  bc: number;
+  cd: number;
+  norma: string;
+  [campo: string]: unknown;
+}
+
+/** Contexto de ejecución de una herramienta. */
+export interface CtxHerramienta {
+  store: StoreRtdb;
+  autonomiaActiva?: boolean;
+  nivelMaximo?: number;
+  cache?: CacheLectura | null;
+  solicitante?: string;
+  modeloUsado?: string;
+  mensajes?: MensajeChat[];
+  ahoraMs?: number | null;
+  cruzarCiclosSapFn?: CruzarCiclosSapFn;
+  resolverLimitesFn?: (activo: RegistroLibre) => LimitesVibracion;
+  semanaPmsActivaFn?: () => string;
+}
+
+/**
+ * Resultado de una herramienta. `data` depende de la herramienta (ficha del
+ * equipo, conteos de ciclo, lista de hallazgos, propuesta creada...).
+ */
+export interface ResultadoHerramienta {
+  ok: boolean;
+  blocked?: boolean;
+  error?: string;
+  mensaje?: string;
+  data?: any;
+  citas?: Cita[];
+}
+
+export type PermisoHerramienta =
+  | { ok: false; error: string }
+  | { ok: true; spec: EspecHerramientaMcp };
 
 export const NIVELES_AUTONOMIA = {
   LEER: 0,
@@ -58,7 +153,13 @@ export const NODOS_PRODUCCION_PROTEGIDOS = new Set([
   'configuracion_ia'
 ]);
 
-export const TABLA_FMEA_DEFAULT = {
+export interface ModoFallaFmea {
+  modoFalla: string;
+  iso14224: string;
+  accion: string;
+}
+
+export const TABLA_FMEA_DEFAULT: Record<string, Record<string, ModoFallaFmea>> = {
   reductor: {
     axial_alta: { modoFalla: 'Desalineamiento o carga axial excesiva en engranajes/empuje', iso14224: 'FME-VIB-AX', accion: 'Verificar alineamiento y juego axial' },
     frecuencia_engrane: { modoFalla: 'Desgaste o picadura en dientes de engrane', iso14224: 'FME-GMF', accion: 'Inspección boroscópica y análisis de partículas Fe en aceite' },
@@ -90,7 +191,7 @@ export const NODOS_SEGUROS_NIVEL_2 = new Set([
   'pancha_resumen_diario'
 ]);
 
-export const CATALOGO_HERRAMIENTAS_MCP = [
+export const CATALOGO_HERRAMIENTAS_MCP: EspecHerramientaMcp[] = [
   { name: 'leerEquipo', nivel: 0, description: 'Lee ficha de un equipo MH desde activos_criticos y su memoria previa.', inputSchema: { type: 'object', properties: { mh: { type: 'string' } }, required: ['mh'] } },
   { name: 'historialMediciones', nivel: 0, description: 'Obtiene resumen numérico y últimas mediciones desde ciclos_registros_v2 para un MH.', inputSchema: { type: 'object', properties: { mh: { type: 'string' }, limite: { type: 'number' } }, required: ['mh'] } },
   { name: 'equiposFueraDeCiclo', nivel: 0, description: 'Cuenta y lista equipos MH fuera de ciclo (ciclo vencido) con la misma regla y universo que Control de Ciclos: ciclo de 28 d o el del área/cycleDays, Stand By excluido, sin medición aparte.', inputSchema: { type: 'object', properties: { area: { type: 'string' }, fecha: { type: 'string' } } } },
@@ -117,7 +218,7 @@ export function validarPermisoHerramienta({
   nivelMaximoPermitido = 2,
   autonomiaActiva = true,
   nodoDestino = ''
-}) {
+}: { toolName: string; nivelMaximoPermitido?: number; autonomiaActiva?: boolean; nodoDestino?: string }): PermisoHerramienta {
   if (ACCIONES_PROHIBIDAS_AUTO.has(toolName)) {
     return { ok: false, error: `Acción "${toolName}" bloqueada permanentemente para agentes autónomos.` };
   }
@@ -144,10 +245,10 @@ export function validarPermisoHerramienta({
   return { ok: true, spec };
 }
 
-export function crearCacheLectura(ttlMs = 30000) {
-  const store = new Map();
+export function crearCacheLectura(ttlMs = 30000): CacheLectura {
+  const store = new Map<string, { value: unknown; exp: number }>();
   return {
-    get(key) {
+    get(key: string) {
       const hit = store.get(key);
       if (!hit || hit.exp < Date.now()) {
         store.delete(key);
@@ -155,7 +256,7 @@ export function crearCacheLectura(ttlMs = 30000) {
       }
       return hit.value;
     },
-    set(key, value) {
+    set(key: string, value: unknown) {
       store.set(key, { value, exp: Date.now() + ttlMs });
     },
     stats() {
@@ -170,7 +271,7 @@ export function crearCacheLectura(ttlMs = 30000) {
  * @param {object} args
  * @param {object} ctx - { store, autonomiaActiva, nivelMaximo, cache, solicitante }
  */
-export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
+export async function ejecutarHerramientaMcp(toolName: string, args: ArgsHerramienta = {}, ctx: CtxHerramienta = {} as CtxHerramienta): Promise<ResultadoHerramienta> {
   const perm = validarPermisoHerramienta({
     toolName,
     nivelMaximoPermitido: ctx.nivelMaximo ?? 2,
@@ -184,7 +285,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
   const store = ctx.store; // Adaptador de lectura/escritura (RTDB o mock en tests)
   const cache = ctx.cache || null;
 
-  const cachedRead = async (cacheKey, loader) => {
+  const cachedRead = async (cacheKey: string, loader: () => Promise<any>): Promise<{ data: any; fromCache: boolean }> => {
     if (cache) {
       const hit = cache.get(cacheKey);
       if (hit !== undefined) return { data: hit, fromCache: true };
@@ -194,15 +295,15 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     return { data: val, fromCache: false };
   };
 
-  const queryByChild = async (node, child, value) => {
+  const queryByChild = async (node: string, child: string, value: unknown): Promise<any> => {
     if (typeof store.queryByChild === 'function') {
       return store.queryByChild(node, child, value);
     }
     const all = await store.read(node);
     if (!all || typeof all !== 'object') return {};
     const target = String(value).trim().toUpperCase();
-    const out = {};
-    for (const [k, v] of Object.entries(all)) {
+    const out: RegistroLibre = {};
+    for (const [k, v] of Object.entries(all as RegistroLibre)) {
       if (v && typeof v === 'object' && String(v[child] ?? '').trim().toUpperCase() === target) {
         out[k] = v;
       }
@@ -210,7 +311,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     return out;
   };
 
-  const calcularResumenSerie = (items = [], valField = 'valor') => {
+  const calcularResumenSerie = (items: RegistroLibre[] = [], valField = 'valor') => {
     const valid = items
       .map((it) => ({
         fecha: String(it.fecha || it.fechaIso || it.fe || it.fp || '').slice(0, 10),
@@ -273,15 +374,15 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     });
     const { data: dynV2 } = await cachedRead(`dynamox_v2:${mh}`, () => queryByChild('dynamox_lecturas_v2', 'equipo', mh));
 
-    const ciclosList = Object.values(rawV2 || {})
+    const ciclosList = Object.values<RegistroLibre>(rawV2 || {})
       .filter((r) => r && String(r.e || r.equipo || '').trim().toUpperCase() === mh)
       .sort((a, b) => String(a.fechaIso || a.fe || a.fp || '').localeCompare(String(b.fechaIso || b.fe || b.fp || '')));
     const ultimasCiclos = ciclosList.slice(-limite);
     const medidos = ciclosList.filter((r) => Number(r.r) === 1 || String(r.estado || '').toUpperCase() === 'MEDIDO');
     const ultimoCiclo = ciclosList[ciclosList.length - 1] || null;
 
-    const dynList = Object.values(dynV2 || {}).filter((d) => d && typeof d === 'object');
-    const porPunto = {};
+    const dynList = Object.values<RegistroLibre>(dynV2 || {}).filter((d) => d && typeof d === 'object');
+    const porPunto: Record<string, Array<{ fecha: string; valor: number; unidad: string }>> = {};
     for (const d of dynList) {
       const pto = String(d.punto || d.puntoMedicion || 'GENERAL').trim();
       if (!porPunto[pto]) porPunto[pto] = [];
@@ -294,7 +395,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
         });
       }
     }
-    const resumenPorPunto = {};
+    const resumenPorPunto: Record<string, ReturnType<typeof calcularResumenSerie>> = {};
     for (const [pto, pts] of Object.entries(porPunto)) {
       resumenPorPunto[pto] = calcularResumenSerie(pts, 'valor');
     }
@@ -352,7 +453,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
         if (byEq && Object.keys(byEq).length > 0) return byEq;
         return queryByChild('moncon_sensores_dynamox_v1', 'tagEquipo', mh);
       });
-      const list = Object.values(sensores || {}).filter((s) => s && typeof s === 'object');
+      const list = Object.values<RegistroLibre>(sensores || {}).filter((s) => s && typeof s === 'object');
       return {
         ok: true,
         data: { mh, totalSensores: list.length, sensores: list },
@@ -380,8 +481,8 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     const mh = String(args.mh || '').trim().toUpperCase();
     const { data: sapV2 } = await cachedRead(`sap_v2:${mh}`, () => queryByChild('sap_ordenes_v2', 'tagEquipo', mh));
     const { data: ciclosV2 } = await cachedRead(`ciclos_v2:${mh}`, () => queryByChild('ciclos_registros_v2', 'e', mh));
-    const ordenes = Object.values(sapV2 || {});
-    const registros = Object.values(ciclosV2 || {});
+    const ordenes = Object.values<RegistroLibre>(sapV2 || {});
+    const registros = Object.values<RegistroLibre>(ciclosV2 || {});
     const cruceFn = ctx.cruzarCiclosSapFn;
     if (typeof cruceFn === 'function') {
       const pms = String(args.pms || '').trim().toUpperCase();
@@ -400,7 +501,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     const puntoFiltro = String(args.punto || '').trim().toUpperCase();
     const variable = String(args.variable || 'valor').trim();
     const { data: dynV2 } = await cachedRead(`dynamox_v2:${mh}`, () => queryByChild('dynamox_lecturas_v2', 'equipo', mh));
-    const rawList = Object.values(dynV2 || {}).filter((d) => {
+    const rawList = Object.values<RegistroLibre>(dynV2 || {}).filter((d) => {
       if (!d || typeof d !== 'object') return false;
       if (puntoFiltro) {
         const pto = String(d.punto || d.puntoMedicion || '').trim().toUpperCase();
@@ -421,8 +522,8 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     const pms = String(args.pms || '').trim().toUpperCase();
     const { data: ciclosV2 } = await cachedRead(`ciclos_sem:${pms}`, () => queryByChild('ciclos_registros_v2', 'pms', pms));
     const { data: sapV2 } = await cachedRead(`sap_sem:${pms}`, () => queryByChild('sap_ordenes_v2', 'semanaPlanificada', pms));
-    const ciclosList = Object.values(ciclosV2 || {});
-    const sapList = Object.values(sapV2 || {});
+    const ciclosList = Object.values<RegistroLibre>(ciclosV2 || {});
+    const sapList = Object.values<RegistroLibre>(sapV2 || {});
     const ciclos = ciclosList.length ? ciclosList : (await cachedRead('ciclos_all', () => store.read('moncon_ciclos_records_v3'))).data;
     const sap = sapList.length ? sapList : (await cachedRead('sap_all', () => store.read('moncon_control_sap_v1'))).data;
     const cruceFn = ctx.cruzarCiclosSapFn;
@@ -445,7 +546,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
     const { data } = mh
       ? await cachedRead(`hallazgos:${mh}`, () => queryByChild('moncon_hallazgos_v4', 'equipo', mh))
       : await cachedRead('hallazgos_all', () => store.read('moncon_hallazgos_v4'));
-    const list = Object.values(data || {}).filter((h) => {
+    const list = Object.values<RegistroLibre>(data || {}).filter((h) => {
       if (!h || typeof h !== 'object') return false;
       if (mh && String(h.equipo || '').trim().toUpperCase() !== mh) return false;
       return true;
@@ -480,7 +581,7 @@ export async function ejecutarHerramientaMcp(toolName, args = {}, ctx = {}) {
 
   if (toolName === 'alarmasActivas') {
     const { data: hall } = await cachedRead('hallazgos_all', () => store.read('moncon_hallazgos_v4'));
-    const activas = Object.values(hall || {}).filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
+    const activas = Object.values<RegistroLibre>(hall || {}).filter((h) => h && String(h.estado || 'ACTIVO').toUpperCase() === 'ACTIVO');
     return { ok: true, data: activas, citas: [{ modulo: 'alarmas-isa18', registro: `${activas.length} activas`, norma: 'ANSI/ISA-18.2' }] };
   }
 

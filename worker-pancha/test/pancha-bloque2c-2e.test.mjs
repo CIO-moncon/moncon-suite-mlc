@@ -3,9 +3,9 @@
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarConocimientoCpm } from '../src/agentes/conocimiento-cpm.js';
-import { ordenarCascadaPorAciertos } from '../src/agentes/normas-calculo.js';
-import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.js';
+import { buscarConocimientoCpm } from '../src/agentes/conocimiento-cpm.ts';
+import { ordenarCascadaPorAciertos } from '../src/agentes/normas-calculo.ts';
+import { ejecutarHerramientaMcp } from '../src/agentes/herramientas-mcp.ts';
 
 test('Bloque 2D: buscarConocimientoCpm indexa criterios CPM y cita sección', async () => {
   const hits = buscarConocimientoCpm('ISO 20816 grupo 2 zona D', 2);

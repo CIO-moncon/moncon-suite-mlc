@@ -3,7 +3,7 @@
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPanchaWorkerHandler } from '../src/index.js';
+import { createPanchaWorkerHandler } from '../src/index.ts';
 
 function b64url(obj) {
   return Buffer.from(JSON.stringify(obj)).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');

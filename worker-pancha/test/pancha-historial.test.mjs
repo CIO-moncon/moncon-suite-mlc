@@ -12,8 +12,8 @@ import {
   HISTORIAL_MAX_TURNOS,
   HISTORIAL_MAX_CARACTERES_TURNO,
   HISTORIAL_MAX_CARACTERES_TOTAL
-} from '../src/agentes/historial-chat.js';
-import { ejecutarFlujoAgente } from '../src/agentes/orquestador.js';
+} from '../src/agentes/historial-chat.ts';
+import { ejecutarFlujoAgente } from '../src/agentes/orquestador.ts';
 
 function storeMemoria(initial = {}) {
   const db = structuredClone(initial);

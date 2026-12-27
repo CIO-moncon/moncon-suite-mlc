@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import {
   ejecutarHerramientaMcp,
   validarPermisoHerramienta
-} from '../src/agentes/herramientas-mcp.js';
+} from '../src/agentes/herramientas-mcp.ts';
 
 import {
   ejecutarFlujoAgente,
   aprobarYAplicarPropuesta,
   deshacerAccionPancha,
   generarResumenMatinal
-} from '../src/agentes/orquestador.js';
+} from '../src/agentes/orquestador.ts';
 
 import { cruzarCiclosSap } from '../../js/cruce-ciclos-sap.js';
 import {

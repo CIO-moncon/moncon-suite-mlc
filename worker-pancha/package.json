@@ -8,9 +8,12 @@
   "scripts": {
     "dev": "wrangler dev --var DEV_MODE:true",
     "deploy": "wrangler deploy",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "~5.9.3",
     "wrangler": "^3.100.0"
   }
 }

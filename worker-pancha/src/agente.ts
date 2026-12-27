@@ -9,10 +9,42 @@
 // - Las herramientas se ejecutan en el navegador (cero credenciales Firebase aquí).
 // ============================================================================
 
+import type { HerramientaOpenAI, LlamadaHerramienta, MensajeChat, MensajeRespuestaOpenAI, Proveedor, RespuestaChatCompletions } from './tipos.ts';
+
+/** Ruta de la cascada del ciclo /agente (sin endpoint: lo resuelve `llamarModelo`). */
+export interface RutaAgente {
+  id: string;
+  proveedor: Proveedor;
+  modelo: string;
+}
+
+/** Payload que recibe `llamarModelo` (formato chat completions). */
+export interface PayloadAgente {
+  messages: MensajeChat[];
+  tools: HerramientaOpenAI[];
+  tool_choice: 'auto';
+  temperature: number;
+}
+
+/** Respuesta del modelo: chat completions completo o solo el mensaje. */
+export type RespuestaModeloAgente = (RespuestaChatCompletions & { message?: MensajeRespuestaOpenAI }) | null | undefined;
+
+export type TurnoAgente =
+  | { ok: true; type: 'final'; paso: number; modelo: string; text: string }
+  | { ok: true; type: 'tool_call'; paso: number; modelo: string; calls: LlamadaHerramienta[] }
+  | { ok: false; type: 'error'; paso: number; errores: string[]; text: string };
+
+export interface OpcionesTurnoAgente {
+  messages?: MensajeChat[];
+  tools?: HerramientaOpenAI[];
+  paso?: number | string;
+  llamarModelo: (ruta: RutaAgente, payload: PayloadAgente) => Promise<RespuestaModeloAgente>;
+}
+
 export const MAX_PASOS_AGENTE = 6;
 export const MAX_MS_AGENTE = 25000;
 
-export const CASCADA_AGENTE = [
+export const CASCADA_AGENTE: RutaAgente[] = [
   { id: 'groq_gpt_oss_120b', proveedor: 'groq', modelo: 'openai/gpt-oss-120b' },
   { id: 'cf_workers_ai_gpt_oss_120b', proveedor: 'workers_ai', modelo: '@cf/openai/gpt-oss-120b' },
   { id: 'groq_qwen38_27b', proveedor: 'groq', modelo: 'qwen/qwen3.8-27b' },
@@ -35,7 +67,7 @@ export async function ejecutarTurnoAgente({
   tools = [],
   paso = 1,
   llamarModelo
-} = {}) {
+}: OpcionesTurnoAgente = {} as OpcionesTurnoAgente): Promise<TurnoAgente> {
   const pasoActual = Number(paso) || 1;
   if (pasoActual > MAX_PASOS_AGENTE) {
     return {
@@ -47,13 +79,13 @@ export async function ejecutarTurnoAgente({
     };
   }
 
-  const msgs = [
+  const msgs: MensajeChat[] = [
     { role: 'system', content: SYSTEM_PROMPT_AGENTE },
     ...(Array.isArray(messages) ? messages : [])
   ];
 
   const inicio = Date.now();
-  const errores = [];
+  const errores: string[] = [];
 
   for (const ruta of CASCADA_AGENTE) {
     if (Date.now() - inicio > MAX_MS_AGENTE) break;
@@ -65,7 +97,7 @@ export async function ejecutarTurnoAgente({
           tool_choice: 'auto',
           temperature: 0.1
         });
-        const msg = res?.choices?.[0]?.message || res?.message || {};
+        const msg: MensajeRespuestaOpenAI = res?.choices?.[0]?.message || res?.message || {};
         if (Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
           return {
             ok: true,
@@ -86,7 +118,7 @@ export async function ejecutarTurnoAgente({
         }
         break;
       } catch (err) {
-        errores.push(`${ruta.id}#${intento + 1}: ${err?.message || err}`);
+        errores.push(`${ruta.id}#${intento + 1}: ${(err as Error)?.message || err}`);
       }
     }
   }

@@ -18,7 +18,7 @@ import {
   calcularEstadoCiclos,
   resumirKpisCiclos
 } from '../js/ciclos-indice.js';
-import { leerFuentesCiclos, calcularFueraDeCiclo } from '../worker-pancha/src/agentes/kpis-compartidos.js';
+import { leerFuentesCiclos, calcularFueraDeCiclo } from '../worker-pancha/src/agentes/kpis-compartidos.ts';
 
 const HOY = '2026-12-19';
 

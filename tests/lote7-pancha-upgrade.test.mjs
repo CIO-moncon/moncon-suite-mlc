@@ -8,8 +8,8 @@ import {
   auditarCalidadDato,
   evaluarCorrelacionMultitecnica,
   calcularHechosNormativos
-} from '../worker-pancha/src/agentes/normas-calculo.js';
-import { ejecutarCicloAutonomo } from '../worker-pancha/src/agentes/autonomo.js';
+} from '../worker-pancha/src/agentes/normas-calculo.ts';
+import { ejecutarCicloAutonomo } from '../worker-pancha/src/agentes/autonomo.ts';
 import {
   ESPECIALISTAS_PANCHA,
   construirPromptUsuario,

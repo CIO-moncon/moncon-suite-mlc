@@ -7,7 +7,7 @@ import {
   CASCADA_AGENTE,
   MAX_PASOS_AGENTE,
   ejecutarTurnoAgente
-} from '../worker-pancha/src/agente.js';
+} from '../worker-pancha/src/agente.ts';
 
 test('Etapa B: cascada vigente (2026-12-26): gpt-oss-120b Groq -> gpt-oss-120b Workers AI -> qwen3.8-27b -> GLM-4.7-Flash, sin OpenRouter', () => {
   assert.equal(CASCADA_AGENTE.length, 4);
