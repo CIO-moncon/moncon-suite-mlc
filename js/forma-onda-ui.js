@@ -11,11 +11,11 @@ import { escapeHtml as esc, getChartTheme } from './utils.js?v=2026-12-22f';
 import { frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
 import { ETIQUETA_ESTADO } from './diagnostico-espectral.js?v=2026-12-26d';
 import { leerArchivoFormaOnda } from './forma-onda-lectores.js?v=2026-12-26a';
-import { analizarFormaOnda, generarSenalSintetica, TIPOS_SINTETICOS, reducirMinMax } from './workers/forma-onda-core.js?v=2026-12-26a';
+import { analizarFormaOnda, generarSenalSintetica, TIPOS_SINTETICOS, reducirMinMax } from './workers/forma-onda-core.js?v=2026-12-27a';
 import { guardarSenal, listarSenales, leerSenal, borrarSenal } from './forma-onda-almacen.js?v=2026-12-26a';
-import { diagnosticoFormaOnda, crearHerramientaFormaOnda } from './forma-onda-diagnostico.js?v=2026-12-26b';
+import { diagnosticoFormaOnda, crearHerramientaFormaOnda } from './forma-onda-diagnostico.js?v=2026-12-27a';
 
-const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-26a';
+const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-27a';
 const $ = (id) => document.getElementById(id);
 const estado = { canales: [], senal: null, resultado: null, opciones: null, diag: null, worker: null, pedido: 0 };
 let baseRod = null;

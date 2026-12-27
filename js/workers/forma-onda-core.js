@@ -343,11 +343,14 @@ export function espectrograma(x, fs, { nfft = 1024, maxCuadros = 320, maxFrecs =
     fft(re, im);
     tiempos[c] = (ini + N / 2) / fs;
     for (let f = 0; f < filas; f++) {
-      let m = 0;
+      // Compara potencias (re² + im²) y saca una sola raíz por grupo: Math.hypot por
+      // bin era la mitad del costo del STFT y el dB resultante es el mismo.
+      let m2 = 0;
       for (let k = f * grupo; k < Math.min(kMax + 1, (f + 1) * grupo); k++) {
-        const a = (2 * Math.hypot(re[k], im[k])) / sw;
-        if (a > m) m = a;
+        const p = re[k] * re[k] + im[k] * im[k];
+        if (p > m2) m2 = p;
       }
+      const m = (2 * Math.sqrt(m2)) / sw;
       const v = 20 * Math.log10(m + 1e-12);
       db[c * filas + f] = v;
       if (v > maxDb) maxDb = v;

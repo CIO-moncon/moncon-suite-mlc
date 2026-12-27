@@ -9,7 +9,7 @@
 // chat dice las mismas cifras que se ven. Funciones puras.
 // ============================================================================
 import { evaluarRodamiento, patronesEje, analizarEngrane, verificarVelocidad } from './diagnostico-espectral.js?v=2026-12-26d';
-import { picosPrincipales } from './workers/forma-onda-core.js?v=2026-12-26a';
+import { picosPrincipales } from './workers/forma-onda-core.js?v=2026-12-27a';
 
 const G = 9806.65; // mm/s² por g
 
