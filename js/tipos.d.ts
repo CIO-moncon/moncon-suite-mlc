@@ -242,6 +242,37 @@ declare namespace Moncon {
     probZonaD30d?: number | null;
   }
 
+  /**
+   * Rango RUL hasta zona D ya listo para mostrar (rangoRulDePrediccion en
+   * js/decision-rul.js): días descontados desde `actualizadoEn` de la corrida.
+   */
+  interface RangoRul {
+    p10: number;
+    p50: number;
+    p90: number | null;
+    /** Probabilidad (0–1) de llegar a zona D antes de 30 días. */
+    prob30: number | null;
+    modelo: 'lineal' | 'exponencial' | 'medido' | string;
+    confianza: string;
+    /** true si el modelo es 'medido' (ya está en zona D). */
+    superado: boolean;
+    antiguedadDias: number;
+    fuente: 'punto' | 'equipo';
+  }
+
+  /** anomaliaDetalle de resultados_predictivos_v1/{mh} (scripts/anomalia_dynamox.py). */
+  interface AnomaliaDetalle {
+    metodo?: string;
+    umbralZ?: number;
+    persistenciaDias?: number;
+    /** El rms ya está sobre la frontera B/C ISO del equipo. */
+    cruzaIsoBC?: boolean;
+    limiteBC?: number;
+    rmsUltimo?: number;
+    sensores?: Array<{ idSensor?: string; punto?: string; score?: number; anomalo?: boolean; desde?: string; variables?: string[]; diasBase?: number; ultimoDia?: string }>;
+    [k: string]: any;
+  }
+
   /** resultados_predictivos_v1/{mh}, escrito por scripts/predictivo_nocturno.py. */
   interface ResultadoPredictivo extends Omit<RulPunto, 'punto'> {
     mh?: CodigoMh;
@@ -255,6 +286,13 @@ declare namespace Moncon {
     puntos?: RulPunto[] | Record<string, RulPunto>;
     rulProbabilistico?: Record<string, any> | null;
     pronostico?: Record<string, any>;
+    /** Comportamiento anómalo Dynamox (fase 4): z robusto del último día (mayor de los sensores). */
+    anomaliaScore?: number | null;
+    /** aaaa-mm-dd del primer día anómalo; sin él no hay anomalía vigente. */
+    anomaliaDesde?: FechaIso | null;
+    /** 'rms' | 'temperatura' | 'aceleracion' (RTDB puede devolverlo como objeto {0:…}). */
+    anomaliaVariables?: string[] | Record<string, string> | null;
+    anomaliaDetalle?: AnomaliaDetalle | null;
     [k: string]: any;
   }
 }
