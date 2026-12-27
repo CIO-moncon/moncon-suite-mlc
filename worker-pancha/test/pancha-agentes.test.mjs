@@ -78,7 +78,7 @@ test('FASE 5 eval: MH fuera de ciclo 28d y NOTI sin CTEC (Control SAP / Ciclos)'
   assert.ok(res.observaciones.some((o) => o.includes('1 sin CTEC/adjunto')));
 });
 
-test('FASE 5 eval: tendencia vibracion cruza ISO 20816 -> crea borrador en pancha_propuestas sin tocar produccion', async () => {
+test('chat: tendencia vibracion cruza ISO 20816 -> sugiere un borrador SIN escribir nada en RTDB', async () => {
   const store = createMemoryStore({
     activos_criticos: { MH9010: { area: 'AREA 52', descripcion: 'Reductor planetario HPGR' } },
     moncon_hallazgos_v4: {}
@@ -98,15 +98,16 @@ test('FASE 5 eval: tendencia vibracion cruza ISO 20816 -> crea borrador en panch
 
   assert.equal(res.ok, true);
   assert.equal(res.especialista, 'vibraciones');
-  assert.equal(res.propuestasCreadas.length, 1);
-  assert.match(res.propuestasCreadas[0].norma, /ISO 20816-9/);
-  // Producción permanece INTACTA
+  assert.equal(res.propuestasCreadas.length, 0);
+  assert.equal(res.borradoresSugeridos.length, 1);
+  assert.match(res.borradoresSugeridos[0].norma, /ISO 20816-9/);
+  // Producción permanece INTACTA y el chat no escribe por su cuenta (ni propuestas ni memoria)
   assert.equal(Object.keys(store.raw.moncon_hallazgos_v4).length, 0);
-  // Memoria guardada por equipo
-  assert.ok(store.raw.pancha_memoria && store.raw.pancha_memoria.MH9010);
+  assert.equal(store.raw.pancha_propuestas, undefined);
+  assert.equal(store.raw.pancha_memoria, undefined);
 });
 
-test('FASE 5 eval: muestra de aceite critica (ISO 4406 + ASTM D7720) -> propuesta Nivel 2', async () => {
+test('chat: muestra de aceite critica (ISO 4406 + ASTM D7720) -> borrador sugerido, sin escribir', async () => {
   const store = createMemoryStore({
     activos_criticos: { MH9020: { area: 'AREA 61', tipo: 'Reductor' } },
     moncon_analisis_aceite_v1: {
@@ -125,8 +126,10 @@ test('FASE 5 eval: muestra de aceite critica (ISO 4406 + ASTM D7720) -> propuest
 
   assert.equal(res.ok, true);
   assert.equal(res.especialista, 'lubricacion');
-  assert.equal(res.propuestasCreadas.length, 1);
+  assert.equal(res.propuestasCreadas.length, 0);
+  assert.equal(res.borradoresSugeridos.length, 1);
   assert.equal(Object.keys(store.raw.moncon_hallazgos_v4).length, 0);
+  assert.equal(store.raw.pancha_propuestas, undefined);
 });
 
 test('FASE 5 seguridad: Nivel 0..2 y lista negra NO pueden escribir en nodos de produccion ni SAP', async () => {

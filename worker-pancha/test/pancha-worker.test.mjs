@@ -219,7 +219,7 @@ test('Failover ante 404, 429, timeout y 402 + exclusión 404 y cooldown 429', as
     }
   });
   const env = makeEnv({
-    AI: { run: async () => { attempted.push('@cf/openai/gpt-oss-20b'); const e = new Error('timeout'); e.name = 'AbortError'; throw e; } }
+    AI: { run: async (modelo) => { attempted.push(modelo); const e = new Error('timeout'); e.name = 'AbortError'; throw e; } }
   });
   const handler = createPanchaWorkerHandler({ fetchImpl });
   const req = () => new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/analizar', {
@@ -232,8 +232,10 @@ test('Failover ante 404, 429, timeout y 402 + exclusión 404 y cooldown 429', as
   assert.equal(res1.status, 200);
   assert.deepEqual(attempted, [
     'openai/gpt-oss-120b',
+    '@cf/openai/gpt-oss-120b',
     'openai/gpt-oss-20b',
     'qwen/qwen3.8-27b',
+    '@cf/zai-org/glm-4.7-flash',
     '@cf/openai/gpt-oss-20b',
     'google/gemma-4-31b-it:free',
     'google/gemma-4-26b-a4b-it:free'
@@ -259,7 +261,7 @@ test('Diagnóstico /api/pancha/diagnostico solo admin y prueba cada ruta por sep
   );
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.rutas.length, 6);
+  assert.equal(data.rutas.length, 8);
 });
 
 test('extractJsonCandidate extrae JSON válido desde texto con razonamiento', () => {

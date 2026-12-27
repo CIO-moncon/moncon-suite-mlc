@@ -32,13 +32,14 @@ FIREBASE_PROJECT_ID = "dashboard-vulnerabilidades-mlc"
 FIREBASE_DB_URL = "https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com"
 ALLOWED_ORIGIN = "https://cio-moncon.github.io"
 ALLOW_LOCAL_ORIGINS = "true"
-RATE_LIMIT_PER_MINUTE = "12"
-RATE_LIMIT_PER_DAY = "120"
+RATE_LIMIT_PER_MINUTE = "20"
+RATE_LIMIT_PER_DAY = "300"
 COOLDOWN_429_MS = "300000"
 MODELS_CACHE_TTL_MS = "900000"
 ROUTE_TIMEOUT_MS = "22000"
 DEV_MODE = "false"
 
+# El chat de PanchItA hace varias llamadas por pregunta (bucle con herramientas, hasta 6).
 # Secrets obligatorios (cargar solo con wrangler secret put, NUNCA aquí):
 #   wrangler secret put GROQ_API_KEY
 #   wrangler secret put OPENROUTER_API_KEY

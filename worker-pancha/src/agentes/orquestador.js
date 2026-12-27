@@ -4,6 +4,8 @@
 // - Delega en 7 especialistas: ciclos, control_sap, vibraciones, lubricacion,
 //   termografia, hallazgos e informes_om.
 // - Usa modelo chico para triage/lectura y modelo grande solo para decisión.
+// - El chat (ejecutarFlujoAgente) SOLO LEE: no guarda memoria ni crea
+//   propuestas solo; devuelve `borradoresSugeridos` para que el usuario confirme.
 // - Aplica aprobaciones atómicas (Nivel 3) guardando snapshotAnterior en
 //   `pancha_acciones` para soportar Deshacer (undo).
 // - Genera el resumen proactivo matinal (Cron Trigger) ordenado por ISA-18.2.
@@ -78,6 +80,7 @@ export async function ejecutarFlujoAgente({
   const citas = [];
   const observaciones = [];
   const propuestasCreadas = [];
+  const borradoresSugeridos = [];
   let llamadasLlm = 0;
 
   const ctx = {
@@ -141,14 +144,9 @@ export async function ejecutarFlujoAgente({
     if (oilRes.data && typeof deps.evaluarAceiteNorma === 'function') {
       const ev = deps.evaluarAceiteNorma(oilRes.data);
       observaciones.push(`Aceite ${mhClean}: ${ev.nivel} (${ev.detalle}) según ${ev.norma}.`);
-      if (ev.nivel === 'CRITICO' && autonomiaActiva && nivelMaximo >= 2) {
-        const prop = await runTool('crearBorradorHallazgo', {
-          mh: mhClean,
-          criticidad: 'CRITICO',
-          descripcion: `Muestra de aceite crítica en ${mhClean}: ${ev.detalle}`,
-          norma: ev.norma
-        });
-        if (prop.ok) propuestasCreadas.push(prop.data);
+      if (ev.nivel === 'CRITICO') {
+        // Solo sugerencia: el chat nunca escribe solo; el usuario confirma en la app.
+        borradoresSugeridos.push({ tipo: 'hallazgo', mh: mhClean, criticidad: 'CRITICO', descripcion: `Muestra de aceite crítica en ${mhClean}: ${ev.detalle}`, norma: ev.norma });
       }
     } else if (!oilRes.data) {
       observaciones.push(`Sin muestras de aceite disponibles para ${mhClean}.`);
@@ -161,27 +159,13 @@ export async function ejecutarFlujoAgente({
     const ev = deps.evaluarVibracionIso(deps.valorVibracionMmS, eqRes.data || {});
     observaciones.push(`Vibración ${mhClean}: ${ev.nivel} (${ev.detalle}) según ${ev.norma}.`);
     citas.push({ modulo: 'umbrales-norma', registro: mhClean, norma: ev.norma });
-    if ((ev.nivel === 'ALERTA' || ev.nivel === 'CRITICO') && autonomiaActiva && nivelMaximo >= 2) {
-      const prop = await runTool('crearBorradorHallazgo', {
-        mh: mhClean,
-        criticidad: ev.nivel,
-        descripcion: `Tendencia de vibración cruza límite ${ev.zona} en ${mhClean}: ${ev.detalle}`,
-        norma: ev.norma
-      });
-      if (prop.ok) propuestasCreadas.push(prop.data);
+    if (ev.nivel === 'ALERTA' || ev.nivel === 'CRITICO') {
+      borradoresSugeridos.push({ tipo: 'hallazgo', mh: mhClean, criticidad: ev.nivel, descripcion: `Tendencia de vibración cruza límite ${ev.zona} en ${mhClean}: ${ev.detalle}`, norma: ev.norma });
     }
   }
 
-  // Nodo 4: Memoria por equipo en pancha_memoria/{mh}
-  if (mhClean && autonomiaActiva && observaciones.length) {
-    await store.write(`pancha_memoria/${mhClean}/${Date.now()}`, {
-      especialista: especialistaId,
-      resumen: observaciones.join(' '),
-      citas,
-      modelo: ctx.modeloUsado,
-      creadoEn: Date.now()
-    });
-  }
+  // Nodo 4 (memoria por equipo en RTDB) retirado el 2026-12-26: el chat no
+  // escribe en la base por su cuenta. La memoria corta va en el historial.
 
   const salida = {
     ok: true,
@@ -193,6 +177,7 @@ export async function ejecutarFlujoAgente({
     cacheStats: cache.stats(),
     observaciones,
     propuestasCreadas,
+    borradoresSugeridos,
     citas
   };
   // Sin historial la respuesta queda exactamente igual que antes

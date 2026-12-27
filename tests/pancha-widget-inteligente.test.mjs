@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { construirPanelChatHtml, MENSAJE_BIENVENIDA } from '../js/pancha-chat-core.js';
+import { construirPanelChatHtml, MENSAJE_BIENVENIDA, formatearRespuestaAgente } from '../js/pancha-chat-core.js';
 
 test('el widget usa el agente con herramientas y deja el /agente anterior como plan B', () => {
   const w = fs.readFileSync('js/pancha-widget.js', 'utf8');
@@ -35,4 +35,10 @@ test('el widget no tiene ninguna ruta de escritura sin la tarjeta de confirmaci�
   assert.equal((w.match(/escritorHallazgos/g) || []).length, 2, 'importado y usado solo en confirmarPropuesta');
   assert.match(w, /crearConfirmacionUsuario\(prop, \{ evento: ev \}\)/);
   assert.match(w, /confirmarPropuesta\(prop, confirmacion, escritorHallazgos\)/);
+});
+
+test('respuesta del /agente con borrador sugerido: avisa que no guardó nada', () => {
+  const m = formatearRespuestaAgente({ observaciones: ['Vibración MH9010: CRITICO.'], borradoresSugeridos: [{ mh: 'MH9010', criticidad: 'CRITICO' }] });
+  assert.match(m.texto, /registrar un hallazgo CRITICO en MH9010/);
+  assert.match(m.texto, /no guardé nada/);
 });

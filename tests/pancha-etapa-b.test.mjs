@@ -9,11 +9,14 @@ import {
   ejecutarTurnoAgente
 } from '../worker-pancha/src/agente.js';
 
-test('Etapa B: cascada usa Groq gpt-oss-120b -> qwen3-32b -> Workers AI sin OpenRouter', () => {
-  assert.equal(CASCADA_AGENTE.length, 3);
+test('Etapa B: cascada vigente (2026-12-26): gpt-oss-120b Groq -> gpt-oss-120b Workers AI -> qwen3.8-27b -> GLM-4.7-Flash, sin OpenRouter', () => {
+  assert.equal(CASCADA_AGENTE.length, 4);
   assert.equal(CASCADA_AGENTE[0].modelo, 'openai/gpt-oss-120b');
-  assert.equal(CASCADA_AGENTE[1].modelo, 'qwen/qwen3-32b');
-  assert.equal(CASCADA_AGENTE[2].proveedor, 'workers_ai');
+  assert.equal(CASCADA_AGENTE[1].modelo, '@cf/openai/gpt-oss-120b');
+  assert.equal(CASCADA_AGENTE[2].modelo, 'qwen/qwen3.8-27b');
+  assert.equal(CASCADA_AGENTE[3].proveedor, 'workers_ai');
+  // qwen/qwen3-32b ya no está en Groq
+  assert.ok(!CASCADA_AGENTE.some((r) => r.modelo === 'qwen/qwen3-32b'));
   assert.ok(!CASCADA_AGENTE.some((r) => r.proveedor === 'openrouter'));
 });
 
@@ -44,7 +47,7 @@ test('Etapa B: devuelve tool_call para ejecución en navegador y respeta máximo
   assert.equal(lim.modelo, 'limite_pasos');
 });
 
-test('Etapa B: hace failover a qwen3-32b tras 1 reintento fallido en gpt-oss-120b', async () => {
+test('Etapa B: hace failover a la siguiente ruta tras 1 reintento fallido en gpt-oss-120b', async () => {
   const llamados = [];
   const res = await ejecutarTurnoAgente({
     messages: [{ role: 'user', content: 'Hola Pancha' }],
@@ -57,6 +60,6 @@ test('Etapa B: hace failover a qwen3-32b tras 1 reintento fallido en gpt-oss-120
   });
   assert.equal(res.ok, true);
   assert.equal(res.type, 'final');
-  assert.equal(res.modelo, 'groq_qwen3_32b');
-  assert.deepEqual(llamados, ['groq_gpt_oss_120b', 'groq_gpt_oss_120b', 'groq_qwen3_32b']);
+  assert.equal(res.modelo, 'cf_workers_ai_gpt_oss_120b');
+  assert.deepEqual(llamados, ['groq_gpt_oss_120b', 'groq_gpt_oss_120b', 'cf_workers_ai_gpt_oss_120b']);
 });

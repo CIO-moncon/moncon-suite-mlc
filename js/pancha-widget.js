@@ -37,7 +37,7 @@ import {
   formatearRespuestaAgente,
   mensajeErrorChat,
   construirPanelChatHtml
-} from './pancha-chat-core.js?v=2026-12-26a';
+} from './pancha-chat-core.js?v=2026-12-26b';
 
 const FAB_ID = 'panchaFloatingRoot';
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;

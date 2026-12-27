@@ -118,6 +118,11 @@ export function formatearRespuestaAgente(json) {
   if (props > 0) {
     partes.push(`Dejé ${props} propuesta${props === 1 ? '' : 's'} para revisión humana en Propuestas de Pancha (no se modificó producción).`);
   }
+  const borradores = Array.isArray(r.borradoresSugeridos) ? r.borradoresSugeridos : [];
+  if (borradores.length) {
+    const b = borradores[0];
+    partes.push(`Te sugiero registrar un hallazgo ${String(b.criticidad || '').toUpperCase()} en ${b.mh}. Pídeme «redacta el hallazgo» y te dejo el borrador para que tú lo confirmes (no guardé nada).`);
+  }
   if (!partes.length) {
     partes.push('No encontré datos para responder eso con certeza. Puedes preguntarme por ciclos, sensores Dynamox, hallazgos, Control SAP o un equipo MH (por ejemplo, MH2709).');
   }

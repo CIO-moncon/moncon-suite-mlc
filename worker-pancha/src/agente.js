@@ -3,8 +3,8 @@
 // ----------------------------------------------------------------------------
 // - Cascada de modelos open-weight para tool calling (sin OpenRouter 429):
 //     1) Groq openai/gpt-oss-120b
-//     2) Groq qwen/qwen3-32b
-//     3) Workers AI (@cf/meta/llama-3.3-70b-instruct-fp8-fast)
+//     2) Workers AI @cf/openai/gpt-oss-120b · 3) Groq qwen/qwen3.8-27b
+//     4) Workers AI @cf/zai-org/glm-4.7-flash (el chat del sitio usa /analizar)
 // - Máximo 6 pasos, 25 s de presupuesto y 1 reintento por ruta.
 // - Las herramientas se ejecutan en el navegador (cero credenciales Firebase aquí).
 // ============================================================================
@@ -14,8 +14,9 @@ export const MAX_MS_AGENTE = 25000;
 
 export const CASCADA_AGENTE = [
   { id: 'groq_gpt_oss_120b', proveedor: 'groq', modelo: 'openai/gpt-oss-120b' },
-  { id: 'groq_qwen3_32b', proveedor: 'groq', modelo: 'qwen/qwen3-32b' },
-  { id: 'workers_ai_llama33', proveedor: 'workers_ai', modelo: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
+  { id: 'cf_workers_ai_gpt_oss_120b', proveedor: 'workers_ai', modelo: '@cf/openai/gpt-oss-120b' },
+  { id: 'groq_qwen38_27b', proveedor: 'groq', modelo: 'qwen/qwen3.8-27b' },
+  { id: 'cf_workers_ai_glm47_flash', proveedor: 'workers_ai', modelo: '@cf/zai-org/glm-4.7-flash' }
 ];
 
 export const SYSTEM_PROMPT_AGENTE = [

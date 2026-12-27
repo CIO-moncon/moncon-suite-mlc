@@ -5,11 +5,15 @@
 //   vencimiento y proyecto) y rol activo en roles/{uid} + usuarios/{uid}/activo.
 //   No agrega exigencias nuevas al correo ni al registro.
 // - Mantiene API keys de Groq y OpenRouter exclusivamente como secrets.
-// - Cascada 100 % open source:
-//     1) Groq: openai/gpt-oss-120b -> openai/gpt-oss-20b -> qwen/qwen3.8-27b
-//     2) Cloudflare Workers AI: @cf/openai/gpt-oss-20b
-//     3) OpenRouter (:free explícitos, nunca openrouter/free):
+// - Cascada 100 % open source (pesos abiertos Apache-2.0 / MIT):
+//     1) Groq openai/gpt-oss-120b  2) Workers AI @cf/openai/gpt-oss-120b
+//     3) Groq openai/gpt-oss-20b   4) Groq qwen/qwen3.8-27b
+//     5) Workers AI @cf/zai-org/glm-4.7-flash (MIT, tool calling multi-turno)
+//     6) Workers AI @cf/openai/gpt-oss-20b
+//     7) OpenRouter (:free explícitos, nunca openrouter/free):
 //        google/gemma-4-31b-it:free -> google/gemma-4-26b-a4b-it:free (Apache-2.0)
+// - /analizar acepta `messages` (conversación con herramientas del chat de
+//   PanchItA: las herramientas corren en el navegador, aquí solo el modelo).
 // - Valida modelos contra GET /models de Groq y OpenRouter con caché y salta
 //   modelos ausentes/retirados automáticamente.
 // - Cooldown en 429; exclusión hasta recarga en 404.
@@ -20,6 +24,7 @@ import { ejecutarCicloAutonomo, registrarResultadoDecision } from './agentes/aut
 import { responderPreguntaCifraDirecta, calcularHechosNormativos, ordenarCascadaPorAciertos } from './agentes/normas-calculo.js';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox } from './agentes/kpis-compartidos.js';
 import { ejecutarRondaProgramada } from './agentes/ronda-turno.js';
+import { validarMensajesChat, aEntradaResponses, aToolsResponses } from './agentes/mensajes-chat.js';
 // - Rate limiting por usuario (minuto y día).
 // - Preparado para tool calling (FASE 5).
 // ============================================================================
@@ -43,6 +48,17 @@ export const DEFAULT_CASCADE = [
     prioridad: 10
   },
   {
+    id: 'cf_workers_ai_gpt_oss_120b',
+    proveedor: 'workers_ai',
+    modelo: '@cf/openai/gpt-oss-120b',
+    soportaVision: false,
+    soportaJsonObject: false,
+    soportaReasoningEffort: true,
+    soportaTools: true,
+    formato: 'responses',
+    prioridad: 12
+  },
+  {
     id: 'groq_gpt_oss_20b',
     proveedor: 'groq',
     endpoint: GROQ_CHAT_URL,
@@ -63,6 +79,17 @@ export const DEFAULT_CASCADE = [
     soportaReasoningEffort: true,
     soportaTools: true,
     prioridad: 20
+  },
+  {
+    id: 'cf_workers_ai_glm47_flash',
+    proveedor: 'workers_ai',
+    modelo: '@cf/zai-org/glm-4.7-flash',
+    soportaVision: false,
+    soportaJsonObject: false,
+    soportaReasoningEffort: false,
+    soportaTools: true,
+    formato: 'chat',
+    prioridad: 25
   },
   {
     id: 'cf_workers_ai_gpt_oss_20b',
@@ -592,11 +619,17 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         ]
       : reqPayload.prompt;
 
-    const messages = [];
-    if (reqPayload.systemPrompt) {
-      messages.push({ role: 'system', content: reqPayload.systemPrompt });
+    let messages = [];
+    if (Array.isArray(reqPayload.messages) && reqPayload.messages.length && !reqPayload.imagen) {
+      // Conversación del chat con roles nativos (assistant.tool_calls / tool).
+      messages = reqPayload.messages.map((m) => ({ ...m }));
+      if (reqPayload.systemPrompt && messages[0].role !== 'system') messages.unshift({ role: 'system', content: reqPayload.systemPrompt });
+    } else {
+      if (reqPayload.systemPrompt) {
+        messages.push({ role: 'system', content: reqPayload.systemPrompt });
+      }
+      messages.push({ role: 'user', content: userContent });
     }
-    messages.push({ role: 'user', content: userContent });
 
     const body = {
       model: route.modelo,
@@ -678,26 +711,39 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       throw err;
     }
 
-    const input = [];
-    if (reqPayload.systemPrompt) {
-      input.push({ role: 'system', content: reqPayload.systemPrompt });
-    }
-    input.push({ role: 'user', content: reqPayload.prompt });
-
-    const payload = { input, reasoning: { effort: 'low' } };
-    if (Array.isArray(reqPayload.tools) && reqPayload.tools.length > 0 && route.soportaTools) {
-      payload.tools = reqPayload.tools;
+    const conTools = Array.isArray(reqPayload.tools) && reqPayload.tools.length > 0 && route.soportaTools;
+    const conversacion = Array.isArray(reqPayload.messages) && reqPayload.messages.length
+      ? reqPayload.messages
+      : [...(reqPayload.systemPrompt ? [{ role: 'system', content: reqPayload.systemPrompt }] : []), { role: 'user', content: reqPayload.prompt }];
+    let payload;
+    if (route.formato === 'chat') {
+      // Modelos con formato chat-completions (p. ej. GLM-4.7-Flash): messages + tools OpenAI.
+      payload = { messages: conversacion, max_tokens: reqPayload.maxTokens ?? 1600, temperature: 0.2 };
+      if (conTools) {
+        payload.tools = reqPayload.tools;
+        payload.tool_choice = reqPayload.tool_choice || 'auto';
+      }
+    } else {
+      // gpt-oss: formato Responses (input con function_call / function_call_output).
+      payload = { input: aEntradaResponses(conversacion), reasoning: { effort: 'low' } };
+      if (conTools) payload.tools = aToolsResponses(reqPayload.tools);
     }
 
     const res = await env.AI.run(route.modelo, payload);
+
+    if (res && Array.isArray(res.tool_calls) && res.tool_calls.length) {
+      return {
+        mode: 'tool_calls',
+        toolCalls: res.tool_calls.map((c, i) => (c.function ? c : { id: c.id || `call_${i + 1}`, type: 'function', function: { name: c.name, arguments: typeof c.arguments === 'string' ? c.arguments : JSON.stringify(c.arguments || {}) } })),
+        content: typeof res.response === 'string' ? res.response : ''
+      };
+    }
 
     let content = '';
     if (typeof res === 'string') {
       content = res.trim();
     } else if (res && typeof res.response === 'string') {
       content = res.response.trim();
-    } else if (res && typeof res.output_text === 'string') {
-      content = res.output_text.trim();
     } else if (res && Array.isArray(res.output)) {
       const toolCalls = [];
       const texts = [];
@@ -721,9 +767,15 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       if (toolCalls.length > 0) {
         return { mode: 'tool_calls', toolCalls, content: texts.join('\n').trim() };
       }
-      content = texts.join('\n').trim();
+      content = texts.join('\n').trim() || (typeof res.output_text === 'string' ? res.output_text.trim() : '');
+    } else if (res && typeof res.output_text === 'string') {
+      content = res.output_text.trim();
     } else if (res && res.choices && res.choices[0] && res.choices[0].message) {
-      content = String(res.choices[0].message.content || res.choices[0].message.reasoning || '').trim();
+      const m = res.choices[0].message;
+      if (Array.isArray(m.tool_calls) && m.tool_calls.length) {
+        return { mode: 'tool_calls', toolCalls: m.tool_calls, content: typeof m.content === 'string' ? m.content : '' };
+      }
+      content = String(m.content || m.reasoning || '').trim();
     }
 
     if (!content) {
@@ -784,8 +836,9 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       imagen,
       temperatura: body.temperatura,
       maxTokens: body.maxTokens,
-      tools: Array.isArray(body.tools) ? body.tools : undefined,
+      tools: Array.isArray(body.tools) ? body.tools.slice(0, 40) : undefined,
       tool_choice: body.tool_choice,
+      messages: imagen ? null : validarMensajesChat(body.messages),
       expectJson
     };
 
