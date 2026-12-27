@@ -41,7 +41,7 @@ async function refrescarRodamientos() {
 function estadoChip(estado) {
   const ok = estado === 'ausente';
   const alto = estado === 'respaldada';
-  const cls = alto ? 'mp-chip--danger' : ok ? 'mp-chip--ok' : estado === 'no_testeable' ? '' : 'mp-chip--warn';
+  const cls = alto ? 'mp-chip--crit' : ok ? 'mp-chip--ok' : estado === 'no_testeable' ? '' : 'mp-chip--warn';
   return `<span class="mp-chip ${cls} text-[10px]">${esc(ETIQUETA_ESTADO[estado] || estado)}</span>`;
 }
 

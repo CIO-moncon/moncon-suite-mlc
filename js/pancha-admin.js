@@ -22,7 +22,7 @@ function notify(msg, type = 'info') {
 function badgeClaseEstado(estado) {
   const s = String(estado || '').toUpperCase();
   if (s === 'OK') return 'mp-chip mp-chip--ok';
-  if (s === 'DESHABILITADO') return 'mp-chip mp-chip--muted';
+  if (s === 'DESHABILITADO') return 'mp-chip mp-chip--neutral';
   if (s === '429' || s === 'TIMEOUT') return 'mp-chip mp-chip--warn';
   return 'mp-chip mp-chip--crit';
 }
