@@ -7,6 +7,7 @@ import { anomaliaDePrediccion, textoAnomalia, textoAnomaliaCorto, fechaClAnomali
 import { ensamblarDatosEquipo360, evaluarEquipo360 } from '../js/centro-360-core.js';
 import { crearHerramientasLectura } from '../js/pancha-herramientas-chat.js';
 import { baseDemo, lectorMemoria } from './pancha-herramientas-chat.test.mjs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 const DIA = 86400000;
 const AHORA = Date.UTC(2026, 11, 26, 15);
@@ -47,7 +48,7 @@ test('Centro 360°: evaluarEquipo360 trae la anomalía y la pantalla tiene su av
   assert.equal(evaluarEquipo360(d, { ahora: AHORA }).anomalia.desde, '2026-12-24');
   const sin = ensamblarDatosEquipo360('MH2709', { activos: { MH2709: db.activos_criticos.MH2709 }, vibRaw: db.moncon_mediciones_tag_v1.MH2709 }, { ahora: AHORA });
   assert.equal(evaluarEquipo360(sin, { ahora: AHORA }).anomalia, null);
-  const html = fs.readFileSync(new URL('../centro-operaciones.html', import.meta.url), 'utf8');
+  const html = marcadoPagina('centro-operaciones.html');
   assert.match(html, /id="coAnomaliaBox" class="hidden[^"]*" role="status"/);
   const js = fs.readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
   assert.match(js, /anomaliaDePrediccion\(currentData && currentData\.prediccion\)/);

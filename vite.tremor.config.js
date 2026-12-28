@@ -50,7 +50,8 @@ export default defineConfig({
         'biblioteca-ui': resolve(RAIZ, 'src/paginas/biblioteca-ui.tsx'),
         'ciclos-ui': resolve(RAIZ, 'src/paginas/ciclos-ui.tsx'),
         'sensores-dynamox-ui': resolve(RAIZ, 'src/paginas/sensores-dynamox-ui.tsx'),
-        'analisis-aceite-ui': resolve(RAIZ, 'src/paginas/analisis-aceite-ui.tsx')
+        'analisis-aceite-ui': resolve(RAIZ, 'src/paginas/analisis-aceite-ui.tsx'),
+        'centro-operaciones-ui': resolve(RAIZ, 'src/paginas/centro-operaciones-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

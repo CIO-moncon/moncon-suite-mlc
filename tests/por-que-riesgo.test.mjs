@@ -9,6 +9,7 @@ import { dictaminarEquipo, factoresDictamen } from '../js/decision-rul.js';
 import { ensamblarDatosEquipo360, evaluarEquipo360 } from '../js/centro-360-core.js';
 import { crearHerramientasLectura } from '../js/pancha-herramientas-chat.js';
 import { baseDemo, lectorMemoria } from './pancha-herramientas-chat.test.mjs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 test('índice de salud: cada factor con sus puntos y detalle, del que más pesa al que menos', () => {
   const s = calcularIndiceSaludEquipo({
@@ -62,7 +63,7 @@ test('PanchItA (resumenEquipo) trae el mismo desglose que el Centro 360°', asyn
 
 test('Centro 360° pinta el «por qué» del índice y del dictamen', () => {
   const js = readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
-  const html = readFileSync(new URL('../centro-operaciones.html', import.meta.url), 'utf8');
+  const html = marcadoPagina('centro-operaciones.html');
   assert.match(js, /renderSaludPorQue\(data\.salud\)/);
   assert.match(js, /\$\('coDecisionFactores'\)\.innerHTML = fac\.map/);
   assert.match(html, /id="coSaludFactores"/);

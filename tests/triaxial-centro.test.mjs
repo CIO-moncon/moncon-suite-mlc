@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { seriesTriaxiales, ensamblarDatosEquipo360 } from '../js/centro-360-core.js';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 const lect = (dia, x, y, z, extra = {}) => ({ idSensor: 'DY1', tagEquipo: 'MH2709', puntoMedicion: 'Motor LA', fechaHoraDescarga: dia, metrica: 'velocidad', unidad: 'mm/s', ejeX: x, ejeY: y, ejeZ: z, ...extra });
 
@@ -36,7 +37,7 @@ test('ensamblarDatosEquipo360 deja la tendencia triaxial en dynamox.triaxial', (
 
 test('Centro 360° muestra la sección triaxial solo con ejes y respeta la ventana de tiempo', () => {
   const js = readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
-  const html = readFileSync(new URL('../centro-operaciones.html', import.meta.url), 'utf8');
+  const html = marcadoPagina('centro-operaciones.html');
   assert.match(html, /id="coTriaxialSection" class="hidden/);
   assert.match(js, /sec\.classList\.toggle\('hidden', !lista\.length\)/);
   assert.match(js, /const pts = filterSeriesPointsByGlobalRange\(serie\.puntos\)/);

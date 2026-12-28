@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, evaluarVibracionIso, resolverLimitesVibracionEquipo } from '../js/umbrales-norma.js';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 const fichas = [
   { descripcion: 'Chancador primario' },
@@ -40,6 +41,7 @@ test('5,0 mm/s en un chancador: KPI del Centro y dictamen dicen zona C, no CRÍT
   assert.doesNotMatch(src, /maxVib\s*>\s*4\.5/, 'el KPI de vibración no debe usar 4,5 fijo');
   assert.doesNotMatch(src, /\|\|\s*'group1'/, 'el dictamen no debe partir en grupo 1 fijo');
   assert.match(src, /limitesIsoCentro\(asset\)/);
-  const html = fs.readFileSync(new URL('../centro-operaciones.html', import.meta.url), 'utf8');
-  assert.match(html, /<option value="auto" selected>ISO según ficha del equipo<\/option>/);
+  // centro-operaciones.html (React + Tremor): la opción por defecto va en el defaultValue del <select>
+  const html = marcadoPagina('centro-operaciones.html');
+  assert.match(html, /<select defaultValue="auto" id="coIsoGroup"[\s\S]*?<option value="auto">ISO según ficha del equipo<\/option>/);
 });
