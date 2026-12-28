@@ -20,7 +20,7 @@ import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
 } from './pancha-router.js?v=2026-12-28c';
-import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-22h';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-28a';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

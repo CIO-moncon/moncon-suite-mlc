@@ -29,6 +29,15 @@ import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
+import {
+  parseLectura,
+  parseNum,
+  resolverLimiteVariable,
+  evaluarVariableTribologia,
+  evaluarMuestraTribologia,
+  formatearLimiteCorto,
+  contextoLimiteParaVariable
+} from './tribologia-core.js?v=2026-12-28a';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -49,24 +58,8 @@ const NODE_OIL_V2 = COL.aceiteMuestrasV2 || 'aceite_muestras_v2';
 const NODE_OIL_HUELLAS_V2 = COL.aceiteHuellasV2 || 'aceite_huellas_v2';
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 
-// Límites de referencia por defecto cuando el Excel no trae un número en columna B ("Límites")
-const DEFAULT_LIMITS = {
-  'fierro (fe) ppm': { warn: 70, crit: 100 },
-  'cromo (cr) ppm': { warn: 5, crit: 15 },
-  'plomo (pb) ppm': { warn: 15, crit: 20 },
-  'cobre (cu) ppm': { warn: 35, crit: 50 },
-  'estaño (sn) ppm': { warn: 10, crit: 20 },
-  'aluminio (al) ppm': { warn: 15, crit: 25 },
-  'niquel (ni) ppm': { warn: 5, crit: 15 },
-  'silicio (si) ppm': { warn: 25, crit: 35 },
-  'sodio (na) ppm': { warn: 15, crit: 30 },
-  'potasio (k) ppm': { warn: 15, crit: 30 },
-  'libre de agua (ppm)': { warn: 200, crit: 500 },
-  '>4': { warn: 22, crit: 24 },
-  '>6': { warn: 20, crit: 21 },
-  '>14': { warn: 16, crit: 17 },
-  'ferrocheck ppm': { warn: 200, crit: 500 }
-};
+// Los límites normativos (bandas de viscosidad ISO 3448, ISO 4406 log2, agua ppm/%,
+// alerta ASTM D7720 75% y aditivos vs línea base) viven en js/tribologia-core.js.
 
 // Cada grupo del informe con su ícono y un acento propio (tonos neutros/fríos:
 // rojo, ámbar y verde quedan reservados para los estados ISA).
@@ -201,40 +194,6 @@ function formatExcelCellValue(raw) {
   return String(raw).trim();
 }
 
-function parseNum(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 10000) / 10000 : null;
-  const s = String(v).trim();
-  if (!s || /^(\?|-|sinreg|no\s*se\s*analiza|no\s*se\s*pasa|sin\s*insumos|q\d+|n\/a|n\/d|nd|s\/m|s\/d|trazas?)$/i.test(s)) return null;
-
-  // Valores bajo límite de detección (ej. "<1", "< 0.5", "<= 2") se interpretan como el valor numérico positivo bajo umbral
-  let cleaned = s.replace(/\*+$/g, '').trim();
-  const ltMatch = cleaned.match(/^<\s*=?\s*([0-9.,\s]+)(?:\s*[a-zA-Z%°/]+)?$/);
-  if (ltMatch) {
-    cleaned = ltMatch[1].trim();
-  } else {
-    // Quitar prefijo ">" solo si viene seguido de número (ej. ">100") y unidades finales (ppm, cSt, %, etc.)
-    cleaned = cleaned.replace(/^>\s*=?\s*/, '').replace(/\s*(ppm|cst|%|mg\/l|p\/ml|um|µm)$/i, '').trim();
-  }
-
-  // Quitar espacios internos de miles (ej. "1 250")
-  cleaned = cleaned.replace(/(?<=\d)\s+(?=\d{3}\b)/g, '');
-
-  // Formato europeo/chileno: 1.234,56
-  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(cleaned)) {
-    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
-    // Formato US: 1,234.56
-    cleaned = cleaned.replace(/,/g, '');
-  } else if (/^-?\d+,\d+$/.test(cleaned)) {
-    // Decimal con coma: 12,5
-    cleaned = cleaned.replace(',', '.');
-  }
-
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null;
-}
-
 function normalizeExcelDate(val) {
   if (val === null || val === undefined || val === '') return '';
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
@@ -294,32 +253,18 @@ function formatDisplayDate(ymd) {
   return `${d}-${m}-${y.slice(-2)}`;
 }
 
-function getVarLimit(v) {
-  const excelLim = parseNum(v.limit);
-  if (excelLim !== null) {
-    return { warn: Math.round(excelLim * 0.95 * 10) / 10, crit: excelLim, source: 'Excel' };
-  }
-  const def = DEFAULT_LIMITS[normKey(v.name)];
-  if (def) return { ...def, source: 'Ref' };
-  return null;
+function getVarLimit(v, compOpt = null, sampleIdxOpt = null) {
+  const comp = compOpt || componentsMap[activeCompId];
+  const sIdx = typeof sampleIdxOpt === 'number' && sampleIdxOpt >= 0 ? sampleIdxOpt : activeSampleIdx;
+  const ctx = comp && v && v.key ? contextoLimiteParaVariable(comp, sIdx >= 0 ? sIdx : 0, v.key) : {};
+  return resolverLimiteVariable(v, ctx);
 }
 
-function evalVariable(v, rawVal) {
-  const n = parseNum(rawVal);
-  if (n === null) return { level: 0, state: 'S/D', cls: '' };
-  const lim = getVarLimit(v);
-  if (lim) {
-    if (n >= lim.crit) return { level: 3, state: 'Crítico', cls: 'sev-critico' };
-    if (n >= lim.warn) return { level: 2, state: 'Alerta', cls: 'sev-alerta' };
-    return { level: 1, state: 'Normal', cls: 'sev-normal' };
-  }
-  // Partículas grandes (>50 um o >100 um) sin límite explícito
-  if (/part/i.test(v.group)) {
-    if ((/>100/i.test(v.sublabel) && n >= 10) || (/50-100/i.test(v.sublabel) && n >= 50) || (n >= 400)) {
-      return { level: 2, state: 'Elevado', cls: 'sev-alerta' };
-    }
-  }
-  return { level: 1, state: 'Normal', cls: '' };
+function evalVariable(v, rawVal, compOpt = null, sampleIdxOpt = null) {
+  const comp = compOpt || componentsMap[activeCompId];
+  const sIdx = typeof sampleIdxOpt === 'number' && sampleIdxOpt >= 0 ? sampleIdxOpt : activeSampleIdx;
+  const ctx = comp && v && v.key ? contextoLimiteParaVariable(comp, sIdx >= 0 ? sIdx : 0, v.key) : {};
+  return evaluarVariableTribologia(v, rawVal, ctx);
 }
 
 function getLatestSampleDate(comp) {
@@ -489,9 +434,9 @@ function getFilteredSampleIndices(comp) {
 }
 
 function findPrevValidValue(comp, sampleIdx, varKey) {
-  if (!comp || !Array.isArray(comp.samples)) return { val: null, fecha: '' };
+  if (!comp || !Array.isArray(comp.samples)) return { val: null, fecha: '', belowDetection: false };
   const cur = comp.samples[sampleIdx];
-  if (cur && cur.esLineaBase) return { val: null, fecha: '' };
+  if (cur && cur.esLineaBase) return { val: null, fecha: '', belowDetection: false };
 
   const preset = $('oilWindowPreset') ? $('oilWindowPreset').value : '6m';
   if (preset === 'exact') {
@@ -500,12 +445,13 @@ function findPrevValidValue(comp, sampleIdx, varKey) {
     for (let k = pos - 1; k >= 0; k--) {
       const s = comp.samples[filtered[k]];
       const v = s && s.values ? s.values[varKey] : null;
-      if (parseNum(v) !== null) {
-        return { val: parseNum(v), fecha: s.fecha || '' };
+      const lec = parseLectura(v);
+      if (lec.value !== null) {
+        return { val: lec.value, fecha: s.fecha || '', belowDetection: lec.belowDetection };
       }
       if (s && s.esLineaBase) break;
     }
-    return { val: null, fecha: '' };
+    return { val: null, fecha: '', belowDetection: false };
   }
 
   const from = ($('oilDateFrom') && $('oilDateFrom').value) || '';
@@ -513,27 +459,37 @@ function findPrevValidValue(comp, sampleIdx, varKey) {
     const s = comp.samples[i];
     if (from && s && s.fecha && s.fecha < from) break;
     const v = s && s.values ? s.values[varKey] : null;
-    if (parseNum(v) !== null) {
-      return { val: parseNum(v), fecha: s.fecha || '' };
+    const lec = parseLectura(v);
+    if (lec.value !== null) {
+      return { val: lec.value, fecha: s.fecha || '', belowDetection: lec.belowDetection };
     }
     if (s && s.esLineaBase) break;
   }
-  return { val: null, fecha: '' };
+  return { val: null, fecha: '', belowDetection: false };
 }
 
-function deltaBadge(curRaw, prevObj) {
-  const c = parseNum(curRaw);
+function deltaBadge(curRaw, prevObj, v = null) {
+  const lec = parseLectura(curRaw);
+  const c = lec.value;
   const p = prevObj ? prevObj.val : null;
   if (c === null || p === null) return '<span class="text-slate-400 text-[10px]">—</span>';
+  if ((lec.belowDetection && prevObj.belowDetection) || (prevObj.belowDetection && c <= p)) {
+    return `<span class="text-slate-400 text-[10px]" title="Bajo límite de detección (${escapeHtml(prevObj.fecha)})">▬ &lt;LD</span>`;
+  }
   const diff = Math.round((c - p) * 100) / 100;
   if (diff === 0) return `<span class="text-slate-400 text-[10px]" title="Igual a ${p} (${prevObj.fecha})">▬ 0</span>`;
   const pct = p !== 0 ? Math.round(((c - p) / Math.abs(p)) * 100) : null;
   const pctStr = pct !== null ? ` (${pct > 0 ? '+' : ''}${pct}%)` : '';
+  const esBidireccional = Boolean(v && /viscos|aditivo/i.test(`${v.group || ''} ${v.name || ''}`));
   if (diff > 0) {
-    const strong = (pct !== null && pct >= 25) || diff >= 10;
-    return `<span class="${strong ? 'text-rose-600 font-bold' : 'text-amber-600 font-semibold'} text-[10px]" title="Subió desde ${p} (${prevObj.fecha})">▲ +${diff}${pctStr}</span>`;
+    const strong = (pct !== null && pct >= 25) || (!esBidireccional && diff >= 10);
+    return `<span class="${strong ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-semibold'} text-[10px]" title="Subió desde ${p} (${prevObj.fecha})">▲ +${diff}${pctStr}</span>`;
   }
-  return `<span class="text-emerald-600 font-semibold text-[10px]" title="Bajó desde ${p} (${prevObj.fecha})">▼ ${diff}${pctStr}</span>`;
+  if (esBidireccional && pct !== null && pct <= -10) {
+    const strong = pct <= -15;
+    return `<span class="${strong ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-semibold'} text-[10px]" title="Bajó desde ${p} (${prevObj.fecha})">▼ ${diff}${pctStr}</span>`;
+  }
+  return `<span class="text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]" title="Bajó desde ${p} (${prevObj.fecha})">▼ ${diff}${pctStr}</span>`;
 }
 
 // ============================================================================
@@ -745,207 +701,12 @@ function parseOilSheet(ws, sheetName) {
 }
 
 // ============================================================================
-// Diagnóstico Automático Tribología (Flexible + Análisis y Recomendación)
+// Diagnóstico Automático Tribología (motor determinista en js/tribologia-core.js)
 // ============================================================================
 function buildTribologyReport(comp, sampleIdx) {
-  const sample = comp.samples[sampleIdx];
-  let critCount = 0;
-  let warnCount = 0;
-  const findings = [];
-
-  const wearAlerts = [];
-  const particleAlerts = [];
-  const contamAlerts = [];
-  const isoAlerts = [];
-  const ferroAlerts = [];
-  const risingTrends = [];
-  const drasticJumps = [];
-
-  const filtered = getFilteredSampleIndices(comp);
-  const posInWindow = filtered.indexOf(sampleIdx);
-  const recentWindow = posInWindow >= 0 ? filtered.slice(Math.max(0, posInWindow - 3), posInWindow + 1) : [sampleIdx];
-
-  let primaryCritCount = 0;
-  comp.variables.forEach((v) => {
-    const raw = sample.values[v.key];
-    const n = parseNum(raw);
-    if (n === null) return;
-
-    const ev = evalVariable(v, raw);
-    const prev = findPrevValidValue(comp, sampleIdx, v.key);
-    const fullName = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
-    const lim = getVarLimit(v);
-    const gNorm = normKey(v.group);
-    const nNorm = normKey(v.name);
-
-    // Evaluar tendencia sostenida en las últimas muestras de la ventana
-    const seqVals = recentWindow
-      .map((i) => parseNum(comp.samples[i] && comp.samples[i].values ? comp.samples[i].values[v.key] : null))
-      .filter((x) => x !== null);
-    const isSteadyRise = seqVals.length >= 3
-      && seqVals[seqVals.length - 1] > seqVals[0]
-      && seqVals.every((val, idx) => idx === 0 || val >= seqVals[idx - 1])
-      && !/aditivos/i.test(gNorm);
-
-    if (ev.level === 3) {
-      critCount++;
-      if (/desgaste|agua/i.test(`${gNorm} ${nNorm}`) && !/part|iso|ferrocheck/i.test(`${gNorm} ${nNorm}`)) {
-        primaryCritCount++;
-      }
-      findings.push(`<strong class="text-rose-700">[SOBRE LÍMITE] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
-    } else if (ev.level === 2) {
-      warnCount++;
-      findings.push(`<strong class="text-amber-700">[SEGUIMIENTO] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
-    } else if (prev.val !== null && prev.val > 0 && n > prev.val) {
-      const pct = Math.round(((n - prev.val) / prev.val) * 100);
-      if (pct >= 50 && n >= 10 && !/aditivos/i.test(gNorm)) {
-        findings.push(`<strong class="text-blue-700">[ALZA +${pct}%] ${escapeHtml(fullName)}:</strong> subió de ${prev.val} a ${n} respecto a ${formatDisplayDate(prev.fecha)}.`);
-      }
-    }
-
-    if (ev.level >= 2 || isSteadyRise) {
-      const labelVal = `${fullName}: ${n}${prev.val !== null ? ` (ant. ${prev.val})` : ''}`;
-      if (/ferrocheck/i.test(nNorm)) ferroAlerts.push(labelVal);
-      else if (/iso/i.test(gNorm) || /^>(4|6|14)$/.test(nNorm)) isoAlerts.push(labelVal);
-      else if (/part/i.test(gNorm)) particleAlerts.push(labelVal);
-      else if (/contaminaci/i.test(gNorm) || /agua|silicio|sodio|potasio/i.test(nNorm)) contamAlerts.push(labelVal);
-      else if (/desgaste/i.test(gNorm)) wearAlerts.push(labelVal);
-
-      if (isSteadyRise && n >= 10) {
-        risingTrends.push(`${fullName} (${seqVals.join(' → ')})`);
-      }
-    }
-
-    // Detectar salto brusco aislado de una muestra a otra (posible mala muestra o contaminación externa en planta de fierro)
-    if (!/aditivos/i.test(gNorm) && prev.val !== null) {
-      const isJump = (prev.val > 0 && n >= prev.val * 3 && (n - prev.val) >= 15)
-        || (prev.val === 0 && n >= 25 && !/part/i.test(gNorm));
-      if (isJump && !isSteadyRise) {
-        drasticJumps.push(`${fullName} (${prev.val} → ${n})`);
-      }
-    }
+  return evaluarMuestraTribologia(comp, sampleIdx, {
+    componentLabel: etiquetaComponente(comp, currentMh) || activeCompId
   });
-
-  // Diagnóstico flexible (no alarmista): Crítico solo si hay desgaste primario severo (>=2 metales/agua críticos, o 1 primario + >=3 críticos) o >=5 variables críticas simultáneas
-  const autoState = (primaryCritCount >= 2 || (primaryCritCount >= 1 && critCount >= 3) || critCount >= 5)
-    ? 'critico'
-    : ((critCount > 0 || warnCount > 0) ? 'alerta' : 'normal');
-  const fechaTxt = formatDisplayDate(sample.fecha);
-  const compTxt = etiquetaComponente(comp, currentMh) || activeCompId;
-
-  // ==========================================================================
-  // Motor de Correlación Tribológica (estándar ISO 18436-4 / Noria / Mobil Serv)
-  // ==========================================================================
-  const getElState = (re) => {
-    const v = comp.variables.find((x) => re.test(normKey(x.name)));
-    if (!v) return { val: null, prev: null, level: 0, rising: false };
-    const raw = sample.values[v.key];
-    const val = parseNum(raw);
-    const prevObj = findPrevValidValue(comp, sampleIdx, v.key);
-    const ev = evalVariable(v, raw);
-    const rising = val !== null && prevObj.val !== null && val > prevObj.val && ((val - prevObj.val) >= 3 || (prevObj.val > 0 && (val - prevObj.val) / prevObj.val >= 0.35));
-    return { val, prev: prevObj.val, level: ev.level, rising };
-  };
-
-  const elFe = getElState(/fierro|\(fe\)/i);
-  const elAl = getElState(/aluminio|\(al\)/i);
-  const elSi = getElState(/silicio|\(si\)/i);
-  const elNa = getElState(/sodio|\(na\)/i);
-  const elK = getElState(/potasio|\(k\)/i);
-  const elCu = getElState(/cobre|\(cu\)/i);
-  const elPb = getElState(/plomo|\(pb\)/i);
-  const elSn = getElState(/esta[ñn]o|\(sn\)/i);
-  const elAgua = getElState(/agua/i);
-  const elFerro = getElState(/ferrocheck/i);
-
-  const isHighOrRising = (el) => el.level >= 2 || el.rising;
-  const hasFe = isHighOrRising(elFe);
-  const hasAl = isHighOrRising(elAl) || (elAl.val !== null && elAl.val >= 5 && elAl.rising);
-  const hasSi = isHighOrRising(elSi);
-  const hasNa = isHighOrRising(elNa) || (elNa.val !== null && elNa.val >= 10);
-  const hasK = isHighOrRising(elK) || (elK.val !== null && elK.val >= 10);
-  const hasAgua = elAgua.level >= 2 || (elAgua.val !== null && elAgua.val >= 200);
-  const hasBronze = isHighOrRising(elCu) || isHighOrRising(elPb) || isHighOrRising(elSn);
-  const hasPartOrFerro = particleAlerts.length > 0 || elFerro.level >= 2 || ferroAlerts.length > 0;
-
-  const diagCauses = [];
-  const diagRecs = [];
-
-  // 1. Correlación Tierra / Polvo Ambiental (Fe + Al + Si) vs Silicio aislado (destape / silicona)
-  if (hasSi && (hasAl || hasFe)) {
-    diagCauses.push(`El aumento conjunto de Silicio${hasAl ? ', Aluminio' : ''}${hasFe ? ' y Fierro' : ''} indica probable ingreso de tierra/polvo ambiental al sistema, generando desgaste abrasivo.`);
-    diagRecs.push('Revisar respiraderos, sellos y tapas de inspección, y programar filtración o cambio de aceite.');
-  } else if (hasSi && !hasAl && !hasFe) {
-    diagCauses.push('El aumento aislado de Silicio (sin alza de Aluminio ni Fierro) suele corresponder a restos de silicona/sellante tras un destape o intervención, y no necesariamente a ingreso de tierra.');
-    diagRecs.push('Mantener seguimiento en el próximo muestreo para confirmar que el Silicio se estabilice o baje.');
-  }
-
-  // 2. Correlación Agua / Refrigerante (Na, K, Agua)
-  if (hasAgua || (hasNa && hasK)) {
-    diagCauses.push('La presencia de Agua y/o alza de Sodio y Potasio sugiere contaminación con agua o refrigerante en el lubricante.');
-    diagRecs.push('Revisar sellos, enfriador y drenar agua libre; evaluar cambio de aceite o deshidratación.');
-  } else if (hasNa) {
-    diagCauses.push('El aumento de Sodio indica posible ingreso de humedad o contaminación con agua en el sistema.');
-    diagRecs.push('Verificar estanqueidad, respiraderos y confirmar presencia de humedad en el próximo muestreo.');
-  }
-
-  // 3. Correlación Desgaste Ferroso (solo Fe o Fe + partículas/Ferrocheck)
-  if (hasFe && !hasSi) {
-    if (hasPartOrFerro) {
-      diagCauses.push('El alza de Fierro acompañada de partículas de desgaste/Ferrocheck sugiere desgaste mecánico activo en engranajes o rodamientos.');
-      diagRecs.push('Evaluar cambio de aceite o filtración, cruzar con vibraciones/temperatura y revisar tapón magnético en la próxima mantención.');
-    } else {
-      diagCauses.push('El aumento aislado de Fierro sugiere un inicio de desgaste mecánico en componentes ferrosos (engranajes o rodamientos).');
-      diagRecs.push('Mantener seguimiento en el próximo muestreo y complementar con mediciones de vibración y temperatura.');
-    }
-  }
-
-  // 4. Correlación Bronce / Cojinetes (Cu, Pb, Sn)
-  if (hasBronze) {
-    diagCauses.push('El alza de Cobre/Plomo/Estaño apunta a desgaste en elementos de bronce o metales blandos (jaulas, bujes o coronas).');
-    diagRecs.push('Revisar temperatura de operación y confirmar evolución en el próximo muestreo.');
-  }
-
-  // 5. Limpieza ISO sin metales altos
-  if (isoAlerts.length && !hasFe && !hasSi && !hasBronze) {
-    diagCauses.push('El código de limpieza ISO 4406 está fuera de objetivo, aunque todavía sin reflejarse en un desgaste metálico alto.');
-    diagRecs.push('Programar filtración / diálisis del aceite para recuperar la limpieza y evitar desgaste futuro.');
-  }
-
-  // 6. Salto drástico de una muestra a otra (posible mala muestra o contaminación externa)
-  if (drasticJumps.length) {
-    diagCauses.push(`Se detectó un salto brusco en ${drasticJumps.slice(0, 3).join(', ')} respecto a la muestra anterior, lo que podría deberse a una mala toma de muestra o contaminación externa propia del entorno de planta de fierro.`);
-    diagRecs.unshift('Se recomienda tomar una contramuestra antes de intervenir el equipo para confirmar si la variación es real o corresponde a contaminación externa en el muestreo.');
-  }
-
-  let analysisText = '';
-  let recommendationText = '';
-
-  if (diagCauses.length) {
-    analysisText = `Muestra del ${fechaTxt}: ${diagCauses.join(' ')}${risingTrends.length ? ` (Tendencia al alza: ${risingTrends.slice(0, 2).join('; ')}).` : ''}`;
-    recommendationText = Array.from(new Set(diagRecs)).join(' ');
-    if (autoState === 'critico' && !/cambio de aceite/i.test(recommendationText)) {
-      recommendationText += ' Por superar parámetros establecidos, evaluar cambio de aceite y generar aviso SAP.';
-    }
-  } else if (autoState === 'critico') {
-    analysisText = `En la muestra del ${fechaTxt} hay valores por sobre sus parámetros establecidos.`;
-    recommendationText = 'Se recomienda realizar cambio de aceite o filtración y revisar el componente en la próxima mantención programada.';
-  } else if (autoState === 'alerta') {
-    analysisText = `En la muestra del ${fechaTxt} aumentaron algunos valores, pero el equipo aún se mantiene en un rango aceptable de operación.`;
-    recommendationText = 'Mantener seguimiento en el próximo muestreo para verificar si los valores se estabilizan.';
-  } else {
-    analysisText = `En la muestra del ${fechaTxt} todos los valores del análisis de aceite se mantienen estables y dentro de parámetros normales.`;
-    recommendationText = 'Continuar con el programa normal de muestreo; no se requieren acciones adicionales.';
-  }
-
-  return {
-    autoState,
-    critCount,
-    warnCount,
-    findings,
-    analysisText,
-    recommendationText
-  };
 }
 
 function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
@@ -959,11 +720,13 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   const tipoAvisoSel = $('oilTipoAviso');
   const analysisEl = $('oilDiagAnalysis');
   const recEl = $('oilDiagRecommendation');
+  const panchaStatusEl = $('oilDiagPanchaStatus');
 
   if (!comp || sampleIdx < 0 || !comp.samples[sampleIdx]) {
     if (fBox) fBox.classList.add('hidden');
     if (analysisEl) analysisEl.value = '';
     if (recEl) recEl.value = '';
+    if (panchaStatusEl) panchaStatusEl.classList.add('hidden');
     return;
   }
 
@@ -976,43 +739,45 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   if (tipoAvisoSel) tipoAvisoSel.value = tipoAviso;
 
   const effectiveState = mode === 'auto' ? rep.autoState : mode;
-  const defaultAviso = effectiveState === 'critico' ? 'AVISO A2' : (effectiveState === 'alerta' ? 'AVISO A1' : 'SIN AVISO');
+  const defaultAviso = mode === 'auto'
+    ? rep.tipoAvisoSugerido
+    : (effectiveState === 'critico' ? 'AVISO A2' : (effectiveState === 'alerta' ? 'AVISO A1' : 'SIN AVISO'));
   const effectiveAviso = tipoAviso === 'auto' ? defaultAviso : tipoAviso;
 
   if (effectiveState === 'critico') {
-    banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
-    title.className = 'text-base font-extrabold text-rose-900 mt-0.5';
+    banner.className = 'rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-rose-900 dark:text-rose-200 mt-0.5';
     title.textContent = `CONDICIÓN CRÍTICA — ${etiquetaComponente(comp, currentMh)}`;
-    sub.className = 'text-xs text-rose-700 mt-0.5';
+    sub.className = 'text-xs text-rose-800 dark:text-rose-300 mt-0.5';
     sub.textContent = mode === 'auto'
-      ? `${rep.critCount} variable(s) sobre límite${rep.warnCount ? ` y ${rep.warnCount} en seguimiento` : ''}. Revisar análisis y recomendación.`
+      ? rep.subtitulo
       : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
     badge.textContent = `CRÍTICO · ${effectiveAviso}`;
   } else if (effectiveState === 'alerta') {
-    banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
-    title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
+    banner.className = 'rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-amber-900 dark:text-amber-200 mt-0.5';
     title.textContent = `SEGUIMIENTO / ALERTA — ${etiquetaComponente(comp, currentMh)}`;
-    sub.className = 'text-xs text-amber-800 mt-0.5';
+    sub.className = 'text-xs text-amber-800 dark:text-amber-300 mt-0.5';
     sub.textContent = mode === 'auto'
-      ? `${rep.warnCount + rep.critCount} variable(s) a observar. Revisar análisis y recomendación.`
+      ? rep.subtitulo
       : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
     badge.textContent = `SEGUIMIENTO · ${effectiveAviso}`;
   } else {
-    banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
-    title.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
+    banner.className = 'rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5';
     title.textContent = `CONDICIÓN NORMAL — ${etiquetaComponente(comp, currentMh)}`;
-    sub.className = 'text-xs text-emerald-700 mt-0.5';
+    sub.className = 'text-xs text-emerald-800 dark:text-emerald-300 mt-0.5';
     sub.textContent = mode === 'auto'
-      ? 'Variables dentro de los límites establecidos. Continuar monitoreo según programa.'
+      ? rep.subtitulo
       : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
     badge.textContent = effectiveAviso === 'SIN AVISO' ? 'NORMAL' : `NORMAL · ${effectiveAviso}`;
   }
 
   if (rep.findings.length) {
-    fList.innerHTML = rep.findings.slice(0, 10).map((f) => `<li>${f}</li>`).join('');
+    fList.innerHTML = rep.findings.slice(0, 12).map((f) => `<li>${f}</li>`).join('');
     fBox.classList.remove('hidden');
   } else {
     fBox.classList.add('hidden');
@@ -1024,9 +789,7 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   if (recEl) {
     recEl.value = (!forceRegen && sample.diagRecommendation) ? sample.diagRecommendation : rep.recommendationText;
   }
-
-  // Disparo automático no bloqueante de Pancha (Lubricantes) para la muestra activa
-  autoRunPanchaAceite(comp, sampleIdx, forceRegen);
+  if (panchaStatusEl) panchaStatusEl.classList.add('hidden');
 }
 
 // ============================================================================
@@ -1174,9 +937,11 @@ function renderVariableTables() {
     const rowsHtml = varsVisibles.map((v) => {
       const curRaw = sample.values[v.key] ?? '';
       const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
-      const ev = evalVariable(v, curRaw);
-      const lim = getVarLimit(v);
-      const limText = v.limit ? v.limit : (lim ? `${lim.warn} / ${lim.crit}` : '—');
+      const ev = evalVariable(v, curRaw, comp, activeSampleIdx);
+      const lim = getVarLimit(v, comp, activeSampleIdx);
+      const limText = v.limit && lim && lim.mode !== 'band' && lim.unit !== 'ppm' && lim.mode !== 'iso_channel'
+        ? v.limit
+        : (lim ? formatearLimiteCorto(lim) : (v.limit || '—'));
 
       const sampleCells = last4.map((w) => {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
@@ -1199,7 +964,7 @@ function renderVariableTables() {
           </td>
           ${sampleCells}
           <td class="oil-celda py-0.5 px-1 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
-          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">${deltaBadge(curRaw, prev)}</td>
+          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">${deltaBadge(curRaw, prev, v)}</td>
           <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">
             <span class="inline-block px-1.5 py-0 rounded-full text-[10px] leading-4 border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
           </td>
@@ -2226,18 +1991,17 @@ async function exportOilPdf() {
   comp.variables.forEach((v) => {
     const blq = bloquePorNombre[v.group || 'General'];
     const raw = s.values && s.values[v.key];
-    const n = parseNum(raw);
-    const lim = getVarLimit(v);
-    const ev = n !== null ? evalVariable(v, raw) : { level: 0 };
+    const lim = getVarLimit(v, comp, activeSampleIdx);
+    const ev = evalVariable(v, raw, comp, activeSampleIdx);
     if (ev.level === 3) critCount++;
     else if (ev.level === 2) warnCount++;
 
-    const stateLabel = ev.level === 3 ? 'CRÍTICO' : ev.level === 2 ? 'ALERTA' : ev.level === 1 ? 'PRECAUCIÓN' : 'NORMAL';
+    const stateLabel = ev.level === 3 ? 'CRÍTICO' : ev.level === 2 ? 'ALERTA' : ev.level === 1 ? 'NORMAL' : 'S/D';
     if (ev.level === 3) blq.highlight[blq.rows.length] = 'critical';
     else if (ev.level === 2) blq.highlight[blq.rows.length] = 'warning';
 
     const varLabel = v.sublabel ? `${String(v.name).trim()} (${v.sublabel})` : String(v.name).trim();
-    const limText = lim ? `${lim.warn} / ${lim.crit}` : '-';
+    const limText = lim ? formatearLimiteCorto(lim) : (v.limit || '-');
     const vals4 = last4.map((w) => {
       const val = w.sample.values && w.sample.values[v.key];
       return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '-';
@@ -2250,10 +2014,14 @@ async function exportOilPdf() {
     blq.rows.push([varLabel, ...vals4, limText, stateLabel]);
   });
 
+  // Fuente única de verdad: mismo veredicto que en pantalla (evaluarMuestraTribologia).
+  const repPdf = buildTribologyReport(comp, activeSampleIdx);
   const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
-  const effState = mode === 'auto' ? (critCount > 0 ? 'critico' : warnCount > 0 ? 'alerta' : 'normal') : mode;
+  const effState = mode === 'auto' ? repPdf.autoState : mode;
   const tipoAviso = s.tipoAviso || ($('oilTipoAviso') ? $('oilTipoAviso').value : 'auto');
-  const defAviso = effState === 'critico' ? 'AVISO A2' : effState === 'alerta' ? 'AVISO A1' : 'SIN AVISO';
+  const defAviso = mode === 'auto'
+    ? repPdf.tipoAvisoSugerido
+    : (effState === 'critico' ? 'AVISO A2' : effState === 'alerta' ? 'AVISO A1' : 'SIN AVISO');
   const effAviso = tipoAviso === 'auto' ? defAviso : tipoAviso;
   const statusTone = effState === 'critico' ? 'critical' : effState === 'alerta' ? 'warning' : 'normal';
   const statusText = effState === 'critico' ? `CRÍTICO · ${effAviso}` : effState === 'alerta' ? `SEGUIMIENTO · ${effAviso}` : (effAviso === 'SIN AVISO' ? 'NORMAL' : `NORMAL · ${effAviso}`);
@@ -2874,45 +2642,53 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
   const btn = $('oilDiagPanchaBtn');
   if (!mh || !comp || !sample) return;
 
-  const cacheKey = `${mh}::${comp.id || ''}::${sample.fecha || sampleIdx}`;
+  const rep = buildTribologyReport(comp, sampleIdx);
+  const formatearSalidaPancha = (d) => [
+    `VEREDICTO NORMATIVO (fijo): ${rep.autoState.toUpperCase()} — ${rep.tipoAvisoSugerido}. ${rep.reglaAplicada}`,
+    d.causasProbables && d.causasProbables.length ? `Hipótesis y causas complementarias (PanchItA):\n- ${d.causasProbables.join('\n- ')}` : '',
+    d.puntosVerificar && d.puntosVerificar.length ? `Checklist de terreno:\n- ${d.puntosVerificar.join('\n- ')}` : '',
+    d.datosFaltantes && d.datosFaltantes.length ? `Datos recomendados para confirmar:\n- ${d.datosFaltantes.join('\n- ')}` : ''
+  ].filter(Boolean).join('\n\n');
+
+  const cacheKey = `${mh}::${comp.id || ''}::${sample.fecha || sampleIdx}::${rep.autoState}::${rep.critCount}`;
   if (!force && panchaAutoCache.has(cacheKey)) {
     const cached = panchaAutoCache.get(cacheKey);
     if (cached && cached.ok && cached.data) {
       if (statusEl) statusEl.classList.add('hidden');
-      const d = cached.data;
-      const analisisTxt = [
-        `Severidad sugerida: ${d.severidadSugerida}`,
-        d.causasProbables && d.causasProbables.length ? `Causas probables:\n- ${d.causasProbables.join('\n- ')}` : '',
-        d.puntosVerificar && d.puntosVerificar.length ? `Puntos a verificar:\n- ${d.puntosVerificar.join('\n- ')}` : ''
-      ].filter(Boolean).join('\n\n');
-      if (analysisEl) analysisEl.value = analisisTxt;
-      if (recEl && d.recomendacion) recEl.value = d.recomendacion;
+      if (analysisEl) analysisEl.value = formatearSalidaPancha(cached.data);
+      if (recEl && cached.data.recomendacion) recEl.value = cached.data.recomendacion;
     }
     return;
   }
 
   const mySeq = ++panchaAutoSeq;
-  const diagListEl = $('oilFindingsList');
-  const resumenHallazgos = diagListEl ? String(diagListEl.innerText || '').trim().slice(0, 1400) : '';
   const compLabel = etiquetaComponente(comp, currentMh) || comp.nombre || comp.id || '';
-  const varNameMap = {};
+  const namedValues = {};
   if (Array.isArray(comp.variables)) {
     comp.variables.forEach((v) => {
       if (!v || !v.key) return;
-      varNameMap[v.key] = v.sublabel ? `${v.name} (${v.sublabel})` : (v.name || v.key);
+      const val = sample.values ? sample.values[v.key] : '';
+      if (val === '' || val === null || val === undefined) return;
+      const ev = evalVariable(v, val, comp, sampleIdx);
+      const prev = findPrevValidValue(comp, sampleIdx, v.key);
+      const label = v.sublabel ? `${v.name} (${v.sublabel})` : (v.name || v.key);
+      namedValues[label] = {
+        valor: val,
+        estado: ev.state,
+        limite: ev.limit ? ev.limit.texto : '—',
+        anterior: prev.val
+      };
     });
   }
-  const namedValues = {};
-  if (sample.values && typeof sample.values === 'object') {
-    Object.entries(sample.values).forEach(([k, v]) => {
-      if (v !== '' && v !== null && v !== undefined) namedValues[varNameMap[k] || k] = v;
-    });
-  }
-  const rawSample = JSON.stringify({ fecha: sample.fecha || '', valores: namedValues }).slice(0, 1800);
+  const rawSample = JSON.stringify({
+    fecha: sample.fecha || '',
+    lubricante: (comp.meta && comp.meta.lubricante) || '',
+    valores: namedValues
+  }).slice(0, 3200);
 
   if (btn) btn.disabled = true;
   if (statusEl) {
-    statusEl.textContent = 'Pancha analizando muestra...';
+    statusEl.textContent = 'PanchItA complementando análisis normativo...';
     statusEl.classList.remove('hidden');
   }
 
@@ -2922,9 +2698,11 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
         equipo: mh,
         componente: compLabel,
         tecnica: 'Lubricación / análisis de aceite',
+        hechosNormativos: rep.hechosNormativos,
         descripcion: [
-          `Diagnóstico automático de tribología para ${mh}${compLabel ? ` — ${compLabel}` : ''} (muestra ${sample.fecha || ''}).`,
-          resumenHallazgos ? `Resumen de hallazgos y variaciones:\n${resumenHallazgos}` : ''
+          `Complementa el diagnóstico tribológico determinista para ${mh}${compLabel ? ` — ${compLabel}` : ''} (muestra ${sample.fecha || ''}).`,
+          `Veredicto normativo FIJO: ${rep.autoState.toUpperCase()} — ${rep.tipoAvisoSugerido}. ${rep.reglaAplicada}`,
+          rep.findingsPlain.length ? `Hallazgos exactos:\n${rep.findingsPlain.slice(0, 10).join('\n')}` : ''
         ].filter(Boolean).join('\n\n'),
         mediciones: rawSample ? { muestra_activa: rawSample } : null
       },
@@ -2945,14 +2723,8 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
     if (statusEl) statusEl.classList.add('hidden');
 
     const d = res.data;
-    const analisisTxt = [
-      `Severidad sugerida: ${d.severidadSugerida}`,
-      d.causasProbables && d.causasProbables.length ? `Causas probables:\n- ${d.causasProbables.join('\n- ')}` : '',
-      d.puntosVerificar && d.puntosVerificar.length ? `Puntos a verificar:\n- ${d.puntosVerificar.join('\n- ')}` : ''
-    ].filter(Boolean).join('\n\n');
-
     if (analysisEl) {
-      analysisEl.value = analisisTxt;
+      analysisEl.value = formatearSalidaPancha(d);
       analysisEl.dispatchEvent(new Event('input', { bubbles: true }));
     }
     if (recEl && d.recomendacion) {
@@ -2967,10 +2739,6 @@ async function runPanchaForActiveOilSample(comp, sampleIdx, { force = false } = 
   } finally {
     if (mySeq === panchaAutoSeq && btn) btn.disabled = false;
   }
-}
-
-function autoRunPanchaAceite(comp, sampleIdx, force = false) {
-  runPanchaForActiveOilSample(comp, sampleIdx, { force }).catch(() => {});
 }
 
 function bindPanchaAceite() {

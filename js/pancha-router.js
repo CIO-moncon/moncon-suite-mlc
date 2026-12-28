@@ -12,7 +12,7 @@ import {
   resolverEspecialista,
   construirPromptUsuario,
   parsearYValidarRespuesta
-} from './pancha-especialistas.js?v=2026-12-22h';
+} from './pancha-especialistas.js?v=2026-12-28a';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';

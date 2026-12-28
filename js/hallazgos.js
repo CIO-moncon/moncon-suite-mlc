@@ -20,7 +20,7 @@ import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-26a';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r42';
-import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
+import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-28a';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 
 // ============================================================================

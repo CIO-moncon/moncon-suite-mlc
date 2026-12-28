@@ -14,7 +14,7 @@ import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './f
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
-import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
+import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-28a';
 import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2026-12-26r34';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r32';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';

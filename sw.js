@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-28r89';
+const CACHE_VERSION = 'moncon-suite-v2026-12-28r90';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -43,7 +43,7 @@ const APP_SHELL_URLS = [
   './js/aceite-ocr.js?v=2026-12-18a',
   './js/aceite-pdf.js?v=2026-12-26a',
   './js/alarmas-isa18.js?v=2026-12-28c',
-  './js/analisis-aceite.js?v=2026-12-28c',
+  './js/analisis-aceite.js?v=2026-12-28d',
   './js/arbol-activos-core.js?v=2026-12-26a',
   './js/arbol-activos.js?v=2026-12-26r31',
   './js/archivos-subidos.js?v=2026-12-28c',
@@ -117,6 +117,7 @@ const APP_SHELL_URLS = [
   './js/rango-url.js?v=2026-12-20a',
   './js/rtdb-lectura.js?v=2026-12-28c',
   './js/sap-upsert-core.js?v=2026-12-26ay',
+  './js/tribologia-core.js?v=2026-12-28a',
   './js/tv.js?v=2026-12-28c',
   './js/usuarios-admin.js?v=2026-12-28c',
   './js/vendor/reliability.js?v=2026-12-25i',
@@ -187,7 +188,7 @@ const APP_SHELL_URLS = [
   './js/umbrales-norma.js?v=2026-12-26r31',
   './js/faenas/mlc.js?v=2026-12-22g',
   './js/faenas/plantilla-nueva-faena.js?v=2026-12-22g',
-  './js/pancha-especialistas.js?v=2026-12-22h',
+  './js/pancha-especialistas.js?v=2026-12-28a',
   './js/semana-pms.js?v=2026-12-26a',
   './js/import-incremental-core.js?v=2026-12-28c',
   './js/ciclos-indice.js?v=2026-12-26ez',

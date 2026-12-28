@@ -42,6 +42,7 @@
     "js/presentacion-semanal-core.js",
     "js/rtdb-lectura-core.js",
     "js/sap-upsert-core.js",
+    "js/tribologia-core.js",
     "js/decision-rul.js",
     "js/anomalia-dynamox.js",
     "js/umbrales-norma.js",
