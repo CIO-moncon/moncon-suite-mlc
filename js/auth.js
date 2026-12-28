@@ -21,7 +21,7 @@ import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { escapeHtml } from './utils.js?v=2026-12-22f';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 
 const ROLE_LABELS = {
   administrador: 'Administrador',
@@ -101,7 +101,7 @@ function clearSessionCache() {
 }
 
 function isLoginPage() {
-  return /(?:^|\/)index\.html$/.test(window.location.pathname) || /\/$/.test(window.location.pathname);
+  return /(?:^|\/)index\.html$/.test(window.location.pathname) || window.location.pathname.endsWith('/');
 }
 
 function roleLabel(role) {
@@ -1057,7 +1057,7 @@ function activateSession(user, profile, role) {
   if (isLoginPage()) {
     try {
       const nextUrl = sessionStorage.getItem('moncon_auth_next');
-      if (nextUrl && /^\.?\/?[a-zA-Z0-9_\-\/.?=&%]+$/.test(nextUrl) && !/(?:^|\/)index\.html(?:$|\?)/.test(nextUrl)) {
+      if (nextUrl && /^\.?\/?[a-zA-Z0-9_\-/.?=&%]+$/.test(nextUrl) && !/(?:^|\/)index\.html(?:$|\?)/.test(nextUrl)) {
         sessionStorage.removeItem('moncon_auth_next');
         window.location.replace(nextUrl);
         return;

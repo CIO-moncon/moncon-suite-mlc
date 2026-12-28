@@ -14,12 +14,12 @@ import {
   update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-26a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-28c';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-26a';
+} from './pancha-router.js?v=2026-12-28c';
 import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-22h';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
@@ -89,15 +89,15 @@ function mountUiElements() {
   // Modal visor multimedia (fotos + video streaming preload="metadata")
   const modal = document.createElement('div');
   modal.id = 'terrenoMediaModal';
-  modal.className = 'fixed inset-0 z-[70] hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4';
+  modal.className = 'fixed inset-0 z-[70] hidden bg-gray-950/75 backdrop-blur-xs flex items-center justify-center p-4';
   modal.innerHTML = `
-    <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
+    <div class="tr-legado bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-50 rounded-lg max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-gray-200 dark:border-gray-800">
         <div class="min-w-0">
-          <h3 id="tmTitle" class="text-base font-bold truncate">Evidencia multimedia</h3>
-          <p id="tmMeta" class="text-xs text-slate-400 truncate"></p>
+          <h3 id="tmTitle" class="text-base font-semibold truncate">Evidencia multimedia</h3>
+          <p id="tmMeta" class="text-xs text-gray-600 dark:text-gray-400 truncate"></p>
         </div>
-        <button id="tmCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+        <button id="tmCloseBtn" type="button" aria-label="Cerrar" class="w-8 h-8 rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
@@ -113,13 +113,13 @@ function mountUiElements() {
   dock.id = 'terrenoNotifDock';
   dock.className = 'fixed bottom-[4.75rem] right-5 sm:bottom-4 sm:right-44 z-40 flex items-center gap-2 print:hidden';
   dock.innerHTML = `
-    <button id="tmMigrateBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 shadow-lg" title="Migrar fotos Base64 antiguas a Firebase Storage para acelerar la carga">
+    <button id="tmMigrateBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-md bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40 shadow-sm" title="Migrar fotos Base64 antiguas a Firebase Storage para acelerar la carga">
       <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i><span id="tmMigrateLabel">Optimizar fotos</span>
     </button>
-    <button id="tmSoundBtn" type="button" class="text-xs px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 shadow-lg" title="Activar/silenciar sonido de alertas de terreno">
-      <i class="fa-solid ${soundMuted ? 'fa-volume-xmark text-slate-400' : 'fa-volume-high text-emerald-400'}"></i>
+    <button id="tmSoundBtn" type="button" aria-label="Activar o silenciar sonido de alertas de terreno" class="text-xs px-3 py-2 rounded-md bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800 shadow-sm" title="Activar/silenciar sonido de alertas de terreno">
+      <i class="fa-solid ${soundMuted ? 'fa-volume-xmark text-gray-500 dark:text-gray-400' : 'fa-volume-high text-emerald-600 dark:text-emerald-400'}"></i>
     </button>
-    <button id="tmPermBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-lg">
+    <button id="tmPermBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
       <i class="fa-solid fa-bell mr-1.5"></i>Activar alertas navegador
     </button>
   `;
@@ -129,7 +129,7 @@ function mountUiElements() {
   soundBtn.addEventListener('click', () => {
     soundMuted = !soundMuted;
     localStorage.setItem(MUTE_KEY, soundMuted ? '1' : '0');
-    soundBtn.innerHTML = `<i class="fa-solid ${soundMuted ? 'fa-volume-xmark text-slate-400' : 'fa-volume-high text-emerald-400'}"></i>`;
+    soundBtn.innerHTML = `<i class="fa-solid ${soundMuted ? 'fa-volume-xmark text-gray-500 dark:text-gray-400' : 'fa-volume-high text-emerald-600 dark:text-emerald-400'}"></i>`;
     if (window.MonconUI && window.MonconUI.toast) {
       window.MonconUI.toast(soundMuted ? 'Sonido de alertas silenciado.' : 'Sonido de alertas activado.', 'info');
     }
@@ -257,10 +257,10 @@ function renderPanchaCardHtml(finding) {
   if (p && p.estado === 'listo') {
     const sev = String(p.severidadSugerida || 'ALERTA').toUpperCase();
     const sevCls = sev === 'CRITICO' || sev === 'DETENIDO'
-      ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+      ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-200 border-rose-300 dark:border-rose-400/40'
       : (sev === 'NORMAL'
-          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
-          : 'bg-amber-500/20 text-amber-200 border-amber-400/40');
+          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border-emerald-300 dark:border-emerald-400/40'
+          : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-400/40');
     const causas = Array.isArray(p.causasProbables) ? p.causasProbables : [];
     const puntos = Array.isArray(p.puntosVerificar) ? p.puntosVerificar : [];
 
@@ -268,41 +268,41 @@ function renderPanchaCardHtml(finding) {
       <div class="space-y-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2 py-0.5 rounded-md border font-bold ${sevCls}">Severidad sugerida: ${escapeHtml(sev)}</span>
-          <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-semibold">${escapeHtml(p.especialistaNombre || espAuto.nombre)}</span>
+          <span class="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold">${escapeHtml(p.especialistaNombre || espAuto.nombre)}</span>
         </div>
         ${causas.length ? `
           <div>
-            <div class="font-bold text-slate-300 mb-1">Causas probables</div>
-            <ul class="list-disc pl-4 space-y-0.5 text-slate-200">
+            <div class="font-semibold text-gray-700 dark:text-gray-300 mb-1">Causas probables</div>
+            <ul class="list-disc pl-4 space-y-0.5 text-gray-800 dark:text-gray-200">
               ${causas.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}
             </ul>
           </div>` : ''}
         ${puntos.length ? `
           <div>
-            <div class="font-bold text-slate-300 mb-1">Puntos a verificar</div>
-            <ul class="list-disc pl-4 space-y-0.5 text-slate-200">
+            <div class="font-semibold text-gray-700 dark:text-gray-300 mb-1">Puntos a verificar</div>
+            <ul class="list-disc pl-4 space-y-0.5 text-gray-800 dark:text-gray-200">
               ${puntos.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}
             </ul>
           </div>` : ''}
         ${p.recomendacion ? `
-          <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 text-slate-200">
-            <span class="font-bold text-cyan-300">Recomendación: </span>${escapeHtml(p.recomendacion)}
+          <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-2.5 text-gray-800 dark:text-gray-200">
+            <span class="font-semibold text-blue-700 dark:text-blue-400">Recomendación: </span>${escapeHtml(p.recomendacion)}
           </div>` : ''}
       </div>
     `;
   } else if (p && p.estado === 'error') {
-    contentHtml = `<p class="text-xs text-amber-200 font-medium">${escapeHtml(getMensajeFalloTotal())}</p>`;
+    contentHtml = `<p class="text-xs text-amber-800 dark:text-amber-200 font-medium">${escapeHtml(getMensajeFalloTotal())}</p>`;
   } else {
-    contentHtml = `<p class="text-xs text-slate-400">Apoyo diagnóstico disponible (${escapeHtml(espAuto.etiquetaCorta)}).</p>`;
+    contentHtml = `<p class="text-xs text-gray-600 dark:text-gray-400">Apoyo diagnóstico disponible (${escapeHtml(espAuto.etiquetaCorta)}).</p>`;
   }
 
   const actionsHtml = canRun && finding && finding.id
     ? `
       <div class="flex items-center gap-1.5">
-        <button type="button" data-pancha-run="vibraciones" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">
+        <button type="button" data-pancha-run="vibraciones" class="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200 text-[11px] font-semibold">
           <i class="fa-solid fa-wave-square mr-1"></i>Vibraciones
         </button>
-        <button type="button" data-pancha-run="lubricantes" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">
+        <button type="button" data-pancha-run="lubricantes" class="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200 text-[11px] font-semibold">
           <i class="fa-solid fa-oil-can mr-1"></i>Lubricantes
         </button>
       </div>
@@ -310,9 +310,9 @@ function renderPanchaCardHtml(finding) {
     : '';
 
   return `
-    <div id="tmPanchaCard" class="rounded-xl bg-slate-950 border border-cyan-500/30 p-3.5 space-y-2.5">
+    <div id="tmPanchaCard" class="rounded-lg bg-gray-50 dark:bg-gray-900/60 border border-blue-200 dark:border-blue-500/30 p-3.5 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+        <div class="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
           <i class="fa-solid fa-robot"></i>
           <span>Pancha · Asistente de Diagnóstico CPF</span>
         </div>
@@ -340,7 +340,7 @@ export function openTerrenoMediaModal(finding) {
 
   let html = '';
   if (finding.descripcion) {
-    html += `<div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-sm text-slate-200">${escapeHtml(finding.descripcion)}</div>`;
+    html += `<div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3.5 text-sm text-gray-900 dark:text-gray-100">${escapeHtml(finding.descripcion)}</div>`;
   }
 
   // Asistencia Pancha (apoyo diagnóstico no bloqueante)
@@ -352,15 +352,15 @@ export function openTerrenoMediaModal(finding) {
     const checked = finding.fallaEvitada === true ? 'checked' : '';
     const hrs = Number(finding.horasEvitadas) || (String(finding.criticidad || '').toUpperCase() === 'CRITICO' ? 8 : 4);
     html += `
-      <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <label class="inline-flex items-center gap-2 font-semibold text-emerald-200 cursor-pointer">
+      <div class="rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <label class="inline-flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-200 cursor-pointer">
           <input id="tmAvoidedCheck" type="checkbox" ${checked} class="rounded-sm border-emerald-400" />
           <span><i class="fa-solid fa-shield-halved mr-1"></i>Marcar como falla evitada (valor MONCON)</span>
         </label>
         <div class="flex items-center gap-2">
-          <span class="text-slate-300">Horas prevenidas:</span>
-          <input id="tmAvoidedHours" type="number" min="1" max="500" value="${hrs}" class="w-16 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs text-white text-center" />
-          <button id="tmAvoidedSave" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Guardar</button>
+          <span class="text-gray-700 dark:text-gray-300">Horas prevenidas:</span>
+          <input id="tmAvoidedHours" type="number" min="1" max="500" value="${hrs}" class="w-16 rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-700 px-2 py-1 text-xs text-gray-900 dark:text-gray-50 text-center" />
+          <button id="tmAvoidedSave" type="button" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Guardar</button>
         </div>
       </div>
     `;
@@ -371,16 +371,16 @@ export function openTerrenoMediaModal(finding) {
     const videos = mediaList.filter((m) => m.tipo === 'video');
 
     if (videos.length) {
-      html += `<div class="space-y-3"><h4 class="text-xs font-bold uppercase tracking-wider text-purple-300"><i class="fa-solid fa-video mr-1.5"></i>Videos (${videos.length}) — carga bajo demanda</h4>`;
+      html += `<div class="space-y-3"><h4 class="text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"><i class="fa-solid fa-video mr-1.5"></i>Videos (${videos.length}) — carga bajo demanda</h4>`;
       videos.forEach((v, i) => {
         const posterAttr = v.thumbUrl ? ` poster="${escapeHtml(v.thumbUrl)}"` : '';
         html += `
-          <div class="rounded-xl overflow-hidden bg-black border border-slate-800">
+          <div class="rounded-md overflow-hidden bg-black border border-gray-200 dark:border-gray-800">
             <video controls preload="metadata" playsinline${posterAttr} class="w-full max-h-[55vh] mx-auto">
               <source src="${escapeHtml(v.url)}" type="${escapeHtml(v.mimeType || 'video/mp4')}" />
               Tu navegador no soporta reproducción de video.
             </video>
-            <div class="px-3 py-2 bg-slate-950 text-[11px] text-slate-400 flex items-center justify-between">
+            <div class="px-3 py-2 bg-gray-900 text-[11px] text-gray-300 flex items-center justify-between">
               <span>Video ${i + 1}${v.durationSec ? ` · ${v.durationSec} s` : ''}</span>
               <span>${formatBytes(v.sizeBytes)}</span>
             </div>
@@ -391,14 +391,14 @@ export function openTerrenoMediaModal(finding) {
     }
 
     if (photos.length) {
-      html += `<div class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-blue-300"><i class="fa-solid fa-images mr-1.5"></i>Fotos (${photos.length})</h4>`;
+      html += `<div class="space-y-2"><h4 class="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400"><i class="fa-solid fa-images mr-1.5"></i>Fotos (${photos.length})</h4>`;
       html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
       photos.forEach((p, i) => {
         const tag = p.etiqueta
-          ? `<div class="px-2.5 py-1 bg-amber-500/15 text-amber-300 text-[11px] font-bold border-b border-slate-800"><i class="fa-solid fa-id-card mr-1"></i>${escapeHtml(p.etiqueta)}</div>`
+          ? `<div class="px-2.5 py-1 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold border-b border-gray-200 dark:border-gray-800"><i class="fa-solid fa-id-card mr-1"></i>${escapeHtml(p.etiqueta)}</div>`
           : '';
         html += `
-          <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-slate-800 bg-slate-950 hover:border-blue-500 transition">
+          <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="block rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 hover:border-blue-500 transition">
             ${tag}
             <img src="${escapeHtml(p.url)}" loading="lazy" alt="${escapeHtml(p.etiqueta || 'Foto ' + (i + 1))}" class="w-full max-h-80 object-contain bg-black" />
           </a>
@@ -407,9 +407,9 @@ export function openTerrenoMediaModal(finding) {
       html += `</div></div>`;
     }
   } else if (finding.foto) {
-    html += `<img src="${escapeHtml(finding.foto)}" alt="Evidencia" class="max-h-[70vh] mx-auto rounded-xl border border-slate-800" />`;
+    html += `<img src="${escapeHtml(finding.foto)}" alt="Evidencia" class="max-h-[70vh] mx-auto rounded-md border border-gray-200 dark:border-gray-800" />`;
   } else {
-    html += `<p class="text-xs text-slate-400">Este hallazgo no tiene archivos multimedia adjuntos.</p>`;
+    html += `<p class="text-xs text-gray-600 dark:text-gray-400">Este hallazgo no tiene archivos multimedia adjuntos.</p>`;
   }
 
   body.innerHTML = html;

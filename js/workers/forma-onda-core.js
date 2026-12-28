@@ -167,8 +167,8 @@ export function espectroAmplitud(x, fs, { nfft = 0, solape = 0.5, escala = 'pico
   const df = fs / N;
   const kMax = Math.min(N / 2, Math.floor(fmax / df));
   const factor = (escala === 'rms' ? Math.SQRT2 : 2) / sw;
-  const freqs = new Array(kMax + 1);
-  const mags = new Array(kMax + 1);
+  const freqs = Array.from({ length: kMax + 1 });
+  const mags = Array.from({ length: kMax + 1 });
   for (let k = 0; k <= kMax; k++) {
     freqs[k] = k * df;
     const a = Math.sqrt(pot[k] / prom) * factor;
@@ -336,7 +336,7 @@ export function espectrograma(x, fs, { nfft = 1024, maxCuadros = 320, maxFrecs =
   for (let i = 0; i < n; i++) media += x[i];
   media /= n;
   let minDb = Infinity; let maxDb = -Infinity;
-  const tiempos = new Array(cuadros);
+  const tiempos = Array.from({ length: cuadros });
   for (let c = 0; c < cuadros; c++) {
     const ini = c * salto;
     for (let i = 0; i < N; i++) { re[i] = (x[ini + i] - media) * w[i]; im[i] = 0; }

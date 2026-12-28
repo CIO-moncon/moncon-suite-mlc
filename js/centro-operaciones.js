@@ -5,15 +5,15 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-26a';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-28c';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
-import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-26a';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-22h';
 import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2026-12-26r34';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r32';
@@ -30,7 +30,7 @@ import {
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
-} from './dynamox-core.js?v=2026-12-26ez';
+} from './dynamox-core.js?v=2026-12-28c';
 
 // Texto de gráficos según el tema: gris oscuro en claro, casi blanco en oscuro.
 function coTextoGrafico() {
@@ -678,7 +678,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   renderAllVarsTableOnly();
 
   // 1) Top 10 Variables Bar Chart
-  const topVars = rows.filter((r) => !r.isMetaOrAdd && !/^VIB::__GLOBAL_/.test(r.id)).slice(0, 10);
+  const topVars = rows.filter((r) => !r.isMetaOrAdd && !r.id.startsWith('VIB::__GLOBAL_')).slice(0, 10);
   const finalTopVars = topVars.length ? topVars : rows.filter((r) => !r.isMetaOrAdd).slice(0, 10);
   if ($('coVarsBarCount')) {
     $('coVarsBarCount').textContent = finalTopVars.length ? `Top ${finalTopVars.length} de ${rows.filter((r) => !r.isMetaOrAdd).length}` : 'Sin datos';
@@ -1374,8 +1374,8 @@ function evaluateAndRender360(data) {
       } else if (chartTarget && chartTarget.pts && chartTarget.pts.length) {
         const labels = chartTarget.pts.map((p) => p.fechaIso);
         const histData = chartTarget.pts.map((p) => p.val);
-        const projLin = new Array(histData.length).fill(null);
-        const projExp = new Array(histData.length).fill(null);
+        const projLin = Array.from({ length: histData.length }, () => null);
+        const projExp = Array.from({ length: histData.length }, () => null);
         projLin[projLin.length - 1] = chartTarget.lastVal;
         projExp[projExp.length - 1] = chartTarget.lastVal;
 

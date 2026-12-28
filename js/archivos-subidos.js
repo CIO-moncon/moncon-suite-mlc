@@ -11,7 +11,7 @@
 //   antes de existir este registro (ej. un equipo que ya no existe).
 // =============================================================================
 import { db, auth, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -26,7 +26,7 @@ export const MODULOS_ARCHIVOS = {
   mediciones_tag: { etiqueta: 'Mediciones TAG', nodoEquipos: NODE_TAG, unidad: 'medición(es)' }
 };
 
-const sanear = (s) => String(s || '').replace(/[.#$\[\]\/]/g, '-');
+const sanear = (s) => String(s || '').replace(/[.#$[\]/]/g, '-');
 const usuarioActual = () =>
   (auth && auth.currentUser && auth.currentUser.email) ||
   (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) ||
@@ -199,18 +199,18 @@ export async function abrirArchivosSubidos(modulo, { onCambio } = {}) {
   document.getElementById('monconArchivosSubidos')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'monconArchivosSubidos';
-  wrap.className = 'fixed inset-0 bg-slate-900/50 flex items-start justify-center p-4 overflow-y-auto';
+  wrap.className = 'fixed inset-0 bg-gray-950/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto';
   wrap.style.zIndex = '9999';
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-modal', 'true');
   wrap.setAttribute('aria-label', `Archivos subidos — ${cfg.etiqueta}`);
   wrap.innerHTML = `
-    <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl mt-8">
-      <div class="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-        <h2 class="text-sm font-extrabold text-slate-900">Archivos subidos — ${esc(cfg.etiqueta)}</h2>
-        <button type="button" data-cerrar class="text-slate-500 hover:text-slate-900 text-lg px-2" aria-label="Cerrar">×</button>
+    <div class="tr-legado bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-50 rounded-lg shadow-2xl w-full max-w-4xl mt-8">
+      <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-gray-800">
+        <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-50">Archivos subidos — ${esc(cfg.etiqueta)}</h2>
+        <button type="button" data-cerrar class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 text-lg px-2" aria-label="Cerrar">×</button>
       </div>
-      <div class="px-5 py-4 space-y-5 text-xs text-slate-700" data-cuerpo>Cargando…</div>
+      <div class="px-5 py-4 space-y-5 text-xs text-gray-700 dark:text-gray-300" data-cuerpo>Cargando…</div>
     </div>`;
   document.body.appendChild(wrap);
   const cerrar = () => wrap.remove();

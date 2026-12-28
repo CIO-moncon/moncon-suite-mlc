@@ -14,8 +14,8 @@
 // indexado).
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-22l';
-import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26ez';
+import { CONFIG_PLANTA, normalizarAreaPlanta, resolverAreaRealEquipo, obtenerReglasArea } from './config-planta.js?v=2026-12-28c';
+import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-28c';
 
 export const VENTANA_HISTORIAL_OM = 400;
 export const CAMPO_ORDEN_HISTORIAL = 'fechaInspeccion';
@@ -101,7 +101,7 @@ export function filtrarHistorial(reportes = [], { mh = '', area = 'ALL' } = {}) 
 
 /** Une la ventana reciente con el historial completo del equipo elegido (sin duplicar ids). */
 export function combinarHistorial(ventana = {}, delEquipo = {}) {
-  return { ...(delEquipo || {}), ...(ventana || {}) };
+  return { ...delEquipo, ...ventana };
 }
 
 // ============================================================================

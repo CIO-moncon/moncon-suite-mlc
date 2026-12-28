@@ -63,7 +63,7 @@ export const CONFIG_PLANTA = {
     equipo: 'Equipo de Monitoreo de Condiciones Planta',
     desarrollador: 'Francisco Leiva',
     dominioCorreo: '@ndtcpf.cl',
-    ...(FAENA_ACTIVA.identidad || {})
+    ...FAENA_ACTIVA.identidad
   },
 
   // ---------------------------------------------------------------------------
@@ -689,7 +689,7 @@ export const CONFIG_PLANTA = {
       ejemplo: _FAENA_COD.ejemplo || 'MH2704',
       descripcion: _FAENA_COD.descripcion || 'MH + 3 a 6 dígitos + letra opcional'
     },
-    saneamientoId: /[.#$\[\]\/]/g
+    saneamientoId: /[.#$[\]/]/g
   },
 
   // ---------------------------------------------------------------------------
@@ -822,7 +822,7 @@ export const CONFIG_PLANTA = {
   fuentes: {
     maquinas: { archivo: 'js/biblioteca-contenido.js', export: 'MACHINES' },
     conocimiento: { archivo: 'js/biblioteca-contenido.js', export: 'KNOWLEDGE' },
-    tema: { archivo: 'css/theme.css', selector: ':root / [data-theme]' },
+    tema: { archivo: 'css/tremor.css', selector: 'html[data-ui="tremor"] / .dark' },
     pdf: { archivo: 'js/pdf-report.js', export: 'generateCorporatePdf' },
     navegacion: { archivo: 'js/ui.js', api: 'window.MonconUI' },
     cruceAreasCiclos: { archivo: 'js/ciclos-sync.js', export: 'evaluarCicloPorArea' }
@@ -957,7 +957,7 @@ export function obtenerReglasArea(rawArea) {
     ...especifica,
     parametrosUmbral: {
       ...base.parametrosUmbral,
-      ...(especifica.parametrosUmbral || {})
+      ...especifica.parametrosUmbral
     },
     componentesSugeridos: Array.isArray(especifica.componentesSugeridos)
       ? especifica.componentesSugeridos.map((c) => ({ ...c }))

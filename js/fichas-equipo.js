@@ -10,15 +10,15 @@
 // placa de un reporte de Terreno llegan aquí con origen 'terreno' y reporteId.
 // ============================================================================
 import { db, ref, onValue, update, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-28c';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { subirConRespaldo, prepararFotoFicha } from './fichas-fotos.js?v=2026-12-27b';
-import { metaFoto, cambiosFotoFicha, contarFotos, origenFotoFicha } from './fichas-fotos-core.js?v=2026-12-27b';
+import { metaFoto, cambiosFotoFicha, contarFotos, origenFotoFicha } from './fichas-fotos-core.js?v=2026-12-28c';
 import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
-} from './fichas-equipo-core.js?v=2026-12-26b';
+} from './fichas-equipo-core.js?v=2026-12-28c';
 import { resolverLimitesVibracionEquipo, normalizarLimitesIsoEquipo } from './umbrales-norma.js?v=2026-12-26r31';
 import { puedeEditarLimitesEquipo, guardarLimitesEquipo, CAMPO_LIMITES_EQUIPO } from './limites-equipo-core.js?v=2026-12-26b';
 
@@ -168,7 +168,7 @@ async function refrescarLimitesEquipo(mh) {
   try {
     const s = await get(ref(db, `${COL.activosCriticos || 'activos_criticos'}/${mh}/${CAMPO_LIMITES_EQUIPO}`));
     if (state.mh !== mh) return;
-    state.activos[mh] = { ...(state.activos[mh] || {}), [CAMPO_LIMITES_EQUIPO]: s.exists() ? s.val() : null };
+    state.activos[mh] = { ...state.activos[mh], [CAMPO_LIMITES_EQUIPO]: s.exists() ? s.val() : null };
   } catch (_) { /* sin red: queda lo de la caché */ }
   if (state.mh === mh) pintarLimitesEquipo();
 }
@@ -194,7 +194,7 @@ async function cambiarLimitesEquipo(quitar) {
     if (r.motivo !== 'cancelado') toast(r.motivo, 'warning');
     return;
   }
-  state.activos[mh] = { ...(state.activos[mh] || {}), [CAMPO_LIMITES_EQUIPO]: r.valor };
+  state.activos[mh] = { ...state.activos[mh], [CAMPO_LIMITES_EQUIPO]: r.valor };
   pintarLimitesEquipo();
   toast(quitar ? `${mh} vuelve a los límites de la norma.` : `Umbrales de ${mh} guardados.`, 'success');
 }
@@ -261,7 +261,7 @@ async function guardar() {
       [`${NODE}/fichas/${state.mh}/actualizadoPor`]: meta.actualizadoPor,
       [`${NODE}/indice/${state.mh}`]: resumenFicha(datos, { nFotos, nDocs, actualizadoEn: meta.actualizadoEn })
     });
-    state.ficha = { ...(state.ficha || {}), ...datos, ...meta };
+    state.ficha = { ...state.ficha, ...datos, ...meta };
     state.indice[state.mh] = true;
     poblarLista();
     $('fichaActualizado').textContent = `Guardada ${new Date(meta.actualizadoEn).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}.`;
@@ -430,7 +430,7 @@ function init() {
       const lim = state.mh && state.activos[state.mh] && Object.prototype.hasOwnProperty.call(state.activos[state.mh], CAMPO_LIMITES_EQUIPO)
         ? state.activos[state.mh][CAMPO_LIMITES_EQUIPO] : undefined;
       state.activos = val || {};
-      if (lim !== undefined) state.activos[state.mh] = { ...(state.activos[state.mh] || {}), [CAMPO_LIMITES_EQUIPO]: lim };
+      if (lim !== undefined) state.activos[state.mh] = { ...state.activos[state.mh], [CAMPO_LIMITES_EQUIPO]: lim };
       poblarLista();
       pintarLimitesEquipo();
     }

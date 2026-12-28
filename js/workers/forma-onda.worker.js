@@ -6,7 +6,7 @@
 // kurtograma, envolvente y STFT) con el tiempo de cálculo. No lee ni escribe
 // nada fuera del equipo.
 // ============================================================================
-import { analizarFormaOnda } from './forma-onda-core.js?v=2026-12-27a';
+import { analizarFormaOnda } from './forma-onda-core.js?v=2026-12-28c';
 
 self.onmessage = (ev) => {
   const { id, datos, fs, opciones } = ev.data || {};

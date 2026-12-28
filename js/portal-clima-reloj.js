@@ -3,8 +3,8 @@
 // Extraído desde index.html y modernizado a ES2023+ con AbortSignal.timeout
 // ============================================================================
 
-import { fetchWithTimeout, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
-import { CONFIG_PLANTA, tenantCacheKey, obtenerUbicacionFaena } from './config-planta.js?v=2026-12-22l';
+import { escapeHtml, fetchWithTimeout, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
+import { CONFIG_PLANTA, tenantCacheKey, obtenerUbicacionFaena } from './config-planta.js?v=2026-12-28c';
 
 const UBI = obtenerUbicacionFaena();
 const CACHE_KEY = tenantCacheKey('moncon_weather_5d_v1');
@@ -52,18 +52,25 @@ function formatDayLabel(isoDate, idx) {
 function renderWeather(data) {
   const el = document.getElementById('welcomeWeather');
   const daysEl = document.getElementById('welcomeWeatherDays');
-  if (el && data && typeof data.temp === 'number') {
-    el.innerHTML = `<i class="fa-solid ${weatherIconForCode(data.code)} text-[10px]" aria-hidden="true"></i> ${data.temp}°C`;
+  if (el && data && Number.isFinite(Number(data.temp))) {
+    const temp = Math.round(Number(data.temp));
+    el.innerHTML = `<i class="fa-solid ${weatherIconForCode(Number(data.code) || 0)} text-[10px]" aria-hidden="true"></i> ${temp}°C`;
   }
   if (daysEl && Array.isArray(data?.days) && data.days.length) {
     daysEl.innerHTML = data.days
       .map(
-        (d, idx) =>
-          `<div class="flex items-center justify-between gap-2">` +
-          `<span class="text-slate-300 w-20">${formatDayLabel(d.date, idx)}</span>` +
-          `<i class="fa-solid ${weatherIconForCode(d.code)} text-xs" aria-hidden="true"></i>` +
-          `<span class="mono tabular-nums text-right text-slate-200">${d.min}° / <strong>${d.max}°</strong></span>` +
-          `</div>`
+        (d, idx) => {
+          const min = Number.isFinite(Number(d?.min)) ? Math.round(Number(d.min)) : '—';
+          const max = Number.isFinite(Number(d?.max)) ? Math.round(Number(d.max)) : '—';
+          const label = escapeHtml(formatDayLabel(d?.date, idx));
+          return (
+            `<div class="flex items-center justify-between gap-2">` +
+            `<span class="text-slate-300 w-20">${label}</span>` +
+            `<i class="fa-solid ${weatherIconForCode(Number(d?.code) || 0)} text-xs" aria-hidden="true"></i>` +
+            `<span class="mono tabular-nums text-right text-slate-200">${min}° / <strong>${max}°</strong></span>` +
+            `</div>`
+          );
+        }
       )
       .join('');
   }

@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import {
   resolverEspecialista,
   construirPromptUsuario,
@@ -18,7 +18,7 @@ const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';
 const PATH_PANCHA_CFG = PANCHA_CFG.rutaFirebaseConfig || 'configuracion_ia/pancha';
 const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
-const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
+const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
 
 const CONFIG_CACHE_TTL_MS = 60000;
 const COOLDOWN_429_MS = 300000;

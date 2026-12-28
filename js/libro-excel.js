@@ -28,7 +28,7 @@ export function leerLibroExcel(buf, opciones = {}) {
     const respaldo = (motivo) => {
       if (terminado) return;
       terminado = true;
-      try { worker && worker.terminate(); } catch (_) { /* nada */ }
+      try { if (worker) worker.terminate(); } catch (_) { /* nada */ }
       console.warn('[libro-excel] lectura en segundo plano no disponible, se usa el hilo principal:', motivo);
       try { resolve(leerEnHiloPrincipal(buf, opciones)); } catch (e) { reject(e); }
     };

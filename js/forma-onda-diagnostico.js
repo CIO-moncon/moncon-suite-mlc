@@ -9,7 +9,7 @@
 // chat dice las mismas cifras que se ven. Funciones puras.
 // ============================================================================
 import { evaluarRodamiento, patronesEje, analizarEngrane, verificarVelocidad } from './diagnostico-espectral.js?v=2026-12-26d';
-import { picosPrincipales } from './workers/forma-onda-core.js?v=2026-12-27a';
+import { picosPrincipales } from './workers/forma-onda-core.js?v=2026-12-28c';
 
 const G = 9806.65; // mm/s² por g
 
@@ -141,7 +141,7 @@ export function crearHerramientaFormaOnda(obtenerEstado, { frecuencias = null } 
       if (nombre !== HERRAMIENTA_FORMA_ONDA.function.name) return { error: `Herramienta desconocida: ${nombre}` };
       const e = obtenerEstado();
       if (!e || !e.senal || !e.resultado) return { error: 'No hay una forma de onda analizada en esta página. Carga un archivo UFF, CSV o WAV (o genera una señal de prueba) y pulsa Analizar.' };
-      const o = { ...(e.opciones || {}) };
+      const o = { ...e.opciones };
       if (Number(args.rpm) > 0) o.rpm = Number(args.rpm);
       if (Number(args.dientes) > 0) o.dientes = Number(args.dientes);
       const codigo = String(args.rodamiento || '').trim();

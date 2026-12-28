@@ -6,8 +6,8 @@
 // correo para copiar. Lee solo el mes elegido (índice fechaIso); no escribe.
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
 import { periodoGestion, periodoCerrado, resumirGestion, textoCorreo } from './informe-gestion-core.js?v=2026-12-26a';
@@ -40,23 +40,23 @@ function montarDialogo() {
   if (document.getElementById('informeGestionDlg')) return;
   const dlg = document.createElement('dialog');
   dlg.id = 'informeGestionDlg';
+  dlg.className = 'tr-dialogo-tremor tr-legado';
   dlg.setAttribute('aria-labelledby', 'informeGestionTitulo');
-  dlg.style.cssText = 'max-width:760px;width:calc(100% - 24px);border:none;border-radius:16px;padding:0;';
   dlg.innerHTML = `
-    <div style="padding:18px 20px" class="bg-white text-slate-800">
+    <div class="p-5 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50">
       <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 id="informeGestionTitulo" class="text-base font-extrabold">Informe de gestión mensual</h2>
-        <button type="button" data-ig-cerrar class="text-slate-500 hover:text-slate-900 text-sm px-2" aria-label="Cerrar">✕</button>
+        <h2 id="informeGestionTitulo" class="text-base font-semibold">Informe de gestión mensual</h2>
+        <button type="button" data-ig-cerrar class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 text-sm px-2" aria-label="Cerrar">✕</button>
       </div>
-      <label for="informeGestionPeriodo" class="text-xs font-semibold text-slate-600">Período</label>
-      <select id="informeGestionPeriodo" class="w-full mt-1 mb-3 px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+      <label for="informeGestionPeriodo" class="text-xs font-medium text-gray-700 dark:text-gray-300">Período</label>
+      <select id="informeGestionPeriodo" class="w-full mt-1 mb-3 px-3 py-2 rounded-md border border-gray-300 dark:border-gray-800 text-sm bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50">
         ${opcionesPeriodo().map((o) => `<option value="${o.valor}"${o.defecto ? ' selected' : ''}>${esc(o.texto)}</option>`).join('')}
       </select>
       <div id="informeGestionCuerpo" class="text-sm" role="status"></div>
       <div class="flex flex-wrap gap-2 mt-4">
-        <button type="button" data-ig-pdf class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white" disabled>Descargar PDF</button>
-        <button type="button" data-ig-xlsx class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300" disabled>Descargar Excel</button>
-        <button type="button" data-ig-correo class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300" disabled>Copiar texto del correo</button>
+        <button type="button" data-ig-pdf class="px-3 py-2 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50" disabled>Descargar PDF</button>
+        <button type="button" data-ig-xlsx class="px-3 py-2 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50 hover:bg-gray-50 dark:hover:bg-gray-900/60 disabled:opacity-50" disabled>Descargar Excel</button>
+        <button type="button" data-ig-correo class="px-3 py-2 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50 hover:bg-gray-50 dark:hover:bg-gray-900/60 disabled:opacity-50" disabled>Copiar texto del correo</button>
       </div>
     </div>`;
   document.body.appendChild(dlg);

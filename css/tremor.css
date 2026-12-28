@@ -208,6 +208,14 @@ html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="info"] > span.r
 html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="warning"] > span.rounded-lg { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="error"] > span.rounded-lg { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
 
+/* Respaldo oscuro para diálogos confirm/prompt de js/ui.js */
+html[data-ui="tremor"].dark [data-ui-dialog] > [role="dialog"] { background: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text); }
+html[data-ui="tremor"].dark [data-ui-dialog] :is(#uiDialogTitle, #uiPromptTitle) { color: var(--mp-text); }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-message] { color: var(--mp-text-muted); }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-input] { background: #030712; border-color: #1f2937; color: #f9fafb; }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-cancel] { background: #030712; border-color: #1f2937; color: #d1d5db; }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-cancel]:hover { background: #111827; }
+
 /* ---------------------------------------------------------------- Login (#authGate de js/auth.js) — solo visual */
 html[data-ui="tremor"] #authGate { background: var(--mp-bg) !important; color: var(--mp-text); }
 html[data-ui="tremor"] #authGate .ag-scene { background: var(--mp-bg) !important; }
@@ -564,8 +572,8 @@ html .moncon-presence-pill {
   gap: 0.4rem;
   padding: 0.2rem 0.45rem 0.2rem 0.35rem;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--mp-surface-2);
+  border: 1px solid var(--mp-border);
 }
 
 html .moncon-presence-list {
@@ -581,7 +589,7 @@ html .moncon-presence-avatar {
   width: 26px;
   height: 26px;
   border-radius: 9999px;
-  border: 2px solid #0B2545;
+  border: 2px solid var(--mp-surface);
   color: #FFFFFF;
   font-family: var(--mp-font-sans);
   font-size: 0.65rem;
@@ -590,7 +598,7 @@ html .moncon-presence-avatar {
   line-height: 1;
   user-select: none;
   cursor: default;
-  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.35);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: transform 0.15s ease, z-index 0.15s ease;
 }
 
@@ -604,11 +612,11 @@ html .moncon-presence-avatar:hover {
 }
 
 html .moncon-presence-avatar.is-same-module {
-  box-shadow: 0 0 0 2px #F59E0B, 0 2px 8px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 0 2px #F59E0B, 0 2px 8px rgba(245, 158, 11, 0.35);
 }
 
 html .moncon-presence-avatar.is-self {
-  border-color: #38BDF8;
+  border-color: var(--mp-accent);
 }
 
 html .moncon-presence-dot {
@@ -619,7 +627,7 @@ html .moncon-presence-dot {
   height: 8px;
   border-radius: 9999px;
   background: #10B981;
-  border: 1.5px solid #0B2545;
+  border: 1.5px solid var(--mp-surface);
 }
 
 html .moncon-presence-dot.is-editing {
@@ -627,7 +635,7 @@ html .moncon-presence-dot.is-editing {
 }
 
 html .moncon-presence-count {
-  color: #E2E8F0;
+  color: var(--mp-text-muted);
   font-size: 0.65rem;
   font-weight: 700;
   white-space: nowrap;
@@ -639,15 +647,15 @@ html .moncon-presence-avatar[data-tooltip]::after {
   right: 0;
   z-index: 60;
   padding: 0.35rem 0.6rem;
-  border-radius: 0.5rem;
-  background: #0F172A;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #F8FAFC;
+  border-radius: 0.375rem;
+  background: var(--mp-surface-elevated);
+  border: 1px solid var(--mp-border);
+  color: var(--mp-text);
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0;
   white-space: nowrap;
-  box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.55);
+  box-shadow: var(--mp-shadow-hover);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-3px);
@@ -892,8 +900,8 @@ html.tv-mode .mp-metric {
 }
 button[class*="from-blue-6"] .panchita-ia,
 button[class*="from-sky-6"] .panchita-ia,
-button[class*="from-indigo-6"] .panchita-ia,
-header .panchita-ia { color: #fde047; }
+button[class*="from-indigo-6"] .panchita-ia { color: inherit; }
+header .panchita-ia { color: var(--status-info); }
 .mp-kpi-tend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.4rem; margin-top: 0.3rem; min-height: 16px; font-size: 11px; line-height: 1.2; }
 .mp-kpi-tend[hidden] { display: none; }
 .mp-kpi-tend__spark { flex: none; overflow: visible; }
@@ -943,11 +951,11 @@ header .panchita-ia { color: #fde047; }
   align-items: center;
   flex-wrap: wrap;
   padding: 12px 16px;
-  border-radius: 12px;
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #334155;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  border-radius: 0.5rem;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  border: 1px solid var(--mp-border);
+  box-shadow: var(--mp-shadow-hover);
   font-size: 13px;
   line-height: 1.35;
 }
@@ -955,8 +963,8 @@ header .panchita-ia { color: #fde047; }
 .moncon-cola-banner__link {
   font-weight: 600;
   padding: 7px 14px;
-  border-radius: 8px;
-  background: #0284c7;
+  border-radius: 0.375rem;
+  background: #2563eb;
   color: #ffffff;
   text-decoration: none;
   white-space: nowrap;
@@ -965,9 +973,9 @@ header .panchita-ia { color: #fde047; }
 .moncon-tour-focus {
   position: fixed;
   z-index: 9998;
-  border-radius: 10px;
-  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.62);
-  outline: 2px solid #38bdf8;
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 9999px rgba(3, 7, 18, 0.62);
+  outline: 2px solid #3b82f6;
   transition: transform 0.2s ease, opacity 0.2s ease;
   pointer-events: none;
 }
@@ -976,19 +984,19 @@ header .panchita-ia { color: #fde047; }
   z-index: 9999;
   max-width: 320px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--mp-surface, #131c2e);
-  color: var(--mp-text, #f1f5f9);
-  border: 1px solid var(--mp-border, #334155);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  border-radius: 0.5rem;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  border: 1px solid var(--mp-border);
+  box-shadow: var(--mp-shadow-hover);
   font-size: 13px;
 }
-.moncon-tour-step { font-size: 11px; color: var(--mp-text-muted, #94a3b8); }
-.moncon-tour-title { font-weight: 700; margin: 2px 0 4px; }
+.moncon-tour-step { font-size: 11px; color: var(--mp-text-muted); }
+.moncon-tour-title { font-weight: 600; margin: 2px 0 4px; }
 .moncon-tour-body { opacity: 0.9; line-height: 1.4; }
 .moncon-tour-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
-.moncon-tour-skip { font-size: 12px; opacity: 0.75; padding: 4px 8px; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.moncon-tour-next { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: #0284c7; color: #fff; border: 0; cursor: pointer; }
+.moncon-tour-skip { font-size: 12px; color: var(--mp-text-muted); padding: 4px 8px; background: transparent; border: 0; cursor: pointer; }
+.moncon-tour-next { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 0.375rem; background: #2563eb; color: #fff; border: 0; cursor: pointer; }
 
 .moncon-novedades-backdrop {
   position: fixed;
@@ -998,26 +1006,89 @@ header .panchita-ia { color: #fde047; }
   align-items: flex-start;
   justify-content: center;
   padding: 10vh 12px 12px;
-  background: rgba(2, 6, 23, 0.58);
+  background: rgba(3, 7, 18, 0.6);
+  backdrop-filter: blur(2px);
 }
 .moncon-novedades-dialog {
   width: 100%;
   max-width: 560px;
   max-height: 75vh;
   overflow: auto;
-  border-radius: 12px;
-  background: var(--mp-surface, #131c2e);
-  color: var(--mp-text, #f1f5f9);
-  border: 1px solid var(--mp-border, #334155);
+  border-radius: 0.5rem;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  border: 1px solid var(--mp-border);
+  box-shadow: var(--mp-shadow-hover);
   padding: 14px 16px;
 }
 .moncon-novedades-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.moncon-novedades-close { margin-left: auto; font-size: 12px; opacity: 0.8; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.moncon-novedades-close { margin-left: auto; font-size: 12px; color: var(--mp-text-muted); background: transparent; border: 0; cursor: pointer; }
 .moncon-novedades-list { font-size: 13px; }
 .moncon-novedades-ul { list-style: none; margin: 0; padding: 0; }
-.moncon-novedades-item { padding: 8px 0; border-bottom: 1px solid var(--mp-border, rgba(148, 163, 184, 0.2)); }
-.moncon-novedades-date { font-size: 11px; color: var(--mp-text-muted, #94a3b8); }
-.moncon-novedades-badge { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; border: 1px solid #38bdf8; color: #38bdf8; margin-right: 6px; }
+.moncon-novedades-item { padding: 8px 0; border-bottom: 1px solid var(--mp-border); }
+.moncon-novedades-date { font-size: 11px; color: var(--mp-text-muted); }
+.moncon-novedades-badge { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 0.25rem; border: 1px solid var(--status-info-border); background: var(--status-info-bg); color: var(--status-info); margin-right: 6px; }
+
+/* Paleta de comandos (Ctrl+K) — Tremor claro/oscuro */
+.moncon-paleta {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 12px 12px;
+  background: rgba(3, 7, 18, 0.58);
+  backdrop-filter: blur(2px);
+}
+.moncon-paleta.hidden { display: none; }
+.moncon-paleta__dialog {
+  width: 100%;
+  max-width: 520px;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  border: 1px solid var(--mp-border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.moncon-paleta__input {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 16px;
+  background: transparent;
+  color: var(--mp-text);
+  border: 0;
+  border-bottom: 1px solid var(--mp-border);
+  outline: none;
+}
+.moncon-paleta__input::placeholder { color: var(--mp-text-muted); }
+.moncon-paleta__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 55vh;
+  overflow: auto;
+}
+.moncon-paleta__item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  color: var(--mp-text);
+}
+.moncon-paleta__item:hover,
+.moncon-paleta__item[aria-selected="true"] {
+  background: var(--mp-accent-bg);
+  color: var(--mp-accent-text);
+}
+.moncon-paleta__ico { width: 16px; opacity: 0.75; }
+.moncon-paleta__label { font-weight: 600; }
+.moncon-paleta__detail { margin-left: auto; font-size: 12px; color: var(--mp-text-muted); }
+.moncon-paleta__empty { padding: 10px; color: var(--mp-text-muted); }
+.moncon-paleta__foot { padding: 6px 12px; font-size: 11px; color: var(--mp-text-muted); border-top: 1px solid var(--mp-border-soft); }
 .portal-search-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1573,3 +1644,20 @@ html[data-ui="tremor"].dark .tr-terreno #paletaComandosBtn { background: #030712
 /* Mapa de planta en el celular: la atribución de Leaflet ocupa el ancho del mapa en dos líneas y tapaba la lectura
    Lat/Lng (#mapCursorCoords, abajo a la izquierda). Bajo 640 px la lectura sube sobre la atribución; ambas visibles. */
 @media (max-width: 639.98px) { html[data-ui="tremor"] .tr-mapa #mapCursorCoords { bottom: 2.75rem; } }
+
+/* Diálogos nativos <dialog> (Informe de gestión, Presentación semanal) con superficie Tremor claro/oscuro */
+html[data-ui="tremor"] dialog.tr-dialogo-tremor {
+  width: calc(100% - 24px);
+  max-width: 760px;
+  padding: 0;
+  border: 1px solid var(--mp-border);
+  border-radius: 0.5rem;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  box-shadow: var(--mp-shadow-hover);
+}
+html[data-ui="tremor"] dialog.tr-dialogo-tremor.tr-dialogo-tremor--sm { max-width: 520px; }
+html[data-ui="tremor"] dialog.tr-dialogo-tremor::backdrop {
+  background: rgba(3, 7, 18, 0.6);
+  backdrop-filter: blur(2px);
+}

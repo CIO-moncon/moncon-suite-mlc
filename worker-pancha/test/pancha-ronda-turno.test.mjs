@@ -35,7 +35,7 @@ function baseFalsa(extra = {}) {
       read: async (p) => (p in escritos ? escritos[p] : (datos[p] ?? null)),
       write: async (p, v) => { escritos[p] = v; },
       queryByChild: async (p) => {
-        const todo = { ...(datos[p] || {}) };
+        const todo = { ...datos[p] };
         Object.entries(escritos).filter(([k]) => k.startsWith(`${p}/`)).forEach(([k, v]) => { todo[k.split('/')[1]] = v; });
         return Object.fromEntries(Object.entries(todo).filter(([, v]) => v && v.estado === 'PENDIENTE'));
       },

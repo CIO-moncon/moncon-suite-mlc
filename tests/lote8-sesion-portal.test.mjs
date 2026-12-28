@@ -45,8 +45,9 @@ test('Portal rápido: #portalDetalleOperativo colapsado y carga diferida en 2 fa
   assert.match(index, /<div id="portalSearchSlot"><\/div>/);
   assert.match(index, /<details id="portalDetalleOperativo"/);
   assert.ok(index.indexOf('Módulos de trabajo') < index.indexOf('id="portalDetalleOperativo"'), 'Módulos deben ir antes del monitor operativo pesado');
-  assert.match(index, /function cargarDetalleOperativo\(\)/);
-  assert.match(index, /if \(!kpisResumenOk\) cargarDetalleOperativo\(\)/);
+  const portalCtrl = fs.readFileSync('js/portal-controlador.js', 'utf8');
+  assert.match(portalCtrl, /function cargarDetalleOperativo\(\)/);
+  assert.match(portalCtrl, /if \(!kpisResumenOk\) cargarDetalleOperativo\(\)/);
 
   const hm = fs.readFileSync('js/portal-heatmap.js', 'utf8');
   assert.match(hm, /getElementById\('portalDetalleOperativo'\)/);

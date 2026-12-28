@@ -52,7 +52,7 @@ test('las horas detenidas de un equipo no pasan de la ventana y el área filtra 
 });
 
 test('la tabla: con Paradas 5 columnas (operación principal + calendario rotulado), sin Paradas 4', async () => {
-  const src = fs.readFileSync('js/confiabilidad.js', 'utf8');
+  const src = fs.readFileSync('js/confiabilidad.js', 'utf8').replace(/\r\n/g, '\n');
   const ini = src.indexOf('const TH_CALENDARIO');
   const fin = src.indexOf('\n}\n', src.indexOf('export function encabezadoMtbf')) + 2;
   const encabezadoMtbf = new Function(`${src.slice(ini, fin).replace('export function', 'function')}; return encabezadoMtbf;`)();

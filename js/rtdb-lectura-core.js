@@ -89,7 +89,7 @@ export function unirHistorialOm(historico = {}, ventanaVivo = {}, { campo = 'fec
  * y la marca máxima vista, que se usa en la siguiente consulta delta.
  */
 export function aplicarDeltaResumen(base = {}, delta = {}, marcaPrevia = 0) {
-  const out = { ...(base || {}) };
+  const out = { ...base };
   let marca = Number(marcaPrevia) || 0;
   Object.entries(delta || {}).forEach(([k, v]) => {
     if (v === null || v === undefined) {

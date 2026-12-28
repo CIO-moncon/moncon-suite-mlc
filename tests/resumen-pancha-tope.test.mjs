@@ -53,7 +53,7 @@ test('equipo con muchas razones y hallazgos: cabe en 2.400 y conserva lo que man
   assert.ok(r.dictamen.factoresRiesgo.length >= 3);
   assert.match(r.comportamientoAnomalo.texto, /^Comportamiento anómalo desde 24-12-2026/);
   assert.ok(r.indiceSalud.factores.length >= 3);
-  assert.ok(r.indiceSalud.factores.some((t) => /^Hallazgos abiertos -25/.test(t)));
+  assert.ok(r.indiceSalud.factores.some((t) => t.startsWith('Hallazgos abiertos -25')));
   // Lo menos importante se fue primero y queda anotado
   assert.equal(r.bitacoraEspectral, undefined);
   assert.ok(!r.hallazgosActivos.lista || r.hallazgosActivos.lista.length <= 3);

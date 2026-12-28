@@ -90,7 +90,7 @@ function Importar() {
           <div id="impResumenLote" className="hidden rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-300" role="status" aria-live="polite"></div>
           <TableRoot {...desplazable('Archivos reconocidos')}>
             <Table className="tr-tabla text-xs">
-              <Cabeza cols={['Archivo', 'Módulo', 'Registros', 'Seguridad', 'Por qué', 'Estado', <span className="sr-only">Acciones</span>]} />
+              <Cabeza cols={['Archivo', 'Módulo', 'Registros', 'Seguridad', 'Por qué', 'Estado', <span key="acc" className="sr-only">Acciones</span>]} />
               <tbody id="impLista"></tbody>
             </Table>
           </TableRoot>
@@ -135,7 +135,7 @@ function Importar() {
           <div id="tendTablaWrap" className="hidden space-y-3">
             <TableRoot {...desplazable('CSV de tendencias')}>
               <Table className="tr-tabla text-xs">
-                <Cabeza cols={['Archivo', 'Punto Dynamox', 'Métrica', <span className="sr-only">Acciones</span>]} />
+                <Cabeza cols={['Archivo', 'Punto Dynamox', 'Métrica', <span key="acc" className="sr-only">Acciones</span>]} />
                 <tbody id="tendLista"></tbody>
               </Table>
             </TableRoot>

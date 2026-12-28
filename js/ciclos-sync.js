@@ -18,13 +18,13 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-22l';
+} from './config-planta.js?v=2026-12-28c';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import {
   llaveCiclos,
   calcularHuellaRegistro,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dy';
+} from './import-incremental-core.js?v=2026-12-28c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -165,7 +165,7 @@ export async function sincronizarEventoCicloPorArea({
     try {
       const snapAsset = await get(ref(db, `${PATH_ACTIVOS_CRITICOS}/${eq}`));
       if (snapAsset.exists()) {
-        activosLookup = { ...(activosLookup || {}), [eq]: snapAsset.val() };
+        activosLookup = { ...activosLookup, [eq]: snapAsset.val() };
       }
     } catch (e) {
       // Continuar con respaldo de catálogo si falla lectura puntual

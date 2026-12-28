@@ -4,6 +4,7 @@
 // ============================================================================
 
     import { db, ref, onValue, set, remove, update, auth, get, query, limitToLast } from './firebase-config.js';
+    import { escuchar } from './rtdb-lectura.js?v=2026-12-28c';
     import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
     let profiles = {};
@@ -331,30 +332,30 @@ function editUser(uid) {
     }
 
     function loadData() {
-      onValue(ref(db, 'usuarios'), (snap) => {
+      escuchar(() => onValue(ref(db, 'usuarios'), (snap) => {
         profiles = snap.val() || {};
         loadedProfiles = true;
         renderUsers();
       }, (err) => {
         console.error('Error leyendo usuarios:', err);
         document.getElementById('usersBody').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-600">No se pudieron leer los usuarios. Revisa las reglas de Firebase.</td></tr>';
-      });
+      }));
 
-      onValue(ref(db, 'roles'), (snap) => {
+      escuchar(() => onValue(ref(db, 'roles'), (snap) => {
         roles = snap.val() || {};
         loadedRoles = true;
         renderUsers();
       }, (err) => {
         console.error('Error leyendo roles:', err);
-      });
+      }));
 
-      onValue(ref(db, 'solicitudes'), (snap) => {
+      escuchar(() => onValue(ref(db, 'solicitudes'), (snap) => {
         solicitudes = snap.val() || {};
         renderRequests();
       }, (err) => {
         console.error('Error leyendo solicitudes:', err);
         document.getElementById('requestsBody').innerHTML = '<div class="py-6 text-center text-xs text-rose-600">No se pudieron leer las solicitudes. Revisa las reglas de Firebase.</div>';
-      });
+      }));
     }
 
     document.getElementById('userForm').addEventListener('submit', saveUser);

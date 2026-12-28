@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { db, ref, get, update, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 
 const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 
@@ -51,7 +51,7 @@ export const escritorHallazgos = {
     } catch (e) {
       return { ok: false, error: /permission|denied/i.test(String(e && e.message)) ? 'SIN_PERMISO' : 'ESCRITURA_FALLIDA' };
     }
-    try { window.MonconAudit && window.MonconAudit.log('pancha', 'crear_hallazgo_confirmado', registro.equipo, `${registro.id} · ${registro.severidad}`); } catch (_) {}
+    try { if (window.MonconAudit) window.MonconAudit.log('pancha', 'crear_hallazgo_confirmado', registro.equipo, `${registro.id} · ${registro.severidad}`); } catch (_) {}
     return {
       ok: true,
       id: registro.id,
@@ -60,7 +60,7 @@ export const escritorHallazgos = {
         if (!snap.exists()) return { ok: true };
         if (jsonEstable(snap.val()) !== jsonEstable(registro)) return { ok: false, error: 'MODIFICADO' };
         await update(ref(db, NODE_HALLAZGOS), { [registro.id]: null });
-        try { window.MonconAudit && window.MonconAudit.log('pancha', 'deshacer_hallazgo', registro.equipo, registro.id); } catch (_) {}
+        try { if (window.MonconAudit) window.MonconAudit.log('pancha', 'deshacer_hallazgo', registro.equipo, registro.id); } catch (_) {}
         return { ok: true };
       }
     };

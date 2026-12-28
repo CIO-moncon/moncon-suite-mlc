@@ -1,8 +1,6 @@
 // Copiado de Tremor Raw (https://github.com/tremorlabs/tremor, commit ca4d588, Apache-2.0; ver LICENSE y NOTICE.md en esta carpeta).
 // Tremor CategoryBar [v0.0.3]
 
-"use client"
-
 import React from "react"
 
 import {

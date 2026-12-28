@@ -10,8 +10,8 @@
 // No importa Firebase ni toca el DOM.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-26dy';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-28c';
 import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26by';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
@@ -404,7 +404,7 @@ export function lecturasDynamoxDeEquipo(rawLecturas, mhRaw, idsSensor = []) {
 
 function numeroDynamox(raw) {
   if (raw === null || raw === undefined || raw === '') return null;
-  const n = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.').replace(/[^0-9.\-]/g, ''));
+  const n = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.').replace(/[^0-9.-]/g, ''));
   return Number.isFinite(n) ? n : null;
 }
 
@@ -531,7 +531,7 @@ function tokenLlave(raw) {
     .trim()
     .toUpperCase()
     .replace(/\s+/g, '-')
-    .replace(/[.#$\[\]\/]/g, '-')
+    .replace(/[.#$[\]/]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 }
@@ -598,7 +598,7 @@ export function construirLecturaDynamox(payload = {}) {
 // FILAS DEL EXCEL DE ESTADO DYNAMOX (antes dentro de js/dynamox.js)
 // ============================================================================
 
-const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
+const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
 
 /**
  * Id de sensor apto como llave de RTDB.
@@ -646,7 +646,7 @@ export function extractTagAndName(rawAsset, rawName) {
   const mhMatch = asset.match(/\b(MH\d{3,6}[A-Z]?)\b/i);
   if (mhMatch) {
     const tag = mhMatch[1].toUpperCase();
-    const rest = asset.replace(mhMatch[0], '').replace(/^[\s\-–·:\/]+|[\s\-–·:\/]+$/g, '').trim();
+    const rest = asset.replace(mhMatch[0], '').replace(/^[\s\-–·:/]+|[\s\-–·:/]+$/g, '').trim();
     return {
       tagEquipo: tag,
       nombreEquipo: name || rest
@@ -799,7 +799,7 @@ function valorComparable(v) {
  */
 export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
   const ahora = o.ahora || Date.now();
-  const llaveGw = o.llaveGateway || ((s) => String(s || '').replace(/[.#$\[\]\/]/g, '_'));
+  const llaveGw = o.llaveGateway || ((s) => String(s || '').replace(/[.#$[\]/]/g, '_'));
   const parche = {};
   let nuevos = 0;
   let conCambios = 0;

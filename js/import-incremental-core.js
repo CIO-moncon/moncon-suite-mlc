@@ -18,7 +18,7 @@ import { serialExcelAPartes, esFechaValida } from './fechas-excel.js?v=2026-12-2
 export function sanearLlaveRtdb(raw) {
   return String(raw == null ? '' : raw)
     .trim()
-    .replace(/[.#$\[\]\/]/g, '-')
+    .replace(/[.#$[\]/]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 }

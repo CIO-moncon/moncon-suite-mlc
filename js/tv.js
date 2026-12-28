@@ -82,6 +82,7 @@ function onThemeChange() {
   applyChartDefaults();
   if (window.Chart) {
     const textColor = chartTextColor();
+    const gridColor = getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || 'rgba(156, 163, 175, 0.16)';
     const instances = (window.Chart.instances ? Object.values(window.Chart.instances) : []);
     instances.forEach((inst) => {
       try {
@@ -92,6 +93,7 @@ function onThemeChange() {
               if (scale.ticks) scale.ticks.color = textColor;
               if (scale.title) scale.title.color = textColor;
               if (scale.pointLabels) scale.pointLabels.color = textColor;
+              if (scale.grid) scale.grid.color = gridColor;
             });
           }
           if (inst.options.plugins && inst.options.plugins.title) inst.options.plugins.title.color = textColor;

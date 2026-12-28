@@ -6,11 +6,11 @@
 // La usan js/fichas-equipo.js y js/terreno-sync.js (una sola implementación).
 // ============================================================================
 import { db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import {
   NODO_FICHAS, LIMITE_RTDB_BYTES, COMPRESION, planPlacasTerreno, copiarPlacasAFicha
-} from './fichas-fotos-core.js?v=2026-12-27b';
+} from './fichas-fotos-core.js?v=2026-12-28c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const NODO = COL.fichasEquipo || NODO_FICHAS;

@@ -7,16 +7,16 @@
 // (Modo Sala/Terreno + Modo TV) y exportación de Informe Semanal SAP (PDF).
 // ============================================================================
 
-import { db, ref, onValue, update, remove, get, query, limitToLast } from './firebase-config.js';
+import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-26a';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-28c';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-28c';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
-import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import {
   parsearExcelEnWorker,
@@ -47,7 +47,7 @@ let activeSapMainTab = 'ordenes';
 let lastCruceResult = null;
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
-const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
+const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$[\]/]/g;
 const MAPPING_STORAGE_KEY = 'moncon_sap_excel_map_v2';
 const META_KPI_STORAGE_KEY = 'moncon_sap_meta_kpi_v1';
 const RULES_STORAGE_KEY = 'moncon_sap_classification_rules_v1';
@@ -3345,9 +3345,15 @@ async function openWhatsappModal() {
   if (input && !input.value) input.value = formatDateLocal(new Date());
   if (!hallazgosRawList.length) {
     try {
-      const snap = await get(ref(db, HALLAZGOS_PATH));
-      const rawH = snap.val() || {};
-      hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
+      const refH = ref(db, HALLAZGOS_PATH);
+      const baseMs = Date.parse(`${input && input.value ? input.value : formatDateLocal(new Date())}T12:00:00Z`) || Date.now();
+      const desdeYmd = formatDateLocal(new Date(baseMs - 35 * 86400000));
+      const [sActivos, sRecientes] = await Promise.all([
+        get(query(refH, orderByChild('estado'), equalTo('ACTIVO'))),
+        get(query(refH, orderByChild('fechaDeteccion'), startAt(desdeYmd)))
+      ]);
+      const mapa = Object.assign({}, sRecientes.val() || {}, sActivos.val() || {});
+      hallazgosRawList = Object.values(mapa);
     } catch (err) {
       console.warn('No se pudo precargar hallazgos para WhatsApp:', err);
     }

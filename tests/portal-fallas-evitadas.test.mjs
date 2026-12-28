@@ -11,7 +11,7 @@ import { calcularRoiFallasEvitadas } from '../js/confiabilidad-core.js';
 
 // El módulo del portal toca el DOM y Firebase al cargar: se evalúa solo la
 // función pura, con sus dependencias reales.
-const src = fs.readFileSync('js/portal-moncon-pro.js', 'utf8');
+const src = fs.readFileSync('js/portal-moncon-pro.js', 'utf8').replace(/\r\n/g, '\n');
 const ini = src.indexOf('export function fallasEvitadasPortal');
 const fin = src.indexOf('\n}\n', ini) + 2;
 const { normalizarCodigoMh } = await import('../js/equipos-maestro.js');
@@ -74,7 +74,7 @@ function extraer(nombre) {
 const fabrica = new Function('COL', 'DIAS_VENTANA_FALLAS_EVITADAS', 'CAMPOS_FALLAS_EVITADAS', 'CLAVE_SESION_FALLAS', 'db', 'ref', 'get', 'query', 'orderByChild', 'startAt',
   `${extraer('function fechaLocalIso')}\n${extraer('export function proyectarHallazgosFallas')}\n${extraer('export async function leerHallazgosFallasEvitadas')}
    return { proyectarHallazgosFallas, leerHallazgosFallasEvitadas };`);
-const CAMPOS = eval(src.match(/const CAMPOS_FALLAS_EVITADAS = (\[[\s\S]*?\]);/)[1]);
+const CAMPOS = JSON.parse(src.match(/const CAMPOS_FALLAS_EVITADAS = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"'));
 const { proyectarHallazgosFallas, leerHallazgosFallasEvitadas } = fabrica({ hallazgos: 'moncon_hallazgos_v4' }, 365, CAMPOS, 'moncon_portal_fallas_evitadas_v1');
 function almacenFalso() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; }
 

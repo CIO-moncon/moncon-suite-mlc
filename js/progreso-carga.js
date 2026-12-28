@@ -61,16 +61,16 @@ export function iniciarProgreso(titulo = 'Cargando datos') {
   card.id = 'monconProgresoCard';
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
-  card.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;min-width:300px;max-width:min(92vw,520px);background:#1e293b;color:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:12px 16px;display:flex;gap:12px;align-items:center;font-size:13px;animation:monconEntra .2s ease-out;';
+  card.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;min-width:300px;max-width:min(92vw,520px);background:var(--mp-surface-elevated,#111827);color:var(--mp-text,#f9fafb);border:1px solid var(--mp-border,#1f2937);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:12px 16px;display:flex;gap:12px;align-items:center;font-size:13px;animation:monconEntra .2s ease-out;';
   card.innerHTML = `
     <span data-icono style="flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;">
-      <span data-giro style="width:18px;height:18px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:monconGiro .8s linear infinite;"></span>
+      <span data-giro style="width:18px;height:18px;border:2.5px solid var(--mp-border,rgba(156,163,175,.35));border-top-color:#2563eb;border-radius:50%;animation:monconGiro .8s linear infinite;"></span>
     </span>
     <div style="flex:1;min-width:0;">
-      <div data-titulo style="font-weight:700;"></div>
-      <div data-texto style="opacity:.85;margin-top:2px;"></div>
+      <div data-titulo style="font-weight:600;"></div>
+      <div data-texto style="color:var(--mp-text-muted,#9ca3af);margin-top:2px;"></div>
     </div>
-    <button type="button" data-cerrar aria-label="Cerrar" style="flex:none;background:none;border:0;color:#fff;opacity:.7;font-size:18px;cursor:pointer;display:none;">×</button>`;
+    <button type="button" data-cerrar aria-label="Cerrar" style="flex:none;background:none;border:0;color:var(--mp-text-muted,#9ca3af);font-size:18px;cursor:pointer;display:none;">×</button>`;
   card.querySelector('[data-titulo]').textContent = titulo;
   card.querySelector('[data-texto]').textContent = 'Leyendo archivo…';
   document.body.appendChild(barra);
@@ -83,7 +83,7 @@ export function iniciarProgreso(titulo = 'Cargando datos') {
   const fin = (color, icono, tituloFin, texto, ms) => {
     barra.remove();
     const ico = card.querySelector('[data-icono]');
-    ico.innerHTML = `<span style="width:22px;height:22px;border-radius:50%;background:${color};display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;">${icono}</span>`;
+    ico.innerHTML = `<span style="width:22px;height:22px;border-radius:50%;background:${color};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;">${icono}</span>`;
     card.querySelector('[data-titulo]').textContent = tituloFin;
     card.querySelector('[data-texto]').textContent = texto;
     card.querySelector('[data-cerrar]').style.display = 'inline';

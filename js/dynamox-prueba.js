@@ -8,9 +8,9 @@
 // bajar el CSV con el nombre que Importar reconoce solo.
 // ============================================================================
 import { db, ref } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-26a';
-import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-26ez';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-28c';
+import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-28c';
 import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-26dy';
 import {
   METRICAS_TENDENCIA, leerCsvTendencia, sugerirMetrica, pistasDelNombre, candidatosSensor,

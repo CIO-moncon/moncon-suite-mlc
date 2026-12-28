@@ -7,12 +7,12 @@
 // área, tendencia, no realizadas y hallazgos activos. No escribe nada.
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
 import { ultimasSemanasPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { datosSemana, resumirHallazgos, trozos, periodoSemana } from './presentacion-semanal-core.js?v=2026-12-26a';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_CICLOS = COL.ciclosRegistrosV2 || 'ciclos_registros_v2';
@@ -30,22 +30,22 @@ function montarDialogo() {
   const semanas = ultimasSemanasPms(SEMANAS, hoySantiagoISO()).slice().reverse();
   const dlg = document.createElement('dialog');
   dlg.id = 'presSemanalDlg';
+  dlg.className = 'tr-dialogo-tremor tr-dialogo-tremor--sm tr-legado';
   dlg.setAttribute('aria-labelledby', 'presSemanalTitulo');
-  dlg.style.cssText = 'max-width:520px;width:calc(100% - 24px);border:none;border-radius:16px;padding:0;';
   dlg.innerHTML = `
-    <div style="padding:18px 20px" class="bg-white text-slate-800">
+    <div class="p-5 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50">
       <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 id="presSemanalTitulo" class="text-base font-extrabold">Presentación semanal (PowerPoint)</h2>
-        <button type="button" data-ps-cerrar class="text-slate-500 hover:text-slate-900 text-sm px-2" aria-label="Cerrar">✕</button>
+        <h2 id="presSemanalTitulo" class="text-base font-semibold">Presentación semanal (PowerPoint)</h2>
+        <button type="button" data-ps-cerrar class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 text-sm px-2" aria-label="Cerrar">✕</button>
       </div>
-      <label for="presSemanalSemana" class="text-xs font-semibold text-slate-600">Semana</label>
-      <select id="presSemanalSemana" class="w-full mt-1 mb-3 px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+      <label for="presSemanalSemana" class="text-xs font-medium text-gray-700 dark:text-gray-300">Semana</label>
+      <select id="presSemanalSemana" class="w-full mt-1 mb-3 px-3 py-2 rounded-md border border-gray-300 dark:border-gray-800 text-sm bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50">
         ${semanas.map((c, i) => `<option value="${esc(c)}"${i === 0 ? ' selected' : ''}>${esc(periodoSemana(c).etiqueta)}${i === 0 ? ' · en curso' : ''}</option>`).join('')}
       </select>
-      <p class="text-[11px] text-slate-500 mb-3">Incluye indicadores de Ciclos, cumplimiento por área, tendencia de 8 semanas, no realizadas y hallazgos activos. Los gráficos quedan editables en PowerPoint.</p>
-      <div id="presSemanalEstado" class="text-xs text-slate-600 min-h-[1.25rem]" role="status"></div>
+      <p class="text-[11px] text-gray-600 dark:text-gray-400 mb-3">Incluye indicadores de Ciclos, cumplimiento por área, tendencia de 8 semanas, no realizadas y hallazgos activos. Los gráficos quedan editables en PowerPoint.</p>
+      <div id="presSemanalEstado" class="text-xs text-gray-700 dark:text-gray-300 min-h-[1.25rem]" role="status"></div>
       <div class="flex justify-end mt-3">
-        <button type="button" data-ps-generar class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Descargar presentación</button>
+        <button type="button" data-ps-generar class="px-3 py-2 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Descargar presentación</button>
       </div>
     </div>`;
   document.body.appendChild(dlg);

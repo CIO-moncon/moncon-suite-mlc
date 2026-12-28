@@ -98,7 +98,7 @@ test('Portal, Ciclos y Pancha (con y sin consultas RTDB) dan el mismo número', 
 test('ciclos.html e index.html piden la ventana por fechaInspeccion', () => {
   const ciclos = fs.readFileSync('js/ciclos.js', 'utf8');
   assert.match(ciclos, /query\(ref\(db, NODE_HISTORIAL_OM\), orderByChild\(VENTANA_CICLOS\.campoOrdenHistorialOm\), limitToLast\(VENTANA_CICLOS\.limiteHistorialOm\)\)/);
-  const index = fs.readFileSync('index.html', 'utf8');
+  const index = fs.readFileSync('js/portal-controlador.js', 'utf8');
   assert.match(index, /historialRaw: ventanaHistorialOm\(state\.historialRaw\)/);
   const reglas = JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8'));
   assert.ok(reglas.rules.historial_informes['.indexOn'].includes('fechaInspeccion'));

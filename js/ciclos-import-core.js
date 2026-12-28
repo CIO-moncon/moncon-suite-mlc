@@ -14,7 +14,7 @@ import {
   llaveCiclos,
   normalizarFechaIso,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dy';
+} from './import-incremental-core.js?v=2026-12-28c';
 
 const HOJAS_OMITIDAS = new Set(['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e']);
 

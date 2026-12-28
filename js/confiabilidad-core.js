@@ -291,7 +291,7 @@ export function calcularRoiFallasEvitadas(hallazgos = [], tarifas = TARIFAS_HORA
   const list = (Array.isArray(hallazgos) ? hallazgos : Object.values(hallazgos || []))
     .filter((h) => h && typeof h === 'object' && /^MH\d{3,6}[A-Z]?$/i.test(String(h.equipo || '').trim()));
 
-  const tar = { ...TARIFAS_HORA_DEFECTO, ...(tarifas || {}) };
+  const tar = { ...TARIFAS_HORA_DEFECTO, ...tarifas };
   const totalHallazgos = list.length;
   const cerrados = list.filter(esCerrado);
   const tasaCierrePct = totalHallazgos > 0 ? Number(((cerrados.length / totalHallazgos) * 100).toFixed(1)) : 0;

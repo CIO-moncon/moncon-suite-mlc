@@ -11,7 +11,7 @@
 // Puro: no lee ni escribe la base; se prueba en tests/hallazgos-pdf.test.mjs.
 // ============================================================================
 
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];

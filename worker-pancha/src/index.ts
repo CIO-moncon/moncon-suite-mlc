@@ -580,7 +580,7 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
   }
 
   function sanitizeRtdbKey(id: unknown): string {
-    return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
+    return String(id || '').trim().replace(/[.#$[\]/]/g, '-');
   }
 
   async function enviarAvisoNtfy(env: Env, { titulo = 'MONCON Alerta', mensaje = '', prioridad = 'high', tags = 'warning' }: AvisoNtfy = {}): Promise<ResultadoAviso> {
@@ -885,6 +885,10 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
 
     const prompt = String((body && body.prompt) || '').trim();
     if (!prompt) return jsonResponse({ ok: false, errorCode: 'MISSING_PROMPT' }, 400, origin);
+    if (prompt.length > 32000) return jsonResponse({ ok: false, errorCode: 'PROMPT_TOO_LONG' }, 400, origin);
+
+    const systemPrompt = String(body.systemPrompt || '');
+    if (systemPrompt.length > 16000) return jsonResponse({ ok: false, errorCode: 'PROMPT_TOO_LONG' }, 400, origin);
 
     const forceRefresh = Boolean(body.forceRefreshModels);
     if (forceRefresh) {
@@ -892,12 +896,15 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       cooldown429Until.clear();
     }
 
-    const imagen = body.imagen ? String(body.imagen) : '';
+    const imagen = body.imagen ? String(body.imagen).trim() : '';
+    if (imagen && (imagen.length > 5_000_000 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(imagen))) {
+      return jsonResponse({ ok: false, errorCode: 'INVALID_IMAGE_DATA_URL' }, 400, origin);
+    }
     const expectJson = body.expectJson !== false;
     const reqPayload: PayloadRuta = {
       especialista: String(body.especialista || 'vibraciones'),
       prompt,
-      systemPrompt: String(body.systemPrompt || ''),
+      systemPrompt,
       imagen,
       temperatura: body.temperatura,
       maxTokens: body.maxTokens,
@@ -1083,7 +1090,12 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
     'sap_ordenes_v2',
     'sap_huellas_v2',
     'moncon_alarmas_estado_v1',
-    'alarmas_estado_v2'
+    'alarmas_estado_v2',
+    'moncon_auditoria_v1',
+    'pancha_acciones',
+    'pancha_propuestas',
+    'pancha_metricas_autonomia_v1',
+    'activos_criticos'
   ]);
 
   async function actualizarMetricaAutonomia(env: Env, tipoRaw: unknown, aprobado: boolean): Promise<void> {
@@ -1380,6 +1392,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
         return jsonResponse({ jsonrpc: '2.0', id: body.id ?? 1, result: { tools: CATALOGO_HERRAMIENTAS_MCP } }, 200, origin);
       }
       if (body.method === 'tools/call') {
+        const rl = await checkRateLimit(authInfo.uid, env);
+        if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin, { 'Retry-After': String(rl.retryAfter) });
         const params = body.params || {};
         const toolName = String(params.name || '').trim();
         const args = params.arguments || {};
@@ -1527,6 +1541,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+      const rl = await checkRateLimit(authInfo.uid, env);
+      if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin, { 'Retry-After': String(rl.retryAfter) });
       const body = await request.json<CuerpoFeedback>().catch((): CuerpoFeedback => ({}));
       const tipo = sanitizeRtdbKey(body.tipo || 'general');
       const voto = String(body.voto || '').toLowerCase(); // 'util' | 'no_util' | 'corregir'
@@ -1640,6 +1656,8 @@ export function createPanchaWorkerHandler({ fetchImpl = fetch, nowFn = () => Dat
       const authInfo = await verifyFirebaseAuth(request, env);
       if (!authInfo.ok) return jsonResponse({ ok: false, errorCode: authInfo.error }, authInfo.status, origin);
       if (!isReviewerRole(authInfo.role)) return jsonResponse({ ok: false, errorCode: 'ROLE_FORBIDDEN' }, 403, origin);
+      const rl = await checkRateLimit(authInfo.uid, env);
+      if (!rl.allowed) return jsonResponse({ ok: false, errorCode: 'RATE_LIMITED' }, 429, origin, { 'Retry-After': String(rl.retryAfter) });
       const res = await rondaProgramada(env, { forzar: true });
       return jsonResponse(res, res.ok ? 200 : 503, origin);
     }

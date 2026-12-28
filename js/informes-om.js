@@ -8,12 +8,12 @@
 // ============================================================================
 
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
-import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-26a';
+import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ez';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
-import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
 import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-26a';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
@@ -28,7 +28,7 @@ import {
   combinarHistorial,
   filtrarActivosPorCiclo,
   contarActivosPorCiclo
-} from './informes-om-core.js?v=2026-12-26eza';
+} from './informes-om-core.js?v=2026-12-28c';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -38,7 +38,7 @@ const PATH_CONTROL_SAP = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colec
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
-const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$\[\]\/]/g;
+const KEY_SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
 
 const MOTIVOS_NO_MEDIDO = [
   'Equipo detenido',
@@ -228,7 +228,7 @@ function normalizeBitacora(rawBitacora) {
   if (!rawBitacora) return [];
   const entries = Array.isArray(rawBitacora)
     ? rawBitacora.filter(Boolean)
-    : Object.entries(rawBitacora).map(([k, v]) => ({ _key: k, ...(v || {}) }));
+    : Object.entries(rawBitacora).map(([k, v]) => ({ _key: k, ...v }));
   return entries.sort((a, b) => {
     const fa = String(a.fecha || '');
     const fb = String(b.fecha || '');
@@ -2051,7 +2051,7 @@ function bindEvents() {
       const motivoSel = e.target.closest('[data-comp-motivo]');
       if (motivoSel) {
         const compId = motivoSel.getAttribute('data-comp-motivo');
-        readingsState[compId] = { ...(readingsState[compId] || {}), motivoNoMedido: motivoSel.value };
+        readingsState[compId] = { ...readingsState[compId], motivoNoMedido: motivoSel.value };
         renderKpis();
         return;
       }
@@ -2059,7 +2059,7 @@ function bindEvents() {
       const causaSel = e.target.closest('[data-comp-causa]');
       if (causaSel) {
         const compId = causaSel.getAttribute('data-comp-causa');
-        readingsState[compId] = { ...(readingsState[compId] || {}), causaAumento: causaSel.value };
+        readingsState[compId] = { ...readingsState[compId], causaAumento: causaSel.value };
         renderComponentsTable();
         renderKpis();
         return;
@@ -2068,7 +2068,7 @@ function bindEvents() {
       const valInp = e.target.closest('[data-comp-valor]');
       if (valInp) {
         const compId = valInp.getAttribute('data-comp-valor');
-        readingsState[compId] = { ...(readingsState[compId] || {}), valor: valInp.value, noMedido: false };
+        readingsState[compId] = { ...readingsState[compId], valor: valInp.value, noMedido: false };
         renderComponentsTable();
         renderKpis();
       }
@@ -2078,7 +2078,7 @@ function bindEvents() {
       const detInp = e.target.closest('[data-comp-detalle]');
       if (detInp) {
         const compId = detInp.getAttribute('data-comp-detalle');
-        readingsState[compId] = { ...(readingsState[compId] || {}), detalleAumento: detInp.value };
+        readingsState[compId] = { ...readingsState[compId], detalleAumento: detInp.value };
         renderKpis();
       }
     });

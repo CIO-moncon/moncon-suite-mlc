@@ -12,8 +12,8 @@ import path from 'node:path';
 
 const archivos = [
   ...fs.readdirSync('.').filter((f) => f.endsWith('.html')),
-  ...fs.readdirSync('terreno').filter((f) => f.endsWith('.html')).map((f) => path.join('terreno', f)),
-  ...fs.readdirSync('js').filter((f) => f.endsWith('.js')).map((f) => path.join('js', f)),
+  ...fs.readdirSync('terreno').filter((f) => f.endsWith('.html')).map((f) => path.join('terreno', f).replace(/\\/g, '/')),
+  ...fs.readdirSync('js').filter((f) => f.endsWith('.js')).map((f) => path.join('js', f).replace(/\\/g, '/')),
   'sw.js',
 ];
 
@@ -38,7 +38,7 @@ test('dynamox-core.js se importa con una sola versión en todo el sitio', () => 
   // la versión del precache del SW es la misma que importan los módulos
   const [[, quienes]] = [...v];
   assert.ok(quienes.includes('sw.js'), 'sw.js debe precachear dynamox-core.js con la misma versión');
-  assert.ok(quienes.includes('js/dynamox.js') && quienes.includes('index.html'));
+  assert.ok(quienes.includes('js/dynamox.js') && quienes.includes('js/portal-controlador.js'));
 });
 
 test('ningún módulo JS/CSS tiene dos ?v= distintos', () => {

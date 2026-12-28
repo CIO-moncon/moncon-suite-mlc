@@ -10,10 +10,10 @@ import {
   set
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-26ez';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
 import { guardarPlacasTerreno } from './fichas-fotos.js?v=2026-12-27b';
-import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-27b';
+import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
 import {
   getPendingReports,
   recoverStuckSyncingReports,
@@ -25,7 +25,7 @@ import {
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
-const SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
+const SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$[\]/]/g;
 const TERRENO_CFG = CONFIG_PLANTA.terreno || {};
 
 function blobToDataUrl(blob) {

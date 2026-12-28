@@ -19,9 +19,9 @@
 //   /agente anterior.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-26b';
-import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-26a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-28c';
+import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-28c';
 import { leerContextoPagina, sugerenciasModulo } from './pancha-contexto.js?v=2026-12-26a';
 import { crearAccionesPagina, crearConfirmacionUsuario, confirmarPropuesta, ejecutarAccionEnPagina } from './pancha-acciones.js?v=2026-12-26a';
 import { ejecutarAgenteChat, crearLlamadorModeloWorker } from './pancha-agente-chat.js?v=2026-12-26a';
@@ -451,7 +451,8 @@ export function mountPanchaFloatingWidget() {
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
-      form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { cancelable: true }));
     }
   });
 

@@ -15,20 +15,20 @@
 // Nunca escribe: el lector solo expone get / queryEq / queryRange.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-27tw4';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26e';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
 import { resumirDetenciones } from './paradas-core.js?v=2026-12-26r42';
-import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-26r34';
-import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-26b';
+import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-28c';
+import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-28c';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
 import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r14';
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26d';
-import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-26ez';
-import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-26a';
+import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-28c';
+import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-28c';
 
 /** @type {Record<string, string>} */
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -485,7 +485,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
     },
 
     async buscarEquipos({ texto = '' } = {}) {
-      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-26ez');
+      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-28c');
       const [activos, resumen] = await Promise.all([L.get(RUTA.activos), L.get(RUTA.equiposResumen)]);
       const indice = construirIndiceEquipos({ activos: activos || {}, equiposResumen: resumen || {}, catalogo: CONFIG_PLANTA.areaPorEquipo || {} });
       return { fuente: 'Buscador de equipos', resultados: buscarEquipos(indice, texto, 10) };

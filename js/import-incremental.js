@@ -25,7 +25,7 @@ import {
 } from './firebase-config.js';
 // orderByKey/limitToFirst no los reexporta firebase-config.js; mismo SDK 10.12.0 (como rtdb-lectura.js).
 import { orderByKey, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import {
   sanearLlaveRtdb,
   normalizarTextoLlave,
@@ -52,7 +52,7 @@ import {
   partirEnLotes,
   planLecturaLlaves,
   construirResumenEquipoPatch
-} from './import-incremental-core.js?v=2026-12-26dy';
+} from './import-incremental-core.js?v=2026-12-28c';
 
 export {
   sanearLlaveRtdb,

@@ -24,8 +24,8 @@
 // ============================================================================
 
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
-import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-26d';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 

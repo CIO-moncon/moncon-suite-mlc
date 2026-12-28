@@ -148,7 +148,7 @@ export function fechasCL(valor) {
  */
 export function textoCL(valor) {
   return fechasCL(valor)
-    .replace(/(^|[^\d.,\w])(\d+)\.(\d+)(?![\d.])/g, (t, pre, ent, dec) => (dec.length === 3 && !/^0/.test(ent) && ent.length <= 3 ? t : `${pre}${ent},${dec}`));
+    .replace(/(^|[^\d.,\w])(\d+)\.(\d+)(?![\d.])/g, (t, pre, ent, dec) => (dec.length === 3 && !ent.startsWith('0') && ent.length <= 3 ? t : `${pre}${ent},${dec}`));
 }
 
 /** Texto apto para nombre de archivo: sin tildes, sin espacios ni símbolos. */

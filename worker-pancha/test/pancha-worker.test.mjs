@@ -327,7 +327,7 @@ test('Aprobar, rechazar y deshacer propuestas validan rol usuario=403 y analista
       if (method === 'GET') return jsonRes(dbState[key] ?? null, 200);
       const body = JSON.parse(opts.body);
       if (method === 'PUT') dbState[key] = body;
-      if (method === 'PATCH') dbState[key] = { ...(dbState[key] || {}), ...body };
+      if (method === 'PATCH') dbState[key] = { ...dbState[key], ...body };
       return jsonRes(dbState[key], 200);
     }
     return jsonRes({ error: 'UNMOCKED' }, 500);
@@ -434,7 +434,7 @@ test('Nivel 3 real: aprobar aplica en nodoDestino seguro, bloquea nodos protegid
       if (method === 'GET') return jsonRes(dbState[key] ?? null, 200);
       const body = JSON.parse(opts.body);
       if (method === 'PUT') dbState[key] = body;
-      if (method === 'PATCH') dbState[key] = { ...(dbState[key] || {}), ...body };
+      if (method === 'PATCH') dbState[key] = { ...dbState[key], ...body };
       return jsonRes(dbState[key], 200);
     }
     return jsonRes({ error: 'UNMOCKED' }, 500);
@@ -498,4 +498,47 @@ test('Nivel 3 real: aprobar aplica en nodoDestino seguro, bloquea nodos protegid
   );
   assert.equal(nivelOk.status, 200);
   assert.equal(dbState['pancha_metricas_autonomia_v1/pedir_remedicion'].nivelActual, 4);
+});
+
+test('Seguridad: rate limit en /api/pancha/mcp (tools/call) y /api/pancha/ronda, y validación anti-SSRF en imagen', async () => {
+  const { fetchImpl } = createMockFetch();
+  const handler = createPanchaWorkerHandler({ fetchImpl });
+  const env = makeEnv({ RATE_LIMIT_PER_MINUTE: '1' });
+
+  const badImg = await handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/analizar', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_img' })}` },
+      body: JSON.stringify({ especialista: 'vibraciones', prompt: 'analiza', imagen: 'http://169.254.169.254/latest/meta-data/' })
+    }),
+    env
+  );
+  assert.equal(badImg.status, 400);
+  const badImgJson = await badImg.json();
+  assert.equal(badImgJson.errorCode, 'INVALID_IMAGE_DATA_URL');
+
+  const mcpCall = () => handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/mcp', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_mcp' })}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'herramientaInexistente', arguments: {} } })
+    }),
+    env
+  );
+  const m1 = await mcpCall();
+  assert.notEqual(m1.status, 429);
+  const m2 = await mcpCall();
+  assert.equal(m2.status, 429);
+
+  const rondaCall = () => handler(
+    new Request('https://moncon-pancha-proxy.workers.dev/api/pancha/ronda', {
+      method: 'POST',
+      headers: { Origin: 'https://cio-moncon.github.io', Authorization: `Bearer ${makeEmulatorJwt({ sub: 'uid_ronda' })}` }
+    }),
+    env
+  );
+  const r1 = await rondaCall();
+  assert.notEqual(r1.status, 429);
+  const r2 = await rondaCall();
+  assert.equal(r2.status, 429);
 });

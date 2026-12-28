@@ -47,11 +47,10 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
-    // Los mismos navegadores que el build.target 'modules' de Vite 6 (Vite 8 sube el
-    // mínimo por defecto) y el mismo minificador de CSS (esbuild), para que dist/ no
-    // cambie de soporte ni de CSS al pasar a Rolldown.
+    // Mismos navegadores objetivo (build.target 'modules' de Vite 6). Minificación CSS con
+    // Lightning CSS (Rust), unificada con Tailwind v4 y sin dependencia directa de esbuild.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
-    cssMinify: 'esbuild',
+    cssMinify: 'lightningcss',
     rolldownOptions: {
       input: {
         index: resolve(RAIZ, 'index.html'),
@@ -78,8 +77,5 @@ export default defineConfig({
       }
     }
   },
-  // Vite 8 quita los comentarios /*! ... */ al minificar el CSS con esbuild; Vite 6
-  // los dejaba. Se conservan: llevan la licencia de Tailwind y la de Font Awesome.
-  esbuild: { legalComments: 'inline' },
   plugins: [copiarEstaticos()]
 });

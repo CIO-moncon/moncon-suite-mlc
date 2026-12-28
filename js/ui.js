@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-28c';
 import { escapeHtml as escapeText } from './utils.js?v=2026-12-22f';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -133,34 +133,34 @@ function confirmDialog(options = {}) {
   const danger = options.tone === 'danger';
   const accent = danger ? 'border-t-rose-500' : 'border-t-blue-600';
   const iconTile = danger
-    ? 'bg-rose-50 text-rose-600 border-rose-200'
-    : 'bg-blue-50 text-blue-700 border-blue-200';
+    ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30'
+    : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/30';
   const icon = options.icon || (danger ? 'fa-trash-can' : 'fa-circle-question');
   const confirmClass = danger
-    ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/20'
-    : 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/20';
+    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20';
 
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.dataset.uiDialog = '1';
-    overlay.className = 'fixed inset-0 z-[10001] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
+    overlay.className = 'fixed inset-0 z-[10001] bg-gray-950/60 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
     overlay.innerHTML = `
-      <div role="dialog" aria-modal="true" aria-labelledby="uiDialogTitle" class="w-full max-w-md rounded-2xl bg-white border border-slate-200 border-t-4 ${accent} shadow-[0_30px_80px_-20px_rgba(2,6,23,0.55)] p-6 ui-pop-in">
+      <div role="dialog" aria-modal="true" aria-labelledby="uiDialogTitle" class="w-full max-w-md rounded-lg bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 border-t-4 ${accent} shadow-xl p-6 ui-pop-in">
         <div class="flex items-start gap-3.5">
-          <div class="w-11 h-11 shrink-0 rounded-xl border flex items-center justify-center text-lg ${iconTile}">
+          <div class="w-11 h-11 shrink-0 rounded-lg border flex items-center justify-center text-lg ${iconTile}">
             <i class="fa-solid ${icon}"></i>
           </div>
           <div class="min-w-0">
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] ${danger ? 'text-rose-600' : 'text-blue-700'}">Confirmación</p>
-            <h2 id="uiDialogTitle" class="text-base font-extrabold text-slate-900 leading-tight mt-0.5"></h2>
-            <p class="text-xs text-slate-600 leading-relaxed mt-2 whitespace-pre-line" data-ui-message></p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em] ${danger ? 'text-rose-600 dark:text-rose-400' : 'text-blue-700 dark:text-blue-400'}">Confirmación</p>
+            <h2 id="uiDialogTitle" class="text-base font-semibold text-gray-900 dark:text-gray-50 leading-tight mt-0.5"></h2>
+            <p class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mt-2 whitespace-pre-line" data-ui-message></p>
           </div>
         </div>
         <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <button type="button" data-ui-cancel class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition">
+          <button type="button" data-ui-cancel class="px-4 py-2.5 rounded-md text-xs font-semibold bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900/60 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 transition">
             ${escapeText(options.cancelText || 'Cancelar')}
           </button>
-          <button type="button" data-ui-confirm class="px-4 py-2.5 rounded-lg text-xs font-bold text-white shadow-lg transition ${confirmClass}">
+          <button type="button" data-ui-confirm class="px-4 py-2.5 rounded-md text-xs font-bold text-white shadow-xs transition ${confirmClass}">
             <i class="fa-solid ${danger ? 'fa-trash-can' : 'fa-check'} mr-1"></i>${escapeText(options.confirmText || 'Confirmar')}
           </button>
         </div>
@@ -220,21 +220,21 @@ function promptDialog(options = {}) {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.dataset.uiDialog = '1';
-    overlay.className = 'fixed inset-0 z-[10001] bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
+    overlay.className = 'fixed inset-0 z-[10001] bg-gray-950/60 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
     const inputType = options.inputType === 'number' ? 'number' : 'text';
     overlay.innerHTML = `
-      <div role="dialog" aria-modal="true" aria-labelledby="uiPromptTitle" class="w-full max-w-md rounded-2xl bg-white border border-slate-200 border-t-4 border-t-blue-600 shadow-[0_30px_80px_-20px_rgba(2,6,23,0.55)] p-6 ui-pop-in">
+      <div role="dialog" aria-modal="true" aria-labelledby="uiPromptTitle" class="w-full max-w-md rounded-lg bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 border-t-4 border-t-blue-600 shadow-xl p-6 ui-pop-in">
         <div class="space-y-2">
-          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Entrada requerida</p>
-          <h2 id="uiPromptTitle" class="text-base font-extrabold text-slate-900 leading-tight"></h2>
-          <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line" data-ui-message></p>
-          <input data-ui-input type="${inputType}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700 dark:text-blue-400">Entrada requerida</p>
+          <h2 id="uiPromptTitle" class="text-base font-semibold text-gray-900 dark:text-gray-50 leading-tight"></h2>
+          <p class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line" data-ui-message></p>
+          <input data-ui-input type="${inputType}" class="mt-2 w-full rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
         </div>
         <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <button type="button" data-ui-cancel class="px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition">
+          <button type="button" data-ui-cancel class="px-4 py-2 rounded-md text-xs font-semibold bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900/60 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 transition">
             ${escapeText(options.cancelText || 'Cancelar')}
           </button>
-          <button type="button" data-ui-confirm class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition">
+          <button type="button" data-ui-confirm class="px-4 py-2 rounded-md text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition">
             ${escapeText(options.confirmText || 'Aceptar')}
           </button>
         </div>
@@ -445,12 +445,19 @@ function setTheme(theme) {
   const tremor = window.MonconTemaTremor;
   if (tremor && typeof tremor.alternar === 'function') {
     tremor.alternar();
-    document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: currentTheme() } }));
   } else {
     applyTheme(value);
   }
   return currentTheme();
 }
+
+// Puente único: cualquier cambio desde js/tema-tremor.js (#tremorTemaToggle o
+// preferencia del sistema) re-emite moncon-theme-change para módulos que
+// redibujan gráficos o mapas (control-sap.js, mapa-planta.js).
+document.addEventListener('moncon-tremor-tema', (ev) => {
+  const tema = ev && ev.detail && ev.detail.tema === 'dark' ? 'dark' : currentTheme();
+  document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: tema } }));
+});
 
 function toggleTheme() {
   return setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
@@ -1610,7 +1617,7 @@ window.MonconUI = {
 
   function asegurarPaleta() {
     if (!paletaPromise) {
-      paletaPromise = import('./paleta-comandos.js?v=2026-12-26a')
+      paletaPromise = import('./paleta-comandos.js?v=2026-12-28c')
         .then((mod) => {
           if (typeof mod.iniciarPaleta === 'function') mod.iniciarPaleta(itemsPaleta());
           return mod;
@@ -1628,7 +1635,7 @@ window.MonconUI = {
     if (widgetsIniciados) return;
     widgetsIniciados = true;
     const arrancar = () => {
-      import('./pancha-widget.js?v=2026-12-28b').catch((e) => console.warn('[pancha]', e));
+      import('./pancha-widget.js?v=2026-12-28c').catch((e) => console.warn('[pancha]', e));
       asegurarPaleta();
       import('./recorrido-novedades.js?v=2026-12-22f')
         .then((mod) => {

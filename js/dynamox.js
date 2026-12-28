@@ -9,13 +9,13 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-26a';
+import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
-import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ay';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { debounce } from './utils.js?v=2026-12-22f';
 import {
   parsearExcelEnWorker,
@@ -45,7 +45,7 @@ import {
   construirLecturaDynamox,
   fechaHoraDescargaIso,
   esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-26ez';
+} from './dynamox-core.js?v=2026-12-28c';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -53,7 +53,7 @@ const NODE_DYNAMOX_HUELLAS_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxHuella
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
-const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
+const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$[\]/]/g;
 const MAPPING_STORAGE_KEY = 'moncon_dynamox_excel_map_v1';
 
 const CONEXION_META = {
@@ -1083,9 +1083,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       const fechaIso = (p.fechaIso || '').slice(0, 10);
       const prev = resumenPorEquipo[mh];
       if (!prev || (fechaIso && fechaIso > (prev.ultimaMedicion || ''))) {
-        resumenPorEquipo[mh] = construirResumenEquipoPatch(mh, {
-          ...(fechaIso ? { ultimaMedicion: fechaIso } : {})
-        }, prev || {});
+        resumenPorEquipo[mh] = construirResumenEquipoPatch(mh, fechaIso ? { ultimaMedicion: fechaIso } : {}, prev || {});
       }
     });
 
@@ -1646,23 +1644,23 @@ function editarGateway(g) {
   document.getElementById('gwEditModal')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'gwEditModal';
-  wrap.className = 'fixed inset-0 z-[10060] flex items-center justify-center bg-slate-900/50 p-4';
+  wrap.className = 'fixed inset-0 z-[10060] flex items-center justify-center bg-gray-950/60 backdrop-blur-xs p-4';
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-labelledby="gwEditTitulo" class="w-full max-w-sm rounded-xl bg-white text-slate-900 shadow-2xl p-4 space-y-3">
-      <h3 id="gwEditTitulo" class="text-sm font-extrabold">Editar gateway</h3>
-      <label class="block text-xs font-semibold text-slate-600">Nombre
-        <input id="gwEditNombre" type="text" maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+    <div role="dialog" aria-modal="true" aria-labelledby="gwEditTitulo" class="tr-legado w-full max-w-sm rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50 shadow-2xl p-4 space-y-3">
+      <h3 id="gwEditTitulo" class="text-sm font-semibold">Editar gateway</h3>
+      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Nombre
+        <input id="gwEditNombre" type="text" maxlength="80" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50 px-3 py-2 text-sm" />
       </label>
-      <label class="block text-xs font-semibold text-slate-600">Conectividad
-        <select id="gwEditConect" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300">Conectividad
+        <select id="gwEditConect" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50 px-3 py-2 text-sm">
           <option value="online">Online</option>
           <option value="offline">Offline</option>
         </select>
       </label>
-      <p class="text-[11px] text-slate-500">${g.count} sensor(es) asociados. Una nueva carga del Pack Dynamox puede volver a poner el nombre de Dynamox.</p>
+      <p class="text-[11px] text-gray-600 dark:text-gray-400">${g.count} sensor(es) asociados. Una nueva carga del Pack Dynamox puede volver a poner el nombre de Dynamox.</p>
       <div class="flex justify-end gap-2 pt-1">
-        <button type="button" data-gw-cancelar class="px-3 py-2 rounded-full border border-slate-300 text-xs font-semibold">Cancelar</button>
-        <button type="button" data-gw-guardar class="px-3 py-2 rounded-full bg-blue-600 text-white text-xs font-bold">Guardar</button>
+        <button type="button" data-gw-cancelar class="px-3 py-2 rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900/60 text-gray-700 dark:text-gray-300 text-xs font-semibold">Cancelar</button>
+        <button type="button" data-gw-guardar class="px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Guardar</button>
       </div>
     </div>`;
   document.body.appendChild(wrap);

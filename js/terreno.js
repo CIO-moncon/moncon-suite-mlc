@@ -4,8 +4,8 @@
 // registrar hallazgos en terreno (offline-first, voz, atajos, tips, multimedia)
 // ============================================================================
 
-import { db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { db, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import {
   saveReportWithMedia,
   listReports,
@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-26eza';
+} from './terreno-sync.js?v=2026-12-28c';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
@@ -286,10 +286,10 @@ async function openAsLeftModal() {
   }
   sel.innerHTML = '<option value="">Cargando hallazgos activos...</option>';
   try {
-    const snap = await get(ref(db, NODE_HALLAZGOS));
+    const snap = await get(query(ref(db, NODE_HALLAZGOS), orderByChild('estado'), equalTo('ACTIVO')));
     const data = snap.exists() ? snap.val() : {};
     const activos = Object.entries(data || {})
-      .map(([id, h]) => ({ id, ...(h || {}) }))
+      .map(([id, h]) => ({ id, ...h }))
       .filter((h) => h.equipo && String(h.estado || 'ACTIVO').toUpperCase() !== 'RESUELTO')
       .sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
     if (!activos.length) {
@@ -684,12 +684,12 @@ function renderMediaPreviews() {
   stagedMedia.forEach((m, idx) => {
     const card = document.createElement('div');
     card.className = 'relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 aspect-square';
-    const thumb = m.thumbDataUrl
-      ? `<img src="${m.thumbDataUrl}" alt="Adjunto" class="w-full h-full object-cover" />`
+    const thumb = m.thumbDataUrl && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(String(m.thumbDataUrl))
+      ? `<img src="${esc(m.thumbDataUrl)}" alt="Adjunto" class="w-full h-full object-cover" />`
       : `<div class="w-full h-full flex items-center justify-center text-slate-400"><i class="fa-solid fa-film text-2xl"></i></div>`;
 
     const badge = m.tipo === 'video'
-      ? `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 text-purple-300"><i class="fa-solid fa-video mr-1"></i>${m.durationSec ? m.durationSec + 's' : 'Video'}</span>`
+      ? `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 text-purple-300"><i class="fa-solid fa-video mr-1"></i>${m.durationSec ? esc(m.durationSec) + 's' : 'Video'}</span>`
       : `<span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 ${m.etiqueta ? 'text-amber-300' : 'text-blue-300'}">${esc(m.etiqueta || formatBytes(m.sizeBytes))}</span>`;
 
     card.innerHTML = `
@@ -752,7 +752,8 @@ function statusBadgeHtml(rep) {
     return '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-check mr-1"></i>Enviado</span>';
   }
   if (rep.status === 'syncing') {
-    return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Sincronizando ${rep.progress || 0}%</span>`;
+    const pct = Math.max(0, Math.min(100, Number(rep.progress) || 0));
+    return `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Sincronizando ${pct}%</span>`;
   }
   if (rep.status === 'error') {
     return '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Error</span>';
@@ -794,17 +795,18 @@ async function renderQueue() {
   reports.forEach((rep) => {
     const card = document.createElement('div');
     card.className = 'rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-2';
+    const pct = Math.max(0, Math.min(100, Number(rep.progress) || 10));
     const progressBar = rep.status === 'syncing'
-      ? `<div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-blue-500 transition-all" style="width:${rep.progress || 10}%"></div></div>`
+      ? `<div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-blue-500 transition-all" style="width:${pct}%"></div></div>`
       : '';
     const errBox = rep.status === 'error' && rep.lastError
       ? `<p class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">${esc(rep.lastError)}</p>`
       : '';
     const retryBtn = (rep.status === 'error' || rep.status === 'offline')
-      ? `<button type="button" data-retry="${rep.id}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white"><i class="fa-solid fa-rotate mr-1"></i>Reintentar</button>`
+      ? `<button type="button" data-retry="${esc(rep.id)}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white"><i class="fa-solid fa-rotate mr-1"></i>Reintentar</button>`
       : '';
     const delBtn = rep.status === 'sent'
-      ? `<button type="button" data-del="${rep.id}" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1">Limpiar</button>`
+      ? `<button type="button" data-del="${esc(rep.id)}" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1">Limpiar</button>`
       : '';
 
     card.innerHTML = `
@@ -814,7 +816,7 @@ async function renderQueue() {
             <span class="font-bold text-sm text-white">${esc(rep.equipo)}</span>
             <span class="text-[11px] text-slate-400">${esc(rep.area)}</span>
           </div>
-          <p class="text-[11px] text-slate-400">${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.criticidad)} · ${rep.mediaCount || 0} adj.${rep.totalMediaBytes ? ` (${formatBytes(rep.totalMediaBytes)})` : ''}</p>
+          <p class="text-[11px] text-slate-400">${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.criticidad)} · ${Number(rep.mediaCount) || 0} adj.${rep.totalMediaBytes ? ` (${esc(formatBytes(rep.totalMediaBytes))})` : ''}</p>
         </div>
         ${statusBadgeHtml(rep)}
       </div>

@@ -5,9 +5,9 @@
 // órbitas superpuestas en canvas, resultados, diagnóstico, guardado local por
 // equipo, PDF corporativo y CSV. No escribe en la base de datos.
 // ============================================================================
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import {
   UNIDADES, TOLERANCIAS, EXTREMOS, calcularPunto, trayectoria, analizarHarnero, elipse, aGPico, omega, G0
 } from './orbitas-core.js?v=2026-12-26a';

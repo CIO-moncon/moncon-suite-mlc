@@ -12,7 +12,7 @@
 // ============================================================================
 
 import MiniSearch from './vendor/minisearch.js?v=7.2.0';
-import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-26ez';
+import { normalizarCodigoEquipo } from './dynamox-core.js?v=2026-12-28c';
 
 export const RUTA_CENTRO_360 = './centro-operaciones.html';
 
@@ -37,7 +37,7 @@ export function normalizarConsultaEquipo(raw) {
   const mh = normalizarCodigoEquipo(limpio);
   const sinPrefijo = limpio.replace(/^MH[\s\-_.]*/, '');
   const numero = /^\d+[A-Z]?$/.test(sinPrefijo) ? sinPrefijo : '';
-  const texto = mh || (numero && /^MH/.test(limpio) ? `MH${numero}` : limpio.replace(/\s+/g, ' '));
+  const texto = mh || (numero && limpio.startsWith('MH') ? `MH${numero}` : limpio.replace(/\s+/g, ' '));
   return { mh, numero, texto };
 }
 

@@ -9,7 +9,7 @@ import { grafoPagina, precargaSw } from './grafo-paginas.mjs';
 
 test('sw.js: el bloque de precarga Tremor está al día con js/tremor/ y las páginas', () => {
   const { sw, nuevo } = reescribirSw('.');
-  assert.equal(sw, nuevo, 'corre npm run build:ui (o node scripts/sw-tremor.mjs)');
+  assert.equal(sw.replace(/\r\n/g, '\n'), nuevo.replace(/\r\n/g, '\n'), 'corre npm run build:ui (o node scripts/sw-tremor.mjs)');
 });
 
 test('sw.js: precarga cada archivo de js/tremor/ y todo el grafo de las páginas migradas', () => {

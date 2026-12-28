@@ -208,6 +208,14 @@ html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="info"] > span.r
 html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="warning"] > span.rounded-lg { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="error"] > span.rounded-lg { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
 
+/* Respaldo oscuro para diálogos confirm/prompt de js/ui.js */
+html[data-ui="tremor"].dark [data-ui-dialog] > [role="dialog"] { background: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text); }
+html[data-ui="tremor"].dark [data-ui-dialog] :is(#uiDialogTitle, #uiPromptTitle) { color: var(--mp-text); }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-message] { color: var(--mp-text-muted); }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-input] { background: #030712; border-color: #1f2937; color: #f9fafb; }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-cancel] { background: #030712; border-color: #1f2937; color: #d1d5db; }
+html[data-ui="tremor"].dark [data-ui-dialog] [data-ui-cancel]:hover { background: #111827; }
+
 /* ---------------------------------------------------------------- Login (#authGate de js/auth.js) — solo visual */
 html[data-ui="tremor"] #authGate { background: var(--mp-bg) !important; color: var(--mp-text); }
 html[data-ui="tremor"] #authGate .ag-scene { background: var(--mp-bg) !important; }

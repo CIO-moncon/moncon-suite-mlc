@@ -534,3 +534,20 @@ html[data-ui="tremor"].dark .tr-terreno #paletaComandosBtn { background: #030712
 /* Mapa de planta en el celular: la atribución de Leaflet ocupa el ancho del mapa en dos líneas y tapaba la lectura
    Lat/Lng (#mapCursorCoords, abajo a la izquierda). Bajo 640 px la lectura sube sobre la atribución; ambas visibles. */
 @media (max-width: 639.98px) { html[data-ui="tremor"] .tr-mapa #mapCursorCoords { bottom: 2.75rem; } }
+
+/* Diálogos nativos <dialog> (Informe de gestión, Presentación semanal) con superficie Tremor claro/oscuro */
+html[data-ui="tremor"] dialog.tr-dialogo-tremor {
+  width: calc(100% - 24px);
+  max-width: 760px;
+  padding: 0;
+  border: 1px solid var(--mp-border);
+  border-radius: 0.5rem;
+  background: var(--mp-surface-elevated);
+  color: var(--mp-text);
+  box-shadow: var(--mp-shadow-hover);
+}
+html[data-ui="tremor"] dialog.tr-dialogo-tremor.tr-dialogo-tremor--sm { max-width: 520px; }
+html[data-ui="tremor"] dialog.tr-dialogo-tremor::backdrop {
+  background: rgba(3, 7, 18, 0.6);
+  backdrop-filter: blur(2px);
+}

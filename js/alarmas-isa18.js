@@ -19,8 +19,8 @@ export const PRIORIDADES_ISA18 = {
 };
 
 export function construirIdAlarma(mh, tecnica = 'GENERAL') {
-  const cleanMh = String(mh || '').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '-');
-  const cleanTec = String(tecnica || 'GENERAL').trim().toUpperCase().replace(/[.#$\[\]\/]/g, '-');
+  const cleanMh = String(mh || '').trim().toUpperCase().replace(/[.#$[\]/]/g, '-');
+  const cleanTec = String(tecnica || 'GENERAL').trim().toUpperCase().replace(/[.#$[\]/]/g, '-');
   return `${cleanMh}_${cleanTec}`;
 }
 

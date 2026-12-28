@@ -19,6 +19,7 @@
 // ============================================================================
 import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
 import { posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const PAGINAS_TREMOR = ['index.html', 'mediciones-tag.html', 'espectros-ia.html',
   'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html',
@@ -169,7 +170,7 @@ export function reescribirHtml(pagina, raiz = '.') {
   return { html, nuevo, archivo: f };
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { sw, nuevo, archivo } = reescribirSw('.');
   const htmls = paginasSuite('.').map((p) => reescribirHtml(p, '.'));
   if (process.argv.includes('--revisar')) {

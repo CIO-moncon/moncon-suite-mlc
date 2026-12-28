@@ -12,7 +12,7 @@
 // ============================================================================
 
 import { limpio, b, cerrar } from './wa-texto.js?v=2026-12-26c';
-import { fechaCL, textoCL, numCL } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, textoCL, numCL } from './formato-cl.js?v=2026-12-28c';
 import { separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 
 const DIA = 86400000;

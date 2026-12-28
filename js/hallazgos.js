@@ -8,17 +8,17 @@
   }
 import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-26a';
+import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-28c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-28b';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
-import { fechaCL } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-26d';
 import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-26c';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-26a';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-26a';
-import { leerLibroExcel } from './libro-excel.js?v=2026-12-26ay';
-import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-26dy';
+import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
+import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r42';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-22h';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
@@ -360,7 +360,7 @@ function loadCiclosConfig() {
   // copia local al escribir cycleDays (syncEquipoToCiclos), no necesita tiempo real.
   const qConfigMh = consultaClavesMh(NODE_CICLOS_CONFIG);
   get(qConfigMh).then((snapshot) => {
-    ciclosConfig = { ...(snapshot.val() || {}), ...ciclosConfig };
+    ciclosConfig = { ...snapshot.val(), ...ciclosConfig };
   }).catch((err) => {
     console.error('Error leyendo configuración de ciclos:', err);
   });
@@ -439,7 +439,7 @@ function loadFindings() {
     consulta: ref(db, NODE_HALLAZGOS),
     ttlMs: TTL_LECTURA.hallazgosHistorico,
     alRecibir: (val) => {
-      hallazgosHistorico = { ...(val || {}) };
+      hallazgosHistorico = { ...val };
       aplicarHallazgos();
     },
     alError: (err) => {
@@ -490,7 +490,7 @@ function saveFindings() {
   findings.forEach(f => {
     if (!f.id) f.id = 'H-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     // Firebase no admite . # $ [ ] / en las claves.
-    f.id = String(f.id).replace(/[.#$\[\]\/]/g, '-');
+    f.id = String(f.id).replace(/[.#$[\]/]/g, '-');
   });
 
   const updates = {};
@@ -1956,7 +1956,7 @@ async function syncEquipoToCiclos(equipo) {
     };
 
     await update(ref(db, `${NODE_CICLOS_CONFIG}/${equipo}`), payload);
-    ciclosConfig[equipo] = { ...(ciclosConfig[equipo] || {}), ...payload };
+    ciclosConfig[equipo] = { ...ciclosConfig[equipo], ...payload };
     return;
   }
 
@@ -1970,7 +1970,7 @@ async function syncEquipoToCiclos(equipo) {
       findingCount: null
     };
     await update(ref(db, `${NODE_CICLOS_CONFIG}/${equipo}`), payload);
-    ciclosConfig[equipo] = { ...(ciclosConfig[equipo] || {}), ...payload };
+    ciclosConfig[equipo] = { ...ciclosConfig[equipo], ...payload };
   }
 }
 
@@ -2304,7 +2304,7 @@ function handleImportFile(event) {
 
           const key = `${item.equipo}|${item.fechaDeteccion}|${item.descripcion}`;
           // ID determinista: reimportar el mismo Excel genera el mismo ID y no duplica.
-          item.id = `H-XLS-${item.equipo}-${String(item.fechaDeteccion || 'SIN-FECHA').replace(/[.#$\[\]\/]/g, '-')}-${hashCortoDeterminista(key)}`;
+          item.id = `H-XLS-${item.equipo}-${String(item.fechaDeteccion || 'SIN-FECHA').replace(/[.#$[\]/]/g, '-')}-${hashCortoDeterminista(key)}`;
           if (existingKeys.has(key) || existingIds.has(item.id)) { yaExistian++; return; }
           existingKeys.add(key);
           existingIds.add(item.id);
@@ -2340,7 +2340,7 @@ function fmtDateVal(val) {
   const s = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
 
-  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
   if (m) {
     const a = parseInt(m[1], 10);
     const b = parseInt(m[2], 10);

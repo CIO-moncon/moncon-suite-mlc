@@ -160,7 +160,7 @@ test('portal: total y criticidad de respaldo iguales a leer el historial complet
 });
 
 test('portal: no baja historial_informes completo salvo respaldo, y Informes OM mantiene el contador', () => {
-  const index = fs.readFileSync('index.html', 'utf8');
+  const index = fs.readFileSync('js/portal-controlador.js', 'utf8');
   const sync = index.slice(index.indexOf('function startSync()'), index.indexOf('let syncStarted'));
   assert.match(sync, /agregadoHistorialValido\(agregado\)/);
   assert.match(sync, /const respaldoHistorialCompleto = \(\) => \{\s*if \(respaldoHistorialIniciado\) return;/);

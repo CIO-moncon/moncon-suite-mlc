@@ -16,7 +16,7 @@ import { db, ref, get, onValue, query, orderByChild, startAt, endAt } from './fi
 // y podría quedar viejo en caché.
 import { orderByKey } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-28c';
 import {
   TTL_LECTURA,
   RANGO_CLAVES_MH,
@@ -24,14 +24,14 @@ import {
   aplicarDeltaResumen,
   marcaMaximaResumen,
   PAUSA_OCULTA_MS
-} from './rtdb-lectura-core.js?v=2026-12-26a';
+} from './rtdb-lectura-core.js?v=2026-12-28c';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-26a';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-28c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 
@@ -356,7 +356,7 @@ export async function refrescarActivo(ruta, mh) {
   try {
     const snap = await get(ref(db, `${ruta}/${mh}`));
     const v = snap.val();
-    const raw = { ...(e.raw || {}) };
+    const raw = { ...e.raw };
     if (v === null || v === undefined) delete raw[mh]; else raw[mh] = v;
     e.raw = raw;
     emitirActivos(e, { fuente: 'propio' });

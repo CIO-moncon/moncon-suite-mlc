@@ -6,10 +6,10 @@
 // ============================================================================
 
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
-import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-26r34';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-26ez';
-import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-26a';
+import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-28c';
+import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-28c';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
 import { db, ref, get, query, orderByChild, startAt } from './firebase-config.js';
@@ -88,19 +88,19 @@ function mountPortalWidgets() {
   // Modal Hoja de Vida 360°
   const modal = document.createElement('div');
   modal.id = 'proAsset360Modal';
-  modal.className = 'fixed inset-0 z-[85] hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4';
+  modal.className = 'fixed inset-0 z-[85] hidden bg-gray-950/75 backdrop-blur-xs flex items-center justify-center p-4';
   modal.innerHTML = `
-    <div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
+    <div class="tr-legado bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-50 rounded-lg max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-gray-200 dark:border-gray-800">
         <div class="min-w-0">
-          <h3 id="pro360Title" class="text-base font-extrabold text-white truncate">Hoja de vida 360°</h3>
-          <p id="pro360Sub" class="text-xs text-slate-400 truncate"></p>
+          <h3 id="pro360Title" class="text-base font-semibold text-gray-900 dark:text-gray-50 truncate">Hoja de vida 360°</h3>
+          <p id="pro360Sub" class="text-xs text-gray-600 dark:text-gray-400 truncate"></p>
         </div>
-        <button id="pro360Close" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+        <button id="pro360Close" type="button" aria-label="Cerrar" class="w-8 h-8 rounded-md border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div id="pro360Body" class="p-5 overflow-y-auto space-y-4 text-xs"></div>
+      <div id="pro360Body" class="tr-legado p-5 overflow-y-auto space-y-4 text-xs"></div>
     </div>
   `;
   modal.addEventListener('click', () => modal.classList.add('hidden'));
@@ -224,38 +224,38 @@ function openAsset360(mh) {
 
   const hallHtml = hallazgosEq.length
     ? hallazgosEq.slice(0, 8).map((h) => `
-        <div class="rounded-xl bg-slate-950 border border-slate-800 p-2.5 flex items-start justify-between gap-2">
+        <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-2.5 flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <div class="font-bold text-slate-100">${esc(h.criticidad || 'ALERTA')} · ${esc(h.estado || h.condicion || 'ACTIVO')} <span class="text-slate-400 font-normal">(${esc(h.fecha || '—')})</span></div>
-            <p class="text-slate-300 mt-0.5">${esc(h.descripcion || h.sintoma || '')}</p>
+            <div class="font-semibold text-gray-900 dark:text-gray-100">${esc(h.criticidad || 'ALERTA')} · ${esc(h.estado || h.condicion || 'ACTIVO')} <span class="text-gray-500 dark:text-gray-400 font-normal">(${esc(h.fecha || '—')})</span></div>
+            <p class="text-gray-700 dark:text-gray-300 mt-0.5">${esc(h.descripcion || h.sintoma || '')}</p>
           </div>
-          ${h.foto ? `<a href="${esc(h.foto)}" target="_blank" rel="noopener" class="shrink-0 text-sky-400 hover:underline text-[11px]">Ver foto</a>` : ''}
+          ${h.foto ? `<a href="${esc(h.foto)}" target="_blank" rel="noopener" class="shrink-0 text-blue-700 dark:text-blue-400 hover:underline text-[11px]">Ver foto</a>` : ''}
         </div>
       `).join('')
-    : '<p class="text-slate-400">Sin hallazgos registrados para este equipo.</p>';
+    : '<p class="text-gray-600 dark:text-gray-400">Sin hallazgos registrados para este equipo.</p>';
 
   body.innerHTML = `
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
-        <div class="text-[10px] text-slate-400">Hallazgos</div>
-        <div class="text-lg font-extrabold text-white">${hallazgosEq.length}</div>
+      <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3">
+        <div class="text-[10px] text-gray-600 dark:text-gray-400">Hallazgos</div>
+        <div class="text-lg font-semibold text-gray-900 dark:text-gray-50">${hallazgosEq.length}</div>
       </div>
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
-        <div class="text-[10px] text-slate-400">Sensores Dynamox</div>
-        <div class="text-lg font-extrabold text-sky-300">${dynamoxEq.length}</div>
+      <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3">
+        <div class="text-[10px] text-gray-600 dark:text-gray-400">Sensores Dynamox</div>
+        <div class="text-lg font-semibold text-blue-700 dark:text-blue-400">${dynamoxEq.length}</div>
       </div>
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
-        <div class="text-[10px] text-slate-400">Informes OM</div>
-        <div class="text-lg font-extrabold text-indigo-300">${informesEq.length}</div>
+      <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3">
+        <div class="text-[10px] text-gray-600 dark:text-gray-400">Informes OM</div>
+        <div class="text-lg font-semibold text-indigo-700 dark:text-indigo-400">${informesEq.length}</div>
       </div>
-      <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
-        <div class="text-[10px] text-slate-400">Último ciclo</div>
-        <div class="text-sm font-bold text-emerald-300 mt-1">${esc((cfg.ultimoCiclo && cfg.ultimoCiclo.pms) || '—')}</div>
+      <div class="rounded-md bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3">
+        <div class="text-[10px] text-gray-600 dark:text-gray-400">Último ciclo</div>
+        <div class="text-sm font-semibold text-emerald-700 dark:text-emerald-400 mt-1">${esc((cfg.ultimoCiclo && cfg.ultimoCiclo.pms) || '—')}</div>
       </div>
     </div>
 
     <div class="space-y-2">
-      <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Historial de Hallazgos (${hallazgosEq.length})</h4>
+      <h4 class="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">Historial de Hallazgos (${hallazgosEq.length})</h4>
       ${hallHtml}
     </div>
   `;
@@ -292,13 +292,13 @@ function renderMonconProAnalytics() {
         const last = list[list.length - 1] || {};
         const row = document.createElement('button');
         row.type = 'button';
-        row.className = 'w-full text-left rounded-lg bg-slate-950/80 hover:bg-rose-500/15 border border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2 transition';
+        row.className = 'w-full text-left rounded-md bg-gray-50 dark:bg-gray-900 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-gray-200 dark:border-gray-800 px-2.5 py-1.5 flex items-center justify-between gap-2 transition';
         row.innerHTML = `
           <div class="min-w-0">
-            <span class="font-bold text-white">${esc(eq)}</span>
-            <span class="text-[11px] text-slate-400 ml-1.5 truncate">${esc(last.area || '')}</span>
+            <span class="font-semibold text-gray-900 dark:text-gray-50">${esc(eq)}</span>
+            <span class="text-[11px] text-gray-600 dark:text-gray-400 ml-1.5 truncate">${esc(last.area || '')}</span>
           </div>
-          <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-sm bg-rose-500/20 text-rose-300">${list.length} hallazgos</span>
+          <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-sm bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">${list.length} hallazgos</span>
         `;
         row.addEventListener('click', () => openAsset360(eq));
         baList.appendChild(row);

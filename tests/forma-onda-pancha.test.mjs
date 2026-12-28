@@ -116,7 +116,7 @@ function idbFalso() {
             const tx = { oncomplete: null, onerror: null, onabort: null };
             let pendientes = 0;
             const fin = () => { if (pendientes === 0) asinc(() => tx.oncomplete && tx.oncomplete()); };
-            const pedir = (valor) => { const r = {}; pendientes++; asinc(() => { r.result = valor(); r.onsuccess && r.onsuccess(); pendientes--; fin(); }); return r; };
+            const pedir = (valor) => { const r = {}; pendientes++; asinc(() => { r.result = valor(); if (r.onsuccess) r.onsuccess(); pendientes--; fin(); }); return r; };
             tx.objectStore = (n) => {
               const st = db.stores.get(n);
               const clave = (v, k) => (k !== undefined ? k : v.id);
@@ -133,7 +133,7 @@ function idbFalso() {
         };
         req.result = api;
         if (nueva && req.onupgradeneeded) req.onupgradeneeded();
-        req.onsuccess && req.onsuccess();
+        if (req.onsuccess) req.onsuccess();
       });
       return req;
     }

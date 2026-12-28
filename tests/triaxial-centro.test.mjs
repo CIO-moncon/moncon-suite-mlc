@@ -36,7 +36,7 @@ test('ensamblarDatosEquipo360 deja la tendencia triaxial en dynamox.triaxial', (
 });
 
 test('Centro 360° muestra la sección triaxial solo con ejes y respeta la ventana de tiempo', () => {
-  const js = readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../js/centro-operaciones.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const html = marcadoPagina('centro-operaciones.html');
   assert.match(html, /id="coTriaxialSection" class="hidden/);
   assert.match(js, /sec\.classList\.toggle\('hidden', !lista\.length\)/);

@@ -161,7 +161,7 @@ test('KPI Dynamox: el portal y el módulo cuentan los mismos sensores (antes el 
 });
 
 test('Cableado: portal y módulos usan las funciones compartidas (sin copias locales)', () => {
-  const index = fs.readFileSync('index.html', 'utf8');
+  const index = fs.readFileSync('js/portal-controlador.js', 'utf8');
   const ciclos = fs.readFileSync('js/ciclos.js', 'utf8');
   const dynamox = fs.readFileSync('js/dynamox.js', 'utf8');
 

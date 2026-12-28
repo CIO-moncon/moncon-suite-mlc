@@ -60,9 +60,10 @@
     },
 
     "configuracion_ia": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".read": false,
       ".write": false,
       "pancha": {
+        ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
         ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'",
         ".validate": "(!newData.exists()) || (newData.hasChildren() && !newData.hasChild('apiKey') && !newData.hasChild('clave') && !newData.hasChild('proveedores'))",
         "autonomia": {

@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import {
   leerConCache,
   suscribirVentanaDelta,
@@ -11,12 +11,12 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-26a';
+} from './rtdb-lectura.js?v=2026-12-28c';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r42';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
-import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
@@ -42,7 +42,7 @@ function canWrite() {
 }
 
 function sanearKey(id) {
-  return String(id || '').trim().replace(/[.#$\[\]\/]/g, '-');
+  return String(id || '').trim().replace(/[.#$[\]/]/g, '-');
 }
 
 const hoyIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
@@ -346,7 +346,7 @@ function bindEvents() {
         : '';
       if (!ventana || !ventana.trim()) return;
       await persistirCertificacion(id, {
-        ...(state.certificaciones[sanearKey(id)] || {}),
+        ...state.certificaciones[sanearKey(id)],
         id,
         mh: item.mh,
         ventanaParada: ventana.trim(),

@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { textoFechaAPartes } from './fechas-excel.js?v=2026-12-26by';
-import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-26dy';
+import { numeroDesdeTexto } from './import-incremental-core.js?v=2026-12-28c';
 
 export const METRICAS_TENDENCIA = {
   velocidad: { etiqueta: 'Velocidad RMS', unidad: 'mm/s', tipoDato: 'TENDENCIA_VELOCIDAD_RMS', sufijos: ['vel', 'velocidad', 'velocity', 'v'] },

@@ -14,7 +14,7 @@ const TANDA2 = ['usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.ht
 const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
 
 test('css/tremor.css comiteado = tremor-base + tremor-adaptadores + tremor-paginas', () => {
-  assert.equal(fs.readFileSync('css/tremor.css', 'utf8'), armarTremorCss(), 'corre npm run build:tremor-css');
+  assert.equal(fs.readFileSync('css/tremor.css', 'utf8').replace(/\r\n/g, '\n'), armarTremorCss(), 'corre npm run build:tremor-css');
 });
 
 test('semáforo ISA/ISO: mismos rellenos en claro y oscuro (solo se definen una vez)', () => {

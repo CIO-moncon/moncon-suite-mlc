@@ -127,7 +127,7 @@ export function planPlacasTerreno({ reporteId, mh, media = [], rol }) {
 export async function copiarPlacasAFicha({ plan, reporteId, nodo = NODO_FICHAS, subidoPor = '', ahora = Date.now, leerFotos, preparar, escribir }) {
   const res = { estado: plan.estado, mh: plan.mh, total: plan.fotos.length, guardadas: 0, yaEstaban: 0, fallidas: 0, errores: /** @type {string[]} */ ([]) };
   if (plan.estado !== 'guardar') return res;
-  const existentes = { ...((await leerFotos(plan.mh)) || {}) };
+  const existentes = { ...(await leerFotos(plan.mh)) };
   for (const foto of plan.fotos) {
     if (existentes[foto.id]) { res.yaEstaban += 1; continue; }
     try {

@@ -13,10 +13,10 @@ import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-26bx';
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28b';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-27tw4';
-import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
+import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-27tw4';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 
 const $ = (id) => document.getElementById(id);
 const fmtNum = (n) => Number(n || 0).toLocaleString('es-CL');
@@ -372,7 +372,7 @@ function botonVolver(onClick) {
   b.id = 'impVolverBtn';
   b.type = 'button';
   b.textContent = 'Listo, volver a Importar';
-  b.style.cssText = 'position:fixed;top:12px;right:12px;z-index:10050;padding:10px 16px;border-radius:999px;border:0;background:#1e293b;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;';
+  b.style.cssText = 'position:fixed;top:12px;right:12px;z-index:10050;padding:10px 16px;border-radius:6px;border:1px solid var(--mp-border,#1f2937);background:var(--mp-surface-elevated,#111827);color:var(--mp-text,#f9fafb);font-weight:600;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:pointer;';
   b.addEventListener('click', () => { b.remove(); onClick(); });
   document.body.appendChild(b);
 }

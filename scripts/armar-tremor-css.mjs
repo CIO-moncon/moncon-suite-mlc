@@ -8,7 +8,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PARTES = ['css/tremor-base.css', 'css/tremor-adaptadores.css', 'css/tremor-paginas.css'];
 
 export function armarTremorCss() {
-  return PARTES.map((p) => fs.readFileSync(path.join(RAIZ, p), 'utf8').trim()).join('\n\n') + '\n';
+  return PARTES.map((p) => fs.readFileSync(path.join(RAIZ, p), 'utf8').replace(/\r\n/g, '\n').trim()).join('\n\n') + '\n';
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -3,14 +3,14 @@
 // ============================================================================
 
 import { db, ref, onValue, set, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import {
   leerConCache,
   escuchar,
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-26a';
+} from './rtdb-lectura.js?v=2026-12-28c';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { escapeHtml as esc, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
 import {
@@ -19,10 +19,10 @@ import {
   calcularMtbfPorFamilia,
   calcularRoiFallasEvitadas,
   calcularSaludTribologica
-} from './confiabilidad-core.js?v=2026-12-26r34';
+} from './confiabilidad-core.js?v=2026-12-28c';
 import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26d';
 import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
-import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
+import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

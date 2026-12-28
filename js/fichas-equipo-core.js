@@ -88,7 +88,7 @@ export function leerPlaca(texto) {
     if (v && v >= 100 && v <= 4000) out.rpm = v;
   }
 
-  const volt = t.match(/(\d{3,5}(?:\s*[\/ΔY∆-]\s*\d{3,5})?)\s*V(?![A-Z])/i);
+  const volt = t.match(/(\d{3,5}(?:\s*[/ΔY∆-]\s*\d{3,5})?)\s*V(?![A-Z])/i);
   if (volt) out.voltaje = `${volt[1].replace(/\s+/g, '')} V`;
 
   const amp = t.match(/(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?)\s*A(?![A-Z])/);
@@ -97,14 +97,14 @@ export function leerPlaca(texto) {
   const hz = t.match(/\b(50|60)\s*Hz\b/i);
   if (hz) out.frecuenciaHz = Number(hz[1]);
 
-  const frame = t.match(/(?:FRAME|CARCASA|CARC\.?|FR\.?)\s*[:.]?\s*([0-9]{2,3}[A-Z0-9\/-]{0,6})/i)
+  const frame = t.match(/(?:FRAME|CARCASA|CARC\.?|FR\.?)\s*[:.]?\s*([0-9]{2,3}[A-Z0-9/-]{0,6})/i)
     || t.match(/\b((?:IEC\s*)?[0-9]{2,3}(?:S|M|L|SM|ML|S\/M|M\/L)|[0-9]{3,4}T{1,2}S?)\b/);
   if (frame) out.frame = frame[1].replace(/^IEC\s*/i, '').toUpperCase();
 
-  const serie = t.match(/(?:S\/N|SN|N[º°O]\.?\s*(?:DE\s*)?SERIE|SERIAL(?:\s*NO\.?)?|SERIE)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{3,})/i);
+  const serie = t.match(/(?:S\/N|SN|N[º°O]\.?\s*(?:DE\s*)?SERIE|SERIAL(?:\s*NO\.?)?|SERIE)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{3,})/i);
   if (serie) out.serie = serie[1].toUpperCase();
 
-  const modelo = t.match(/(?:MODEL[O]?|MOD\.?|TYPE|TIPO)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/. ]{2,24})/i);
+  const modelo = t.match(/(?:MODEL[O]?|MOD\.?|TYPE|TIPO)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/. ]{2,24})/i);
   if (modelo) out.modelo = modelo[1].trim().replace(/\s{2,}.*/, '').toUpperCase();
 
   const ratio = t.match(/(?:\bi\b|RATIO|RELACI[OÓ]N|RED\.?)\s*[=:]?\s*(\d+(?:[.,]\d+)?)\s*(?::\s*1)?/i);

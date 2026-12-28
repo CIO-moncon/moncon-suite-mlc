@@ -11,9 +11,9 @@
 // ============================================================================
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
-import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-26a';
-import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-26a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-28c';
+import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r31';
 import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-26r31';
@@ -23,7 +23,7 @@ import {
   PATH_ALARMAS_ESTADO_LEGACY,
   agruparAlarmasPorEquipo,
   duracionCorta
-} from './alarmas-isa18.js?v=2026-12-26r31';
+} from './alarmas-isa18.js?v=2026-12-28c';
 
 async function postWorkerAlarma(path, payload) {
   const cfg = await obtenerConfigPancha();

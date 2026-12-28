@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: "22"
       - name: Instalar dependencias de build
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Compilar Tailwind y Vite (dist/)
         run: npm run build
       - name: Verificar que worker-pancha y wrangler.toml no están en dist/
