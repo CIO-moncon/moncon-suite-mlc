@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-test('las clases mp-chip--* usadas en JS y HTML están definidas en theme.css o skin-hark.css', () => {
-  const css = ['css/theme.css', 'css/skin-hark.css'].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+test('las clases mp-chip--* usadas en JS y HTML están definidas en css/tremor.css', () => {
+  const css = fs.readFileSync('css/tremor.css', 'utf8');
   const definidas = new Set(css.match(/\.mp-chip--[a-z]+/g).map((s) => s.slice(1)));
   const archivos = [...fs.readdirSync('js').filter((f) => f.endsWith('.js')).map((f) => `js/${f}`), ...fs.readdirSync('.').filter((f) => f.endsWith('.html'))];
   const faltan = [];

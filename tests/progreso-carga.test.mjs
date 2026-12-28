@@ -42,17 +42,19 @@ test('aceite: ficha compacta con bloques plegables y filtro "solo fuera de norma
   assert.match(a, /function oilSoloFueraDeNormal\(\)/);
 });
 
-test('tema: el botón Solo lectura / Modo edición no queda oculto con el estilo Hark', () => {
-  const css = leer('../css/skin-hark.css');
-  assert.doesNotMatch(css, /html\[data-skin="hark"\] #themeToggleSlot,\s*#themeToggle \{\s*display: none/);
-  assert.match(css, /#editModeToggle:not\(\.hidden\) \{ display: inline-flex !important/);
+test('tema: el botón Solo lectura / Modo edición no queda oculto en Tremor', () => {
+  const css = leer('../css/tremor.css');
+  // (solo se ocultan al imprimir, dentro de @media print)
+  assert.match(css, /html\[data-ui="tremor"\] #themeToggleSlot \{ display: flex;/, 'el espacio de los botones de ui.js se muestra');
+  assert.doesNotMatch(css, /#editModeToggle[^{,]*\{[^}]*display:\s*none/, 'Solo lectura / Modo edición no se oculta');
+  assert.match(css, /html\[data-ui="tremor"\] header :is\(#monconMobileNavBtn, #editModeToggle/, 'Solo lectura / Modo edición con estilo Tremor');
+  assert.match(leer('../js/ui.js'), /function mountEditModeToggle\(\)[\s\S]*?getElementById\('themeToggleSlot'\)/);
 });
 
 test('aceite: filas bajas y lectura actual del mismo tamaño que las anteriores; bloques abiertos', () => {
   const a = leer('../js/analisis-aceite.js');
   assert.match(a, /class="val-input oil-actual" style="\$\{estiloActual\}"/);
   assert.match(a, /sec\.open = soloFuera \|\| oilBloqueAbierto\(grp\.name, true\)/);
-  assert.match(leer('../css/skin-hark.css'), /input\.oil-actual \{/);
 });
 
 test('aceite: lecturas anteriores en alerta o crítico también se marcan con color', () => {

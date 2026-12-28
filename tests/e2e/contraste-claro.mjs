@@ -1,12 +1,12 @@
 // ============================================================================
-// contraste-claro.mjs — Textos clave ≥ 4,5:1 en tema claro (skins Hark e Industrial;
-// las páginas migradas a React + Tremor se miden en Tremor claro, caso 'tremor')
+// contraste-claro.mjs — Textos clave ≥ 4,5:1 en tema claro (Tremor claro, único tema
+// claro de la suite)
 // ----------------------------------------------------------------------------
 // Regresión de la auditoría del 26-12-2026 (M4/M5): mide en Chromium el color
 // calculado de cada texto contra el fondo sólido de sus ancestros y falla si
-// queda bajo AA. Los casos son los que estaban rotos: héroe y franja del portal
-// en Hark, pestañas activas de la biblioteca, "Salir" del encabezado y grises
-// secundarios de Tailwind en Industrial.
+// queda bajo AA. Los casos son los que estaban rotos: héroe y franja del portal,
+// pestañas activas de la biblioteca, "Salir" del encabezado y grises
+// secundarios de Tailwind.
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ import { DATOS_RESULTADOS, servirChartLocal, prepararResultados } from './result
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
-// [página, skin, selector CSS o texto exacto ("txt:…"), modo]
+// [página, tema, selector CSS o texto exacto ("txt:…"), modo]
 // modo 'resultados' (roadmap fase 4): datos con resultados a la vista y la
 // página preparada (forma de onda sintética; «por qué», anomalía y triaxial).
 const CASOS = [
@@ -32,20 +32,15 @@ const CASOS = [
   ['biblioteca.html', 'tremor', '.filter-btn.active'],
   ['biblioteca.html', 'tremor', '#authLogout'],
   ['biblioteca.html', 'tremor', 'txt:Volver al portal principal'],
-  ['ciclos.html', 'industrial', 'txt:Últimas 10 semanas'],
+  ['ciclos.html', 'tremor', 'txt:Últimas 10 semanas'],
   ['mediciones-tag.html', 'tremor', 'txt:Marcar como nueva línea base (reinicia comparación Δ vs. anterior)'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coSaludFactores li span.text-slate-600', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coDecisionFactores li span:last-child', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coAnomaliaText', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coSaludFactores li span.mono', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coDecisionFactores .mp-chip', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'industrial', '#coDecisionFactores .mp-chip', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coDecisionFactores .mp-chip--warn', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'industrial', '#coDecisionFactores .mp-chip--warn', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'hark', '#coTriaxialResumen', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'industrial', '#coSaludFactores li span.text-slate-600', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'industrial', '#coAnomaliaText', 'resultados'],
-  ['centro-operaciones.html?mh=MH2704', 'industrial', '#coTriaxialResumen', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coSaludFactores li span.text-slate-600', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coDecisionFactores li span:last-child', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coAnomaliaText', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coSaludFactores li span.mono', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coDecisionFactores .mp-chip', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coDecisionFactores .mp-chip--warn', 'resultados'],
+  ['centro-operaciones.html?mh=MH2704', 'tremor', '#coTriaxialResumen', 'resultados'],
   ['espectros-ia.html', 'tremor', '#foMetricas dt', 'resultados'],
   ['espectros-ia.html', 'tremor', '#foBandaInfo', 'resultados'],
   ['espectros-ia.html', 'tremor', '#foDiagnostico p', 'resultados'],
@@ -66,13 +61,13 @@ const fallas = [];
 const grupos = new Map();
 for (const c of CASOS) { const k = `${c[0]}|${c[1]}|${c[3] || ''}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(c[2]); }
 for (const [k, objetivos] of grupos) {
-  const [pagina, skin, modo] = k.split('|');
+  const [pagina, tema, modo] = k.split('|');
   const conResultados = modo === 'resultados';
   const ctx = await nav.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
-  await ctx.addInitScript(([datos, s]) => {
+  await ctx.addInitScript(([datos]) => {
     globalThis.__monconDatos = datos; globalThis.__monconEscrituras = [];
-    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tema_modo', 'claro'); localStorage.setItem('moncon_skin_v2', s); localStorage.setItem('moncon_tremor_tema', 'light'); } catch (_) {}
-  }, [conResultados ? DATOS_RESULTADOS : DATOS_PRUEBA, skin]);
+    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tremor_tema', 'light'); } catch (_) {}
+  }, [conResultados ? DATOS_RESULTADOS : DATOS_PRUEBA]);
   if (conResultados) await servirChartLocal(ctx);
   await ctx.route(/gstatic\.com\/firebasejs\/[^/]+\/firebase-(app|database|auth|storage)\.js/, (route) => {
     const n = route.request().url().match(/firebase-(app|database|auth|storage)\.js/)[1];
@@ -84,7 +79,7 @@ for (const [k, objetivos] of grupos) {
   await page.waitForFunction(() => !document.documentElement.classList.contains('auth-pending'), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(2000);
   const previos = conResultados ? await prepararResultados(page, pagina) : [];
-  for (const p of previos) { console.log(`✗ ${pagina} [${skin}] ${p}`); fallas.push(p); }
+  for (const p of previos) { console.log(`✗ ${pagina} [${tema}] ${p}`); fallas.push(p); }
   const res = await page.evaluate((objs) => {
     const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
     const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -115,7 +110,7 @@ for (const [k, objetivos] of grupos) {
   }, objetivos);
   for (const r of res) {
     const ok = !r.error && r.ratio >= 4.5;
-    console.log(`${ok ? '✓' : '✗'} ${pagina} [${skin}] ${r.o}: ${r.error || `${r.ratio}:1 (${r.color})`}`);
+    console.log(`${ok ? '✓' : '✗'} ${pagina} [${tema}] ${r.o}: ${r.error || `${r.ratio}:1 (${r.color})`}`);
     if (!ok) fallas.push(r.o);
   }
   await ctx.close();

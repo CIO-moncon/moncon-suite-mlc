@@ -125,8 +125,10 @@ jobs:
         run: SITIO=dist node tests/e2e/offline-terreno.mjs
       - name: Ningún módulo se desborda en un celular de 390 px
         run: node tests/e2e/movil-390.mjs
-      - name: Contraste AA de textos clave en tema claro (Hark e Industrial)
+      - name: Contraste AA de textos clave en tema claro (Tremor)
         run: node tests/e2e/contraste-claro.mjs
+      - name: Las 21 páginas abren en Tremor con la apariencia anterior guardada y la borran
+        run: node tests/e2e/tema-antiguo.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

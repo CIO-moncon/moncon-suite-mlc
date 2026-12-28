@@ -60,14 +60,14 @@ test('WCAG 2.2 AA: contraste >= 4.5:1 en textos y chips solidos (Sala y Terreno)
   assert.ok(contrastRatio('#FFFFFF', '#DC2626') >= 4.5, 'Chip critico claro');
 });
 
-test('CSS theme.css: tokens ISA-101, acento separado de info, pulso solo en unack y nav solida', () => {
-  const css = fs.readFileSync(path.join(ROOT, 'css', 'theme.css'), 'utf8');
-  assert.ok(css.includes('--mp-bg:               #111827;'), 'Fondo oscuro debe ser #111827');
-  assert.ok(css.includes('--mp-surface:          #1b2433;'), 'Tarjeta oscura debe ser #1b2433');
-  assert.ok(css.includes('--mp-accent:           #3b6e8f;'), 'Acento petroleo oscuro');
-  assert.ok(css.includes('--status-info:    #38BDF8;'), 'status-info separado de mp-accent');
-  assert.ok(css.includes('--status-crit:    #EF4444;'), 'Rojo puro #EF4444 en modo oscuro');
-  assert.ok(css.includes('.mp-chip--crit.mp-alarm--unack::after'), 'Pulso limitado solo a alarmas sin reconocer');
+test('CSS tremor.css: semáforo ISA-101 con tokens --status-*, acento separado de info y chips de todos los niveles', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'tremor.css'), 'utf8');
+  const claro = css.slice(0, css.indexOf('html[data-ui="tremor"].dark {'));
+  const oscuro = css.slice(css.indexOf('html[data-ui="tremor"].dark {'));
+  for (const bloque of [claro, oscuro]) {
+    for (const t of ['--status-info', '--status-ok', '--status-warn', '--status-crit', '--mp-accent']) assert.match(bloque, new RegExp(`${t}:\\s*#[0-9a-f]{6}`, 'i'), `Falta ${t}`);
+  }
+  assert.ok(css.includes('.mp-chip--crit'), 'Chip crítico');
   assert.ok(css.includes('.mp-chip--nodata'), 'Nivel Sin dato/Detenido con forma distinta');
 });
 

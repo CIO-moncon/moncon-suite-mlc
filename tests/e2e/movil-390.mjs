@@ -1,7 +1,7 @@
 // ============================================================================
 // movil-390.mjs — Ningún módulo se desborda a lo ancho en un celular de 390 px
 // ----------------------------------------------------------------------------
-// Abre cada página a 390 px (skin por defecto, tema claro) con el Firebase
+// Abre cada página a 390 px (tema Tremor claro) con el Firebase
 // falso y falla si el documento es más ancho que la pantalla o si el botón
 // "Salir" (#authLogout) queda fuera de la vista. El body tiene overflow-x
 // oculto, así que lo que se sale no se puede alcanzar desplazando.
@@ -38,7 +38,7 @@ for (const pagina of PAGINAS) {
   const conResultados = PAGINAS_RESULTADOS.includes(pagina);
   await ctx.addInitScript((datos) => {
     globalThis.__monconDatos = datos; globalThis.__monconEscrituras = [];
-    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tema_modo', 'claro'); } catch (_) {}
+    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tremor_tema', 'light'); } catch (_) {}
   }, conResultados ? DATOS_RESULTADOS : DATOS_PRUEBA);
   if (conResultados) await servirChartLocal(ctx);
   await ctx.route(/gstatic\.com\/firebasejs\/[^/]+\/firebase-(app|database|auth|storage)\.js/, (route) => {

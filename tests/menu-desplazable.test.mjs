@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 
 // El cajón "Menú" debe caber en la pantalla del celular y poder desplazarse.
 test('el menú de módulos no anula el alto máximo ni el desplazamiento', () => {
-  const css = readFileSync(new URL('../css/skin-hark.css', import.meta.url), 'utf8');
-  const bloque = css.slice(css.indexOf('#monconModulesDropdown {'));
+  const css = readFileSync(new URL('../css/tremor.css', import.meta.url), 'utf8');
+  const i = css.indexOf('html[data-ui="tremor"] .moncon-modules-panel {');
+  assert.ok(i >= 0, 'Falta la regla del panel del menú');
+  const bloque = css.slice(i);
   const regla = bloque.slice(0, bloque.indexOf('}'));
   assert.doesNotMatch(regla, /max-height:\s*none/);
   assert.doesNotMatch(regla, /overflow-y:\s*visible/);
