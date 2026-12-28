@@ -1238,6 +1238,8 @@ html[data-ui="tremor"].dark .sev-critico { background: rgba(248, 113, 113, 0.12)
 html[data-ui="tremor"] .score-ring { font-variant-numeric: tabular-nums; }
 /* Rango global activo (data-range-preset): js/centro-operaciones.js le pone bg-cyan-600 + texto blanco (3,7:1); cyan-700 llega a AA. */
 html[data-ui="tremor"] .tr-centro [data-range-preset].bg-cyan-600 { background-color: #0e7490; border-color: #0e7490; }
+/* Selectores de variable RUL (flex-1): con min-width automático tomaban el ancho de la opción más larga y salían del celular de 390 px. */
+html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-width: 0; }
 
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
