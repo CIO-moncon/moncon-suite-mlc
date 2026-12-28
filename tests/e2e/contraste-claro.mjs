@@ -1,5 +1,6 @@
 // ============================================================================
-// contraste-claro.mjs — Textos clave ≥ 4,5:1 en tema claro (skins Hark e Industrial)
+// contraste-claro.mjs — Textos clave ≥ 4,5:1 en tema claro (skins Hark e Industrial;
+// las páginas migradas a React + Tremor se miden en Tremor claro, caso 'tremor')
 // ----------------------------------------------------------------------------
 // Regresión de la auditoría del 26-12-2026 (M4/M5): mide en Chromium el color
 // calculado de cada texto contra el fondo sólido de sus ancestros y falla si
@@ -21,20 +22,19 @@ const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
 // modo 'resultados' (roadmap fase 4): datos con resultados a la vista y la
 // página preparada (forma de onda sintética; «por qué», anomalía y triaxial).
 const CASOS = [
-  ['index.html', 'hark', '#sapKpiPeriodLabel'],
-  ['index.html', 'hark', 'txt:Panel de control ejecutivo'],
-  ['index.html', 'hark', '#portalTriageBar > span'],
-  ['index.html', 'hark', '#triageCriticos'],
-  ['index.html', 'hark', '#triageSap'],
-  ['index.html', 'hark', 'txt:Fallas evitadas:'],
+  ['index.html', 'tremor', '#sapKpiPeriodLabel'],
+  ['index.html', 'tremor', 'txt:Panel de control ejecutivo'],
+  ['index.html', 'tremor', '#portalTriageBar > span'],
+  ['index.html', 'tremor', '#triageCriticos'],
+  ['index.html', 'tremor', '#triageSap'],
+  ['index.html', 'tremor', 'txt:Fallas evitadas:'],
   ['biblioteca.html', 'hark', '.tab-btn.active'],
   ['biblioteca.html', 'hark', '.filter-btn.active'],
   ['biblioteca.html', 'industrial', '.tab-btn.active'],
   ['biblioteca.html', 'industrial', '#authLogout'],
   ['biblioteca.html', 'industrial', 'txt:Volver al portal principal'],
   ['ciclos.html', 'industrial', 'txt:Últimas 10 semanas'],
-  ['mediciones-tag.html', 'industrial', 'txt:Marcar como nueva línea base (reinicia comparación Δ vs. anterior)'],
-  ['index.html', 'industrial', 'txt:Fallas evitadas:'],
+  ['mediciones-tag.html', 'tremor', 'txt:Marcar como nueva línea base (reinicia comparación Δ vs. anterior)'],
   ['centro-operaciones.html?mh=MH2704', 'hark', '#coSaludFactores li span.text-slate-600', 'resultados'],
   ['centro-operaciones.html?mh=MH2704', 'hark', '#coDecisionFactores li span:last-child', 'resultados'],
   ['centro-operaciones.html?mh=MH2704', 'hark', '#coAnomaliaText', 'resultados'],
@@ -47,12 +47,10 @@ const CASOS = [
   ['centro-operaciones.html?mh=MH2704', 'industrial', '#coSaludFactores li span.text-slate-600', 'resultados'],
   ['centro-operaciones.html?mh=MH2704', 'industrial', '#coAnomaliaText', 'resultados'],
   ['centro-operaciones.html?mh=MH2704', 'industrial', '#coTriaxialResumen', 'resultados'],
-  ['espectros-ia.html', 'hark', '#foMetricas dt', 'resultados'],
-  ['espectros-ia.html', 'hark', '#foBandaInfo', 'resultados'],
-  ['espectros-ia.html', 'hark', '#foDiagnostico p', 'resultados'],
-  ['espectros-ia.html', 'hark', '#foRendimiento', 'resultados'],
-  ['espectros-ia.html', 'industrial', '#foBandaInfo', 'resultados'],
-  ['espectros-ia.html', 'industrial', '#foRendimiento', 'resultados']
+  ['espectros-ia.html', 'tremor', '#foMetricas dt', 'resultados'],
+  ['espectros-ia.html', 'tremor', '#foBandaInfo', 'resultados'],
+  ['espectros-ia.html', 'tremor', '#foDiagnostico p', 'resultados'],
+  ['espectros-ia.html', 'tremor', '#foRendimiento', 'resultados'],
 ];
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const srv = http.createServer((req, res) => {
@@ -74,7 +72,7 @@ for (const [k, objetivos] of grupos) {
   const ctx = await nav.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(([datos, s]) => {
     globalThis.__monconDatos = datos; globalThis.__monconEscrituras = [];
-    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tema_modo', 'claro'); localStorage.setItem('moncon_skin_v2', s); } catch (_) {}
+    try { localStorage.setItem('moncon_recorrido_portal_v1', '1'); localStorage.setItem('moncon_tema_modo', 'claro'); localStorage.setItem('moncon_skin_v2', s); localStorage.setItem('moncon_tremor_tema', 'light'); } catch (_) {}
   }, [conResultados ? DATOS_RESULTADOS : DATOS_PRUEBA, skin]);
   if (conResultados) await servirChartLocal(ctx);
   await ctx.route(/gstatic\.com\/firebasejs\/[^/]+\/firebase-(app|database|auth|storage)\.js/, (route) => {

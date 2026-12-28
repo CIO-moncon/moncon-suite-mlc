@@ -1,0 +1,59 @@
+// ============================================================================
+// vite.tremor.config.js — Bundle de las páginas migradas a React + Tremor.
+// ----------------------------------------------------------------------------
+// Uso: npm run build:ui   (escribe js/tremor/, que se comitea como css/tailwind.min.css)
+//
+// Por qué un bundle comiteado: GitHub Pages publica la RAÍZ del repo sin pasar
+// por Vite, así que cada página migrada carga un módulo ya compilado:
+//   js/tremor/<pagina>.js   entrada con nombre fijo (se versiona con ?v= en el HTML)
+//   js/tremor/*-[hash].js   trozos compartidos (React, Tremor) con hash de contenido
+// Los módulos existentes de js/ (cálculos, normas) NO se copian al bundle: se
+// importan en tiempo de ejecución con el MISMO ?v= que usa el resto de la suite
+// (prefijo @legado/ → ../), así comparten instancia y caché con la página.
+// ============================================================================
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+
+const RAIZ = import.meta.dirname;
+
+export default defineConfig({
+  root: RAIZ,
+  publicDir: false,
+  logLevel: 'warn',
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  oxc: { jsx: { runtime: 'automatic', importSource: 'react' } },
+  build: {
+    outDir: 'js/tremor',
+    emptyOutDir: true,
+    copyPublicDir: false,
+    modulePreload: false,
+    // Manifiesto para scripts/sw-tremor.mjs (precarga del SW); el script lo borra al terminar.
+    manifest: true,
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    minify: true,
+    sourcemap: false,
+    rolldownOptions: {
+      input: {
+        portal: resolve(RAIZ, 'src/paginas/portal.tsx'),
+        mediciones: resolve(RAIZ, 'src/paginas/mediciones.tsx'),
+        espectros: resolve(RAIZ, 'src/paginas/espectros.tsx')
+      },
+      preserveEntrySignatures: 'strict',
+      external: [/^@legado\//],
+      output: {
+        format: 'es',
+        entryFileNames: '[name].js',
+        chunkFileNames: '[name]-[hash].js',
+        paths: (id) => id.replace(/^@legado\//, '../'),
+        // React + react-dom en un trozo propio: cambia poco y queda en caché entre páginas.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
+            { name: 'tremor', test: /node_modules[\\/]|src[\\/]components[\\/]tremor[\\/]/, priority: 1 }
+          ]
+        },
+        comments: { legal: true }
+      }
+    }
+  }
+});

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { esPaginaTremor } from './marcado-paginas.mjs';
 import {
   FASES_DIA,
   MODOS_TEMA,
@@ -169,6 +170,10 @@ test('Etapa 4: todas las páginas HTML enlazan tema-dia y tarjetas; vistas densa
   ];
   for (const pag of paginas) {
     const html = fs.readFileSync(pag, 'utf8');
+    if (esPaginaTremor(pag)) {
+      assert.ok(!html.includes('tema-dia') && !html.includes('./js/tarjetas.js'), `${pag} (Tremor) no debe cargar el tema del día ni las tarjetas Hark`);
+      continue;
+    }
     assert.ok(html.includes('./css/tema-dia.css'), `${pag} debe enlazar ./css/tema-dia.css`);
     assert.ok(html.includes('./js/tema-dia.js'), `${pag} debe enlazar ./js/tema-dia.js`);
     assert.ok(html.includes('./js/tarjetas.js'), `${pag} debe enlazar ./js/tarjetas.js`);

@@ -1,0 +1,154 @@
+
+/* ============================================================================
+   4b. Adaptadores Tremor sobre lo que pintan los módulos existentes
+   ============================================================================ */
+html[data-ui="tremor"] .mp-card { background: var(--mp-surface); border: 1px solid var(--mp-border); border-radius: 0.5rem; box-shadow: var(--mp-shadow); color: var(--mp-text); }
+html[data-ui="tremor"] .glass-card:not(.mp-card) { border-radius: 0.5rem; }
+html[data-ui="tremor"] .mp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; white-space: nowrap;
+  border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; color: #111827; font-weight: 500;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: background-color 0.1s; cursor: pointer;
+}
+html[data-ui="tremor"] .mp-btn:hover { background: #f9fafb; }
+html[data-ui="tremor"].dark .mp-btn { border-color: #1f2937; background: #030712; color: #f9fafb; }
+html[data-ui="tremor"].dark .mp-btn:hover { background: rgba(17, 24, 39, 0.6); }
+html[data-ui="tremor"] .mp-btn--primary, html[data-ui="tremor"].dark .mp-btn--primary { border-color: transparent; background: #2563eb; color: #fff; }
+html[data-ui="tremor"] .mp-btn--primary:hover, html[data-ui="tremor"].dark .mp-btn--primary:hover { background: #2563eb; }
+html[data-ui="tremor"] .mp-btn--danger, html[data-ui="tremor"].dark .mp-btn--danger { border-color: transparent; background: #dc2626; color: #fff; }
+html[data-ui="tremor"] .mp-btn--ghost { border-color: transparent; background: transparent; box-shadow: none; }
+
+/* Tablas que arman los módulos (mp-table y tablas sin clase dentro de .tr-legado) */
+html[data-ui="tremor"] .mp-table th, html[data-ui="tremor"] .tr-legado table thead th {
+  background: var(--mp-surface-2); color: var(--mp-text-muted); font-size: 0.75rem; font-weight: 500; text-transform: none; letter-spacing: 0;
+  border-bottom: 1px solid var(--mp-border);
+}
+html[data-ui="tremor"] .mp-table td { border-bottom: 1px solid var(--mp-border); color: var(--mp-text); }
+html[data-ui="tremor"] .mp-table tbody tr:nth-child(even) { background: transparent; }
+html[data-ui="tremor"] .mp-table tbody tr:hover { background: var(--mp-row-hover); }
+
+/* Desplegable «Monitor operativo» */
+html[data-ui="tremor"] .mp-ops-details { padding: 0; overflow: hidden; }
+html[data-ui="tremor"] .mp-ops-details__summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; font-size: 0.875rem; font-weight: 600; color: var(--mp-text); }
+html[data-ui="tremor"] .mp-ops-details__summary:hover { background: var(--mp-surface-2); }
+html[data-ui="tremor"] .mp-ops-details__body { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid var(--mp-border); }
+
+/* Mapa de calor: celdas normales neutras; solo los estados se colorean (mismo relleno en ambos modos) */
+html[data-ui="tremor"] .mp-heatmap-table th { color: var(--mp-text-muted); font-weight: 500; }
+html[data-ui="tremor"] .mp-heatmap-table .mp-hm-sticky { background: var(--mp-surface); color: var(--mp-text); }
+html[data-ui="tremor"] .mp-hm-cell { border-radius: 0.25rem; border: 1px solid var(--mp-border); background: var(--mp-surface-2); color: var(--mp-text); }
+html[data-ui="tremor"] .mp-hm-cell--ok { background: var(--mp-surface-2); color: var(--mp-text-muted); }
+html[data-ui="tremor"] .mp-hm-cell--caution { background: var(--isa-precaucion); color: var(--isa-precaucion-on); border-color: transparent; }
+html[data-ui="tremor"] .mp-hm-cell--warn { background: var(--isa-alerta); color: var(--isa-alerta-on); border-color: transparent; }
+html[data-ui="tremor"] .mp-hm-cell--crit { background: var(--isa-critico); color: var(--isa-critico-on); border-color: transparent; }
+html[data-ui="tremor"] .mp-hm-cell--nodata { background: transparent; color: var(--mp-text-muted); border-style: dashed; }
+
+/* ---------------------------------------------------------------- Portal */
+html[data-ui="tremor"] .tr-hero { background: var(--mp-surface); color: var(--mp-text); }
+html[data-ui="tremor"] .portal-triage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0; border: 0; background: transparent; }
+html[data-ui="tremor"] .portal-triage-item {
+  display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 0.375rem; padding: 0.375rem 0.625rem;
+  border: 1px solid var(--mp-border); background: var(--mp-surface); color: var(--mp-text); font-size: 0.8125rem; text-decoration: none;
+}
+html[data-ui="tremor"] .portal-triage-item:hover { background: var(--mp-surface-2); }
+html[data-ui="tremor"] .portal-triage-item strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+html[data-ui="tremor"] .portal-triage-item::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 0.125rem; background: var(--isa-sin-dato); }
+html[data-ui="tremor"] .portal-triage-item--crit::before { background: var(--isa-critico); }
+html[data-ui="tremor"] .portal-triage-item--warn::before { background: var(--isa-alerta); }
+html[data-ui="tremor"] .kpi-exec-card { position: relative; text-decoration: none; }
+html[data-ui="tremor"] .kpi-exec-card--crit { box-shadow: inset 3px 0 0 0 var(--isa-critico), 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+html[data-ui="tremor"] .mp-kpi-tend { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+html[data-ui="tremor"] .mp-kpi-tend__spark path { stroke: #3b82f6; fill: none; stroke-width: 1.5; }
+html[data-ui="tremor"] .mp-kpi-tend__delta { font-size: 0.75rem; font-weight: 500; color: var(--mp-text-muted); font-variant-numeric: tabular-nums; }
+html[data-ui="tremor"] .mp-kpi-tend__delta--bien { color: var(--status-ok); }
+html[data-ui="tremor"] .mp-kpi-tend__delta--mal { color: var(--status-crit); }
+/* Clases que el script del portal escribe pensando en el antiguo héroe azul oscuro → tonos Tremor legibles en ambos modos */
+html[data-ui="tremor"] #kpiSapAdherencia.text-emerald-300 { color: var(--status-ok); }
+/* «Fallas evitadas» (js/portal-moncon-pro.js escribe text-emerald-600: 3,4:1 sobre blanco) → verde de estado AA en ambos modos */
+html[data-ui="tremor"] .portal-search-bar__stats .text-emerald-600 { color: var(--status-ok); }
+html[data-ui="tremor"] #kpiSapAdherencia.text-amber-300 { color: var(--status-caution); }
+html[data-ui="tremor"] #kpiSapAdherencia.text-rose-300 { color: var(--status-crit); }
+html[data-ui="tremor"] #kpiSapAdherencia.text-white { color: var(--mp-text); }
+html[data-ui="tremor"] :is(#syncBadge, #welcomeRole) {
+  display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 0.375rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 500;
+  border: 0; background: #f9fafb; color: #374151; box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.3);
+}
+html[data-ui="tremor"].dark :is(#syncBadge, #welcomeRole) { background: rgba(156, 163, 175, 0.10); color: #d1d5db; box-shadow: inset 0 0 0 1px rgba(156, 163, 175, 0.2); }
+html[data-ui="tremor"] #syncBadge :is(span, i) { color: inherit; }
+html[data-ui="tremor"] #syncBadge.text-emerald-200 #syncDot, html[data-ui="tremor"] #syncBadge:has(.text-emerald-200) #syncDot { color: var(--isa-ok); }
+html[data-ui="tremor"] #syncBadge.text-rose-200 #syncDot, html[data-ui="tremor"] #syncBadge:has(.text-rose-200) #syncDot { color: var(--isa-critico); }
+html[data-ui="tremor"] #syncBadge.text-amber-200 #syncDot { color: #a16207; }
+html[data-ui="tremor"] #welcomeRole i { color: inherit; }
+html[data-ui="tremor"] #systemStatus.text-emerald-700 { color: var(--status-ok); }
+html[data-ui="tremor"] #systemStatus.text-rose-700 { color: var(--status-crit); }
+html[data-ui="tremor"] #systemStatus.text-amber-600 { color: var(--status-caution); }
+html[data-ui="tremor"] .tr-clima :is(.text-slate-200, .text-slate-300) { color: var(--mp-text); }
+html[data-ui="tremor"] .tr-clima .text-slate-400 { color: var(--mp-text-muted); }
+html[data-ui="tremor"] .portal-search-bar { border-radius: 0.5rem; border: 1px solid var(--mp-border); background: var(--mp-surface); box-shadow: var(--mp-shadow); }
+html[data-ui="tremor"] .portal-search-bar__field { border-radius: 0.375rem; border: 1px solid #d1d5db; background: #fff; color: #111827; }
+html[data-ui="tremor"].dark .portal-search-bar__field { border-color: #1f2937; background: #030712; color: #f9fafb; }
+
+/* ---------------------------------------------------------------- Mediciones por TAG */
+html[data-ui="tremor"] .val-input { width: 68px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Severidad por punto (A1/A2): relleno de semáforo, igual en ambos modos */
+html[data-ui="tremor"] .sev-bueno { background: var(--isa-ok) !important; color: var(--isa-ok-on) !important; border-color: transparent !important; }
+html[data-ui="tremor"] .sev-satisfactorio { background: #dbeafe !important; color: #1e3a8a !important; border-color: transparent !important; }
+html[data-ui="tremor"] .sev-insatisfactorio { background: var(--isa-precaucion) !important; color: var(--isa-precaucion-on) !important; border-color: transparent !important; font-weight: 700; }
+html[data-ui="tremor"] .sev-inaceptable { background: var(--isa-critico) !important; color: var(--isa-critico-on) !important; border-color: transparent !important; font-weight: 700; }
+/* Veredicto: js/mediciones-tag.js reescribe las clases del aviso (rose/amber/emerald -50 …) */
+html[data-ui="tremor"] #mtVerdictBanner { border-radius: 0.375rem; padding: 1rem; }
+html[data-ui="tremor"] #mtVerdictBadge:not(.mp-chip) { border-radius: 0.375rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 600; }
+html[data-ui="tremor"] #mtVerdictBadge.bg-rose-600 { background: var(--isa-critico); color: var(--isa-critico-on); }
+html[data-ui="tremor"] #mtVerdictBadge.bg-amber-500 { background: var(--isa-precaucion); color: var(--isa-precaucion-on); }
+html[data-ui="tremor"] #mtVerdictBadge.bg-emerald-600 { background: var(--isa-ok); color: var(--isa-ok-on); }
+html[data-ui="tremor"] :is(#mtVerdictTitle, #mtVerdictBanner .text-slate-900) { font-weight: 600; }
+
+/* ---------------------------------------------------------------- Espectros */
+html[data-ui="tremor"] .drop-zone { border: 2px dashed var(--mp-border); background: var(--mp-surface-2); transition: border-color 0.18s ease, background-color 0.18s ease; }
+html[data-ui="tremor"] .drop-zone:hover, html[data-ui="tremor"] .drop-zone.is-dragover { border-color: #3b82f6; background: var(--mp-accent-bg); }
+
+/* ============================================================================
+   4c. Modo oscuro para el HTML que escriben los módulos sin migrar
+   (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
+   Alcance: contenedores .tr-legado, la barra de búsqueda y los avisos que esos
+   módulos reescriben. Se elimina cuando cada módulo pinte con componentes React.
+   ============================================================================ */
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) :is(.bg-slate-50, .bg-slate-100, [class*="bg-slate-50/"], [class*="bg-slate-100/"]),
+html[data-ui="tremor"].dark #mtVerdictBanner.bg-slate-50 { background-color: var(--mp-surface-2) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest) :is(.border-slate-200, .border-slate-300, .divide-slate-200 > *, .divide-slate-100 > *), html[data-ui="tremor"].dark #mtVerdictBanner.border-slate-200 { border-color: var(--mp-border) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--mp-text) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--mp-text-muted) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-rose-700, .text-rose-600, .text-red-700) { color: #f87171 !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-amber-700, .text-amber-800) { color: #fbbf24 !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-emerald-600, .text-emerald-700) { color: #34d399 !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-sky-700, .text-sky-600, .text-blue-700, .text-blue-600) { color: #60a5fa !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-slate-50\/80, .hover\:bg-slate-200, .hover\:bg-blue-50):hover,
+html[data-ui="tremor"].dark #mtEquipoSuggest .hover\:bg-blue-50:hover { background-color: #111827 !important; }
+html[data-ui="tremor"].dark .tr-legado input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-ui="tremor"].dark .tr-legado select, html[data-ui="tremor"].dark .tr-legado textarea { background-color: #030712; color: #f9fafb; border-color: #1f2937; }
+/* Avisos de veredicto en oscuro: el mismo matiz, con fondo oscuro */
+html[data-ui="tremor"].dark #mtVerdictBanner.bg-rose-50 { background: rgba(220, 38, 38, 0.12) !important; border-color: rgba(248, 113, 113, 0.35) !important; }
+html[data-ui="tremor"].dark #mtVerdictBanner.bg-amber-50 { background: rgba(250, 204, 21, 0.10) !important; border-color: rgba(250, 204, 21, 0.35) !important; }
+html[data-ui="tremor"].dark #mtVerdictBanner.bg-emerald-50 { background: rgba(21, 128, 61, 0.14) !important; border-color: rgba(52, 211, 153, 0.35) !important; }
+html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-rose-900, .text-rose-700) { color: #fecaca !important; }
+html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-amber-900, .text-amber-800) { color: #fde68a !important; }
+html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-emerald-900, .text-emerald-700) { color: #a7f3d0 !important; }
+html[data-ui="tremor"] #mtVerdictBadge.bg-slate-200 { background: #f9fafb; color: #374151; box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.3); }
+html[data-ui="tremor"].dark #mtVerdictBadge.bg-slate-200 { background: rgba(156, 163, 175, 0.10); color: #d1d5db; box-shadow: inset 0 0 0 1px rgba(156, 163, 175, 0.2); }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white { background-color: var(--mp-surface) !important; }
+
+/* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
+   · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;
+     fuera del modo TV se pinta opaco (en modo TV sigue tenue a propósito, regla de tv.js).
+   · Textos de relleno que los módulos escriben con text-slate-400 (2,6:1 sobre blanco) → gris secundario Tremor. */
+html[data-ui="tremor"]:not(.tv-mode) #tvToggle { opacity: 1; background: #111827; border-color: #374151; }
+html[data-ui="tremor"].dark:not(.tv-mode) #tvToggle { background: #1f2937; }
+html[data-ui="tremor"]:not(.dark) :is(p, td, li, span).text-slate-400 { color: #6b7280; }
+/* Contador «N filas» de las secciones de Mediciones (js/mediciones-tag.js): no se corta en dos líneas en el celular */
+html[data-ui="tremor"] h2 > span.rounded-full { display: inline-block; white-space: nowrap; }
+/* Marca PanchItA: la cabecera Tremor es clara (el amarillo del antiguo encabezado oscuro no se veía) y
+   dentro de un botón primario azul las letras azules desaparecían → color de información / color del botón. */
+html[data-ui="tremor"] header .panchita-ia { color: var(--status-info); }
+html[data-ui="tremor"] :is(button, a, label)[class*="bg-blue-6"] .panchita-ia,
+html[data-ui="tremor"] .mp-btn--primary .panchita-ia { color: inherit; }
+/* Un botón deshabilitado dentro de un bloque heredado no toma el rojo de la regla de arriba (Borrar de Forma de onda en oscuro) */
+html[data-ui="tremor"].dark .tr-legado button:disabled:is(.text-rose-700, .text-rose-600, .text-red-700) { color: #4b5563 !important; }

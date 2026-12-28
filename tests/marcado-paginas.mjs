@@ -1,0 +1,30 @@
+// ============================================================================
+// marcado-paginas.mjs — Marcado de una página para las pruebas estáticas.
+// Las páginas migradas a React + Tremor (rama tremor) ya no traen su marcado en
+// el .html: lo pinta src/paginas/<entrada>.tsx con los mismos id y data-*. Este
+// ayudante devuelve el HTML más el JSX de esa página (className→class,
+// htmlFor→for) para que las pruebas que buscan id/atributos sigan valiendo.
+// ============================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Páginas migradas: html → entrada en src/paginas/ (y bundle js/tremor/<entrada>.js). */
+export const PAGINAS_TREMOR = Object.freeze({ 'index.html': 'portal', 'mediciones-tag.html': 'mediciones', 'espectros-ia.html': 'espectros' });
+
+export function esPaginaTremor(pagina) {
+  return Object.prototype.hasOwnProperty.call(PAGINAS_TREMOR, path.basename(pagina));
+}
+
+export function marcadoPagina(pagina) {
+  const nombre = path.basename(pagina);
+  const html = fs.readFileSync(path.join(RAIZ, nombre), 'utf8');
+  const entrada = PAGINAS_TREMOR[nombre];
+  if (!entrada || !html.includes(`./js/tremor/${entrada}.js`)) return html;
+  const jsx = fs.readFileSync(path.join(RAIZ, 'src/paginas', `${entrada}.tsx`), 'utf8')
+    .replace(/\bclassName=/g, 'class=')
+    .replace(/\bhtmlFor=/g, 'for=');
+  return `${html}\n<!-- src/paginas/${entrada}.tsx -->\n${jsx}`;
+}

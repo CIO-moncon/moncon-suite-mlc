@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve, join, dirname } from 'node:path';
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { reescribirPrecacheDist } from './scripts/precache-dist.mjs';
 
 const RAIZ = import.meta.dirname;
@@ -8,7 +8,8 @@ const RAIZ = import.meta.dirname;
 // Archivos que el código pide por ruta en tiempo de ejecución (no por import):
 // imágenes en innerHTML, scripts clásicos, workers, la redirección de /terreno/
 // y el service worker propio. Se copian tal cual a dist/.
-const ESTATICOS = ['assets', 'js/vendor', 'js/workers', 'terreno', 'manifest.webmanifest', 'sw.js'];
+// js/tema-tremor.js es un script clásico síncrono en <head> (modo claro/oscuro antes de pintar): Vite no lo empaqueta.
+const ESTATICOS = ['assets', 'js/vendor', 'js/workers', 'js/tema-tremor.js', 'terreno', 'manifest.webmanifest', 'sw.js'];
 
 function copiarEstaticos() {
   return {
@@ -19,6 +20,15 @@ function copiarEstaticos() {
       for (const r of ESTATICOS) {
         const origen = resolve(RAIZ, r);
         if (existsSync(origen)) cpSync(origen, join(dist, r), { recursive: true });
+      }
+      // Las páginas React + Tremor traen <link rel="modulepreload"> a js/ de la raíz (scripts/sw-tremor.mjs,
+      // marcados vite-ignore): en dist/ esas rutas no existen y Vite agrega su propia precarga, así que se quitan.
+      for (const pg of ['index.html', 'mediciones-tag.html', 'espectros-ia.html']) {
+        const f = join(dist, pg);
+        if (!existsSync(f)) continue;
+        const html = readFileSync(f, 'utf8');
+        const limpio = html.replace(/[ \t]*<!-- tremor:modulepreload:inicio[\s\S]*?<!-- tremor:modulepreload:fin -->\n?/, '');
+        if (limpio !== html) writeFileSync(f, limpio);
       }
       // El service worker precarga lo que existe en dist/ y el grafo con hash de
       // las páginas offline (terreno.html): scripts/precache-dist.mjs.

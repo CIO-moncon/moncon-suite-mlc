@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { esPaginaTremor, marcadoPagina } from './marcado-paginas.mjs';
 
 test('Sesión: auth.js espera authStateReady(), quita setPersistence() sin await y evita flash de #authGate', () => {
   const auth = fs.readFileSync('js/auth.js', 'utf8');
@@ -26,6 +27,13 @@ test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y 
   const authV = fs.readFileSync('sw.js', 'utf8').match(/js\/auth\.js\?v=[0-9A-Za-z-]+/)[0];
   for (const f of htmlFiles) {
     const html = fs.readFileSync(f, 'utf8');
+    if (esPaginaTremor(f)) {
+      // Rama tremor: las páginas migradas tienen SOLO el tema Tremor (claro/oscuro), sin skins.
+      assert.doesNotMatch(html, /moncon_skin|css\/theme\.css|skin-hark|tema-dia|css\/vendor\/hark/, `${f} no debe cargar skins`);
+      assert.ok(html.includes('./js/tema-tremor.js') && html.includes('./css/tremor.css'), `${f} debe cargar el tema Tremor`);
+      assert.ok(html.includes(authV) && html.includes(uiV), `${f} debe cargar auth.js y ui.js actualizados`);
+      continue;
+    }
     assert.ok(html.includes("localStorage.getItem('moncon_skin_v2')||'industrial'"), `${f} debe usar moncon_skin_v2 default industrial`);
     assert.ok(html.includes(themeV), `${f} debe cargar theme.css actualizado (${themeV})`);
     assert.ok(html.includes(authV), `${f} debe cargar auth.js actualizado (${authV})`);
@@ -37,7 +45,7 @@ test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y 
 });
 
 test('Portal rápido: #portalDetalleOperativo colapsado y carga diferida en 2 fases', () => {
-  const index = fs.readFileSync('index.html', 'utf8');
+  const index = marcadoPagina('index.html');
   assert.match(index, /<div id="portalSearchSlot"><\/div>/);
   assert.match(index, /<details id="portalDetalleOperativo"/);
   assert.ok(index.indexOf('Módulos de trabajo') < index.indexOf('id="portalDetalleOperativo"'), 'Módulos deben ir antes del monitor operativo pesado');

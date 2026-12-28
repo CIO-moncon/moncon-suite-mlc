@@ -38,12 +38,12 @@ function distFalso() {
 
 test('el grafo de terreno.html junta JS, import() diferidos, CSS, fuentes e imágenes con su ?v= exacto', () => {
   const d = distFalso();
-  const g = grafoEstaticoDist(d);
+  const g = grafoEstaticoDist(d, ['terreno.html']);
   for (const u of ['assets/terreno-X1.js', 'assets/tarjetas-Y2.js', 'assets/audit-A5.js', 'assets/pancha-widget-P6.js',
     'assets/paleta-Q7.js', 'assets/pancha-avatar-V8.webp', 'assets/tarjetas-Z3.css', 'assets/fa-solid-F1.woff2?v=2026-12-22a',
     'assets/login-AbC.webp', 'assets/logo-L4.png?v=2026-12-22a']) assert.ok(g.includes(u), `falta ${u}`);
   assert.ok(!g.some((u) => /index-I9|gstatic|ejemplo|data:/.test(u)), 'solo el grafo de la página offline y del mismo origen');
-  assert.deepEqual(PAGINAS_OFFLINE, ['terreno.html']);
+  assert.deepEqual(PAGINAS_OFFLINE, ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html']);
 });
 
 test('dist/sw.js: quedan las entradas que existen y se agregan las con hash', () => {
@@ -78,7 +78,7 @@ test('Rolldown/Oxc (Vite 8) escribe los import() y las listas con comillas inver
   w('assets/pancha-widget-P6.js', 'const a=new URL(`pancha-avatar-V8.webp`,import.meta.url);');
   w('assets/paleta-Q7.js', 'export const p=1;');
   w('assets/pancha-avatar-V8.webp', 'v');
-  const g = grafoEstaticoDist(d);
+  const g = grafoEstaticoDist(d, ['terreno.html']);
   for (const u of ['assets/terreno-X1.js', 'assets/rolldown-runtime-R0.js', 'assets/pancha-widget-P6.js', 'assets/paleta-Q7.js', 'assets/pancha-avatar-V8.webp']) assert.ok(g.includes(u), `falta ${u}`);
   assert.ok(!g.some((u) => u.includes('${')), 'una plantilla con ${} no es una ruta');
 });

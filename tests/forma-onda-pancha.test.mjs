@@ -1,6 +1,7 @@
 // Forma de onda: diagnóstico compartido pantalla/PanchItA, herramienta
 // formaOndaCargada en el bucle del agente y almacén local (IndexedDB).
 import test from 'node:test';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { generarSenalSintetica, analizarFormaOnda } from '../js/workers/forma-onda-core.js';
@@ -90,7 +91,7 @@ test('el widget suma las herramientas que registra la página y la UI registra f
   const ui = fs.readFileSync('js/forma-onda-ui.js', 'utf8');
   assert.match(ui, /MonconPanchaHerramientasPagina/);
   assert.equal(HERRAMIENTA_FORMA_ONDA.function.name, 'formaOndaCargada');
-  const html = fs.readFileSync('espectros-ia.html', 'utf8');
+  const html = marcadoPagina('espectros-ia.html');
   assert.match(html, /forma-onda-ui\.js\?v=\d{4}-\d{2}-\d{2}[0-9a-z]+/);
   assert.match(html, /id="foSection"/);
   assert.match(html, /solo en este equipo/);

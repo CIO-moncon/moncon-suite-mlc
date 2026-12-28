@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
@@ -6,7 +7,7 @@ const leer = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('Aceite y Mediciones TAG aceptan varios archivos con una sola revisión', () => {
   assert.match(leer('../analisis-aceite.html'), /id="oilImportFile"[^>]*multiple/);
-  assert.match(leer('../mediciones-tag.html'), /id="mtImportCsv"[^>]*multiple/);
+  assert.match(marcadoPagina('mediciones-tag.html'), /id="mtImportCsv"[^>]*multiple/);
   const aceite = leer('../js/analisis-aceite.js');
   assert.match(aceite, /async function importarLoteAceite\(files\)/);
   assert.match(aceite, /await importarLoteAceite\(lista\)/);

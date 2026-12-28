@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r79';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r80';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -11,6 +11,52 @@ const CACHE_VERSION = 'moncon-suite-v2026-12-27r79';
 const CDN_VERSION = 2;
 const CDN_CACHE = `moncon-cdn-v${CDN_VERSION}`;
 const APP_SHELL_URLS = [
+  // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
+  './css/fa/fa-brands-400.woff2?v=2026-12-22a',
+  './css/fa/fa-regular-400.woff2?v=2026-12-22a',
+  './css/tremor.css?v=2026-12-27t4',
+  './js/tema-tremor.js?v=2026-12-27t1',
+  './js/tremor/comunes-STT6Q-7U.js',
+  './js/tremor/espectros.js?v=2026-12-27t2',
+  './js/tremor/mediciones.js?v=2026-12-27t2',
+  './js/tremor/portal.js?v=2026-12-27t2',
+  './js/tremor/react-kKU-ek19.js',
+  './js/tremor/rolldown-runtime-Dl_DZoUm.js',
+  './js/tremor/tremor-DhBrIAmL.js',
+  './js/alarmas-isa18.js?v=2026-12-26r31',
+  './js/archivos-subidos.js?v=2026-12-22f',
+  './js/diagnostico-espectral-ui.js?v=2026-12-27tw4',
+  './js/diagnostico-espectral.js?v=2026-12-26d',
+  './js/espectros-frecuencias.js?v=2026-12-18a',
+  './js/espectros-ia.js?v=2026-12-27tw4',
+  './js/forma-onda-almacen.js?v=2026-12-26a',
+  './js/forma-onda-diagnostico.js?v=2026-12-27a',
+  './js/forma-onda-lectores.js?v=2026-12-26a',
+  './js/forma-onda-ui.js?v=2026-12-27tw6',
+  './js/historial-contador-core.js?v=2026-12-26a',
+  './js/import-incremental.js?v=2026-12-26dy',
+  './js/importar-cola.js?v=2026-12-26ax',
+  './js/importar-detector.js?v=2026-12-26bx',
+  './js/informe-mensual.js?v=2026-12-26r34',
+  './js/kpi-tendencia-portal.js?v=2026-12-20b',
+  './js/kpi-tendencia.js?v=2026-12-20a',
+  './js/libro-excel.js?v=2026-12-26ay',
+  './js/mediciones-tag.js?v=2026-12-27tw4',
+  './js/moncon-cbm-kit.js',
+  './js/pancha-propuestas.js?v=2026-12-27tw4',
+  './js/pdf-report.js?v=2026-12-27tw4',
+  './js/portal-clima-reloj.js?v=2026-12-22g',
+  './js/portal-heatmap-core.js?v=2026-12-26r31',
+  './js/portal-heatmap.js?v=2026-12-26r32',
+  './js/portal-moncon-pro.js?v=2026-12-27tw4',
+  './js/progreso-carga.js?v=2026-12-21c',
+  './js/rtdb-lectura.js?v=2026-12-26a',
+  './js/tv.js?v=2026-12-22a',
+  './js/workers/excel-import.worker.js?v=2026-12-26ax',
+  './js/workers/forma-onda-core.js?v=2026-12-27a',
+  './js/workers/forma-onda.worker.js?v=2026-12-27a',
+  './js/workers/libro-excel.worker.js?v=2026-12-26ax',
+  // tremor:precarga:fin
   './index.html',
   './ciclos.html',
   './hallazgos.html',
@@ -57,7 +103,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-27tw6',
+  './css/tailwind.min.css?v=2026-12-27tw7',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',

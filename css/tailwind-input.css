@@ -21,6 +21,7 @@
 
 @source '../*.html';
 @source '../js/**/*.js';
+@source '../src/**/*.{ts,tsx}';
 
 /* Modo oscuro por clase .dark en un ancestro (igual que darkMode: 'class' en v3). */
 @custom-variant dark (&:is(.dark *));

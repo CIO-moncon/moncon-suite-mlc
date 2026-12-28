@@ -1,0 +1,243 @@
+/* ============================================================================
+   tremor.css — Tema ÚNICO de las páginas React + Tremor (modo claro y oscuro).
+   ----------------------------------------------------------------------------
+   Sin skins: estas páginas NO cargan theme.css, la hoja de skins, tema-dia.css ni
+   css/vendor/hark*.css. Se compone de:
+     1. Fuentes, tokens y base (paleta Tremor: gray + blue-500; .dark en <html>).
+     2. Semáforo ISA-101 / ISO: los mismos rellenos en claro y oscuro.
+     3. Cabecera y barra de js/ui.js, menú de módulos, toasts, login (#authGate,
+        solo visual: el marcado y la lógica de js/auth.js no cambian).
+     4. Adaptadores: lo que pintan como HTML los módulos aún no migrados
+        (mp-chip, mp-btn, mapa de calor, tablas, alarmas…) con tokens Tremor.
+   Se arma con: npm run build:tremor-css (tremor-base + tremor-adaptadores + tremor-paginas).
+   ============================================================================ */
+
+/* Geist y Geist Mono autoalojadas (SIL OFL 1.1, Vercel — css/fonts/OFL-Geist.txt). */
+@font-face { font-family: 'Geist'; src: url('./fonts/Geist-Variable.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Geist Mono'; src: url('./fonts/GeistMono-Variable.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+/* ---------------------------------------------------------------- 1. Tokens */
+html[data-ui="tremor"] {
+  color-scheme: light;
+  /* Semáforo (rellenos): IDÉNTICO en claro y oscuro (ISA-101: el color solo marca estado). */
+  --isa-ok: #15803d;        --isa-ok-on: #ffffff;
+  --isa-precaucion: #facc15; --isa-precaucion-on: #422006;
+  --isa-alerta: #f97316;    --isa-alerta-on: #431407;
+  --isa-critico: #dc2626;   --isa-critico-on: #ffffff;
+  --isa-sin-dato: #9ca3af;  --isa-sin-dato-on: #111827;
+  --status-ok-solid: var(--isa-ok);           --status-ok-on: var(--isa-ok-on);
+  --status-caution-solid: var(--isa-precaucion); --status-caution-on: var(--isa-precaucion-on);
+  --status-warn-solid: var(--isa-alerta);     --status-warn-on: var(--isa-alerta-on);
+  --status-crit-solid: var(--isa-critico);    --status-crit-on: var(--isa-critico-on);
+
+  /* Texto de estado sobre fondo (AA 4,5:1 contra blanco). En oscuro se aclara solo el TEXTO. */
+  --status-info: #1d4ed8;  --status-ok: #047857;  --status-caution: #a16207;
+  --status-warn: #c2410c;  --status-crit: #b91c1c; --status-neutral: #4b5563;
+  --status-info-bg: rgba(59, 130, 246, 0.10);  --status-info-border: rgba(59, 130, 246, 0.35);
+  --status-ok-bg: rgba(21, 128, 61, 0.10);     --status-ok-border: rgba(21, 128, 61, 0.35);
+  --status-caution-bg: rgba(250, 204, 21, 0.16); --status-caution-border: rgba(161, 98, 7, 0.40);
+  --status-warn-bg: rgba(249, 115, 22, 0.12);  --status-warn-border: rgba(194, 65, 12, 0.40);
+  --status-crit-bg: rgba(220, 38, 38, 0.10);   --status-crit-border: rgba(185, 28, 28, 0.40);
+  --status-neutral-bg: rgba(107, 114, 128, 0.10); --status-neutral-border: rgba(107, 114, 128, 0.30);
+
+  /* Superficies Tremor (los nombres --mp-* los leen los módulos existentes). */
+  --mp-bg: #f9fafb; --mp-surface: #ffffff; --mp-surface-2: #f9fafb; --mp-surface-elevated: #ffffff;
+  --mp-border: #e5e7eb; --mp-border-soft: #f3f4f6;
+  --mp-text: #111827; --mp-text-muted: #4b5563;
+  --mp-accent: #3b82f6; --mp-accent-text: #1d4ed8; --mp-accent-bg: rgba(59, 130, 246, 0.10); --mp-accent-border: rgba(59, 130, 246, 0.35);
+  --mp-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); --mp-shadow-hover: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+  --mp-row-hover: #f9fafb;
+  --mp-radius: 0.5rem; --mp-radius-sm: 0.375rem; --mp-gap: 1rem;
+  --mp-header-bg: rgba(255, 255, 255, 0.92); --mp-header-border: #e5e7eb;
+  --mp-font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mp-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Lienzos (js/utils.js getChartTheme, Chart.js de Mediciones): paleta Tremor sin colores de estado. */
+  --chart-s1: #3b82f6; --chart-s2: #8b5cf6; --chart-s3: #06b6d4; --chart-s4: #6366f1; --chart-s5: #ec4899; --chart-s6: #6b7280;
+  --chart-text: #374151; --chart-grid: rgba(107, 114, 128, 0.18);
+}
+html[data-ui="tremor"].dark {
+  color-scheme: dark;
+  --status-info: #60a5fa;  --status-ok: #34d399;  --status-caution: #facc15;
+  --status-warn: #fb923c;  --status-crit: #f87171; --status-neutral: #9ca3af;
+  --status-info-bg: rgba(96, 165, 250, 0.12);  --status-ok-bg: rgba(52, 211, 153, 0.10);
+  --status-caution-bg: rgba(250, 204, 21, 0.10); --status-warn-bg: rgba(251, 146, 60, 0.12);
+  --status-crit-bg: rgba(248, 113, 113, 0.12); --status-neutral-bg: rgba(156, 163, 175, 0.10);
+  --mp-bg: #030712; --mp-surface: #090e1a; --mp-surface-2: #111827; --mp-surface-elevated: #111827;
+  --mp-border: #1f2937; --mp-border-soft: #111827;
+  --mp-text: #f9fafb; --mp-text-muted: #9ca3af;
+  --mp-accent: #3b82f6; --mp-accent-text: #60a5fa; --mp-accent-bg: rgba(59, 130, 246, 0.16); --mp-accent-border: rgba(96, 165, 250, 0.40);
+  --mp-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4); --mp-shadow-hover: 0 4px 8px -2px rgba(0, 0, 0, 0.6);
+  --mp-row-hover: rgba(31, 41, 55, 0.5);
+  --mp-header-bg: rgba(3, 7, 18, 0.92); --mp-header-border: #1f2937;
+  --chart-s1: #60a5fa; --chart-s2: #a78bfa; --chart-s3: #22d3ee; --chart-s4: #818cf8; --chart-s5: #f472b6; --chart-s6: #9ca3af;
+  --chart-text: #d1d5db; --chart-grid: rgba(156, 163, 175, 0.16);
+}
+
+/* ---------------------------------------------------------------- Base */
+html[data-ui="tremor"], html[data-ui="tremor"] body { background-color: var(--mp-bg); }
+html[data-ui="tremor"] body { color: var(--mp-text); font-family: var(--mp-font-sans); -webkit-font-smoothing: antialiased; }
+html[data-ui="tremor"] :where(.mono, .font-mono) { font-family: var(--mp-font-mono); }
+html[data-ui="tremor"] :where(.tabular-nums, .mp-tabular, table th, table td) { font-variant-numeric: tabular-nums; }
+html[data-ui="tremor"] :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+html[data-ui="tremor"] [hidden] { display: none !important; }
+html.auth-pending[data-ui="tremor"] body > *:not(#authGate) { opacity: 0; }
+html[data-ui="tremor"]:not(.auth-pending) body > *:not(#authGate) { opacity: 1; transition: opacity 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { html[data-ui="tremor"]:not(.auth-pending) body > *:not(#authGate) { transition: none; } }
+html[data-ui="tremor"] ::selection { background: rgba(59, 130, 246, 0.25); }
+
+/* Controles nativos con estilo Tremor (los módulos existentes los leen y rellenan). */
+html[data-ui="tremor"] .tr-select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.5rem center; background-repeat: no-repeat; background-size: 1.25em 1.25em;
+}
+html[data-ui="tremor"] .tr-check { width: 1rem; height: 1rem; accent-color: #3b82f6; border-radius: 0.25rem; }
+html[data-ui="tremor"] .tr-archivo::file-selector-button {
+  margin-right: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #f9fafb; color: #111827;
+  padding: 0.375rem 0.75rem; font: inherit; font-weight: 500; cursor: pointer;
+}
+html[data-ui="tremor"].dark .tr-archivo::file-selector-button { border-color: #1f2937; background: #111827; color: #f9fafb; }
+html[data-ui="tremor"] input[type="date"] { color-scheme: inherit; }
+
+/* Saltar al contenido */
+html[data-ui="tremor"] .mp-skip-link { position: absolute; left: 0.75rem; top: -3rem; z-index: 100; border-radius: 0.375rem; background: #111827; color: #fff; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
+html[data-ui="tremor"] .mp-skip-link:focus { top: 0.75rem; }
+
+/* Esqueleto de carga de los KPI ([data-skel]:empty) */
+html[data-ui="tremor"] [data-skel]:empty { display: block; border-radius: 0.25rem; background: linear-gradient(90deg, var(--mp-border-soft) 25%, var(--mp-border) 50%, var(--mp-border-soft) 75%); background-size: 200% 100%; animation: tr-brillo 1.4s ease-in-out infinite; }
+html[data-ui="tremor"] [data-skel="valor"]:empty { height: 2rem; width: 4rem; }
+html[data-ui="tremor"] [data-skel="linea"]:empty { height: 0.75rem; width: 75%; margin-top: 0.5rem; }
+html[data-ui="tremor"] [data-skel="chip"]:empty { display: inline-block; height: 0.7rem; width: 3.5rem; vertical-align: middle; }
+@keyframes tr-brillo { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-ui="tremor"] [data-skel]:empty { animation: none; } }
+
+/* ---------------------------------------------------------------- 3. Cabecera + barra de js/ui.js */
+html[data-ui="tremor"] header.glass-header {
+  background: var(--mp-header-bg); border-bottom: 1px solid var(--mp-header-border);
+  -webkit-backdrop-filter: saturate(180%) blur(8px); backdrop-filter: saturate(180%) blur(8px);
+  margin-top: 0; box-shadow: none; color: var(--mp-text);
+}
+html[data-ui="tremor"] header.glass-header > div { row-gap: 0.75rem; }
+html[data-ui="tremor"] .moncon-topnav {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  width: 100%; flex-basis: 100%; padding-bottom: 0.75rem; border-bottom: 1px solid var(--mp-border);
+}
+html[data-ui="tremor"] .moncon-nav-brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+html[data-ui="tremor"] .moncon-nav-brand img { height: 28px; width: auto; border-radius: 0.25rem; background: #fff; padding: 2px; }
+html[data-ui="tremor"] .moncon-nav-brand > span { font-size: 0.875rem; font-weight: 600; color: var(--mp-text); white-space: nowrap; }
+html[data-ui="tremor"] .moncon-nav-brand > small { font-size: 0.75rem; color: var(--mp-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-ui="tremor"] .moncon-nav-brand > :is(span, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-ui="tremor"] .moncon-nav-controls, html[data-ui="tremor"] .moncon-nav-actions, html[data-ui="tremor"] #themeToggleSlot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* Un solo selector de apariencia (claro/oscuro, #tremorTemaToggle): se ocultan el de ui.js y el de skins. */
+html[data-ui="tremor"] #themeToggle, html[data-ui="tremor"] .moncon-modules-skin-toggle, html[data-ui="tremor"] #diaModoSelect, html[data-ui="tremor"] #diaSelectorSlot { display: none !important; }
+/* Botones que monta ui.js (Menú, Solo lectura, Vista Mandante) y la sesión (auth.js) → botón secundario Tremor. */
+html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) {
+  display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.75rem;
+  border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; color: #111827;
+  font-size: 0.875rem; font-weight: 500; line-height: 1; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); cursor: pointer; transition: background-color 0.1s;
+}
+html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: #f9fafb; }
+html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { border-color: #1f2937; background: #030712; color: #f9fafb; }
+html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: rgba(17, 24, 39, 0.6); }
+html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle).is-active,
+html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle)[aria-pressed="true"] { border-color: #3b82f6; color: #1d4ed8; background: #eff6ff; }
+html[data-ui="tremor"].dark header :is(#editModeToggle, #mandanteViewToggle)[aria-pressed="true"] { color: #93c5fd; background: rgba(59, 130, 246, 0.14); }
+html[data-ui="tremor"] #authAccessSlot { display: flex; align-items: center; gap: 0.5rem; color: var(--mp-text-muted); font-size: 0.8125rem; }
+html[data-ui="tremor"] #authAccessSlot :is(span, small, p) { color: var(--mp-text-muted); }
+html[data-ui="tremor"] header #authLogout, html[data-ui="tremor"].dark header #authLogout { color: var(--mp-text); }
+/* "Salir": el <span> no hereda el gris de #authAccessSlot span ni pasa por la transicion de color de auth.js, dentro o fuera de la barra (#authFixedAccess) (slate-500 sobre negro = 4,2:1) */
+html[data-ui="tremor"] #authLogout, html[data-ui="tremor"] #authLogout > span { color: var(--mp-text); transition: none; }
+html[data-ui="tremor"] #authLogout:hover, html[data-ui="tremor"] #authLogout:hover > span { color: #e11d48; }
+html[data-ui="tremor"].dark #authLogout:hover, html[data-ui="tremor"].dark #authLogout:hover > span { color: #fb7185; }
+html[data-ui="tremor"] #authFixedAccess { background: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text); }
+/* Botón de la paleta de comandos (lupa): mismo alto y blanco táctil que el resto de la barra */
+html[data-ui="tremor"] header #paletaComandosBtn { display: inline-flex; align-items: center; justify-content: center; height: 2.25rem; min-width: 2.25rem; border-radius: 0.375rem; }
+
+/* Menú de módulos (ui.js) como menú desplegable Tremor */
+html[data-ui="tremor"] .moncon-modules-wrap { position: relative; display: inline-block; }
+html[data-ui="tremor"] .moncon-modules-panel {
+  position: absolute; left: 0; top: calc(100% + 0.5rem); z-index: 60; width: min(20rem, calc(100vw - 2rem));
+  max-height: var(--moncon-menu-max, 70vh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 0.25rem; border: 1px solid var(--mp-border); border-radius: 0.375rem; background: var(--mp-surface);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+html[data-ui="tremor"] .moncon-modules-item { display: flex; align-items: center; gap: 0.625rem; width: 100%; padding: 0.5rem 0.625rem; border-radius: 0.25rem; color: var(--mp-text); font-size: 0.875rem; text-align: left; text-decoration: none; background: transparent; border: 0; }
+html[data-ui="tremor"] .moncon-modules-item i { width: 1rem; text-align: center; color: var(--mp-text-muted); }
+html[data-ui="tremor"] .moncon-modules-item:hover { background: var(--mp-surface-2); }
+html[data-ui="tremor"].dark .moncon-modules-item:hover { background: #111827; }
+html[data-ui="tremor"] .moncon-modules-item.is-active { background: var(--mp-accent-bg); color: var(--mp-accent-text); font-weight: 500; }
+html[data-ui="tremor"] .moncon-modules-item.is-active i { color: var(--mp-accent-text); }
+
+/* Título de página de cada cabecera React */
+html[data-ui="tremor"] .tr-cabecera .hdr-titulo-largo { font-weight: 400; }
+
+/* ---------------------------------------------------------------- Login (#authGate de js/auth.js) — solo visual */
+html[data-ui="tremor"] #authGate { background: var(--mp-bg) !important; color: var(--mp-text); }
+html[data-ui="tremor"] #authGate .ag-scene { background: var(--mp-bg) !important; }
+html[data-ui="tremor"] #authGate .ag-photo,
+html[data-ui="tremor"] #authGate .ag-scene > div[aria-hidden="true"] { display: none !important; }
+html[data-ui="tremor"] #authGate :is(.ag-title, .ag-hero-title, .ag-strong, h1, h2) { color: var(--mp-text); }
+html[data-ui="tremor"] #authGate :is(.ag-muted, .ag-hero-text, .ag-fine, .ag-label) { color: var(--mp-text-muted); }
+html[data-ui="tremor"] #authGate .ag-label { color: var(--mp-text); font-weight: 500; }
+html[data-ui="tremor"] #authGate :is(.ag-kicker, .ag-eyebrow) { color: var(--mp-text-muted); letter-spacing: 0.04em; }
+html[data-ui="tremor"] #authGate .ag-rule { background: var(--mp-border); }
+html[data-ui="tremor"] #authGate .ag-card { background: var(--mp-surface); border: 1px solid var(--mp-border); border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+html[data-ui="tremor"] #authGate .ag-card-icon { background: var(--mp-surface-2); border: 1px solid var(--mp-border); color: var(--mp-text); }
+html[data-ui="tremor"] #authGate :is(.ag-badge, .ag-chip, .ag-footer-chip) { background: var(--mp-surface-2); color: var(--mp-text-muted); border: 1px solid var(--mp-border); }
+html[data-ui="tremor"] #authGate .ag-logo { background: #fff; border: 1px solid var(--mp-border); }
+html[data-ui="tremor"] #authGate .ag-input { height: 2.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; color: #111827; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); outline: none; }
+html[data-ui="tremor"].dark #authGate .ag-input { border-color: #1f2937; background: #030712; color: #f9fafb; }
+html[data-ui="tremor"] #authGate .ag-input::placeholder { color: #6b7280; }
+html[data-ui="tremor"] #authGate .ag-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3); }
+html[data-ui="tremor"] #authGate .ag-field-icon { color: #6b7280; }
+html[data-ui="tremor"] #authGate .ag-eye { color: #4b5563; background: transparent; }
+html[data-ui="tremor"].dark #authGate .ag-eye { color: #9ca3af; }
+html[data-ui="tremor"] #authGate .ag-btn { height: 2.75rem; border-radius: 0.375rem; background: #2563eb; color: #fff; border: 0; }
+html[data-ui="tremor"] #authGate .ag-btn:hover { background: #1d4ed8; }
+html[data-ui="tremor"] #authGate .ag-btn:disabled { background: #93c5fd; }
+html[data-ui="tremor"] #authGate .ag-link { color: var(--mp-accent-text); text-decoration: underline; text-underline-offset: 2px; }
+/* Comportamiento que el login traía de la hoja de skins antigua y que no es apariencia: blanco táctil de 44 px
+   en los enlaces-botón (WCAG 2.5.8), foco visible por teclado y giro del ícono mientras carga. */
+html[data-ui="tremor"] #authGate .ag-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 0.25rem; border-radius: 0.375rem; }
+html[data-ui="tremor"] #authGate .ag-link:disabled { opacity: 0.6; cursor: progress; }
+html[data-ui="tremor"] #authGate :is(.ag-btn, .ag-link, .ag-eye):focus { outline: none; }
+html[data-ui="tremor"] #authGate :is(.ag-btn, .ag-link, .ag-eye):focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+html[data-ui="tremor"] #authGate .ag-btn:disabled { cursor: progress; }
+html[data-ui="tremor"] #authGate .ag-btn:disabled > i::before { content: "\f110"; }
+html[data-ui="tremor"] #authGate .ag-btn:disabled > i { animation: tr-ag-giro 0.9s linear infinite; }
+@keyframes tr-ag-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-ui="tremor"] #authGate .ag-btn:disabled > i { animation: none; } }
+html[data-ui="tremor"] #authGate .ag-alert { border: 1px solid var(--status-crit-border); background: var(--status-crit-bg); color: var(--status-crit); border-radius: 0.375rem; padding: 0.625rem 0.75rem; }
+html[data-ui="tremor"] #authGate .ag-note { border: 1px solid var(--status-info-border); background: var(--status-info-bg); color: var(--status-info); border-radius: 0.375rem; padding: 0.625rem 0.75rem; }
+html[data-ui="tremor"] #authGate .ag-ok { color: var(--status-ok); }
+html[data-ui="tremor"] #authGate .ag-divider { border-color: var(--mp-border); }
+html[data-ui="tremor"] #authGate .ag-spinner { border-color: var(--mp-border); border-top-color: #3b82f6; }
+
+/* ---------------------------------------------------------------- 2. Semáforo en chips (relleno sólido, igual en ambos modos) */
+html[data-ui="tremor"] .mp-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap;
+  border-radius: 0.375rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1rem;
+  border: 0; box-shadow: none;
+}
+html[data-ui="tremor"] .mp-chip--ok { background: var(--isa-ok); color: var(--isa-ok-on); }
+html[data-ui="tremor"] .mp-chip--caution { background: var(--isa-precaucion); color: var(--isa-precaucion-on); }
+html[data-ui="tremor"] .mp-chip--warn { background: var(--isa-alerta); color: var(--isa-alerta-on); }
+html[data-ui="tremor"] .mp-chip--crit { background: var(--isa-critico); color: var(--isa-critico-on); }
+html[data-ui="tremor"] :is(.mp-chip--neutral, .mp-chip--nodata, .mp-chip--info) { background: #f9fafb; color: #374151; box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.3); }
+html[data-ui="tremor"].dark :is(.mp-chip--neutral, .mp-chip--nodata, .mp-chip--info) { background: rgba(156, 163, 175, 0.10); color: #d1d5db; box-shadow: inset 0 0 0 1px rgba(156, 163, 175, 0.2); }
+html[data-ui="tremor"] :is(.mp-chip--ok, .mp-chip--caution, .mp-chip--warn, .mp-chip--crit, .mp-chip--nodata):not(:has(> i))::before { content: ''; width: 0.375rem; height: 0.375rem; border-radius: 9999px; background: currentColor; opacity: 0.8; }
+
+/* Barra compacta en el celular: textos de los botones de ui.js quedan solo para lectores de pantalla */
+@media (max-width: 639.98px) {
+  html[data-ui="tremor"] .moncon-nav-brand > small { display: none; }
+  html[data-ui="tremor"] .moncon-topnav { flex-wrap: nowrap; }
+  html[data-ui="tremor"] :is(.moncon-nav-controls, .moncon-nav-actions, #themeToggleSlot) { flex-wrap: nowrap; gap: 0.375rem; }
+  html[data-ui="tremor"] .moncon-nav-brand { flex: 1 1 auto; }
+  html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { padding: 0 0.625rem; }
+  html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle, #authAccessSlot > button, #authAccessSlot a, #authLogout) span {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  html[data-ui="tremor"] .tr-cabecera h1 { font-size: 1rem; }
+}
+/* Celulares angostos: el nombre de la faena ya está en el título de la página; en la barra queda el logo */
+@media (max-width: 429.98px) { html[data-ui="tremor"] .moncon-nav-brand > span { display: none; } }

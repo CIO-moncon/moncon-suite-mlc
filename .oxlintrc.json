@@ -16,5 +16,5 @@
     "unicorn/no-useless-spread": "warn",
     "unicorn/no-thenable": "warn"
   },
-  "ignorePatterns": ["js/vendor/**", "dist/**", "**/node_modules/**", ".lighthouseci-informes/**"]
+  "ignorePatterns": ["js/vendor/**", "js/tremor/**", "dist/**", "**/node_modules/**", ".lighthouseci-informes/**"]
 }

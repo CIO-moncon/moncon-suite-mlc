@@ -20,11 +20,20 @@ export function grafoPagina(pagina) {
     if (vistos.has(u)) continue;
     vistos.add(u);
     const archivo = u.split('?')[0];
+    if (archivo.endsWith('.css') && fs.existsSync(archivo)) {
+      // url(...) de las hojas locales (fuentes de Font Awesome, imágenes): el navegador también las pide.
+      for (const m of fs.readFileSync(archivo, 'utf8').matchAll(/url\(\s*["']?([^"')]+?)["']?\s*\)/g)) {
+        if (!/^(https?:|data:|#|\/)/.test(m[1])) pendientes.push(path.posix.normalize(path.posix.join(path.posix.dirname(archivo), m[1].split('#')[0])));
+      }
+      continue;
+    }
     if (!archivo.endsWith('.js') || !fs.existsSync(archivo)) continue;
     const src = sinComentarios(fs.readFileSync(archivo, 'utf8'));
     for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
       pendientes.push(path.posix.normalize(path.posix.join(path.posix.dirname(archivo), m[1])));
     }
+    // Workers creados por ruta desde la página (new Worker('./js/workers/x.js?v=…')): también se piden.
+    for (const m of src.matchAll(/['"]\.\/(js\/workers\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) pendientes.push(m[1]);
   }
   return [...vistos];
 }
