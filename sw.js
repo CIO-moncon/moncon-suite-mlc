@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r80';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r81';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -14,12 +14,12 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-27t4',
+  './css/tremor.css?v=2026-12-27t5',
   './js/tema-tremor.js?v=2026-12-27t1',
   './js/tremor/comunes-STT6Q-7U.js',
-  './js/tremor/espectros.js?v=2026-12-27t2',
-  './js/tremor/mediciones.js?v=2026-12-27t2',
-  './js/tremor/portal.js?v=2026-12-27t2',
+  './js/tremor/espectros.js?v=2026-12-27t3',
+  './js/tremor/mediciones.js?v=2026-12-27t3',
+  './js/tremor/portal.js?v=2026-12-27t3',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
   './js/tremor/tremor-DhBrIAmL.js',
@@ -103,7 +103,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-27tw7',
+  './css/tailwind.min.css?v=2026-12-27tw8',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',

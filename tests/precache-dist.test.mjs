@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { PAGINAS_TREMOR } from '../scripts/sw-tremor.mjs';
 import { grafoEstaticoDist, listaPrecacheDist, reescribirPrecacheDist, PAGINAS_OFFLINE } from '../scripts/precache-dist.mjs';
 
 function distFalso() {
@@ -43,7 +44,8 @@ test('el grafo de terreno.html junta JS, import() diferidos, CSS, fuentes e imá
     'assets/paleta-Q7.js', 'assets/pancha-avatar-V8.webp', 'assets/tarjetas-Z3.css', 'assets/fa-solid-F1.woff2?v=2026-12-22a',
     'assets/login-AbC.webp', 'assets/logo-L4.png?v=2026-12-22a']) assert.ok(g.includes(u), `falta ${u}`);
   assert.ok(!g.some((u) => /index-I9|gstatic|ejemplo|data:/.test(u)), 'solo el grafo de la página offline y del mismo origen');
-  assert.deepEqual(PAGINAS_OFFLINE, ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html']);
+  // Terreno y las mismas páginas React + Tremor que la raíz precarga (scripts/sw-tremor.mjs).
+  assert.deepEqual(PAGINAS_OFFLINE, ['terreno.html', ...PAGINAS_TREMOR]);
 });
 
 test('dist/sw.js: quedan las entradas que existen y se agregan las con hash', () => {

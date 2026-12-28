@@ -21,13 +21,13 @@ function copiarEstaticos() {
         const origen = resolve(RAIZ, r);
         if (existsSync(origen)) cpSync(origen, join(dist, r), { recursive: true });
       }
-      // Las páginas React + Tremor traen <link rel="modulepreload"> a js/ de la raíz (scripts/sw-tremor.mjs,
-      // marcados vite-ignore): en dist/ esas rutas no existen y Vite agrega su propia precarga, así que se quitan.
-      for (const pg of ['index.html', 'mediciones-tag.html', 'espectros-ia.html']) {
+      // Todas las páginas traen <link rel="modulepreload"> a js/ de la raíz (scripts/sw-tremor.mjs, marcados
+      // vite-ignore): en dist/ esas rutas no existen y Vite agrega su propia precarga, así que se quitan.
+      for (const pg of PAGINAS_DIST) {
         const f = join(dist, pg);
         if (!existsSync(f)) continue;
         const html = readFileSync(f, 'utf8');
-        const limpio = html.replace(/[ \t]*<!-- tremor:modulepreload:inicio[\s\S]*?<!-- tremor:modulepreload:fin -->\n?/, '');
+        const limpio = html.replace(/[ \t]*<!-- tremor:modulepreload:inicio[\s\S]*?<!-- tremor:modulepreload:fin -->\r?\n?/, '');
         if (limpio !== html) writeFileSync(f, limpio);
       }
       // El service worker precarga lo que existe en dist/ y el grafo con hash de
@@ -36,6 +36,12 @@ function copiarEstaticos() {
     }
   };
 }
+
+// Las 21 páginas de la suite (entradas del build), en la raíz de dist/.
+const PAGINAS_DIST = ['index.html', 'ciclos.html', 'hallazgos.html', 'terreno.html', 'sensores-dynamox.html', 'control-sap.html',
+  'informes-om.html', 'mediciones-tag.html', 'analisis-aceite.html', 'centro-operaciones.html', 'espectros-ia.html', 'mapa-planta.html',
+  'biblioteca.html', 'fichas-equipo.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html', 'dynamox-prueba.html',
+  'paradas.html', 'confiabilidad.html'];
 
 export default defineConfig({
   base: './',

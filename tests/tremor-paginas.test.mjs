@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import { armarTremorCss } from '../scripts/armar-tremor-css.mjs';
 import { PAGINAS_TREMOR, marcadoPagina } from './marcado-paginas.mjs';
 
+const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
+
 test('css/tremor.css comiteado = tremor-base + tremor-adaptadores + tremor-paginas', () => {
   assert.equal(fs.readFileSync('css/tremor.css', 'utf8'), armarTremorCss(), 'corre npm run build:tremor-css');
 });
@@ -27,7 +29,17 @@ test('cada página migrada monta su bundle antes de auth.js/ui.js y conserva sus
     assert.ok(fs.existsSync(`js/tremor/${entrada}.js`), `falta js/tremor/${entrada}.js (npm run build:ui)`);
     assert.match(s, /<div id="tremorRaiz"/);
     const ids = new Set([...marcadoPagina(html).matchAll(/\sid="([^"$]+)"/g)].map((m) => m[1]));
-    assert.ok(ids.size > 30, `${html}: ${ids.size} id`);
+    if (!TANDA1.includes(html)) { assert.ok(ids.size > 30, `${html}: ${ids.size} id`); continue; }
+    // Tanda 1: cada id que el módulo propio de la página busca por nombre (getElementById('x') / $('x'))
+    // está escrito literal en el marcado (src/paginas/*.tsx), sin duplicados.
+    const cuerpo = s.slice(s.indexOf('<body'));
+    const modulos = [...cuerpo.matchAll(/src="\.\/(js\/[\w-]+\.js)/g)].map((m) => m[1]);
+    assert.ok(modulos.length, `${html}: sin módulo propio`);
+    for (const mod of modulos) {
+      for (const [, id] of fs.readFileSync(mod, 'utf8').matchAll(/(?:getElementById\(|\$\()['"]([\w-]+)['"]\)/g)) assert.ok(ids.has(id), `${html}: falta #${id} (lo usa ${mod})`);
+    }
+    const todos = [...marcadoPagina(html).slice(s.length).matchAll(/\sid="([^"$]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(todos).size, todos.length, `${html}: id repetidos en el marcado`);
   }
   const ent = fs.readFileSync('js/tremor/portal.js', 'utf8');
   assert.match(ent, /\.\.\/umbrales-norma\.js\?v=2026-12-26r31/, 'los módulos de js/ se importan con el mismo ?v= (misma instancia)');

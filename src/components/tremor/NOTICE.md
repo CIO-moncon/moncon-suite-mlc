@@ -17,7 +17,8 @@ Cambios hechos para MONCON (Apache-2.0 §4b):
 - Cada archivo lleva una línea inicial que indica su origen.
 
 Componentes copiados en esta etapa: Card, Badge, Button, BarList, CategoryBar (+ utils cx, focusRing,
-chartColors). Los campos de formulario usan controles nativos con las clases de Tremor (`src/ui/comunes.tsx`),
+chartColors). Tanda 1 (27-12-2026): Table (TableRoot, Table, TableHead, TableHeaderCell, TableBody, TableRow,
+TableCell, TableFoot, TableCaption), sin cambios fuera de la ruta de import. Los campos de formulario usan controles nativos con las clases de Tremor (`src/ui/comunes.tsx`),
 porque los módulos existentes los leen y rellenan por id (un Select de Radix no es un `<select>`).
 
 Dependencias que piden: `react`/`react-dom` (MIT), `@radix-ui/react-slot` (MIT),

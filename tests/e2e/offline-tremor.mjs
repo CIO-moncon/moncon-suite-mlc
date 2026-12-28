@@ -1,5 +1,6 @@
 // ============================================================================
-// offline-tremor.mjs — Las páginas React + Tremor (portal, Mediciones, Espectros)
+// offline-tremor.mjs — Las páginas React + Tremor (portal, Mediciones, Espectros y las de
+// la tanda 1: Árbol, Órbitas, Prueba Dynamox, Fichas, Confiabilidad; scripts/sw-tremor.mjs)
 // deben abrir sin red con el SW recién instalado (misma preparación que
 // offline-terreno.mjs; además se vuelve a abrir terreno.html al final).
 // ----------------------------------------------------------------------------
@@ -14,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { PAGINAS_TREMOR } from '../../scripts/sw-tremor.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', process.env.SITIO || '.');
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
@@ -61,7 +63,7 @@ await new Promise((r) => srv.close(r));
 
 // Sin red de verdad también para el navegador (navigator.onLine = false), como en terreno.
 await ctx.setOffline(true);
-const PAGINAS = ['index.html', 'mediciones-tag.html', 'espectros-ia.html', 'terreno.html'];
+const PAGINAS = [...PAGINAS_TREMOR, 'terreno.html'];
 let malas = 0;
 for (const pg of PAGINAS) {
   const p2 = await ctx.newPage();
@@ -97,4 +99,4 @@ for (const pg of PAGINAS) {
 }
 await nav.close();
 if (malas) { console.error(`${malas} página(s) no abren sin red: revisa APP_SHELL_URLS (scripts/sw-tremor.mjs).`); process.exit(1); }
-console.log('OK: portal, Mediciones, Espectros y Terreno abren sin red desde la precarga del SW.');
+console.log(`OK: las ${PAGINAS_TREMOR.length} páginas React + Tremor y Terreno abren sin red desde la precarga del SW.`);

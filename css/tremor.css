@@ -1080,6 +1080,23 @@ html[data-ui="tremor"] :is(#mtVerdictTitle, #mtVerdictBanner .text-slate-900) { 
 html[data-ui="tremor"] .drop-zone { border: 2px dashed var(--mp-border); background: var(--mp-surface-2); transition: border-color 0.18s ease, background-color 0.18s ease; }
 html[data-ui="tremor"] .drop-zone:hover, html[data-ui="tremor"] .drop-zone.is-dragover { border-color: #3b82f6; background: var(--mp-accent-bg); }
 
+/* ---------------------------------------------------------------- Tanda 1: tablas que escriben los módulos
+   Tablas Tremor (src/components/tremor/Table.tsx) cuyo <tbody> (y a veces el <thead>) escribe el módulo
+   existente con sus propias clases (px-3 py-2, text-slate-500…): mismo encabezado y separadores Tremor. */
+html[data-ui="tremor"] .tr-tabla thead th { padding-top: 0.625rem; padding-bottom: 0.625rem; color: #111827; font-weight: 600; font-size: 0.75rem; text-transform: none; letter-spacing: 0; border-bottom: 1px solid #e5e7eb; background: transparent; white-space: nowrap; }
+html[data-ui="tremor"].dark .tr-tabla thead th { color: #f9fafb; border-bottom-color: #1f2937; }
+html[data-ui="tremor"] .tr-tabla tbody tr + tr, html[data-ui="tremor"] .tr-tabla tbody tr.border-t { border-top: 1px solid #e5e7eb; }
+html[data-ui="tremor"].dark .tr-tabla tbody tr + tr, html[data-ui="tremor"].dark .tr-tabla tbody tr.border-t { border-top-color: #1f2937; }
+html[data-ui="tremor"] .tr-tabla tbody :is(td, th) { color: #374151; }
+html[data-ui="tremor"].dark .tr-tabla tbody :is(td, th) { color: #d1d5db; }
+html[data-ui="tremor"] .tr-tabla tbody tr:hover { background: var(--mp-row-hover, rgba(249, 250, 251, 0.6)); }
+html[data-ui="tremor"] .tr-tabla :is(td, th):first-child { padding-left: 1rem; }
+html[data-ui="tremor"] .tr-tabla :is(td, th):last-child { padding-right: 1rem; }
+html[data-ui="tremor"] .tr-tabla tbody a { color: var(--mp-accent-text); font-weight: 600; }
+
+/* Contenedor desplazable de las tablas (enfocable con teclado): anillo de foco Tremor */
+html[data-ui="tremor"] .tr-desplazable:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 0.25rem; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
@@ -1124,5 +1141,13 @@ html[data-ui="tremor"] h2 > span.rounded-full { display: inline-block; white-spa
 html[data-ui="tremor"] header .panchita-ia { color: var(--status-info); }
 html[data-ui="tremor"] :is(button, a, label)[class*="bg-blue-6"] .panchita-ia,
 html[data-ui="tremor"] .mp-btn--primary .panchita-ia { color: inherit; }
+/* Modo solo lectura (js/ui.js pone html.moncon-readonly y marca data-moncon-write="1" los botones que escriben;
+   el clic ya se bloquea con un aviso). En la suite legada se atenuaban con opacity 0,45 (texto bajo 4,5:1); aquí
+   pasan a un gris neutro Tremor con contraste AA en ambos modos y cursor de no permitido. */
+html[data-ui="tremor"].moncon-readonly [data-moncon-write="1"] { background: #f3f4f6 !important; color: #4b5563 !important; border-color: #d1d5db !important; box-shadow: none !important; cursor: not-allowed !important; }
+html[data-ui="tremor"].dark.moncon-readonly [data-moncon-write="1"] { background: #1f2937 !important; color: #9ca3af !important; border-color: #374151 !important; }
+/* «Sí, analizar» del aviso automático de Pancha (js/pancha-widget.js usa bg-[var(--mp-accent)] = blue-500: blanco en 3,67:1)
+   → blue-600 (5,17:1), como el botón primario Tremor. */
+html[data-ui="tremor"] #panchaAutoAccept { background-color: #2563eb; }
 /* Un botón deshabilitado dentro de un bloque heredado no toma el rojo de la regla de arriba (Borrar de Forma de onda en oscuro) */
 html[data-ui="tremor"].dark .tr-legado button:disabled:is(.text-rose-700, .text-rose-600, .text-red-700) { color: #4b5563 !important; }

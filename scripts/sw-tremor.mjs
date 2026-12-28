@@ -104,13 +104,22 @@ export function reescribirSw(raiz = '.') {
 }
 
 // ---------------------------------------------------------------------------
-// <link rel="modulepreload"> de cada página migrada: los trozos que importa su
-// entrada (React, Tremor, comunes y los módulos de js/ con su ?v=) se piden en
-// paralelo con la entrada en vez de en cascada (una ida y vuelta menos por nivel).
-// Bloque entre <!-- tremor:modulepreload:inicio --> y <!-- tremor:modulepreload:fin -->,
-// justo antes del <script type="module"> de la entrada.
+// <link rel="modulepreload"> de TODAS las páginas de la suite (21 HTML de la raíz):
+//   · páginas Tremor: los trozos que importa su entrada (React, Tremor, comunes y los
+//     módulos de js/ con su ?v=), justo antes del <script type="module"> de la entrada;
+//   · todas: la cadena estática de auth.js y ui.js (firebase-config.js, utils.js,
+//     config-planta.js → faena-context.js → faenas/*, con su ?v= exacto). La página se
+//     muestra cuando la sesión resuelve (auth-pending) y esa cadena se descubría en
+//     cascada, un nivel por ida y vuelta. En las legadas el bloque va antes de auth.js.
+// Los 3 modulepreload de Firebase (gstatic) que ya traen los HTML no se tocan.
+// Bloque entre <!-- tremor:modulepreload:inicio --> y <!-- tremor:modulepreload:fin -->.
 const PI = '<!-- tremor:modulepreload:inicio (generado por scripts/sw-tremor.mjs) -->';
 const PF = '<!-- tremor:modulepreload:fin -->';
+
+/** Las páginas de la suite (HTML de la raíz) que llevan el bloque de modulepreload. */
+export function paginasSuite(raiz = '.') {
+  return readdirSync(raiz).filter((f) => f.endsWith('.html')).sort();
+}
 
 /** Imports estáticos (recursivos) de un módulo compilado, rutas desde la raíz con su query. */
 export function importsEstaticos(modulo, raiz = '.') {
@@ -123,7 +132,9 @@ export function importsEstaticos(modulo, raiz = '.') {
     if (vistos.has(u) || !existsSync(posix.join(raiz, archivo))) continue;
     vistos.add(u);
     if (u !== modulo) out.push(u);
-    const src = readFileSync(posix.join(raiz, archivo), 'utf8');
+    // Los módulos de js/ pueden nombrar imports en comentarios; los trozos compilados (js/tremor/) no se tocan.
+    const crudo = readFileSync(posix.join(raiz, archivo), 'utf8');
+    const src = archivo.startsWith('js/tremor/') ? crudo : sinComentarios(crudo);
     for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*)["'](\.{1,2}\/[^"']+)["']/g)) cola.push(posix.normalize(posix.join(posix.dirname(archivo), m[1])));
   }
   return out;
@@ -132,31 +143,35 @@ export function importsEstaticos(modulo, raiz = '.') {
 export function reescribirHtml(pagina, raiz = '.') {
   const f = posix.join(raiz, pagina);
   const html = readFileSync(f, 'utf8');
-  const m = html.match(/^([ \t]*)<script type="module" src="\.\/(js\/tremor\/[\w-]+\.js)(?:\?[^"]*)?"><\/script>/m);
-  if (!m) return { html, nuevo: html, archivo: f };
-  const [, sangria, entrada] = m;
-  // También el grafo de auth.js: la página se muestra cuando la sesión resuelve (auth-pending), y
-  // su cadena config-planta → faena-context → faenas/* se descubría en cascada detrás de React.
-  const auth = (html.match(/<script type="module" src="\.\/(js\/auth\.js(?:\?[^"]*)?)"><\/script>/) || [])[1];
-  const lista = [...new Set([...importsEstaticos(entrada, raiz), ...(auth ? importsEstaticos(auth, raiz) : [])])];
+  const mTremor = html.match(/^([ \t]*)<script type="module" src="\.\/(js\/tremor\/[\w-]+\.js)(?:\?[^"]*)?"><\/script>/m);
+  const mAuth = html.match(/^([ \t]*)<script type="module" src="\.\/(js\/auth\.js(?:\?[^"]*)?)"><\/script>/m);
+  const ancla = mTremor || mAuth;
+  if (!ancla) return { html, nuevo: html, archivo: f };
+  const sangria = ancla[1];
+  const ui = (html.match(/<script type="module" src="\.\/(js\/ui\.js(?:\?[^"]*)?)"><\/script>/) || [])[1];
+  const lista = [...new Set([
+    ...(mTremor ? importsEstaticos(mTremor[2], raiz) : []),
+    ...(mAuth ? importsEstaticos(mAuth[2], raiz) : []),
+    ...(ui ? importsEstaticos(ui, raiz) : [])
+  ])];
   // vite-ignore: el build de dist/ (vite.config.js) no los empaqueta; ahí se quita el bloque y Vite pone los suyos.
   const links = lista.map((u) => `${sangria}<link rel="modulepreload" href="./${u}" vite-ignore />`);
-  // Respeta el fin de línea del HTML (los de la suite son CRLF): el bloque no mezcla LF dentro de un archivo CRLF.
+  // Respeta el fin de línea del HTML (CRLF o LF): el bloque no mezcla finales dentro de un archivo.
   const eol = html.includes('\r\n') ? '\r\n' : '\n';
   const bloque = [`${sangria}${PI}`, ...links, `${sangria}${PF}`].join(eol);
   const re = new RegExp(`[ \\t]*${PI.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${PF.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\r?\\n`);
   let nuevo = html.replace(re, '');
-  nuevo = nuevo.replace(m[0], `${bloque}${eol}${m[0]}`);
+  nuevo = nuevo.replace(ancla[0], `${bloque}${eol}${ancla[0]}`);
   return { html, nuevo, archivo: f };
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const { sw, nuevo, archivo } = reescribirSw('.');
-  const htmls = PAGINAS_TREMOR.map((p) => reescribirHtml(p, '.'));
+  const htmls = paginasSuite('.').map((p) => reescribirHtml(p, '.'));
   if (process.argv.includes('--revisar')) {
     const malos = htmls.filter((h) => h.html !== h.nuevo).map((h) => h.archivo);
-    if (sw !== nuevo || malos.length) { console.error(`precarga Tremor desactualizada en ${[sw !== nuevo ? 'sw.js' : '', ...malos].filter(Boolean).join(', ')} (npm run build:ui)`); process.exit(1); }
-    console.log('sw.js y modulepreload de las páginas Tremor al día');
+    if (sw !== nuevo || malos.length) { console.error(`precarga Tremor / modulepreload desactualizado en ${[sw !== nuevo ? 'sw.js' : '', ...malos].filter(Boolean).join(', ')} (npm run build:ui)`); process.exit(1); }
+    console.log(`sw.js y modulepreload de las ${htmls.length} páginas al día`);
   } else {
     if (sw !== nuevo) writeFileSync(archivo, nuevo);
     for (const h of htmls) if (h.html !== h.nuevo) writeFileSync(h.archivo, h.nuevo);
