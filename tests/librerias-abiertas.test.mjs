@@ -12,7 +12,7 @@ test('mapa de calor: Leaflet.heat (BSD-2) bajo demanda, con SRI, y pesos por cri
   const mp = leer('js/mapa-planta.js');
   assert.match(mp, /const PESO_CALOR = \{ CRITICO: 1, ALERTA: 0\.6, NORMAL: 0\.15, DETENIDO: 0\.05 \}/);
   assert.match(mp, /renderHeatmap\(onThisLevel\)/);
-  assert.match(leer('mapa-planta.html'), /id="btnHeatmap" type="button" aria-pressed="false"/);
+  assert.match(marcadoPagina('mapa-planta.html'), /id="btnHeatmap" type="button" aria-pressed="false"/);
 });
 
 test('visor de fotos: PhotoSwipe (MIT) bajo demanda con SRI y respaldo al visor anterior', () => {

@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import vm from 'node:vm';
 
 const swSrc = fs.readFileSync('sw.js', 'utf8');
@@ -102,7 +103,7 @@ test('Leaflet se carga con integrity y crossorigin (loadVendor en Terreno, atrib
   assert.match(terreno, /import \{ ensureLeaflet \} from '\.\/vendor-loader\.js\?v=/);
   assert.ok(!/unpkg\.com\/leaflet/.test(terreno), 'Terreno ya no arma el <script> de Leaflet a mano');
 
-  const mapa = fs.readFileSync('mapa-planta.html', 'utf8');
+  const mapa = marcadoPagina('mapa-planta.html');
   for (const tag of mapa.match(/<(?:link|script)[^>]*leaflet@1\.9\.4[^>]*>/g)) {
     assert.match(tag, /integrity="sha256-/);
     assert.match(tag, /crossorigin="anonymous"/);

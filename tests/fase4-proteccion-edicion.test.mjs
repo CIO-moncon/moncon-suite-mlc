@@ -36,7 +36,7 @@ test('FASE 4: confirmaciones con conteo de registros en cierre semanal SAP e imp
   const usuariosJs = fs.readFileSync(path.join(ROOT, 'js', 'usuarios-admin.js'), 'utf8');
   assert.ok(usuariosJs.includes('data-action="reset" data-write-action="1"'), 'Restablecer clave protegido por Modo edición');
 
-  const mapaHtml = fs.readFileSync(path.join(ROOT, 'mapa-planta.html'), 'utf8');
+  const mapaHtml = marcadoPagina('mapa-planta.html');
   assert.ok(mapaHtml.includes('id="btnSaveQuickCrit" type="button" data-write-action="1"'), 'Guardar criticidad protegido por Modo edición');
 
   const panchaAdmin = fs.readFileSync(path.join(ROOT, 'js', 'pancha-admin.js'), 'utf8');
