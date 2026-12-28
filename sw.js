@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r83';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r84';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -14,7 +14,7 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-27t7',
+  './css/tremor.css?v=2026-12-27t8',
   './js/tema-tremor.js?v=2026-12-27t1',
   './js/tremor/analisis-aceite-ui.js?v=2026-12-27t1',
   './js/tremor/arbol.js?v=2026-12-27t1',
@@ -25,6 +25,7 @@ const APP_SHELL_URLS = [
   './js/tremor/confiabilidad-ui.js?v=2026-12-27t1',
   './js/tremor/espectros.js?v=2026-12-27t3',
   './js/tremor/fichas.js?v=2026-12-27t1',
+  './js/tremor/hallazgos-ui.js?v=2026-12-27t1',
   './js/tremor/harneros.js?v=2026-12-27t1',
   './js/tremor/importar-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-27t3',
@@ -71,6 +72,9 @@ const APP_SHELL_URLS = [
   './js/forma-onda-diagnostico.js?v=2026-12-27a',
   './js/forma-onda-lectores.js?v=2026-12-26a',
   './js/forma-onda-ui.js?v=2026-12-27tw6',
+  './js/hallazgos-pdf-core.js?v=2026-12-26c',
+  './js/hallazgos-terreno-bridge.js?v=2026-12-27tw4',
+  './js/hallazgos.js?v=2026-12-27tw5',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/import-incremental.js?v=2026-12-26dy',
   './js/import-ui.js?v=2026-12-27tw4',
@@ -105,6 +109,7 @@ const APP_SHELL_URLS = [
   './js/tv.js?v=2026-12-22a',
   './js/usuarios-admin.js?v=2026-12-22f',
   './js/vendor/reliability.js?v=2026-12-25i',
+  './js/visor-fotos.js?v=2026-12-26a',
   './js/workers/excel-import.worker.js?v=2026-12-26ax',
   './js/workers/forma-onda-core.js?v=2026-12-27a',
   './js/workers/forma-onda.worker.js?v=2026-12-27a',
@@ -156,7 +161,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-27tw10',
+  './css/tailwind.min.css?v=2026-12-27tw11',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',

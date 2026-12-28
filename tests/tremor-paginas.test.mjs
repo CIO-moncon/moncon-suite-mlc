@@ -8,6 +8,7 @@ import { PAGINAS_TREMOR, marcadoPagina } from './marcado-paginas.mjs';
 // Sensores Dynamox: js/dynamox.js busca el recuadro de carga, el botón de Excel de ejemplo y el indicador de mapeo
 // guardado, que main quitó de sensores-dynamox.html; los trata como opcionales (?. / if (el)).
 const OPCIONALES_MAIN = { 'sensores-dynamox.html': ['btnDownloadSampleXlsx', 'btnResetMapping', 'dynamoxDropzone', 'savedMappingBadge'] };
+const TANDA4 = ['hallazgos.html'];
 const TANDA3 = ['ciclos.html', 'sensores-dynamox.html', 'analisis-aceite.html', 'centro-operaciones.html'];
 const TANDA2 = ['usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html'];
 const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
@@ -34,8 +35,8 @@ test('cada página migrada monta su bundle antes de auth.js/ui.js y conserva sus
     assert.ok(fs.existsSync(`js/tremor/${entrada}.js`), `falta js/tremor/${entrada}.js (npm run build:ui)`);
     assert.match(s, /<div id="tremorRaiz"/);
     const ids = new Set([...marcadoPagina(html).matchAll(/\sid="([^"$]+)"/g)].map((m) => m[1]));
-    if (![...TANDA1, ...TANDA2, ...TANDA3].includes(html)) { assert.ok(ids.size > 30, `${html}: ${ids.size} id`); continue; }
-    // Tandas 1 a 3: cada id que el módulo propio de la página busca por nombre (getElementById('x') / $('x'))
+    if (![...TANDA1, ...TANDA2, ...TANDA3, ...TANDA4].includes(html)) { assert.ok(ids.size > 30, `${html}: ${ids.size} id`); continue; }
+    // Tandas 1 a 4: cada id que el módulo propio de la página busca por nombre (getElementById('x') / $('x'))
     // está escrito literal en el marcado (src/paginas/*.tsx), sin duplicados.
     const cuerpo = s.slice(s.indexOf('<body'));
     const modulos = [...cuerpo.matchAll(/src="\.\/(js\/[\w-]+\.js)/g)].map((m) => m[1]);

@@ -245,6 +245,13 @@ html[data-ui="tremor"] .tr-centro [data-range-preset].bg-cyan-600 { background-c
 /* Selectores de variable RUL (flex-1): con min-width automático tomaban el ancho de la opción más larga y salían del celular de 390 px. */
 html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-width: 0; }
 
+/* ---------------------------------------------------------------- Hallazgos */
+/* Rótulos de 9 px "Detectados/Resueltos" que escribe js/hallazgos.js con tono 700 al 80 % (3,6:1 en claro, 2,3:1 en oscuro): opacos para AA. */
+html[data-ui="tremor"] .tr-hallazgos .text-sky-700\/80 { color: #0369a1; }
+html[data-ui="tremor"] .tr-hallazgos .text-emerald-700\/80 { color: #047857; }
+html[data-ui="tremor"].dark .tr-hallazgos .text-sky-700\/80 { color: #7dd3fc; }
+html[data-ui="tremor"].dark .tr-hallazgos .text-emerald-700\/80 { color: #6ee7b7; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
@@ -276,12 +283,12 @@ html[data-ui="tremor"].dark #mtVerdictBadge.bg-slate-200 { background: rgba(156,
 html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white { background-color: var(--mp-surface) !important; }
 /* Insignias claras que escriben los módulos (bg-*-50 + text-*-700, p. ej. rol y estado en Usuarios): en oscuro el mismo
    matiz translúcido (como el Badge de Tremor), con el texto claro de las reglas de arriba. */
-html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-cyan-50) { background-color: rgba(96, 165, 250, 0.10) !important; border-color: rgba(96, 165, 250, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100) { background-color: rgba(96, 165, 250, 0.10) !important; border-color: rgba(96, 165, 250, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.bg-emerald-50, .bg-emerald-100) { background-color: rgba(52, 211, 153, 0.10) !important; border-color: rgba(52, 211, 153, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.bg-amber-50, .bg-amber-100) { background-color: rgba(251, 191, 36, 0.10) !important; border-color: rgba(251, 191, 36, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50) { background-color: rgba(248, 113, 113, 0.10) !important; border-color: rgba(248, 113, 113, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-violet-50) { background-color: rgba(167, 139, 250, 0.10) !important; border-color: rgba(167, 139, 250, 0.30) !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.text-purple-700, .text-violet-700) { color: #c4b5fd !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-purple-600, .text-purple-700, .text-violet-600, .text-violet-700) { color: #c4b5fd !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800, .text-blue-900, .text-sky-800, .text-sky-900) { color: #bfdbfe !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-amber-900, .text-orange-800, .text-orange-900) { color: #fde68a !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-emerald-800, .text-emerald-900) { color: #a7f3d0 !important; }

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import {
   calcularPrioridadRiesgo,
   construirAlcanceParada,
@@ -107,7 +108,7 @@ test('Integración: Hallazgos mejorado, Paradas y Confiabilidad registrados en c
   assert.ok(navIds.includes('confiabilidad'));
   assert.ok(Array.isArray(CONFIG_PLANTA.modosFallaIso14224) && CONFIG_PLANTA.modosFallaIso14224.length >= 8);
 
-  const hallHtml = fs.readFileSync('hallazgos.html', 'utf8');
+  const hallHtml = marcadoPagina('hallazgos.html');
   for (const id of ['fModoFalla', 'fCriticidadProceso', 'fVentanaParada', 'fCondicionOp', 'fValorAntes', 'rValorAntes', 'rValorDespues', 'rResultadoDiag', 'rFallaEvitada', 'rHorasEvitadas']) {
     assert.ok(hallHtml.includes(`id="${id}"`), `hallazgos.html falta #${id}`);
   }

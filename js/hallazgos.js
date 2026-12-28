@@ -1109,7 +1109,7 @@ function buildTechniqueSummary(list = findings) {
 function trendChartMarkup(trend, barMaxPx = 96) {
   const maxVal = Math.max(1, ...trend.map(m => Math.max(m.detectados, m.resueltos)));
   return `
-    <div class="overflow-x-auto pb-1">
+    <div class="overflow-x-auto pb-1" tabindex="0" role="region" aria-label="Tendencia mensual de hallazgos detectados y resueltos">
       <div class="flex items-end justify-between gap-2 min-w-max">
         ${trend.map(m => {
           const hD = Math.round((m.detectados / maxVal) * barMaxPx);
