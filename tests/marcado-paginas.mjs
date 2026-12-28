@@ -17,7 +17,7 @@ export const PAGINAS_TREMOR = Object.freeze({
   'activos.html': 'arbol', 'orbitas.html': 'harneros', 'dynamox-prueba.html': 'prueba-dynamox',
   'fichas-equipo.html': 'fichas', 'confiabilidad.html': 'confiabilidad-ui',
   'usuarios.html': 'usuarios-ui', 'importar.html': 'importar-ui', 'paradas.html': 'paradas-ui', 'biblioteca.html': 'biblioteca-ui',
-  'ciclos.html': 'ciclos-ui', 'sensores-dynamox.html': 'sensores-dynamox-ui'
+  'ciclos.html': 'ciclos-ui', 'sensores-dynamox.html': 'sensores-dynamox-ui', 'analisis-aceite.html': 'analisis-aceite-ui'
 });
 
 export function esPaginaTremor(pagina) {

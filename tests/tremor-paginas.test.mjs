@@ -8,7 +8,7 @@ import { PAGINAS_TREMOR, marcadoPagina } from './marcado-paginas.mjs';
 // Sensores Dynamox: js/dynamox.js busca el recuadro de carga, el botón de Excel de ejemplo y el indicador de mapeo
 // guardado, que main quitó de sensores-dynamox.html; los trata como opcionales (?. / if (el)).
 const OPCIONALES_MAIN = { 'sensores-dynamox.html': ['btnDownloadSampleXlsx', 'btnResetMapping', 'dynamoxDropzone', 'savedMappingBadge'] };
-const TANDA3 = ['ciclos.html', 'sensores-dynamox.html'];
+const TANDA3 = ['ciclos.html', 'sensores-dynamox.html', 'analisis-aceite.html'];
 const TANDA2 = ['usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html'];
 const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
 

@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 export const PAGINAS_OFFLINE = ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html',
   'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html',
   'usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html',
-  'ciclos.html', 'sensores-dynamox.html'];
+  'ciclos.html', 'sensores-dynamox.html', 'analisis-aceite.html'];
 
 const externa = (u) => /^(?:[a-z]+:|\/\/|#)/i.test(u);
 

@@ -22,7 +22,7 @@ test('archivos subidos: eliminar copia a papelera antes de borrar y solo adminis
 test('archivos subidos: Aceite y Mediciones TAG anotan cada Excel y tienen el botón', () => {
   assert.match(leer('../js/analisis-aceite.js'), /registrarArchivoSubido\(\{\s*modulo: 'aceite'/);
   assert.match(leer('../js/mediciones-tag.js'), /registrarArchivoSubido\(\{ modulo: 'mediciones_tag'/);
-  assert.match(leer('../analisis-aceite.html'), /id="oilBtnArchivos"/);
+  assert.match(marcadoPagina('analisis-aceite.html'), /id="oilBtnArchivos"/);
   assert.match(marcadoPagina('mediciones-tag.html'), /id="mtBtnArchivos"/);
 });
 
