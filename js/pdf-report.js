@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-27tw4';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-28b';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -69,7 +69,7 @@ const C_BASE = Object.fromEntries(
 // ---------------------------------------------------------------------------
 // La franja de portada, el encabezado de cada hoja y los acentos toman el color
 // de la barra superior (--mp-header-bg) y el acento (--mp-accent) del estilo que
-// se está viendo (Hark, Industrial, claro u oscuro). El cuerpo sigue en fondo
+// se está viendo (Tremor claro u oscuro). El cuerpo sigue en fondo
 // blanco con texto oscuro y los colores de estado (crítico, alerta, normal) no
 // cambian, para que el informe se lea igual impreso.
 

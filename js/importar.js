@@ -11,7 +11,7 @@
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
 import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-26bx';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-26ax';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28b';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-27tw4';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-21c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-27tw4';

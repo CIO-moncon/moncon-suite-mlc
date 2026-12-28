@@ -15,7 +15,6 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/f
 
 const STYLE_ID = 'moncon-ui-style';
 const TOAST_LIMIT = 4;
-const THEME_KEY = 'moncon_theme';
 const THEME_EVENT = 'moncon-theme-change';
 
 const TONES = {
@@ -48,7 +47,7 @@ const TONES = {
 const DURATIONS = { success: 3600, info: 4200, warning: 6000, error: 7000 };
 
 function injectStyles() {
-  // Los estilos viven centralizados en css/theme.css (Industrial Precision UI).
+  // Los estilos viven centralizados en css/tremor.css.
   return;
 }
 
@@ -374,12 +373,12 @@ function sinNavGlobal() {
 
 function renderShell() {
   if (sinNavGlobal()) {
-    mountThemeToggle();
+    mountSlotControls();
     return;
   }
   if (document.getElementById(NAV_ID)) {
     markActiveNav();
-    mountThemeToggle();
+    mountSlotControls();
     return;
   }
 
@@ -405,73 +404,52 @@ function renderShell() {
   inner.querySelectorAll('#themeToggleSlot').forEach((el) => el.remove());
 
   inner.insertBefore(buildNav(), inner.firstChild);
-  mountThemeToggle();
+  mountSlotControls();
   markActiveNav();
   renderPresenceUI();
 
   // La sesión puede resolverse después: reevalúa permisos, enlace activo y presencia.
   document.addEventListener('moncon-auth-ready', () => {
     markActiveNav();
-    updateThemeToggle();
     tryStartPresence();
   });
 }
 
 // ============================================================================
-// TEMA DUAL (Terreno / Sala de Control)
+// TEMA (claro / oscuro)
 // ----------------------------------------------------------------------------
-// - data-theme se aplica en <html> y la elección se guarda en
-//   localStorage.moncon_theme.
-// - Este módulo se carga en todas las páginas, así que la preferencia se
-//   restaura automáticamente al abrir cualquiera de ellas.
-// - API pública: MonconUI.getTheme() / setTheme(tema) / toggleTheme().
+// - El único selector es el de js/tema-tremor.js (#tremorTemaToggle), que
+//   guarda la elección y aplica <html class="dark"> y data-theme antes de pintar.
+// - API pública: MonconUI.getTheme() / setTheme(tema) / toggleTheme(); setTheme
+//   delega en MonconTemaTremor y avisa con moncon-theme-change.
 // ============================================================================
 
 function readTheme() {
   const attr = document.documentElement.getAttribute('data-theme');
-  if (attr === 'dark' || attr === 'light') return attr;
-  let saved = null;
-  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-  return saved === 'dark' || saved === 'light' ? saved : 'light';
+  return attr === 'dark' ? 'dark' : 'light';
 }
 
 function currentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 }
 
-function updateThemeToggle() {
-  const btns = document.querySelectorAll('#themeToggle, [data-theme-toggle]');
-  if (!btns.length) return;
-  const dark = currentTheme() === 'dark';
-  const label = dark ? 'Modo Terreno' : 'Modo sala';
-  const title = dark ? 'Alternar a modo Terreno (claro)' : 'Alternar a modo sala (oscuro)';
-
-  btns.forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(dark));
-    btn.title = title;
-    btn.setAttribute('aria-label', title);
-    btn.innerHTML = dark
-      ? '<i class="fa-solid fa-sun text-amber-300" aria-hidden="true"></i><span>Modo Terreno</span>'
-      : '<i class="fa-solid fa-moon text-sky-200" aria-hidden="true"></i><span>Modo sala</span>';
-  });
-}
-
 function applyTheme(theme) {
   const value = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', value);
-  updateThemeToggle();
   document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: value } }));
 }
 
 function setTheme(theme) {
   const value = theme === 'dark' ? 'dark' : 'light';
-  try { localStorage.setItem(THEME_KEY, value); } catch (e) {}
-  if (currentTheme() !== value) applyTheme(value);
-  else updateThemeToggle();
-  if (window.MonconTemaDia && typeof window.MonconTemaDia.aplicarTemaDia === 'function') {
-    window.MonconTemaDia.aplicarTemaDia(value === 'dark' ? 'oscuro' : 'claro');
+  if (currentTheme() === value) return value;
+  const tremor = window.MonconTemaTremor;
+  if (tremor && typeof tremor.alternar === 'function') {
+    tremor.alternar();
+    document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: currentTheme() } }));
+  } else {
+    applyTheme(value);
   }
-  return value;
+  return currentTheme();
 }
 
 function toggleTheme() {
@@ -526,19 +504,8 @@ function mountMandanteToggle() {
   updateMandanteToggle();
 }
 
-function mountThemeToggle() {
-  const existing = document.getElementById('themeToggle');
-  if (existing) existing.remove();
-  const slot = document.getElementById('themeToggleSlot');
-  if (slot) {
-    const btn = document.createElement('button');
-    btn.id = 'themeToggle';
-    btn.type = 'button';
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition';
-    btn.addEventListener('click', () => toggleTheme());
-    slot.appendChild(btn);
-    updateThemeToggle();
-  }
+// #themeToggleSlot aloja Solo lectura / Modo edición y Vista Mandante.
+function mountSlotControls() {
   if (!sinNavGlobal()) {
     mountEditModeToggle();
     mountMandanteToggle();
@@ -569,7 +536,7 @@ function tagWriteControls(root = document) {
     : root.querySelectorAll(selector);
   nodes.forEach((el) => {
     el.setAttribute('data-moncon-write-checked', '1');
-    if (el.id === 'editModeToggle' || el.id === 'mandanteViewToggle' || el.id === 'paletaComandosBtn' || el.id === 'themeToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
+    if (el.id === 'editModeToggle' || el.id === 'mandanteViewToggle' || el.id === 'paletaComandosBtn' || el.id === 'tremorTemaToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
     if (el.closest('#authGate') || el.closest('#monconConfirmBackdrop')) return;
     if (el.getAttribute('data-write-action') === '1') {
       el.setAttribute('data-moncon-write', '1');
@@ -1530,7 +1497,7 @@ window.MonconUI = {
 })();
 
 // ============================================================================
-// Menú desplegable global de módulos (Hark frosted-glass)
+// Menú desplegable global de módulos
 // ============================================================================
 (function initMobileNavToggle() {
   function setup() {
@@ -1576,24 +1543,6 @@ window.MonconUI = {
       panel.appendChild(a);
     });
 
-    // Opción discreta para alternar entre Tema Industrial ISA-101 y Skin Hark
-    const curSkin = document.documentElement.getAttribute('data-skin') || 'industrial';
-    const nextSkin = curSkin === 'hark' ? 'industrial' : 'hark';
-    const skinBtn = document.createElement('button');
-    skinBtn.type = 'button';
-    skinBtn.setAttribute('role', 'menuitem');
-    skinBtn.className = 'moncon-modules-item moncon-modules-skin-toggle';
-    skinBtn.innerHTML = `<i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Cambiar a ${nextSkin === 'industrial' ? 'Industrial ISA-101' : 'Estilo Hark'}</span>`;
-    skinBtn.addEventListener('click', () => {
-      try {
-        localStorage.setItem('moncon_skin_v2', nextSkin);
-        localStorage.setItem('moncon_skin', nextSkin);
-      } catch (_) {}
-      const url = new URL(location.href);
-      url.searchParams.set('skin', nextSkin);
-      location.href = url.toString();
-    });
-    panel.appendChild(skinBtn);
 
     const toggle = (open) => {
       const next = typeof open === 'boolean' ? open : panel.hidden;
@@ -1679,7 +1628,7 @@ window.MonconUI = {
     if (widgetsIniciados) return;
     widgetsIniciados = true;
     const arrancar = () => {
-      import('./pancha-widget.js?v=2026-12-27tw4').catch((e) => console.warn('[pancha]', e));
+      import('./pancha-widget.js?v=2026-12-28b').catch((e) => console.warn('[pancha]', e));
       asegurarPaleta();
       import('./recorrido-novedades.js?v=2026-12-22f')
         .then((mod) => {

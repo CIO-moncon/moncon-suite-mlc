@@ -8,7 +8,7 @@
 // - Accesible: historial con role="log" + aria-live, estado con role="status",
 //   foco en el campo al abrir, Escape cierra y devuelve el foco al botón.
 // - Detecta el equipo MH que el usuario está mirando y ofrece analizarlo.
-// - Se adapta a los temas claro/oscuro de css/theme.css (--mp-* / --status-*).
+// - Se adapta al tema claro/oscuro de css/tremor.css (--mp-* / --status-*).
 // - 2026-12-26: asistente con razonamiento. Bucle de herramientas
 //   (pancha-agente-chat.js) con modelo abierto vía Worker; las herramientas de
 //   lectura (pancha-herramientas-chat.js) corren aquí con la sesión del

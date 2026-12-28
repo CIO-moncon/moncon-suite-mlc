@@ -5,18 +5,18 @@
 // · Sin elección guardada se sigue al sistema (prefers-color-scheme) y se
 //   reacciona si el sistema cambia.
 // · El botón guarda la elección en localStorage.moncon_tremor_tema ('light'|'dark').
-// · Migración: los skins antiguos (moncon_skin_v2, moncon_skin) y el «tema del
-//   día» (moncon_tema_modo) no tienen equivalente en Tremor y se IGNORAN; un
-//   valor inválido en la clave nueva se borra. Nunca lanza errores (almacenamiento
-//   bloqueado, matchMedia ausente). Las claves antiguas no se borran todavía:
-//   las páginas sin migrar aún las usan (se borran en la etapa final, ver plan).
+// · Migración: las claves de apariencia de la interfaz anterior (CLAVES_ANTIGUAS)
+//   no tienen equivalente en Tremor: se IGNORAN y se borran al cargar. Solo esas
+//   cuatro; las de sesión, caché y módulos no se tocan. Un valor inválido en la
+//   clave nueva también se borra. Nunca lanza errores (almacenamiento bloqueado,
+//   matchMedia ausente).
 // · Aplica <html class="dark"> (variante dark: de Tremor) y data-theme, que leen
 //   los módulos existentes (gráficos, ui.js).
 // ============================================================================
 (function (raiz) {
   'use strict';
   var CLAVE = 'moncon_tremor_tema';
-  var CLAVES_ANTIGUAS = ['moncon_skin_v2', 'moncon_skin', 'moncon_tema_modo'];
+  var CLAVES_ANTIGUAS = ['moncon_skin_v2', 'moncon_skin', 'moncon_tema_modo', 'moncon_theme'];
 
   function leerPreferencia(almacen) {
     try {
@@ -31,12 +31,22 @@
     try { if (tema === 'light' || tema === 'dark') almacen.setItem(CLAVE, tema); } catch (e) { /* sin almacenamiento */ }
   }
 
+  function limpiarClavesAntiguas(almacen) {
+    var borradas = 0;
+    for (var i = 0; i < CLAVES_ANTIGUAS.length; i++) {
+      try {
+        if (almacen && almacen.getItem(CLAVES_ANTIGUAS[i]) !== null) { almacen.removeItem(CLAVES_ANTIGUAS[i]); borradas++; }
+      } catch (e) { /* almacenamiento bloqueado */ }
+    }
+    return borradas;
+  }
+
   function temaEfectivo(preferencia, sistemaOscuro) {
     if (preferencia === 'light' || preferencia === 'dark') return preferencia;
     return sistemaOscuro ? 'dark' : 'light';
   }
 
-  var api = { CLAVE: CLAVE, CLAVES_ANTIGUAS: CLAVES_ANTIGUAS, leerPreferencia: leerPreferencia, guardarPreferencia: guardarPreferencia, temaEfectivo: temaEfectivo };
+  var api = { CLAVE: CLAVE, CLAVES_ANTIGUAS: CLAVES_ANTIGUAS, leerPreferencia: leerPreferencia, guardarPreferencia: guardarPreferencia, temaEfectivo: temaEfectivo, limpiarClavesAntiguas: limpiarClavesAntiguas };
   raiz.MonconTemaTremor = api;
   if (typeof document === 'undefined') return;
 
@@ -67,7 +77,7 @@
   };
 
   html.setAttribute('data-ui', 'tremor');
-  html.removeAttribute('data-skin');
+  limpiarClavesAntiguas(almacen);
   aplicar(temaEfectivo(leerPreferencia(almacen), Boolean(mq && mq.matches)));
 
   if (mq) {
@@ -79,7 +89,6 @@
     new MutationObserver(function () {
       var t = html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       if (api.actual() !== t) html.classList.toggle('dark', t === 'dark');
-      if (html.hasAttribute('data-skin')) html.removeAttribute('data-skin');
-    }).observe(html, { attributes: true, attributeFilter: ['data-theme', 'data-skin'] });
+    }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
   } catch (e) { /* sin observador */ }
 })(typeof window !== 'undefined' ? window : globalThis);

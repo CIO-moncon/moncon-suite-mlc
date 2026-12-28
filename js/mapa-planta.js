@@ -17,7 +17,7 @@ import { db, ref, onValue, update, query, orderByChild, equalTo } from './fireba
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-26a';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-26d';
 import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-26a';
 import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';

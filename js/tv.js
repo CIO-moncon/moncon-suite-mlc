@@ -50,7 +50,7 @@ function injectStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  // Los tokens y escala tipográfica de html.tv-mode viven centralizados en css/theme.css (sección 9B).
+  // Los tokens y escala tipográfica de html.tv-mode viven en css/tremor.css.
   style.textContent = `
     html.tv-mode #tvToggle { opacity: 0.45; }
     html.tv-mode #tvToggle:hover { opacity: 1; }
@@ -106,8 +106,8 @@ function onThemeChange() {
 }
 
 document.addEventListener('moncon-theme-change', onThemeChange);
-// El selector Automático/Claro/Oscuro (tema-dia.js) avisa con su propio evento.
-document.addEventListener('moncon-tema-dia-change', onThemeChange);
+// El botón claro/oscuro (js/tema-tremor.js) avisa con su propio evento.
+document.addEventListener('moncon-tremor-tema', onThemeChange);
 // Chart.js se carga bajo demanda (vendor-loader.js): aplicar defaults al llegar.
 document.addEventListener('moncon-chart-listo', applyChartDefaults);
 

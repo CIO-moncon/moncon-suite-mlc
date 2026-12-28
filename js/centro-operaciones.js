@@ -9,7 +9,7 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-22l';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-27tw4';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
 import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-26d';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';

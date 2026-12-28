@@ -129,9 +129,7 @@ function prepararEmbebido() {
   st.id = 'monconEmbebidoEstilos';
   st.textContent = `
     html.moncon-embebido,
-    html.moncon-embebido[data-skin],
     html.moncon-embebido body,
-    html.moncon-embebido[data-skin] body,
     html.moncon-embebido body.mp-module {
       background: transparent !important;
       background-image: none !important;
