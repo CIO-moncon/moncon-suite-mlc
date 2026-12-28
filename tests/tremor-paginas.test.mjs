@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import { armarTremorCss } from '../scripts/armar-tremor-css.mjs';
 import { PAGINAS_TREMOR, marcadoPagina } from './marcado-paginas.mjs';
 
-const TANDA3 = ['ciclos.html'];
+// Sensores Dynamox: js/dynamox.js busca el recuadro de carga, el botón de Excel de ejemplo y el indicador de mapeo
+// guardado, que main quitó de sensores-dynamox.html; los trata como opcionales (?. / if (el)).
+const OPCIONALES_MAIN = { 'sensores-dynamox.html': ['btnDownloadSampleXlsx', 'btnResetMapping', 'dynamoxDropzone', 'savedMappingBadge'] };
+const TANDA3 = ['ciclos.html', 'sensores-dynamox.html'];
 const TANDA2 = ['usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html'];
 const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
 
@@ -43,6 +46,8 @@ test('cada página migrada monta su bundle antes de auth.js/ui.js y conserva sus
       const propios = new Set([...src.matchAll(/\.id\s*=\s*['"]([\w-]+)['"]|\sid="([\w-]+)"/g)].map((m) => m[1] || m[2]));
       // id que crea js/ui.js para toda la suite (pila de avisos #monconToasts, que js/importar-cola.js espera).
       propios.add('monconToasts');
+      // id que main ya no tiene en el marcado y el módulo usa como opcionales (?. / if): no se agregan.
+      for (const id of OPCIONALES_MAIN[html] || []) propios.add(id);
       for (const [, id] of src.matchAll(/(?:getElementById\(|\$\()['"]([\w-]+)['"]\)/g)) assert.ok(ids.has(id) || propios.has(id), `${html}: falta #${id} (lo usa ${mod})`);
     }
     const todos = [...marcadoPagina(html).slice(s.length).matchAll(/\sid="([^"$]+)"/g)].map((m) => m[1]);

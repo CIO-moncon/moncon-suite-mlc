@@ -48,7 +48,8 @@ export default defineConfig({
         'importar-ui': resolve(RAIZ, 'src/paginas/importar-ui.tsx'),
         'paradas-ui': resolve(RAIZ, 'src/paginas/paradas-ui.tsx'),
         'biblioteca-ui': resolve(RAIZ, 'src/paginas/biblioteca-ui.tsx'),
-        'ciclos-ui': resolve(RAIZ, 'src/paginas/ciclos-ui.tsx')
+        'ciclos-ui': resolve(RAIZ, 'src/paginas/ciclos-ui.tsx'),
+        'sensores-dynamox-ui': resolve(RAIZ, 'src/paginas/sensores-dynamox-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

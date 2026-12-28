@@ -210,6 +210,9 @@ html[data-ui="tremor"].dark #impResumenLote.bg-emerald-50 { background-color: rg
    los Excel se suben en importar.html. El <input type="file"> y su id siguen en el marcado. */
 html[data-ui="tremor"] body :is(label, button, a, div, section).moncon-oculto-importar { display: none !important; }
 
+/* Encabezados de las tablas fijas y de las que escriben los módulos de la tanda 3: en una línea, como en main. */
+html[data-ui="tremor"] :is(.tr-ciclos, .tr-dynamox, .tr-aceite, .tr-centro) table thead th { white-space: nowrap; }
+
 /* ---------------------------------------------------------------- Control de ciclos */
 /* js/ciclos.js escribe el consolidado, el historial y la proyección con clases slate (modo oscuro en 4c). */
 html[data-ui="tremor"] .tr-ciclos input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
@@ -218,12 +221,10 @@ html[data-ui="tremor"] .tr-ciclos .mp-tabs { max-width: 100%; overflow-x: auto; 
 html[data-ui="tremor"] .tr-ciclos .mp-tabs > button { flex-shrink: 0; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- Sensores Dynamox */
-/* Filtros rápidos (.quick-pill + is-active que alterna js/dynamox.js) y recuadro de carga (.dropzone-dynamox + is-dragover). */
+/* Filtros rápidos (.quick-pill + is-active que alterna js/dynamox.js). */
 html[data-ui="tremor"] .quick-pill { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 html[data-ui="tremor"] .quick-pill.is-active, html[data-ui="tremor"].dark .quick-pill.is-active { background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; box-shadow: none; }
 html[data-ui="tremor"] .quick-pill.is-active i { color: #ffffff !important; }
-html[data-ui="tremor"] .dropzone-dynamox { transition: border-color 0.18s ease, background-color 0.18s ease; }
-html[data-ui="tremor"] .dropzone-dynamox.is-dragover { border-color: #3b82f6 !important; background-color: rgba(59, 130, 246, 0.06) !important; }
 
 /* ---------------------------------------------------------------- Análisis de aceite */
 /* Campos de valores (.val-input) y severidad por celda (.sev-*) que escribe js/analisis-aceite.js. */
