@@ -12,7 +12,11 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Páginas migradas: html → entrada en src/paginas/ (y bundle js/tremor/<entrada>.js). */
-export const PAGINAS_TREMOR = Object.freeze({ 'index.html': 'portal', 'mediciones-tag.html': 'mediciones', 'espectros-ia.html': 'espectros', 'activos.html': 'arbol', 'orbitas.html': 'harneros', 'dynamox-prueba.html': 'prueba-dynamox', 'fichas-equipo.html': 'fichas' });
+export const PAGINAS_TREMOR = Object.freeze({
+  'index.html': 'portal', 'mediciones-tag.html': 'mediciones', 'espectros-ia.html': 'espectros',
+  'activos.html': 'arbol', 'orbitas.html': 'harneros', 'dynamox-prueba.html': 'prueba-dynamox',
+  'fichas-equipo.html': 'fichas', 'confiabilidad.html': 'confiabilidad-ui'
+});
 
 export function esPaginaTremor(pagina) {
   return Object.prototype.hasOwnProperty.call(PAGINAS_TREMOR, path.basename(pagina));

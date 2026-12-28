@@ -42,7 +42,8 @@ export default defineConfig({
         arbol: resolve(RAIZ, 'src/paginas/arbol.tsx'),
         harneros: resolve(RAIZ, 'src/paginas/harneros.tsx'),
         'prueba-dynamox': resolve(RAIZ, 'src/paginas/prueba-dynamox.tsx'),
-        fichas: resolve(RAIZ, 'src/paginas/fichas.tsx')
+        fichas: resolve(RAIZ, 'src/paginas/fichas.tsx'),
+        'confiabilidad-ui': resolve(RAIZ, 'src/paginas/confiabilidad-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

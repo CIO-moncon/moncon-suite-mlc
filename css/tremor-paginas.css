@@ -158,6 +158,11 @@ html[data-ui="tremor"].dark .dp-eje-x { color: #60a5fa; } html[data-ui="tremor"]
 html[data-ui="tremor"] .dp-ok { color: #047857; } html[data-ui="tremor"] .dp-mal { color: #dc2626; } html[data-ui="tremor"] .dp-aviso { color: #b45309; }
 html[data-ui="tremor"].dark .dp-ok { color: #34d399; } html[data-ui="tremor"].dark .dp-mal { color: #f87171; } html[data-ui="tremor"].dark .dp-aviso { color: #fbbf24; }
 
+/* ---------------------------------------------------------------- Confiabilidad */
+html[data-ui="tremor"] .tr-kpi-acento { box-shadow: inset 3px 0 0 0 #10b981, 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+html[data-ui="tremor"] .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #374151; }
+html[data-ui="tremor"].dark .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #d1d5db; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).

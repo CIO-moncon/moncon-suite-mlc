@@ -22,7 +22,8 @@ import { fileURLToPath } from 'node:url';
 
 /** Páginas que deben abrir sin red con el SW recién instalado. */
 /** Terreno y las páginas React + Tremor (portal, Mediciones, Espectros y las de la tanda 1), como en la raíz (scripts/sw-tremor.mjs). */
-export const PAGINAS_OFFLINE = ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html', 'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html'];
+export const PAGINAS_OFFLINE = ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html',
+  'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
 
 const externa = (u) => /^(?:[a-z]+:|\/\/|#)/i.test(u);
 

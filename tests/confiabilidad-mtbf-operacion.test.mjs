@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import { calcularMtbfPorFamilia } from '../js/confiabilidad-core.js';
 
 const activos = {
@@ -66,5 +67,5 @@ test('la tabla: con Paradas 5 columnas (operación principal + calendario rotula
   const render = src.slice(src.indexOf('const conParadas = mtbf.some'), src.indexOf("const detEl = document.getElementById('confDetPlanta')"));
   assert.match(render, /mtbfHead\.innerHTML = encabezadoMtbf\(conParadas\)/);
   assert.match(render, /text-\[var\(--mp-text-muted\)\]">\$\{cal\(m\)\}/, 'calendario como columna secundaria');
-  assert.match(fs.readFileSync('confiabilidad.html', 'utf8'), /<thead id="mtbfHead">/);
+  assert.match(marcadoPagina('confiabilidad.html'), /<thead id="mtbfHead">/);
 });

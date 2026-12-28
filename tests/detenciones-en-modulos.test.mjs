@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import { listaDetenciones, detencionesDeEquipo, imprevistasRecientes, resumenImprevistasPorMh, restarDiasIso } from '../js/detenciones-equipo.js';
 import { construirLineaTiempo } from '../js/linea-tiempo-equipo.js';
 import { calcularIndiceSaludEquipo } from '../js/indice-salud.js';
@@ -111,7 +112,7 @@ test('cableado: Centro 360° y Confiabilidad leen moncon_paradas_v1/detenciones 
   assert.match(cf, /calcularMtbfPorFamilia\(.*detenciones, hoy: hoyChile\(\) \}\)/);
   assert.match(cf, /confiabilidadDetenciones\(detenciones/);
   for (const src of [co, cf]) assert.ok(!/(set|update|push|remove)\(ref\(db, `\$\{COL\.paradasPlanta/.test(src), 'no escribe en Paradas');
-  const html = fs.readFileSync('confiabilidad.html', 'utf8');
+  const html = marcadoPagina('confiabilidad.html');
   assert.match(html, /id="confDetPlanta"/);
   assert.match(html, /Det\. imprev\./);
 });
