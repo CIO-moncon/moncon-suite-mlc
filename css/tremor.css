@@ -234,6 +234,18 @@ html[data-ui="tremor"] #authGate .ag-note { border: 1px solid var(--status-info-
 html[data-ui="tremor"] #authGate .ag-ok { color: var(--status-ok); }
 html[data-ui="tremor"] #authGate .ag-divider { border-color: var(--mp-border); }
 html[data-ui="tremor"] #authGate .ag-spinner { border-color: var(--mp-border); border-top-color: #3b82f6; }
+/* Cierre del login (tanda 5): mismo lenguaje visual que la suite Tremor. Títulos semibold (no extrabold),
+   radios de tarjeta 0,5 rem y de controles 0,375 rem, insignias y chips como Badge Tremor (rounded-md),
+   botón principal en peso medio-semibold. Solo CSS: js/auth.js, sus id, role=alert y estados no cambian. */
+html[data-ui="tremor"] #authGate :is(.ag-title, .ag-hero-title) { font-weight: 600; letter-spacing: -0.015em; }
+html[data-ui="tremor"] #authGate .ag-hero-title { font-size: 2.25rem; line-height: 1.15; }
+html[data-ui="tremor"] #authGate :is(.ag-kicker, .ag-eyebrow) { font-weight: 600; }
+html[data-ui="tremor"] #authGate .ag-logo { border-radius: 0.5rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+html[data-ui="tremor"] #authGate .ag-card-icon { border-radius: 0.375rem; }
+html[data-ui="tremor"] #authGate :is(.ag-badge, .ag-chip, .ag-footer-chip) { border-radius: 0.375rem; font-weight: 500; }
+html[data-ui="tremor"] #authGate .ag-btn { font-weight: 600; font-size: 0.9375rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+html[data-ui="tremor"] #authGate .ag-eye { border-radius: 0.375rem; }
+html[data-ui="tremor"] #authGate .ag-label { font-size: 0.875rem; }
 
 /* ---------------------------------------------------------------- 2. Semáforo en chips (relleno sólido, igual en ambos modos) */
 html[data-ui="tremor"] .mp-chip {
