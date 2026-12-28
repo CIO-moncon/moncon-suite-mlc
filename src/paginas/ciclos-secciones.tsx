@@ -500,7 +500,7 @@ export function Modales() {
         </h3>
         <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('waModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      <textarea id="waText" aria-label="Texto del resumen para WhatsApp" rows={14} className="w-full bg-[#F4F6F8] border border-gray-200 dark:border-gray-800 rounded-lg p-3.5 text-xs text-gray-700 dark:text-gray-300 mono leading-relaxed focus:outline-hidden"></textarea>
+      <textarea id="waText" aria-label="Texto del resumen para WhatsApp" rows={14} className="w-full bg-[#F4F6F8] dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-3.5 text-xs text-gray-700 dark:text-gray-300 mono leading-relaxed focus:outline-hidden"></textarea>
       <div className="flex justify-end gap-2">
         <button onClick={() => w.closeModal('waModal')} className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">Cerrar</button>
         <button onClick={() => w.copyWhatsappText()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-2">
