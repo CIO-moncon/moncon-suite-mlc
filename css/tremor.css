@@ -1109,6 +1109,21 @@ html[data-ui="tremor"] .arbol-hijos { margin-left: 0.875rem; padding-left: 0.5re
 html[data-ui="tremor"] .tr-arbol .arbol-fila > .truncate { min-width: 0; }
 html[data-ui="tremor"] .tr-arbol .arbol-fila > :is(span.font-semibold, a) { flex-shrink: 0; white-space: nowrap; }
 
+/* ---------------------------------------------------------------- Órbitas de harneros
+   Campos que escribe js/orbitas.js (.orb-input) con el aspecto del campo Tremor; lienzos como siempre.
+   Los puntos de color de lado (texto «●» con style inline del módulo) toman un tono AA en cada modo;
+   el dibujo de los lienzos no cambia. */
+html[data-ui="tremor"] .orb-input { display: block; width: 100%; min-width: 4.5rem; border-radius: 0.375rem; border: 1px solid #d1d5db; background: #fff; color: #111827; padding: 0.375rem 0.5rem; font-size: 0.8125rem; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); outline: none; }
+html[data-ui="tremor"] .orb-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px #bfdbfe; }
+html[data-ui="tremor"].dark .orb-input { border-color: #1f2937; background: #030712; color: #f9fafb; }
+html[data-ui="tremor"].dark .orb-input:focus { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.3); }
+html[data-ui="tremor"] .orb-canvas { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 0.375rem; }
+html[data-ui="tremor"] #orbGraficos figure { border-radius: 0.5rem; border: 1px solid var(--mp-border); background: var(--mp-surface); }
+html[data-ui="tremor"] .orb-izq, html[data-ui="tremor"] .tr-legado [style*="#dc2626"] { color: #dc2626 !important; }
+html[data-ui="tremor"] .orb-der, html[data-ui="tremor"] .tr-legado [style*="#059669"] { color: #047857 !important; }
+html[data-ui="tremor"].dark .orb-izq, html[data-ui="tremor"].dark .tr-legado [style*="#dc2626"] { color: #f87171 !important; }
+html[data-ui="tremor"].dark .orb-der, html[data-ui="tremor"].dark .tr-legado [style*="#059669"] { color: #34d399 !important; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
