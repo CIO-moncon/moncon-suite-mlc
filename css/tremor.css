@@ -1137,6 +1137,18 @@ html[data-ui="tremor"] .tr-kpi-acento { box-shadow: inset 3px 0 0 0 #10b981, 0 1
 html[data-ui="tremor"] .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #374151; }
 html[data-ui="tremor"].dark .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #d1d5db; }
 
+/* ---------------------------------------------------------------- Importar Excel */
+/* js/importar.js marca el recuadro al arrastrar con border-slate-500 y antepone en <main> el aviso de la cola
+   (glass-card con clases slate): mismo aspecto en la paleta Tremor. */
+html[data-ui="tremor"] #impDrop.border-slate-500 { border-color: #3b82f6; background-color: rgba(59, 130, 246, 0.05); }
+html[data-ui="tremor"].dark #trMain > .glass-card[role="status"] :is(.text-slate-900, .text-slate-700) { color: var(--mp-text) !important; }
+html[data-ui="tremor"].dark #trMain > .glass-card[role="status"] .border-slate-300 { border-color: var(--mp-border) !important; }
+html[data-ui="tremor"].dark #trMain > .glass-card[role="status"] .bg-slate-900 { background-color: #2563eb !important; }
+/* Resumen del lote: js/importar.js le reescribe la clase (slate o emerald); en oscuro, fondo y texto Tremor. */
+html[data-ui="tremor"] #impResumenLote { margin-bottom: 0; }
+html[data-ui="tremor"].dark #impResumenLote.bg-slate-50 { background-color: rgba(17, 24, 39, 0.5); border-color: #1f2937; color: #d1d5db; }
+html[data-ui="tremor"].dark #impResumenLote.bg-emerald-50 { background-color: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.30); color: #a7f3d0; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
