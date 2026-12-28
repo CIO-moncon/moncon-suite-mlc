@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import {
   construirAgregadoHistorial,
   agregadoHistorialValido,
@@ -175,6 +176,6 @@ test('portal: no baja historial_informes completo salvo respaldo, y Informes OM 
   assert.match(om, /bajaInformesHistorial\(\[id\]\)/);
   assert.ok(!/await set\(ref\(db, `\$\{PATH_HISTORIAL\}/.test(om), 'sin set() directo sobre historial_informes');
   assert.ok(!/await remove\(ref\(db, `\$\{PATH_HISTORIAL\}/.test(om), 'sin remove() directo sobre historial_informes');
-  const html = fs.readFileSync('informes-om.html', 'utf8');
+  const html = marcadoPagina('informes-om.html');
   assert.match(html, /id="btnRecalcularTotalHistorial" data-roles="administrador"/);
 });

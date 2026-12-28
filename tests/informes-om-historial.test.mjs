@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 import {
   VENTANA_HISTORIAL_OM,
@@ -121,7 +122,7 @@ test('el filtro Ciclo clasifica Pendiente / Medido / No medido con el ciclo del 
 });
 
 test('el selector Ciclo de informes-om.html está conectado y sus valores coinciden con el núcleo', () => {
-  const html = fs.readFileSync(new URL('../informes-om.html', import.meta.url), 'utf8');
+  const html = marcadoPagina('informes-om.html');
   const valores = [...html.matchAll(/<option value="([A-Z_]+)">/g)].map((m) => m[1]);
   Object.values(ESTADOS_CICLO_INFORME).forEach((v) => assert.ok(valores.includes(v), `falta la opción ${v}`));
   const src = fs.readFileSync(new URL('../js/informes-om.js', import.meta.url), 'utf8');

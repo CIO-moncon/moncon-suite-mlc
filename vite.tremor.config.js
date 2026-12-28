@@ -53,7 +53,8 @@ export default defineConfig({
         'analisis-aceite-ui': resolve(RAIZ, 'src/paginas/analisis-aceite-ui.tsx'),
         'centro-operaciones-ui': resolve(RAIZ, 'src/paginas/centro-operaciones-ui.tsx'),
         'hallazgos-ui': resolve(RAIZ, 'src/paginas/hallazgos-ui.tsx'),
-        'control-sap-ui': resolve(RAIZ, 'src/paginas/control-sap-ui.tsx')
+        'control-sap-ui': resolve(RAIZ, 'src/paginas/control-sap-ui.tsx'),
+        'informes-om-ui': resolve(RAIZ, 'src/paginas/informes-om-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

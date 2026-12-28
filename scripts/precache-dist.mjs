@@ -26,7 +26,7 @@ export const PAGINAS_OFFLINE = ['terreno.html', 'index.html', 'mediciones-tag.ht
   'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html',
   'usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html',
   'ciclos.html', 'sensores-dynamox.html', 'analisis-aceite.html', 'centro-operaciones.html',
-  'hallazgos.html', 'control-sap.html'];
+  'hallazgos.html', 'control-sap.html', 'informes-om.html'];
 
 const externa = (u) => /^(?:[a-z]+:|\/\/|#)/i.test(u);
 

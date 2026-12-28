@@ -263,3 +263,19 @@ html[data-ui="tremor"] :is(.mp-chip--ok, .mp-chip--caution, .mp-chip--warn, .mp-
 }
 /* Celulares angostos: el nombre de la faena ya está en el título de la página; en la barra queda el logo */
 @media (max-width: 429.98px) { html[data-ui="tremor"] .moncon-nav-brand > span { display: none; } }
+
+/* ---------------------------------------------------------------- Impresión (todas las páginas Tremor)
+   Como css/theme.css @media print de main: hoja blanca, sin la barra de la suite (menú, sesión, tema), sin
+   botones ni el pie común; la cabecera deja el título y el subtítulo. src/ui/montar.tsx quita .dark mientras
+   se imprime, así las variantes dark: tampoco llegan al papel. */
+@media print {
+  html[data-ui="tremor"] { color-scheme: light !important; }
+  html[data-ui="tremor"], html[data-ui="tremor"] body { background: #ffffff !important; background-image: none !important; color: #111827 !important; }
+  html[data-ui="tremor"] * { box-shadow: none !important; text-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html[data-ui="tremor"] :is(#monconTopNav, .moncon-topnav, #themeToggleSlot, #tremorTemaToggle, .moncon-presence-slot, .moncon-concurrency-wrap, #authFixedAccess, #tvControls, #panchaFloatingRoot, .mp-skip-link, .no-print, .mp-fab-dock),
+  html[data-ui="tremor"] :is(#tremorRaiz > footer, .tr-cabecera-titulo ~ div, #tremorRaiz > div:has(> a[href="./index.html"])),
+  html[data-ui="tremor"] button:not(.print-keep) { display: none !important; }
+  html[data-ui="tremor"] header.tr-cabecera { position: static !important; background: #ffffff !important; border-color: #e5e7eb !important; backdrop-filter: none !important; }
+  html[data-ui="tremor"] .mp-table th { position: static !important; }
+  html[data-ui="tremor"] thead { display: table-header-group; }
+}

@@ -36,7 +36,7 @@ test('firma del inspector: signature_pad (MIT) bajo demanda, solo en el PDF y nu
   assert.match(om, /emitOfficialPdf\(report, \{ firma: firmaParaPdf\(report\.analista\) \}\)/);
   assert.match(om, /firmas: firma \? \[firma\] : \[\]/);
   assert.match(leer('js/pdf-report.js'), /const firmas = \(options\.firmas \|\| \[\]\)\.filter/);
-  assert.match(leer('informes-om.html'), /id="firmaInspectorCanvas"/);
+  assert.match(marcadoPagina('informes-om.html'), /id="firmaInspectorCanvas"/);
 });
 
 test('PDF de laboratorio de aceite: pdf.js (Apache-2.0) lee y cruza con las variables del componente sin grabar', async () => {

@@ -264,6 +264,22 @@ html[data-ui="tremor"] :is(.mp-chip--ok, .mp-chip--caution, .mp-chip--warn, .mp-
 /* Celulares angostos: el nombre de la faena ya está en el título de la página; en la barra queda el logo */
 @media (max-width: 429.98px) { html[data-ui="tremor"] .moncon-nav-brand > span { display: none; } }
 
+/* ---------------------------------------------------------------- Impresión (todas las páginas Tremor)
+   Como css/theme.css @media print de main: hoja blanca, sin la barra de la suite (menú, sesión, tema), sin
+   botones ni el pie común; la cabecera deja el título y el subtítulo. src/ui/montar.tsx quita .dark mientras
+   se imprime, así las variantes dark: tampoco llegan al papel. */
+@media print {
+  html[data-ui="tremor"] { color-scheme: light !important; }
+  html[data-ui="tremor"], html[data-ui="tremor"] body { background: #ffffff !important; background-image: none !important; color: #111827 !important; }
+  html[data-ui="tremor"] * { box-shadow: none !important; text-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html[data-ui="tremor"] :is(#monconTopNav, .moncon-topnav, #themeToggleSlot, #tremorTemaToggle, .moncon-presence-slot, .moncon-concurrency-wrap, #authFixedAccess, #tvControls, #panchaFloatingRoot, .mp-skip-link, .no-print, .mp-fab-dock),
+  html[data-ui="tremor"] :is(#tremorRaiz > footer, .tr-cabecera-titulo ~ div, #tremorRaiz > div:has(> a[href="./index.html"])),
+  html[data-ui="tremor"] button:not(.print-keep) { display: none !important; }
+  html[data-ui="tremor"] header.tr-cabecera { position: static !important; background: #ffffff !important; border-color: #e5e7eb !important; backdrop-filter: none !important; }
+  html[data-ui="tremor"] .mp-table th { position: static !important; }
+  html[data-ui="tremor"] thead { display: table-header-group; }
+}
+
 /* ============================================================================
    4a. Adaptadores base: reglas de componentes de css/theme.css (sin las de skins)
    que necesitan los fragmentos HTML de los módulos aún no migrados. Leen solo
@@ -1246,6 +1262,19 @@ html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-wid
 html[data-ui="tremor"] .tr-sap .chart-box { position: relative; height: 265px; }
 html[data-ui="tremor"] .tr-sap .dropzone-sap { transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease; }
 html[data-ui="tremor"] .tr-sap .dropzone-sap.is-dragover { border-color: #3b82f6 !important; background-color: rgba(59, 130, 246, 0.10) !important; transform: scale(1.005); }
+
+/* ---------------------------------------------------------------- Informes OM */
+/* Estilos propios de informes-om.html en main: filas con aumento / sin medir y el interruptor .toggle-switch que arma js/informes-om.js. */
+html[data-ui="tremor"] .tr-informes .row-increase-alert { background-color: rgba(245, 158, 11, 0.08) !important; }
+html[data-ui="tremor"].dark .tr-informes .row-increase-alert { background-color: rgba(245, 158, 11, 0.14) !important; }
+html[data-ui="tremor"] .tr-informes .row-not-measured { background-color: rgba(148, 163, 184, 0.10) !important; }
+html[data-ui="tremor"] .tr-informes .toggle-switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+html[data-ui="tremor"] .tr-informes .toggle-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+html[data-ui="tremor"] .tr-informes .toggle-track { width: 34px; height: 18px; background: #cbd5e1; border-radius: 999px; transition: background-color 0.15s ease; position: relative; }
+html[data-ui="tremor"] .tr-informes .toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 999px; background: #ffffff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25); transition: transform 0.15s ease; }
+html[data-ui="tremor"] .tr-informes .toggle-switch input:checked + .toggle-track { background: #64748b; }
+html[data-ui="tremor"] .tr-informes .toggle-switch input:checked + .toggle-track::after { transform: translateX(16px); }
+html[data-ui="tremor"] .tr-informes .toggle-switch input:focus-visible + .toggle-track { outline: 2px solid #3b82f6; outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- Hallazgos */
 /* Rótulos de 9 px "Detectados/Resueltos" que escribe js/hallazgos.js con tono 700 al 80 % (3,6:1 en claro, 2,3:1 en oscuro): opacos para AA. */

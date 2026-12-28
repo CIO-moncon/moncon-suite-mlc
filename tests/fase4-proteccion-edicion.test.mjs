@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
 test('FASE 4: Informes OM tiene checkbox Adjunto OK en Control SAP desmarcado por defecto', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'informes-om.html'), 'utf8');
+  const html = marcadoPagina('informes-om.html');
   const m = html.match(/<input[^>]*id="autoSyncSapCheck"[^>]*>/i);
   assert.ok(m, 'Debe existir el checkbox autoSyncSapCheck');
   assert.ok(!/\bchecked\b/i.test(m[0]), 'autoSyncSapCheck no debe venir marcado por defecto');
