@@ -198,6 +198,18 @@ html[data-ui="tremor"] .moncon-modules-item.is-active i { color: var(--mp-accent
 /* Título de página de cada cabecera React */
 html[data-ui="tremor"] .tr-cabecera .hdr-titulo-largo { font-weight: 400; }
 
+/* Avisos (toasts) de js/ui.js: ui.js los arma con bg-white / text-slate fijos. En oscuro: superficie elevada
+   Tremor (gray-900), borde gray-700, título gray-400, texto gray-50 y el cuadro del ícono teñido por tono. */
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast] { background: var(--mp-surface-elevated); border-color: #374151; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast] > div > p:first-child { color: var(--mp-text-muted); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast] > div > p + p { color: var(--mp-text); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast] > button { color: var(--mp-text-muted); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast] > button:hover { color: var(--mp-text); background: #1f2937; }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="success"] > span.rounded-lg { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="info"] > span.rounded-lg { background: rgba(59, 130, 246, 0.12); color: #93c5fd; border-color: rgba(59, 130, 246, 0.4); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="warning"] > span.rounded-lg { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
+html[data-ui="tremor"].dark #monconToasts > [data-ui-toast-tone="error"] > span.rounded-lg { background: rgba(244, 63, 94, 0.12); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
+
 /* ---------------------------------------------------------------- Login (#authGate de js/auth.js) — solo visual */
 html[data-ui="tremor"] #authGate { background: var(--mp-bg) !important; color: var(--mp-text); }
 html[data-ui="tremor"] #authGate .ag-scene { background: var(--mp-bg) !important; }
