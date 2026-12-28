@@ -40,7 +40,8 @@ export default defineConfig({
         // Tanda 1 (pantallas chicas). Nombres distintos de los módulos de js/ (js/orbitas.js…) para que
         // cada ?v= sea de un solo archivo (las versiones se revisan por nombre de archivo).
         arbol: resolve(RAIZ, 'src/paginas/arbol.tsx'),
-        harneros: resolve(RAIZ, 'src/paginas/harneros.tsx')
+        harneros: resolve(RAIZ, 'src/paginas/harneros.tsx'),
+        'prueba-dynamox': resolve(RAIZ, 'src/paginas/prueba-dynamox.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],
