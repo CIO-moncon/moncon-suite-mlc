@@ -41,7 +41,8 @@ export default defineConfig({
         // cada ?v= sea de un solo archivo (las versiones se revisan por nombre de archivo).
         arbol: resolve(RAIZ, 'src/paginas/arbol.tsx'),
         harneros: resolve(RAIZ, 'src/paginas/harneros.tsx'),
-        'prueba-dynamox': resolve(RAIZ, 'src/paginas/prueba-dynamox.tsx')
+        'prueba-dynamox': resolve(RAIZ, 'src/paginas/prueba-dynamox.tsx'),
+        fichas: resolve(RAIZ, 'src/paginas/fichas.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import { resolverLimitesVibracionEquipo, limitesVibracionEquipo, normalizarLimitesIsoEquipo, evaluarVibracionIso } from '../js/umbrales-norma.js';
 import { puedeEditarLimitesEquipo, prepararCambioLimites, guardarLimitesEquipo } from '../js/limites-equipo-core.js';
 
@@ -106,7 +107,7 @@ test('JS y Python resuelven los mismos límites con y sin limitesIsoEquipo', { s
 
 test('la ficha técnica edita los umbrales con rol, confirmación y auditoría; las reglas lo exigen', () => {
   const js = readFileSync(path.join(RAIZ, 'js/fichas-equipo.js'), 'utf8');
-  const html = readFileSync(path.join(RAIZ, 'fichas-equipo.html'), 'utf8');
+  const html = marcadoPagina('fichas-equipo.html');
   assert.match(html, /id="limEquipoSeccion"/);
   assert.match(html, /src="\.\/js\/audit\.js\?v=/);
   assert.match(js, /guardarLimitesEquipo\(\{/);
