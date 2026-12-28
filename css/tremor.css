@@ -1179,6 +1179,41 @@ html[data-ui="tremor"] #impResumenLote { margin-bottom: 0; }
 html[data-ui="tremor"].dark #impResumenLote.bg-slate-50 { background-color: rgba(17, 24, 39, 0.5); border-color: #1f2937; color: #d1d5db; }
 html[data-ui="tremor"].dark #impResumenLote.bg-emerald-50 { background-color: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.30); color: #a7f3d0; }
 
+/* ---------------------------------------------------------------- Tanda 3: carga de Excel centralizada
+   Como en main (regla de la hoja de skins de main): los botones de carga marcados .moncon-oculto-importar no se muestran;
+   los Excel se suben en importar.html. El <input type="file"> y su id siguen en el marcado. */
+html[data-ui="tremor"] body :is(label, button, a, div, section).moncon-oculto-importar { display: none !important; }
+
+/* ---------------------------------------------------------------- Control de ciclos */
+/* js/ciclos.js escribe el consolidado, el historial y la proyección con clases slate (modo oscuro en 4c). */
+html[data-ui="tremor"] .tr-ciclos input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+/* Pestañas Consolidado / Historial / Proyección (js/ciclos.js les reescribe la clase): en una fila, con desplazamiento horizontal en móvil como en main. */
+html[data-ui="tremor"] .tr-ciclos .mp-tabs { max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
+html[data-ui="tremor"] .tr-ciclos .mp-tabs > button { flex-shrink: 0; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- Sensores Dynamox */
+/* Filtros rápidos (.quick-pill + is-active que alterna js/dynamox.js) y recuadro de carga (.dropzone-dynamox + is-dragover). */
+html[data-ui="tremor"] .quick-pill { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+html[data-ui="tremor"] .quick-pill.is-active, html[data-ui="tremor"].dark .quick-pill.is-active { background-color: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; box-shadow: none; }
+html[data-ui="tremor"] .quick-pill.is-active i { color: #ffffff !important; }
+html[data-ui="tremor"] .dropzone-dynamox { transition: border-color 0.18s ease, background-color 0.18s ease; }
+html[data-ui="tremor"] .dropzone-dynamox.is-dragover { border-color: #3b82f6 !important; background-color: rgba(59, 130, 246, 0.06) !important; }
+
+/* ---------------------------------------------------------------- Análisis de aceite */
+/* Campos de valores (.val-input) y severidad por celda (.sev-*) que escribe js/analisis-aceite.js. */
+html[data-ui="tremor"] .val-input { width: 78px; text-align: center; font-variant-numeric: tabular-nums; }
+html[data-ui="tremor"] .sev-normal { background: #ecfdf5 !important; color: #047857 !important; border-color: #6ee7b7 !important; }
+html[data-ui="tremor"] .sev-precaucion { background: #f0f9ff !important; color: #0369a1 !important; border-color: #7dd3fc !important; }
+html[data-ui="tremor"] .sev-alerta { background: #fffbeb !important; color: #b45309 !important; border-color: #fcd34d !important; font-weight: 700; }
+html[data-ui="tremor"] .sev-critico { background: #fff1f2 !important; color: #be123c !important; border-color: #fda4af !important; font-weight: 800; }
+html[data-ui="tremor"].dark .sev-normal { background: rgba(52, 211, 153, 0.10) !important; color: #6ee7b7 !important; border-color: rgba(52, 211, 153, 0.35) !important; }
+html[data-ui="tremor"].dark .sev-precaucion { background: rgba(56, 189, 248, 0.10) !important; color: #7dd3fc !important; border-color: rgba(56, 189, 248, 0.35) !important; }
+html[data-ui="tremor"].dark .sev-alerta { background: rgba(251, 191, 36, 0.10) !important; color: #fcd34d !important; border-color: rgba(251, 191, 36, 0.35) !important; }
+html[data-ui="tremor"].dark .sev-critico { background: rgba(248, 113, 113, 0.12) !important; color: #fda4af !important; border-color: rgba(248, 113, 113, 0.35) !important; }
+
+/* ---------------------------------------------------------------- Centro de operaciones 360° */
+html[data-ui="tremor"] .score-ring { font-variant-numeric: tabular-nums; }
+
 /* ============================================================================
    4c. Modo oscuro para el HTML que escriben los módulos sin migrar
    (usan la paleta clara slate/rose/amber; aquí se llevan a la paleta Tremor oscura).
@@ -1228,6 +1263,12 @@ html[data-ui="tremor"].dark .tr-legado :is([class*="text-emerald-800/"], [class*
 html[data-ui="tremor"].dark .tr-legado :is([class*="text-rose-800/"], [class*="text-rose-900/"]) { color: #fecaca !important; }
 html[data-ui="tremor"].dark .tr-legado :is([class*="text-purple-800/"], [class*="text-purple-900/"]) { color: #ddd6fe !important; }
 html[data-ui="tremor"]:not(.dark) .tr-legado .bg-slate-100:is(.text-slate-500, .text-slate-400) { color: #4b5563; }
+/* Fondos claros con transparencia que escriben los módulos (bg-white/80 de las tarjetas de área de js/ciclos.js, bg-blue-50/40
+   de la seleccionada, bordes slate-200/70): en oscuro, la superficie y el borde Tremor. */
+html[data-ui="tremor"].dark .tr-legado [class*="bg-white/"] { background-color: var(--mp-surface) !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="bg-blue-50/"], [class*="bg-sky-50/"]) { background-color: rgba(96, 165, 250, 0.10) !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="bg-slate-50/"], [class*="bg-slate-100/"]) { background-color: var(--mp-surface-2) !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="border-slate-200/"], [class*="border-slate-300/"]) { border-color: var(--mp-border) !important; }
 
 /* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
    · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;

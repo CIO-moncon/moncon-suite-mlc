@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { esPaginaTremor } from './marcado-paginas.mjs';
+import { esPaginaTremor, marcadoPagina } from './marcado-paginas.mjs';
 import {
   FASES_DIA,
   MODOS_TEMA,
@@ -187,7 +187,7 @@ test('Etapa 4: todas las páginas HTML enlazan tema-dia y tarjetas; vistas densa
     'mapa-planta.html'
   ];
   for (const pag of vistasDensas) {
-    const html = fs.readFileSync(pag, 'utf8');
+    const html = marcadoPagina(pag);
     assert.ok(
       /<main[^>]*data-zona-datos="neutra"/.test(html),
       `${pag} debe marcar <main data-zona-datos="neutra"> según punto 48`

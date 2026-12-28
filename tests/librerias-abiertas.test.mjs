@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 
 const leer = (f) => fs.readFileSync(f, 'utf8');
 
@@ -78,5 +79,6 @@ test('presentación semanal: PptxGenJS (MIT) bajo demanda, solo lectura, datos p
   assert.doesNotMatch(ui, /\b(set|update|push|remove)\(/, 'no escribe en Firebase');
   assert.match(ui, /loadVendor\('pptxgen'\)/);
   assert.match(leer('js/vendor-loader.js'), /pptxgenjs@4\.0\.1\/dist\/pptxgen\.bundle\.js/);
-  assert.match(leer('ciclos.html'), /onclick="abrirPresentacionSemanal\(\)"/);
+  // ciclos.html (React + Tremor): el botón llama a la misma función global (onclick de main → onClick)
+  assert.match(marcadoPagina('ciclos.html'), /onClick=\{\(\) => w\.abrirPresentacionSemanal\(\)\}/);
 });

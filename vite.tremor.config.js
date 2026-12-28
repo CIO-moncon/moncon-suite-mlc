@@ -47,7 +47,8 @@ export default defineConfig({
         'usuarios-ui': resolve(RAIZ, 'src/paginas/usuarios-ui.tsx'),
         'importar-ui': resolve(RAIZ, 'src/paginas/importar-ui.tsx'),
         'paradas-ui': resolve(RAIZ, 'src/paginas/paradas-ui.tsx'),
-        'biblioteca-ui': resolve(RAIZ, 'src/paginas/biblioteca-ui.tsx')
+        'biblioteca-ui': resolve(RAIZ, 'src/paginas/biblioteca-ui.tsx'),
+        'ciclos-ui': resolve(RAIZ, 'src/paginas/ciclos-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],
