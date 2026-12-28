@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-28c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-28b';
+import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-report.js?v=2026-12-28e';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-26d';
-import { filtrarParaPdf, opcionesPdfHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-26c';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-28a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-26a';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-26a';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
@@ -2216,6 +2216,10 @@ function normalizeFinding(raw) {
   };
 }
 
+function avisarFaseHallazgos(fase, datos = {}) {
+  try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }
+}
+
 function handleImportFile(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -2230,7 +2234,9 @@ function handleImportFile(event) {
           : (imported && Array.isArray(imported.findings) ? imported.findings : null);
 
         if (!arr) {
-          notifyUser('El JSON debe contener un arreglo de hallazgos (o { "findings": [...] }).');
+          const msg = 'El JSON debe contener un arreglo de hallazgos (o { "findings": [...] }).';
+          notifyUser(msg);
+          avisarFaseHallazgos('error', { texto: msg });
           return;
         }
 
@@ -2256,8 +2262,13 @@ function handleImportFile(event) {
         renderAll();
         await syncEquiposToCiclos([...affected]);
         notifyUser(`Respaldo JSON importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
+        avisarFaseHallazgos('guardado', {
+          resumen: { leidos: arr.length, nuevos: added, actualizados: 0, yaEstaban: skipped, sinCambios: added === 0, equipos: [...affected] }
+        });
       } catch (err) {
-        notifyUser('Error al leer JSON: ' + err.message);
+        const msg = 'Error al leer JSON: ' + err.message;
+        notifyUser(msg);
+        avisarFaseHallazgos('error', { texto: msg });
       }
     };
     reader.readAsText(file);
@@ -2266,6 +2277,7 @@ function handleImportFile(event) {
     reader.onload = async function(e) {
       try {
         const data = new Uint8Array(e.target.result);
+        avisarFaseHallazgos('paso', { texto: `Leyendo hallazgos de «${file.name}»…`, fraccion: 0.35 });
         await ensureXLSX();
         const wb = await leerLibroExcel(e.target.result, { type: 'array', cellDates: true });
         const normHdr = (v) => String(v == null ? '' : v)
@@ -2314,7 +2326,9 @@ function handleImportFile(event) {
         }
         const matrix = bestMatrix.length ? bestMatrix : fallbackMatrix;
         if (!matrix.length || matrix.length < 2) {
-          notifyUser('No se encontraron filas con datos en el archivo Excel de hallazgos.', 'warning');
+          const msg = 'No se encontraron filas con datos en el archivo Excel de hallazgos.';
+          notifyUser(msg, 'warning');
+          avisarFaseHallazgos('error', { texto: msg });
           return;
         }
         const headerToks = (matrix[bestHeaderIdx] || []).map(normHdr);
@@ -2374,7 +2388,9 @@ function handleImportFile(event) {
         }
 
         if (added === 0 && yaExistian === 0 && skipped > 0) {
-          notifyUser(`No se encontraron filas válidas en "${file.name}" (${skipped} omitidas: revisa que existan columnas Equipo MH y Descripción).`, 'warning');
+          const msg = `No se encontraron filas válidas en "${file.name}" (${skipped} omitidas: revisa que existan columnas Equipo MH y Descripción).`;
+          notifyUser(msg, 'warning');
+          avisarFaseHallazgos('error', { texto: msg });
           return;
         }
         saveFindings();
@@ -2382,8 +2398,20 @@ function handleImportFile(event) {
         renderAll();
         await syncEquiposToCiclos([...affected]);
         notifyUser(`Excel importado: ${textoResumenImportacion({ nuevas: added, yaExistian })}${skipped ? `, ${skipped} filas inválidas (sin MH o sin descripción)` : ''}.`);
+        avisarFaseHallazgos('guardado', {
+          resumen: {
+            leidos: added + yaExistian,
+            nuevos: added,
+            actualizados: 0,
+            yaEstaban: yaExistian,
+            sinCambios: added === 0,
+            equipos: [...affected]
+          }
+        });
       } catch (err) {
-        notifyUser('Error al leer Excel: ' + err.message);
+        const msg = 'Error al leer Excel: ' + err.message;
+        notifyUser(msg);
+        avisarFaseHallazgos('error', { texto: msg });
       }
     };
     reader.readAsArrayBuffer(file);
@@ -2428,7 +2456,11 @@ const SEV_TXT_PDF = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Media' };
 
 function leerSeleccionPdf() {
   const periodo = (document.querySelector('input[name="pdfSelPeriodo"]:checked') || {}).value || 'todos';
+  const formato = (document.querySelector('input[name="pdfSelFormato"]:checked') || {}).value || 'visual';
+  const respEl = document.getElementById('pdfSelResponsable');
   return {
+    formato,
+    responsable: respEl ? respEl.value.trim() : '',
     periodo,
     fecha: document.getElementById('pdfSelFecha').value,
     desde: document.getElementById('pdfSelDesde').value,
@@ -2440,6 +2472,8 @@ function leerSeleccionPdf() {
 
 function pintarListaPdf() {
   const sel = leerSeleccionPdf();
+  const respBox = document.getElementById('pdfSelRespBox');
+  if (respBox) respBox.classList.toggle('hidden', sel.formato !== 'visual');
   const fechaBox = document.getElementById('pdfSelFechaBox');
   const rangoBox = document.getElementById('pdfSelRangoBox');
   fechaBox.classList.toggle('hidden', !(sel.periodo === 'dia' || sel.periodo === 'semana'));
@@ -2517,12 +2551,18 @@ function exportPdfReport() {
   const hoy = document.getElementById('todayRefInput').value || todayISO();
   const fecha = document.getElementById('pdfSelFecha');
   if (!fecha.value) fecha.value = hoy;
+  const respEl = document.getElementById('pdfSelResponsable');
+  if (respEl && !respEl.value) {
+    const perfil = window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre;
+    const eqDefault = window.CONFIG_PLANTA && window.CONFIG_PLANTA.identidad && window.CONFIG_PLANTA.identidad.equipo;
+    respEl.value = perfil || eqDefault || '';
+  }
   pintarListaPdf();
   document.getElementById('pdfSelModal').classList.remove('hidden');
 }
 
-// Foto → JPEG recortado a 4:3 y achicado, para que el PDF pese poco.
-async function fotoAJpegPdf(src, anchoPx) {
+// Foto → JPEG recortado y achicado (cover-fit), para que el PDF pese poco y sin deformar.
+async function fotoAJpegPdf(src, anchoPx, ratio = 0.75) {
   let fuente;
   if (/^data:/i.test(src)) {
     fuente = await new Promise((resolve, reject) => {
@@ -2546,7 +2586,7 @@ async function fotoAJpegPdf(src, anchoPx) {
   const h0 = fuente.naturalHeight || fuente.height;
   if (!w0 || !h0) throw new Error('imagen vacía');
   const W = anchoPx;
-  const H = Math.round(anchoPx * 0.75);
+  const H = Math.round(anchoPx * ratio);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -2554,16 +2594,16 @@ async function fotoAJpegPdf(src, anchoPx) {
   const esc = Math.max(W / w0, H / h0);
   ctx.drawImage(fuente, (W - w0 * esc) / 2, (H - h0 * esc) / 2, w0 * esc, h0 * esc);
   if (typeof fuente.close === 'function') fuente.close();
-  return canvas.toDataURL('image/jpeg', 0.72);
+  return canvas.toDataURL('image/jpeg', 0.76);
 }
 
-async function cargarFotosPdf(items, anchoPx) {
+async function cargarFotosPdf(items, anchoPx, ratio = 0.75) {
   const out = items.map((it) => ({ caption: it.caption, tone: it.tono, dataUrl: null }));
   let i = 0;
   const trabajador = async () => {
     while (i < items.length) {
       const k = i++;
-      try { out[k].dataUrl = await fotoAJpegPdf(items[k].fuente, anchoPx); } catch (err) { console.warn('Foto para PDF:', err); }
+      try { out[k].dataUrl = await fotoAJpegPdf(items[k].fuente, anchoPx, ratio); } catch (err) { console.warn('Foto para PDF:', err); }
     }
   };
   await Promise.all([trabajador(), trabajador(), trabajador(), trabajador()]);
@@ -2578,12 +2618,52 @@ async function generarPdfSeleccion() {
   btn.disabled = true;
   try {
     const hoy = document.getElementById('todayRefInput').value || todayISO();
+    const conFotos = document.getElementById('pdfSelFotos');
+
+    if (sel.formato === 'visual') {
+      const identidad = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.identidad) || {};
+      const ubi = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.ubicacion) || {};
+      const ubicacionTxt = [ubi.zona || ubi.region || 'Valle de Huasco', identidad.unidad || 'CMP'].filter(Boolean).join(' | ');
+      const deck = prepararLaminasHallazgosVisual(elegidos, {
+        hoy,
+        sel,
+        responsable: sel.responsable || identidad.equipo || 'Equipo Monitoreo de Condiciones',
+        organizacion: identidad.organizacion || 'CPF Ingeniería Ltda',
+        planta: identidad.planta || identidad.faena || 'Mina Los Colorados',
+        ubicacion: ubicacionTxt
+      });
+      if (conFotos && conFotos.checked) {
+        const tarjetasConFoto = deck.laminas.flatMap((l) => l.tarjetas).filter((t) => t.fotoUrl);
+        if (tarjetasConFoto.length) {
+          btn.textContent = `Cargando ${tarjetasConFoto.length} foto(s)…`;
+          const unicas = Array.from(new Set(tarjetasConFoto.map((t) => t.fotoUrl)));
+          const mapa = new Map();
+          let i = 0;
+          const worker = async () => {
+            while (i < unicas.length) {
+              const url = unicas[i++];
+              try {
+                // Proporción exacta de la caja de foto en tarjeta 16:9 (42 × 26.9 mm → 0.64)
+                mapa.set(url, await fotoAJpegPdf(url, 640, 0.64));
+              } catch (err) {
+                console.warn('Foto para presentación PDF:', err);
+              }
+            }
+          };
+          await Promise.all([worker(), worker(), worker(), worker()]);
+          tarjetasConFoto.forEach((t) => { t.fotoDataUrl = mapa.get(t.fotoUrl) || null; });
+        }
+      }
+      closeModal('pdfSelModal');
+      await generateHallazgosDeckPdf(deck);
+      return;
+    }
+
     const opciones = opcionesPdfHallazgos(elegidos, {
       hoy,
       sel,
       etiquetaOrigen: (f) => origenLabel(f.origen || 'TERRENO')
     });
-    const conFotos = document.getElementById('pdfSelFotos');
     if (conFotos && conFotos.checked) {
       const plan = planFotos(elegidos);
       if (plan.items.length) {

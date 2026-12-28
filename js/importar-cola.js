@@ -127,6 +127,16 @@ function seguirFasesGenericas(modulo, nombre) {
     const d = ev.detail || {};
     clearTimeout(espera);
     clearTimeout(esperaCancelMapeo);
+    if (d.fase === 'paso') {
+      if (fase === 'leyendo' || fase === 'preparando' || fase === 'guardando') {
+        prog('paso', { texto: d.texto, fraccion: d.fraccion });
+      }
+      return;
+    }
+    if (d.fase === 'duplicado') {
+      terminar('terminar', { resumen: { sinCambios: true, texto: d.texto || 'Ya estaba importado (sin cambios).' } });
+      return;
+    }
     if (d.fase === 'vista-previa') { fase = 'vista'; prog('paso', { texto: 'Revisa la vista previa y confirma.', fraccion: 0.5 }); }
     else if (d.fase === 'cancelado') {
       if (d.sinCambios) {
@@ -156,7 +166,7 @@ function seguirFasesGenericas(modulo, nombre) {
     new MutationObserver((muts) => {
       muts.forEach((m) => m.addedNodes.forEach((n) => {
         if (fin || !(n instanceof HTMLElement)) return;
-        if (fase !== 'leyendo') return;
+        if (fase !== 'leyendo' && fase !== 'preparando') return;
         const texto = (n.textContent || '').replace(/\s+/g, ' ').trim();
         if (!texto) return;
         if (/modo edici[oó]n|se us[oó] la fecha programada|cargando|leyendo/i.test(texto)) return;
@@ -164,19 +174,20 @@ function seguirFasesGenericas(modulo, nombre) {
         if (/ya fue importado/i.test(texto)) {
           clearTimeout(espera);
           espera = setTimeout(() => {
-            if (fase !== 'leyendo') return;
+            if (fase !== 'leyendo' && fase !== 'preparando') return;
             terminar('terminar', { resumen: { sinCambios: true, texto: 'Ya estaba importado (sin cambios).' } });
           }, 900);
           return;
         }
         const clase = String(n.className || '');
+        const tono = String((n.dataset && n.dataset.uiToastTone) || '').toLowerCase();
         const esTerminalError = /no se encontraron|no se pudo|el archivo no contiene|solo lectura|no tiene suficientes filas|sin hojas|sin tablas|sin c[oó]digo mh/i.test(texto);
-        const esTonoAlerta = /\b(error|rose|red|danger|warn|amber)\b/i.test(clase) || /error|no se|inv[aá]lid/i.test(texto);
+        const esTonoAlerta = tono === 'error' || tono === 'warning' || /\b(error|rose|red|danger|warn|amber)\b/i.test(clase) || /error|no se|inv[aá]lid/i.test(texto);
         const esFinalExito = /excel importado|importaci[oó]n completada|carga completa|registros nuevos|sin lecturas nuevas ni cambios|reporte sap importado|reporte dynamox importado|carga autom[aá]tica/i.test(texto);
         if (!esTerminalError && !esFinalExito && !esTonoAlerta) return;
         clearTimeout(espera);
         espera = setTimeout(() => {
-          if (fase !== 'leyendo') return;
+          if (fase !== 'leyendo' && fase !== 'preparando') return;
           const malo = esTerminalError || (esTonoAlerta && !esFinalExito);
           terminar(malo ? 'error' : 'terminar', malo ? { texto } : { resumen: { texto } });
         }, 1800);
@@ -312,9 +323,16 @@ async function entregarArchivoPendiente() {
   const input = document.getElementById(MODULOS_IMPORTACION[modulo].input);
   if (!input) return;
 
+  const tUi = Date.now();
+  while (!window.MonconUI && Date.now() - tUi < 3000) await esperar(100);
   const ui = window.MonconUI;
   const rol = String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
   const puedeEditar = rol === 'administrador' || rol === 'analista';
+  if (!puedeEditar && EMBEBIDO) {
+    for (const it of lote) await quitarDeCola(it.id).catch(() => {});
+    avisarPadre({ tipo: 'progreso', accion: 'error', texto: 'Tu perfil es de solo lectura. No puedes importar archivos.' });
+    return;
+  }
   if (puedeEditar && ui && typeof ui.isEditMode === 'function' && !ui.isEditMode() && typeof ui.setEditMode === 'function') {
     ui.setEditMode(true);
   }

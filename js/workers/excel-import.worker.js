@@ -48,7 +48,15 @@ self.onmessage = async (event) => {
     }
 
     const data = new Uint8Array(buffer);
-    const workbook = XLSX.read(data, { type: 'array', cellDates: Boolean(cellDates), raw: Boolean(raw), cellNF: true });
+    const workbook = XLSX.read(data, {
+      type: 'array',
+      cellDates: Boolean(cellDates),
+      raw: Boolean(raw),
+      cellNF: true,
+      cellFormula: false,
+      cellStyles: false,
+      cellHTML: false
+    });
     const fecha1904 = pasarLibroA1900(workbook);
     const sheets = {};
     for (const name of workbook.SheetNames) {

@@ -58,7 +58,7 @@ test('el PDF toma los colores de la barra y el acento de la página', () => {
   assert.deepEqual(p.accent, [59, 110, 143]);
   // Barra clara (no sirve para texto blanco): vuelve a la paleta fija.
   const fija = paletaDesdePagina((n) => ({ '--mp-header-bg': '#ffffff' })[n]);
-  assert.deepEqual(fija.navy, [29, 29, 31]);
+  assert.deepEqual(fija.navy, [11, 27, 107]);
   // Acento muy claro: usa el color de la barra.
   const p2 = paletaDesdePagina((n) => ({ '--mp-header-bg': '#111827', '--mp-accent': '#9cc3dc' })[n]);
   assert.deepEqual(p2.accent, [17, 24, 39]);
@@ -83,4 +83,85 @@ test('fotos según la cantidad: pocos grandes, muchos en miniatura', () => {
   assert.equal(muchos.columnas, 4); assert.equal(muchos.items.length, 48); assert.equal(muchos.recortadas, true);
   assert.equal(muchos.items[0].fuente, 't0-0');
   assert.equal(planFotos([{ id: 'x', equipo: 'MH1' }]).items.length, 0);
+});
+
+import fs from 'node:fs';
+import {
+  formatearFechaLargaCL,
+  normalizarEtiquetaAreaPdf,
+  prepararLaminasHallazgosVisual
+} from '../js/hallazgos-pdf-core.js';
+
+test('presentación visual 16:9: fechas largas, áreas y armado de láminas 2×3', () => {
+  assert.equal(formatearFechaLargaCL('2026-12-28'), '28 de Diciembre | 2026');
+  assert.equal(normalizarEtiquetaAreaPdf('AR52'), 'ÁREA 52');
+  assert.equal(normalizarEtiquetaAreaPdf('AREA 82'), 'ÁREA 82');
+  assert.equal(normalizarEtiquetaAreaPdf('55'), 'ÁREA 55');
+  assert.equal(normalizarEtiquetaAreaPdf('SSEE'), 'SSEE');
+
+  const dia1 = Array.from({ length: 8 }, (_, i) => ({
+    id: `d1-${i}`,
+    equipo: `MH27${10 + i}`,
+    area: 'AR52',
+    componente: `Polín C-${i + 1}`,
+    tecnica: 'Inspección Visual',
+    severidad: i === 7 ? 'CRITICA' : (i === 0 ? 'MEDIA' : 'ALTA'),
+    estado: 'ACTIVO',
+    fechaDeteccion: '2026-12-21',
+    accion: 'Cambio de polín',
+    aviso: `160022${10 + i}`,
+    descripcion: `Desgaste en polín ${i + 1}`
+  }));
+  const dia2 = [
+    {
+      id: 'd2-0',
+      equipo: 'MH2705',
+      area: '54',
+      componente: 'Reductor',
+      severidad: 'ALTA',
+      estado: 'RESUELTO',
+      fechaDeteccion: '2026-12-27',
+      fechaResuelto: '2026-12-28',
+      aviso: '16009999',
+      descripcion: 'Alineación corregida'
+    }
+  ];
+
+  const deck = prepararLaminasHallazgosVisual([...dia2, ...dia1], {
+    hoy: '2026-12-28',
+    sel: { periodo: 'semana', fecha: '2026-12-27' },
+    responsable: 'Equipo Predictivo MLC',
+    organizacion: 'CPF Ingeniería Ltda',
+    planta: 'Mina Los Colorados',
+    ubicacion: 'Valle de Huasco | CMP'
+  });
+
+  assert.equal(deck.tituloPortada, 'HALLAZGOS RELEVANTES');
+  assert.equal(deck.plantaLabel, 'Planta Mina Los Colorados');
+  assert.equal(deck.periodoPortada, 'SEMANA 52');
+  assert.equal(deck.totalHallazgos, 9);
+  assert.equal(deck.totalCriticos, 1);
+  assert.equal(deck.totalResueltos, 1);
+  assert.equal(deck.laminas.length, 3); // 2026-12-21 (6 + 2) y 2026-12-27 (1)
+  assert.equal(deck.laminas[0].fechaTexto, '21-12-2026');
+  assert.equal(deck.laminas[0].paginaDia, 1);
+  assert.equal(deck.laminas[0].totalPaginasDia, 2);
+  assert.equal(deck.laminas[0].tarjetas.length, 6);
+  assert.equal(deck.laminas[0].tarjetas[0].criticidadLabel, 'CRITICIDAD CRÍTICA');
+  assert.equal(deck.laminas[0].tarjetas[0].areaLabel, 'ÁREA 52');
+  assert.equal(deck.laminas[0].tarjetas[0].pieAccion, 'Cambio de polín: 16002217');
+  assert.equal(deck.laminas[1].tarjetas.length, 2);
+  assert.equal(deck.laminas[2].tarjetas[0].criticidadLabel, 'RESUELTO');
+  assert.equal(deck.laminas[2].tarjetas[0].areaLabel, 'ÁREA 54');
+  assert.match(deck.fileName, /^MONCON_Hallazgos-Visual_.*_2026-12-28\.pdf$/);
+});
+
+test('presentación visual cableada en pdf-report.js, hallazgos.js y modal', () => {
+  assert.match(fs.readFileSync('js/pdf-report.js', 'utf8'), /export async function generateHallazgosDeckPdf/);
+  const h = fs.readFileSync('js/hallazgos.js', 'utf8');
+  assert.match(h, /generateHallazgosDeckPdf/);
+  assert.match(h, /prepararLaminasHallazgosVisual/);
+  const ui = fs.readFileSync('src/paginas/hallazgos-secciones.tsx', 'utf8');
+  assert.match(ui, /name="pdfSelFormato"/);
+  assert.match(ui, /id="pdfSelResponsable"/);
 });

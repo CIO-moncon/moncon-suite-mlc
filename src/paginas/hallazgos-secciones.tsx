@@ -657,7 +657,18 @@ export function Modales() {
         </h3>
         <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('pdfSelModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">Elige el período (por fecha de detección), el estado y la severidad. Después marca o desmarca los hallazgos que quieres en el informe.</p>
+      <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">Elige el formato, el período (por fecha de detección), el estado y la severidad. Después marca o desmarca los hallazgos que quieres en el informe.</p>
+      <fieldset className="space-y-2">
+        <legend className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Formato del PDF</legend>
+        <div className="flex flex-wrap gap-3 text-xs text-gray-700 dark:text-gray-300">
+          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="visual" defaultChecked /> Presentación visual (16:9 con tarjetas y fotos)</label>
+          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="corporativo" /> Informe corporativo (tablas A4)</label>
+        </div>
+        <div id="pdfSelRespBox">
+          <label htmlFor="pdfSelResponsable" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Responsable / Analista (portada y pie)</label>
+          <input type="text" id="pdfSelResponsable" placeholder="Ej: Equipo Monitoreo de Condiciones · MLC" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-50" />
+        </div>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Período</legend>
         <div className="flex flex-wrap gap-3 text-xs text-gray-700 dark:text-gray-300">

@@ -82,3 +82,53 @@ test('import-ui.js: soporte tecla Escape, foco inicial y chips de equipos afecta
   assert.match(src, /Equipos afectados:/);
   assert.match(src, /foco\.focus\(\)/);
 });
+
+test('import-incremental.js: clavesDelNodo para listas grandes, fallback de worker, timeout duplicado y fases reales', () => {
+  const src = leer('js/import-incremental.js');
+  assert.match(src, /import \{ clavesDelNodo \} from '\.\/archivos-subidos\.js/);
+  assert.match(src, /clavesDelNodo\(nodo, \{ timeoutMs: 15000 \}\)/);
+  assert.match(src, /async function leerExcelEnHiloPrincipal/);
+  assert.match(src, /RESPALDO_WORKER_MS = 25000/);
+  assert.match(src, /Tiempo agotado verificando duplicado/);
+  assert.match(src, /export function avisarFaseImport/);
+  assert.match(src, /Descargando índice de registros existentes/);
+  assert.match(src, /Comparando \$\{items\.length\.toLocaleString\('es-CL'\)\} filas/);
+  assert.match(src, /Guardando lote \$\{idx \+ 1\} de \$\{lotes\.length\}/);
+
+  const worker = leer('js/workers/excel-import.worker.js');
+  assert.match(worker, /cellFormula: false/);
+  assert.match(worker, /cellStyles: false/);
+  assert.match(worker, /cellHTML: false/);
+});
+
+test('importar-cola.js: maneja fases paso y duplicado, lee dataset.uiToastTone y cubre fase preparando', () => {
+  const src = leer('js/importar-cola.js');
+  assert.match(src, /if \(d\.fase === 'paso'\)/);
+  assert.match(src, /if \(d\.fase === 'duplicado'\)/);
+  assert.match(src, /n\.dataset && n\.dataset\.uiToastTone/);
+  assert.match(src, /fase !== 'leyendo' && fase !== 'preparando'/);
+  assert.match(src, /if \(!puedeEditar && EMBEBIDO\)/);
+});
+
+test('importar.js: botón cancelar #impCancelar, watchdog de inactividad y sin tarjeta flotante duplicada', () => {
+  const src = leer('js/importar.js');
+  assert.match(src, /impCancelar/);
+  assert.match(src, /INACTIVIDAD_MS = 90000/);
+  assert.match(src, /vigilanteActividad/);
+  assert.doesNotMatch(src, /iniciarProgreso\(/);
+  const ui = leer('src/paginas/importar-ui.tsx');
+  assert.match(ui, /id="impCancelar"/);
+});
+
+test('ciclos.js, control-sap.js, dynamox.js y hallazgos.js emiten moncon-import-fase en errores, duplicados y guardado', () => {
+  for (const p of ['js/ciclos.js', 'js/control-sap.js', 'js/dynamox.js']) {
+    const src = leer(p);
+    assert.match(src, /avisarFaseImport\('error'/, `${p} debe emitir error`);
+  }
+  assert.match(leer('js/ciclos.js'), /avisarFaseImport\('duplicado'/);
+  assert.match(leer('js/control-sap.js'), /avisarFaseImport\('duplicado'/);
+  assert.match(leer('js/dynamox.js'), /avisarFaseImport\('guardado'/);
+  const h = leer('js/hallazgos.js');
+  assert.match(h, /avisarFaseHallazgos\('error'/);
+  assert.match(h, /avisarFaseHallazgos\('guardado'/);
+});

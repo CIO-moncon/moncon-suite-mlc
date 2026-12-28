@@ -45,8 +45,20 @@ SIN_INFO = "s/i"
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
          "octubre", "noviembre", "diciembre"]
 # Paleta del PDF corporativo (js/pdf-report.js → PDF_HEX).
-HEX = {"navy": "#1d1d1f", "text": "#334155", "muted": "#636366", "line": "#E2E8F0", "soft": "#F5F5F7",
-       "critical": "#C62828", "warning": "#B45309", "normal": "#047857", "info": "#0369A1", "sky": "#a1a1a6"}
+HEX = {
+    "navy": "#0B1B6B",
+    "accent": "#CC181E",
+    "text": "#334155",
+    "muted": "#64748B",
+    "line": "#CBD5E1",
+    "soft": "#F5F7FB",
+    "navySoft": "#E6ECF7",
+    "critical": "#B91C1C",
+    "warning": "#B45309",
+    "normal": "#047857",
+    "info": "#0B1B6B",
+    "sky": "#DDE4F0",
+}
 ESTADOS_CERRADOS = {"RESUELTO", "CERRADO", "MITIGADO", "ATENDIDO", "EJECUTADO", "NORMALIZADO", "DESCARTADO"}
 RUTAS = {
     "activos": "activos_criticos",
@@ -444,6 +456,9 @@ def generar_pdf(r: dict[str, Any], ruta: str, origen: str) -> str:
         canv.saveState()
         canv.setFillColor(C["navy"])
         canv.rect(0, H - 34 * mm, W, 34 * mm, stroke=0, fill=1)
+        canv.setFillColor(C["accent"])
+        canv.rect(0, H - 34 * mm, 4 * mm, 34 * mm, stroke=0, fill=1)
+        canv.rect(0, H - 35.2 * mm, W, 1.2 * mm, stroke=0, fill=1)
         if os.path.exists(LOGO):
             canv.setFillColor(colors.white)
             canv.roundRect(M, H - 27 * mm, 30 * mm, 20 * mm, 2 * mm, stroke=0, fill=1)
@@ -463,9 +478,13 @@ def generar_pdf(r: dict[str, Any], ruta: str, origen: str) -> str:
         canv.saveState()
         canv.setStrokeColor(C["line"])
         canv.line(M, 14 * mm, W - M, 14 * mm)
+        canv.setFillColor(C["accent"])
+        canv.rect(W - M - 6 * mm, 13.55 * mm, 6 * mm, 0.9 * mm, stroke=0, fill=1)
         canv.setFont("Helvetica", 6.8)
         canv.setFillColor(C["muted"])
         canv.drawString(M, 10 * mm, f"Informe mensual {titulo_mes} · Emitido {emitido_txt}")
+        canv.setFont("Helvetica-Bold", 7.2)
+        canv.setFillColor(C["navy"])
         canv.drawRightString(W - M, 10 * mm, f"Página {doc.page} de {{TOTAL}}")
         canv.restoreState()
 
@@ -473,6 +492,8 @@ def generar_pdf(r: dict[str, Any], ruta: str, origen: str) -> str:
         canv.saveState()
         canv.setFillColor(C["navy"])
         canv.rect(0, H - 12 * mm, W, 12 * mm, stroke=0, fill=1)
+        canv.setFillColor(C["accent"])
+        canv.rect(0, H - 12.9 * mm, W, 0.9 * mm, stroke=0, fill=1)
         canv.setFillColor(colors.white)
         canv.setFont("Helvetica-Bold", 8.5)
         canv.drawString(M, H - 7.5 * mm, f"Informe mensual de monitoreo de condición · {titulo_mes}")

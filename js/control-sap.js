@@ -14,20 +14,21 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-28c';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
+  avisarFaseImport,
   llaveSap,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28b';
+} from './import-incremental.js?v=2026-12-28a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
@@ -872,7 +873,9 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
 async function handleExcelFile(file) {
   if (!file) return;
   if (!canEdit()) {
-    toast('Tu perfil es de solo lectura. No puedes importar reportes SAP.', 'warning');
+    const msg = 'Tu perfil es de solo lectura. No puedes importar reportes SAP.';
+    toast(msg, 'warning');
+    avisarFaseImport('error', { texto: msg });
     return;
   }
 
@@ -880,19 +883,25 @@ async function handleExcelFile(file) {
     const parsed = await parsearExcelEnWorker(file, { cellDates: false, raw: true });
     const duplicado = await verificarArchivoDuplicado(parsed.archivoSha256, 'sap');
     if (duplicado) {
-      toast(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
+      const msg = `El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`;
+      toast(msg, 'info');
+      avisarFaseImport('duplicado', { texto: `El archivo "${file.name}" ya fue importado anteriormente (sin cambios).` });
       return;
     }
 
     const { sheetName, matrix } = seleccionarMejorHojaSap(parsed);
     if (!sheetName) {
-      toast('El archivo no contiene hojas válidas.', 'error');
+      const msg = 'El archivo no contiene hojas válidas.';
+      toast(msg, 'error');
+      avisarFaseImport('error', { texto: msg });
       return;
     }
 
     if (!matrix || matrix.length < 2) {
       const totalHojas = (parsed.sheetNames || []).length;
-      toast(`No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`, 'warning');
+      const msg = `No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`;
+      toast(msg, 'warning');
+      avisarFaseImport('error', { texto: msg });
       return;
     }
 
@@ -925,7 +934,9 @@ async function handleExcelFile(file) {
     openMappingModal();
   } catch (err) {
     console.error('Error leyendo Excel SAP:', err);
-    toast('No se pudo leer el archivo. Verifica que sea .xlsx, .xls o .csv válido.', 'error');
+    const msg = 'No se pudo leer el archivo. Verifica que sea .xlsx, .xls o .csv válido.';
+    toast(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
   }
 }
 
@@ -1522,46 +1533,23 @@ function renderCharts() {
   renderConsolidadoChart(textColor, gridColor, scale, dpr);
 }
 
-function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
-  const canvas = document.getElementById('consolidadoChart');
-  if (!canvas || !window.Chart) return;
-
-  const dark = isDarkTheme();
-  const areaVal = document.getElementById('areaFilter')?.value || 'ALL';
+function buildConsolidadoChartConfig(sourceOrders, { textColor, gridColor, scale, dpr, animation = true, dark = isDarkTheme(), groupBy = consolidadoGroupBy }) {
   const buckets = new Map();
-
-  if (consolidadoGroupBy === 'area') {
-    const period = getPeriodOrders();
-    period.forEach((o) => {
-      const key = o.area || 'SIN ÁREA';
-      if (!buckets.has(key)) buckets.set(key, { prog: 0, progExec: 0, emergExec: 0 });
-      const b = buckets.get(key);
-      const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
-      if (o.tipoOrden === 'PMS_PROGRAMADO') {
-        b.prog += 1;
-        if (isExec) b.progExec += 1;
-      } else if (o.tipoOrden === 'EMERGENTE' && isExec) {
-        b.emergExec += 1;
-      }
-    });
-  } else {
-    const source = areaVal === 'ALL' ? ordersList : ordersList.filter((o) => o.area === areaVal);
-    source.forEach((o) => {
-      const key = o.semanaPlanificada || 'SIN SEM';
-      if (!buckets.has(key)) buckets.set(key, { prog: 0, progExec: 0, emergExec: 0 });
-      const b = buckets.get(key);
-      const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
-      if (o.tipoOrden === 'PMS_PROGRAMADO') {
-        b.prog += 1;
-        if (isExec) b.progExec += 1;
-      } else if (o.tipoOrden === 'EMERGENTE' && isExec) {
-        b.emergExec += 1;
-      }
-    });
-  }
+  sourceOrders.forEach((o) => {
+    const key = groupBy === 'area' ? (o.area || 'SIN ÁREA') : (o.semanaPlanificada || 'SIN SEM');
+    if (!buckets.has(key)) buckets.set(key, { prog: 0, progExec: 0, emergExec: 0 });
+    const b = buckets.get(key);
+    const isExec = o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC';
+    if (o.tipoOrden === 'PMS_PROGRAMADO') {
+      b.prog += 1;
+      if (isExec) b.progExec += 1;
+    } else if (o.tipoOrden === 'EMERGENTE' && isExec) {
+      b.emergExec += 1;
+    }
+  });
 
   let keys = Array.from(buckets.keys());
-  if (consolidadoGroupBy === 'semana') {
+  if (groupBy === 'semana') {
     keys = keys.sort((a, b) => weekSortValue(a) - weekSortValue(b) || a.localeCompare(b)).slice(-8);
   } else {
     keys = keys.sort((a, b) => ((buckets.get(b).prog + buckets.get(b).emergExec) - (buckets.get(a).prog + buckets.get(a).emergExec)));
@@ -1575,94 +1563,124 @@ function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
   const totProg = progArr.reduce((a, b) => a + b, 0);
   const totExec = progExecArr.reduce((a, b) => a + b, 0) + emergExecArr.reduce((a, b) => a + b, 0);
   const pctBadge = totProg > 0 ? `${((totExec / totProg) * 100).toFixed(1)}% vs prog.` : `${totExec} ejecutadas`;
-  setText('consolidadoSummaryBadge', `${totExec} / ${totProg} OM (${pctBadge})`);
+  const pctBadgeCL = totProg > 0 ? `${pctCL((totExec / totProg) * 100)} vs prog.` : `${totExec} ejecutadas`;
 
-  if (consolidadoChartInstance) consolidadoChartInstance.destroy();
-  consolidadoChartInstance = new window.Chart(canvas, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [
-        {
-          type: 'bar',
-          label: 'Realizado programa (OM 3*)',
-          data: progExecArr,
-          backgroundColor: dark ? '#a8a49e' : '#4a4744',
-          borderRadius: 4,
-          stack: 'ejecutado',
-          order: 2
-        },
-        {
-          type: 'bar',
-          label: 'Emergentes realizadas (OM 2*)',
-          data: emergExecArr,
-          backgroundColor: dark ? '#fb923c' : '#f59e0b',
-          borderRadius: 4,
-          stack: 'ejecutado',
-          order: 2
-        },
-        {
-          type: 'line',
-          label: 'Total programado (OM 3*)',
-          data: progArr,
-          borderColor: dark ? '#e5e7eb' : '#0f172a',
-          backgroundColor: dark ? '#e5e7eb' : '#0f172a',
-          borderWidth: 2.2 * scale,
-          borderDash: [6, 4],
-          pointRadius: 4 * scale,
-          pointHoverRadius: 6 * scale,
-          tension: 0.15,
-          fill: false,
-          order: 1
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      devicePixelRatio: dpr,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          position: 'top',
-          labels: { color: textColor, font: { size: 11 * scale, weight: '600' }, boxWidth: 12 * scale }
-        },
-        tooltip: {
-          callbacks: {
-            afterBody(items) {
-              if (!items || !items.length) return '';
-              const i = items[0].dataIndex;
-              const p = progArr[i] || 0;
-              const pe = progExecArr[i] || 0;
-              const ee = emergExecArr[i] || 0;
-              const tot = pe + ee;
-              const adh = p > 0 ? `${((pe / p) * 100).toFixed(1)}%` : '—';
-              const cap = p > 0 ? `${((tot / p) * 100).toFixed(1)}%` : '—';
-              const brecha = pe - p;
-              return [
-                `────────────────────`,
-                `Consolidado (Prog+Emerg): ${tot} OM (${cap} vs prog.)`,
-                `Adherencia pura programa: ${adh} (brecha ${brecha})`
-              ];
+  return {
+    totProg,
+    totExec,
+    pctBadge,
+    pctBadgeCL,
+    config: {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Realizado programa (OM 3*)',
+            data: progExecArr,
+            backgroundColor: dark ? '#a8a49e' : '#4a4744',
+            borderRadius: 4,
+            stack: 'ejecutado',
+            order: 2
+          },
+          {
+            type: 'bar',
+            label: 'Emergentes realizadas (OM 2*)',
+            data: emergExecArr,
+            backgroundColor: dark ? '#fb923c' : '#f59e0b',
+            borderRadius: 4,
+            stack: 'ejecutado',
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Total programado (OM 3*)',
+            data: progArr,
+            borderColor: dark ? '#e5e7eb' : '#0f172a',
+            backgroundColor: dark ? '#e5e7eb' : '#0f172a',
+            borderWidth: 2.2 * scale,
+            borderDash: [6, 4],
+            pointRadius: 4 * scale,
+            pointHoverRadius: 6 * scale,
+            tension: 0.15,
+            fill: false,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: animation,
+        maintainAspectRatio: false,
+        animation,
+        devicePixelRatio: dpr,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: textColor, font: { size: 11 * scale, weight: '600' }, boxWidth: 12 * scale }
+          },
+          tooltip: {
+            callbacks: {
+              afterBody(items) {
+                if (!items || !items.length) return '';
+                const i = items[0].dataIndex;
+                const p = progArr[i] || 0;
+                const pe = progExecArr[i] || 0;
+                const ee = emergExecArr[i] || 0;
+                const tot = pe + ee;
+                const adh = p > 0 ? `${((pe / p) * 100).toFixed(1)}%` : '—';
+                const cap = p > 0 ? `${((tot / p) * 100).toFixed(1)}%` : '—';
+                const brecha = pe - p;
+                return [
+                  `────────────────────`,
+                  `Consolidado (Prog+Emerg): ${tot} OM (${cap} vs prog.)`,
+                  `Adherencia pura programa: ${adh} (brecha ${brecha})`
+                ];
+              }
             }
           }
-        }
-      },
-      scales: {
-        x: {
-          stacked: true,
-          ticks: { color: textColor, font: { size: 11 * scale } },
-          grid: { display: false }
         },
-        y: {
-          stacked: true,
-          beginAtZero: true,
-          ticks: { color: textColor, precision: 0, font: { size: 11 * scale } },
-          grid: { color: gridColor }
+        scales: {
+          x: {
+            stacked: true,
+            ticks: { color: textColor, font: { size: 11 * scale } },
+            grid: { display: false }
+          },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            ticks: { color: textColor, precision: 0, font: { size: 11 * scale } },
+            grid: { color: gridColor }
+          }
         }
       }
     }
+  };
+}
+
+function renderConsolidadoChart(textColor, gridColor, scale, dpr) {
+  const canvas = document.getElementById('consolidadoChart');
+  if (!canvas || !window.Chart) return;
+
+  const areaVal = document.getElementById('areaFilter')?.value || 'ALL';
+  const source = consolidadoGroupBy === 'area'
+    ? getPeriodOrders()
+    : (areaVal === 'ALL' ? ordersList : ordersList.filter((o) => o.area === areaVal));
+
+  const { totProg, totExec, pctBadge, config } = buildConsolidadoChartConfig(source, {
+    textColor,
+    gridColor,
+    scale,
+    dpr,
+    animation: true,
+    dark: isDarkTheme(),
+    groupBy: consolidadoGroupBy
   });
+  setText('consolidadoSummaryBadge', `${totExec} / ${totProg} OM (${pctBadge})`);
+
+  if (consolidadoChartInstance) consolidadoChartInstance.destroy();
+  consolidadoChartInstance = new window.Chart(canvas, config);
 }
 
 function buildAdherenceSeries(sourceOrders, limit = 12) {
@@ -1692,7 +1710,7 @@ function buildAdherenceSeries(sourceOrders, limit = 12) {
   return { sortedWeeks, labels, values };
 }
 
-function buildAdherenceChartConfig(sourceOrders, { textColor, gridColor, scale, dpr, animation = true, limit = 12 }) {
+function buildAdherenceChartConfig(sourceOrders, { textColor, gridColor, scale, dpr, animation = true, limit = 12, dark = isDarkTheme() }) {
   const { sortedWeeks, labels, values } = buildAdherenceSeries(sourceOrders, limit);
   const metaSeries = labels.map(() => metaKpi);
   const pointColors = values.map((v) => (v >= metaKpi ? '#10B981' : v >= metaKpi - 10 ? '#F59E0B' : '#EF4444'));
@@ -1707,8 +1725,8 @@ function buildAdherenceChartConfig(sourceOrders, { textColor, gridColor, scale, 
           {
             label: '% Adherencia PMS',
             data: values,
-            borderColor: isDarkTheme() ? '#a8a49e' : '#4a4744',
-            backgroundColor: isDarkTheme() ? 'rgba(168, 164, 158, 0.16)' : 'rgba(74, 71, 68, 0.12)',
+            borderColor: dark ? '#a8a49e' : '#4a4744',
+            backgroundColor: dark ? 'rgba(168, 164, 158, 0.16)' : 'rgba(74, 71, 68, 0.12)',
             borderWidth: 2.5 * scale,
             pointRadius: 5 * scale,
             pointHoverRadius: 7 * scale,
@@ -1766,7 +1784,7 @@ function buildAdherenceChartConfig(sourceOrders, { textColor, gridColor, scale, 
   };
 }
 
-function buildParetoChartConfig(periodOrders, { textColor, gridColor, scale, dpr, animation = true }) {
+function buildParetoChartConfig(periodOrders, { textColor, gridColor, scale, dpr, animation = true, dark = isDarkTheme() }) {
   const deviated = periodOrders.filter((o) => o.motivoDesviacion || esPendienteOReprog(o));
   const counts = new Map();
 
@@ -1812,12 +1830,12 @@ function buildParetoChartConfig(periodOrders, { textColor, gridColor, scale, dpr
             type: 'line',
             label: '% Acumulado (pareto)',
             data: cumulativePct,
-            borderColor: isDarkTheme() ? '#d6d2cc' : '#4a4744',
-            backgroundColor: isDarkTheme() ? '#d6d2cc' : '#4a4744',
+            borderColor: dark ? '#d6d2cc' : '#4a4744',
+            backgroundColor: dark ? '#d6d2cc' : '#4a4744',
             borderWidth: 2 * scale,
             pointRadius: 3.5 * scale,
             pointBackgroundColor: '#FFFFFF',
-            pointBorderColor: isDarkTheme() ? '#d6d2cc' : '#4a4744',
+            pointBorderColor: dark ? '#d6d2cc' : '#4a4744',
             pointBorderWidth: 1.5,
             tension: 0.2,
             yAxisID: 'y1'
@@ -2906,6 +2924,57 @@ function tablaDetalleComoPantalla(orders) {
   };
 }
 
+async function renderChartConfigToPdfImage(config, widthPx, heightPx) {
+  if (!config) return null;
+  if (!window.Chart) {
+    const ok = await chartDisponible().catch(() => false);
+    if (!ok || !window.Chart) return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  const pdfConfig = {
+    ...config,
+    options: {
+      ...config.options,
+      responsive: false,
+      maintainAspectRatio: false,
+      animation: false,
+      devicePixelRatio: 1
+    },
+    plugins: [
+      {
+        id: 'monconPdfWhiteBg',
+        beforeDraw(chart) {
+          const { ctx, width, height } = chart;
+          ctx.save();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
+      },
+      ...((config.plugins) || [])
+    ]
+  };
+  let chart = null;
+  try {
+    chart = new window.Chart(canvas, pdfConfig);
+    chart.update('none');
+    return {
+      dataUrl: canvas.toDataURL('image/png'),
+      width: widthPx,
+      height: heightPx
+    };
+  } catch (err) {
+    console.warn('[control-sap] No se pudo renderizar gráfico para PDF:', err);
+    return null;
+  } finally {
+    if (chart) {
+      try { chart.destroy(); } catch (_) { /* nada */ }
+    }
+  }
+}
+
 // BOTÓN 2: PDF RESUMEN EJECUTIVO (CIERRE DE PERÍODO / ESTADÍSTICAS)
 async function exportExecutiveSapPdf() {
   const period = ordenarComoPantalla(getPeriodOrders());
@@ -2918,7 +2987,8 @@ async function exportExecutiveSapPdf() {
   const pdfStamp = getPdfStamp();
   const pInfo = getActivePeriodInfo();
   const areaSel = document.getElementById('areaFilter');
-  const areaText = areaSel && areaSel.value !== 'ALL' ? areaSel.selectedOptions[0].text : 'Todas las áreas';
+  const areaVal = areaSel ? areaSel.value : 'ALL';
+  const areaText = areaSel && areaVal !== 'ALL' ? areaSel.selectedOptions[0].text : 'Todas las áreas';
   const statusPill = getStatusPillForKpis(k);
 
   // Agrupación semana a semana dentro del período seleccionado
@@ -2983,9 +3053,69 @@ async function exportExecutiveSapPdf() {
   ]);
   weeklyHighlight[weeklyRows.length - 1] = 'info';
 
-  // Contenido del informe consolidado: KPI (cabecera), comparativa semana a semana
-  // y órdenes del período tal cual se ven en pantalla, en ese orden.
+  // Renderizado en modo claro de los 3 gráficos del dashboard (fondo blanco siempre)
+  const pdfChartOpts = { textColor: '#0F172A', gridColor: '#E2E8F0', scale: 1, dpr: 1, animation: false, dark: false };
+  const adhSource = activePeriodMode === 'week'
+    ? ordersList.filter((o) => areaVal === 'ALL' || o.area === areaVal)
+    : period;
+  const adhRes = buildAdherenceChartConfig(adhSource, {
+    ...pdfChartOpts,
+    limit: activePeriodMode === 'week' ? 10 : 0
+  });
+  const paretoRes = buildParetoChartConfig(period, pdfChartOpts);
+  const consSource = consolidadoGroupBy === 'area'
+    ? period
+    : (areaVal === 'ALL' ? ordersList : ordersList.filter((o) => o.area === areaVal));
+  const consRes = buildConsolidadoChartConfig(consSource, {
+    ...pdfChartOpts,
+    groupBy: consolidadoGroupBy
+  });
+
+  const [imgAdh, imgPareto, imgCons] = await Promise.all([
+    renderChartConfigToPdfImage(adhRes.config, 660, 360),
+    renderChartConfigToPdfImage(paretoRes.config, 660, 360),
+    renderChartConfigToPdfImage(consRes.config, 1200, 380)
+  ]);
+
+  // Contenido del informe consolidado: KPIs (6 tarjetas), gráficos del dashboard,
+  // comparativa semana a semana y detalle por OM tal cual se ven en pantalla.
   const sections = [];
+
+  const galleryItems = [];
+  if (imgAdh) {
+    galleryItems.push({
+      dataUrl: imgAdh.dataUrl,
+      caption: `Tendencia semanal · % adherencia vs. meta (${adhRes.weekCount} semana${adhRes.weekCount === 1 ? '' : 's'})`,
+      tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
+    });
+  }
+  if (imgPareto) {
+    galleryItems.push({
+      dataUrl: imgPareto.dataUrl,
+      caption: `Pareto de causas de desviación / reprogramación (${paretoRes.caseCount} caso${paretoRes.caseCount === 1 ? '' : 's'})`,
+      tone: paretoRes.caseCount > 0 ? 'critical' : 'normal'
+    });
+  }
+  if (galleryItems.length) {
+    sections.push({
+      heading: 'Tendencia semanal y Pareto de desviaciones',
+      gallery: {
+        columns: 2,
+        ratio: 0.545,
+        items: galleryItems
+      }
+    });
+  }
+
+  if (imgCons) {
+    sections.push({
+      heading: 'Consolidado de ejecución · realizado programa (OM 3*) + emergentes (OM 2*) vs. programado',
+      image: {
+        ...imgCons,
+        caption: `${consRes.totExec} / ${consRes.totProg} OM (${consRes.pctBadgeCL}) · Agrupado ${consolidadoGroupBy === 'area' ? 'por área' : 'por semana'}`
+      }
+    });
+  }
 
   sections.push({
     heading: `Comparativa Semana a Semana (${sortedWeeks.length} semana${sortedWeeks.length === 1 ? '' : 's'})`,
@@ -3006,7 +3136,8 @@ async function exportExecutiveSapPdf() {
   });
 
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
-  const identidad = CONFIG_PLANTA.identidad || {};
+  const emergPend = Math.max(0, k.emergentesTotal - k.emergentesExec);
+  const reprogSinMarcar = Math.max(0, k.reprogTotal - k.markedReprog);
 
   try {
     await generateCorporatePdf({
@@ -3021,34 +3152,40 @@ async function exportExecutiveSapPdf() {
       ],
       kpis: [
         {
-          label: 'Adherencia PMS',
+          label: '% Adherencia programa',
           value: k.pmsTotal > 0 ? `${pctCL(k.adherenciaPct)}` : '—',
-          sub: `${k.pmsExec}/${k.pmsTotal} ejecutadas`,
+          sub: `${k.pmsExec} / ${k.pmsTotal} PMS ejecutados · Meta ${metaKpi}%`,
           tone: k.adherenciaPct >= metaKpi ? 'normal' : (k.adherenciaPct >= metaKpi - 10 ? 'warning' : 'critical')
         },
         {
           label: 'Consolidado vs prog.',
           value: k.consolidadoPct !== null ? `${pctCL(k.consolidadoPct)}` : `${k.consolidadoExec} OM`,
-          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. (${pctCL(k.quiebrePct, 0)} quiebre)`,
+          sub: `${k.pmsExec} Prog. + ${k.emergentesExec} Emerg. vs ${k.pmsTotal} prog. (${pctCL(k.quiebrePct, 0)} quiebre)`,
           tone: k.consolidadoPct !== null && k.consolidadoPct >= metaKpi ? 'normal' : 'info'
         },
         {
           label: 'Adjuntos técnicos',
           value: k.notifiedTotal > 0 ? `${pctCL(k.adjuntosPct)}` : '—',
-          sub: `${k.withAttachment} OK · ${k.withoutAttachment} faltan`,
-          tone: k.withoutAttachment === 0 ? 'normal' : 'warning'
+          sub: `${k.withAttachment} con informe · ${k.withoutAttachment} sin adjunto`,
+          tone: k.withoutAttachment === 0 ? 'normal' : 'info'
         },
         {
-          label: 'Cierres CTEC',
+          label: 'Cerrados (CTEC)',
           value: String(k.ctecTotal),
-          sub: `${k.notiPendingCtec} NOTI pendientes`,
+          sub: `${k.notiPendingCtec} NOTI pendientes de cierre CTEC`,
           tone: k.notiPendingCtec > 0 ? 'info' : 'normal'
         },
         {
-          label: 'Ejec. / emergentes',
-          value: `${k.notifiedTotal} / ${k.emergentesTotal}`,
-          sub: `${k.reprogTotal} en Reprogramación`,
-          tone: k.reprogTotal > 0 ? 'warning' : 'navy'
+          label: 'Órdenes emergentes',
+          value: String(k.emergentesTotal),
+          sub: `${k.emergentesExec} atendidas · ${emergPend} pendientes`,
+          tone: emergPend > 0 ? 'warning' : 'info'
+        },
+        {
+          label: 'Bandeja REPROG',
+          value: String(k.reprogTotal),
+          sub: `${k.markedReprog} marcadas REPROG · ${reprogSinMarcar} pend. sin marcar`,
+          tone: k.reprogTotal > 0 ? 'critical' : 'normal'
         }
       ],
       sections,

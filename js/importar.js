@@ -11,10 +11,9 @@
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
 import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28b';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28d';
-import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-28b';
-import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
-import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-28a';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28e';
+import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-28c';
+import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-28b';
 import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-28a';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
@@ -30,6 +29,9 @@ const fmtTamano = (bytes) => {
 const cederPintado = () => new Promise((r) => setTimeout(r, 0));
 let archivos = []; // { id, file, modulo, confianza, motivo, filas, resumen, sugerido, etiquetaTamano, estadoTexto, estadoTipo, progresoPct }
 let moduloPreseleccionado = '';
+let cancelarImportacionActual = null;
+let cancelacionSolicitada = false;
+const INACTIVIDAD_MS = 90000;
 
 const ORDEN_MODULOS = ['ciclos', 'sap', 'hallazgos', 'aceite', 'mediciones', 'dynamox'];
 const ETIQUETA_CONFIANZA = { alta: 'Alta', media: 'Media', baja: 'Revisar' };
@@ -162,7 +164,8 @@ function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {
   const pctEl = row.querySelector('[data-row-pct]');
   if (txtEl && estadoTexto !== undefined) {
     txtEl.textContent = item.estadoTexto;
-    txtEl.className = 'text-[11px] font-semibold leading-tight ' + (
+    txtEl.title = item.estadoTexto;
+    txtEl.className = 'text-[11px] font-semibold leading-tight wrap-break-word ' + (
       item.estadoTipo === 'listo' ? 'text-emerald-700 dark:text-emerald-400'
         : item.estadoTipo === 'error' ? 'text-rose-700 dark:text-rose-400'
           : (item.estadoTipo === 'cargando' || item.estadoTipo === 'leyendo') ? 'text-blue-700 dark:text-blue-400'
@@ -317,7 +320,7 @@ function render() {
     tr.setAttribute('data-archivo-id', a.id);
 
     const tdNombre = document.createElement('td');
-    tdNombre.className = 'py-2.5 pr-3';
+    tdNombre.className = 'py-2.5 pr-3 max-w-xs wrap-break-word';
     const nomWrap = document.createElement('div');
     nomWrap.className = 'flex flex-wrap items-center gap-1.5';
     const nomDiv = document.createElement('div');
@@ -395,7 +398,7 @@ function render() {
     }
 
     const tdMot = document.createElement('td');
-    tdMot.className = 'py-2.5 pr-3 text-gray-600 dark:text-gray-400';
+    tdMot.className = 'py-2.5 pr-3 max-w-xs wrap-break-word text-gray-600 dark:text-gray-400';
     const motTxt = document.createElement('div');
     motTxt.textContent = a.motivo || '—';
     tdMot.appendChild(motTxt);
@@ -418,7 +421,7 @@ function render() {
     }
 
     const tdEst = document.createElement('td');
-    tdEst.className = 'py-2 pr-3 min-w-[170px]';
+    tdEst.className = 'py-2 pr-3 min-w-[170px] max-w-xs';
     const pct = Math.max(0, Math.min(100, Math.round(Number(a.progresoPct ?? 0))));
     const clsTxt = a.estadoTipo === 'listo'
       ? 'text-emerald-700 dark:text-emerald-400'
@@ -444,8 +447,9 @@ function render() {
     icoEl.setAttribute('aria-hidden', 'true');
     const spanTxt = document.createElement('span');
     spanTxt.setAttribute('data-row-estado', '1');
-    spanTxt.className = `text-[11px] font-semibold leading-tight truncate ${clsTxt}`;
+    spanTxt.className = `text-[11px] font-semibold leading-tight wrap-break-word ${clsTxt}`;
     spanTxt.textContent = a.estadoTexto || 'Pendiente';
+    spanTxt.title = a.estadoTexto || 'Pendiente';
     txtWrap.append(icoEl, spanTxt);
     const spanPct = document.createElement('span');
     spanPct.setAttribute('data-row-pct', '1');
@@ -569,10 +573,10 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
   const { wrap, f } = marco;
   const etiqueta = MODULOS_IMPORTACION[modulo].etiqueta;
   return new Promise((resolve) => {
-    let prog = iniciarProgreso(`Importando en ${etiqueta}`);
-    prog.paso(`Abriendo ${etiqueta}…`);
     let terminado = false;
     let vigilante = null;
+    let vigilanteActividad = null;
+    let modalAbierto = false;
     let resultado = { estado: 'listo', resumen: {} };
     // Avance fluido: la barra nunca retrocede y, entre un aviso del módulo y el
     // siguiente, sigue avanzando de a poco (sin pasar del próximo hito) con los
@@ -603,6 +607,18 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
         globalFrac
       );
     };
+    const reiniciarInactividad = () => {
+      clearTimeout(vigilanteActividad);
+      if (terminado || modalAbierto || esperandoUsuario) return;
+      vigilanteActividad = setTimeout(() => {
+        if (terminado || modalAbierto || esperandoUsuario) return;
+        resultado = {
+          estado: 'error',
+          texto: 'El módulo tardó demasiado sin responder. Pulsa Reintentar o abre el módulo directamente.'
+        };
+        acabar(0);
+      }, INACTIVIDAD_MS);
+    };
     // delModulo: la fracción viene del módulo (0 = empezó a leer) y se ubica
     // en el tramo 25–100 %, porque abrir el módulo y entregarle el archivo ya es el 25 %.
     const reportarBarra = (texto, fraccion = 0, delModulo = false) => {
@@ -612,6 +628,8 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
       vistoLocal = Math.max(vistoLocal, realLocal);
       if (texto) textoActual = texto;
       esperandoUsuario = /revisa|confirma/i.test(textoActual);
+      if (esperandoUsuario) clearTimeout(vigilanteActividad);
+      else reiniciarInactividad();
       pintarBarra();
     };
     const relojAvance = setInterval(() => {
@@ -624,16 +642,23 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
     const acabar = (demora = 0) => {
       if (terminado) return;
       terminado = true;
+      cancelarImportacionActual = null;
       clearInterval(relojAvance);
       clearTimeout(vigilante);
+      clearTimeout(vigilanteActividad);
       window.removeEventListener('message', alMensaje);
       setTimeout(() => resolve(resultado), demora);
+    };
+    cancelarImportacionActual = () => {
+      resultado = { estado: 'cancelado', texto: 'Importación cancelada por el usuario.' };
+      try { f.src = 'about:blank'; } catch { /* nada */ }
+      acabar(0);
     };
     const mostrarPagina = () => {
       try { f.contentWindow.postMessage({ fuente: 'moncon-importar', tipo: 'mostrar-pagina' }, location.origin); } catch { /* nada */ }
       wrap.style.opacity = '1';
       wrap.style.pointerEvents = 'auto';
-      prog.cerrar();
+      clearTimeout(vigilanteActividad);
       botonVolver(() => acabar(0));
     };
     function alMensaje(ev) {
@@ -643,11 +668,14 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
       if (d.tipo === 'listo') {
         // Mantener el marco oculto mientras el módulo lee en segundo plano para no tapar Importar.
         vigilante = setTimeout(mostrarPagina, 45000);
+        reiniciarInactividad();
       } else if (d.tipo === 'modal') {
-        wrap.style.opacity = d.abierto ? '1' : '0';
-        wrap.style.pointerEvents = d.abierto ? 'auto' : 'none';
+        modalAbierto = Boolean(d.abierto);
+        wrap.style.opacity = modalAbierto ? '1' : '0';
+        wrap.style.pointerEvents = modalAbierto ? 'auto' : 'none';
+        if (modalAbierto) clearTimeout(vigilanteActividad);
+        else reiniciarInactividad();
       } else if (d.tipo === 'sin-archivos') {
-        prog.cerrar();
         resultado = { estado: 'omitido', resumen: {} };
         acabar(0);
       } else if (d.tipo === 'entregado') {
@@ -656,25 +684,19 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
         if (d.conProgreso === false) mostrarPagina(); // respaldo: se ve el módulo con un botón para volver
       } else if (d.tipo === 'progreso') {
         if (d.accion === 'inicio') {
-          prog.cerrar();
-          prog = iniciarProgreso(d.titulo || `Importando en ${etiqueta}`);
           reportarBarra(`Leyendo archivos en ${etiqueta}…`, 0.25);
         } else if (d.accion === 'paso') {
-          prog.paso(d.texto, d.fraccion);
           reportarBarra(d.texto, typeof d.fraccion === 'number' ? d.fraccion : 0.3, true);
         } else if (d.accion === 'terminar') {
-          prog.terminar(d.resumen || {});
           resultado = { estado: 'listo', resumen: d.resumen || {} };
           reportarBarra('Completado', 1);
-          acabar(1200);
+          acabar(400);
         } else if (d.accion === 'cancelado') {
-          prog.cancelado(d.texto);
           resultado = { estado: 'cancelado', texto: d.texto || 'Cancelado' };
-          acabar(700);
+          acabar(300);
         } else if (d.accion === 'error') {
-          prog.error(d.texto || 'No se pudo importar.');
-          resultado = { estado: 'error', texto: d.texto || 'Error' };
-          acabar(1200);
+          resultado = { estado: 'error', texto: d.texto || 'No se pudo importar.' };
+          acabar(400);
         }
       }
     }
@@ -687,7 +709,13 @@ function importarModuloEnMarco(marco, modulo, vuelta = 0, ctxProgreso = null) {
 
 async function procesarEnMarco() {
   const btn = $('impIniciar');
+  const btnCancelar = $('impCancelar');
   if (btn) btn.disabled = true;
+  cancelacionSolicitada = false;
+  if (btnCancelar) {
+    btnCancelar.disabled = false;
+    btnCancelar.classList.remove('hidden');
+  }
   const marco = crearMarco();
   const totales = { archivos: 0, leidos: 0, nuevos: 0, actualizados: 0, yaEstaban: 0, errores: 0 };
   try {
@@ -707,6 +735,7 @@ async function procesarEnMarco() {
     let pasoIdx = 0;
     const maxVueltas = Math.max(50, inicial.length * 2 + 5);
     for (let vuelta = 0; vuelta < maxVueltas; vuelta++) {
+      if (cancelacionSolicitada) break;
       let cola = [];
       try { cola = await leerCola(); } catch { break; }
       if (!cola.length) break;
@@ -777,28 +806,58 @@ async function procesarEnMarco() {
         }
       });
       render();
+      if (cancelacionSolicitada) break;
+    }
+    if (cancelacionSolicitada) {
+      await vaciarCola().catch(() => {});
+      archivos.forEach((a) => {
+        if (a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo') {
+          a.estadoTipo = 'pendiente';
+          a.estadoTexto = 'Cancelado';
+          a.progresoPct = 0;
+        }
+      });
     }
   } finally {
+    cancelarImportacionActual = null;
+    if (btnCancelar) {
+      btnCancelar.classList.add('hidden');
+      btnCancelar.disabled = true;
+    }
     marco.wrap.remove();
     document.getElementById('impVolverBtn')?.remove();
-    mostrarProgreso('Importación terminada', `Se procesaron ${fmtNum(totales.archivos)} archivos.`, 1);
-    setTimeout(ocultarProgreso, 1400);
-    render();
-    if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
-    const modulosOkMap = new Map();
-    archivos.filter((a) => a.estadoTipo === 'listo' && a.modulo).forEach((a) => {
-      const mhUlt = Array.isArray(a.equipos) && a.equipos.length ? a.equipos[a.equipos.length - 1] : '';
-      if (!modulosOkMap.has(a.modulo) || mhUlt) modulosOkMap.set(a.modulo, mhUlt);
-    });
-    const linksHtml = modulosOkMap.size
-      ? ` <span class="inline-flex flex-wrap gap-1.5 ml-2">${Array.from(modulosOkMap.entries()).map(([m, mh]) => `<a href="./${MODULOS_IMPORTACION[m].pagina}${mh ? `?mh=${encodeURIComponent(mh)}` : ''}" class="underline font-semibold hover:opacity-80">Abrir ${esc(MODULOS_IMPORTACION[m].etiqueta)}</a>`).join(' · ')}</span>`
-      : '';
-    const textoFin = totales.leidos || totales.nuevos || totales.actualizados
-      ? `Carga completa: se agregaron <strong>${fmtNum(totales.nuevos)}</strong> registros nuevos, <strong>${fmtNum(totales.actualizados)}</strong> actualizados y <strong>${fmtNum(totales.yaEstaban)}</strong> ya estaban (de ${fmtNum(totales.leidos)} leídos).${linksHtml}`
-      : `Importación terminada (${fmtNum(totales.archivos)} archivo${totales.archivos === 1 ? '' : 's'}).${linksHtml}`;
-    resumenLote(textoFin, totales.errores ? 'neutral' : 'ok');
-    estado('Importación terminada.');
-    cargarUltimasImportaciones().catch(() => {});
+    if (cancelacionSolicitada) {
+      mostrarProgreso('Importación cancelada', 'No se siguieron procesando archivos.', 0);
+      setTimeout(ocultarProgreso, 1400);
+      render();
+      if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
+      resumenLote('Importación cancelada. Puedes reintentar cuando quieras.', 'neutral');
+      estado('Importación cancelada.');
+      window.MonconUI?.toast?.('Importación cancelada.', { type: 'info' });
+    } else {
+      mostrarProgreso('Importación terminada', `Se procesaron ${fmtNum(totales.archivos)} archivos.`, 1);
+      setTimeout(ocultarProgreso, 1400);
+      render();
+      if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
+      const modulosOkMap = new Map();
+      archivos.filter((a) => a.estadoTipo === 'listo' && a.modulo).forEach((a) => {
+        const mhUlt = Array.isArray(a.equipos) && a.equipos.length ? a.equipos[a.equipos.length - 1] : '';
+        if (!modulosOkMap.has(a.modulo) || mhUlt) modulosOkMap.set(a.modulo, mhUlt);
+      });
+      const linksHtml = modulosOkMap.size
+        ? ` <span class="inline-flex flex-wrap gap-1.5 ml-2">${Array.from(modulosOkMap.entries()).map(([m, mh]) => `<a href="./${MODULOS_IMPORTACION[m].pagina}${mh ? `?mh=${encodeURIComponent(mh)}` : ''}" class="underline font-semibold hover:opacity-80">Abrir ${esc(MODULOS_IMPORTACION[m].etiqueta)}</a>`).join(' · ')}</span>`
+        : '';
+      const textoFin = totales.leidos || totales.nuevos || totales.actualizados
+        ? `Carga completa: se agregaron <strong>${fmtNum(totales.nuevos)}</strong> registros nuevos, <strong>${fmtNum(totales.actualizados)}</strong> actualizados y <strong>${fmtNum(totales.yaEstaban)}</strong> ya estaban (de ${fmtNum(totales.leidos)} leídos).${linksHtml}`
+        : `Importación terminada (${fmtNum(totales.archivos)} archivo${totales.archivos === 1 ? '' : 's'}).${linksHtml}`;
+      resumenLote(textoFin, totales.errores ? 'neutral' : 'ok');
+      estado(totales.errores ? 'Importación terminada con observaciones.' : 'Importación terminada.');
+      window.MonconUI?.toast?.(
+        totales.errores ? `Terminó con ${totales.errores} error(es). Revisa el estado en la tabla.` : 'Importación terminada.',
+        { type: totales.errores ? 'warning' : 'success' }
+      );
+      cargarUltimasImportaciones().catch(() => {});
+    }
   }
 }
 
@@ -901,6 +960,12 @@ function enlazar() {
     render();
   });
   $('impIniciar')?.addEventListener('click', () => { iniciar().catch((err) => estado('No se pudo preparar la importación: ' + err.message)); });
+  $('impCancelar')?.addEventListener('click', () => {
+    cancelacionSolicitada = true;
+    const btnC = $('impCancelar');
+    if (btnC) btnC.disabled = true;
+    if (typeof cancelarImportacionActual === 'function') cancelarImportacionActual();
+  });
   document.querySelectorAll('[data-deshacer]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const m = btn.getAttribute('data-deshacer');

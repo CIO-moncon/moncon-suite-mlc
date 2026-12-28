@@ -12,6 +12,7 @@
 // ============================================================================
 
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
+import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -297,4 +298,176 @@ export function planFotos(lista) {
     });
   });
   return { columnas, porHallazgo, items, conFoto: n, recortadas: items.length >= MAX_FOTOS_PDF };
+}
+
+// ---------------------------------------------------------------------------
+// Presentación visual 16:9 de hallazgos (tarjetas con foto por fecha)
+// ---------------------------------------------------------------------------
+const MESES_LARGOS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+const ETIQUETA_CRIT_DECK = {
+  CRITICA: 'CRITICIDAD CRÍTICA',
+  ALTA: 'CRITICIDAD ALTA',
+  MEDIA: 'CRITICIDAD MEDIA'
+};
+
+const TONO_CRIT_DECK = {
+  CRITICA: 'critical',
+  ALTA: 'high',
+  MEDIA: 'medium'
+};
+
+/**
+ * Convierte '2026-12-28' en '28 de Diciembre | 2026'.
+ * @param {string} iso
+ * @returns {string}
+ */
+export function formatearFechaLargaCL(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(iso || '—');
+  const mes = MESES_LARGOS[Number(m[2]) - 1] || m[2];
+  return `${Number(m[3])} de ${mes} | ${m[1]}`;
+}
+
+/**
+ * Normaliza etiquetas de área para las tarjetas del PDF ('AR52', 'AREA 52', '52' → 'ÁREA 52').
+ * @param {unknown} area
+ * @returns {string}
+ */
+export function normalizarEtiquetaAreaPdf(area) {
+  const raw = String(area == null ? '' : area).trim();
+  if (!raw) return 'ÁREA S/I';
+  const up = raw.toUpperCase().replace(/\s+/g, ' ');
+  const mNum = up.match(/^(?:[AÁ]REA\s*|AR\s*-?\s*)?(\d{2,3})$/);
+  if (mNum) return `ÁREA ${mNum[1]}`;
+  return up;
+}
+
+/**
+ * Agrupa hallazgos por fecha de detección y construye la estructura de portada,
+ * láminas (máximo 6 tarjetas 2×3 por lámina) y contraportada para
+ * generateHallazgosDeckPdf().
+ * @param {Moncon.Hallazgo[]} lista
+ * @param {{ hoy?: string, sel?: Record<string, any>, responsable?: string, organizacion?: string, planta?: string, ubicacion?: string }} [ctx]
+ */
+export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
+  const hoy = ctx.hoy || isoDe(new Date());
+  const sel = ctx.sel || {};
+  const rango = rangoPeriodo(sel);
+  const organizacion = String(ctx.organizacion || 'CPF Ingeniería Ltda').trim();
+  const plantaCruda = String(ctx.planta || 'Mina Los Colorados').trim();
+  const plantaLabel = /^planta\b/i.test(plantaCruda) ? plantaCruda : `Planta ${plantaCruda}`;
+  const ubicacion = String(ctx.ubicacion || 'Valle de Huasco | CMP').trim();
+  const responsable = String(ctx.responsable || 'Equipo Monitoreo de Condiciones').trim();
+
+  const validos = (Array.isArray(lista) ? lista : []).filter((f) => f && f.equipo);
+  /** @type {Map<string, Moncon.Hallazgo[]>} */
+  const porFecha = new Map();
+  validos.forEach((f) => {
+    const rawF = String(f.fechaDeteccion || '').slice(0, 10);
+    const key = /^\d{4}-\d{2}-\d{2}$/.test(rawF) ? rawF : '9999-99-99';
+    if (!porFecha.has(key)) porFecha.set(key, []);
+    /** @type {Moncon.Hallazgo[]} */ (porFecha.get(key)).push(f);
+  });
+
+  const fechasOrdenadas = Array.from(porFecha.keys()).sort((a, b) => a.localeCompare(b));
+  /** @type {Array<{ fechaIso: string, fechaTexto: string, paginaDia: number, totalPaginasDia: number, tarjetas: any[] }>} */
+  const laminas = [];
+
+  for (const key of fechasOrdenadas) {
+    const grupo = (porFecha.get(key) || []).slice().sort((a, b) =>
+      (ORDEN_SEV[a.severidad] ?? 9) - (ORDEN_SEV[b.severidad] ?? 9) ||
+      String(a.equipo || '').localeCompare(String(b.equipo || ''))
+    );
+    const fechaIso = key === '9999-99-99' ? '' : key;
+    const fechaTexto = fechaIso ? fechaCorta(fechaIso) : 'Sin fecha';
+    const totalPaginasDia = Math.max(1, Math.ceil(grupo.length / 6));
+
+    for (let p = 0; p < totalPaginasDia; p++) {
+      const slice = grupo.slice(p * 6, (p + 1) * 6);
+      const tarjetas = slice.map((f) => {
+        const cerrado = esCerrado(f);
+        const sev = String(f.severidad || '').toUpperCase();
+        const criticidadLabel = cerrado ? 'RESUELTO' : (ETIQUETA_CRIT_DECK[sev] || 'CRITICIDAD MEDIA');
+        const criticidadTone = cerrado ? 'resolved' : (TONO_CRIT_DECK[sev] || 'medium');
+        const fotos = fotosDeHallazgo(f);
+        const componente = String(f.componente || '').trim();
+        const tecnica = String(f.tecnica || '').trim();
+        const accion = String(f.accion || '').trim().replace(/\s+/g, ' ');
+        const aviso = String(f.aviso || '').trim();
+        let pieAccion = '';
+        if (cerrado) {
+          pieAccion = f.fechaResuelto
+            ? `Cerrado ${fechaCorta(f.fechaResuelto)}${aviso ? ` · Aviso ${aviso}` : ''}`
+            : (aviso ? `Resuelto · Aviso ${aviso}` : 'Condición resuelta / mitigada');
+        } else if (accion && aviso) {
+          pieAccion = `${accion}: ${aviso}`;
+        } else if (accion) {
+          pieAccion = accion;
+        } else if (aviso) {
+          pieAccion = `Aviso SAP: ${aviso}`;
+        } else if (f.proximoSeg) {
+          pieAccion = `Próximo seguimiento: ${fechaCorta(f.proximoSeg)}`;
+        } else {
+          pieAccion = 'En seguimiento por monitoreo de condiciones';
+        }
+        const eqFmt = String(f.equipo || '').trim().toUpperCase().replace(/^MH(\d)/, 'MH-$1');
+        return {
+          id: String(f.id || ''),
+          areaLabel: normalizarEtiquetaAreaPdf(f.area),
+          equipo: eqFmt,
+          componente,
+          tecnica,
+          criticidadLabel,
+          criticidadTone,
+          encabezado: componente ? `Hallazgo · ${componente}:` : 'Hallazgo:',
+          descripcion: String(f.descripcion || 'Sin descripción registrada.').trim(),
+          pieAccion,
+          fotoUrl: fotos.length ? fotos[0].grande : '',
+          fotoDataUrl: /** @type {string|null} */ (null)
+        };
+      });
+      laminas.push({
+        fechaIso,
+        fechaTexto,
+        paginaDia: p + 1,
+        totalPaginasDia,
+        tarjetas
+      });
+    }
+  }
+
+  const fechaPortada = rango && rango.hasta !== '9999-12-31'
+    ? rango.hasta
+    : (fechasOrdenadas.filter((k) => k !== '9999-99-99').pop() || hoy);
+  const pms = calcularSemanaPms(fechaPortada);
+  const periodoPortada = sel.periodo === 'dia' && rango
+    ? `DÍA ${fechaCorta(rango.desde)}`
+    : sel.periodo === 'rango' && rango
+      ? `${rango.texto.toUpperCase()} · SEMANA ${pms.week}`
+      : `SEMANA ${pms.week}`;
+
+  const detalleArchivo = rango
+    ? [rango.desde === '0000-01-01' ? 'inicio' : rango.desde, rango.hasta === '9999-12-31' ? 'hoy' : rango.hasta]
+    : `semana-${pms.week}`;
+
+  return {
+    tituloPortada: 'HALLAZGOS RELEVANTES',
+    plantaLabel,
+    plantaNombre: plantaCruda,
+    organizacion,
+    ubicacion,
+    responsable,
+    periodoPortada,
+    fechaLarga: formatearFechaLargaCL(fechaPortada),
+    totalHallazgos: validos.length,
+    totalCriticos: validos.filter((f) => !esCerrado(f) && f.severidad === 'CRITICA').length,
+    totalAltos: validos.filter((f) => !esCerrado(f) && f.severidad === 'ALTA').length,
+    totalResueltos: validos.filter(esCerrado).length,
+    laminas,
+    fileName: nombreArchivoPdf('Hallazgos-Visual', detalleArchivo, hoy)
+  };
 }

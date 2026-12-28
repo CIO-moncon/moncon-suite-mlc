@@ -8,8 +8,9 @@ test('PDF: paleta fija por defecto, aunque la página tenga otro tema', () => {
   const temaAzul = (n) => ({ '--mp-header-bg': '#0B2545', '--mp-accent': '#3b6e8f' })[n];
   const fija = paletaPdf(undefined, temaAzul);
   assert.deepEqual(fija, paletaPdf('fijos', temaAzul));
-  assert.deepEqual(fija.navy, [29, 29, 31]);
-  assert.deepEqual(fija.skySoft, [209, 213, 219]); // gris, ya no celeste
+  assert.deepEqual(fija.navy, [11, 27, 107]);
+  assert.deepEqual(fija.accent, [204, 24, 30]);
+  assert.deepEqual(fija.skySoft, [221, 228, 240]);
   // Sólo con colores: 'pagina' sigue al tema.
   assert.deepEqual(paletaPdf('pagina', temaAzul).navy, [11, 37, 69]);
 });
@@ -19,4 +20,52 @@ test('PDF: la portada usa el color de la franja (no un azul marino fijo)', () =>
   assert.doesNotMatch(src, /rgba\(11, 37, 69/);
   assert.match(src, /background\(COVER_H \/ PAGE_W, C\.navy\)/);
   assert.match(src, /const C = paletaPdf\(options\.colores\);/);
+});
+
+test('PDF: vista previa incluye conmutador Informe A4 / Presentación 16:9 y renderizador universal', () => {
+  const src = fs.readFileSync('js/pdf-report.js', 'utf8');
+  assert.match(src, /function renderCorporateDeckPdf\(/);
+  assert.match(src, /data-pdf-formato="a4"/);
+  assert.match(src, /data-pdf-formato="presentacion"/);
+  assert.match(src, /Informe A4/);
+  assert.match(src, /Presentación 16:9/);
+  assert.match(src, /Resumen Ejecutivo/);
+  assert.match(src, /drawDeckTable/);
+  assert.match(src, /section\.image/);
+  assert.match(src, /section\.gallery/);
+  assert.match(src, /section\.paragraphs/);
+  assert.match(src, /section\.timeline/);
+  assert.match(src, /options\.firmas/);
+});
+
+test('PDF mensual Python: alineado a la paleta corporativa (#0B1B6B / #CC181E)', () => {
+  const py = fs.readFileSync('scripts/informe_mensual.py', 'utf8');
+  assert.match(py, /"navy":\s*"#0B1B6B"/);
+  assert.match(py, /"accent":\s*"#CC181E"/);
+  assert.match(py, /"soft":\s*"#F5F7FB"/);
+});
+
+test('PDF: soporta hasta 8 KPIs en filas balanceadas (A4 y 16:9)', () => {
+  const src = fs.readFileSync('js/pdf-report.js', 'utf8');
+  assert.equal((src.match(/\.slice\(0, 8\)/g) || []).length, 2);
+});
+
+test('PDF Consolidado Control SAP: 6 KPIs, 3 gráficos en modo claro y detalle por OM', () => {
+  const sap = fs.readFileSync('js/control-sap.js', 'utf8');
+  for (const label of [
+    '% Adherencia programa',
+    'Consolidado vs prog.',
+    'Adjuntos técnicos',
+    'Cerrados (CTEC)',
+    'Órdenes emergentes',
+    'Bandeja REPROG'
+  ]) {
+    assert.ok(sap.includes(`label: '${label}'`), `Falta KPI ${label}`);
+  }
+  assert.match(sap, /function buildConsolidadoChartConfig\(/);
+  assert.match(sap, /async function renderChartConfigToPdfImage\(/);
+  assert.match(sap, /dark: false/);
+  assert.match(sap, /Tendencia semanal y Pareto de desviaciones/);
+  assert.match(sap, /Consolidado de ejecución · realizado programa \(OM 3\*\) \+ emergentes \(OM 2\*\) vs\. programado/);
+  assert.match(sap, /tablaDetalleComoPantalla\(enPantalla\)/);
 });

@@ -125,7 +125,10 @@ function Importar() {
           <div id="impProgresoWrap" className="hidden space-y-1.5 rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900/50" role="status" aria-live="polite">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span id="impProgresoTitulo" className="font-medium text-gray-900 dark:text-gray-50">Procesando archivos…</span>
-              <span id="impProgresoPct" className="mono font-medium tabular-nums text-gray-700 dark:text-gray-300">0%</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span id="impProgresoPct" className="mono font-medium tabular-nums text-gray-700 dark:text-gray-300">0%</span>
+                <Button id="impCancelar" type="button" variant="secondary" className="hidden py-1 px-2.5 text-[11px]">Cancelar</Button>
+              </div>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
               <div id="impProgresoBar" className="h-full rounded-full bg-blue-600 transition-all duration-200 dark:bg-blue-500" style={{ width: '0%' }}></div>

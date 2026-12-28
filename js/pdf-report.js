@@ -3,11 +3,11 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-28b';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-28e';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
-//     kpis:     [{ label, value, sub, tone }],        // hasta 4 tarjetas
+//     kpis:     [{ label, value, sub, tone }],        // hasta 8 tarjetas (filas balanceadas)
 //     sections: [
 //       { heading, note, table: { headers, rows, highlight: { [rowIndex]: tone } } },
 //       { heading, image: { dataUrl, width, height, caption } },
@@ -17,6 +17,7 @@
 //     ],
 //     background: true | false,   // foto de planta sutil en la portada (por defecto true)
 //     preview: true | false,      // vista previa antes de descargar (por defecto true)
+//     formato: 'a4' | 'presentacion', // formato inicial en vista previa o descarga ('a4' por defecto)
 //     colores: 'fijos' | 'pagina', // paleta corporativa fija (por defecto) o la del tema en pantalla
 //     unaHoja: true | false,      // informe de un equipo: achica todo (hasta 72%) para que quepa en una hoja
 //     firmas: [{ nombre, cargo, dataUrl, width, height }] // firma(s) a mano al final del informe
@@ -29,25 +30,26 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
-// Paleta corporativa fija. Fondo #FFFFFF y texto oscuro siempre; la franja y los
-// acentos NO cambian con el tema de la página salvo que se pida colores: 'pagina'
-// (ver paletaPdf y paletaDesdePagina más abajo).
+// Paleta corporativa fija (misma identidad visual en toda la plataforma).
+// Fondo #FFFFFF y texto oscuro siempre; la franja y los acentos NO cambian con
+// el tema de la página salvo que se pida colores: 'pagina'.
 const PDF_HEX = {
-  navy: '#1d1d1f',
-  navyLight: '#2a2a2d',
-  accent: '#1d1d1f',
-  sky: '#a1a1a6',
-  ink: '#1d1d1f',
+  navy: '#0B1B6B',
+  navyLight: '#1E3A8A',
+  navySoft: '#E6ECF7',
+  accent: '#CC181E',
+  sky: '#CBD5E1',
+  ink: '#0F172A',
   text: '#334155',
-  muted: '#636366',
-  line: '#E2E8F0',
-  soft: '#F5F5F7',
+  muted: '#64748B',
+  line: '#CBD5E1',
+  soft: '#F5F7FB',
   white: '#FFFFFF',
-  critical: '#C62828',
+  critical: '#B91C1C',
   warning: '#B45309',
   normal: '#047857',
-  info: '#0369A1',
-  neutral: '#636366'
+  info: '#0B1B6B',
+  neutral: '#64748B'
 };
 
 function hexToRgb(hex) {
@@ -127,8 +129,8 @@ export function paletaDesdePagina(leer) {
   };
 }
 
-// Texto secundario sobre la franja oscura (antes celeste #BAE6FD, que no es de la paleta).
-const SKY_SOFT_FIJO = hexToRgb('#D1D5DB');
+// Texto secundario sobre la franja oscura.
+const SKY_SOFT_FIJO = hexToRgb('#DDE4F0');
 
 /**
  * Paleta de un informe. Por defecto es FIJA (formato único: el mismo PDF sale
@@ -356,6 +358,15 @@ export function normalizarSeccionPdf(section, avisar = (m) => { try { console.wa
   return s;
 }
 
+const MESES_LARGO_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+function fechaLargaPdf(date = new Date()) {
+  const d = date instanceof Date && !isNaN(date) ? date : new Date();
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mes = MESES_LARGO_ES[d.getMonth()] || '';
+  return `${dd} de ${mes} | ${d.getFullYear()}`;
+}
+
 export async function generateCorporatePdf(opciones) {
   const options = { ...opciones, sections: (opciones.sections || []).map((sec) => normalizarSeccionPdf(sec)).filter(Boolean) };
   const JsPDF = await getJsPdf();
@@ -365,27 +376,44 @@ export async function generateCorporatePdf(opciones) {
   const logoUrl = options.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
   // Literal para que Vite la incluya en dist/; antes apuntaba a js/assets/ (no existía) y la portada salía sin foto.
   const bgUrl = new URL('../assets/login-industrial.jpg', import.meta.url).href;
-  const [logo, background] = await Promise.all([
+  const [logo, background, bgImg] = await Promise.all([
     loadLogo(logoUrl),
-    options.background === false ? Promise.resolve(null) : loadCoverBackground(bgUrl)
+    options.background === false ? Promise.resolve(null) : loadCoverBackground(bgUrl),
+    options.background === false ? Promise.resolve(null) : cargarImagenHtml(bgUrl)
   ]);
-  const assets = { JsPDF, C, now, logo, background };
+  const assets = { JsPDF, C, now, logo, background, bgImg };
 
-  let doc = null;
-  if (options.unaHoja) {
-    for (const escala of ESCALAS_UNA_HOJA) {
-      const intento = renderCorporatePdf(options, assets, escala);
-      if (intento.internal.getNumberOfPages() === 1) { doc = intento; break; }
+  const construirDoc = (modo) => {
+    if (modo === 'presentacion') return renderCorporateDeckPdf(options, assets);
+    let doc = null;
+    if (options.unaHoja) {
+      for (const escala of ESCALAS_UNA_HOJA) {
+        const intento = renderCorporatePdf(options, assets, escala);
+        if (intento.internal.getNumberOfPages() === 1) { doc = intento; break; }
+      }
     }
-  }
-  if (!doc) doc = renderCorporatePdf(options, assets, 1);
+    if (!doc) doc = renderCorporatePdf(options, assets, 1);
+    return doc;
+  };
+
+  const formatoInicial = (options.formato === 'presentacion' || options.formato === '16:9') ? 'presentacion' : 'a4';
+  const doc = construirDoc(formatoInicial);
 
   const fileName = options.fileName || nombreArchivoPdf(options.title || 'Reporte');
+  const nombreSalida = (modo) => (
+    modo === 'presentacion'
+      ? fileName.replace(/\.pdf$/i, '') + (/_16x9\.pdf$/i.test(fileName) ? '' : '_16x9.pdf')
+      : fileName
+  );
   if (options.preview === false) {
-    doc.save(fileName);
+    doc.save(nombreSalida(formatoInicial));
     return true;
   }
-  return openPreview(doc, fileName);
+  return openPreview(doc, fileName, {
+    formatoInicial,
+    permitirCambioFormato: true,
+    construirFormato: construirDoc
+  });
 }
 
 // Dibuja el informe completo a una escala dada. Con escala < 1 se diseña sobre
@@ -487,9 +515,10 @@ function renderCorporatePdf(options, assets, escala) {
     }
 
     fill(C.accent);
-    doc.rect(0, COVER_H, PAGE_W * 0.62, 1, 'F');
-    fill(C.sky);
-    doc.rect(PAGE_W * 0.62, COVER_H, PAGE_W * 0.38, 1, 'F');
+    doc.rect(0, 0, 3.2, COVER_H, 'F');
+    doc.rect(0, COVER_H, PAGE_W * 0.62, 1.1, 'F');
+    fill(C.navySoft || C.sky);
+    doc.rect(PAGE_W * 0.62, COVER_H, PAGE_W * 0.38, 1.1, 'F');
 
     if (logo) {
       const boxW = 26;
@@ -559,7 +588,7 @@ function renderCorporatePdf(options, assets, escala) {
     fill(C.navy);
     doc.rect(0, 0, PAGE_W, 13, 'F');
     fill(C.accent);
-    doc.rect(0, 13, PAGE_W, 0.8, 'F');
+    doc.rect(0, 13, PAGE_W, 0.9, 'F');
     const left = fitLine(options.title || 'Reporte', CW * 0.6, 8.5, 7, 'bold');
     font('bold', left.size);
     ink(C.white);
@@ -597,7 +626,7 @@ function renderCorporatePdf(options, assets, escala) {
     doc.setLineWidth(0.3);
     doc.line(M, y + 2.6, PAGE_W - M, y + 2.6);
     fill(C.accent);
-    doc.rect(M, y + 2.1, 22, 0.9, 'F');
+    doc.rect(M, y + 2.1, 24, 0.95, 'F');
     y += K ? 7 : 9;
   }
 
@@ -638,8 +667,8 @@ function renderCorporatePdf(options, assets, escala) {
         const x = M + col * (w + gap);
         fill(C.soft);
         doc.roundedRect(x, y, w, rowH, 1.6, 1.6, 'F');
-        fill(C.accent);
-        doc.rect(x, y + 2, 0.9, rowH - 4, 'F');
+        fill(C.navy);
+        doc.rect(x, y + 2, 1, rowH - 4, 'F');
         caps(item.label, x + 4, y + labelY, C.muted, 6.6, undefined, w - 7);
         font('bold', size);
         ink(C.ink);
@@ -650,51 +679,58 @@ function renderCorporatePdf(options, assets, escala) {
     y += K ? 1 : 2;
   }
   function drawKpis(items) {
-    const list = items.slice(0, 4);
-    if (!list.length) return;
+    const all = items.slice(0, 8);
+    if (!all.length) return;
+    const porFila = all.length <= 4 ? all.length : (all.length <= 6 ? 3 : 4);
+    const filas = [];
+    for (let i = 0; i < all.length; i += porFila) filas.push(all.slice(i, i + porFila));
     const gap = 3;
-    const w = (CW - gap * (list.length - 1)) / list.length;
 
-    // Altura según las líneas reales: evita espacio vacío cuando el valor cabe en una línea.
-    const prepared = list.map((kpi) => {
-      font('bold', 12.5);
-      const valueLines = doc.splitTextToSize(sanitizePdfText(celdaPdf(kpi.value) || '—'), w - 8);
-      font('normal', 6.8);
-      const subLines = kpi.sub ? doc.splitTextToSize(sanitizePdfText(kpi.sub), w - 8) : [];
-      return { kpi, valueLines, subLines };
-    });
+    filas.forEach((list) => {
+      const w = (CW - gap * (list.length - 1)) / list.length;
 
-    const maxValueLines = Math.max(1, ...prepared.map((p) => p.valueLines.length));
-    const maxSubLines = Math.max(0, ...prepared.map((p) => p.subLines.length));
-    const valueY = K ? 12.6 : 15;
-    const valueStep = 4.6;
-    const subGap = maxSubLines ? 5 : 0;
-    const subStep = 3;
-    const h = valueY + (maxValueLines - 1) * valueStep + subGap + (maxSubLines ? (maxSubLines - 1) * subStep : 0) + (K ? 3.6 : 4.5);
-
-    ensure(h + 4);
-    prepared.forEach(({ kpi, valueLines, subLines }, i) => {
-      const x = M + i * (w + gap);
-      const tone = kpi.tone || 'info';
-      const color = toneColor(tone);
-      fill(tint(tone));
-      draw(color);
-      doc.setLineWidth(0.2);
-      doc.roundedRect(x, y, w, h, 2, 2, 'FD');
-      fill(color);
-      doc.roundedRect(x, y, w, 1.6, 0.8, 0.8, 'F');
-      caps(kpi.label, x + 4, y + (K ? 6.2 : 7.2), color, 6.6, undefined, w - 7);
-      font('bold', 12.5);
-      ink(color);
-      valueLines.forEach((line, k) => txt(line, x + 4, y + valueY + k * valueStep));
-      if (subLines.length) {
+      // Altura según las líneas reales: evita espacio vacío cuando el valor cabe en una línea.
+      const prepared = list.map((kpi) => {
+        font('bold', 12.5);
+        const valueLines = doc.splitTextToSize(sanitizePdfText(celdaPdf(kpi.value) || '—'), w - 8);
         font('normal', 6.8);
-        ink(C.text);
-        const subY = y + valueY + (valueLines.length - 1) * valueStep + subGap;
-        subLines.forEach((line, k) => txt(line, x + 4, subY + k * subStep));
-      }
+        const subLines = kpi.sub ? doc.splitTextToSize(sanitizePdfText(kpi.sub), w - 8) : [];
+        return { kpi, valueLines, subLines };
+      });
+
+      const maxValueLines = Math.max(1, ...prepared.map((p) => p.valueLines.length));
+      const maxSubLines = Math.max(0, ...prepared.map((p) => p.subLines.length));
+      const valueY = K ? 12.6 : 15;
+      const valueStep = 4.6;
+      const subGap = maxSubLines ? 5 : 0;
+      const subStep = 3;
+      const h = valueY + (maxValueLines - 1) * valueStep + subGap + (maxSubLines ? (maxSubLines - 1) * subStep : 0) + (K ? 3.6 : 4.5);
+
+      ensure(h + 4);
+      prepared.forEach(({ kpi, valueLines, subLines }, i) => {
+        const x = M + i * (w + gap);
+        const tone = kpi.tone || 'info';
+        const color = toneColor(tone);
+        fill(tint(tone));
+        draw(color);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(x, y, w, h, 2, 2, 'FD');
+        fill(color);
+        doc.roundedRect(x, y, w, 1.6, 0.8, 0.8, 'F');
+        caps(kpi.label, x + 4, y + (K ? 6.2 : 7.2), color, 6.6, undefined, w - 7);
+        font('bold', 12.5);
+        ink(color);
+        valueLines.forEach((line, k) => txt(line, x + 4, y + valueY + k * valueStep));
+        if (subLines.length) {
+          font('normal', 6.8);
+          ink(C.text);
+          const subY = y + valueY + (valueLines.length - 1) * valueStep + subGap;
+          subLines.forEach((line, k) => txt(line, x + 4, subY + k * subStep));
+        }
+      });
+      y += h + (K ? 2.5 : 3);
     });
-    y += h + (K ? 3 : 4);
+    y += K ? 0.5 : 1;
   }
   // Anchos de columna según el contenido real: las columnas de texto largo
   // (descripción, recomendación) reciben más espacio y ninguna queda bajo el ancho
@@ -768,18 +804,23 @@ function renderCorporatePdf(options, assets, escala) {
 
     const headerRow = () => {
       ensure(6 + headLines * headStep + lineH * 2);
+      const hh = (K ? 5 : 5.6) + (headLines - 1) * headStep;
+      fill(C.navySoft || C.soft);
+      doc.rect(M, y, CW, hh, 'F');
+      fill(C.accent);
+      doc.rect(M, y, CW, 0.6, 'F');
       font('bold', headSize);
       headWrapped.forEach((lines, i) => {
-        ink(C.muted);
+        ink(C.navy);
         doc.setCharSpace(0.15);
         const align = centered[i] ? 'center' : 'left';
         const tx = align === 'center' ? xs[i] + widths[i] / 2 : xs[i] + pad;
-        lines.forEach((line, k) => txt(line, tx, y + 4.2 + k * headStep, { align }));
+        lines.forEach((line, k) => txt(line, tx, y + 4.0 + k * headStep, { align }));
         doc.setCharSpace(0);
       });
-      y += (K ? 5 : 5.6) + (headLines - 1) * headStep;
+      y += hh;
       draw(C.navy);
-      doc.setLineWidth(0.4);
+      doc.setLineWidth(0.45);
       doc.line(M, y, PAGE_W - M, y);
       y += 1.2;
     };
@@ -795,7 +836,7 @@ function renderCorporatePdf(options, assets, escala) {
     const filaGrupo = (nombre) => {
       const gh = K ? 4.6 : 5.4;
       if (y + gh + lineH + rowPad > BODY_LIMIT) { newPage(); headerRow(); }
-      fill(C.soft);
+      fill(C.navySoft || C.soft);
       doc.rect(M, y, CW, gh, 'F');
       caps(nombre, M + pad, y + gh * 0.68, C.navy, 6.4, undefined, CW - pad * 2);
       y += gh;
@@ -889,11 +930,15 @@ function renderCorporatePdf(options, assets, escala) {
       ensure(rowH + 2);
       fila.forEach((it, k) => {
         const x = M + k * (cellW + gap);
-        fill(C.soft);
-        doc.rect(x, y, cellW, imgH, 'F');
         if (it.dataUrl) {
+          fill(C.white);
+          draw(C.line);
+          doc.setLineWidth(0.2);
+          doc.rect(x, y, cellW, imgH, 'FD');
           try { doc.addImage(it.dataUrl, formatoImagenPdf(it.dataUrl, 'JPEG'), x, y, cellW, imgH, undefined, 'FAST'); } catch (err) { avisarImagen(it.caption, err); }
         } else {
+          fill(C.soft);
+          doc.rect(x, y, cellW, imgH, 'F');
           font('normal', 6.5);
           ink(C.muted);
           txt('Foto no disponible', x + cellW / 2, y + imgH / 2, { align: 'center' });
@@ -1090,23 +1135,645 @@ function escapeAttr(value) {
     .replace(/"/g, '&quot;');
 }
 
-function openPreview(doc, fileName) {
+function renderCorporateDeckPdf(options, assets) {
+  const { JsPDF, C, now, logo, bgImg } = assets;
+  const W = 297;
+  const H = 167;
+  const MX = 12;
+  const CW = W - MX * 2;
+  const TOP = 29;
+  const LIMIT = 151;
+  const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: [W, H], compress: true });
+
+  const bgWatermark = recorteFondoDeck(bgImg, 1280, 720, 'rgba(245, 247, 251, 0.88)', 0.14);
+  const bgBand = recorteFondoDeck(bgImg, 1280, 260, 'rgba(11, 27, 107, 0.72)', 1);
+  const bgBack = recorteFondoDeck(bgImg, 1280, 720, 'rgba(11, 27, 107, 0.52)', 1);
+  const lineaRoja = lineaDegradadaRoja();
+
+  const setFill = (c) => doc.setFillColor(c[0], c[1], c[2]);
+  const setDraw = (c) => doc.setDrawColor(c[0], c[1], c[2]);
+  const setInk = (c) => doc.setTextColor(c[0], c[1], c[2]);
+  const fText = (t, x, yy, opts) => doc.text(sanitizePdfText(t), x, yy, opts);
+  const toneRgb = (tone) => (tone === 'navy' || !C[tone] ? DECK_CPF.navy : C[tone]);
+  const tintRgb = (tone) => TINT[tone] || TINT.info;
+
+  const idCfg = identidadPdf();
+  const ubiCfg = (CONFIG_PLANTA && CONFIG_PLANTA.ubicacion) || {};
+  const organizacion = options.organizacion || idCfg.organizacion || '';
+  const plantaBase = idCfg.planta || '';
+  const plantaLabel = options.plantaLabel || (plantaBase ? (/^planta\b/i.test(plantaBase) ? plantaBase : `Planta ${plantaBase}`) : '');
+  const ubicacion = options.ubicacion || [ubiCfg.zona || ubiCfg.region || '', (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.unidad) || ''].filter(Boolean).join(' | ');
+  const reference = options.reference || `MON-${now.ref}`;
+
+  const fitSize = (str, maxW, size, min, style) => {
+    let s = size;
+    doc.setFont('helvetica', style);
+    doc.setFontSize(s);
+    while (s > min && doc.getTextWidth(sanitizePdfText(str)) > maxW) {
+      s -= 0.5;
+      doc.setFontSize(s);
+    }
+    return s;
+  };
+
+  const fitLine = (str, maxW, size, min, style) => {
+    const s = fitSize(str, maxW, size, min, style);
+    let out = sanitizePdfText(str);
+    if (doc.getTextWidth(out) <= maxW) return { text: out, size: s };
+    while (out.length > 1 && doc.getTextWidth(out + '...') > maxW) out = out.slice(0, -1);
+    return { text: out.trimEnd() + '...', size: s };
+  };
+
+  // ---------------- Lámina 1: Portada 16:9 ----------------
+  if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
+  else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
+
+  dibujarLogoAjustado(doc, logo, 18, 12, 118, 46, 'left');
+  setFill(DECK_CPF.red);
+  doc.rect(18, 60.5, 116, 1.4, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  setInk(DECK_CPF.slate);
+  fText(`${organizacion}  ·  Monitoreo de Condiciones y Confiabilidad de Activos`, 18, 66.5);
+
+  const bandY = 72;
+  const bandH = 54;
+  if (bgBand) doc.addImage(bgBand, 'JPEG', 0, bandY, W, bandH);
+  else { setFill(DECK_CPF.navy); doc.rect(0, bandY, W, bandH, 'F'); }
+  setFill(DECK_CPF.red);
+  doc.rect(0, bandY, 4.5, bandH, 'F');
+
+  const titRaw = sanitizePdfText(String(options.title || 'Reporte').toUpperCase());
+  const titSize = fitSize(titRaw, W - 36, 24, 15, 'bold');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(titSize);
+  setInk(DECK_CPF.white);
+  if (doc.getTextWidth(titRaw) <= W - 36) {
+    fText(titRaw, W - 16, bandY + 21, { align: 'right' });
+  } else {
+    const ls = doc.splitTextToSize(titRaw, W - 36).slice(0, 2);
+    ls.forEach((ln, k) => fText(ln, W - 16, bandY + 17 + k * (titSize * 0.43), { align: 'right' }));
+  }
+
+  const subDeck = fitLine(options.subtitle || plantaLabel || subtituloPdf(), W - 36, 13.5, 9, 'normal');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(subDeck.size);
+  setInk(DECK_CPF.white);
+  fText(subDeck.text, W - 16, bandY + 34, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  setInk(DECK_CPF.navySoft);
+  let refRightX = W - 16;
+  if (options.status && options.status.text) {
+    const stFit = fitLine(String(options.status.text).toUpperCase(), 92, 8.5, 6.5, 'bold');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(stFit.size);
+    const pw = doc.getTextWidth(stFit.text) + 9;
+    const px = W - 16 - pw;
+    setFill(toneRgb(options.status.tone || 'info'));
+    doc.roundedRect(px, bandY + 39.5, pw, 7.2, 3.6, 3.6, 'F');
+    setInk(DECK_CPF.white);
+    fText(stFit.text, px + pw / 2, bandY + 44.3, { align: 'center' });
+    refRightX = px - 5;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  setInk(DECK_CPF.navySoft);
+  fText(reference, refRightX, bandY + 44.8, { align: 'right' });
+
+  // Pie de portada
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  setInk(DECK_CPF.navy);
+  fText(fechaLargaPdf(new Date()), 18, 148.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12.5);
+  setInk(DECK_CPF.navy);
+  fText(`MONCON Suite · ${organizacion}`, W - 16, 141.5, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  setInk(DECK_CPF.slate);
+  fText(`Emitido ${now.day} · ${now.time}`, W - 16, 150, { align: 'right' });
+
+  const metaResumen = (options.meta || []).slice(0, 3).map((m) => `${m.label}: ${celdaPdf(m.value) || '-'}`).join('  ·  ');
+  const resumenPortada = metaResumen || `${(options.kpis || []).length} indicador(es)  ·  ${(options.sections || []).length} sección(es)`;
+  const resFit = fitLine(resumenPortada, W - 36, 8.8, 6.8, 'normal');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(resFit.size);
+  setInk(DECK_CPF.muted);
+  fText(resFit.text, 18, 156.5);
+
+  // Helper de lámina de contenido
+  let y = TOP;
+  const nuevaLamina = (prefijo, destacado) => {
+    doc.addPage([W, H], 'landscape');
+    if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
+    else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setInk(DECK_CPF.muted);
+    fText(plantaLabel || subtituloPdf(), MX, 10.2);
+
+    const pref = `${sanitizePdfText(prefijo)} | `;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16.5);
+    setInk(DECK_CPF.navy);
+    fText(pref, MX, 19.2);
+    const prefW = doc.getTextWidth(pref);
+    const maxDestW = W - MX - 54 - (MX + prefW);
+    const dest = fitLine(destacado || '', Math.max(40, maxDestW), 16.5, 10, 'bold');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(dest.size);
+    setInk(DECK_CPF.red);
+    fText(dest.text, MX + prefW, 19.2);
+
+    if (lineaRoja) doc.addImage(lineaRoja, 'JPEG', MX, 21.8, 195, 1.4);
+    else { setFill(DECK_CPF.red); doc.rect(MX, 22, 160, 1.1, 'F'); }
+    dibujarLogoAjustado(doc, logo, W - MX - 46, 5.5, 46, 17, 'right');
+    y = TOP;
+  };
+
+  // ---------------- Lámina 2: Resumen Ejecutivo (KPIs + Meta) ----------------
+  const kpis = Array.isArray(options.kpis) ? options.kpis.slice(0, 8) : [];
+  const metas = Array.isArray(options.meta) ? options.meta : [];
+  if (kpis.length || metas.length) {
+    nuevaLamina('Resumen Ejecutivo', reference);
+    if (kpis.length) {
+      const porFila = kpis.length <= 4 ? kpis.length : (kpis.length <= 6 ? 3 : 4);
+      const filasKpi = [];
+      for (let i = 0; i < kpis.length; i += porFila) filasKpi.push(kpis.slice(i, i + porFila));
+      const gap = 4.5;
+      const kh = filasKpi.length > 1 ? 26 : 32;
+      filasKpi.forEach((fila) => {
+        const kw = (CW - gap * (fila.length - 1)) / fila.length;
+        const prepK = fila.map((k) => {
+          const valSize = filasKpi.length > 1 ? 15.5 : 18;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(valSize);
+          const valLines = doc.splitTextToSize(sanitizePdfText(celdaPdf(k.value) || '-'), kw - 10).slice(0, 2);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(filasKpi.length > 1 ? 7.2 : 8);
+          const subLines = k.sub ? doc.splitTextToSize(sanitizePdfText(k.sub), kw - 10).slice(0, 2) : [];
+          return { k, valLines, subLines, valSize };
+        });
+        if (y + kh > LIMIT) nuevaLamina('Resumen Ejecutivo', `${reference} (cont.)`);
+        prepK.forEach(({ k, valLines, subLines, valSize }, i) => {
+          const x = MX + i * (kw + gap);
+          const col = toneRgb(k.tone || 'info');
+          setFill(tintRgb(k.tone || 'info'));
+          setDraw(col);
+          doc.setLineWidth(0.28);
+          doc.roundedRect(x, y, kw, kh, 2, 2, 'FD');
+          setFill(col);
+          doc.rect(x, y, kw, 2.2, 'F');
+          const lbl = fitLine(String(k.label || '').toUpperCase(), kw - 9, filasKpi.length > 1 ? 6.8 : 7.6, 5.4, 'bold');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(lbl.size);
+          setInk(col);
+          fText(lbl.text, x + 5, y + (filasKpi.length > 1 ? 7.4 : 8.5));
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(valLines.length > 1 ? Math.max(12, valSize - 3) : valSize);
+          setInk(col);
+          const valBaseY = filasKpi.length > 1 ? 14.8 : 18.5;
+          valLines.forEach((ln, n) => fText(ln, x + 5, y + (valLines.length > 1 ? valBaseY - 1.5 : valBaseY) + n * 4.8));
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(filasKpi.length > 1 ? 7.0 : 7.8);
+          setInk(DECK_CPF.slate);
+          const subBaseY = filasKpi.length > 1 ? 20.4 : 24.5;
+          subLines.forEach((ln, n) => fText(ln, x + 5, y + subBaseY + n * 3.1));
+        });
+        y += kh + 4;
+      });
+      y += 2;
+    }
+
+    if (metas.length) {
+      const gap = 4;
+      const filas = [];
+      let cur = [];
+      metas.forEach((m) => {
+        if (m && m.wide) {
+          if (cur.length) filas.push(cur);
+          filas.push([m]);
+          cur = [];
+          return;
+        }
+        cur.push(m);
+        if (cur.length === 3) { filas.push(cur); cur = []; }
+      });
+      if (cur.length) filas.push(cur);
+      filas.forEach((fila) => {
+        const mw = (CW - gap * (fila.length - 1)) / fila.length;
+        const prep = fila.map((m) => {
+          const val = sanitizePdfText(celdaPdf(m && m.value) || '-');
+          const sz = fitSize(val, mw - 10, 11.5, 8.2, 'bold');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(sz);
+          const ls = doc.splitTextToSize(val, mw - 10).slice(0, 3);
+          return { m, sz, ls };
+        });
+        const mh = Math.max(19, ...prep.map((p) => 12 + p.ls.length * (p.sz * 0.44) + 3));
+        if (y + mh > LIMIT) nuevaLamina('Resumen Ejecutivo', `${reference} (cont.)`);
+        prep.forEach(({ m, sz, ls }, idx) => {
+          const x = MX + idx * (mw + gap);
+          setFill(DECK_CPF.white);
+          setDraw(DECK_CPF.border);
+          doc.setLineWidth(0.2);
+          doc.roundedRect(x, y, mw, mh, 1.8, 1.8, 'FD');
+          setFill(DECK_CPF.navy);
+          doc.rect(x, y + 2, 1.4, mh - 4, 'F');
+          const lbl = fitLine(String((m && m.label) || '').toUpperCase(), mw - 10, 7.2, 5.4, 'bold');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(lbl.size);
+          setInk(DECK_CPF.muted);
+          fText(lbl.text, x + 5, y + 6.5);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(sz);
+          setInk(DECK_CPF.navy);
+          ls.forEach((ln, k) => fText(ln, x + 5, y + 12.8 + k * (sz * 0.44)));
+        });
+        y += mh + gap;
+      });
+    }
+  }
+
+  // ---------------- Láminas de secciones ----------------
+  const drawDeckTable = (table, note, prefijo, titulo) => {
+    const headers = (table.headers || []).map((h) => sanitizePdfText(h));
+    if (!headers.length) return;
+    const grupos = {};
+    const rows = [];
+    (table.rows || []).forEach((r) => {
+      if (r && !Array.isArray(r) && r.grupo) {
+        grupos[rows.length] = (grupos[rows.length] || []).concat(sanitizePdfText(r.grupo));
+        return;
+      }
+      rows.push(headers.map((_, i) => sanitizePdfText(celdaPdf(r && r[i]))));
+    });
+    const size = headers.length >= 9 ? 7.2 : 8;
+    const lineH = size * 0.48;
+    const pad = 2.6;
+    const rowPad = 3;
+    const widths = (() => {
+      if (Array.isArray(table.widths) && table.widths.length === headers.length) {
+        const s = table.widths.reduce((a, b) => a + b, 0) || 1;
+        return table.widths.map((f) => (f / s) * CW);
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(size);
+      const stats = headers.map((h, i) => {
+        const vals = rows.map((r) => String(r[i] ?? ''));
+        const lens = vals.map((v) => Math.min(doc.getTextWidth(v), 120)).sort((a, b) => a - b);
+        const p90 = lens.length ? lens[Math.min(lens.length - 1, Math.floor(lens.length * 0.9))] : 0;
+        const hw = doc.getTextWidth(h.toUpperCase()) * 0.95;
+        const min = Math.max(16, Math.min(Math.max(hw, 18) + pad * 2, 46));
+        return { min, want: Math.max(min, p90 + pad * 2) };
+      });
+      const sumMin = stats.reduce((a, c) => a + c.min, 0);
+      if (sumMin >= CW) return stats.map((c) => (c.min / sumMin) * CW);
+      const sumWant = stats.reduce((a, c) => a + c.want, 0);
+      if (sumWant <= CW) return stats.map((c) => (c.want / sumWant) * CW);
+      const spare = CW - sumMin;
+      const grow = stats.reduce((a, c) => a + (c.want - c.min), 0) || 1;
+      return stats.map((c) => c.min + ((c.want - c.min) / grow) * spare);
+    })();
+    const xs = widths.reduce((acc, w, i) => { acc.push(i === 0 ? MX : acc[i - 1] + widths[i - 1]); return acc; }, []);
+
+    const drawHeader = () => {
+      const hh = 7.4;
+      setFill(DECK_CPF.navy);
+      doc.rect(MX, y, CW, hh, 'F');
+      setFill(DECK_CPF.red);
+      doc.rect(MX, y + hh, CW, 0.7, 'F');
+      headers.forEach((h, i) => {
+        const hf = fitLine(h.toUpperCase(), widths[i] - pad * 2, 6.8, 5, 'bold');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(hf.size);
+        setInk(DECK_CPF.white);
+        fText(hf.text, xs[i] + pad, y + 4.9);
+      });
+      y += hh + 0.8;
+    };
+
+    if (note) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      setInk(DECK_CPF.muted);
+      doc.splitTextToSize(sanitizePdfText(note), CW).forEach((ln) => {
+        if (y + 4 > LIMIT) nuevaLamina(prefijo, `${titulo} (cont.)`);
+        doc.text(ln, MX, y + 2.6);
+        y += 3.8;
+      });
+      y += 2;
+    }
+
+    drawHeader();
+    rows.forEach((row, idx) => {
+      (grupos[idx] || []).forEach((g) => {
+        if (y + 6.5 > LIMIT) { nuevaLamina(prefijo, `${titulo} (cont.)`); drawHeader(); }
+        setFill(DECK_CPF.navySoft);
+        doc.rect(MX, y, CW, 5.6, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        setInk(DECK_CPF.navy);
+        fText(g.toUpperCase(), MX + pad, y + 3.9);
+        y += 5.6;
+      });
+      const cells = row.map((c, i) => {
+        doc.setFont(i === 0 ? 'bold' : 'normal', size);
+        return doc.splitTextToSize(c || '-', widths[i] - pad * 2);
+      });
+      const nLines = Math.max(1, ...cells.map((c) => c.length));
+      const rh = Math.min(LIMIT - TOP - 10, nLines * lineH + rowPad);
+      if (y + rh > LIMIT) { nuevaLamina(prefijo, `${titulo} (cont.)`); drawHeader(); }
+      const tone = table.highlight && table.highlight[idx];
+      if (tone) {
+        setFill(tintRgb(tone));
+        doc.rect(MX, y, CW, rh, 'F');
+      } else if (idx % 2 === 1) {
+        setFill(DECK_CPF.cardBg);
+        doc.rect(MX, y, CW, rh, 'F');
+      }
+      const maxL = Math.max(1, Math.floor((rh - rowPad + 0.5) / lineH));
+      cells.forEach((ls, i) => {
+        doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+        doc.setFontSize(size);
+        setInk(i === 0 ? DECK_CPF.navy : DECK_CPF.slate);
+        ls.slice(0, maxL).forEach((ln, k) => doc.text(ln, xs[i] + pad, y + 3.8 + k * lineH));
+      });
+      setDraw(DECK_CPF.border);
+      doc.setLineWidth(0.15);
+      doc.line(MX, y + rh, MX + CW, y + rh);
+      y += rh;
+    });
+    y += 4;
+  };
+
+  (options.sections || []).forEach((section, sIdx) => {
+    const num = String(sIdx + 1).padStart(2, '0');
+    const prefijo = `Sección ${num}`;
+    const titulo = String(section.heading || `Detalle ${num}`).toUpperCase();
+    nuevaLamina(prefijo, titulo);
+
+    if (section.table) {
+      drawDeckTable(section.table, section.note, prefijo, titulo);
+    }
+    if (section.image && section.image.dataUrl) {
+      const maxW = CW - 8;
+      const maxH = section.image.caption ? 100 : 108;
+      let iw = maxW;
+      let ih = section.image.height && section.image.width ? (section.image.height / section.image.width) * iw : maxH;
+      if (ih > maxH) { iw *= maxH / ih; ih = maxH; }
+      if (y + ih + 8 > LIMIT) nuevaLamina(prefijo, `${titulo} (gráfico)`);
+      setFill(DECK_CPF.white);
+      setDraw(DECK_CPF.border);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(MX, y, CW, ih + 6, 2, 2, 'FD');
+      try { doc.addImage(section.image.dataUrl, formatoImagenPdf(section.image.dataUrl, 'PNG'), MX + (CW - iw) / 2, y + 3, iw, ih); } catch (err) { avisarImagen(section.image.caption, err); }
+      y += ih + 9;
+      if (section.image.caption) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        setInk(DECK_CPF.muted);
+        doc.splitTextToSize(sanitizePdfText(section.image.caption), CW).forEach((ln) => {
+          if (y + 3.8 <= LIMIT) { doc.text(ln, MX, y); y += 3.6; }
+        });
+        y += 2;
+      }
+    }
+    if (section.gallery && Array.isArray(section.gallery.items) && section.gallery.items.length) {
+      const items = section.gallery.items;
+      const cols = Math.max(2, Math.min(4, section.gallery.columns || 3));
+      const gap = 5;
+      const cellW = (CW - gap * (cols - 1)) / cols;
+      const ratio = section.gallery.ratio || 0.72;
+      const imgH = Math.min(cols <= 2 ? 78 : 54, cellW * ratio);
+      for (let i = 0; i < items.length; i += cols) {
+        const fila = items.slice(i, i + cols);
+        const rowH = imgH + 10;
+        if (y + rowH > LIMIT) nuevaLamina(prefijo, `${titulo} (cont.)`);
+        fila.forEach((it, k) => {
+          const x = MX + k * (cellW + gap);
+          setFill(it.dataUrl ? DECK_CPF.white : DECK_CPF.cardBg);
+          setDraw(DECK_CPF.border);
+          doc.setLineWidth(0.2);
+          doc.rect(x, y, cellW, rowH, 'FD');
+          if (it.dataUrl) {
+            try { doc.addImage(it.dataUrl, formatoImagenPdf(it.dataUrl, 'JPEG'), x, y, cellW, imgH, undefined, 'FAST'); } catch (err) { avisarImagen(it.caption, err); }
+          } else {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7);
+            setInk(DECK_CPF.muted);
+            fText('Sin imagen', x + cellW / 2, y + imgH / 2, { align: 'center' });
+          }
+          setFill(toneRgb(it.tone || 'info'));
+          doc.rect(x, y, cellW, 1.4, 'F');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.9);
+          setInk(DECK_CPF.slate);
+          const cls = recortarTextoLineas(doc, it.caption || '', cellW - 4, 2);
+          cls.forEach((ln, n) => doc.text(ln, x + 2, y + imgH + 3.8 + n * 3.1));
+        });
+        y += rowH + 4;
+      }
+      if (section.gallery.note) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        setInk(DECK_CPF.muted);
+        doc.splitTextToSize(sanitizePdfText(section.gallery.note), CW).forEach((ln) => { if (y + 4 <= LIMIT) { doc.text(ln, MX, y); y += 3.6; } });
+      }
+    }
+    if (section.paragraphs && Array.isArray(section.paragraphs) && section.paragraphs.length) {
+      const bar = toneRgb(section.tone || 'info');
+      const bg = tintRgb(section.tone || 'info');
+      const lines = [];
+      section.paragraphs.forEach((p, idx) => {
+        const item = typeof p === 'string' ? { text: p, bold: false } : p;
+        doc.setFont('helvetica', item.bold ? 'bold' : 'normal');
+        doc.setFontSize(9.2);
+        doc.splitTextToSize(sanitizePdfText(item.text), CW - 14).forEach((ln) => lines.push({ text: ln, bold: item.bold }));
+        if (idx < section.paragraphs.length - 1) lines.push({ text: '', bold: false });
+      });
+      const paso = 4.6;
+      let from = 0;
+      while (from < lines.length) {
+        const fit = Math.max(1, Math.floor((LIMIT - y - 10) / paso));
+        const chunk = lines.slice(from, from + fit);
+        const bh = chunk.length * paso + 8;
+        if (y + bh > LIMIT && y > TOP) { nuevaLamina(prefijo, `${titulo} (cont.)`); continue; }
+        setFill(bg);
+        doc.roundedRect(MX, y, CW, bh, 2, 2, 'F');
+        setFill(bar);
+        doc.roundedRect(MX, y, 1.8, bh, 0.9, 0.9, 'F');
+        let ty = y + 5.6;
+        chunk.forEach((ln) => {
+          doc.setFont('helvetica', ln.bold ? 'bold' : 'normal');
+          doc.setFontSize(9.2);
+          setInk(ln.bold ? DECK_CPF.navy : DECK_CPF.slate);
+          doc.text(ln.text, MX + 6, ty);
+          ty += paso;
+        });
+        from += chunk.length;
+        y += bh + 4;
+        if (from < lines.length) nuevaLamina(prefijo, `${titulo} (cont.)`);
+      }
+    }
+    if (section.timeline && Array.isArray(section.timeline.items) && section.timeline.items.length) {
+      const items = ordenarCronologico(section.timeline.items);
+      const xLine = MX + 32;
+      const xText = xLine + 6;
+      const wText = W - MX - xText;
+      items.forEach((it, idx) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        const titL = doc.splitTextToSize(sanitizePdfText(it.titulo || '-'), wText);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        const detL = it.detalle ? doc.splitTextToSize(sanitizePdfText(it.detalle), wText) : [];
+        const h = 3.5 + titL.length * 4.1 + detL.length * 3.7 + 3;
+        if (y + h > LIMIT) nuevaLamina(prefijo, `${titulo} (cont.)`);
+        setDraw(DECK_CPF.border);
+        doc.setLineWidth(0.5);
+        if (idx < items.length - 1) doc.line(xLine, y + 2.2, xLine, y + h + 1);
+        setFill(toneRgb(it.tone || 'info'));
+        doc.circle(xLine, y + 2.2, 1.5, 'F');
+        const fTxt = fitLine(fechaCL(it.fecha, it.fecha || 's/f'), 28, 8.2, 6.2, 'bold');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(fTxt.size);
+        setInk(DECK_CPF.navy);
+        fText(fTxt.text, xLine - 4, y + 3.4, { align: 'right' });
+        let ty = y + 3.4;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        setInk(DECK_CPF.navy);
+        titL.forEach((ln) => { doc.text(ln, xText, ty); ty += 4.1; });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        setInk(DECK_CPF.slate);
+        detL.forEach((ln) => { doc.text(ln, xText, ty); ty += 3.7; });
+        y += h;
+      });
+    }
+  });
+
+  // Firmas a mano si vienen en el reporte
+  const firmas = (options.firmas || []).filter((f) => f && f.dataUrl);
+  if (firmas.length) {
+    const ancho = Math.min(72, (CW - 8 * (firmas.length - 1)) / firmas.length);
+    const altoFirma = 20;
+    if (y + altoFirma + 16 > LIMIT) nuevaLamina('Validación', 'FIRMAS');
+    y += 6;
+    firmas.forEach((f, i) => {
+      const x = W - MX - (firmas.length - i) * ancho - (firmas.length - 1 - i) * 8;
+      const r = f.width && f.height ? Math.min(ancho / f.width, altoFirma / f.height) : altoFirma / 40;
+      const fw = f.width && f.height ? f.width * r : ancho;
+      const fh = f.width && f.height ? f.height * r : altoFirma;
+      try { doc.addImage(f.dataUrl, formatoImagenPdf(f.dataUrl, 'PNG'), x + (ancho - fw) / 2, y + (altoFirma - fh), fw, fh); } catch (err) { avisarImagen(f.nombre, err); }
+      setDraw(DECK_CPF.navy);
+      doc.setLineWidth(0.3);
+      doc.line(x, y + altoFirma + 1, x + ancho, y + altoFirma + 1);
+      const nom = fitLine(f.nombre || ' ', ancho, 8.2, 6.5, 'bold');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(nom.size);
+      setInk(DECK_CPF.navy);
+      fText(nom.text, x + ancho / 2, y + altoFirma + 5, { align: 'center' });
+      const cargo = fitLine(f.cargo || '', ancho, 7.2, 6, 'normal');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(cargo.size);
+      setInk(DECK_CPF.muted);
+      fText(cargo.text, x + ancho / 2, y + altoFirma + 8.6, { align: 'center' });
+    });
+  }
+
+  // ---------------- Última lámina: Contraportada 16:9 ----------------
+  doc.addPage([W, H], 'landscape');
+  if (bgBack) doc.addImage(bgBack, 'JPEG', 0, 0, W, H);
+  else { setFill(DECK_CPF.navy); doc.rect(0, 0, W, H, 'F'); }
+  setFill([248, 250, 252]);
+  doc.rect(18, 42, W - 36, 80, 'F');
+  setFill(DECK_CPF.red);
+  doc.rect(18, 42, W - 36, 1.8, 'F');
+  setFill(DECK_CPF.navy);
+  doc.rect(18, 120.2, W - 36, 2.2, 'F');
+  dibujarLogoAjustado(doc, logo, W / 2 - 70, 52, 140, 48, 'center');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  setInk(DECK_CPF.navy);
+  fText(`${organizacion}  ·  Monitoreo de Condiciones`, W / 2, 108, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  setInk(DECK_CPF.slate);
+  fText(`MONCON Suite  ·  ${plantaLabel}  ·  ${ubicacion}`, W / 2, 114.5, { align: 'center' });
+
+  // Pie unificado en todas las láminas interiores
+  const totalPaginas = doc.internal.getNumberOfPages();
+  for (let p = 2; p <= totalPaginas - 1; p++) {
+    doc.setPage(p);
+    setDraw(DECK_CPF.border);
+    doc.setLineWidth(0.2);
+    doc.line(MX, 155, W - MX, 155);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.6);
+    setInk(DECK_CPF.navy);
+    fText(ubicacion, MX, 161.2);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.6);
+    setInk(DECK_CPF.muted);
+    fText(`MONCON Suite · ${reference}`, W / 2, 161.2, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    setInk(DECK_CPF.navy);
+    fText(`${organizacion}  ·  Pág. ${p}/${totalPaginas}`, W - MX, 161.2, { align: 'right' });
+  }
+
+  return doc;
+}
+
+function openPreview(doc, fileName, opts = {}) {
   return new Promise((resolve) => {
-    const url = doc.output('bloburl');
-    const pages = doc.internal.getNumberOfPages();
+    const permitirCambio = Boolean(opts.permitirCambioFormato && typeof opts.construirFormato === 'function');
+    let formatoActual = opts.formatoInicial === 'presentacion' ? 'presentacion' : 'a4';
+    let docActual = doc;
+    let url = docActual.output('bloburl');
+    const nombrePara = (modo) => (
+      modo === 'presentacion'
+        ? fileName.replace(/\.pdf$/i, '') + (/_16x9\.pdf$/i.test(fileName) ? '' : '_16x9.pdf')
+        : fileName
+    );
+    let nombreActual = nombrePara(formatoActual);
+    const textoPaginas = () => {
+      const n = docActual.internal.getNumberOfPages();
+      if (formatoActual === 'presentacion') return `${n} ${n === 1 ? 'lámina' : 'láminas'} · 16:9`;
+      return `${n} ${n === 1 ? 'página' : 'páginas'} · A4`;
+    };
+    const estiloBtnFormato = (activo) => (
+      activo
+        ? 'color: #FFFFFF !important; background-color: #0B1B6B !important; border-color: #0B1B6B !important;'
+        : 'color: #0F172A !important; background-color: #FFFFFF !important; border-color: #CBD5E1 !important;'
+    );
+    const selectorHtml = permitirCambio ? `
+      <div role="group" aria-label="Formato de exportación PDF" class="inline-flex items-center gap-1 shrink-0">
+        <button type="button" data-pdf-formato="a4" aria-pressed="${formatoActual === 'a4'}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition" style="${estiloBtnFormato(formatoActual === 'a4')}">Informe A4</button>
+        <button type="button" data-pdf-formato="presentacion" aria-pressed="${formatoActual === 'presentacion'}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition" style="${estiloBtnFormato(formatoActual === 'presentacion')}">Presentación 16:9</button>
+      </div>
+    ` : '';
+
     const overlay = document.createElement('div');
     overlay.id = 'moncon-pdf-preview';
     overlay.className = 'fixed inset-0 z-[10002] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6';
     overlay.style.colorScheme = 'light';
     overlay.innerHTML = `
       <div role="dialog" aria-modal="true" aria-label="Vista previa del PDF" class="w-full max-w-5xl h-full max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900" style="color: #0F172A !important; background-color: #FFFFFF !important;">
-        <div class="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-slate-200 bg-slate-50" style="background-color: #F8FAFC !important; border-color: #E2E8F0 !important;">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50" style="background-color: #F8FAFC !important; border-color: #E2E8F0 !important;">
           <div class="min-w-0">
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700" style="color: #1D4ED8 !important;">Vista previa del reporte</p>
-            <h2 class="text-sm font-extrabold text-slate-900 truncate" style="color: #0F172A !important;">${escapeAttr(fileName)}</h2>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em]" style="color: #CC181E !important;">Vista previa del reporte</p>
+            <h2 data-pdf-titulo class="text-sm font-extrabold text-slate-900 truncate" style="color: #0F172A !important;">${escapeAttr(nombreActual)}</h2>
           </div>
           <div class="flex items-center gap-3 shrink-0">
-            <span class="text-[11px] font-mono text-slate-500" style="color: #64748B !important;">${pages} ${pages === 1 ? 'página' : 'páginas'}</span>
+            ${selectorHtml}
+            <span data-pdf-paginas class="text-[11px] font-mono text-slate-500" style="color: #64748B !important;">${textoPaginas()}</span>
             <button type="button" data-pdf-close class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 transition" aria-label="Cerrar vista previa" style="color: #64748B !important;"><i class="fa-solid fa-xmark"></i></button>
           </div>
         </div>
@@ -1116,7 +1783,7 @@ function openPreview(doc, fileName) {
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-white" style="background-color: #FFFFFF !important; border-color: #E2E8F0 !important;">
           <button type="button" data-pdf-close class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition" style="color: #475569 !important; background-color: #FFFFFF !important; border-color: #CBD5E1 !important;">Cancelar</button>
           <button type="button" data-pdf-print class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition" style="color: #0F172A !important; background-color: #F1F5F9 !important; border-color: #CBD5E1 !important;"><i class="fa-solid fa-print mr-1"></i>Imprimir</button>
-          <button type="button" data-pdf-save class="px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition" style="color: #FFFFFF !important; background-color: #2563EB !important;"><i class="fa-solid fa-file-arrow-down mr-1"></i>Descargar PDF</button>
+          <button type="button" data-pdf-save class="px-4 py-2.5 rounded-lg text-xs font-bold text-white transition" style="color: #FFFFFF !important; background-color: #0B1B6B !important;"><i class="fa-solid fa-file-arrow-down mr-1"></i>Descargar PDF</button>
         </div>
       </div>`;
 
@@ -1130,7 +1797,33 @@ function openPreview(doc, fileName) {
       if (event.key === 'Escape') { event.preventDefault(); finish(false); }
     };
 
+    const cambiarFormato = (nuevo) => {
+      if (!permitirCambio || nuevo === formatoActual) return;
+      formatoActual = nuevo;
+      docActual = opts.construirFormato(nuevo);
+      const urlAnterior = url;
+      url = docActual.output('bloburl');
+      nombreActual = nombrePara(nuevo);
+      const frame = overlay.querySelector('iframe');
+      if (frame) frame.src = url;
+      const h2 = overlay.querySelector('[data-pdf-titulo]');
+      if (h2) h2.textContent = escapeAttr(nombreActual);
+      const pag = overlay.querySelector('[data-pdf-paginas]');
+      if (pag) pag.textContent = textoPaginas();
+      overlay.querySelectorAll('[data-pdf-formato]').forEach((b) => {
+        const activo = b.getAttribute('data-pdf-formato') === nuevo;
+        b.setAttribute('aria-pressed', String(activo));
+        b.setAttribute('style', estiloBtnFormato(activo));
+      });
+      setTimeout(() => URL.revokeObjectURL(urlAnterior), 500);
+    };
+
     overlay.addEventListener('click', (event) => {
+      const btnFmt = event.target.closest('[data-pdf-formato]');
+      if (btnFmt) {
+        cambiarFormato(btnFmt.getAttribute('data-pdf-formato'));
+        return;
+      }
       if (event.target === overlay || event.target.closest('[data-pdf-close]')) finish(false);
       if (event.target.closest('[data-pdf-print]')) {
         const frame = overlay.querySelector('iframe');
@@ -1144,11 +1837,427 @@ function openPreview(doc, fileName) {
         window.open(url, '_blank', 'noopener');
       }
       if (event.target.closest('[data-pdf-save]')) {
-        doc.save(fileName);
+        docActual.save(nombreActual);
         finish(true);
       }
     });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(overlay);
   });
+}
+
+// ============================================================================
+// PRESENTACIÓN VISUAL 16:9 DE HALLAZGOS (identidad CPF Ingeniería Ltda)
+// ----------------------------------------------------------------------------
+// Reutiliza el mismo motor único (jsPDF bajo demanda, sanitización Latin-1,
+// vista previa openPreview y logo/foto corporativos).
+// ============================================================================
+const DECK_CPF = {
+  navy: [11, 27, 107],       // #0B1B6B (logo CPF)
+  navySoft: [230, 236, 247], // #E6ECF7
+  barFoot: [221, 228, 240],  // #DDE4F0
+  cardBg: [247, 249, 252],   // #F7F9FC
+  canvasBg: [245, 247, 251], // #F5F7FB
+  red: [204, 24, 30],        // #CC181E (arcos logo CPF)
+  slate: [51, 65, 85],       // #334155
+  muted: [100, 116, 139],    // #64748B
+  border: [148, 163, 184],   // #94A3B8
+  white: [255, 255, 255]
+};
+
+const DECK_TONES = {
+  critical: [185, 28, 28],   // #B91C1C
+  high: [220, 38, 38],       // #DC2626
+  medium: [217, 119, 6],     // #D97706
+  resolved: [4, 120, 87]     // #047857
+};
+
+function cargarImagenHtml(url) {
+  return new Promise((resolve) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => resolve(null);
+    el.src = url;
+  });
+}
+
+function recorteFondoDeck(img, W, H, overlayRgba, alphaImg = 1) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#F5F7FB';
+    ctx.fillRect(0, 0, W, H);
+    if (img && img.naturalWidth && img.naturalHeight) {
+      ctx.save();
+      ctx.globalAlpha = alphaImg;
+      const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.restore();
+    }
+    if (overlayRgba) {
+      ctx.fillStyle = overlayRgba;
+      ctx.fillRect(0, 0, W, H);
+    }
+    return canvas.toDataURL('image/jpeg', 0.84);
+  } catch {
+    return null;
+  }
+}
+
+function barraDegradadoHorizontal(rgb, W = 480, H = 36, izqRgb = [238, 242, 247]) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, `rgb(${izqRgb[0]}, ${izqRgb[1]}, ${izqRgb[2]})`);
+    g.addColorStop(0.55, `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`);
+    g.addColorStop(1, `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    return canvas.toDataURL('image/jpeg', 0.88);
+  } catch {
+    return null;
+  }
+}
+
+function lineaDegradadaRoja(W = 600, H = 10) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(204, 24, 30, 1)');
+    g.addColorStop(0.65, 'rgba(204, 24, 30, 0.35)');
+    g.addColorStop(1, 'rgba(204, 24, 30, 0)');
+    ctx.fillStyle = '#F5F7FB';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  } catch {
+    return null;
+  }
+}
+
+function dibujarLogoAjustado(doc, logo, x, y, maxW, maxH, align = 'left') {
+  if (!logo || !logo.dataUrl || !logo.w || !logo.h) return;
+  const r = Math.min(maxW / logo.w, maxH / logo.h);
+  const w = logo.w * r;
+  const h = logo.h * r;
+  const dx = align === 'right' ? (x + maxW - w) : (align === 'center' ? (x + (maxW - w) / 2) : x);
+  const dy = y + (maxH - h) / 2;
+  try { doc.addImage(logo.dataUrl, formatoImagenPdf(logo.dataUrl, 'PNG'), dx, dy, w, h); } catch (err) { avisarImagen('logo', err); }
+}
+
+function recortarTextoLineas(doc, raw, maxW, maxLines) {
+  const txt = sanitizePdfText(raw || '');
+  const lines = doc.splitTextToSize(txt, maxW);
+  if (lines.length <= maxLines) return lines;
+  const out = lines.slice(0, maxLines);
+  const last = String(out[maxLines - 1] || '');
+  out[maxLines - 1] = last.length > 3 ? `${last.slice(0, Math.max(0, last.length - 3)).trimEnd()}...` : `${last}...`;
+  return out;
+}
+
+/**
+ * Genera una presentación PDF widescreen 16:9 (297×167 mm) de hallazgos con
+ * portada, láminas de tarjetas 2×3 agrupadas por fecha ("Novedades | dd-mm-aaaa")
+ * y contraportada, usando la identidad de CONFIG_PLANTA / MONCON Suite.
+ */
+export async function generateHallazgosDeckPdf(opciones = {}) {
+  const JsPDF = await getJsPdf();
+  const logoUrl = opciones.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
+  const bgUrl = new URL('../assets/login-industrial.jpg', import.meta.url).href;
+  const [logo, bgImg] = await Promise.all([loadLogo(logoUrl), cargarImagenHtml(bgUrl)]);
+
+  const W = 297;
+  const H = 167;
+  const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: [W, H], compress: true });
+
+  const bgWatermark = recorteFondoDeck(bgImg, 1280, 720, 'rgba(245, 247, 251, 0.88)', 0.14);
+  const bgBand = recorteFondoDeck(bgImg, 1280, 260, 'rgba(11, 27, 107, 0.72)', 1);
+  const bgBack = recorteFondoDeck(bgImg, 1280, 720, 'rgba(11, 27, 107, 0.52)', 1);
+  const lineaRoja = lineaDegradadaRoja();
+  const barrasTone = {
+    critical: barraDegradadoHorizontal(DECK_TONES.critical),
+    high: barraDegradadoHorizontal(DECK_TONES.high),
+    medium: barraDegradadoHorizontal(DECK_TONES.medium),
+    resolved: barraDegradadoHorizontal(DECK_TONES.resolved)
+  };
+
+  const setFill = (c) => doc.setFillColor(c[0], c[1], c[2]);
+  const setDraw = (c) => doc.setDrawColor(c[0], c[1], c[2]);
+  const setInk = (c) => doc.setTextColor(c[0], c[1], c[2]);
+  const fText = (t, x, y, opts) => doc.text(sanitizePdfText(t), x, y, opts);
+
+  const laminas = Array.isArray(opciones.laminas) ? opciones.laminas : [];
+  const totalPaginas = laminas.length + 2; // portada + láminas + contraportada
+  const idCfg = identidadPdf();
+  const ubiCfg = (CONFIG_PLANTA && CONFIG_PLANTA.ubicacion) || {};
+  const organizacion = opciones.organizacion || idCfg.organizacion || '';
+  const plantaBase = idCfg.planta || '';
+  const plantaLabel = opciones.plantaLabel || (plantaBase ? (/^planta\b/i.test(plantaBase) ? plantaBase : `Planta ${plantaBase}`) : '');
+  const ubicacion = opciones.ubicacion || [ubiCfg.zona || ubiCfg.region || '', (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.unidad) || ''].filter(Boolean).join(' | ');
+  const responsable = opciones.responsable || (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.equipo) || '';
+
+  // ---------------- Página 1: Portada ----------------
+  if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
+  else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
+
+  // Logo CPF grande a la izquierda y lema abajo del logo
+  dibujarLogoAjustado(doc, logo, 18, 12, 118, 46, 'left');
+  setFill(DECK_CPF.red);
+  doc.rect(18, 60.5, 116, 1.4, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  setInk(DECK_CPF.slate);
+  fText(`${organizacion}  ·  Monitoreo de Condiciones y Confiabilidad de Activos`, 18, 66.5);
+
+  // Franja fotográfica central azul marino CPF
+  const bandY = 72;
+  const bandH = 54;
+  if (bgBand) doc.addImage(bgBand, 'JPEG', 0, bandY, W, bandH);
+  else { setFill(DECK_CPF.navy); doc.rect(0, bandY, W, bandH, 'F'); }
+
+  // Detalle rojo lateral derecho
+  setFill(DECK_CPF.red);
+  doc.rect(0, bandY, 4.5, bandH, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  setInk(DECK_CPF.white);
+  fText(opciones.tituloPortada || 'HALLAZGOS RELEVANTES', W - 16, bandY + 21, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(16.5);
+  setInk(DECK_CPF.white);
+  fText(plantaLabel, W - 16, bandY + 32.5, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17.5);
+  setInk(DECK_CPF.navySoft);
+  fText(opciones.periodoPortada || '', W - 16, bandY + 44, { align: 'right' });
+
+  // Pie de portada
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  setInk(DECK_CPF.navy);
+  fText(opciones.fechaLarga || fechaCL(new Date()), 18, 149);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  setInk(DECK_CPF.navy);
+  fText(`MONCON Suite · ${organizacion}`, W - 16, 140, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  setInk(DECK_CPF.slate);
+  fText(responsable, W - 16, 150, { align: 'right' });
+
+  // Pequeña línea de resumen de hallazgos en portada
+  const totTxt = `${opciones.totalHallazgos || 0} hallazgo(s)  ·  ${opciones.totalCriticos || 0} crítico(s)  ·  ${opciones.totalAltos || 0} alto(s)  ·  ${opciones.totalResueltos || 0} resuelto(s)`;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  setInk(DECK_CPF.muted);
+  fText(totTxt, 18, 156.5);
+
+  // ---------------- Láminas de novedades (2×3) ----------------
+  const MX = 11;
+  const GAP_X = 6;
+  const GAP_Y = 4;
+  const GRID_TOP = 28;
+  const GRID_BOTTOM = 152.5;
+  const CARD_W = (W - MX * 2 - GAP_X) / 2;
+  const CARD_H = (GRID_BOTTOM - GRID_TOP - GAP_Y * 2) / 3;
+  const LEFT_W = 42;
+  const RIGHT_W = CARD_W - LEFT_W;
+  const BAR_H = 6.2;
+
+  laminas.forEach((lamina, idx) => {
+    doc.addPage([W, H], 'landscape');
+    if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
+    else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
+
+    // Cabecera de lámina
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    setInk(DECK_CPF.muted);
+    fText(plantaLabel, MX, 10.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(19);
+    setInk(DECK_CPF.navy);
+    const pref = 'Novedades | ';
+    fText(pref, MX, 19.5);
+    const prefW = doc.getTextWidth(pref);
+    setInk(DECK_CPF.red);
+    const sufFecha = `${lamina.fechaTexto || ''}${lamina.totalPaginasDia > 1 ? ` (${lamina.paginaDia}/${lamina.totalPaginasDia})` : ''}`;
+    fText(sufFecha, MX + prefW, 19.5);
+
+    if (lineaRoja) doc.addImage(lineaRoja, 'JPEG', MX, 21.8, 195, 1.4);
+    else { setFill(DECK_CPF.red); doc.rect(MX, 22, 160, 1.1, 'F'); }
+
+    dibujarLogoAjustado(doc, logo, W - MX - 46, 5.5, 46, 17, 'right');
+
+    // Tarjetas (máx. 6: 2 columnas × 3 filas)
+    (lamina.tarjetas || []).forEach((t, k) => {
+      const col = Math.floor(k / 3);
+      const row = k % 3;
+      const x = MX + col * (CARD_W + GAP_X);
+      const yCard = GRID_TOP + row * (CARD_H + GAP_Y);
+
+      // Fondo claro de tarjeta
+      setFill(DECK_CPF.cardBg);
+      doc.rect(x, yCard, CARD_W, CARD_H, 'F');
+
+      // Columna izquierda: Área + Equipo + Foto
+      setFill(DECK_CPF.navy);
+      doc.rect(x, yCard, LEFT_W, BAR_H, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.3);
+      setInk(DECK_CPF.white);
+      fText(t.areaLabel || 'ÁREA', x + LEFT_W / 2, yCard + 4.4, { align: 'center' });
+
+      setFill(DECK_CPF.navySoft);
+      doc.rect(x, yCard + BAR_H, LEFT_W, BAR_H, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      setInk(DECK_CPF.navy);
+      fText(t.equipo || '', x + LEFT_W / 2, yCard + BAR_H + 4.6, { align: 'center' });
+
+      const fotoY = yCard + BAR_H * 2;
+      const fotoH = CARD_H - BAR_H * 2;
+      if (t.fotoDataUrl) {
+        try {
+          doc.addImage(t.fotoDataUrl, formatoImagenPdf(t.fotoDataUrl, 'JPEG'), x, fotoY, LEFT_W, fotoH);
+        } catch (err) {
+          avisarImagen(t.equipo, err);
+        }
+      } else {
+        setFill([229, 234, 243]);
+        doc.rect(x, fotoY, LEFT_W, fotoH, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.6);
+        setInk(DECK_CPF.muted);
+        fText('SIN EVIDENCIA', x + LEFT_W / 2, fotoY + fotoH / 2 - 1.5, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.3);
+        fText('FOTOGRÁFICA', x + LEFT_W / 2, fotoY + fotoH / 2 + 2, { align: 'center' });
+        if (t.tecnica) {
+          const tecLine = recortarTextoLineas(doc, t.tecnica, LEFT_W - 4, 1)[0];
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.8);
+          setInk(DECK_CPF.navy);
+          fText(tecLine, x + LEFT_W / 2, fotoY + fotoH - 2.6, { align: 'center' });
+        }
+      }
+
+      // Columna derecha: Barra de criticidad + Descripción + Pie acción/SAP
+      const rx = x + LEFT_W;
+      const toneRgb = DECK_TONES[t.criticidadTone] || DECK_TONES.medium;
+      const gradImg = barrasTone[t.criticidadTone] || barrasTone.medium;
+      if (gradImg) doc.addImage(gradImg, 'JPEG', rx, yCard, RIGHT_W, BAR_H);
+      else { setFill(toneRgb); doc.rect(rx, yCard, RIGHT_W, BAR_H, 'F'); }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      setInk(DECK_CPF.white);
+      fText(t.criticidadLabel || 'CRITICIDAD', rx + RIGHT_W - 3, yCard + 4.4, { align: 'right' });
+
+      // Cuerpo: Hallazgo + descripción
+      const bodyTop = yCard + BAR_H + 4.8;
+      const bodyPadX = 3.5;
+      const bodyMaxW = RIGHT_W - bodyPadX * 2;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      setInk(DECK_CPF.navy);
+      const encLine = recortarTextoLineas(doc, t.encabezado || 'Hallazgo:', bodyMaxW, 1)[0];
+      fText(encLine, rx + bodyPadX, bodyTop);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      setInk(DECK_CPF.slate);
+      const descLines = recortarTextoLineas(doc, t.descripcion || '', bodyMaxW, 5);
+      let dy = bodyTop + 3.6;
+      descLines.forEach((ln) => {
+        doc.text(ln, rx + bodyPadX, dy);
+        dy += 3.35;
+      });
+
+      // Barra inferior: acción recomendada y aviso SAP
+      const footY = yCard + CARD_H - BAR_H;
+      setFill(DECK_CPF.barFoot);
+      doc.rect(rx, footY, RIGHT_W, BAR_H, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.9);
+      setInk(DECK_CPF.navy);
+      const footLine = recortarTextoLineas(doc, t.pieAccion || '', RIGHT_W - 6, 1)[0];
+      fText(footLine, rx + 3, footY + 4.3);
+
+      // Marco de tarjeta y línea divisoria sutil entre foto y texto
+      setDraw(DECK_CPF.navy);
+      doc.setLineWidth(0.28);
+      doc.rect(x, yCard, CARD_W, CARD_H);
+      setDraw(DECK_CPF.border);
+      doc.setLineWidth(0.18);
+      doc.line(rx, yCard, rx, yCard + CARD_H);
+    });
+
+    // Pie de lámina
+    setDraw(DECK_CPF.border);
+    doc.setLineWidth(0.2);
+    doc.line(MX, 155, W - MX, 155);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    setInk(DECK_CPF.navy);
+    fText(ubicacion, MX, 161.2);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    setInk(DECK_CPF.muted);
+    fText(responsable, W / 2, 161.2, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setInk(DECK_CPF.navy);
+    fText(`${organizacion}  ·  Pág. ${idx + 2}/${totalPaginas}`, W - MX, 161.2, { align: 'right' });
+  });
+
+  // ---------------- Última página: Contraportada ----------------
+  doc.addPage([W, H], 'landscape');
+  if (bgBack) doc.addImage(bgBack, 'JPEG', 0, 0, W, H);
+  else { setFill(DECK_CPF.navy); doc.rect(0, 0, W, H, 'F'); }
+
+  // Banda translúcida clara al centro para máximo contraste del logo CPF
+  setFill([248, 250, 252]);
+  doc.rect(18, 42, W - 36, 80, 'F');
+  setFill(DECK_CPF.red);
+  doc.rect(18, 42, W - 36, 1.8, 'F');
+  setFill(DECK_CPF.navy);
+  doc.rect(18, 120.2, W - 36, 2.2, 'F');
+
+  dibujarLogoAjustado(doc, logo, W / 2 - 70, 52, 140, 48, 'center');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  setInk(DECK_CPF.navy);
+  fText(`${organizacion}  ·  Monitoreo de Condiciones`, W / 2, 108, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  setInk(DECK_CPF.slate);
+  fText(`MONCON Suite  ·  ${plantaLabel}  ·  ${ubicacion}`, W / 2, 114.5, { align: 'center' });
+
+  const fileName = opciones.fileName || nombreArchivoPdf('Hallazgos-Visual');
+  if (opciones.preview === false) {
+    doc.save(fileName);
+    return true;
+  }
+  return openPreview(doc, fileName);
 }

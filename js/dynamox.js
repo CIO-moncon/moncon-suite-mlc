@@ -12,7 +12,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
@@ -20,12 +20,13 @@ import { debounce } from './utils.js?v=2026-12-22f';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
+  avisarFaseImport,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28b';
+} from './import-incremental.js?v=2026-12-28a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -934,27 +935,36 @@ async function refrescarInventarioParaImportar() {
 async function handleExcelFile(file) {
   if (!file) return;
   if (!canEdit()) {
-    toast('Tu perfil es de solo lectura. No puedes importar reportes.', 'warning');
+    const msg = 'Tu perfil es de solo lectura. No puedes importar reportes.';
+    toast(msg, 'warning');
+    avisarFaseImport('error', { texto: msg });
     return;
   }
   try {
     await ensureXLSX();
   } catch {
-    toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
+    const msg = 'La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.';
+    toast(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
     return;
   }
 
   try {
+    avisarFaseImport('paso', { texto: `Leyendo hojas de «${file.name}»…`, fraccion: 0.25 });
     const buffer = await file.arrayBuffer();
     const workbook = await leerLibroExcel(buffer, { type: 'array' });
     const { sheetName, matrix } = seleccionarMejorHojaDynamox(workbook);
     if (!sheetName) {
-      toast('El archivo no contiene hojas válidas.', 'error');
+      const msg = 'El archivo no contiene hojas válidas.';
+      toast(msg, 'error');
+      avisarFaseImport('error', { texto: msg });
       return;
     }
     if (!matrix || matrix.length < 2) {
       const totalHojas = (workbook.SheetNames || []).length;
-      toast(`No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`, 'warning');
+      const msg = `No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`;
+      toast(msg, 'warning');
+      avisarFaseImport('error', { texto: msg });
       return;
     }
 
@@ -989,7 +999,9 @@ async function handleExcelFile(file) {
     openMappingModal();
   } catch (err) {
     console.error('Error leyendo Excel Dynamox:', err);
-    toast('No se pudo leer el archivo. Asegúrate de que sea un .xlsx, .xls o .csv válido.', 'error');
+    const msg = 'No se pudo leer el archivo. Asegúrate de que sea un .xlsx, .xls o .csv válido.';
+    toast(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
   }
 }
 
@@ -1115,6 +1127,16 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       logAudit('importar_inventario', fileName, textoInv);
       cargarSensoresDynamox(true);
       toast(`Sin lecturas nuevas ni cambios. ${textoInv}.`, 'success');
+      avisarFaseImport('guardado', {
+        resumen: {
+          leidos: items.length,
+          nuevos: inv.nuevos || 0,
+          actualizados: inv.conCambios || 0,
+          yaEstaban: items.length,
+          sinCambios: !(inv.nuevos || inv.conCambios),
+          texto: `Sin lecturas nuevas ni cambios. ${textoInv}.`
+        }
+      });
       return;
     }
 
@@ -1151,7 +1173,9 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
   } catch (err) {
     console.error('Error ejecutando Upsert incremental en Firebase:', err);
     const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';
-    toast(`No se pudo guardar el reporte en Firebase${detail}. Revisa tus permisos o las reglas publicadas.`, 'error');
+    const msg = `No se pudo guardar el reporte en Firebase${detail}. Revisa tus permisos o las reglas publicadas.`;
+    toast(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
   }
 }
 

@@ -47,7 +47,7 @@ import {
 } from './ciclos-indice.js?v=2026-12-26ez';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28b';
+import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26d';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
@@ -55,14 +55,15 @@ import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
+  avisarFaseImport,
   llaveCiclos,
   normalizarFechaIso,
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28b';
+} from './import-incremental.js?v=2026-12-28a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
@@ -1330,12 +1331,16 @@ async function handleExcelUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (!canEdit()) {
-    notifyUser('Tu perfil es de solo lectura. No puedes importar archivos Excel.', 'error');
+    const msg = 'Tu perfil es de solo lectura. No puedes importar archivos Excel.';
+    notifyUser(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
     event.target.value = '';
     return;
   }
   if (window.MonconUI && typeof window.MonconUI.isEditMode === 'function' && !window.MonconUI.isEditMode()) {
-    notifyUser('Modo solo lectura activo. Activa "Modo edición" en la barra superior para importar un Excel.', 'error');
+    const msg = 'Modo solo lectura activo. Activa "Modo edición" en la barra superior para importar un Excel.';
+    notifyUser(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
     event.target.value = '';
     return;
   }
@@ -1346,11 +1351,14 @@ async function handleExcelUpload(event) {
     const parsed = await parsearExcelEnWorker(file, { cellDates: false, raw: true });
     const duplicado = await verificarArchivoDuplicado(parsed.archivoSha256, 'ciclos');
     if (duplicado) {
-      notifyUser(`El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`, 'info');
+      const msg = `El archivo "${file.name}" ya fue importado anteriormente (SHA-256 idéntico). No se procesó.`;
+      notifyUser(msg, 'info');
+      avisarFaseImport('duplicado', { texto: `El archivo "${file.name}" ya fue importado anteriormente (sin cambios).` });
       event.target.value = '';
       return;
     }
 
+    avisarFaseImport('paso', { texto: `Procesando hojas de «${file.name}»…`, fraccion: 0.36 });
     const { items, resumenPorEquipo, skippedNonMh, avisos = [] } = filasCiclosDesdeLibro(parsed, {
       esMhValido: isValidMhCode,
       resolverArea: (eq, areaExcel) => resolverAreaRealEquipo(eq, areaExcel, activosCriticosMap)
@@ -1359,7 +1367,9 @@ async function handleExcelUpload(event) {
     if (avisos.length) notifyUser(avisos.slice(0, 3).join(' '), 'info');
 
     if (items.length === 0) {
-      notifyUser(`No se encontraron registros MH válidos en "${file.name}".`, 'error');
+      const msg = `No se encontraron registros MH válidos en "${file.name}".`;
+      notifyUser(msg, 'error');
+      avisarFaseImport('error', { texto: msg });
       event.target.value = '';
       return;
     }
@@ -1405,7 +1415,9 @@ async function handleExcelUpload(event) {
     }
     notifyUser(`Importación completada: ${resumenTxt}.`);
   } catch (err) {
-    notifyUser('Error al leer el archivo Excel: ' + err.message, 'error');
+    const msg = 'Error al leer el archivo Excel: ' + (err && err.message || err);
+    notifyUser(msg, 'error');
+    avisarFaseImport('error', { texto: msg });
   }
   event.target.value = '';
 }

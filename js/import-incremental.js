@@ -26,6 +26,9 @@ import {
 // orderByKey/limitToFirst no los reexporta firebase-config.js; mismo SDK 10.12.0 (como rtdb-lectura.js).
 import { orderByKey, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { clavesDelNodo } from './archivos-subidos.js?v=2026-12-28c';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
+import { pasarLibroFecha1904A1900 } from './fechas-excel.js?v=2026-12-26by';
 import {
   sanearLlaveRtdb,
   normalizarTextoLlave,
@@ -88,32 +91,86 @@ const NODE_HEATMAP_8SEM = COL.heatmap8Sem || 'heatmap_8sem_v1';
 
 let workerSeq = 0;
 const LIMITE_WORKER_MS = 120000;
+const RESPALDO_WORKER_MS = 25000;
+const WORKER_EXCEL_URL = './js/workers/excel-import.worker.js?v=2026-12-28a';
+
+async function leerExcelEnHiloPrincipal(buffer, { cellDates = false, raw = true } = {}) {
+  const XLSX = await ensureXLSX();
+  const archivoSha256 = await calcularSha256Hex(buffer);
+  const workbook = XLSX.read(new Uint8Array(buffer), {
+    type: 'array',
+    cellDates: Boolean(cellDates),
+    raw: Boolean(raw),
+    cellNF: true,
+    cellFormula: false,
+    cellStyles: false,
+    cellHTML: false
+  });
+  pasarLibroFecha1904A1900(workbook, XLSX);
+  const sheets = {};
+  for (const name of workbook.SheetNames) {
+    sheets[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', raw: Boolean(raw) });
+  }
+  return {
+    archivoSha256,
+    sheetNames: workbook.SheetNames,
+    sheets
+  };
+}
 
 export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {}) {
+  avisarFaseImport('paso', { texto: `Leyendo hojas de «${file && file.name ? file.name : 'Excel'}»…`, fraccion: 0.18 });
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
     reader.onload = () => {
-      const buffer = reader.result;
+      const bufferOrig = reader.result;
+      let terminado = false;
+      let worker = null;
+      let reloj = null;
+      let relojRespaldo = null;
+      const limpiar = () => {
+        clearTimeout(reloj);
+        clearTimeout(relojRespaldo);
+        if (worker) { try { worker.terminate(); } catch (_) { /* nada */ } worker = null; }
+      };
+      const usarRespaldo = (motivo) => {
+        if (terminado) return;
+        terminado = true;
+        limpiar();
+        console.warn('[import-incremental] Worker de Excel no disponible, usando hilo principal:', motivo);
+        avisarFaseImport('paso', { texto: `Leyendo «${file && file.name ? file.name : 'Excel'}» (modo compatible)…`, fraccion: 0.22 });
+        leerExcelEnHiloPrincipal(bufferOrig, { cellDates, raw }).then(resolve, reject);
+      };
       if (typeof Worker === 'undefined') {
-        reject(new Error('Web Workers no soportados en este navegador.'));
+        usarRespaldo('Web Workers no soportados');
         return;
       }
-      const worker = new Worker('./js/workers/excel-import.worker.js?v=2026-12-26ax');
+      try {
+        worker = new Worker(WORKER_EXCEL_URL);
+      } catch (err) {
+        usarRespaldo(err && err.message || 'error creando worker');
+        return;
+      }
       // Tiempo límite: si SheetJS no carga desde el CDN dentro del worker, la promesa no queda colgada.
-      const reloj = setTimeout(() => {
-        try { worker.terminate(); } catch (_) { /* nada */ }
+      reloj = setTimeout(() => {
+        if (terminado) return;
+        terminado = true;
+        limpiar();
         reject(new Error('La lectura del Excel tardó demasiado (más de 2 minutos). Revisa tu conexión e inténtalo de nuevo.'));
       }, LIMITE_WORKER_MS);
+      // Si el worker no responde en 25 s, se lee en hilo principal con ensureXLSX().
+      relojRespaldo = setTimeout(() => usarRespaldo('tiempo de espera en worker'), RESPALDO_WORKER_MS);
       const id = ++workerSeq;
       worker.onmessage = (ev) => {
-        clearTimeout(reloj);
-        worker.terminate();
+        if (terminado) return;
         const data = ev.data || {};
         if (!data.ok) {
-          reject(new Error(data.error || 'Error en web worker'));
+          usarRespaldo(data.error || 'Error en web worker');
           return;
         }
+        terminado = true;
+        limpiar();
         resolve({
           archivoSha256: data.archivoSha256,
           sheetNames: data.sheetNames || [],
@@ -121,24 +178,41 @@ export function parsearExcelEnWorker(file, { cellDates = false, raw = true } = {
         });
       };
       worker.onerror = (err) => {
-        clearTimeout(reloj);
-        worker.terminate();
-        reject(new Error(err.message || 'Fallo en web worker de Excel'));
+        usarRespaldo(err && err.message || 'Fallo en web worker de Excel');
       };
-      worker.postMessage({ id, buffer, cellDates, raw }, [buffer]);
+      try {
+        const copia = bufferOrig.slice(0);
+        worker.postMessage({ id, buffer: copia, cellDates, raw }, [copia]);
+      } catch (err) {
+        usarRespaldo(err && err.message || 'no se pudo enviar archivo al worker');
+      }
     };
     reader.readAsArrayBuffer(file);
   });
 }
 
-export async function verificarArchivoDuplicado(archivoSha256, modulo) {
+export async function verificarArchivoDuplicado(archivoSha256, modulo, { timeoutMs = 15000 } = {}) {
   if (!archivoSha256) return null;
+  avisarFaseImport('paso', { texto: 'Verificando si el archivo ya fue importado…', fraccion: 0.30 });
   const q = query(ref(db, NODE_IMPORTACIONES), orderByChild('archivoSha256'), equalTo(archivoSha256));
-  const snap = await get(q);
-  if (!snap.exists()) return null;
-  const val = snap.val() || {};
-  const match = Object.values(val).find((item) => item && !item.deshecha && (!modulo || item.modulo === modulo));
-  return match || null;
+  let timer = null;
+  try {
+    const snap = await Promise.race([
+      get(q),
+      new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error('Tiempo agotado verificando duplicado')), timeoutMs);
+      })
+    ]);
+    if (!snap || !snap.exists()) return null;
+    const val = snap.val() || {};
+    const match = Object.values(val).find((item) => item && !item.deshecha && (!modulo || item.modulo === modulo));
+    return match || null;
+  } catch (err) {
+    console.warn('[import-incremental] No se pudo verificar duplicado por SHA-256; se continúa por llave:', err && err.message || err);
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function descargarHuellas(nodoHuellas) {
@@ -147,11 +221,26 @@ export async function descargarHuellas(nodoHuellas) {
 }
 
 /**
- * Llaves (de la lista dada) que YA existen en `nodo`. Lee solo esas llaves,
- * nunca el nodo completo. Concurrencia acotada para no saturar la conexión.
+ * Llaves (de la lista dada) que YA existen en `nodo`. Para listas grandes usa
+ * una sola consulta REST `?shallow=true` (clavesDelNodo); si falla o son pocas,
+ * agrupa por rango y/o consulta por llave. Nunca baja el nodo completo.
  */
-export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 40) {
+export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 40, { clavesPrecargadas = null } = {}) {
   const existentes = new Set();
+  if (!llaves || !llaves.length) return existentes;
+  if (clavesPrecargadas instanceof Set) {
+    llaves.forEach((k) => { if (k && clavesPrecargadas.has(k)) existentes.add(k); });
+    return existentes;
+  }
+  if (llaves.length > 40) {
+    try {
+      const todas = new Set(await clavesDelNodo(nodo, { timeoutMs: 15000 }));
+      llaves.forEach((k) => { if (k && todas.has(k)) existentes.add(k); });
+      return existentes;
+    } catch (err) {
+      console.warn('[import-incremental] clavesDelNodo no disponible, usando lectura por rango:', err && err.message || err);
+    }
+  }
   const plan = planLecturaLlaves(llaves);
   const lista = [...plan.sueltas];
   // Grupos con el mismo prefijo (MH, sensor): una consulta por rango de llave en vez
@@ -183,21 +272,35 @@ export async function llavesExistentesEnNodo(nodo, llaves = [], concurrencia = 4
 /**
  * Vista previa de una importación de Excel histórico. Se lee el índice de
  * huellas (llave → huella) y, para las candidatas a nuevas, se confirma en el
- * nodo de registros (solo esas llaves). Las existentes con otra huella se leen
- * por llave y quedan en `modificadas` con solo los campos que cambiaron; las
- * iguales, en `yaExistian`.
+ * nodo de registros (solo esas llaves o vía `?shallow=true`). Las existentes con
+ * otra huella se leen por llave y quedan en `modificadas` con solo los campos
+ * que cambiaron; las iguales, en `yaExistian`.
  */
 export async function prepararVistaPreviaIncremental(items, nodoHuellas, nodoRegistros) {
+  avisarFaseImport('paso', { texto: 'Descargando índice de registros existentes…', fraccion: 0.40 });
   const huellas = await descargarHuellas(nodoHuellas);
+  avisarFaseImport('paso', { texto: `Comparando ${items.length.toLocaleString('es-CL')} filas con la base…`, fraccion: 0.52 });
   const diff = await compararRegistrosIncrementales(items, huellas);
-  const existentes = await llavesExistentesEnNodo(nodoRegistros, diff.nuevas.map((n) => n.llave));
+  const tieneAlt = diff.nuevas.some((n) => n.llavesAlternativas && n.llavesAlternativas.length);
+  const totalPorRevisar = diff.nuevas.length + (tieneAlt ? diff.nuevas.reduce((acc, n) => acc + ((n.llavesAlternativas && n.llavesAlternativas.length) || 0), 0) : 0);
+  let clavesPrecargadas = null;
+  if (totalPorRevisar > 40) {
+    avisarFaseImport('paso', { texto: 'Verificando registros en la base…', fraccion: 0.64 });
+    clavesPrecargadas = await clavesDelNodo(nodoRegistros, { timeoutMs: 15000 })
+      .then((ks) => new Set(ks))
+      .catch(() => null);
+  }
+  const existentes = await llavesExistentesEnNodo(nodoRegistros, diff.nuevas.map((n) => n.llave), 40, { clavesPrecargadas });
   let conExistentes = descartarLlavesExistentes(diff, existentes);
   // Llaves alternativas (Ciclos: la OM guardada con su fecha programada): si existe, se
   // actualiza ese registro en vez de crear un duplicado con la fecha de ejecución.
   const alternativas = conExistentes.nuevas.flatMap((n) => n.llavesAlternativas || []).filter((k) => huellas[k] === undefined);
   if (conExistentes.nuevas.some((n) => n.llavesAlternativas && n.llavesAlternativas.length)) {
-    const altExistentes = alternativas.length ? await llavesExistentesEnNodo(nodoRegistros, alternativas) : new Set();
+    const altExistentes = alternativas.length ? await llavesExistentesEnNodo(nodoRegistros, alternativas, 40, { clavesPrecargadas }) : new Set();
     conExistentes = resolverLlavesAlternativas(conExistentes, huellas, altExistentes);
+  }
+  if (conExistentes.modificadas && conExistentes.modificadas.length) {
+    avisarFaseImport('paso', { texto: `Revisando ${conExistentes.modificadas.length.toLocaleString('es-CL')} registro(s) con cambios…`, fraccion: 0.76 });
   }
   return revisarModificadas(conExistentes, nodoRegistros);
 }
@@ -277,7 +380,7 @@ export async function actualizarUltimaMedicionResumen(fechasPorMh = {}) {
  * cambiaron, con update() multiruta en lotes de máximo 500.
  * Las llaves que ya existían no se tocan. Nunca se hace set() de un nodo.
  */
-function avisarFaseImport(fase, datos = {}) {
+export function avisarFaseImport(fase, datos = {}) {
   try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }
 }
 
@@ -358,8 +461,12 @@ async function ejecutarImportacionIncrementalBase({
   }
 
   const lotes = partirEnLotes(entries, 500);
-  for (const lote of lotes) {
-    await update(ref(db), lote);
+  for (let idx = 0; idx < lotes.length; idx++) {
+    avisarFaseImport('paso', {
+      texto: `Guardando lote ${idx + 1} de ${lotes.length}…`,
+      fraccion: 0.80 + 0.16 * ((idx + 1) / Math.max(1, lotes.length))
+    });
+    await update(ref(db), lotes[idx]);
   }
 
   const importacionId = sanearLlaveRtdb(`imp_${modulo}_${Date.now()}`);
@@ -432,8 +539,12 @@ export async function deshacerUltimaImportacion(modulo) {
   }
 
   const lotes = partirEnLotes(entries, 500);
-  for (const lote of lotes) {
-    await update(ref(db), lote);
+  for (let idx = 0; idx < lotes.length; idx++) {
+    avisarFaseImport('paso', {
+      texto: `Guardando lote ${idx + 1} de ${lotes.length}…`,
+      fraccion: 0.80 + 0.16 * ((idx + 1) / Math.max(1, lotes.length))
+    });
+    await update(ref(db), lotes[idx]);
   }
 
   await update(ref(db, `${NODE_IMPORTACIONES}/${ultima.id}`), {
