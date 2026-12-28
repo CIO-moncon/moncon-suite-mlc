@@ -16,7 +16,7 @@ export const PAGINAS_TREMOR = Object.freeze({
   'index.html': 'portal', 'mediciones-tag.html': 'mediciones', 'espectros-ia.html': 'espectros',
   'activos.html': 'arbol', 'orbitas.html': 'harneros', 'dynamox-prueba.html': 'prueba-dynamox',
   'fichas-equipo.html': 'fichas', 'confiabilidad.html': 'confiabilidad-ui',
-  'usuarios.html': 'usuarios-ui', 'importar.html': 'importar-ui', 'paradas.html': 'paradas-ui'
+  'usuarios.html': 'usuarios-ui', 'importar.html': 'importar-ui', 'paradas.html': 'paradas-ui', 'biblioteca.html': 'biblioteca-ui'
 });
 
 export function esPaginaTremor(pagina) {
@@ -28,8 +28,11 @@ export function marcadoPagina(pagina) {
   const html = fs.readFileSync(path.join(RAIZ, nombre), 'utf8');
   const entrada = PAGINAS_TREMOR[nombre];
   if (!entrada || !html.includes(`./js/tremor/${entrada}.js`)) return html;
-  const jsx = fs.readFileSync(path.join(RAIZ, 'src/paginas', `${entrada}.tsx`), 'utf8')
+  const leer = (f) => fs.readFileSync(path.join(RAIZ, 'src/paginas', f), 'utf8')
     .replace(/\bclassName=/g, 'class=')
     .replace(/\bhtmlFor=/g, 'for=');
-  return `${html}\n<!-- src/paginas/${entrada}.tsx -->\n${jsx}`;
+  const jsx = leer(`${entrada}.tsx`);
+  // Partes de la misma página en src/paginas/ (import './x'): su marcado también cuenta.
+  const partes = [...jsx.matchAll(/from '\.\/([\w-]+)'/g)].map((m) => `${m[1]}.tsx`);
+  return [`${html}\n<!-- src/paginas/${entrada}.tsx -->\n${jsx}`, ...partes.map((p) => `<!-- src/paginas/${p} -->\n${leer(p)}`)].join('\n');
 }

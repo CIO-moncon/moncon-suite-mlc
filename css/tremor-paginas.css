@@ -166,6 +166,33 @@ html[data-ui="tremor"].dark .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: 
 /* ---------------------------------------------------------------- Paradas */
 html[data-ui="tremor"] .tr-kpi-critico { box-shadow: inset 3px 0 0 0 #ef4444, 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
 
+/* ---------------------------------------------------------------- Biblioteca técnica */
+/* Pestañas (.tab-btn) y filtros (.filter-btn) que alterna js/biblioteca-simulador.js con la clase active;
+   tablas .doc-table de la Guía rápida y altura de los gráficos (.chart-box) de siempre. */
+html[data-ui="tremor"] .tab-btn { display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 0.375rem; padding: 0.5rem 0.75rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: #4b5563; border: 1px solid transparent; transition: background-color 0.15s, color 0.15s; }
+html[data-ui="tremor"] .tab-btn:hover { background: #f3f4f6; color: #111827; }
+html[data-ui="tremor"] .tab-btn.active { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+html[data-ui="tremor"].dark .tab-btn { color: #9ca3af; }
+html[data-ui="tremor"].dark .tab-btn:hover { background: #111827; color: #f9fafb; }
+html[data-ui="tremor"].dark .tab-btn.active { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+html[data-ui="tremor"] .filter-btn { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.375rem; border: 1px solid #d1d5db; background: #ffffff; padding: 0.3rem 0.6rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: #374151; transition: background-color 0.15s, color 0.15s; }
+html[data-ui="tremor"] .filter-btn:hover { background: #f9fafb; }
+html[data-ui="tremor"] .filter-btn.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+html[data-ui="tremor"].dark .filter-btn { background: #030712; border-color: #1f2937; color: #d1d5db; }
+html[data-ui="tremor"].dark .filter-btn:hover { background: #111827; }
+html[data-ui="tremor"].dark .filter-btn.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+html[data-ui="tremor"] .doc-table th { font-size: 0.75rem; font-weight: 600; color: #374151; background: #f9fafb; }
+html[data-ui="tremor"].dark .doc-table th { color: #d1d5db; background: rgba(17, 24, 39, 0.5); }
+html[data-ui="tremor"] .doc-table td { font-size: 0.75rem; vertical-align: top; color: #4b5563; }
+html[data-ui="tremor"].dark .doc-table td { color: #9ca3af; }
+html[data-ui="tremor"] .doc-table th, html[data-ui="tremor"] .doc-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid #e5e7eb; }
+html[data-ui="tremor"].dark .doc-table th, html[data-ui="tremor"].dark .doc-table td { border-bottom-color: #1f2937; }
+html[data-ui="tremor"] .chart-box { position: relative; height: 320px; }
+@media (min-width: 1024px) { html[data-ui="tremor"] .chart-box { height: 370px; } }
+html[data-ui="tremor"] :is(#tabs, #tab-docs, #tab-sim, #tab-catalog) { scroll-margin-top: 92px; }
+html[data-ui="tremor"] #tab-sim details > summary, html[data-ui="tremor"] #tab-docs details > summary { list-style: none; cursor: pointer; }
+html[data-ui="tremor"] #tab-sim details > summary::-webkit-details-marker, html[data-ui="tremor"] #tab-docs details > summary::-webkit-details-marker { display: none; }
+
 /* ---------------------------------------------------------------- Importar Excel */
 /* js/importar.js marca el recuadro al arrastrar con border-slate-500 y antepone en <main> el aviso de la cola
    (glass-card con clases slate): mismo aspecto en la paleta Tremor. */
@@ -215,7 +242,18 @@ html[data-ui="tremor"].dark .tr-legado :is(.bg-amber-50, .bg-amber-100) { backgr
 html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50) { background-color: rgba(248, 113, 113, 0.10) !important; border-color: rgba(248, 113, 113, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-violet-50) { background-color: rgba(167, 139, 250, 0.10) !important; border-color: rgba(167, 139, 250, 0.30) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-purple-700, .text-violet-700) { color: #c4b5fd !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800) { color: #93c5fd !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800, .text-blue-900, .text-sky-800, .text-sky-900) { color: #bfdbfe !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-amber-900, .text-orange-800, .text-orange-900) { color: #fde68a !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-emerald-800, .text-emerald-900) { color: #a7f3d0 !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-rose-800, .text-rose-900, .text-red-800) { color: #fecaca !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-purple-800, .text-purple-900, .text-violet-800) { color: #ddd6fe !important; }
+/* Las mismas con transparencia (text-amber-800/90 de js/biblioteca-simulador.js) */
+html[data-ui="tremor"].dark .tr-legado :is([class*="text-blue-800/"], [class*="text-blue-900/"], [class*="text-sky-800/"]) { color: #bfdbfe !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="text-amber-800/"], [class*="text-amber-900/"]) { color: #fde68a !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="text-emerald-800/"], [class*="text-emerald-900/"]) { color: #a7f3d0 !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="text-rose-800/"], [class*="text-rose-900/"]) { color: #fecaca !important; }
+html[data-ui="tremor"].dark .tr-legado :is([class*="text-purple-800/"], [class*="text-purple-900/"]) { color: #ddd6fe !important; }
+html[data-ui="tremor"]:not(.dark) .tr-legado .bg-slate-100:is(.text-slate-500, .text-slate-400) { color: #4b5563; }
 
 /* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
    · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;
