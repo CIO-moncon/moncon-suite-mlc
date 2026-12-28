@@ -12,6 +12,8 @@ export function Contenido() {
     <>
 
     
+    <div id="oilEmergenteBanner" className="space-y-2"></div>
+
     <details id="oilHistoryBoard" className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-4">
       <summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-3 list-none">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -252,7 +254,20 @@ export function Contenido() {
     <div id="oilComponentTabs" className="hidden flex flex-wrap items-center gap-1.5 border-b border-gray-200 dark:border-gray-800 pb-2"></div>
 
     
+    <div id="oilEditBar" className="hidden flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 text-xs text-blue-950 dark:border-blue-700 dark:bg-blue-950/50 dark:text-blue-100">
+      <div className="flex items-center gap-2 font-medium">
+        <i className="fa-solid fa-pen-to-square text-blue-700 dark:text-blue-400" aria-hidden="true"></i>
+        <span id="oilEditBarText">Modo edición activo — corrige errores de tipeo en la muestra y presiona Guardar cambios.</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <button id="oilBtnEditCancel" type="button" className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">Cancelar</button>
+        <button id="oilBtnEditSave" type="button" className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"><i className="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Guardar cambios</span></button>
+      </div>
+    </div>
+
     <div id="oilGroupsContainer" className="space-y-2"></div>
+
+    <div id="oilIntervencionesWrap"></div>
 
     
     <section className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-4 space-y-3">

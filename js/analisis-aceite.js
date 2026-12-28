@@ -23,12 +23,15 @@ import {
 } from './import-incremental.js?v=2026-12-26dy';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-28c';
+import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-26a';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-28c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
+import { extraerFechasMedicionesAceite } from './intervenciones-core.js?v=2026-12-28a';
+import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-28a';
 import {
   parseLectura,
   parseNum,
@@ -149,6 +152,9 @@ let activeCompId = '';
 let activeSampleIdx = -1;
 let selectedExactIndices = new Set();
 let trendChart = null;
+let isEditMode = false;
+let editSnapshot = null;
+let intervencionesCtrl = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -947,8 +953,9 @@ function renderVariableTables() {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
         if (w.isActual) {
           const estiloActual = 'all:unset !important;box-sizing:border-box !important;display:inline-block !important;width:100% !important;min-width:2.6rem !important;max-width:4.5rem !important;text-align:center !important;font:inherit !important;font-size:10px !important;line-height:1.25 !important;color:inherit !important;background:transparent !important;border:0 !important;padding:0 !important;margin:0 !important;height:auto !important;min-height:0 !important;cursor:text !important;';
-          const campo = `<input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual" class="val-input oil-actual" style="${estiloActual}" />`;
-          return `<td class="oil-celda oil-celda-actual py-0.5 px-1 text-center text-slate-600 mono">${ev.level >= 2 ? `<span class="oil-marca ${ev.cls}" title="${escapeHtml(ev.state)}">${campo}</span>` : campo}</td>`;
+          const campo = `<input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual"${isEditMode ? '' : ' readonly'} class="val-input oil-actual" style="${estiloActual}" />`;
+          const tdEditCls = isEditMode ? ' ring-1 ring-inset ring-blue-400/70 bg-blue-50/40 dark:bg-blue-950/30' : '';
+          return `<td class="oil-celda oil-celda-actual${tdEditCls} py-0.5 px-1 text-center text-slate-600 mono">${ev.level >= 2 ? `<span class="oil-marca ${ev.cls}" title="${escapeHtml(ev.state)}">${campo}</span>` : campo}</td>`;
         }
         const evAnt = evalVariable(v, val);
         const marca = evAnt.level >= 2 ? `<span class="oil-marca ${evAnt.cls}" title="${escapeHtml(evAnt.state)}">` : '';
@@ -1264,7 +1271,51 @@ function renderChart() {
 // ============================================================================
 // Gestión de Componente / Muestra activa y Firebase
 // ============================================================================
-function loadActiveSample() {
+function setEditMode(enabled, { takeSnapshot = false, focusFirst = false, skipRender = false } = {}) {
+  const comp = componentsMap[activeCompId];
+  const sample = comp && Array.isArray(comp.samples) ? comp.samples[activeSampleIdx] : null;
+  const hasSample = Boolean(sample);
+  const next = Boolean(enabled && hasSample);
+  if (next && takeSnapshot && sample) {
+    editSnapshot = { compId: activeCompId, sampleIdx: activeSampleIdx, sample: deepClone(sample) };
+  }
+  isEditMode = next;
+
+  const editBar = $('oilEditBar');
+  if (editBar) editBar.classList.toggle('hidden', !isEditMode);
+
+  const btnEdit = $('oilBtnEdit');
+  if (btnEdit) {
+    btnEdit.disabled = !hasSample;
+    btnEdit.setAttribute('aria-pressed', String(isEditMode));
+    btnEdit.classList.toggle('ring-2', isEditMode);
+    btnEdit.classList.toggle('ring-blue-500', isEditMode);
+    const lbl = btnEdit.querySelector('span');
+    if (lbl) lbl.textContent = isEditMode ? 'Editando...' : 'Editar';
+  }
+
+  ['oilFecha', 'oilMuestraNro', 'oilHorasAceite', 'oilHorasComp', 'oilAvisoSap', 'oilCondicion', 'oilDiagAnalysis', 'oilDiagRecommendation'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.readOnly = !isEditMode;
+    el.classList.toggle('ring-1', isEditMode);
+    el.classList.toggle('ring-blue-400/60', isEditMode);
+  });
+  const baseChk = $('oilBaselineCheck');
+  if (baseChk) baseChk.disabled = !isEditMode;
+
+  if (!skipRender && comp && sample) {
+    renderVariableTables();
+  }
+  if (isEditMode && focusFirst) {
+    setTimeout(() => {
+      const firstInp = document.querySelector('#oilGroupsContainer input.oil-actual:not([readonly])');
+      if (firstInp && typeof firstInp.focus === 'function') firstInp.focus();
+    }, 30);
+  }
+}
+
+function loadActiveSample({ editMode = false } = {}) {
   const comp = componentsMap[activeCompId];
   if (!comp) return;
   const s = comp.samples[activeSampleIdx];
@@ -1282,6 +1333,9 @@ function loadActiveSample() {
   $('oilAvisoSap').value = s.avisoSap || '';
   $('oilCondicion').value = s.condicion || '';
   if ($('oilBaselineCheck')) $('oilBaselineCheck').checked = Boolean(s.esLineaBase);
+
+  editSnapshot = editMode ? { compId: activeCompId, sampleIdx: activeSampleIdx, sample: deepClone(s) } : null;
+  setEditMode(editMode, { takeSnapshot: false, focusFirst: editMode, skipRender: true });
 
   renderDiagnosis(comp, activeSampleIdx);
   renderVariableTables();
@@ -1427,7 +1481,12 @@ async function selectEquipo(mh) {
   activeCompId = '';
   activeSampleIdx = -1;
   selectedExactIndices.clear();
+  setEditMode(false, { skipRender: true });
   refreshSelectors();
+  if (intervencionesCtrl) {
+    intervencionesCtrl.refrescarFechas(clean, { fechasAceite: extraerFechasMedicionesAceite(componentsMap) });
+    intervencionesCtrl.setMh(clean);
+  }
 
   // Aviso si lo guardado bajo este equipo dice otra área (ej. muestras del MH2704 área 52 guardadas en MH27204 área 82)
   const areaEquipo = digitosArea(activosMap[clean] && activosMap[clean].area);
@@ -1485,6 +1544,12 @@ async function saveCurrentComponent() {
       window.MonconAudit.log('analisis_aceite', 'guardar_muestra', currentMh, `${comp.id} · ${s ? s.fecha : ''}`);
     }
     notify(`Análisis de aceite de ${currentMh} (${comp.id}) guardado en Firebase.`, 'success');
+    editSnapshot = null;
+    setEditMode(false, { skipRender: true });
+    renderVariableTables();
+    if (intervencionesCtrl) {
+      intervencionesCtrl.refrescarFechas(currentMh, { fechasAceite: extraerFechasMedicionesAceite(componentsMap) });
+    }
     if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
   } catch (err) {
     console.error('Error guardando análisis de aceite:', err);
@@ -1517,12 +1582,26 @@ function etiquetaComponente(comp, mh) {
   return `${m[1]}${num}${base.slice(m[0].length)}`;
 }
 
+function esAnioOFechaAceite(numStr) {
+  const s = String(numStr || '');
+  if (/^(?:201\d|202\d|203\d)$/.test(s)) return true;
+  if (/^(?:201\d|202\d|203\d)(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?$/.test(s)) return true;
+  return false;
+}
+
 function mhDeNombreArchivoAceite(nombre) {
   const up = String(nombre || '').toUpperCase();
-  const mFile = up.match(/MH\d{3,6}[A-Z]?/);
-  if (mFile && MH_RE.test(mFile[0])) return mFile[0];
-  const mNum = String(nombre || '').match(/\b(\d{4,6})\b/);
-  if (mNum && MH_RE.test(`MH${mNum[1]}`)) return `MH${mNum[1]}`;
+  const mFile = up.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
+  if (mFile) {
+    const cand = `MH${mFile[1]}`;
+    if (MH_RE.test(cand)) return cand;
+  }
+  const nums = String(nombre || '').matchAll(/\b(\d{4,6})\b/g);
+  for (const m of nums) {
+    if (esAnioOFechaAceite(m[1])) continue;
+    const cand = `MH${m[1]}`;
+    if (MH_RE.test(cand)) return cand;
+  }
   return '';
 }
 
@@ -1597,12 +1676,47 @@ async function guardarFichaComponentes(mh, imported) {
       continue;
     }
     const existentes = Array.isArray(actual.samples) ? actual.samples.filter(Boolean) : Object.values(actual.samples || {});
-    const mismasVariables = Array.isArray(actual.variables) && Array.isArray(c.variables) && actual.variables.length === c.variables.length;
-    if (!mismasVariables) continue;
-    // Nombres y grupos de variables según el Excel (corrige grupos mal leídos antes)
-    await update(ref(db, ruta), stripUndefined({ variables: c.variables }));
+    const varsActuales = Array.isArray(actual.variables) ? actual.variables.filter(Boolean) : [];
+    const varsNuevas = Array.isArray(c.variables) ? c.variables.filter(Boolean) : [];
+    const mismasVariables = varsActuales.length === varsNuevas.length;
     const llaveM = (s) => `${String(s.fecha || '').slice(0, 10)}|${String(s.muestraNro || '').trim()}`;
     const vistos = new Set(existentes.map(llaveM));
+    if (!mismasVariables) {
+      // Fusionar variables por nombre+sublabel para no perder muestras cuando el Excel agrega/quita filas
+      const claveVar = (v) => `${normKey(v && v.name)}|${normKey(v && v.sublabel)}`;
+      const varsFusion = varsActuales.slice();
+      const mapaClave = new Map();
+      varsActuales.forEach((v) => { if (v && v.key) mapaClave.set(claveVar(v), v.key); });
+      const remapNuevo = {};
+      varsNuevas.forEach((v) => {
+        if (!v || !v.key) return;
+        const cv = claveVar(v);
+        if (mapaClave.has(cv)) {
+          remapNuevo[v.key] = mapaClave.get(cv);
+        } else {
+          const nuevaKey = `v${varsFusion.length}_${v.key}`;
+          varsFusion.push({ ...v, key: nuevaKey });
+          mapaClave.set(cv, nuevaKey);
+          remapNuevo[v.key] = nuevaKey;
+        }
+      });
+      const nuevasFusion = (c.samples || [])
+        .filter((s) => !vistos.has(llaveM(s)))
+        .map((s) => {
+          const values = {};
+          Object.entries((s && s.values) || {}).forEach(([k, val]) => {
+            values[remapNuevo[k] || k] = val;
+          });
+          return { ...s, values };
+        });
+      if (!nuevasFusion.length && varsFusion.length === varsActuales.length) continue;
+      const samples = existentes.concat(nuevasFusion).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+      await update(ref(db, ruta), stripUndefined({ variables: varsFusion, samples, updatedAt: Date.now() }));
+      escritos++;
+      continue;
+    }
+    // Nombres y grupos de variables según el Excel (corrige grupos mal leídos antes)
+    await update(ref(db, ruta), stripUndefined({ variables: c.variables }));
     const nuevas = (c.samples || []).filter((s) => !vistos.has(llaveM(s)));
     if (!nuevas.length) continue;
     const samples = existentes.concat(nuevas).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
@@ -1703,7 +1817,13 @@ async function importarLoteAceite(files) {
       fileName: etiquetaLote,
       diff
     });
-    if (!confirmar) { prog.cancelado(); return; }
+    const guardarUltimoImport = () => {
+      try {
+        localStorage.setItem('moncon_ultimo_import_aceite', JSON.stringify({ mh: ultimo.mh, equipos, ts: Date.now() }));
+      } catch { /* sin storage */ }
+    };
+    const sinCambiosV2 = (diff.nuevas.length + diff.modificadas.length) === 0;
+    if (!confirmar && !sinCambiosV2) { prog.cancelado(); return; }
     prog.paso('Guardando en la base…', 0.85);
     for (const l of leidos) {
       await guardarFichaComponentes(l.mh, l.imported);
@@ -1722,10 +1842,11 @@ async function importarLoteAceite(files) {
         }).catch((e) => console.warn('No se pudo anotar el archivo subido', l.file.name, e));
       }
     };
-    if (window.__monconRefrescarHistoricoAceite) window.__monconRefrescarHistoricoAceite();
-    if ((diff.nuevas.length + diff.modificadas.length) === 0) {
+    if (sinCambiosV2) {
       await anotarArchivos();
-      prog.terminar({ leidos: items.length, nuevos: 0, yaEstaban: diff.yaExistian.length, unidad: 'muestras' });
+      if (window.__monconRefrescarHistoricoAceite) await window.__monconRefrescarHistoricoAceite();
+      guardarUltimoImport();
+      prog.terminar({ leidos: items.length, nuevos: 0, yaEstaban: diff.yaExistian.length, unidad: 'muestras', equipos });
       notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
       return;
     }
@@ -1739,12 +1860,15 @@ async function importarLoteAceite(files) {
       resumenPorEquipo: Object.keys(resumenPorEquipo).length ? resumenPorEquipo : null
     });
     await anotarArchivos();
+    if (window.__monconRefrescarHistoricoAceite) await window.__monconRefrescarHistoricoAceite();
+    guardarUltimoImport();
     prog.terminar({
       leidos: items.length,
       nuevos: res.escritas || 0,
       actualizados: res.actualizadas || 0,
       yaEstaban: diff.yaExistian.length + (res.yaExistian || 0),
       unidad: 'muestras',
+      equipos,
       extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : ''
     });
     const txt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
@@ -1814,7 +1938,8 @@ async function leerPdfLaboratorio(e) {
     });
     activeSampleIdx = comp.samples.length - 1;
     refreshSelectors();
-    notify(`Muestra del ${fecha} creada desde el PDF. Revisa los valores y presiona Guardar.`, 'success');
+    setEditMode(true, { takeSnapshot: true, focusFirst: true });
+    notify(`Muestra del ${fecha} creada desde el PDF en modo edición. Revisa los valores y presiona Guardar.`, 'success');
   } catch (err) {
     notify(`No se pudo leer el PDF: ${err.message || err}`, 'error');
   }
@@ -1829,6 +1954,44 @@ async function handleExcelImport(e) {
 }
 
 function initModule() {
+  setEditMode(false, { skipRender: true });
+
+  intervencionesCtrl = crearControladorIntervenciones({
+    bannerEl: $('oilEmergenteBanner'),
+    panelEl: $('oilIntervencionesWrap'),
+    tecnicaPagina: 'aceite',
+    getMhActual: () => currentMh,
+    getComponenteSugerido: () => {
+      const comp = componentsMap[activeCompId];
+      return comp ? (etiquetaComponente(comp, currentMh) || comp.id || '') : '';
+    },
+    onSelectMh: (mh) => selectEquipo(mh),
+    onGraficarDesde: (fecha) => {
+      if ($('oilChartFrom')) $('oilChartFrom').value = fecha;
+      if ($('oilChartTo')) $('oilChartTo').value = '';
+      renderChart();
+    },
+    onIntervencionGuardada: (reg) => {
+      const comp = componentsMap[activeCompId];
+      if (!comp || !reg) return;
+      const tipoCompat = reg.tipo === 'cambio_aceite' || reg.tipo === 'filtracion'
+        ? reg.tipo
+        : (reg.tipo === 'cambio_componente' ? 'cambio_reductor' : '');
+      if (!tipoCompat) return;
+      if (!Array.isArray(comp.eventos)) comp.eventos = [];
+      if (!comp.eventos.some((e) => e && e.id === reg.id)) {
+        comp.eventos.push({ id: reg.id, fecha: reg.fecha, tipo: tipoCompat, nota: reg.nota || reg.componente || '' });
+        renderComponentEvents(comp);
+        renderChart();
+      }
+    },
+    getFechasLocales: (mh) => {
+      if (mh === currentMh) return { fechasAceite: extraerFechasMedicionesAceite(componentsMap) };
+      if (historicoAceite && historicoAceite[mh]) return { fechasAceite: extraerFechasMedicionesAceite(historicoAceite[mh]) };
+      return {};
+    }
+  });
+
   // Catálogo de equipos: copia local compartida con el resto de MONCON (6 h).
   leerConCache({
     clave: 'rtdb_activos_criticos',
@@ -1919,8 +2082,39 @@ function initModule() {
     });
     activeSampleIdx = comp.samples.length - 1;
     refreshSelectors();
-    notify('Nueva muestra creada. Ingresa los resultados del laboratorio y guarda.', 'info');
+    setEditMode(true, { takeSnapshot: true, focusFirst: true });
+    notify('Nueva muestra creada en modo edición. Ingresa los resultados del laboratorio y guarda.', 'info');
   });
+
+  if ($('oilBtnEdit')) {
+    $('oilBtnEdit').addEventListener('click', () => {
+      const comp = componentsMap[activeCompId];
+      if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) {
+        notify('Selecciona un equipo, componente y muestra primero.', 'warning');
+        return;
+      }
+      if (isEditMode) return;
+      setEditMode(true, { takeSnapshot: true, focusFirst: true });
+      notify('Modo edición activo. Corrige errores de tipeo y presiona Guardar cambios.', 'info');
+    });
+  }
+  if ($('oilBtnEditCancel')) {
+    $('oilBtnEditCancel').addEventListener('click', () => {
+      if (editSnapshot && componentsMap[editSnapshot.compId] && Array.isArray(componentsMap[editSnapshot.compId].samples)) {
+        componentsMap[editSnapshot.compId].samples[editSnapshot.sampleIdx] = deepClone(editSnapshot.sample);
+        activeCompId = editSnapshot.compId;
+        activeSampleIdx = editSnapshot.sampleIdx;
+        loadActiveSample({ editMode: false });
+      } else {
+        setEditMode(false);
+      }
+      editSnapshot = null;
+      notify('Cambios descartados.', 'info');
+    });
+  }
+  if ($('oilBtnEditSave')) {
+    $('oilBtnEditSave').addEventListener('click', saveCurrentComponent);
+  }
 
   $('oilImportFile').addEventListener('change', handleExcelImport);
   $('oilBtnSave').addEventListener('click', saveCurrentComponent);
@@ -2324,7 +2518,7 @@ async function exportOilPdf() {
               lastIdx = i;
             }
           });
-          if (lastIdx < 0 || maxDate < '2026-01-01') return;
+          if (lastIdx < 0) lastIdx = comp.samples.length - 1;
 
           const sample = comp.samples[lastIdx];
           const rep = buildTribologyReport(comp, lastIdx);
@@ -2595,7 +2789,7 @@ async function exportOilPdf() {
             lastIdx = i;
           }
         });
-        if (lastIdx < 0 || maxDate < '2026-01-01') return;
+        if (lastIdx < 0) lastIdx = comp.samples.length - 1;
 
         const sample = comp.samples[lastIdx];
         const rep = buildTribologyReport(comp, lastIdx);
@@ -2625,15 +2819,34 @@ async function exportOilPdf() {
     histBoardItems = list;
     renderHistoryBoard();
   };
-  window.__monconRefrescarHistoricoAceite = () => get(ref(db, NODE_OIL))
-    .then((snap) => procesarHistorico(snap.val() || {}))
-    .catch(() => {});
+  window.__monconRefrescarHistoricoAceite = async () => {
+    try {
+      const snap = await get(ref(db, NODE_OIL));
+      const fresh = snap.val() || {};
+      await guardarInstantanea('rtdb_aceite_historico_v1', fresh);
+      procesarHistorico(fresh);
+    } catch { /* sin red */ }
+  };
   leerConCache({
     clave: 'rtdb_aceite_historico_v1',
     consulta: ref(db, NODE_OIL),
     ttlMs: 15 * 60 * 1000,
     alRecibir: (val) => procesarHistorico(val || {})
   });
+
+  // Abrir equipo automáticamente si viene ?mh= en la URL o se acaba de importar (< 30 min)
+  const esEmbebido = window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
+  if (!esEmbebido) {
+    let mhAuto = '';
+    try { mhAuto = String(new URLSearchParams(location.search).get('mh') || '').trim().toUpperCase(); } catch { /* nada */ }
+    if (!mhAuto) {
+      try {
+        const ult = JSON.parse(localStorage.getItem('moncon_ultimo_import_aceite') || 'null');
+        if (ult && ult.mh && (Date.now() - Number(ult.ts || 0)) < 30 * 60 * 1000) mhAuto = String(ult.mh).trim().toUpperCase();
+      } catch { /* nada */ }
+    }
+    if (mhAuto && MH_RE.test(mhAuto)) selectEquipo(mhAuto);
+  }
 }
 
 const panchaAutoCache = new Map();

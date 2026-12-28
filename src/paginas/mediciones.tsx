@@ -34,9 +34,10 @@ function Mediciones() {
         acciones={<>
           <label data-roles="administrador,analista" className="moncon-oculto-importar inline-flex cursor-pointer items-center gap-2 rounded-md border border-transparent bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-blue-700">
             <Ico n="fa-file-excel" /><span>Cargar Excel / CSV</span>
-            <input id="mtImportCsv" type="file" accept=".xlsx,.xls,.csv,text/csv" multiple className="hidden" />
+            <input id="mtImportCsv" type="file" accept=".xlsx,.xls,.xlsm,.csv,text/csv" multiple className="hidden" />
           </label>
           <Button id="mtBtnNewFromPrev" data-roles="administrador,analista" type="button" variant="secondary"><Ico n="fa-plus" className="mr-2" /><span>Nueva medición</span></Button>
+          <Button id="mtBtnEdit" data-roles="administrador,analista" type="button" variant="secondary"><Ico n="fa-pen-to-square" className="mr-2" /><span>Editar</span></Button>
           <Button id="mtBtnSave" data-roles="administrador,analista" type="button" variant="primary"><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar</span></Button>
           <Button id="mtBtnArchivos" type="button" variant="secondary" title="Ver los Excel subidos y equipos cargados; eliminar o restaurar (administrador)"><Ico n="fa-folder-open" className="mr-2" /><span>Archivos subidos</span></Button>
           <Button id="mtBtnPdf" type="button" variant="secondary"><Ico n="fa-file-pdf" regular className="mr-2" /><span>PDF</span></Button>
@@ -48,6 +49,8 @@ function Mediciones() {
           <Ico n="fa-spinner fa-spin" className="text-blue-600 dark:text-blue-400" />
           <span id="mtLoadingText">Leyendo archivo Excel y procesando mediciones...</span>
         </div>
+
+        <div id="mtEmergenteBanner" className="space-y-2"></div>
 
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12" aria-label="Equipo y datos de la medición">
           <Card className="space-y-4 p-5 lg:col-span-4">
@@ -77,6 +80,13 @@ function Mediciones() {
               <summary className="cursor-pointer select-none font-medium text-blue-600 dark:text-blue-400"><Ico n="fa-table" className="mr-1.5" />Ver tabla de severidad (grupo I / II · A1 / A2)</summary>
               <div id="mtSeverityRef" className="mt-2 space-y-1.5 text-gray-600 dark:text-gray-400"></div>
             </details>
+            <div id="mtEquiposCargadosWrap" className="hidden space-y-1.5 border-t border-gray-200 pt-3 dark:border-gray-800">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+                <span>Equipos con mediciones</span>
+                <span id="mtEquiposCargadosCount" className="mono font-medium">0</span>
+              </div>
+              <div id="mtEquiposCargados" className="flex max-h-28 flex-wrap gap-1 overflow-y-auto"></div>
+            </div>
           </Card>
 
           <Card className="space-y-4 p-5 lg:col-span-8">
@@ -105,6 +115,18 @@ function Mediciones() {
             </div>
           </Card>
         </section>
+
+        {/* Barra de modo edición: permite corregir errores de tipeo y cancelar sin guardar */}
+        <div id="mtEditBar" className="hidden flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 text-xs text-blue-950 dark:border-blue-700 dark:bg-blue-950/50 dark:text-blue-100">
+          <div className="flex items-center gap-2 font-medium">
+            <Ico n="fa-pen-to-square" className="text-blue-700 dark:text-blue-400" />
+            <span id="mtEditBarText">Modo edición activo — corrige cualquier valor o dato con error de tipeo y presiona Guardar cambios.</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button id="mtBtnEditCancel" type="button" variant="secondary">Cancelar</Button>
+            <Button id="mtBtnEditSave" type="button" variant="primary"><Ico n="fa-floppy-disk" className="mr-1.5" />Guardar cambios</Button>
+          </div>
+        </div>
 
         {/* Tablas de puntos: las arma js/mediciones-tag.js (mismo diseño que el Excel) */}
         <div id="mtSectionsContainer" className="tr-legado space-y-5"></div>
@@ -141,6 +163,8 @@ function Mediciones() {
           />
           <div className="h-72 w-full"><canvas id="mtTrendChart"></canvas></div>
         </Card>
+
+        <div id="mtIntervencionesWrap"></div>
 
         <Card className="space-y-4 p-5">
           <TituloTarjeta

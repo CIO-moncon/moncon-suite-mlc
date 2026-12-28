@@ -80,39 +80,39 @@ const TIPO_META = {
   PMS_PROGRAMADO: {
     label: 'PMS Programado',
     short: 'PMS',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200'
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500/40'
   },
   EMERGENTE: {
     label: 'Emergente',
     short: 'EMERG',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200'
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-500/40'
   },
   CORRECTIVO: {
     label: 'Correctivo',
     short: 'CORR',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200'
+    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-500/40'
   }
 };
 
 const ESTADO_META = {
   PENDIENTE: {
     label: 'PENDIENTE',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500/40',
     severity: 'crit'
   },
   NOTI: {
     label: 'NOTI',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-500/40',
     severity: 'warn'
   },
   REPROG: {
     label: 'REPROG',
-    badgeClass: 'bg-rose-600 text-white border-rose-600',
+    badgeClass: 'bg-rose-600 text-white border-rose-600 dark:bg-rose-600 dark:text-white dark:border-rose-500',
     severity: 'crit'
   },
   CTEC: {
     label: 'CTEC',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/40',
     severity: 'ok'
   }
 };
@@ -1972,8 +1972,10 @@ function renderTable() {
       : `<span class="inline-flex px-2 py-0.5 rounded-md border text-[11px] font-bold mono ${est.badgeClass}">${escapeHtml(est.label)}</span>`;
 
     const adjBtnClass = o.tieneAdjunto
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-      : (isNotified ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200');
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/40 dark:hover:bg-emerald-900/50'
+      : (isNotified
+        ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500/40 dark:hover:bg-rose-900/50'
+        : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700');
     const adjLabel = o.tieneAdjunto ? 'Adjunto OK' : (isNotified ? 'Sin Adjunto' : 'Sin Adjunto');
     const adjIcon = o.tieneAdjunto ? 'fa-paperclip' : (isNotified ? 'fa-triangle-exclamation' : 'fa-minus');
 
@@ -1997,7 +1999,7 @@ function renderTable() {
 
     const reprogClass = reprogVigente(o)
       ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-500'
-      : 'bg-slate-100 text-slate-500 border-slate-200 hover:border-rose-300 hover:text-rose-700';
+      : 'bg-slate-100 text-slate-600 border-slate-200 hover:border-rose-300 hover:text-rose-700 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:border-rose-500/50 dark:hover:text-rose-300';
 
     const reprogControl = editable
       ? `<button type="button" data-action="toggle-reprog" data-key="${escapeHtml(o.key)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition ${reprogClass}" title="Enviar o quitar de Bandeja de Reprogramación">
@@ -2040,11 +2042,11 @@ function renderTable() {
     })();
     const cicloSt = getCicloCrossStatus(o);
     const cicloBadge = cicloSt === 'MEDIDO_FALTA_SAP'
-      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En ciclos · falta CTEC</span></div>'
+      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-violet-100 text-violet-800 border border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-500/40 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En ciclos · falta CTEC</span></div>'
       : cicloSt === 'OK'
-        ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
+        ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/40 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
         : cicloSt === 'CTEC_SIN_CICLO'
-          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro ciclos</span></div>'
+          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-600 border border-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro ciclos</span></div>'
           : '';
 
     return `
@@ -2098,7 +2100,7 @@ function switchSapMainTab(tabName) {
   const panelCruce = document.getElementById('panelCruceCiclosSap');
 
   const activeCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white shadow-xs transition';
-  const inactiveCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition';
+  const inactiveCls = 'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700 dark:hover:bg-gray-700 transition';
 
   if (btnOrd) btnOrd.className = activeSapMainTab === 'ordenes' ? activeCls : inactiveCls;
   if (btnCruce) btnCruce.className = activeSapMainTab === 'cruce' ? activeCls : inactiveCls;
@@ -2157,20 +2159,20 @@ function renderCruceCiclosSap() {
   }
 
   const badgeByEstado = {
-    OK: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    FALTA_NOTI: 'bg-amber-50 text-amber-800 border-amber-200',
-    FALTA_CTEC_ANEXO: 'bg-sky-50 text-sky-800 border-sky-200',
-    REVISAR_RESPALDO: 'bg-rose-50 text-rose-700 border-rose-200',
-    NO_MEDIDO: 'bg-slate-100 text-slate-700 border-slate-300'
+    OK: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/40',
+    FALTA_NOTI: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-500/40',
+    FALTA_CTEC_ANEXO: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-500/40',
+    REVISAR_RESPALDO: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500/40',
+    NO_MEDIDO: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
   };
 
   tbody.innerHTML = rows.map((item) => {
-    const estCls = badgeByEstado[item.estadoCruce] || 'bg-slate-100 text-slate-700 border-slate-200';
+    const estCls = badgeByEstado[item.estadoCruce] || 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700';
     const cicloBadge = item.estadoCiclo === 'DENTRO_28D'
-      ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Dentro 28 d</span>`
+      ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/40">Dentro 28 d</span>`
       : (item.estadoCiclo === 'FUERA_28D'
-        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Fuera 28 d</span>`
-        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Sin medición</span>`);
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500/40">Fuera 28 d</span>`
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">Sin medición</span>`);
     const diasTxt = item.diasDesdeUltimaMedicion !== null
       ? `${item.ultimaMedicionISO} (${item.diasDesdeUltimaMedicion} d)`
       : '—';

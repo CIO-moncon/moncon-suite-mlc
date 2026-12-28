@@ -1473,10 +1473,14 @@ html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-rose-700
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-amber-700, .text-amber-800) { color: #fbbf24 !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-emerald-600, .text-emerald-700) { color: #34d399 !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-sky-700, .text-sky-600, .text-blue-700, .text-blue-600) { color: #60a5fa !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-slate-50\/80, .hover\:bg-slate-200, .hover\:bg-blue-50):hover,
+html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-slate-50, .hover\:bg-slate-50\/80, .hover\:bg-slate-50\/90, .hover\:bg-slate-100, .hover\:bg-slate-100\/60, .hover\:bg-slate-200, .hover\:bg-blue-50, .hover\:bg-blue-100):hover,
 html[data-ui="tremor"].dark #mtEquipoSuggest .hover\:bg-blue-50:hover { background-color: #111827 !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-rose-50, .hover\:bg-rose-100):hover { background-color: rgba(244, 63, 94, 0.22) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-emerald-50, .hover\:bg-emerald-100):hover { background-color: rgba(52, 211, 153, 0.20) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-amber-50, .hover\:bg-amber-100):hover { background-color: rgba(251, 191, 36, 0.20) !important; }
 html[data-ui="tremor"].dark .tr-legado input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html[data-ui="tremor"].dark .tr-legado select, html[data-ui="tremor"].dark .tr-legado textarea { background-color: #030712; color: #f9fafb; border-color: #1f2937; }
+html[data-ui="tremor"].dark .tr-legado select option { background-color: #030712; color: #f9fafb; }
 /* Avisos de veredicto en oscuro: el mismo matiz, con fondo oscuro */
 html[data-ui="tremor"].dark #mtVerdictBanner.bg-rose-50 { background: rgba(220, 38, 38, 0.12) !important; border-color: rgba(248, 113, 113, 0.35) !important; }
 html[data-ui="tremor"].dark #mtVerdictBanner.bg-amber-50 { background: rgba(250, 204, 21, 0.10) !important; border-color: rgba(250, 204, 21, 0.35) !important; }
@@ -1489,12 +1493,13 @@ html[data-ui="tremor"].dark #mtVerdictBadge.bg-slate-200 { background: rgba(156,
 html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white { background-color: var(--mp-surface) !important; }
 /* Insignias claras que escriben los módulos (bg-*-50 + text-*-700, p. ej. rol y estado en Usuarios): en oscuro el mismo
    matiz translúcido (como el Badge de Tremor), con el texto claro de las reglas de arriba. */
-html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100) { background-color: rgba(96, 165, 250, 0.10) !important; border-color: rgba(96, 165, 250, 0.30) !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.bg-emerald-50, .bg-emerald-100) { background-color: rgba(52, 211, 153, 0.10) !important; border-color: rgba(52, 211, 153, 0.30) !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.bg-amber-50, .bg-amber-100) { background-color: rgba(251, 191, 36, 0.10) !important; border-color: rgba(251, 191, 36, 0.30) !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50) { background-color: rgba(248, 113, 113, 0.10) !important; border-color: rgba(248, 113, 113, 0.30) !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-violet-50) { background-color: rgba(167, 139, 250, 0.10) !important; border-color: rgba(167, 139, 250, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100, [class*="bg-blue-50/"], [class*="bg-blue-100/"], [class*="bg-sky-50/"], [class*="bg-sky-100/"], [class*="bg-cyan-50/"]) { background-color: rgba(96, 165, 250, 0.14) !important; border-color: rgba(96, 165, 250, 0.38) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-emerald-50, .bg-emerald-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"]) { background-color: rgba(52, 211, 153, 0.14) !important; border-color: rgba(52, 211, 153, 0.38) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-amber-50, .bg-amber-100, [class*="bg-amber-50/"], [class*="bg-amber-100/"]) { background-color: rgba(251, 191, 36, 0.14) !important; border-color: rgba(251, 191, 36, 0.38) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100, [class*="bg-rose-50/"], [class*="bg-rose-100/"], [class*="bg-red-50/"], [class*="bg-red-100/"]) { background-color: rgba(244, 63, 94, 0.14) !important; border-color: rgba(248, 113, 113, 0.38) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-purple-100, .bg-violet-50, .bg-violet-100, .bg-indigo-50, .bg-indigo-100, [class*="bg-purple-50/"], [class*="bg-violet-50/"], [class*="bg-indigo-50/"]) { background-color: rgba(167, 139, 250, 0.14) !important; border-color: rgba(167, 139, 250, 0.38) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-purple-600, .text-purple-700, .text-violet-600, .text-violet-700) { color: #c4b5fd !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-indigo-700, .text-indigo-800, .text-indigo-900) { color: #c7d2fe !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800, .text-blue-900, .text-sky-800, .text-sky-900) { color: #bfdbfe !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-amber-900, .text-orange-800, .text-orange-900) { color: #fde68a !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-emerald-800, .text-emerald-900) { color: #a7f3d0 !important; }
@@ -1513,6 +1518,11 @@ html[data-ui="tremor"].dark .tr-legado [class*="bg-white/"] { background-color: 
 html[data-ui="tremor"].dark .tr-legado :is([class*="bg-blue-50/"], [class*="bg-sky-50/"]) { background-color: rgba(96, 165, 250, 0.10) !important; }
 html[data-ui="tremor"].dark .tr-legado :is([class*="bg-slate-50/"], [class*="bg-slate-100/"]) { background-color: var(--mp-surface-2) !important; }
 html[data-ui="tremor"].dark .tr-legado :is([class*="border-slate-200/"], [class*="border-slate-300/"]) { border-color: var(--mp-border) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.border-rose-200, .border-rose-300) { border-color: rgba(248, 113, 113, 0.42) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.border-amber-200, .border-amber-300) { border-color: rgba(251, 191, 36, 0.40) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.border-emerald-200, .border-emerald-300) { border-color: rgba(52, 211, 153, 0.40) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.border-blue-200, .border-sky-200) { border-color: rgba(96, 165, 250, 0.40) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.border-violet-200, .border-indigo-200, [class*="border-indigo-200/"]) { border-color: rgba(167, 139, 250, 0.40) !important; }
 
 /* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
    · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;

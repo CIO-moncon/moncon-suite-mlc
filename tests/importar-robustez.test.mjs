@@ -117,4 +117,25 @@ test('importar.js: calcula filas reales desde !ref y detecta delimitador CSV (;)
   assert.match(src, /decode_range\(refStr\)/);
   assert.match(src, /function detectarDelimitadorCsv/);
   assert.match(src, /impModuloRapido/);
+  assert.match(src, /\?mh=\$\{encodeURIComponent/);
+});
+
+test('analisis-aceite.js: refresca caché IndexedDB, fusiona variables, evita años como MH y auto-abre equipo', () => {
+  const src = fs.readFileSync('js/analisis-aceite.js', 'utf8');
+  assert.match(src, /guardarInstantanea\('rtdb_aceite_historico_v1', fresh\)/);
+  assert.match(src, /await window\.__monconRefrescarHistoricoAceite\(\)/);
+  assert.match(src, /esAnioOFechaAceite/);
+  assert.match(src, /moncon_ultimo_import_aceite/);
+  assert.match(src, /const remapNuevo = \{\}/);
+  assert.doesNotMatch(src, /maxDate < '2026-01-01'/);
+  assert.match(src, /const sinCambiosV2 = /);
+});
+
+test('mediciones-tag.js: evita años como MH2026, auto-abre equipo y lista equipos cargados', () => {
+  const src = fs.readFileSync('js/mediciones-tag.js', 'utf8');
+  assert.match(src, /function esNumeroAnioOFechaTag/);
+  assert.match(src, /soloExplicito: true/);
+  assert.match(src, /moncon_ultimo_import_mediciones/);
+  assert.match(src, /mtEquiposCargadosWrap/);
+  assert.match(src, /clavesDelNodo\(NODE_TAG\)/);
 });

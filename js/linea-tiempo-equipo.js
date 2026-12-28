@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { evaluarVibracionIso, normalizarSeveridadHallazgo, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
+import { obtenerTipoIntervencion, normalizarIntervencion } from './intervenciones-core.js?v=2026-12-28a';
 
 export function fechaIso(raw) {
   const s = String(raw ?? '').trim();
@@ -125,6 +126,34 @@ export function construirLineaTiempo(d = {}) {
     });
   });
 
+  // Intervenciones técnicas permanentes (cambios de rodamiento, preventivas, aceite, componente).
+  const listaInterv = Array.isArray(d.intervenciones)
+    ? d.intervenciones
+    : (d.intervenciones && typeof d.intervenciones === 'object' ? Object.values(d.intervenciones) : []);
+  listaInterv.forEach((raw) => {
+    if (!raw || typeof raw !== 'object') return;
+    const it = normalizarIntervencion(raw);
+    const f = fechaIso(it.fecha);
+    if (!f) return;
+    const tipoMeta = obtenerTipoIntervencion(it.tipo);
+    const seg = it.seguimiento;
+    const sufSeg = seg.activo
+      ? (seg.estado === 'VALIDADO' ? ' · Falla corregida' : ' · Emergente activo')
+      : '';
+    const detallePartes = [
+      it.otSap ? `OT ${it.otSap}` : '',
+      it.nota || '',
+      it.autor ? `(${it.autor})` : ''
+    ].filter(Boolean);
+    ev.push({
+      fecha: f,
+      tipo: 'Intervención',
+      titulo: `${tipoMeta.etiqueta}${it.componente ? ` · ${it.componente}` : ''}${sufSeg}`,
+      detalle: detallePartes.join(' · ').slice(0, 140),
+      nivel: seg.activo ? (seg.estado === 'VALIDADO' ? 'NORMAL' : 'ALERTA') : 'SIN_DATO'
+    });
+  });
+
   // Ciclo de medición.
   const uc = d.cicloCfg && d.cicloCfg.ultimoCiclo;
   const fCiclo = fechaIso(uc && uc.fecha);
@@ -132,7 +161,7 @@ export function construirLineaTiempo(d = {}) {
     ev.push({ fecha: fCiclo, tipo: 'Ciclo', titulo: 'Última medición del ciclo', detalle: String((uc && (uc.observacion || uc.estado)) || ''), nivel: 'SIN_DATO' });
   }
 
-  const orden = { Detención: 0, Hallazgo: 1, SAP: 2, Aceite: 3, Vibración: 4, Ciclo: 5 };
+  const orden = { Detención: 0, Intervención: 1, Hallazgo: 2, SAP: 3, Aceite: 4, Vibración: 5, Ciclo: 6 };
   return ev.sort((a, b) => b.fecha.localeCompare(a.fecha) || (orden[a.tipo] - orden[b.tipo]));
 }
 

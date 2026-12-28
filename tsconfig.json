@@ -33,6 +33,7 @@
     "js/import-incremental-core.js",
     "js/informe-gestion-core.js",
     "js/informes-om-core.js",
+    "js/intervenciones-core.js",
     "js/kpis-compartidos-core.js",
     "js/orbitas-core.js",
     "js/paleta-comandos-core.js",

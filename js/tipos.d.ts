@@ -295,4 +295,56 @@ declare namespace Moncon {
     anomaliaDetalle?: AnomaliaDetalle | null;
     [k: string]: any;
   }
+
+  // --------------------------------------------------------------------------
+  // Intervenciones permanentes — moncon_fichas_equipo_v1/intervenciones/{mh}/{id}
+  // --------------------------------------------------------------------------
+  interface SeguimientoIntervencion {
+    activo: boolean;
+    meta: number;
+    tecnica: 'vibraciones' | 'aceite' | 'ambas';
+    estado: 'EN_SEGUIMIENTO' | 'VALIDADO' | 'SIN_SEGUIMIENTO';
+    medicionesManuales: string[];
+    cerradoEn: string;
+    cerradoPor: string;
+    notaCierre: string;
+  }
+
+  interface IntervencionEquipo {
+    id: string;
+    mh: CodigoMh;
+    fecha: FechaIso;
+    tipo: string;
+    componente: string;
+    otSap: string;
+    nota: string;
+    autor: string;
+    creadoEn: string;
+    seguimiento: SeguimientoIntervencion;
+  }
+
+  interface EvaluacionSeguimiento {
+    intervencion: IntervencionEquipo;
+    tipo: {
+      id: string;
+      etiqueta: string;
+      etiquetaCorta: string;
+      icono: string;
+      tono: string;
+      seguimientoDefault: boolean;
+      metaDefault: number;
+      tecnicaDefault: 'vibraciones' | 'aceite' | 'ambas';
+    };
+    fase: 'EMERGENTE_ACTIVO' | 'LISTO_PARA_CERRAR' | 'VALIDADO' | 'SIN_SEGUIMIENTO';
+    contadas: number;
+    meta: number;
+    faltantes: number;
+    progresoPct: number;
+    fechasContadas: string[];
+    requiereEmergente: boolean;
+    listoParaCerrar: boolean;
+    cerrado: boolean;
+    resumenCorto: string;
+    mensajeEmergente: string;
+  }
 }

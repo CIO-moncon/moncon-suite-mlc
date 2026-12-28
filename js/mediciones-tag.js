@@ -18,6 +18,8 @@ import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './a
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
+import { extraerFechasMedicionesVib } from './intervenciones-core.js?v=2026-12-28a';
+import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-28a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -65,6 +67,9 @@ let historyList = []; // ordenado por fecha desc
 let activeRecord = null;
 let prevRecord = null;
 let trendChart = null;
+let isEditMode = false;
+let editSnapshot = null;
+let intervencionesCtrl = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -473,15 +478,60 @@ function openObsModal(sIdx, rIdx, cKey, rowLabel) {
   const modal = $('mtObsModal');
   const txt = $('mtObsModalText');
   const sub = $('mtObsModalSub');
+  const saveBtn = $('mtObsModalSave');
   if (!modal || !txt || !activeRecord) return;
   const sec = activeRecord.sections && activeRecord.sections[sIdx];
   const row = sec && sec.rows && sec.rows[rIdx];
   if (!row) return;
   activeObsTarget = { sIdx, rIdx, cKey };
-  if (sub) sub.textContent = `${sec.title || 'Medición'} · ${rowLabel || `Fila ${rIdx + 1}`}`;
+  if (sub) sub.textContent = `${sec.title || 'Medición'} · ${rowLabel || `Fila ${rIdx + 1}`}${isEditMode ? '' : ' (solo lectura — presiona Editar para modificar)'}`;
   txt.value = row[cKey] ?? '';
+  txt.readOnly = !isEditMode;
+  if (saveBtn) saveBtn.classList.toggle('hidden', !isEditMode);
   modal.classList.remove('hidden');
   setTimeout(() => txt.focus(), 20);
+}
+
+function setEditMode(enabled, { takeSnapshot = false, focusFirst = false, skipRender = false } = {}) {
+  const hasRec = Boolean(activeRecord);
+  const next = Boolean(enabled && hasRec);
+  if (next && takeSnapshot && activeRecord) {
+    editSnapshot = deepClone(activeRecord);
+  }
+  isEditMode = next;
+
+  const editBar = $('mtEditBar');
+  if (editBar) editBar.classList.toggle('hidden', !isEditMode);
+
+  const btnEdit = $('mtBtnEdit');
+  if (btnEdit) {
+    btnEdit.disabled = !hasRec;
+    btnEdit.setAttribute('aria-pressed', String(isEditMode));
+    btnEdit.classList.toggle('ring-2', isEditMode);
+    btnEdit.classList.toggle('ring-blue-500', isEditMode);
+    const lbl = btnEdit.querySelector('span');
+    if (lbl) lbl.textContent = isEditMode ? 'Editando...' : 'Editar';
+  }
+
+  ['mtFecha', 'mtPrograma', 'mtOm', 'mtInstrumento', 'mtMedidoPor', 'mtEvento', 'mtDiagAnalysis', 'mtDiagRecommendation'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.readOnly = !isEditMode;
+    el.classList.toggle('ring-1', isEditMode);
+    el.classList.toggle('ring-blue-400/60', isEditMode);
+  });
+  const baseChk = $('mtBaselineCheck');
+  if (baseChk) baseChk.disabled = !isEditMode;
+
+  if (!skipRender && activeRecord) {
+    renderTables();
+  }
+  if (isEditMode && focusFirst) {
+    setTimeout(() => {
+      const firstInp = document.querySelector('#mtSectionsContainer input.val-input:not([readonly])');
+      if (firstInp && typeof firstInp.focus === 'function') firstInp.focus();
+    }, 30);
+  }
 }
 
 function closeObsModal() {
@@ -553,16 +603,16 @@ function renderTables() {
             ? `<div class="text-[9px] text-slate-400 leading-tight" title="Medición anterior${prevDateTxt ? ` (${prevDateTxt})` : ''}">Ant: ${prevNum}</div>`
             : '';
           return `<td class="py-1.5 px-1 text-center align-top">
-            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-mtype="${col.type}" value="${escapeHtml(val)}" placeholder="S/M"
-              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500 ${ev.cls}" />
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-mtype="${col.type}" value="${escapeHtml(val)}" placeholder="S/M"${isEditMode ? '' : ' readonly'}
+              class="val-input rounded-lg bg-white border ${isEditMode ? 'border-blue-400 dark:border-blue-500' : 'border-slate-300 cursor-default'} px-1.5 py-1 text-xs text-slate-900 focus:outline-hidden focus:border-blue-500 ${ev.cls}" />
             ${prevTxt}
             <div class="mt-0.5" data-trend-slot="1">${trB}</div>
           </td>`;
         }
         if (col.type === 'aviso') {
           return `<td class="py-1.5 px-1.5 text-center align-top">
-            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="${sugSap}"
-              class="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-center font-semibold text-amber-800 focus:outline-hidden focus:border-blue-500" />
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="${sugSap}"${isEditMode ? '' : ' readonly'}
+              class="w-20 rounded-lg bg-white border ${isEditMode ? 'border-blue-400 dark:border-blue-500' : 'border-slate-300 cursor-default'} px-2 py-1 text-xs text-center font-semibold text-amber-800 focus:outline-hidden focus:border-blue-500" />
           </td>`;
         }
         if (col.type === 'obs') {
@@ -581,8 +631,8 @@ function renderTables() {
         // text (componente, elemento, punto, item)
         const isNarrow = col.width === 'w-12' || /^(n°|items?|#)$/i.test(col.label);
         return `<td class="py-1.5 px-1.5 align-top">
-          <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}"
-            class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-hidden focus:border-blue-500" />
+          <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}"${isEditMode ? '' : ' readonly'}
+            class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border ${isEditMode ? 'border-blue-400 dark:border-blue-500 bg-white' : 'border-slate-200 cursor-default'} px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-hidden focus:border-blue-500" />
         </td>`;
       }).join('');
 
@@ -591,8 +641,8 @@ function renderTables() {
       </td>`;
 
       const delBtn = `<td class="py-1.5 px-1 text-center align-top">
-        <button type="button" data-del-sidx="${sIdx}" data-del-ridx="${rIdx}" title="Eliminar fila"
-          class="text-slate-400 hover:text-rose-600 p-1 rounded-sm transition"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" data-del-sidx="${sIdx}" data-del-ridx="${rIdx}" title="Eliminar fila"${isEditMode ? '' : ' disabled'}
+          class="text-slate-400 hover:text-rose-600 p-1 rounded-sm transition${isEditMode ? '' : ' opacity-30 cursor-not-allowed'}"><i class="fa-solid fa-xmark"></i></button>
       </td>`;
 
       return `<tr class="hover:bg-slate-50/80">${tds}${extraEstado}${delBtn}</tr>`;
@@ -605,10 +655,10 @@ function renderTables() {
             <i class="fa-solid ${sIdx === 0 ? 'fa-circle-nodes text-blue-600' : 'fa-gears text-amber-600'} mr-1.5"></i>${escapeHtml(sec.title || `Sección ${sIdx + 1}`)}
             <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${rows.length} filas</span>
           </h2>
-          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>.${prevDateTxt ? ` Comparando contra medición anterior: <strong>${escapeHtml(prevDateTxt)}</strong>.` : ''} Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> muestran la variación.</p>
+          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>.${prevDateTxt ? ` Comparando contra medición anterior: <strong>${escapeHtml(prevDateTxt)}</strong>.` : ''} Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> muestran la variación.${isEditMode ? '' : ' · Presiona <strong>Editar</strong> para corregir valores.'}</p>
         </div>
-        <button type="button" data-add-row-sidx="${sIdx}" data-roles="administrador,analista"
-          class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
+        <button type="button" data-add-row-sidx="${sIdx}" data-roles="administrador,analista"${isEditMode ? '' : ' disabled'}
+          class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold${isEditMode ? '' : ' opacity-50 cursor-not-allowed'}">
           <i class="fa-solid fa-plus mr-1"></i>Agregar fila
         </button>
       </div>
@@ -1000,7 +1050,7 @@ function renderCbmDiagBar(canvas, datasets, rules) {
 // ============================================================================
 // Carga / Guardado Firebase
 // ============================================================================
-function loadRecordIntoForm(rec) {
+function loadRecordIntoForm(rec, { editMode = false } = {}) {
   activeRecord = deepClone(rec);
   ensureSections(activeRecord);
 
@@ -1023,6 +1073,9 @@ function loadRecordIntoForm(rec) {
   $('mtMedidoPor').value = activeRecord.medidoPor || '';
   $('mtEvento').value = activeRecord.evento || '';
   if ($('mtBaselineCheck')) $('mtBaselineCheck').checked = Boolean(activeRecord.esLineaBase);
+
+  editSnapshot = editMode ? deepClone(activeRecord) : null;
+  setEditMode(editMode, { takeSnapshot: false, focusFirst: editMode, skipRender: true });
 
   renderSeverityReference();
   renderTables();
@@ -1126,9 +1179,13 @@ async function selectEquipo(mh, preferredRecordId = '') {
   if (historyList.length) {
     const preferred = preferredRecordId ? historyList.find((r) => r.id === preferredRecordId) : null;
     const withData = historyList.find((r) => countNumericValues(r) > 0);
-    loadRecordIntoForm(preferred || withData || historyList[0]);
+    loadRecordIntoForm(preferred || withData || historyList[0], { editMode: false });
   } else {
-    loadRecordIntoForm(createBlankRecord(clean));
+    loadRecordIntoForm(createBlankRecord(clean), { editMode: true });
+  }
+  if (intervencionesCtrl) {
+    intervencionesCtrl.refrescarFechas(clean, { fechasVib: extraerFechasMedicionesVib(historyList) });
+    intervencionesCtrl.setMh(clean);
   }
 }
 
@@ -1165,7 +1222,9 @@ async function saveCurrentRecord() {
       window.MonconAudit.log('mediciones_tag', 'guardar_medicion', currentMh, `Fecha ${activeRecord.fecha} · OM ${activeRecord.om || '—'}`);
     }
     notify(`Medición de ${currentMh} guardada correctamente.`, 'success');
-    await selectEquipo(currentMh);
+    editSnapshot = null;
+    setEditMode(false, { skipRender: true });
+    await selectEquipo(currentMh, cleanId);
   } catch (err) {
     console.error('Error guardando medición por TAG:', err);
     const msg = err && err.code === 'PERMISSION_DENIED'
@@ -1350,8 +1409,11 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
 
     // Intentar detectar código MH en cualquier celda si aún no lo tenemos
     if (!detectedMh || !MH_RE.test(detectedMh)) {
-      const mCell = joined.toUpperCase().match(/\bMH\d{3,6}[A-Z]?\b/);
-      if (mCell) detectedMh = mCell[0];
+      const mCell = joined.toUpperCase().match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
+      if (mCell) {
+        const cand = `MH${mCell[1]}`;
+        if (MH_RE.test(cand)) detectedMh = cand;
+      }
     }
 
     // Inicio explícito de bloque
@@ -1548,12 +1610,27 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
 // vez. Misma lectura (extractBlocksFromGrid) y misma regla de siempre: solo se
 // agregan mediciones cuya llave no existe; nunca se sobrescribe una existente.
 // ----------------------------------------------------------------------------
-function mhDeNombreArchivo(nombre) {
+function esNumeroAnioOFechaTag(numStr) {
+  const s = String(numStr || '');
+  if (/^(?:201\d|202\d|203\d)$/.test(s)) return true;
+  if (/^(?:201\d|202\d|203\d)(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?$/.test(s)) return true;
+  return false;
+}
+
+function mhDeNombreArchivo(nombre, { soloExplicito = false } = {}) {
   const up = String(nombre || '').toUpperCase();
-  const mFile = up.match(/MH\d{3,6}[A-Z]?/);
-  if (mFile && MH_RE.test(mFile[0])) return mFile[0];
-  const mNum = String(nombre || '').match(/\b(\d{3,6})\b/);
-  if (mNum && MH_RE.test(`MH${mNum[1]}`)) return `MH${mNum[1]}`;
+  const mFile = up.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
+  if (mFile) {
+    const cand = `MH${mFile[1]}`;
+    if (MH_RE.test(cand)) return cand;
+  }
+  if (soloExplicito) return '';
+  const nums = String(nombre || '').matchAll(/\b(\d{3,6})\b/g);
+  for (const m of nums) {
+    if (esNumeroAnioOFechaTag(m[1])) continue;
+    const cand = `MH${m[1]}`;
+    if (MH_RE.test(cand)) return cand;
+  }
   return '';
 }
 
@@ -1614,7 +1691,9 @@ function paraGuardar(b) {
 }
 
 async function leerArchivoMediciones(file) {
-  let mh = mhDeNombreArchivo(file.name);
+  // Primero solo MH explícito del nombre de archivo; si no viene, se busca dentro del Excel
+  // para evitar que un año ("2026-12-28_ruta.xlsx") se confunda con MH2026.
+  let mh = mhDeNombreArchivo(file.name, { soloExplicito: true });
   const allBlocks = [];
   if (/\.(xlsx|xls|xlsm)$/i.test(file.name)) {
     const buf = await file.arrayBuffer();
@@ -1632,6 +1711,7 @@ async function leerArchivoMediciones(file) {
     if (!mh && detectedMh && MH_RE.test(detectedMh)) mh = detectedMh;
     blocks.forEach((b) => allBlocks.push(b));
   }
+  if (!mh) mh = mhDeNombreArchivo(file.name, { soloExplicito: false });
   const conSecciones = allBlocks.filter((b) => b.sections && b.sections.length > 0);
   const conDatos = conSecciones.filter((b) => countNumericValues(b) > 0);
   const bloques = conDatos.length ? conDatos : conSecciones;
@@ -1732,10 +1812,14 @@ async function importarLoteMediciones(files) {
     const fechas = {};
     plan.forEach((p) => { const f = fechaMasReciente(Array.from(porEquipo.get(p.mh).values())); if (f) fechas[p.mh] = f; });
     await marcarUltimaMedicion(fechas);
+    const equiposGuardados = plan.map((p) => p.mh);
+    const ultimo = equiposGuardados[equiposGuardados.length - 1];
+    try {
+      localStorage.setItem('moncon_ultimo_import_mediciones', JSON.stringify({ mh: ultimo, equipos: equiposGuardados, ts: Date.now() }));
+    } catch { /* sin storage */ }
     setLoading(false);
-    prog.terminar({ leidos: totalNuevos + totalExist, nuevos: totalNuevos, yaEstaban: totalExist, unidad: 'mediciones', extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : '' });
+    prog.terminar({ leidos: totalNuevos + totalExist, nuevos: totalNuevos, yaEstaban: totalExist, unidad: 'mediciones', equipos: equiposGuardados, extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : '' });
     notify(`Carga masiva lista: ${totalNuevos} mediciones nuevas en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
-    const ultimo = plan[plan.length - 1].mh;
     $('mtEquipoInput').value = ultimo;
     await selectEquipo(ultimo);
   } catch (err) {
@@ -1766,18 +1850,13 @@ async function handleCsvImport(e) {
   await new Promise((r) => setTimeout(r, 30));
 
   try {
-    // Intentar extraer MH del nombre del archivo si no hay uno seleccionado
+    // Intentar extraer MH explícito del nombre del archivo; si no viene, se busca dentro del Excel
+    // para evitar confundir un año ("2026-12-28_ruta.xlsx") con MH2026.
     if (!currentMh || !MH_RE.test(currentMh)) {
-      const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
-      if (mFile) {
-        currentMh = mFile[0];
+      const mhExp = mhDeNombreArchivo(file.name, { soloExplicito: true });
+      if (mhExp) {
+        currentMh = mhExp;
         $('mtEquipoInput').value = currentMh;
-      } else {
-        const mNum = file.name.match(/\b(\d{3,6})\b/);
-        if (mNum) {
-          currentMh = `MH${mNum[1]}`;
-          $('mtEquipoInput').value = currentMh;
-        }
       }
     }
 
@@ -1812,6 +1891,13 @@ async function handleCsvImport(e) {
           $('mtEquipoInput').value = currentMh;
         }
         blocks.forEach((b) => allBlocks.push(b));
+      }
+      if (!currentMh || !MH_RE.test(currentMh)) {
+        const mhFallback = mhDeNombreArchivo(file.name, { soloExplicito: false });
+        if (mhFallback) {
+          currentMh = mhFallback;
+          $('mtEquipoInput').value = currentMh;
+        }
       }
     } catch (err) {
       console.error('Error leyendo Excel/CSV:', err);
@@ -1874,7 +1960,10 @@ async function handleCsvImport(e) {
       }
       const fUlt = fechaMasReciente(unicos);
       if (fUlt) await marcarUltimaMedicion({ [currentMh]: fUlt });
-      prog.terminar({ leidos: unicos.length, nuevos: nuevos.length, yaEstaban: yaExistian, unidad: 'mediciones' });
+      try {
+        localStorage.setItem('moncon_ultimo_import_mediciones', JSON.stringify({ mh: currentMh, equipos: [currentMh], ts: Date.now() }));
+      } catch { /* sin storage */ }
+      prog.terminar({ leidos: unicos.length, nuevos: nuevos.length, yaEstaban: yaExistian, unidad: 'mediciones', equipos: [currentMh] });
       notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
       await selectEquipo(currentMh, bestImportedId);
     } catch (err) {
@@ -1907,6 +1996,21 @@ function initModule() {
   });
 
   renderSeverityReference();
+  setEditMode(false, { skipRender: true });
+
+  intervencionesCtrl = crearControladorIntervenciones({
+    bannerEl: $('mtEmergenteBanner'),
+    panelEl: $('mtIntervencionesWrap'),
+    tecnicaPagina: 'vibraciones',
+    getMhActual: () => currentMh,
+    onSelectMh: (mh) => selectEquipo(mh),
+    onGraficarDesde: (fecha) => {
+      if ($('mtChartFrom')) $('mtChartFrom').value = fecha;
+      if ($('mtChartTo')) $('mtChartTo').value = '';
+      renderChart();
+    },
+    getFechasLocales: (mh) => (mh === currentMh ? { fechasVib: extraerFechasMedicionesVib(historyList) } : {})
+  });
 
   // Catálogo de equipos: copia local compartida con el resto de MONCON (6 h).
   leerConCache({
@@ -1915,6 +2019,46 @@ function initModule() {
     ttlMs: TTL_LECTURA.activosCriticos,
     alRecibir: (val) => { activosMap = val || {}; }
   });
+
+  // Listar equipos con mediciones cargadas (REST shallow, liviano) y auto-abrir ?mh= o último importado
+  const esEmbebido = window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
+  if (!esEmbebido) {
+    let mhAuto = '';
+    try { mhAuto = String(new URLSearchParams(location.search).get('mh') || '').trim().toUpperCase(); } catch { /* nada */ }
+    let ultImportMh = '';
+    try {
+      const ult = JSON.parse(localStorage.getItem('moncon_ultimo_import_mediciones') || 'null');
+      if (ult && ult.mh && (Date.now() - Number(ult.ts || 0)) < 30 * 60 * 1000) ultImportMh = String(ult.mh).trim().toUpperCase();
+    } catch { /* nada */ }
+    if (!mhAuto) mhAuto = ultImportMh;
+
+    clavesDelNodo(NODE_TAG).then((claves) => {
+      const lista = (claves || []).filter((k) => MH_RE.test(k)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      const wrap = $('mtEquiposCargadosWrap');
+      const box = $('mtEquiposCargados');
+      const cnt = $('mtEquiposCargadosCount');
+      if (!wrap || !box || !lista.length) return;
+      if (cnt) cnt.textContent = String(lista.length);
+      box.innerHTML = '';
+      // Mostrar primero el último importado/activo y luego hasta 24 equipos
+      const ordenados = lista.slice().sort((a, b) => (a === ultImportMh ? -1 : b === ultImportMh ? 1 : 0));
+      ordenados.slice(0, 24).forEach((eq) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        const destacado = eq === ultImportMh;
+        chip.className = destacado
+          ? 'px-2 py-0.5 rounded-full border border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-bold mono transition hover:bg-blue-100 dark:hover:bg-blue-900/50'
+          : 'px-2 py-0.5 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 text-[11px] font-semibold mono transition hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300';
+        chip.textContent = eq;
+        chip.title = destacado ? 'Último equipo importado' : `Abrir mediciones de ${eq}`;
+        chip.addEventListener('click', () => selectEquipo(eq));
+        box.appendChild(chip);
+      });
+      wrap.classList.remove('hidden');
+    }).catch(() => {});
+
+    if (mhAuto && MH_RE.test(mhAuto)) selectEquipo(mhAuto);
+  }
 
   // Al escribir un equipo completo (ej. 2703 o MH2703) se abre solo, sin Enter.
   let timerAutoEquipo = null;
@@ -1970,9 +2114,32 @@ function initModule() {
   $('mtBtnNewFromPrev').addEventListener('click', () => {
     if (!currentMh) { notify('Ingresa un equipo MH primero.', 'warning'); return; }
     const latestWithData = historyList.find((r) => countNumericValues(r) > 0) || historyList[0] || activeRecord;
-    loadRecordIntoForm(createBlankRecord(currentMh, latestWithData));
-    notify('Nueva medición creada. Al escribir cada valor verás la variación en tiempo real contra la medición anterior.', 'info');
+    loadRecordIntoForm(createBlankRecord(currentMh, latestWithData), { editMode: true });
+    notify('Nueva medición creada en modo edición. Al escribir cada valor verás la variación en tiempo real contra la medición anterior.', 'info');
   });
+
+  if ($('mtBtnEdit')) {
+    $('mtBtnEdit').addEventListener('click', () => {
+      if (!activeRecord || !currentMh) { notify('Selecciona o carga un equipo MH primero.', 'warning'); return; }
+      if (isEditMode) return;
+      setEditMode(true, { takeSnapshot: true, focusFirst: true });
+      notify('Modo edición activo. Corrige los datos y presiona Guardar cambios.', 'info');
+    });
+  }
+  if ($('mtBtnEditCancel')) {
+    $('mtBtnEditCancel').addEventListener('click', () => {
+      if (editSnapshot) {
+        loadRecordIntoForm(editSnapshot, { editMode: false });
+      } else {
+        setEditMode(false);
+      }
+      editSnapshot = null;
+      notify('Cambios descartados.', 'info');
+    });
+  }
+  if ($('mtBtnEditSave')) {
+    $('mtBtnEditSave').addEventListener('click', saveCurrentRecord);
+  }
 
   $('mtBtnSave').addEventListener('click', saveCurrentRecord);
   $('mtImportCsv').addEventListener('change', handleCsvImport);
@@ -2099,7 +2266,7 @@ async function exportTagPdf() {
   }
   if ($('mtObsModalSave')) {
     $('mtObsModalSave').addEventListener('click', () => {
-      if (activeObsTarget && activeRecord) {
+      if (activeObsTarget && activeRecord && isEditMode) {
         const { sIdx, rIdx, cKey } = activeObsTarget;
         const sec = activeRecord.sections && activeRecord.sections[sIdx];
         if (sec && sec.rows && sec.rows[rIdx]) {

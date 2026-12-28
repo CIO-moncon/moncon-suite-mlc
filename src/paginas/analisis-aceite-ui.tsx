@@ -45,6 +45,7 @@ function AnalisisAceite() {
             <input id="oilPdfLabFile" type="file" accept="application/pdf,.pdf" className="hidden" />
           </label>
           <Button id="oilBtnNewSample" data-roles="administrador,analista" type="button" variant="secondary"><Ico n="fa-plus" className="mr-2" /><span>Nueva muestra</span></Button>
+          <Button id="oilBtnEdit" data-roles="administrador,analista" type="button" variant="secondary"><Ico n="fa-pen-to-square" className="mr-2" /><span>Editar</span></Button>
           <Button id="oilBtnSave" data-roles="administrador,analista" type="button" variant="primary"><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar</span></Button>
           <Button id="oilBtnPdf" type="button" variant="secondary"><Ico n="fa-file-pdf" regular className="mr-2" /><span>PDF</span></Button>
           <Button id="oilBtnArchivos" type="button" variant="secondary" title="Ver los Excel subidos y equipos cargados; eliminar o restaurar (administrador)"><Ico n="fa-folder-open" className="mr-2" /><span>Archivos subidos</span></Button>

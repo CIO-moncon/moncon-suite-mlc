@@ -1811,11 +1811,12 @@ function renderGatewaysPanel() {
   grid.innerHTML = list.map((g) => {
     const isOff = g.connectivity === 'offline';
     const cardCls = isOff
-      ? 'border-rose-300 bg-rose-50/80 hover:border-rose-400'
-      : 'border-slate-200 bg-white hover:border-blue-400';
+      ? 'border-rose-300 bg-rose-50/80 hover:border-rose-400 dark:border-rose-500/40 dark:bg-rose-950/35 dark:hover:border-rose-400/70'
+      : 'border-slate-200 bg-white hover:border-blue-400 dark:border-gray-800 dark:bg-gray-900/60 dark:hover:border-blue-400/70';
     const dotCls = isOff ? 'bg-rose-500' : 'bg-emerald-500';
     const statusTxt = isOff ? 'OFFLINE' : 'ONLINE';
-    const statusCls = isOff ? 'text-rose-700' : 'text-emerald-700';
+    const statusCls = isOff ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300';
+    const metaCls = isOff ? 'text-slate-600 dark:text-rose-200/80' : 'text-slate-500 dark:text-gray-300';
     return `
       <div class="relative group rounded-lg border transition ${cardCls}">
         <button type="button" data-gw-filter="${escapeHtml(g.name)}" class="w-full text-left px-3 py-2">
@@ -1823,14 +1824,14 @@ function renderGatewaysPanel() {
             <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold ${statusCls}">
               <span class="w-2 h-2 rounded-full ${dotCls}"></span>${statusTxt}
             </span>
-            <span class="text-[11px] font-extrabold text-slate-800 mono">${g.count} sens.</span>
+            <span class="text-[11px] font-extrabold text-slate-800 dark:text-gray-100 mono">${g.count} sens.</span>
           </div>
-          <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
-          <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
+          <div class="text-[11px] font-bold text-slate-900 dark:text-gray-50 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+          <div class="text-[10px] ${metaCls} mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
         </button>
         ${editableGw ? `<div class="absolute top-1 right-1 flex gap-0.5">
-          <button type="button" data-gw-edit="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-500 hover:text-blue-700 hover:bg-blue-100 flex items-center justify-center text-[11px] transition" title="Editar gateway ${escapeHtml(g.name)}" aria-label="Editar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-pen"></i></button>
-          <button type="button" data-gw-delete="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-500 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center text-[12px] transition" title="Eliminar gateway ${escapeHtml(g.name)}" aria-label="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" data-gw-edit="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-600 dark:text-gray-300 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/60 flex items-center justify-center text-[11px] transition" title="Editar gateway ${escapeHtml(g.name)}" aria-label="Editar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" data-gw-delete="${escapeHtml(g.name)}" class="w-7 h-7 rounded-sm text-slate-600 dark:text-gray-300 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 flex items-center justify-center text-[12px] transition" title="Eliminar gateway ${escapeHtml(g.name)}" aria-label="Eliminar gateway ${escapeHtml(g.name)}"><i class="fa-solid fa-xmark"></i></button>
         </div>` : ''}
       </div>
     `;

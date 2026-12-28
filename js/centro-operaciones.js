@@ -16,7 +16,7 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-28a';
 import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2026-12-26r34';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-26r32';
+import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-28a';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-26r14';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -1903,7 +1903,7 @@ async function loadEquipo360(mhRaw) {
         }
       });
 
-  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw] = await Promise.all([
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw, intervRaw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
     Promise.all(dynQueries).then((parts) => Object.assign({}, ...parts)),
@@ -1913,7 +1913,9 @@ async function loadEquipo360(mhRaw) {
     safeQueryEq(COL.sapOrdenesV2 || 'sap_ordenes_v2', 'tagEquipo', mh),
     sensoresPromise,
     // Rango P10/P50/P90 del análisis nocturno (solo lectura; sin él sigue calcularRul).
-    safeGet(`resultados_predictivos_v1/${mh}`)
+    safeGet(`resultados_predictivos_v1/${mh}`),
+    // Historial permanente de intervenciones técnicas (cambios de rodamiento, aceite, preventivas).
+    safeGet(`${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/intervenciones/${mh}`)
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
@@ -1922,6 +1924,7 @@ async function loadEquipo360(mhRaw) {
     activos: activosMap, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw,
     hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw
   });
+  currentData.intervenciones = intervRaw || {};
   const { vibRecords, oilComponents } = currentData;
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
@@ -1948,7 +1951,7 @@ function renderTimeline() {
   const box = $('coTimeline');
   const filtros = $('coTimelineFiltros');
   if (!box || !filtros) return;
-  const tipos = ['Todo', ...['Detención', 'Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
+  const tipos = ['Todo', ...['Detención', 'Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo', 'Intervención'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
   filtros.innerHTML = tipos.map((t) => {
     const n = t === 'Todo' ? timelineEventos.length : timelineEventos.filter((e) => e.tipo === t).length;
     const activo = t === timelineFiltro;

@@ -410,8 +410,9 @@ function render() {
     const accWrap = document.createElement('div');
     accWrap.className = 'inline-flex items-center gap-1.5';
     if (a.estadoTipo === 'listo' && a.modulo && MODULOS_IMPORTACION[a.modulo]) {
+      const mhParam = Array.isArray(a.equipos) && a.equipos.length ? `?mh=${encodeURIComponent(a.equipos[a.equipos.length - 1])}` : '';
       const link = document.createElement('a');
-      link.href = `./${MODULOS_IMPORTACION[a.modulo].pagina}`;
+      link.href = `./${MODULOS_IMPORTACION[a.modulo].pagina}${mhParam}`;
       link.className = 'px-2.5 py-1 rounded-full border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold';
       link.textContent = `Abrir ${MODULOS_IMPORTACION[a.modulo].etiqueta}`;
       accWrap.appendChild(link);
@@ -669,6 +670,9 @@ async function procesarEnMarco() {
 
       archivos.forEach((a) => {
         if (!idsPaso.has(a.id)) return;
+        const eqs = Array.isArray(r.equipos) ? r.equipos.filter(Boolean) : [];
+        if (eqs.length) a.equipos = eqs;
+        const eqSuffix = eqs.length ? ` · ${eqs.length === 1 ? eqs[0] : `${eqs.length} eq.`}` : '';
         if (res.estado === 'error') {
           a.estadoTipo = 'error';
           a.estadoTexto = res.texto || 'Error al importar';
@@ -680,7 +684,7 @@ async function procesarEnMarco() {
         } else if (r.sinCambios) {
           a.estadoTipo = 'listo';
           a.progresoPct = 100;
-          a.estadoTexto = r.yaEstaban ? `Al día (${fmtNum(r.yaEstaban)})` : 'Ya estaba al día';
+          a.estadoTexto = (r.yaEstaban ? `Al día (${fmtNum(r.yaEstaban)})` : 'Ya estaba al día') + eqSuffix;
         } else if (r.nuevos || r.actualizados || r.leidos) {
           a.estadoTipo = 'listo';
           a.progresoPct = 100;
@@ -688,11 +692,11 @@ async function procesarEnMarco() {
           if (r.nuevos) parts.push(`+${fmtNum(r.nuevos)} nuevos`);
           if (r.actualizados) parts.push(`${fmtNum(r.actualizados)} act.`);
           if (!parts.length && r.yaEstaban) parts.push('Al día');
-          a.estadoTexto = parts.join(' · ') || 'Importado';
+          a.estadoTexto = (parts.join(' · ') || 'Importado') + eqSuffix;
         } else {
           a.estadoTipo = 'listo';
           a.progresoPct = 100;
-          a.estadoTexto = r.texto ? 'Listo' : 'Importado';
+          a.estadoTexto = (r.texto ? 'Listo' : 'Importado') + eqSuffix;
         }
       });
       render();
@@ -704,9 +708,13 @@ async function procesarEnMarco() {
     setTimeout(ocultarProgreso, 1400);
     render();
     if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
-    const modulosOk = Array.from(new Set(archivos.filter((a) => a.estadoTipo === 'listo' && a.modulo).map((a) => a.modulo)));
-    const linksHtml = modulosOk.length
-      ? ` <span class="inline-flex flex-wrap gap-1.5 ml-2">${modulosOk.map((m) => `<a href="./${MODULOS_IMPORTACION[m].pagina}" class="underline font-semibold hover:opacity-80">Abrir ${esc(MODULOS_IMPORTACION[m].etiqueta)}</a>`).join(' · ')}</span>`
+    const modulosOkMap = new Map();
+    archivos.filter((a) => a.estadoTipo === 'listo' && a.modulo).forEach((a) => {
+      const mhUlt = Array.isArray(a.equipos) && a.equipos.length ? a.equipos[a.equipos.length - 1] : '';
+      if (!modulosOkMap.has(a.modulo) || mhUlt) modulosOkMap.set(a.modulo, mhUlt);
+    });
+    const linksHtml = modulosOkMap.size
+      ? ` <span class="inline-flex flex-wrap gap-1.5 ml-2">${Array.from(modulosOkMap.entries()).map(([m, mh]) => `<a href="./${MODULOS_IMPORTACION[m].pagina}${mh ? `?mh=${encodeURIComponent(mh)}` : ''}" class="underline font-semibold hover:opacity-80">Abrir ${esc(MODULOS_IMPORTACION[m].etiqueta)}</a>`).join(' · ')}</span>`
       : '';
     const textoFin = totales.leidos || totales.nuevos || totales.actualizados
       ? `Carga completa: se agregaron <strong>${fmtNum(totales.nuevos)}</strong> registros nuevos, <strong>${fmtNum(totales.actualizados)}</strong> actualizados y <strong>${fmtNum(totales.yaEstaban)}</strong> ya estaban (de ${fmtNum(totales.leidos)} leídos).${linksHtml}`
