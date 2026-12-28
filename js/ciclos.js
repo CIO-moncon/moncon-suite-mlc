@@ -67,6 +67,7 @@ import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leer
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
 import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-28a';
+import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-28a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -236,6 +237,7 @@ let controlSapMap = {};
 
 let editingEquipo = null;
 let currentTab = 'consolidado';
+let seguimientosCtrl = null;
 let firebaseSyncStarted = false;
 let urlParamsApplied = false;
 let chartTrendInst = null;
@@ -334,6 +336,9 @@ function applyInitialUrlFilters() {
       if (statusSel && Array.from(statusSel.options).some((o) => o.value === statusParam)) {
         statusSel.value = statusParam;
       }
+    }
+    if (params.get('vista') === 'seguimientos') {
+      switchTab('seguimientos');
     }
     urlParamsApplied = true;
   } catch (e) {
@@ -448,6 +453,19 @@ function initFirebaseSync() {
   if (firebaseSyncStarted) return;
   firebaseSyncStarted = true;
   setSyncBadgeState('loading');
+  seguimientosCtrl = crearControladorSeguimientosCiclos({
+    radarEl: document.getElementById('ciclosSeguimientosRadar'),
+    viewEl: document.getElementById('viewSeguimientos'),
+    tabBadgeEl: document.getElementById('segTabBadge'),
+    headerBadgeEl: document.getElementById('hdrSegBadge'),
+    cicloBase: DEFAULT_CYCLE_FALLBACK,
+    onAbrirVentana: (f) => abrirVentanaSeguimientos(f),
+    onMedidoHoy: (eq) => markMeasuredToday(eq),
+    onEditarCiclo: (eq) => openEditModal(eq),
+    onVolverA28D: (eq) => quickUpdateCycle(eq, DEFAULT_CYCLE_FALLBACK),
+    onAbrirDetalle: (eq) => openEqDetail(eq),
+    getFechaCorte: () => (document.getElementById('refDateInput') && document.getElementById('refDateInput').value) || todayISO()
+  });
   renderAll();
 
   setTimeout(() => {
@@ -878,6 +896,7 @@ function renderAll() {
   renderAreaComplianceCards(areasResumen, allEquipments);
   renderCiclosAnalytics(allEquipments);
   renderConsolidadoTable(allEquipments);
+  if (seguimientosCtrl) seguimientosCtrl.actualizarEquipos(allEquipments, activosCriticosMap);
   if (currentTab === 'historial') renderHistorial();
   if (currentTab === 'proyeccion') renderProyeccionPms(allEquipments);
 }
@@ -2024,9 +2043,11 @@ function switchTab(tab) {
   const vCons = document.getElementById('viewConsolidado');
   const vHist = document.getElementById('viewHistorial');
   const vProy = document.getElementById('viewProyeccion');
+  const vSeg = document.getElementById('viewSeguimientos');
   const bCons = document.getElementById('tabConsolidadoBtn');
   const bHist = document.getElementById('tabHistorialBtn');
   const bProy = document.getElementById('tabProyeccionBtn');
+  const bSeg = document.getElementById('tabSeguimientosBtn');
 
   const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
   const idleCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
@@ -2034,12 +2055,26 @@ function switchTab(tab) {
   vCons?.classList.toggle('hidden', tab !== 'consolidado');
   vHist?.classList.toggle('hidden', tab !== 'historial');
   vProy?.classList.toggle('hidden', tab !== 'proyeccion');
+  vSeg?.classList.toggle('hidden', tab !== 'seguimientos');
   if (bCons) bCons.className = tab === 'consolidado' ? activeCls : idleCls;
   if (bHist) bHist.className = tab === 'historial' ? activeCls : idleCls;
   if (bProy) bProy.className = tab === 'proyeccion' ? activeCls : idleCls;
+  if (bSeg) bSeg.className = tab === 'seguimientos' ? activeCls : idleCls;
 
   if (tab === 'historial') renderHistorial();
   if (tab === 'proyeccion') renderProyeccionPms();
+  if (tab === 'seguimientos' && seguimientosCtrl) seguimientosCtrl.refrescar();
+}
+
+function abrirVentanaSeguimientos(filtros = {}) {
+  if (seguimientosCtrl && filtros && (filtros.filtroTipo !== undefined || filtros.busqueda !== undefined)) {
+    seguimientosCtrl.aplicarFiltro(filtros);
+  }
+  switchTab('seguimientos');
+  const vSeg = document.getElementById('viewSeguimientos');
+  if (vSeg && typeof vSeg.scrollIntoView === 'function') {
+    vSeg.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function setQuickStatus(status) {
@@ -2121,6 +2156,7 @@ Object.assign(window, {
   setQuickStatus,
   filterByAreaCard,
   switchTab,
+  abrirVentanaSeguimientos,
   openNewMedicionModal,
   openBatchCycleModal,
   quickUpdateCycle,

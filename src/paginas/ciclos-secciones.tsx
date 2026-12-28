@@ -69,6 +69,8 @@ export function Contenido() {
     </section>
 
     
+    <div id="ciclosSeguimientosRadar" className="hidden"></div>
+
     <section id="areaComplianceSection" className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
         <div>
@@ -143,6 +145,11 @@ export function Contenido() {
         <div className="mp-tabs flex items-center gap-2">
           <button id="tabConsolidadoBtn" onClick={() => w.switchTab('consolidado')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition flex items-center gap-2">
             <span>Consolidado por equipo (ciclos 28D / seguimiento)</span>{' '}
+          </button>
+          <button id="tabSeguimientosBtn" type="button" onClick={() => w.switchTab('seguimientos')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition flex items-center gap-2">
+            <i className="fa-solid fa-crosshairs text-purple-700 dark:text-purple-400" aria-hidden="true"></i>
+            <span>Ventana de Seguimientos</span>
+            <span id="segTabBadge" className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[11px] font-bold text-purple-900 dark:bg-purple-950/70 dark:text-purple-200 mono">0</span>
           </button>
           <button id="tabHistorialBtn" onClick={() => w.switchTab('historial')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center gap-2">
             <span>Historial completo de semanas (<span id="histCountBadge">1380</span>)</span>{' '}
@@ -333,6 +340,8 @@ export function Contenido() {
         </table>
       </div>
     </section>
+
+    <section id="viewSeguimientos" className="hidden space-y-4"></section>
 
   
     </>
