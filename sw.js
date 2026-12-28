@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-28r95';
+const CACHE_VERSION = 'moncon-suite-v2026-12-28r96';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -14,7 +14,7 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-28t13',
+  './css/tremor.css?v=2026-12-28t14',
   './js/tema-tremor.js?v=2026-12-28b',
   './js/tremor/analisis-aceite-ui.js?v=2026-12-27t1',
   './js/tremor/arbol.js?v=2026-12-27t1',

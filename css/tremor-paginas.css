@@ -354,10 +354,10 @@ html[data-ui="tremor"].dark .tr-hallazgos .text-emerald-700\/80 { color: #6ee7b7
    Alcance: contenedores .tr-legado, la barra de búsqueda y los avisos que esos
    módulos reescriben. Se elimina cuando cada módulo pinte con componentes React.
    ============================================================================ */
-html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) :is(.bg-slate-50, .bg-slate-100, [class*="bg-slate-50/"], [class*="bg-slate-100/"]),
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) :is(.bg-slate-50, .bg-slate-100, [class*="bg-slate-50/"], [class*="bg-slate-100/"]):not([class*="sev-"]),
 html[data-ui="tremor"].dark #mtVerdictBanner.bg-slate-50 { background-color: var(--mp-surface-2) !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest) :is(.border-slate-200, .border-slate-300, .divide-slate-200 > *, .divide-slate-100 > *), html[data-ui="tremor"].dark #mtVerdictBanner.border-slate-200 { border-color: var(--mp-border) !important; }
-html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--mp-text) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest) :is(.text-slate-900, .text-slate-800, .text-slate-700):not([class*="sev-"]) { color: var(--mp-text) !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner, #mtEquipoSuggest) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--mp-text-muted) !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-rose-700, .text-rose-600, .text-red-700) { color: #f87171 !important; }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtVerdictBanner) :is(.text-amber-700, .text-amber-800) { color: #fbbf24 !important; }
@@ -368,7 +368,7 @@ html[data-ui="tremor"].dark #mtEquipoSuggest .hover\:bg-blue-50:hover { backgrou
 html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-rose-50, .hover\:bg-rose-100):hover { background-color: rgba(244, 63, 94, 0.22) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-emerald-50, .hover\:bg-emerald-100):hover { background-color: rgba(52, 211, 153, 0.20) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.hover\:bg-amber-50, .hover\:bg-amber-100):hover { background-color: rgba(251, 191, 36, 0.20) !important; }
-html[data-ui="tremor"].dark .tr-legado input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-ui="tremor"].dark .tr-legado input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([class*="sev-"]),
 html[data-ui="tremor"].dark .tr-legado select, html[data-ui="tremor"].dark .tr-legado textarea { background-color: #030712; color: #f9fafb; border-color: #1f2937; }
 html[data-ui="tremor"].dark .tr-legado select option { background-color: #030712; color: #f9fafb; }
 /* Avisos de veredicto en oscuro: el mismo matiz, con fondo oscuro */
@@ -380,7 +380,7 @@ html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-amber-900, .text-amber-80
 html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-emerald-900, .text-emerald-700) { color: #a7f3d0 !important; }
 html[data-ui="tremor"] #mtVerdictBadge.bg-slate-200 { background: #f9fafb; color: #374151; box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.3); }
 html[data-ui="tremor"].dark #mtVerdictBadge.bg-slate-200 { background: rgba(156, 163, 175, 0.10); color: #d1d5db; box-shadow: inset 0 0 0 1px rgba(156, 163, 175, 0.2); }
-html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white { background-color: var(--mp-surface) !important; }
+html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white:not([class*="sev-"]) { background-color: var(--mp-surface) !important; }
 /* Insignias claras que escriben los módulos (bg-*-50 + text-*-700, p. ej. rol y estado en Usuarios): en oscuro el mismo
    matiz translúcido (como el Badge de Tremor), con el texto claro de las reglas de arriba. */
 html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100, [class*="bg-blue-50/"], [class*="bg-blue-100/"], [class*="bg-sky-50/"], [class*="bg-sky-100/"], [class*="bg-cyan-50/"]) { background-color: rgba(96, 165, 250, 0.14) !important; border-color: rgba(96, 165, 250, 0.38) !important; }
@@ -413,6 +413,15 @@ html[data-ui="tremor"].dark .tr-legado :is(.border-amber-200, .border-amber-300)
 html[data-ui="tremor"].dark .tr-legado :is(.border-emerald-200, .border-emerald-300) { border-color: rgba(52, 211, 153, 0.40) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.border-blue-200, .border-sky-200) { border-color: rgba(96, 165, 250, 0.40) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.border-violet-200, .border-indigo-200, [class*="border-indigo-200/"]) { border-color: rgba(167, 139, 250, 0.40) !important; }
+/* Semáforo ISO en modo oscuro dentro de .tr-legado (Mediciones por TAG y Análisis de Aceite) */
+html[data-ui="tremor"].dark .tr-legado .sev-bueno { background-color: var(--isa-ok) !important; color: var(--isa-ok-on) !important; border-color: transparent !important; }
+html[data-ui="tremor"].dark .tr-legado .sev-satisfactorio { background-color: #1d4ed8 !important; color: #eff6ff !important; border-color: rgba(147, 197, 253, 0.45) !important; }
+html[data-ui="tremor"].dark .tr-legado .sev-insatisfactorio { background-color: var(--isa-precaucion) !important; color: var(--isa-precaucion-on) !important; border-color: transparent !important; font-weight: 700; }
+html[data-ui="tremor"].dark .tr-legado .sev-inaceptable { background-color: var(--isa-critico) !important; color: var(--isa-critico-on) !important; border-color: transparent !important; font-weight: 700; }
+html[data-ui="tremor"].dark .tr-legado .sev-normal { background-color: rgba(52, 211, 153, 0.16) !important; color: #6ee7b7 !important; border-color: rgba(52, 211, 153, 0.45) !important; }
+html[data-ui="tremor"].dark .tr-legado .sev-precaucion { background-color: rgba(56, 189, 248, 0.16) !important; color: #7dd3fc !important; border-color: rgba(56, 189, 248, 0.45) !important; }
+html[data-ui="tremor"].dark .tr-legado .sev-alerta { background-color: rgba(251, 191, 36, 0.16) !important; color: #fde68a !important; border-color: rgba(251, 191, 36, 0.45) !important; }
+html[data-ui="tremor"].dark .tr-legado .sev-critico { background-color: rgba(248, 113, 113, 0.18) !important; color: #fecaca !important; border-color: rgba(248, 113, 113, 0.45) !important; }
 
 /* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
    · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;
