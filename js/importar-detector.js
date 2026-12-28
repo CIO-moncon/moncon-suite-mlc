@@ -152,11 +152,24 @@ export function detectarTipoExcel(libro = {}) {
         p.aceite += 6;
         nota('aceite', 'columna Fecha muestra');
       }
-      if (tieneAlguno(toks, ['viscosidad', 'viscosidad40', 'viscosidad100', 'iso4406', 'codigoiso', 'tan', 'pqindex', 'pq', 'ferrocheck', 'fierro', 'silicio'])) p.aceite += 1;
+      if (tieneAlguno(toks, [
+        'viscosidad', 'viscosidad40', 'viscosidad100', 'iso4406', 'codigoiso', 'tan',
+        'pqindex', 'pq', 'ferrocheck', 'fierro', 'silicio',
+        'muestran', 'horometrocomponente', 'horasdelaceite',
+        'desgasteppm', 'contaminacionppm', 'aditivosppm', 'fierrofe', 'siliciosi'
+      ])) p.aceite += 1;
 
-      // Mediciones TAG: columnas de vibración mm/s y elemento
+      // Mediciones TAG: columnas de vibración mm/s, Motor/Reductor y elemento
       const mms = crudas.filter((c) => /mm\s*\/\s*s/i.test(c)).length;
-      if (mms) { p.mediciones += Math.min(6, 2 + mms); nota('mediciones', 'columnas mm/s'); }
+      if (mms) {
+        p.mediciones += Math.min(6, 2 + mms);
+        nota('mediciones', 'columnas mm/s');
+        if ([...toks].some((t) => /temperatura|celsius|celcius|cf$/.test(t))) p.mediciones += 1;
+      }
+      if (toks.has('valorglobalmms') || (toks.has('componente') && toks.has('punto'))) {
+        p.mediciones += 2;
+        nota('mediciones', 'columnas Componente, Punto o Valor Global mm/s');
+      }
       if (toks.has('elemento')) p.mediciones += 1;
 
       // Hallazgos: columnas de la plantilla

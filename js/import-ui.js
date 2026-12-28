@@ -27,9 +27,23 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
     const yaExistian = (diff.yaExistian || diff.sinCambios || []).length;
     const leidas = Number(diff.totalLeidas || (nuevas + modificadas + yaExistian));
     const total = nuevas + modificadas;
+    const equiposSet = new Set();
+    [...(diff.nuevas || []), ...(diff.modificadas || [])].forEach((item) => {
+      const r = item && item.registro;
+      if (!r || typeof r !== 'object') return;
+      const cand = String(r.mh || r.equipo || r.tagEquipo || r.e || '').trim().toUpperCase();
+      if (/^MH\d{3,6}[A-Z]?$/.test(cand)) equiposSet.add(cand);
+    });
+    const equiposLista = Array.from(equiposSet).sort();
+    const equiposHtml = equiposLista.length
+      ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-[var(--mp-text-muted)] font-semibold">Equipos afectados:</span>${equiposLista.slice(0, 6).map((eq) => `<span class="px-1.5 py-0.5 rounded-sm bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500/40 font-bold mono">${esc(eq)}</span>`).join('')}${equiposLista.length > 6 ? `<span class="text-[var(--mp-text-muted)]">+${equiposLista.length - 6} más</span>` : ''}</div>`
+      : '';
 
     const modal = document.createElement('div');
     modal.id = 'monconIncrementalPreviewModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', `Vista previa incremental · ${moduloLabel}`);
     modal.className = 'fixed inset-0 z-[10050] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4';
     modal.innerHTML = `
       <div class="w-full max-w-2xl rounded-2xl border border-[var(--mp-border)] bg-[var(--mp-surface)] text-[var(--mp-text)] shadow-2xl overflow-hidden">
@@ -55,6 +69,7 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
               <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Ya existían</div>
             </div>
           </div>
+          ${equiposHtml}
           <div class="rounded-xl border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-3 text-xs font-semibold">
             ${leidas.toLocaleString('es-CL')} filas leídas:
             <span class="text-[var(--status-ok)] font-bold">${esc(textoResumenImportacion({ nuevas, modificadas, yaExistian }))}</span>.
@@ -84,15 +99,25 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
 
     document.body.appendChild(modal);
 
+    const alTecla = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(false);
+      }
+    };
     const close = (accepted) => {
+      document.removeEventListener('keydown', alTecla);
       modal.remove();
       avisarFase(accepted ? 'confirmado' : 'cancelado', { sinCambios: total === 0, leidos: leidas, yaExistian });
       resolve(accepted);
     };
 
+    document.addEventListener('keydown', alTecla);
     modal.querySelector('#incPrevClose')?.addEventListener('click', () => close(false));
     modal.querySelector('#incPrevCancel')?.addEventListener('click', () => close(false));
     modal.querySelector('#incPrevConfirm')?.addEventListener('click', () => close(true));
+    const foco = modal.querySelector('#incPrevConfirm') || modal.querySelector('#incPrevCancel');
+    if (foco instanceof HTMLElement) setTimeout(() => foco.focus(), 0);
   });
 }
 

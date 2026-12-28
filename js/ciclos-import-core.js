@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26by';
-import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-28a';
+import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-28b';
 import {
   llaveCiclos,
   normalizarFechaIso,

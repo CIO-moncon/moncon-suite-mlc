@@ -112,7 +112,7 @@ function Importar() {
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
               <Ico n="fa-file-arrow-up" className="text-xl" />
             </span>
-            <span className="text-sm font-semibold text-gray-900 dark:text-gray-50">Arrastra aquí tus Excel o CSV, o pulsa para elegirlos</span>
+            <span id="impDropTitulo" className="text-sm font-semibold text-gray-900 dark:text-gray-50">Arrastra aquí tus Excel o CSV, o pulsa para elegirlos</span>
             <span className="max-w-xl text-xs text-gray-600 dark:text-gray-400">Ciclos, Control SAP, Aceite, Dynamox (Excel y CSV de tendencias), Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
             <span className={cx(buttonVariants({ variant: 'primary' }), 'mt-1 py-1.5 text-xs')}>
               <Ico n="fa-folder-open" className="mr-1.5" />
@@ -141,6 +141,7 @@ function Importar() {
             titulo="Archivos reconocidos"
             descripcion="Revisa el módulo de cada archivo; puedes cambiarlo si no corresponde. Cada uno se abre en su módulo con la vista previa de siempre antes de guardar."
             derecha={<>
+              <Button id="impLimpiarListos" type="button" variant="secondary" className={cx(botonChico, 'hidden')}>Limpiar listos</Button>
               <Button id="impLimpiar" type="button" variant="secondary" className={botonChico}>Quitar todos</Button>
               <Button id="impIniciar" type="button" variant="primary" className={botonChico}>Importar en orden</Button>
             </>}

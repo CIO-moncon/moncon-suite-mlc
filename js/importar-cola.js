@@ -7,7 +7,7 @@
 // con la lógica de siempre (vista previa, campos cambiados, deshacer).
 // ============================================================================
 
-import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28a';
+import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28b';
 
 const DB_NAME = 'moncon_importar';
 const STORE = 'cola';
@@ -55,6 +55,9 @@ export function moduloDePagina(path = location.pathname) {
 
 // Módulos que aceptan varios archivos juntos (carga masiva con una sola revisión).
 export const MODULOS_LOTE = new Set(['aceite', 'mediciones', 'dynamox']);
+// Módulos que reportan avance directamente vía iniciarProgreso().
+// Dynamox usa modales y eventos genéricos, así que necesita seguirFasesGenericas().
+const MODULOS_CON_PROGRESO = new Set(['aceite', 'mediciones']);
 
 // ---------------------------------------------------------------------------
 // Modo "embebido": la página Importar abre el módulo dentro de un marco
@@ -78,17 +81,52 @@ function seguirFasesGenericas(modulo, nombre) {
   let fase = 'leyendo';
   let fin = false;
   let espera = null;
-  const terminar = (accion, datos) => { if (fin) return; fin = true; clearTimeout(espera); prog(accion, datos); };
+  let esperaCancelMapeo = null;
+  let mapeoConfirmado = false;
+  const terminar = (accion, datos) => {
+    if (fin) return;
+    fin = true;
+    clearTimeout(espera);
+    clearTimeout(esperaCancelMapeo);
+    document.removeEventListener('click', marcarConfirmacionMapeo, true);
+    prog(accion, datos);
+  };
+  const marcarConfirmacionMapeo = (ev) => {
+    const t = ev.target;
+    if (t instanceof Element && t.closest('#btnConfirmImport, #btnConfirmPackImport')) {
+      mapeoConfirmado = true;
+      clearTimeout(esperaCancelMapeo);
+      prog('paso', { texto: 'Preparando vista previa…', fraccion: 0.45 });
+    }
+  };
+  document.addEventListener('click', marcarConfirmacionMapeo, true);
   prog('inicio');
   prog('paso', { texto: `Leyendo «${nombre}»…`, fraccion: 0.25 });
   fasesGenericas.mapeo = () => {
     if (fase !== 'leyendo') return;
+    clearTimeout(esperaCancelMapeo);
+    mapeoConfirmado = false;
     fase = 'mapeo';
     prog('paso', { texto: 'Revisa las columnas y confirma.', fraccion: 0.4 });
+  };
+  fasesGenericas.mapeoCerrado = () => {
+    if (fin || fase !== 'mapeo') return;
+    clearTimeout(esperaCancelMapeo);
+    if (mapeoConfirmado) {
+      fase = 'preparando';
+      prog('paso', { texto: 'Comparando con la base…', fraccion: 0.48 });
+      return;
+    }
+    esperaCancelMapeo = setTimeout(() => {
+      if (!fin && fase === 'mapeo' && !mapeoConfirmado) {
+        terminar('cancelado', { texto: 'Importación cancelada al revisar columnas.' });
+      }
+    }, 450);
   };
   window.addEventListener('moncon-import-fase', (ev) => {
     const d = ev.detail || {};
     clearTimeout(espera);
+    clearTimeout(esperaCancelMapeo);
     if (d.fase === 'vista-previa') { fase = 'vista'; prog('paso', { texto: 'Revisa la vista previa y confirma.', fraccion: 0.5 }); }
     else if (d.fase === 'cancelado') {
       if (d.sinCambios) {
@@ -122,10 +160,19 @@ function seguirFasesGenericas(modulo, nombre) {
         const texto = (n.textContent || '').replace(/\s+/g, ' ').trim();
         if (!texto) return;
         if (/modo edici[oó]n|se us[oó] la fecha programada|cargando|leyendo/i.test(texto)) return;
+        // Archivo repetido (SHA-256 idéntico): ya está al día, no es un error.
+        if (/ya fue importado/i.test(texto)) {
+          clearTimeout(espera);
+          espera = setTimeout(() => {
+            if (fase !== 'leyendo') return;
+            terminar('terminar', { resumen: { sinCambios: true, texto: 'Ya estaba importado (sin cambios).' } });
+          }, 900);
+          return;
+        }
         const clase = String(n.className || '');
-        const esTerminalError = /no se encontraron|no se pudo|el archivo no contiene|ya fue importado|solo lectura|no tiene suficientes filas|sin hojas|sin tablas|sin c[oó]digo mh/i.test(texto);
+        const esTerminalError = /no se encontraron|no se pudo|el archivo no contiene|solo lectura|no tiene suficientes filas|sin hojas|sin tablas|sin c[oó]digo mh/i.test(texto);
         const esTonoAlerta = /\b(error|rose|red|danger|warn|amber)\b/i.test(clase) || /error|no se|inv[aá]lid/i.test(texto);
-        const esFinalExito = /excel importado|importaci[oó]n completada|carga completa|registros nuevos/i.test(texto);
+        const esFinalExito = /excel importado|importaci[oó]n completada|carga completa|registros nuevos|sin lecturas nuevas ni cambios|reporte sap importado|reporte dynamox importado|carga autom[aá]tica/i.test(texto);
         if (!esTerminalError && !esFinalExito && !esTonoAlerta) return;
         clearTimeout(espera);
         espera = setTimeout(() => {
@@ -175,7 +222,9 @@ function prepararEmbebido() {
   const revisar = () => {
     const ahora = hayModal();
     if (ahora !== antes) { antes = ahora; avisarPadre({ tipo: 'modal', abierto: ahora }); }
-    if (ahora && document.querySelector('#mappingModal:not(.hidden), #packImportModal:not(.hidden)')) fasesGenericas.mapeo?.();
+    const hayMapeo = Boolean(document.querySelector('#mappingModal:not(.hidden), #packImportModal:not(.hidden)'));
+    if (hayMapeo) fasesGenericas.mapeo?.();
+    else fasesGenericas.mapeoCerrado?.();
   };
   const modalesObservados = new WeakSet();
   const classObs = new MutationObserver(revisar);
@@ -282,7 +331,9 @@ async function entregarArchivoPendiente() {
     input.files = dt.files;
     if (EMBEBIDO) {
       avisarPadre({ tipo: 'entregado', modulo, archivos: lote.length, conProgreso: true });
-      if (!MODULOS_LOTE.has(modulo)) seguirFasesGenericas(modulo, item.nombre);
+      if (!MODULOS_CON_PROGRESO.has(modulo)) {
+        seguirFasesGenericas(modulo, lote.length > 1 ? `${lote.length} archivos` : item.nombre);
+      }
     }
     input.dispatchEvent(new Event('change', { bubbles: true }));
   } catch (err) {

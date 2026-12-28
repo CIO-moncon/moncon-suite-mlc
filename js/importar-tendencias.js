@@ -18,7 +18,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28b';
 import {
   METRICAS_TENDENCIA,
   leerCsvTendencia,
@@ -145,15 +145,15 @@ function render() {
       if (c.length === 1) it.idSensor = c[0].idSensor;
     }
     const tr = document.createElement('tr');
-    tr.className = 'border-t border-slate-200 align-top';
+    tr.className = 'border-t border-gray-200 dark:border-gray-800 align-top';
 
     const tdArch = document.createElement('td');
     tdArch.className = 'py-2.5 pr-3';
     const nom = document.createElement('div');
-    nom.className = 'font-semibold text-slate-900 break-all';
+    nom.className = 'font-semibold text-gray-900 dark:text-gray-50 break-all';
     nom.textContent = it.file.name;
     const det = document.createElement('div');
-    det.className = 'text-slate-500 mt-0.5';
+    det.className = 'text-gray-600 dark:text-gray-400 mt-0.5';
     det.textContent = `${it.filas.length} filas · ${rango(it.filas)}`;
     tdArch.append(nom, det);
 
@@ -162,7 +162,7 @@ function render() {
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.setAttribute('list', 'tendSensores');
-    inp.className = 'w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white text-slate-900';
+    inp.className = 'w-full border border-gray-300 dark:border-gray-700 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50';
     inp.placeholder = sensores.length ? 'Escribe el MH o el punto' : 'Cargando inventario…';
     inp.setAttribute('aria-label', `Punto Dynamox de ${it.file.name}`);
     const s = sensores.find((x) => x.idSensor === it.idSensor);
@@ -178,7 +178,7 @@ function render() {
     const tdMet = document.createElement('td');
     tdMet.className = 'py-2 pr-3';
     const sel = document.createElement('select');
-    sel.className = 'border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white text-slate-900';
+    sel.className = 'border border-gray-300 dark:border-gray-700 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50';
     sel.setAttribute('aria-label', `Métrica de ${it.file.name}`);
     const vacio = document.createElement('option');
     vacio.value = '';
@@ -193,7 +193,7 @@ function render() {
     });
     sel.addEventListener('change', () => { it.metrica = sel.value; it.motivo = sel.value ? 'Elegida por ti' : ''; render(); });
     const mot = document.createElement('div');
-    mot.className = 'text-slate-500 mt-1';
+    mot.className = 'text-gray-600 dark:text-gray-400 mt-1';
     mot.textContent = !it.motivo ? '' : (it.motivo === 'Elegida por ti' ? it.motivo : `Sugerida por ${it.motivo}`);
     tdMet.append(sel, mot);
 
@@ -201,7 +201,7 @@ function render() {
     tdAcc.className = 'py-2 text-right';
     const quitar = document.createElement('button');
     quitar.type = 'button';
-    quitar.className = 'px-2.5 py-1 rounded-full border border-slate-300 text-slate-700';
+    quitar.className = 'px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800';
     quitar.textContent = 'Quitar';
     quitar.setAttribute('aria-label', `Quitar ${it.file.name}`);
     quitar.addEventListener('click', () => { items = items.filter((x) => x.id !== it.id); render(); });
