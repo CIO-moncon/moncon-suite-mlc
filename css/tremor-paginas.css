@@ -245,6 +245,12 @@ html[data-ui="tremor"] .tr-centro [data-range-preset].bg-cyan-600 { background-c
 /* Selectores de variable RUL (flex-1): con min-width automático tomaban el ancho de la opción más larga y salían del celular de 390 px. */
 html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-width: 0; }
 
+/* ---------------------------------------------------------------- Control SAP */
+/* Estilos propios de control-sap.html en main: altura de los gráficos y zona de arrastre del Excel SAP (is-dragover la pone js/control-sap.js). */
+html[data-ui="tremor"] .tr-sap .chart-box { position: relative; height: 265px; }
+html[data-ui="tremor"] .tr-sap .dropzone-sap { transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease; }
+html[data-ui="tremor"] .tr-sap .dropzone-sap.is-dragover { border-color: #3b82f6 !important; background-color: rgba(59, 130, 246, 0.10) !important; transform: scale(1.005); }
+
 /* ---------------------------------------------------------------- Hallazgos */
 /* Rótulos de 9 px "Detectados/Resueltos" que escribe js/hallazgos.js con tono 700 al 80 % (3,6:1 en claro, 2,3:1 en oscuro): opacos para AA. */
 html[data-ui="tremor"] .tr-hallazgos .text-sky-700\/80 { color: #0369a1; }
