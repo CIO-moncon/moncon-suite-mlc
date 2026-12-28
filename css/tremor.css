@@ -1479,6 +1479,10 @@ html[data-ui="tremor"].dark .tr-legado button:disabled:is(.text-rose-700, .text-
    aquí se traduce a los tokens Tremor en claro y en oscuro. Ergonomía de campo: alto táctil ≥ 48 px.
    ============================================================================ */
 html[data-ui="tremor"] .tr-terreno { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+/* Con el aviso «¿Quieres que lo analice?» de Pancha abierto (aparece al elegir equipo), el bloque flotante crece ~8 rem
+   y tapaba «Capturar GPS» y «Guardar y enviar reporte» al bajar del todo: se reserva ese alto. :has() solo con «>»
+   desde <body> (body > #panchaFloatingRoot > #panchaAutoPrompt), así la invalidación no recorre el subárbol. */
+html[data-ui="tremor"] body.tr-terreno:has(> #panchaFloatingRoot > #panchaAutoPrompt:not(.hidden)) { padding-bottom: calc(14rem + env(safe-area-inset-bottom, 0px)); }
 html[data-ui="tremor"] .tr-terreno :is(button, .crit-btn, .cond-btn, .chip-btn, label.cursor-pointer, select, input[type="text"], input[type="number"]) { min-height: 48px; }
 html[data-ui="tremor"] .tr-terreno .terreno-card { background: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text); box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
 html[data-ui="tremor"] .tr-terreno header > div { flex-wrap: wrap; row-gap: 0.5rem; }
