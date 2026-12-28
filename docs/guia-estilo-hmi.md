@@ -13,6 +13,8 @@ Referencia normativa y visual para todas las pantallas de la suite MONCON, basad
 
 ## 2. Paleta de Color (Tokens en `css/theme.css`)
 
+> Desde la rama `tremor` la suite usa un solo tema, Tremor claro/oscuro, y los tokens viven en `css/tremor.css`; `css/theme.css` ya no existe. Esta tabla describe la hoja anterior y se conserva como referencia de los criterios ISA-101.
+
 ### Modo Sala de Control (`[data-theme="dark"]`)
 | Token | Valor | Uso |
 |---|---|---|

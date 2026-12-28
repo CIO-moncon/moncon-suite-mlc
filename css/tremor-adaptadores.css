@@ -1,5 +1,5 @@
 /* ============================================================================
-   4a. Adaptadores base: reglas de componentes de css/theme.css (sin las de skins)
+   4a. Adaptadores base: reglas de componentes de la hoja de tema anterior de main
    que necesitan los fragmentos HTML de los módulos aún no migrados. Leen solo
    tokens --mp-* / --status-* (definidos arriba con la paleta Tremor). Se borran
    por bloque a medida que cada módulo pinte con componentes React.

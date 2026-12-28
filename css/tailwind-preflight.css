@@ -3,8 +3,7 @@
    modern-normalize), con los valores del tema escritos con --theme().
    ----------------------------------------------------------------------------
    Lo importa tailwind-input.css en lugar de tailwindcss/preflight.css (v4).
-   hark.css, theme.css, skin-hark.css y los <style> de las páginas se armaron
-   sobre este reset. El de v4 pone margin y padding 0 en todos los elementos
+   css/tremor.css y los <style> de las páginas se armaron sobre este reset. El de v4 pone margin y padding 0 en todos los elementos
    (también celdas de tabla y <option>), deja fondo transparente y radio 0 en
    input/select/textarea, cambia el alto de los campos de fecha, quita
    `body { line-height: inherit }` y pinta el placeholder con color-mix(): la

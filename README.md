@@ -84,9 +84,10 @@ de terceros, no open source; el código que corre sobre ellos sí lo es.
 
 ## Tema visual
 
-Estilo neutro cálido inspirado en la app Hark: fondo claro `#f3f1ed`, modo oscuro `#161514`,
-tipografía Geist, poco ícono decorativo y sin azul ni morado de adorno. Los colores de estado
-siguen ISA-18.2 y se usan solo en semáforos. Diseño adaptable probado en 360, 390, 768, 1024 y
+Un solo tema: Tremor (React + Tailwind) en modo claro y oscuro, en `css/tremor.css` y
+`js/tema-tremor.js` (sigue al sistema hasta que se elige con el botón; la elección queda en
+`localStorage.moncon_tremor_tema`). Paleta gray + blue-500, tipografía Geist. Los colores de
+estado siguen ISA-18.2 y se usan solo en semáforos. Diseño adaptable probado en 360, 390, 768, 1024 y
 1440 px.
 
 ## Marca y recursos gráficos

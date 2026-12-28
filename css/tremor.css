@@ -1,8 +1,8 @@
 /* ============================================================================
    tremor.css — Tema ÚNICO de las páginas React + Tremor (modo claro y oscuro).
    ----------------------------------------------------------------------------
-   Sin skins: estas páginas NO cargan theme.css, la hoja de skins, tema-dia.css ni
-   css/vendor/hark*.css. Se compone de:
+   Es la única hoja de apariencia de la suite (junto con tailwind.min.css y los
+   íconos). Se compone de:
      1. Fuentes, tokens y base (paleta Tremor: gray + blue-500; .dark en <html>).
      2. Semáforo ISA-101 / ISO: los mismos rellenos en claro y oscuro.
      3. Cabecera y barra de js/ui.js, menú de módulos, toasts, login (#authGate,
@@ -128,8 +128,6 @@ html[data-ui="tremor"] .moncon-nav-brand > span { font-size: 0.875rem; font-weig
 html[data-ui="tremor"] .moncon-nav-brand > small { font-size: 0.75rem; color: var(--mp-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="tremor"] .moncon-nav-brand > :is(span, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="tremor"] .moncon-nav-controls, html[data-ui="tremor"] .moncon-nav-actions, html[data-ui="tremor"] #themeToggleSlot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-/* Un solo selector de apariencia (claro/oscuro, #tremorTemaToggle): se ocultan el de ui.js y el de skins. */
-html[data-ui="tremor"] #themeToggle, html[data-ui="tremor"] .moncon-modules-skin-toggle, html[data-ui="tremor"] #diaModoSelect, html[data-ui="tremor"] #diaSelectorSlot { display: none !important; }
 /* Botones que monta ui.js (Menú, Solo lectura, Vista Mandante) y la sesión (auth.js) → botón secundario Tremor. */
 html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.75rem;
@@ -235,7 +233,7 @@ html[data-ui="tremor"] #authGate .ag-btn { height: 2.75rem; border-radius: 0.375
 html[data-ui="tremor"] #authGate .ag-btn:hover { background: #1d4ed8; }
 html[data-ui="tremor"] #authGate .ag-btn:disabled { background: #93c5fd; }
 html[data-ui="tremor"] #authGate .ag-link { color: var(--mp-accent-text); text-decoration: underline; text-underline-offset: 2px; }
-/* Comportamiento que el login traía de la hoja de skins antigua y que no es apariencia: blanco táctil de 44 px
+/* Comportamiento que el login traía de la hoja de estilos anterior y que no es apariencia: blanco táctil de 44 px
    en los enlaces-botón (WCAG 2.5.8), foco visible por teclado y giro del ícono mientras carga. */
 html[data-ui="tremor"] #authGate .ag-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 0.25rem; border-radius: 0.375rem; }
 html[data-ui="tremor"] #authGate .ag-link:disabled { opacity: 0.6; cursor: progress; }
@@ -310,7 +308,7 @@ html[data-ui="tremor"] :is(.mp-chip--ok, .mp-chip--caution, .mp-chip--warn, .mp-
 }
 
 /* ============================================================================
-   4a. Adaptadores base: reglas de componentes de css/theme.css (sin las de skins)
+   4a. Adaptadores base: reglas de componentes de la hoja de tema anterior de main
    que necesitan los fragmentos HTML de los módulos aún no migrados. Leen solo
    tokens --mp-* / --status-* (definidos arriba con la paleta Tremor). Se borran
    por bloque a medida que cada módulo pinte con componentes React.
@@ -1247,7 +1245,7 @@ html[data-ui="tremor"].dark #impResumenLote.bg-slate-50 { background-color: rgba
 html[data-ui="tremor"].dark #impResumenLote.bg-emerald-50 { background-color: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.30); color: #a7f3d0; }
 
 /* ---------------------------------------------------------------- Tanda 3: carga de Excel centralizada
-   Como en main (regla de la hoja de skins de main): los botones de carga marcados .moncon-oculto-importar no se muestran;
+   Como en main (regla de la hoja de estilos de main): los botones de carga marcados .moncon-oculto-importar no se muestran;
    los Excel se suben en importar.html. El <input type="file"> y su id siguen en el marcado. */
 html[data-ui="tremor"] body :is(label, button, a, div, section).moncon-oculto-importar { display: none !important; }
 

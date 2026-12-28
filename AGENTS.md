@@ -18,8 +18,8 @@
 Responsabilidad de cada archivo central (una sola fuente de verdad):
 
 - `js/config-planta.js`: catálogos y constantes de planta — identidad, áreas/subáreas, técnicas e instrumentos de medición, diccionario de criticidad (`NORMAL`, `ALERTA`, `CRITICO`, `DETENIDO`) y rutas/colecciones de Firebase. Exporta `CONFIG_PLANTA` y lo expone como `window.CONFIG_PLANTA` para scripts inline. No inicializa Firebase ni manipula el DOM.
-- `css/theme.css`: variables de diseño Híbrido Dual (Modo Sala oscuro / Modo Terreno claro) y semáforo visual (`--status-info`, `--status-ok`, `--status-warn`, `--status-crit`). Único lugar para colores, bordes, tipografía y utilidades `mp-*`.
-- `js/ui.js`: navegación común, cabecera, perfil de usuario y selector de tema (`#themeToggleSlot`, `localStorage.moncon_theme`). Único lugar para `MonconUI.toast/confirm` y la API de tema (`getTheme`/`setTheme`/`toggleTheme`).
+- `css/tremor.css` (se arma con `npm run build:tremor-css` desde `css/tremor-base.css`, `css/tremor-adaptadores.css` y `css/tremor-paginas.css`): tema único Tremor claro/oscuro (`html[data-ui="tremor"]`, `.dark`), semáforo visual (`--status-info`, `--status-ok`, `--status-warn`, `--status-crit`) y utilidades `mp-*`. Único lugar para colores, bordes y tipografía. `js/tema-tremor.js` (script clásico en `<head>`) aplica claro/oscuro antes de pintar y es el único selector de tema (`#tremorTemaToggle`, `localStorage.moncon_tremor_tema`).
+- `js/ui.js`: navegación común, cabecera, perfil de usuario y los botones Solo lectura / Vista Mandante (`#themeToggleSlot`). Único lugar para `MonconUI.toast/confirm` y la API de tema (`getTheme`/`setTheme`/`toggleTheme`, que delega en `js/tema-tremor.js`).
 - `js/pdf-report.js`: motor único de exportación PDF (`generateCorporatePdf`). Siempre fondo blanco y texto oscuro, aunque la app esté en Modo Sala; no crear generadores PDF por módulo.
 
 Reglas de uso:
@@ -30,7 +30,7 @@ Reglas de uso:
 
 ## Reglas de UI y Arquitectura
 
-- Todo el sistema visual depende de `css/theme.css` (Industrial Precision UI).
+- Todo el sistema visual depende de `css/tremor.css` (Tremor claro/oscuro).
 - Prohibido crear estilos en línea (`style="..."`) o archivos CSS dispersos por módulo.
 - Prohibido modificar o renombrar `id`, atributos `data-*`, rutas de navegación o lógica en `/js` y `sw.js` al hacer ajustes visuales.
 - Mantener compatibilidad PWA (`manifest.webmanifest` / `sw.js`) y vista limpia de impresión (`@media print`) para reportes en `informes-om.html`.

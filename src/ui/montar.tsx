@@ -6,7 +6,7 @@
 // módulos de <head> y los módulos se ejecutan en orden, así que todos encuentran
 // sus id. La interfaz se pinta una sola vez: los datos los siguen escribiendo
 // los módulos existentes en los mismos id (no se reescribe la lógica).
-// Solo tema Tremor (claro/oscuro, js/tema-tremor.js): sin skins. Al imprimir
+// Solo tema Tremor (claro/oscuro, js/tema-tremor.js). Al imprimir
 // (Ctrl+P, window.print, PDF del navegador) la página sale siempre en claro, como
 // la suite de main (css/theme.css @media print); el modo vuelve al terminar.
 // ============================================================================

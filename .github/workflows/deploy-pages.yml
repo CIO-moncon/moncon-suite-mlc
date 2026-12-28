@@ -47,7 +47,8 @@ jobs:
           test ! -d dist/worker-pancha
           test ! -f dist/wrangler.toml
           test -f dist/sw.js
-          test -f dist/js/vendor/hark.js
+          test -f dist/js/vendor/reliability.js
+          test -f dist/js/tema-tremor.js
       - name: Instalar Playwright y Chromium
         run: |
           npm install --no-save playwright@1.49.1

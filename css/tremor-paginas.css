@@ -206,7 +206,7 @@ html[data-ui="tremor"].dark #impResumenLote.bg-slate-50 { background-color: rgba
 html[data-ui="tremor"].dark #impResumenLote.bg-emerald-50 { background-color: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.30); color: #a7f3d0; }
 
 /* ---------------------------------------------------------------- Tanda 3: carga de Excel centralizada
-   Como en main (regla de la hoja de skins de main): los botones de carga marcados .moncon-oculto-importar no se muestran;
+   Como en main (regla de la hoja de estilos de main): los botones de carga marcados .moncon-oculto-importar no se muestran;
    los Excel se suben en importar.html. El <input type="file"> y su id siguen en el marcado. */
 html[data-ui="tremor"] body :is(label, button, a, div, section).moncon-oculto-importar { display: none !important; }
 

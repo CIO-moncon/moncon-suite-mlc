@@ -67,7 +67,7 @@ export const campoSelect = cx(campo, 'tr-select pr-8');
 export const etiqueta = 'block text-sm font-medium text-gray-900 dark:text-gray-50';
 export const etiquetaChica = 'block text-xs font-medium text-gray-700 dark:text-gray-300';
 
-/** Único selector de apariencia: claro / oscuro (js/tema-tremor.js). Sin skins. */
+/** Único selector de apariencia: claro / oscuro (js/tema-tremor.js). */
 export function BotonTema() {
   const [tema, setTema] = useState<'light' | 'dark'>(() => window.MonconTemaTremor?.actual() ?? 'light');
   useEffect(() => {

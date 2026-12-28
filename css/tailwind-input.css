@@ -7,9 +7,8 @@
    Cascada. Tailwind se emite SIN @layer: se importan por separado el tema, el
    preflight y las utilidades, en vez de `@import 'tailwindcss'`, que las mete en
    @layer theme/base/utilities. Una regla en capa pierde contra cualquier regla
-   sin capa, y el resto del CSS de la suite no usa capas: hark.css (antes de
-   Tailwind), theme.css, tema-dia.css, skin-hark.css, tarjetas.css y los <style>
-   de cada página. Así el orden queda igual que con Tailwind 3: gana el archivo
+   sin capa, y el resto del CSS de la suite no usa capas: css/tremor.css y los
+   <style> de cada página. Así el orden queda igual que con Tailwind 3: gana el archivo
    que se enlaza después, y a igual archivo, el selector más específico.
 
    Clases. Solo se buscan en las páginas de la raíz y en js/ (como el `content`
@@ -129,12 +128,11 @@
    que inline, inline-block, inline-flex, table… quedan después y el JS que
    oculta con classList.add('hidden') dejaba de ocultar. Va al final del archivo
    con la especificidad de una clase (:where no suma): le gana a la utilidad
-   base, pero theme.css, skin-hark.css y los <style> posteriores siguen ganando
-   como antes. */
+   base, pero css/tremor.css y los <style> posteriores siguen ganando como antes. */
 .hidden:where(.inline, .inline-block, .inline-flex, .inline-grid, .inline-table, .table, .table-caption, .table-cell, .table-column, .table-column-group, .table-footer-group, .table-header-group, .table-row, .table-row-group, .list-item, .flow-root) {
   display: none;
 }
 
 /* js/auth.js (pantalla de ingreso) usa clases de Tailwind 4 directamente y sus
-   colores en .ag-* (skin-hark.css). Solo el chip de usuario conserva la sombra de v3. */
+   colores en .ag-* (css/tremor.css). Solo el chip de usuario conserva la sombra de v3. */
 .shadow-sm:where(#authUserChip) { --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.05)); } /* v4: la sombra de v3 `shadow` */
