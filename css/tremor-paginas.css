@@ -219,6 +219,11 @@ html[data-ui="tremor"] .tr-ciclos input[type="number"]::-webkit-inner-spin-butto
 /* Pestañas Consolidado / Historial / Proyección (js/ciclos.js les reescribe la clase): en una fila, con desplazamiento horizontal en móvil como en main. */
 html[data-ui="tremor"] .tr-ciclos .mp-tabs { max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
 html[data-ui="tremor"] .tr-ciclos .mp-tabs > button { flex-shrink: 0; white-space: nowrap; }
+/* Rendimiento (TBT): la tabla consolidada (Consolidado por equipo) queda bajo el pliegue en móvil y
+   js/ciclos.js la vuelve a escribir con cada fuente que llega. Con content-visibility el navegador no
+   recalcula estilo ni maqueta sus filas mientras no se ven: mismo DOM, mismos id y mismos datos; se
+   dibuja al acercarse con el scroll, al buscar en la página y al imprimir. Los <canvas> no van aquí. */
+html[data-ui="tremor"] .tr-ciclos > #viewConsolidado { content-visibility: auto; contain-intrinsic-size: auto 640px; }
 
 /* ---------------------------------------------------------------- Sensores Dynamox */
 /* Filtros rápidos (.quick-pill + is-active que alterna js/dynamox.js). */
