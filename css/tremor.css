@@ -1137,6 +1137,9 @@ html[data-ui="tremor"] .tr-kpi-acento { box-shadow: inset 3px 0 0 0 #10b981, 0 1
 html[data-ui="tremor"] .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #374151; }
 html[data-ui="tremor"].dark .tr-pestanas .mp-btn:not(.mp-btn--primary) { color: #d1d5db; }
 
+/* ---------------------------------------------------------------- Paradas */
+html[data-ui="tremor"] .tr-kpi-critico { box-shadow: inset 3px 0 0 0 #ef4444, 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+
 /* ---------------------------------------------------------------- Importar Excel */
 /* js/importar.js marca el recuadro al arrastrar con border-slate-500 y antepone en <main> el aviso de la cola
    (glass-card con clases slate): mismo aspecto en la paleta Tremor. */

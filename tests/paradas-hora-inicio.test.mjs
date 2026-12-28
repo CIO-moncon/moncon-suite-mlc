@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { marcadoPagina } from './marcado-paginas.mjs';
 import { normalizarHoraInicio } from '../js/paradas-core.js';
 import { secuenciaEquipo } from '../js/confiabilidad-detenciones.js';
 
@@ -17,7 +18,7 @@ test('normalizarHoraInicio: HH:MM válida o vacía', () => {
 });
 
 test('el formulario tiene "Hora de inicio" opcional con su etiqueta', () => {
-  const html = fs.readFileSync('paradas.html', 'utf8');
+  const html = marcadoPagina('paradas.html');
   assert.match(html, /<label for="detHora"[^>]*>Hora de inicio <span[^>]*>\(opcional\)<\/span><\/label><input id="detHora" type="time"/);
   assert.ok(!/id="detHora"[^>]*required/.test(html), 'no es obligatorio');
 });

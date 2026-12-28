@@ -45,7 +45,8 @@ export default defineConfig({
         fichas: resolve(RAIZ, 'src/paginas/fichas.tsx'),
         'confiabilidad-ui': resolve(RAIZ, 'src/paginas/confiabilidad-ui.tsx'),
         'usuarios-ui': resolve(RAIZ, 'src/paginas/usuarios-ui.tsx'),
-        'importar-ui': resolve(RAIZ, 'src/paginas/importar-ui.tsx')
+        'importar-ui': resolve(RAIZ, 'src/paginas/importar-ui.tsx'),
+        'paradas-ui': resolve(RAIZ, 'src/paginas/paradas-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

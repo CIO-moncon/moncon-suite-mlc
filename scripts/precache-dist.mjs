@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 /** Terreno y las páginas React + Tremor (portal, Mediciones, Espectros y las de las tandas 1 y 2), como en la raíz (scripts/sw-tremor.mjs). */
 export const PAGINAS_OFFLINE = ['terreno.html', 'index.html', 'mediciones-tag.html', 'espectros-ia.html',
   'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html',
-  'usuarios.html', 'importar.html'];
+  'usuarios.html', 'importar.html', 'paradas.html'];
 
 const externa = (u) => /^(?:[a-z]+:|\/\/|#)/i.test(u);
 

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { armarTremorCss } from '../scripts/armar-tremor-css.mjs';
 import { PAGINAS_TREMOR, marcadoPagina } from './marcado-paginas.mjs';
 
-const TANDA2 = ['usuarios.html', 'importar.html'];
+const TANDA2 = ['usuarios.html', 'importar.html', 'paradas.html'];
 const TANDA1 = ['activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html'];
 
 test('css/tremor.css comiteado = tremor-base + tremor-adaptadores + tremor-paginas', () => {
