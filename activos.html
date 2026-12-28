@@ -4,29 +4,22 @@
   <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
   <title>Árbol de activos | MONCON Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png?v=2026-12-27ox" />
+  <!-- Interfaz React + Tremor (rama tremor, tanda 1): solo tema Tremor claro/oscuro, sin skins. -->
+  <script src="./js/tema-tremor.js?v=2026-12-27t1"></script>
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
-  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
-  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-27tw8" />
+  <link rel="preload" href="./css/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-27tw8" />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
-  <style>
-    .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
-    .arbol-nodo > summary { list-style: none; }
-    .arbol-nodo > summary::-webkit-details-marker { display: none; }
-    .arbol-nodo > summary::before { content: '▸'; display: inline-block; width: 12px; opacity: .55; transition: transform .15s; }
-    .arbol-nodo[open] > summary::before { transform: rotate(90deg); }
-    .arbol-fila { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-    .arbol-fila:hover { background: var(--mp-surface-2, rgba(148,163,184,.08)); }
-    .arbol-hoja { cursor: default; padding-left: 18px; }
-    .arbol-hijos { margin-left: 14px; padding-left: 8px; border-left: 1px solid var(--mp-border, rgba(148,163,184,.25)); }
-  </style>
+  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-27t5" />
+
   <style>
     html.auth-pending body > *:not(#authGate) { visibility: hidden; }
   </style>
@@ -35,11 +28,12 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-26g2" />
-  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-27tw5" />
-  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <!-- Primero la interfaz (pinta los id); después sesión, navegación y datos. -->
   <!-- tremor:modulepreload:inicio (generado por scripts/sw-tremor.mjs) -->
+  <link rel="modulepreload" href="./js/tremor/comunes-CQl58-hb.js" vite-ignore />
+  <link rel="modulepreload" href="./js/tremor/tremor-DhBrIAmL.js" vite-ignore />
+  <link rel="modulepreload" href="./js/tremor/react-kKU-ek19.js" vite-ignore />
+  <link rel="modulepreload" href="./js/tremor/rolldown-runtime-Dl_DZoUm.js" vite-ignore />
   <link rel="modulepreload" href="./js/firebase-config.js" vite-ignore />
   <link rel="modulepreload" href="./js/utils.js?v=2026-12-22f" vite-ignore />
   <link rel="modulepreload" href="./js/config-planta.js?v=2026-12-22l" vite-ignore />
@@ -48,49 +42,13 @@
   <link rel="modulepreload" href="./js/faenas/plantilla-nueva-faena.js?v=2026-12-22g" vite-ignore />
   <link rel="modulepreload" href="./js/faenas/mlc-equipos.js?v=2026-12-22g" vite-ignore />
   <!-- tremor:modulepreload:fin -->
+  <script type="module" src="./js/tremor/arbol.js?v=2026-12-27t1"></script>
   <script type="module" src="./js/auth.js?v=2026-12-27b"></script>
   <script type="module" src="./js/ui.js?v=2026-12-27tw4"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
-  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/tv.js?v=2026-12-22a"></script>
 </head>
-<body class="mp-module min-h-screen flex flex-col">
-
-  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
-    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
-      <i class="fa-solid fa-arrow-left"></i> Volver al portal principal
-    </a>
-  </div>
-
-  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
-    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="min-w-0">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Árbol de activos</h1>
-          <span class="px-2 py-0.5 text-[11px] font-bold tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-        </div>
-        <p class="text-xs text-blue-50 mt-0.5">Faena, área, equipo y componente, con el peor estado de cada rama</p>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-[1100px] w-full mx-auto px-4 lg:px-8 py-6 space-y-4 flex-1">
-    <section class="glass-card rounded-xl p-4">
-      <div class="flex flex-wrap items-center gap-3 mb-3">
-        <label for="arbolBuscar" class="sr-only">Buscar equipo, componente o área</label>
-        <input id="arbolBuscar" type="search" autocomplete="off" placeholder="Buscar equipo, componente o área" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-transparent" />
-        <span id="arbolTotal" class="text-[11px] text-slate-500" role="status"></span>
-      </div>
-      <div id="arbolHost"></div>
-    </section>
-  </main>
-
-  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
-    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-      <span>Equipo de monitoreo de condiciones planta · CPF Ingeniería Ltda</span>
-      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
-    </div>
-  </footer>
+<body class="tr-body mp-module min-h-screen flex flex-col">
+  <div id="tremorRaiz" class="contents"></div>
 
   <script type="module" src="./js/arbol-activos.js?v=2026-12-26r31"></script>
 </body>

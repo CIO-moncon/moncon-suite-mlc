@@ -36,7 +36,10 @@ export default defineConfig({
       input: {
         portal: resolve(RAIZ, 'src/paginas/portal.tsx'),
         mediciones: resolve(RAIZ, 'src/paginas/mediciones.tsx'),
-        espectros: resolve(RAIZ, 'src/paginas/espectros.tsx')
+        espectros: resolve(RAIZ, 'src/paginas/espectros.tsx'),
+        // Tanda 1 (pantallas chicas). Nombres distintos de los módulos de js/ (js/orbitas.js…) para que
+        // cada ?v= sea de un solo archivo (las versiones se revisan por nombre de archivo).
+        arbol: resolve(RAIZ, 'src/paginas/arbol.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],
