@@ -21,7 +21,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-28c';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-26a';
@@ -211,7 +211,7 @@ function normalizeExcelDate(val) {
       return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     }
   }
-  const s = String(val).trim();
+  const s = String(val).trim().replace(/\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?$/i, '').trim();
   if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)) {
     const parts = s.slice(0, 10).split(/[-/]/);
     return `${parts[0]}-${String(Number(parts[1])).padStart(2, '0')}-${String(Number(parts[2])).padStart(2, '0')}`;
@@ -534,14 +534,14 @@ function parseOilSheet(ws, sheetName) {
     }
   }
 
-  // Ubicar fila y columna de FECHA MUESTRA (buscar filas 0..35 y cols 0..2)
+  // Ubicar fila y columna de FECHA MUESTRA (buscar filas 0..45 y cols 0..4)
   let fechaRowIdx = -1;
   let labelColIdx = 0;
-  for (let r = 0; r < Math.min(35, grid.length); r++) {
+  for (let r = 0; r < Math.min(45, grid.length); r++) {
     const row = grid[r] || [];
-    for (let c = 0; c <= 2; c++) {
+    for (let c = 0; c <= 4; c++) {
       const a = String(row[c] ?? '').trim();
-      if (/^FECHA\s*(DE\s+)?MUESTRA$/i.test(a)) {
+      if (/^FECHA\s*(?:DE\s+)?(?:MUESTRA|MUESTREO|TOMA)$/i.test(a)) {
         fechaRowIdx = r;
         labelColIdx = c;
         break;
@@ -1654,8 +1654,14 @@ async function importarLoteAceite(files) {
     }
   }
   if (!leidos.length) {
-    prog.error(`No se importó ningún archivo. ${omitidos.join(' · ')}`);
-    notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
+    const todosYaImportados = omitidos.length > 0 && omitidos.every((o) => o.endsWith('(ya importado)'));
+    if (todosYaImportados) {
+      prog.terminar({ leidos: 0, nuevos: 0, texto: 'Archivo(s) ya importado(s) previamente (sin cambios).' });
+      notify(`Aceite al día: ${omitidos.join(' · ')}`, 'info');
+    } else {
+      prog.error(`No se importó ningún archivo. ${omitidos.join(' · ')}`);
+      notify(`No se importó ningún archivo. ${omitidos.join(' · ')}`, 'warning');
+    }
     return;
   }
 

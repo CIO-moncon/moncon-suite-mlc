@@ -10,9 +10,9 @@
 // ============================================================================
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
-import { detectarTipoExcel, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-26bx';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28b';
-import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-27tw4';
+import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28a';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28c';
+import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-28a';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-27tw4';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
@@ -27,10 +27,14 @@ const fmtTamano = (bytes) => {
   return `${(b / 1048576).toFixed(1)} MB`;
 };
 const cederPintado = () => new Promise((r) => setTimeout(r, 0));
-let archivos = []; // { id, file, modulo, confianza, motivo, filas, etiquetaTamano, estadoTexto, estadoTipo, progresoPct }
+let archivos = []; // { id, file, modulo, confianza, motivo, filas, resumen, sugerido, etiquetaTamano, estadoTexto, estadoTipo, progresoPct }
+let moduloPreseleccionado = '';
 
 const ORDEN_MODULOS = ['ciclos', 'sap', 'hallazgos', 'aceite', 'mediciones', 'dynamox'];
 const ETIQUETA_CONFIANZA = { alta: 'Alta', media: 'Media', baja: 'Revisar' };
+
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function estado(texto) {
   const el = $('impEstado');
@@ -68,10 +72,17 @@ function resumenLote(html, tono = 'neutral') {
     return;
   }
   const estilos = tono === 'ok'
-    ? 'mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900'
-    : 'mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700';
+    ? 'mb-3 rounded-lg border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200'
+    : 'mb-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs text-gray-700 dark:text-gray-300';
   box.className = estilos;
   box.innerHTML = html;
+}
+
+function detectarDelimitadorCsv(texto) {
+  const primera = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] || '';
+  const puntosComa = (primera.match(/;/g) || []).length;
+  const comas = (primera.match(/,/g) || []).length;
+  return puntosComa > comas ? ';' : ',';
 }
 
 async function leerInfoArchivo(file) {
@@ -79,31 +90,62 @@ async function leerInfoArchivo(file) {
   const buf = await file.arrayBuffer();
   const isCsv = /\.csv$/i.test(file.name);
   let filas = 0;
+  let wb;
   if (isCsv) {
     const u8 = new Uint8Array(buf);
     for (let i = 0; i < u8.length; i++) {
       if (u8[i] === 10) filas += 1;
     }
     filas = Math.max(0, filas - 1);
+    const muestraTxt = new TextDecoder('utf-8').decode(u8.slice(0, 65536)).replace(/^\uFEFF/, '');
+    const delim = detectarDelimitadorCsv(muestraTxt);
+    wb = XLSX.read(muestraTxt, {
+      type: 'string',
+      FS: delim,
+      sheetRows: 80,
+      cellDates: false,
+      cellStyles: false,
+      cellFormula: false,
+      cellHTML: false,
+      cellNF: false
+    });
+  } else {
+    wb = XLSX.read(buf, {
+      type: 'array',
+      sheetRows: 80,
+      cellDates: false,
+      cellStyles: false,
+      cellFormula: false,
+      cellHTML: false,
+      cellNF: false
+    });
   }
-  const wb = XLSX.read(buf, {
-    type: 'array',
-    sheetRows: 40,
-    cellDates: false,
-    cellStyles: false,
-    cellFormula: false,
-    cellHTML: false,
-    cellNF: false
-  });
   const sheets = {};
-  let filasMuestra = 0;
+  const sheetRowCounts = {};
+  let totalReal = 0;
   wb.SheetNames.forEach((n) => {
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+    const ws = wb.Sheets[n];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
     sheets[n] = rows;
-    if (!isCsv && rows.length > 1) filasMuestra += rows.length - 1;
+    if (isCsv) {
+      sheetRowCounts[n] = filas;
+      totalReal += filas;
+    } else {
+      let realHoja = rows.length > 1 ? rows.length - 1 : 0;
+      const refStr = ws && ws['!ref'];
+      if (refStr && typeof XLSX.utils.decode_range === 'function') {
+        try {
+          const rg = XLSX.utils.decode_range(refStr);
+          const span = Math.max(0, rg.e.r - rg.s.r);
+          if (span > realHoja) realHoja = span;
+        } catch { /* fallback a rows.length */ }
+      }
+      sheetRowCounts[n] = realHoja;
+      totalReal += realHoja;
+    }
   });
-  const filasExactas = isCsv ? filas : (filasMuestra < 39 * Math.max(1, wb.SheetNames.length) ? filasMuestra : 0);
-  return { sheetNames: wb.SheetNames, sheets, filas: filasExactas };
+  const resumen = resumirContenidoLibro({ sheetNames: wb.SheetNames, sheets, sheetRowCounts });
+  return { sheetNames: wb.SheetNames, sheets, sheetRowCounts, resumen, filas: isCsv ? filas : totalReal };
 }
 
 function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {}) {
@@ -120,19 +162,19 @@ function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {
   if (txtEl && estadoTexto !== undefined) {
     txtEl.textContent = item.estadoTexto;
     txtEl.className = 'text-[11px] font-semibold leading-tight ' + (
-      item.estadoTipo === 'listo' ? 'text-emerald-700'
-        : item.estadoTipo === 'error' ? 'text-rose-700'
-          : (item.estadoTipo === 'cargando' || item.estadoTipo === 'leyendo') ? 'text-blue-700'
-            : 'text-slate-600'
+      item.estadoTipo === 'listo' ? 'text-emerald-700 dark:text-emerald-400'
+        : item.estadoTipo === 'error' ? 'text-rose-700 dark:text-rose-400'
+          : (item.estadoTipo === 'cargando' || item.estadoTipo === 'leyendo') ? 'text-blue-700 dark:text-blue-400'
+            : 'text-gray-600 dark:text-gray-400'
     );
   }
   if (barEl && progresoPct !== undefined) {
     barEl.style.transition = 'width .45s ease-out';
     barEl.style.width = `${item.progresoPct}%`;
     barEl.className = 'h-full rounded-full transition-all duration-200 ' + (
-      item.estadoTipo === 'listo' ? 'bg-emerald-600'
-        : item.estadoTipo === 'error' ? 'bg-rose-600'
-          : 'bg-blue-600'
+      item.estadoTipo === 'listo' ? 'bg-emerald-600 dark:bg-emerald-500'
+        : item.estadoTipo === 'error' ? 'bg-rose-600 dark:bg-rose-500'
+          : 'bg-blue-600 dark:bg-blue-500'
     );
   }
   if (pctEl && progresoPct !== undefined) {
@@ -190,20 +232,37 @@ async function agregarArchivos(lista) {
     await cederPintado();
     let det = { modulo: null, confianza: 'baja', motivo: 'No se pudo leer el archivo' };
     let filas = 0;
+    let resumen = null;
     try {
       const info = await leerInfoArchivo(file);
       filas = info.filas || 0;
+      resumen = info.resumen || null;
       actualizarFilaProgreso(item.id, { estadoTexto: 'Detectando módulo…', estadoTipo: 'leyendo', progresoPct: 75 });
       det = detectarTipoExcel(info);
     } catch (err) {
       console.warn('[importar] lectura', file.name, err);
     }
-    item.modulo = det.modulo;
-    item.confianza = det.confianza;
-    item.motivo = det.motivo;
+    item.resumen = resumen;
+    item.sugerido = det.modulo;
+    if (moduloPreseleccionado && MODULOS_IMPORTACION[moduloPreseleccionado]) {
+      item.modulo = moduloPreseleccionado;
+      item.confianza = 'alta';
+      item.motivo = det.modulo && det.modulo !== moduloPreseleccionado
+        ? `Fijado por ti (el detector sugería ${MODULOS_IMPORTACION[det.modulo].etiqueta})`
+        : 'Destino elegido por ti antes de subir';
+    } else {
+      item.modulo = det.modulo;
+      item.confianza = det.confianza;
+      item.motivo = det.motivo;
+    }
     item.filas = filas;
-    item.etiquetaTamano = filas > 0 ? `${fmtNum(filas)} filas` : fmtTamano(file.size);
-    item.estadoTexto = det.modulo ? 'Listo para importar' : 'Elegir módulo';
+    const hojasN = resumen && resumen.hojas ? resumen.hojas.length : 0;
+    const partesMeta = [];
+    if (hojasN > 1) partesMeta.push(`${hojasN} hojas`);
+    if (filas > 0) partesMeta.push(`${fmtNum(filas)} filas`);
+    partesMeta.push(fmtTamano(file.size));
+    item.etiquetaTamano = partesMeta.join(' · ');
+    item.estadoTexto = item.modulo ? 'Listo para importar' : 'Elegir módulo';
     item.estadoTipo = 'pendiente';
     item.progresoPct = 100;
     render();
@@ -230,17 +289,26 @@ function render() {
   body.innerHTML = '';
   archivos.forEach((a) => {
     const tr = document.createElement('tr');
-    tr.className = 'border-t border-slate-200 align-top';
+    tr.className = 'border-t border-gray-200 dark:border-gray-800 align-top hover:bg-gray-50/70 dark:hover:bg-gray-900/40';
     tr.setAttribute('data-archivo-id', a.id);
 
     const tdNombre = document.createElement('td');
-    tdNombre.className = 'py-2.5 pr-3 font-semibold text-slate-900 break-all';
-    tdNombre.textContent = a.file.name;
+    tdNombre.className = 'py-2.5 pr-3';
+    const nomDiv = document.createElement('div');
+    nomDiv.className = 'font-semibold text-gray-900 dark:text-gray-50 break-all';
+    nomDiv.textContent = a.file.name;
+    tdNombre.appendChild(nomDiv);
+    if (a.etiquetaTamano) {
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'text-[11px] text-gray-500 dark:text-gray-400 mt-0.5';
+      metaDiv.textContent = a.etiquetaTamano;
+      tdNombre.appendChild(metaDiv);
+    }
 
     const tdMod = document.createElement('td');
     tdMod.className = 'py-2 pr-3';
     const sel = document.createElement('select');
-    sel.className = 'border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white text-slate-900';
+    sel.className = 'border border-gray-300 dark:border-gray-700 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-50';
     sel.setAttribute('aria-label', `Módulo para ${a.file.name}`);
     sel.disabled = a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo' || a.estadoTipo === 'listo';
     const vacio = document.createElement('option');
@@ -264,26 +332,56 @@ function render() {
     tdMod.appendChild(sel);
 
     const tdFilas = document.createElement('td');
-    tdFilas.className = 'py-2.5 pr-3 mono text-slate-700 whitespace-nowrap';
-    tdFilas.textContent = a.etiquetaTamano || (a.filas > 0 ? fmtNum(a.filas) : fmtTamano(a.file && a.file.size));
+    tdFilas.className = 'py-2.5 pr-3 mono text-gray-700 dark:text-gray-300 whitespace-nowrap';
+    tdFilas.textContent = a.filas > 0 ? `${fmtNum(a.filas)} filas` : fmtTamano(a.file && a.file.size);
 
     const tdConf = document.createElement('td');
-    tdConf.className = 'py-2.5 pr-3 text-slate-700';
-    tdConf.textContent = a.modulo ? ETIQUETA_CONFIANZA[a.confianza] : '—';
+    tdConf.className = 'py-2.5 pr-3';
+    if (a.modulo) {
+      const badgeConf = document.createElement('span');
+      const clsConf = a.confianza === 'alta'
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/35'
+        : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-500/35';
+      badgeConf.className = `inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${clsConf}`;
+      badgeConf.textContent = ETIQUETA_CONFIANZA[a.confianza];
+      tdConf.appendChild(badgeConf);
+    } else {
+      tdConf.className = 'py-2.5 pr-3 text-gray-500 dark:text-gray-400';
+      tdConf.textContent = '—';
+    }
 
     const tdMot = document.createElement('td');
-    tdMot.className = 'py-2.5 pr-3 text-slate-500';
-    tdMot.textContent = a.motivo || '—';
+    tdMot.className = 'py-2.5 pr-3 text-gray-600 dark:text-gray-400';
+    const motTxt = document.createElement('div');
+    motTxt.textContent = a.motivo || '—';
+    tdMot.appendChild(motTxt);
+    // Diagnóstico transparente si no se reconoció el módulo o hubo error
+    if ((!a.modulo || a.estadoTipo === 'error') && a.resumen && Array.isArray(a.resumen.hojas) && a.resumen.hojas.length) {
+      const det = document.createElement('details');
+      det.className = 'mt-1 text-[11px]';
+      const sum = document.createElement('summary');
+      sum.className = 'cursor-pointer font-semibold text-blue-700 dark:text-blue-400 hover:underline';
+      sum.textContent = `Ver lo encontrado (${a.resumen.hojas.length} hoja${a.resumen.hojas.length === 1 ? '' : 's'})`;
+      const ul = document.createElement('ul');
+      ul.className = 'mt-1 space-y-0.5 pl-3 list-disc text-gray-600 dark:text-gray-400';
+      a.resumen.hojas.slice(0, 5).forEach((h) => {
+        const li = document.createElement('li');
+        li.textContent = `${h.nombre} (${fmtNum(h.filas)} filas): ${h.encabezados.length ? h.encabezados.join(', ') : 'sin encabezados claros'}`;
+        ul.appendChild(li);
+      });
+      det.append(sum, ul);
+      tdMot.appendChild(det);
+    }
 
     const tdEst = document.createElement('td');
-    tdEst.className = 'py-2 pr-3 min-w-[165px]';
+    tdEst.className = 'py-2 pr-3 min-w-[170px]';
     const pct = Math.max(0, Math.min(100, Math.round(Number(a.progresoPct ?? 0))));
     const clsTxt = a.estadoTipo === 'listo'
-      ? 'text-emerald-700'
-      : (a.estadoTipo === 'error' ? 'text-rose-700' : ((a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo') ? 'text-blue-700' : 'text-slate-600'));
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : (a.estadoTipo === 'error' ? 'text-rose-700 dark:text-rose-400' : ((a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo') ? 'text-blue-700 dark:text-blue-400' : 'text-gray-600 dark:text-gray-400'));
     const clsBar = a.estadoTipo === 'listo'
-      ? 'bg-emerald-600'
-      : (a.estadoTipo === 'error' ? 'bg-rose-600' : 'bg-blue-600');
+      ? 'bg-emerald-600 dark:bg-emerald-500'
+      : (a.estadoTipo === 'error' ? 'bg-rose-600 dark:bg-rose-500' : 'bg-blue-600 dark:bg-blue-500');
     const wrapEst = document.createElement('div');
     wrapEst.className = 'space-y-1';
     const topEst = document.createElement('div');
@@ -294,11 +392,11 @@ function render() {
     spanTxt.textContent = a.estadoTexto || 'Pendiente';
     const spanPct = document.createElement('span');
     spanPct.setAttribute('data-row-pct', '1');
-    spanPct.className = 'mono text-[10px] text-slate-500 shrink-0';
+    spanPct.className = 'mono text-[10px] text-gray-500 dark:text-gray-400 shrink-0';
     spanPct.textContent = `${pct}%`;
     topEst.append(spanTxt, spanPct);
     const track = document.createElement('div');
-    track.className = 'w-full h-1.5 rounded-full bg-slate-200 overflow-hidden';
+    track.className = 'w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden';
     const fill = document.createElement('div');
     fill.setAttribute('data-row-bar', '1');
     fill.className = `h-full rounded-full transition-all duration-200 ${clsBar}`;
@@ -308,10 +406,32 @@ function render() {
     tdEst.appendChild(wrapEst);
 
     const tdAcc = document.createElement('td');
-    tdAcc.className = 'py-2 text-right';
+    tdAcc.className = 'py-2 text-right whitespace-nowrap';
+    const accWrap = document.createElement('div');
+    accWrap.className = 'inline-flex items-center gap-1.5';
+    if (a.estadoTipo === 'listo' && a.modulo && MODULOS_IMPORTACION[a.modulo]) {
+      const link = document.createElement('a');
+      link.href = `./${MODULOS_IMPORTACION[a.modulo].pagina}`;
+      link.className = 'px-2.5 py-1 rounded-full border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold';
+      link.textContent = `Abrir ${MODULOS_IMPORTACION[a.modulo].etiqueta}`;
+      accWrap.appendChild(link);
+    } else if (a.estadoTipo === 'error' && a.modulo) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'px-2.5 py-1 rounded-full border border-blue-300 dark:border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 font-semibold';
+      retry.textContent = 'Reintentar';
+      retry.addEventListener('click', () => {
+        a.estadoTipo = 'pendiente';
+        a.estadoTexto = 'Listo para importar';
+        a.progresoPct = 100;
+        render();
+        iniciar().catch((err) => estado('No se pudo reintentar: ' + err.message));
+      });
+      accWrap.appendChild(retry);
+    }
     const quitar = document.createElement('button');
     quitar.type = 'button';
-    quitar.className = 'px-2.5 py-1 rounded-full border border-slate-300 text-slate-700';
+    quitar.className = 'px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800';
     quitar.textContent = 'Quitar';
     quitar.disabled = a.estadoTipo === 'cargando' || a.estadoTipo === 'leyendo';
     quitar.setAttribute('aria-label', `Quitar ${a.file.name}`);
@@ -320,7 +440,8 @@ function render() {
       if (!archivos.length) resumenLote('');
       render();
     });
-    tdAcc.appendChild(quitar);
+    accWrap.appendChild(quitar);
+    tdAcc.appendChild(accWrap);
 
     tr.append(tdNombre, tdMod, tdFilas, tdConf, tdMot, tdEst, tdAcc);
     body.appendChild(tr);
@@ -556,13 +677,17 @@ async function procesarEnMarco() {
           a.estadoTipo = 'pendiente';
           a.estadoTexto = 'Cancelado';
           a.progresoPct = 0;
+        } else if (r.sinCambios) {
+          a.estadoTipo = 'listo';
+          a.progresoPct = 100;
+          a.estadoTexto = r.yaEstaban ? `Al día (${fmtNum(r.yaEstaban)})` : 'Ya estaba al día';
         } else if (r.nuevos || r.actualizados || r.leidos) {
           a.estadoTipo = 'listo';
           a.progresoPct = 100;
           const parts = [];
           if (r.nuevos) parts.push(`+${fmtNum(r.nuevos)} nuevos`);
           if (r.actualizados) parts.push(`${fmtNum(r.actualizados)} act.`);
-          if (!parts.length && r.yaEstaban) parts.push('Ya estaban');
+          if (!parts.length && r.yaEstaban) parts.push('Al día');
           a.estadoTexto = parts.join(' · ') || 'Importado';
         } else {
           a.estadoTipo = 'listo';
@@ -579,9 +704,13 @@ async function procesarEnMarco() {
     setTimeout(ocultarProgreso, 1400);
     render();
     if (btn) btn.disabled = !archivos.some((a) => a.modulo && a.estadoTipo !== 'listo');
+    const modulosOk = Array.from(new Set(archivos.filter((a) => a.estadoTipo === 'listo' && a.modulo).map((a) => a.modulo)));
+    const linksHtml = modulosOk.length
+      ? ` <span class="inline-flex flex-wrap gap-1.5 ml-2">${modulosOk.map((m) => `<a href="./${MODULOS_IMPORTACION[m].pagina}" class="underline font-semibold hover:opacity-80">Abrir ${esc(MODULOS_IMPORTACION[m].etiqueta)}</a>`).join(' · ')}</span>`
+      : '';
     const textoFin = totales.leidos || totales.nuevos || totales.actualizados
-      ? `Carga completa: se agregaron <strong>${fmtNum(totales.nuevos)}</strong> registros nuevos, <strong>${fmtNum(totales.actualizados)}</strong> actualizados y <strong>${fmtNum(totales.yaEstaban)}</strong> ya estaban (de ${fmtNum(totales.leidos)} leídos).`
-      : `Importación terminada (${fmtNum(totales.archivos)} archivo${totales.archivos === 1 ? '' : 's'}).`;
+      ? `Carga completa: se agregaron <strong>${fmtNum(totales.nuevos)}</strong> registros nuevos, <strong>${fmtNum(totales.actualizados)}</strong> actualizados y <strong>${fmtNum(totales.yaEstaban)}</strong> ya estaban (de ${fmtNum(totales.leidos)} leídos).${linksHtml}`
+      : `Importación terminada (${fmtNum(totales.archivos)} archivo${totales.archivos === 1 ? '' : 's'}).${linksHtml}`;
     resumenLote(textoFin, totales.errores ? 'neutral' : 'ok');
     estado('Importación terminada.');
     cargarUltimasImportaciones().catch(() => {});
@@ -633,17 +762,32 @@ function enlazar() {
   if (drop) {
     ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => {
       e.preventDefault();
-      drop.classList.add('border-slate-500');
+      drop.classList.add('border-blue-500', 'bg-blue-50/70', 'dark:bg-blue-950/30');
     }));
     ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => {
       e.preventDefault();
-      drop.classList.remove('border-slate-500');
+      drop.classList.remove('border-blue-500', 'bg-blue-50/70', 'dark:bg-blue-950/30');
     }));
     drop.addEventListener('drop', (e) => {
       const soltados = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
       if (soltados.length) agregarArchivos(soltados);
     });
   }
+  const modBtns = document.querySelectorAll('#impModuloRapido [data-mod-rapido]');
+  modBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      moduloPreseleccionado = b.getAttribute('data-mod-rapido') || '';
+      modBtns.forEach((other) => {
+        const activo = (other.getAttribute('data-mod-rapido') || '') === moduloPreseleccionado;
+        other.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        other.className = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ' + (
+          activo
+            ? 'border-blue-600 bg-blue-600 text-white'
+            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
+        );
+      });
+    });
+  });
   $('impLimpiar')?.addEventListener('click', () => { archivos = []; estado(''); resumenLote(''); ocultarProgreso(); render(); });
   $('impIniciar')?.addEventListener('click', () => { iniciar().catch((err) => estado('No se pudo preparar la importación: ' + err.message)); });
   document.querySelectorAll('[data-deshacer]').forEach((btn) => {

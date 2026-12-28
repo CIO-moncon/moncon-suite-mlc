@@ -18,7 +18,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
 import {
   METRICAS_TENDENCIA,
   leerCsvTendencia,

@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { fechaExcelAIso } from './fechas-excel.js?v=2026-12-26by';
-import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-26bx';
+import { indiceColumnasCiclos } from './importar-detector.js?v=2026-12-28a';
 import {
   llaveCiclos,
   normalizarFechaIso,
@@ -17,6 +17,19 @@ import {
 } from './import-incremental-core.js?v=2026-12-28c';
 
 const HOJAS_OMITIDAS = new Set(['Consolidado', 'Apilar', 'Export SAP', 'Equipos Criticos', '16 prueba', '30 e']);
+const RE_HOJA_SEMANA_CICLOS = /^(?:(?:sem(?:ana)?\.?|pms|s)\s*)?(\d{1,2})(?:-\d{4})?$/i;
+
+/**
+ * Normaliza variantes de código MH ("MH-2705", "MH 2705", "MH2705 - CHANCADOR") → "MH2705".
+ * Si no coincide con el patrón MH, conserva el texto original para que esMhValido lo rechace.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+function normalizarEquipoCiclos(raw) {
+  const s = String(raw == null ? '' : raw).trim().toUpperCase();
+  const m = s.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
+  return m ? `MH${m[1]}` : s;
+}
 
 /**
  * Fecha de una celda de Ciclos → `YYYY-MM-DD` ('' si no es fecha).
@@ -49,8 +62,11 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
     });
   }
 
-  const targetSheets = sheetNames.filter((name) => /^\d{1,2}$/.test(String(name).trim()));
+  const targetSheets = sheetNames.filter((name) => RE_HOJA_SEMANA_CICLOS.test(String(name).trim()));
   const sheetsToParse = targetSheets.length > 0 ? targetSheets : sheetNames;
+  const fallbackSheets = targetSheets.length > 0
+    ? sheetNames.filter((name) => !targetSheets.includes(name) && !HOJAS_OMITIDAS.has(name))
+    : [];
 
   const items = [];
   const resumenPorEquipo = {};
@@ -58,102 +74,112 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
   let skippedNonMh = 0;
   let hojasConEncabezado = 0;
 
-  for (const sheetName of sheetsToParse) {
-    if (HOJAS_OMITIDAS.has(sheetName)) continue;
-    const rows = sheets[sheetName] || [];
+  const procesarListaHojas = (listaHojas) => {
+    for (const sheetName of listaHojas) {
+      if (HOJAS_OMITIDAS.has(sheetName)) continue;
+      const rows = sheets[sheetName] || [];
 
-    let headerIdx = -1;
-    let colIdx = {};
-    for (let i = 0; i < Math.min(rows.length, 25); i++) {
-      const idx = indiceColumnasCiclos(rows[i]);
-      if (idx) {
-        headerIdx = i;
-        colIdx = idx;
-        break;
+      let headerIdx = -1;
+      let colIdx = {};
+      for (let i = 0; i < Math.min(rows.length, 40); i++) {
+        const idx = indiceColumnasCiclos(rows[i]);
+        if (idx) {
+          headerIdx = i;
+          colIdx = idx;
+          break;
+        }
       }
-    }
-    if (headerIdx === -1) continue;
-    hojasConEncabezado += 1;
-    if (colIdx.fechaEjec === undefined) {
-      avisos.push(`La hoja "${sheetName}" no tiene la columna "Fecha Ejecución": se usó la fecha programada.`);
-    }
-
-    for (let i = headerIdx + 1; i < rows.length; i++) {
-      const row = rows[i] || [];
-      const eq = String(row[colIdx.equipo] || '').trim().toUpperCase();
-      if (!esMhValido(eq)) {
-        if (eq) skippedNonMh++;
-        continue;
+      if (headerIdx === -1) continue;
+      hojasConEncabezado += 1;
+      if (colIdx.fechaEjec === undefined) {
+        avisos.push(`La hoja "${sheetName}" no tiene la columna "Fecha Ejecución": se usó la fecha programada.`);
       }
 
-      const om = String(row[colIdx.om] == null ? '' : row[colIdx.om]).trim();
-      const act = String(row[colIdx.actividad] || '').trim();
-      const area = resolverArea(eq, String(row[colIdx.area] || '').trim());
-      const celda = (nombre) => (colIdx[nombre] === undefined ? undefined : row[colIdx[nombre]]);
-      const conDato = (v) => v !== undefined && v !== null && String(v).replace(/[\s\u00a0]/g, '') !== '';
-      const turnoRaw = celda('turno');
-      const tipoRaw = celda('tipo');
-      const motRaw = celda('motivo');
-      const realRaw = celda('realizado');
-      const turno = conDato(turnoRaw) ? String(turnoRaw).trim() : 'D';
-      const tipo = conDato(tipoRaw) ? String(tipoRaw).trim() : 'Programada';
-      const mot = conDato(motRaw) ? String(motRaw).trim() : '';
-      const realizado = (realRaw === true || realRaw === 1 || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
+      const mSem = String(sheetName).trim().match(RE_HOJA_SEMANA_CICLOS);
+      const sem = (mSem ? mSem[1] : String(sheetName).trim()).padStart(2, '0');
 
-      const fProgr = fechaCeldaCiclos(row[colIdx.fechaProg], opcionesFecha);
-      const fEjec = fechaCeldaCiclos(row[colIdx.fechaEjec], opcionesFecha);
-      const sem = String(sheetName).trim().padStart(2, '0');
-      const fechaIso = normalizarFechaIso(fEjec || fProgr).slice(0, 10);
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i] || [];
+        const eq = normalizarEquipoCiclos(row[colIdx.equipo]);
+        if (!esMhValido(eq)) {
+          if (eq) skippedNonMh++;
+          continue;
+        }
 
-      const rec = {
-        s: sem,
-        fp: fProgr,
-        a: area,
-        e: eq,
-        om,
-        ac: act,
-        t: turno,
-        tp: tipo,
-        r: realizado,
-        fe: fEjec,
-        fechaIso,
-        m: mot,
-        c: critSet.has(eq) ? 1 : 0
-      };
+        const om = String(row[colIdx.om] == null ? '' : row[colIdx.om]).trim();
+        const act = String(row[colIdx.actividad] || '').trim();
+        const area = resolverArea(eq, String(row[colIdx.area] || '').trim());
+        const celda = (nombre) => (colIdx[nombre] === undefined ? undefined : row[colIdx[nombre]]);
+        const conDato = (v) => v !== undefined && v !== null && String(v).replace(/[\s\u00a0]/g, '') !== '';
+        const turnoRaw = celda('turno');
+        const tipoRaw = celda('tipo');
+        const motRaw = celda('motivo');
+        const realRaw = celda('realizado');
+        const turno = conDato(turnoRaw) ? String(turnoRaw).trim() : 'D';
+        const tipo = conDato(tipoRaw) ? String(tipoRaw).trim() : 'Programada';
+        const mot = conDato(motRaw) ? String(motRaw).trim() : '';
+        const realizado = (realRaw === true || realRaw === 1 || String(realRaw).trim().toLowerCase() === 'true' || String(realRaw).trim() === '1') ? 1 : 0;
 
-      // Registro existente: solo lo que trae la planilla. Una celda vacía (o una
-      // planilla sin la hoja "Equipos Criticos") no pisa r, t, tp, m ni c con los
-      // valores por defecto que sí lleva una fila nueva.
-      const soloExcel = { ...rec };
-      if (!conDato(turnoRaw)) delete soloExcel.t;
-      if (!conDato(tipoRaw)) delete soloExcel.tp;
-      if (!conDato(motRaw)) delete soloExcel.m;
-      if (!conDato(realRaw)) delete soloExcel.r;
-      if (!tieneHojaCriticos) delete soloExcel.c;
+        const fProgr = fechaCeldaCiclos(row[colIdx.fechaProg], opcionesFecha);
+        const fEjec = fechaCeldaCiclos(row[colIdx.fechaEjec], opcionesFecha);
+        const fechaIso = normalizarFechaIso(fEjec || fProgr).slice(0, 10);
 
-      // La llave sigue siendo MH + (fecha de ejecución o programada) + OM + actividad, igual
-      // que las guardadas. Si la OM ya está guardada con su fecha PROGRAMADA (antes de
-      // ejecutarse), esa llave se ofrece como alternativa y se actualiza ese registro.
-      const llave = llaveCiclos(rec);
-      const llaveProgramada = fEjec && fProgr && fEjec !== fProgr ? llaveCiclos({ ...rec, fechaIso: fProgr, fe: '' }) : '';
-      items.push({
-        llave,
-        registro: rec,
-        cambiosContra: () => soloExcel,
-        ...(llaveProgramada && llaveProgramada !== llave ? { llavesAlternativas: [llaveProgramada] } : {})
-      });
+        const rec = {
+          s: sem,
+          fp: fProgr,
+          a: area,
+          e: eq,
+          om,
+          ac: act,
+          t: turno,
+          tp: tipo,
+          r: realizado,
+          fe: fEjec,
+          fechaIso,
+          m: mot,
+          c: critSet.has(eq) ? 1 : 0
+        };
 
-      if (realizado === 1 && fechaIso) {
-        const prev = resumenPorEquipo[eq];
-        if (!prev || fechaIso > (prev.ultimaMedicion || '')) {
-          resumenPorEquipo[eq] = construirResumenEquipoPatch(eq, {
-            ultimaMedicion: fechaIso,
-            ultimaOm: om || undefined,
-            estadoCiclo: 'DENTRO_CICLO'
-          }, prev || {});
+        // Registro existente: solo lo que trae la planilla. Una celda vacía (o una
+        // planilla sin la hoja "Equipos Criticos") no pisa r, t, tp, m ni c con los
+        // valores por defecto que sí lleva una fila nueva.
+        const soloExcel = { ...rec };
+        if (!conDato(turnoRaw)) delete soloExcel.t;
+        if (!conDato(tipoRaw)) delete soloExcel.tp;
+        if (!conDato(motRaw)) delete soloExcel.m;
+        if (!conDato(realRaw)) delete soloExcel.r;
+        if (!tieneHojaCriticos) delete soloExcel.c;
+
+        // La llave sigue siendo MH + (fecha de ejecución o programada) + OM + actividad, igual
+        // que las guardadas. Si la OM ya está guardada con su fecha PROGRAMADA (antes de
+        // ejecutarse), esa llave se ofrece como alternativa y se actualiza ese registro.
+        const llave = llaveCiclos(rec);
+        const llaveProgramada = fEjec && fProgr && fEjec !== fProgr ? llaveCiclos({ ...rec, fechaIso: fProgr, fe: '' }) : '';
+        items.push({
+          llave,
+          registro: rec,
+          cambiosContra: () => soloExcel,
+          ...(llaveProgramada && llaveProgramada !== llave ? { llavesAlternativas: [llaveProgramada] } : {})
+        });
+
+        if (realizado === 1 && fechaIso) {
+          const prev = resumenPorEquipo[eq];
+          if (!prev || fechaIso > (prev.ultimaMedicion || '')) {
+            resumenPorEquipo[eq] = construirResumenEquipoPatch(eq, {
+              ultimaMedicion: fechaIso,
+              ultimaOm: om || undefined,
+              estadoCiclo: 'DENTRO_CICLO'
+            }, prev || {});
+          }
         }
       }
     }
+  };
+
+  procesarListaHojas(sheetsToParse);
+  // Si las hojas numéricas/semanales no arrojaron registros, intentar con las demás hojas no omitidas.
+  if (items.length === 0 && fallbackSheets.length > 0) {
+    procesarListaHojas(fallbackSheets);
   }
 
   if (!hojasConEncabezado && sheetsToParse.length) {

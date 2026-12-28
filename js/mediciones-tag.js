@@ -1616,7 +1616,7 @@ function paraGuardar(b) {
 async function leerArchivoMediciones(file) {
   let mh = mhDeNombreArchivo(file.name);
   const allBlocks = [];
-  if (/\.(xlsx|xls)$/i.test(file.name)) {
+  if (/\.(xlsx|xls|xlsm)$/i.test(file.name)) {
     const buf = await file.arrayBuffer();
     const wb = await leerLibroExcel(buf, { cellDates: false });
     wb.SheetNames.forEach((sheetName) => {
@@ -1783,7 +1783,7 @@ async function handleCsvImport(e) {
 
     const allBlocks = [];
     try {
-      if (/\.(xlsx|xls)$/i.test(file.name)) {
+      if (/\.(xlsx|xls|xlsm)$/i.test(file.name)) {
         try {
           await ensureXLSX();
         } catch {

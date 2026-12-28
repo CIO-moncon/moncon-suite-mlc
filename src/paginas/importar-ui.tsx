@@ -33,6 +33,22 @@ const GUIA: [string, string, string, string][] = [
 
 const DESHACER: [string, string][] = [['ciclos', 'Ciclos'], ['sap', 'Control SAP'], ['aceite', 'Análisis de aceite'], ['dynamox', 'Sensores Dynamox']];
 
+const DESTINOS_RAPIDOS: [string, string, string][] = [
+  ['', 'Auto-detectar', 'fa-wand-magic-sparkles'],
+  ['ciclos', 'Ciclos', 'fa-calendar-check'],
+  ['sap', 'Control SAP', 'fa-clipboard-list'],
+  ['aceite', 'Aceite', 'fa-oil-can'],
+  ['dynamox', 'Dynamox', 'fa-wave-square'],
+  ['hallazgos', 'Hallazgos', 'fa-triangle-exclamation'],
+  ['mediciones', 'Mediciones TAG', 'fa-gauge-high'],
+];
+
+const PASOS: [string, string, string][] = [
+  ['1', 'Sube tus archivos', 'Arrastra uno o varios Excel/CSV'],
+  ['2', 'Revisa el módulo', 'Verifica destino, filas y columnas'],
+  ['3', 'Confirma y guarda', 'Solo agrega nuevos y cambios reales'],
+];
+
 function Cabeza({ cols }: { cols: ReactNode[] }) {
   return (
     <TableHead>
@@ -56,11 +72,53 @@ function Importar() {
       />
 
       <main id="trMain" className={cx(ANCHO, 'mx-auto w-full flex-1 space-y-5 px-4 py-6 lg:px-8')}>
-        <Card className="space-y-3 p-5" data-roles="administrador,analista">
-          <label id="impDrop" htmlFor="impFiles" className="tr-soltar flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-6 py-10 text-center transition hover:border-gray-400 dark:border-gray-700 dark:hover:border-gray-500">
-            <Ico n="fa-file-arrow-up" className="text-2xl text-gray-500 dark:text-gray-400" />
-            <span className="text-sm font-medium text-gray-900 dark:text-gray-50">Arrastra aquí tus Excel o toca para elegirlos</span>
-            <span className="text-xs text-gray-600 dark:text-gray-400">Ciclos, Control SAP, Aceite, Dynamox (Excel y CSV de tendencias), Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
+        <Card className="space-y-4 p-5" data-roles="administrador,analista">
+          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Pasos de importación">
+            {PASOS.map(([num, tit, desc]) => (
+              <li key={num} className="flex items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900/50">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">{num}</span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-gray-900 dark:text-gray-50">{tit}</div>
+                  <div className="truncate text-[11px] text-gray-600 dark:text-gray-400">{desc}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="space-y-1.5">
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">Destino antes de subir (opcional)</span>
+            <div id="impModuloRapido" className="flex flex-wrap gap-1.5" role="group" aria-label="Pre-seleccionar módulo de destino">
+              {DESTINOS_RAPIDOS.map(([val, label, ico]) => (
+                <button
+                  key={val || 'auto'}
+                  type="button"
+                  data-mod-rapido={val}
+                  aria-pressed={val === '' ? 'true' : 'false'}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                    val === ''
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800'
+                  )}
+                >
+                  <Ico n={ico} className="text-[11px]" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label id="impDrop" htmlFor="impFiles" className="tr-soltar flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50/60 px-6 py-9 text-center transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-gray-700 dark:bg-gray-900/30 dark:hover:border-blue-500 dark:hover:bg-blue-950/20">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
+              <Ico n="fa-file-arrow-up" className="text-xl" />
+            </span>
+            <span className="text-sm font-semibold text-gray-900 dark:text-gray-50">Arrastra aquí tus Excel o CSV, o pulsa para elegirlos</span>
+            <span className="max-w-xl text-xs text-gray-600 dark:text-gray-400">Ciclos, Control SAP, Aceite, Dynamox (Excel y CSV de tendencias), Hallazgos y Mediciones TAG. Puedes subir varios a la vez.</span>
+            <span className={cx(buttonVariants({ variant: 'primary' }), 'mt-1 py-1.5 text-xs')}>
+              <Ico n="fa-folder-open" className="mr-1.5" />
+              Elegir archivos Excel / CSV
+            </span>
+            <span className="text-[11px] text-gray-500 dark:text-gray-400">Formatos soportados: .xlsx · .xls · .xlsm · .csv</span>
           </label>
           <input id="impFiles" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv" className="sr-only" />
           <p id="impEstado" className="text-xs text-gray-600 dark:text-gray-400" role="status" aria-live="polite"></p>
@@ -96,24 +154,39 @@ function Importar() {
           </TableRoot>
         </Card>
 
-        <Card className="space-y-3 p-5" aria-labelledby="guiaTitulo" role="region">
-          <TituloTarjeta id="guiaTitulo" icono="fa-table" titulo="Qué subir, siempre los mismos archivos"
-            descripcion="Cada archivo se reconoce por sus columnas. Si cambias el formato de origen, deja de reconocerse." />
-          <TableRoot {...desplazable('Qué subir')}>
-            <Table className="tr-tabla text-xs">
-              <Cabeza cols={['Módulo', 'Archivo', 'Columnas con que se reconoce', 'Cada cuánto']} />
-              <tbody className="divide-y divide-gray-200 text-gray-700 dark:divide-gray-800 dark:text-gray-300">
-                {GUIA.map(([m, a, c, f]) => (
-                  <tr key={m}>
-                    <td className={cx(td, 'font-medium text-gray-900 dark:text-gray-50 whitespace-nowrap')}>{m}</td>
-                    <td className={td}>{a}</td>
-                    <td className={td}>{c}</td>
-                    <td className={cx(td, 'whitespace-nowrap')}>{f}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableRoot>
+        <Card className="p-0 overflow-hidden" aria-labelledby="guiaTitulo" role="region">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50 dark:hover:bg-gray-900/40">
+              <div>
+                <h2 id="guiaTitulo" className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-50">
+                  <Ico n="fa-table" className="text-gray-500 dark:text-gray-400" />
+                  Qué subir, siempre los mismos archivos
+                </h2>
+                <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">Referencia rápida de columnas con las que se reconoce cada módulo.</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">
+                <span>Ver guía</span>
+                <Ico n="fa-chevron-down" className="transition group-open:rotate-180" />
+              </span>
+            </summary>
+            <div className="border-t border-gray-200 px-5 py-4 dark:border-gray-800">
+              <TableRoot {...desplazable('Qué subir')}>
+                <Table className="tr-tabla text-xs">
+                  <Cabeza cols={['Módulo', 'Archivo', 'Columnas con que se reconoce', 'Cada cuánto']} />
+                  <tbody className="divide-y divide-gray-200 text-gray-700 dark:divide-gray-800 dark:text-gray-300">
+                    {GUIA.map(([m, a, c, f]) => (
+                      <tr key={m}>
+                        <td className={cx(td, 'font-medium text-gray-900 dark:text-gray-50 whitespace-nowrap')}>{m}</td>
+                        <td className={td}>{a}</td>
+                        <td className={td}>{c}</td>
+                        <td className={cx(td, 'whitespace-nowrap')}>{f}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </TableRoot>
+            </div>
+          </details>
         </Card>
 
         <Card id="tendSeccion" className="space-y-3 p-5" data-roles="administrador,analista" aria-labelledby="tendTitulo" role="region">

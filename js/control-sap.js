@@ -27,7 +27,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
@@ -704,7 +704,7 @@ function updateSavedMappingIndicator() {
 function findHeaderRowIndex(matrix) {
   let bestIdx = 0;
   let bestScore = -1;
-  const maxScan = Math.min(matrix.length, 10);
+  const maxScan = Math.min(matrix.length, 40);
   const allAliases = new Set(MAPPING_FIELDS.flatMap((f) => f.aliases));
 
   for (let i = 0; i < maxScan; i++) {
@@ -725,6 +725,47 @@ function findHeaderRowIndex(matrix) {
     }
   }
   return bestIdx;
+}
+
+function seleccionarMejorHojaSap(parsed) {
+  const names = (parsed && Array.isArray(parsed.sheetNames)) ? parsed.sheetNames : [];
+  const sheets = (parsed && parsed.sheets) || {};
+  const allAliases = new Set(MAPPING_FIELDS.flatMap((f) => f.aliases));
+  let bestName = '';
+  let bestMatrix = [];
+  let bestScore = -1;
+  let fallbackName = '';
+  let fallbackMatrix = [];
+
+  for (const name of names) {
+    const matrix = Array.isArray(sheets[name]) ? sheets[name] : [];
+    const nonEmptyRows = matrix.filter((r) => Array.isArray(r) && r.some((c) => String(c == null ? '' : c).trim() !== ''));
+    if (nonEmptyRows.length >= 2 && !fallbackName) {
+      fallbackName = name;
+      fallbackMatrix = matrix;
+    }
+    if (matrix.length < 2) continue;
+    let sheetScore = 0;
+    const scan = Math.min(matrix.length, 40);
+    for (let i = 0; i < scan; i++) {
+      const row = Array.isArray(matrix[i]) ? matrix[i] : [];
+      let rowScore = 0;
+      row.forEach((cell) => {
+        const tok = normalizeToken(cell);
+        if (!tok) return;
+        if (allAliases.has(tok)) rowScore += 3;
+        else if (Array.from(allAliases).some((al) => al.length >= 4 && tok.includes(al))) rowScore += 1;
+      });
+      if (rowScore > sheetScore) sheetScore = rowScore;
+    }
+    if (sheetScore > bestScore && nonEmptyRows.length >= 2) {
+      bestScore = sheetScore;
+      bestName = name;
+      bestMatrix = matrix;
+    }
+  }
+  if (bestScore > 0 && bestName) return { sheetName: bestName, matrix: bestMatrix };
+  return { sheetName: fallbackName || names[0] || '', matrix: fallbackMatrix.length ? fallbackMatrix : (sheets[names[0]] || []) };
 }
 
 function autoDetectMapping(headers) {
@@ -843,15 +884,15 @@ async function handleExcelFile(file) {
       return;
     }
 
-    const sheetName = parsed.sheetNames[0];
+    const { sheetName, matrix } = seleccionarMejorHojaSap(parsed);
     if (!sheetName) {
       toast('El archivo no contiene hojas válidas.', 'error');
       return;
     }
 
-    const matrix = parsed.sheets[sheetName] || [];
     if (!matrix || matrix.length < 2) {
-      toast('El archivo Excel no tiene suficientes filas para importar.', 'warning');
+      const totalHojas = (parsed.sheetNames || []).length;
+      toast(`No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`, 'warning');
       return;
     }
 

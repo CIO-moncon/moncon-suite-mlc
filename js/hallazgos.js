@@ -2268,8 +2268,64 @@ function handleImportFile(event) {
         const data = new Uint8Array(e.target.result);
         await ensureXLSX();
         const wb = await leerLibroExcel(e.target.result, { type: 'array', cellDates: true });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        const normHdr = (v) => String(v == null ? '' : v)
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase().replace(/[^a-z0-9]/g, '');
+        const H_ALIAS = {
+          equipo: ['equipo', 'tagequipo', 'tag', 'mh', 'codigoequipo'],
+          descripcion: ['descripcion', 'hallazgo', 'detalle', 'observacion', 'observaciones', 'sintoma'],
+          area: ['area', 'sector', 'subarea'],
+          componente: ['componente', 'punto', 'puntomedicion', 'elemento'],
+          tecnica: ['tecnica', 'especialidad', 'metodo'],
+          origen: ['origen', 'fuente'],
+          severidad: ['severidad', 'criticidad', 'prioridad'],
+          aviso: ['avisosap', 'aviso', 'nroaviso', 'naviso', 'orden'],
+          fechaDeteccion: ['fechadeteccion', 'fecha', 'fechahallazgo', 'fechamedicion'],
+          freqDias: ['frecuenciadias', 'frecuencia', 'diasciclo'],
+          proximoSeg: ['proximoseguimiento', 'fechaseguimiento', 'proxseg'],
+          accion: ['accionrecomendada', 'accion', 'recomendacion', 'accioncorrectiva'],
+          estado: ['estado', 'estatus', 'condicion'],
+          fechaResuelto: ['fecharesuelto', 'fechacierre', 'fecharesolucion'],
+          notaCierre: ['notacierre', 'observacioncierre', 'comentario']
+        };
+        const allHAlias = new Set(Object.values(H_ALIAS).flat());
+
+        // Elegir la hoja con más encabezados de hallazgos (o la primera con >=2 filas no vacías)
+        let bestMatrix = [];
+        let bestHeaderIdx = 0;
+        let bestScore = -1;
+        let fallbackMatrix = [];
+        for (const sName of wb.SheetNames || []) {
+          const wsTry = wb.Sheets[sName];
+          if (!wsTry) continue;
+          const m = XLSX.utils.sheet_to_json(wsTry, { header: 1, defval: '' });
+          const nonEmpty = m.filter((row) => Array.isArray(row) && row.some((c) => String(c == null ? '' : c).trim() !== ''));
+          if (nonEmpty.length >= 2 && !fallbackMatrix.length) fallbackMatrix = m;
+          for (let i = 0; i < Math.min(m.length, 25); i++) {
+            const row = Array.isArray(m[i]) ? m[i] : [];
+            const toks = row.map(normHdr).filter(Boolean);
+            const score = toks.reduce((acc, t) => acc + (allHAlias.has(t) ? 1 : 0), 0);
+            if (score > bestScore && nonEmpty.length >= 2) {
+              bestScore = score;
+              bestHeaderIdx = i;
+              bestMatrix = m;
+            }
+          }
+        }
+        const matrix = bestMatrix.length ? bestMatrix : fallbackMatrix;
+        if (!matrix.length || matrix.length < 2) {
+          notifyUser('No se encontraron filas con datos en el archivo Excel de hallazgos.', 'warning');
+          return;
+        }
+        const headerToks = (matrix[bestHeaderIdx] || []).map(normHdr);
+        const colIdx = {};
+        Object.entries(H_ALIAS).forEach(([k, aliases]) => {
+          for (const a of aliases) {
+            const idx = headerToks.indexOf(a);
+            if (idx !== -1) { colIdx[k] = idx; break; }
+          }
+        });
+        const getVal = (row, k) => (colIdx[k] !== undefined && row[colIdx[k]] != null ? row[colIdx[k]] : '');
 
         const affected = new Set();
         let added = 0;
@@ -2279,40 +2335,48 @@ function handleImportFile(event) {
         // (llave equipo + fecha de detección + descripción); nunca se sobrescribe uno existente.
         const existingKeys = new Set(findings.map(f => `${f.equipo}|${f.fechaDeteccion}|${f.descripcion}`));
         const existingIds = new Set(findings.map(f => f.id));
-        rows.forEach((r) => {
-          const eq = String(r.Equipo || r.equipo || '').trim().toUpperCase();
-          const desc = String(r.Descripcion || r.descripcion || '').trim();
-          if (!isValidMhCode(eq) || !desc) { skipped++; return; }
+        for (let rIdx = bestHeaderIdx + 1; rIdx < matrix.length; rIdx++) {
+          const r = matrix[rIdx];
+          if (!Array.isArray(r) || r.every((c) => String(c == null ? '' : c).trim() === '')) continue;
+          const eqRaw = String(getVal(r, 'equipo')).trim().toUpperCase();
+          const eqMatch = eqRaw.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
+          const eq = eqMatch ? `MH${eqMatch[1]}` : eqRaw;
+          const desc = String(getVal(r, 'descripcion')).trim();
+          if (!isValidMhCode(eq) || !desc) { skipped++; continue; }
 
           const item = normalizeFinding({
             equipo: eq,
-            area: r.Area || r.area,
-            componente: r.Componente || r.componente,
-            tecnica: r.Tecnica || r.tecnica,
-            origen: r.Origen || r.origen,
-            severidad: r.Severidad || r.severidad,
-            aviso: r.Aviso_SAP || r.aviso_sap,
-            fechaDeteccion: r.Fecha_Deteccion || r.fecha_deteccion,
-            freqDias: r.Frecuencia_Dias || r.frecuencia_dias,
-            proximoSeg: r.Proximo_Seguimiento || r.proximo_seguimiento,
+            area: getVal(r, 'area'),
+            componente: getVal(r, 'componente'),
+            tecnica: getVal(r, 'tecnica'),
+            origen: getVal(r, 'origen'),
+            severidad: getVal(r, 'severidad'),
+            aviso: getVal(r, 'aviso'),
+            fechaDeteccion: getVal(r, 'fechaDeteccion'),
+            freqDias: getVal(r, 'freqDias'),
+            proximoSeg: getVal(r, 'proximoSeg'),
             descripcion: desc,
-            accion: r.Accion_Recomendada || r.accion_recomendada,
-            estado: r.Estado || r.estado,
-            fechaResuelto: r.Fecha_Resuelto || r.fecha_resuelto,
-            notaCierre: r.Nota_Cierre || r.nota_cierre
+            accion: getVal(r, 'accion'),
+            estado: getVal(r, 'estado'),
+            fechaResuelto: getVal(r, 'fechaResuelto'),
+            notaCierre: getVal(r, 'notaCierre')
           });
 
           const key = `${item.equipo}|${item.fechaDeteccion}|${item.descripcion}`;
           // ID determinista: reimportar el mismo Excel genera el mismo ID y no duplica.
           item.id = `H-XLS-${item.equipo}-${String(item.fechaDeteccion || 'SIN-FECHA').replace(/[.#$[\]/]/g, '-')}-${hashCortoDeterminista(key)}`;
-          if (existingKeys.has(key) || existingIds.has(item.id)) { yaExistian++; return; }
+          if (existingKeys.has(key) || existingIds.has(item.id)) { yaExistian++; continue; }
           existingKeys.add(key);
           existingIds.add(item.id);
           findings.unshift(item);
           affected.add(item.equipo);
           added++;
-        });
+        }
 
+        if (added === 0 && yaExistian === 0 && skipped > 0) {
+          notifyUser(`No se encontraron filas válidas en "${file.name}" (${skipped} omitidas: revisa que existan columnas Equipo MH y Descripción).`, 'warning');
+          return;
+        }
         saveFindings();
         populateDatalistAndFilters();
         renderAll();

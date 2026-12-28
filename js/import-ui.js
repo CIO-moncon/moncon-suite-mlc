@@ -41,7 +41,21 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
           <button type="button" id="incPrevClose" class="mp-btn px-2.5 py-1 text-xs" aria-label="Cerrar vista previa">✕</button>
         </div>
         <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-          <div class="rounded-xl border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-3 text-xs font-semibold" role="status">
+          <div class="grid grid-cols-3 gap-2 text-center" role="status">
+            <div class="rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2">
+              <div class="text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">${nuevas.toLocaleString('es-CL')}</div>
+              <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Nuevos</div>
+            </div>
+            <div class="rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
+              <div class="text-lg font-extrabold tabular-nums text-blue-700 dark:text-blue-400">${modificadas.toLocaleString('es-CL')}</div>
+              <div class="text-[11px] font-semibold text-blue-800 dark:text-blue-300">Con cambios</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2">
+              <div class="text-lg font-extrabold tabular-nums text-slate-700 dark:text-slate-300">${yaExistian.toLocaleString('es-CL')}</div>
+              <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Ya existían</div>
+            </div>
+          </div>
+          <div class="rounded-xl border border-[var(--mp-border)] bg-[var(--mp-surface-2)] p-3 text-xs font-semibold">
             ${leidas.toLocaleString('es-CL')} filas leídas:
             <span class="text-[var(--status-ok)] font-bold">${esc(textoResumenImportacion({ nuevas, modificadas, yaExistian }))}</span>.
           </div>
@@ -52,16 +66,18 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
           </p>
 
           ${total === 0 ? `
-            <p class="text-xs text-[var(--mp-text-muted)]">No hay registros nuevos ni cambios. No se realizará ninguna escritura en Firebase.</p>
+            <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Todos los registros leídos (${leidas.toLocaleString('es-CL')}) ya están actualizados en la base. No se requiere guardar cambios.</p>
           ` : ''}
         </div>
         <div class="px-5 py-3 border-t border-[var(--mp-border)] flex items-center justify-end gap-2">
-          <button type="button" id="incPrevCancel" class="mp-btn px-3 py-1.5 text-xs">Cancelar</button>
           ${total > 0 ? `
+            <button type="button" id="incPrevCancel" class="mp-btn px-3 py-1.5 text-xs">Cancelar</button>
             <button type="button" id="incPrevConfirm" class="mp-btn mp-btn--primary px-4 py-1.5 text-xs font-bold">
               Guardar ${nuevas.toLocaleString('es-CL')} nuevo(s) y ${modificadas.toLocaleString('es-CL')} con cambios
             </button>
-          ` : ''}
+          ` : `
+            <button type="button" id="incPrevCancel" class="mp-btn mp-btn--primary px-4 py-1.5 text-xs font-bold">Entendido</button>
+          `}
         </div>
       </div>
     `;
@@ -70,7 +86,7 @@ export function confirmarVistaPreviaIncremental({ moduloLabel, fileName, diff })
 
     const close = (accepted) => {
       modal.remove();
-      avisarFase(accepted ? 'confirmado' : 'cancelado', { sinCambios: total === 0 });
+      avisarFase(accepted ? 'confirmado' : 'cancelado', { sinCambios: total === 0, leidos: leidas, yaExistian });
       resolve(accepted);
     };
 

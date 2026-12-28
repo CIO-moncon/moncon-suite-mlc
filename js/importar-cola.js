@@ -7,7 +7,7 @@
 // con la lógica de siempre (vista previa, campos cambiados, deshacer).
 // ============================================================================
 
-import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-26bx';
+import { MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28a';
 
 const DB_NAME = 'moncon_importar';
 const STORE = 'cola';
@@ -90,13 +90,30 @@ function seguirFasesGenericas(modulo, nombre) {
     const d = ev.detail || {};
     clearTimeout(espera);
     if (d.fase === 'vista-previa') { fase = 'vista'; prog('paso', { texto: 'Revisa la vista previa y confirma.', fraccion: 0.5 }); }
-    else if (d.fase === 'cancelado') terminar('cancelado', { texto: d.sinCambios ? 'No había datos nuevos ni cambios.' : 'Cancelado: no se guardó nada.' });
+    else if (d.fase === 'cancelado') {
+      if (d.sinCambios) {
+        terminar('terminar', {
+          resumen: {
+            leidos: Number(d.leidos || 0),
+            nuevos: 0,
+            actualizados: 0,
+            yaEstaban: Number(d.yaExistian || d.leidos || 0),
+            sinCambios: true,
+            texto: 'Ya estaba al día (sin datos nuevos ni cambios).'
+          }
+        });
+      } else {
+        terminar('cancelado', { texto: 'Cancelado: no se guardó nada.' });
+      }
+    }
     else if (d.fase === 'confirmado' || d.fase === 'guardando') { fase = 'guardando'; prog('paso', { texto: 'Guardando en la base…', fraccion: 0.75 }); }
     else if (d.fase === 'guardado') terminar('terminar', { resumen: d.resumen || {} });
     else if (d.fase === 'error') terminar('error', { texto: d.texto || 'No se pudo importar.' });
   });
   // Módulos que terminan con un aviso (Hallazgos) o que se detienen antes de la
   // vista previa (archivo repetido, sin filas): el aviso cierra la barra.
+  // Se ignoran avisos informativos intermedios (ej. "se usó la fecha programada")
+  // para no abortar la importación antes de que abra la vista previa.
   const mirarAvisos = (stack) => {
     new MutationObserver((muts) => {
       muts.forEach((m) => m.addedNodes.forEach((n) => {
@@ -104,12 +121,18 @@ function seguirFasesGenericas(modulo, nombre) {
         if (fase !== 'leyendo') return;
         const texto = (n.textContent || '').replace(/\s+/g, ' ').trim();
         if (!texto) return;
+        if (/modo edici[oó]n|se us[oó] la fecha programada|cargando|leyendo/i.test(texto)) return;
+        const clase = String(n.className || '');
+        const esTerminalError = /no se encontraron|no se pudo|el archivo no contiene|ya fue importado|solo lectura|no tiene suficientes filas|sin hojas|sin tablas|sin c[oó]digo mh/i.test(texto);
+        const esTonoAlerta = /\b(error|rose|red|danger|warn|amber)\b/i.test(clase) || /error|no se|inv[aá]lid/i.test(texto);
+        const esFinalExito = /excel importado|importaci[oó]n completada|carga completa|registros nuevos/i.test(texto);
+        if (!esTerminalError && !esFinalExito && !esTonoAlerta) return;
         clearTimeout(espera);
         espera = setTimeout(() => {
           if (fase !== 'leyendo') return;
-          const malo = /error|no se pudo|no tiene|ya fue importado|solo lectura|no hay/i.test(texto);
+          const malo = esTerminalError || (esTonoAlerta && !esFinalExito);
           terminar(malo ? 'error' : 'terminar', malo ? { texto } : { resumen: { texto } });
-        }, 1200);
+        }, 1800);
       }));
     }).observe(stack, { childList: true, subtree: true });
   };
@@ -188,10 +211,15 @@ function esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
 async function esperarSesion(maxMs = 15000) {
   const t0 = Date.now();
   while (Date.now() - t0 < maxMs) {
-    if (window.MonconAuth && window.MonconAuth.user && window.MonconAuth.role) return true;
+    if (window.MonconAuth && window.MonconAuth.user && window.MonconAuth.role) break;
     await esperar(250);
   }
-  return false;
+  const tAuth = Date.now();
+  while (Date.now() - tAuth < 4000) {
+    if (!document.documentElement.classList.contains('auth-pending')) return true;
+    await esperar(150);
+  }
+  return Boolean(window.MonconAuth && window.MonconAuth.user && window.MonconAuth.role);
 }
 
 function banner(texto, pendientes) {

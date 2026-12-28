@@ -77,8 +77,46 @@ const DYN_ALIAS = {
 };
 const HALLAZGOS_COLS = ['area', 'equipo', 'componente', 'tecnica', 'origen', 'severidad', 'avisosap', 'fechadeteccion', 'frecuenciadias', 'proximoseguimiento', 'descripcion', 'accionrecomendada', 'estado', 'fecharesuelto', 'notacierre'];
 
+const RE_HOJA_SEMANA = /^(?:(?:sem(?:ana)?\.?|pms|s)\s*)?\d{1,2}(?:-\d{4})?$/i;
+
 function tieneAlguno(set, lista) {
   return lista.some((a) => set.has(a));
+}
+
+/**
+ * Resume las hojas, filas estimadas y primeros encabezados legibles de un libro
+ * para diagnosticar archivos que no coinciden con ningún módulo.
+ * @param {{ sheetNames?: string[], sheets?: Record<string, any[][]>, sheetRowCounts?: Record<string, number> }} libro
+ * @returns {{ totalFilasEstimadas: number, hojas: Array<{ nombre: string, filas: number, encabezados: string[] }> }}
+ */
+export function resumirContenidoLibro(libro = {}) {
+  const sheetNames = Array.isArray(libro.sheetNames) ? libro.sheetNames : Object.keys(libro.sheets || {});
+  const sheets = libro.sheets || {};
+  const counts = libro.sheetRowCounts || {};
+  const hojas = [];
+  let totalFilasEstimadas = 0;
+
+  sheetNames.forEach((nombre) => {
+    const rows = Array.isArray(sheets[nombre]) ? sheets[nombre] : [];
+    let encabezados = [];
+    for (let i = 0; i < Math.min(rows.length, 25); i++) {
+      const r = Array.isArray(rows[i]) ? rows[i] : [];
+      const textos = r
+        .map((c) => String(c == null ? '' : c).trim())
+        .filter((t) => t && !/^-?\d+(?:[.,]\d+)?$/.test(t));
+      if (textos.length >= 2) {
+        encabezados = textos.slice(0, 6);
+        break;
+      }
+    }
+    const filasReal = Number.isFinite(counts[nombre]) ? Number(counts[nombre]) : Math.max(0, rows.length - 1);
+    if (rows.length > 0 || filasReal > 0) {
+      totalFilasEstimadas += Math.max(0, filasReal);
+      hojas.push({ nombre, filas: Math.max(0, filasReal), encabezados });
+    }
+  });
+
+  return { totalFilasEstimadas, hojas };
 }
 
 /**
@@ -92,14 +130,14 @@ export function detectarTipoExcel(libro = {}) {
   const motivo = {};
   const nota = (m, t) => { if (!motivo[m]) motivo[m] = t; };
 
-  // Nombres de hoja
-  const hojasSemana = sheetNames.filter((n) => /^\d{1,2}$/.test(String(n).trim())).length;
+  // Nombres de hoja (numéricas "50", o "SEM 50", "Semana 50", "PMS50", "PMS50-2026", "S50")
+  const hojasSemana = sheetNames.filter((n) => RE_HOJA_SEMANA.test(String(n).trim())).length;
   if (hojasSemana >= 2) { p.ciclos += 3; nota('ciclos', `${hojasSemana} hojas por semana`); }
   if (sheetNames.some((n) => /equipos\s*criticos|consolidado|export sap/i.test(String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '')))) p.ciclos += 2;
 
   let mejorFilaHallazgos = 0;
   sheetNames.forEach((name) => {
-    const rows = (sheets[name] || []).slice(0, 40);
+    const rows = (sheets[name] || []).slice(0, 80);
     rows.forEach((row) => {
       if (!Array.isArray(row)) return;
       const crudas = row.map((c) => String(c == null ? '' : c).trim());
@@ -109,9 +147,12 @@ export function detectarTipoExcel(libro = {}) {
       // Ciclos: encabezado con Equipo y OM (sin importar mayúsculas, tildes ni espacios)
       if (indiceColumnasCiclos(row)) { p.ciclos += 6; nota('ciclos', 'columnas Equipo y OM'); }
 
-      // Aceite: "FECHA MUESTRA" y parámetros de laboratorio
-      if ([...toks].some((t) => t.includes('fechamuestra'))) { p.aceite += 6; nota('aceite', 'columna Fecha muestra'); }
-      if (tieneAlguno(toks, ['viscosidad', 'iso4406', 'codigoiso', 'tan', 'pqindex', 'pq'])) p.aceite += 1;
+      // Aceite: "FECHA MUESTRA", "FECHA DE MUESTREO", "FECHA TOMA" y parámetros de laboratorio
+      if ([...toks].some((t) => /fechademuestra|fechamuestra|fechademuestreo|fechamuestreo|fechatoma/.test(t))) {
+        p.aceite += 6;
+        nota('aceite', 'columna Fecha muestra');
+      }
+      if (tieneAlguno(toks, ['viscosidad', 'viscosidad40', 'viscosidad100', 'iso4406', 'codigoiso', 'tan', 'pqindex', 'pq', 'ferrocheck', 'fierro', 'silicio'])) p.aceite += 1;
 
       // Mediciones TAG: columnas de vibración mm/s y elemento
       const mms = crudas.filter((c) => /mm\s*\/\s*s/i.test(c)).length;

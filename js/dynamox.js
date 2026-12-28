@@ -25,7 +25,7 @@ import {
   construirResumenEquipoPatch,
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-26dy';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-27tw4';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28a';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -280,7 +280,7 @@ function updateSavedMappingIndicator() {
 function findHeaderRowIndex(matrix) {
   let bestIdx = 0;
   let bestScore = -1;
-  const maxScan = Math.min(matrix.length, 10);
+  const maxScan = Math.min(matrix.length, 40);
   const allAliases = new Set(MAPPING_FIELDS.flatMap((f) => f.aliases));
 
   for (let i = 0; i < maxScan; i++) {
@@ -301,6 +301,52 @@ function findHeaderRowIndex(matrix) {
     }
   }
   return bestIdx;
+}
+
+function seleccionarMejorHojaDynamox(workbook) {
+  const names = (workbook && Array.isArray(workbook.SheetNames)) ? workbook.SheetNames : [];
+  const allAliases = new Set([
+    ...MAPPING_FIELDS.flatMap((f) => f.aliases),
+    'spotid', 'gatewayid', 'batterylevel', 'lastcollectiondate', 'sensorized', 'sensormodel'
+  ]);
+  let bestName = '';
+  let bestMatrix = [];
+  let bestScore = -1;
+  let fallbackName = '';
+  let fallbackMatrix = [];
+
+  for (const name of names) {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) continue;
+    const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+    const nonEmpty = matrix.filter((r) => Array.isArray(r) && r.some((c) => String(c == null ? '' : c).trim() !== ''));
+    if (nonEmpty.length >= 2 && !fallbackName) {
+      fallbackName = name;
+      fallbackMatrix = matrix;
+    }
+    if (matrix.length < 2) continue;
+    let sheetScore = 0;
+    for (let i = 0; i < Math.min(matrix.length, 40); i++) {
+      const row = Array.isArray(matrix[i]) ? matrix[i] : [];
+      let rowScore = 0;
+      row.forEach((cell) => {
+        const tok = normalizeToken(cell);
+        if (!tok) return;
+        if (allAliases.has(tok)) rowScore += 3;
+        else if (Array.from(allAliases).some((al) => al.length >= 4 && tok.includes(al))) rowScore += 1;
+      });
+      if (rowScore > sheetScore) sheetScore = rowScore;
+    }
+    if (sheetScore > bestScore && nonEmpty.length >= 2) {
+      bestScore = sheetScore;
+      bestName = name;
+      bestMatrix = matrix;
+    }
+  }
+  if (bestScore > 0 && bestName) return { sheetName: bestName, matrix: bestMatrix };
+  if (fallbackName) return { sheetName: fallbackName, matrix: fallbackMatrix };
+  const first = names[0] || '';
+  return { sheetName: first, matrix: first ? window.XLSX.utils.sheet_to_json(workbook.Sheets[first], { header: 1, raw: true, defval: '' }) : [] };
 }
 
 function autoDetectMapping(headers) {
@@ -424,10 +470,9 @@ async function readFileAsMatrix(file) {
     cellHTML: false,
     cellNF: false
   });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) return [];
-  const sheet = workbook.Sheets[firstSheetName];
-  return window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+  const { sheetName, matrix } = seleccionarMejorHojaDynamox(workbook);
+  if (!sheetName) return [];
+  return matrix;
 }
 
 function buildPackImportResult(parsedFiles) {
@@ -902,16 +947,14 @@ async function handleExcelFile(file) {
   try {
     const buffer = await file.arrayBuffer();
     const workbook = await leerLibroExcel(buffer, { type: 'array' });
-    const firstSheetName = workbook.SheetNames[0];
-    if (!firstSheetName) {
+    const { sheetName, matrix } = seleccionarMejorHojaDynamox(workbook);
+    if (!sheetName) {
       toast('El archivo no contiene hojas válidas.', 'error');
       return;
     }
-
-    const sheet = workbook.Sheets[firstSheetName];
-    const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
     if (!matrix || matrix.length < 2) {
-      toast('El archivo Excel no tiene suficientes filas para importar.', 'warning');
+      const totalHojas = (workbook.SheetNames || []).length;
+      toast(`No se encontraron filas con datos en el archivo (${totalHojas} hoja${totalHojas === 1 ? '' : 's'} revisada${totalHojas === 1 ? '' : 's'}).`, 'warning');
       return;
     }
 
