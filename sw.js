@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-28r96';
+const CACHE_VERSION = 'moncon-suite-v2026-12-28r97';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -43,7 +43,7 @@ const APP_SHELL_URLS = [
   './js/aceite-ocr.js?v=2026-12-18a',
   './js/aceite-pdf.js?v=2026-12-26a',
   './js/alarmas-isa18.js?v=2026-12-28c',
-  './js/analisis-aceite.js?v=2026-12-28g',
+  './js/analisis-aceite.js?v=2026-12-28h',
   './js/arbol-activos-core.js?v=2026-12-26a',
   './js/arbol-activos.js?v=2026-12-26r31',
   './js/archivos-subidos.js?v=2026-12-28c',
@@ -84,6 +84,7 @@ const APP_SHELL_URLS = [
   './js/hallazgos.js?v=2026-12-28d',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-26a',
+  './js/import-actualizacion-core.js?v=2026-12-28a',
   './js/import-incremental.js?v=2026-12-26dy',
   './js/import-ui.js?v=2026-12-28a',
   './js/importar-cola.js?v=2026-12-28c',
@@ -102,7 +103,7 @@ const APP_SHELL_URLS = [
   './js/libro-excel.js?v=2026-12-28c',
   './js/linea-tiempo-equipo.js?v=2026-12-28a',
   './js/mapa-planta.js?v=2026-12-28b',
-  './js/mediciones-tag.js?v=2026-12-28f',
+  './js/mediciones-tag.js?v=2026-12-28g',
   './js/moncon-cbm-kit.js',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-28b',

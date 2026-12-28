@@ -18,6 +18,12 @@ import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './a
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
+import {
+  extraerMhDeNombreArchivo,
+  normalizarFechaFlexible,
+  fechaOrdenIso,
+  fusionarMedicionTag
+} from './import-actualizacion-core.js?v=2026-12-28a';
 import { extraerFechasMedicionesVib } from './intervenciones-core.js?v=2026-12-28a';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-28a';
 
@@ -1170,7 +1176,14 @@ async function selectEquipo(mh, preferredRecordId = '') {
     const snap = await get(ref(db, `${NODE_TAG}/${clean}`));
     if (currentMh !== clean) return; // el usuario ya cambió de equipo
     const raw = snap.val() || {};
-    historyList = Object.values(raw).filter((x) => x && x.id).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    historyList = Object.values(raw).filter((x) => x && x.id).sort((a, b) => {
+      const fa = fechaOrdenIso(a.fecha);
+      const fb = fechaOrdenIso(b.fecha);
+      if (fa && fb && fa !== fb) return fb.localeCompare(fa);
+      if (fb && !fa) return 1;
+      if (fa && !fb) return -1;
+      return String(b.fecha || '').localeCompare(String(a.fecha || ''));
+    });
   } catch (e) {
     historyList = [];
   }
@@ -1243,48 +1256,10 @@ function normalizeExcelDate(val) {
   if (val === null || val === undefined || val === '') return '';
   // La grilla llega como texto: un serial de Excel ("45503") también es fecha.
   if (typeof val === 'string' && /^\d{5}(\.\d+)?$/.test(val.trim())) val = Number(val.trim());
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
-  }
-  if (typeof val === 'number' && val > 20000 && val < 80000) {
-    if (window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function') {
-      const dc = window.XLSX.SSF.parse_date_code(val);
-      if (dc && dc.y && dc.m && dc.d) {
-        return `${String(dc.y).padStart(4, '0')}-${String(dc.m).padStart(2, '0')}-${String(dc.d).padStart(2, '0')}`;
-      }
-    }
-    const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-    if (!Number.isNaN(d.getTime())) {
-      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-    }
-  }
-  const s = String(val).trim();
-  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)) {
-    const parts = s.slice(0, 10).split(/[-/]/);
-    return `${parts[0]}-${String(Number(parts[1])).padStart(2, '0')}-${String(Number(parts[2])).padStart(2, '0')}`;
-  }
-  const mText = s.match(/^(\d{1,2})[-/.\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[-/.\s]+(\d{2,4})$/);
-  if (mText) {
-    const dd = Number(mText[1]);
-    const mm = MONTH_MAP[mText[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
-    const yyyy = mText[3].length === 2 ? `20${mText[3]}` : mText[3];
-    if (mm && dd >= 1 && dd <= 31) {
-      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-    }
-  }
-  const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
-  if (m) {
-    let dd = Number(m[1]);
-    let mm = Number(m[2]);
-    const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
-    if (mm > 12 && dd <= 12) {
-      const tmp = dd; dd = mm; mm = tmp;
-    }
-    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-    }
-  }
-  return s;
+  const parseDateCode = window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function'
+    ? window.XLSX.SSF.parse_date_code
+    : null;
+  return normalizarFechaFlexible(val, { parseDateCode });
 }
 
 function nextNonEmpty(row, startIdx, maxOffset = 5) {
@@ -1335,7 +1310,7 @@ function classifyColumnType(groupText, labelText) {
 function isHeaderKeyword(cellText) {
   const s = String(cellText || '').trim();
   if (!s || s.length > 45) return false;
-  return /^(item|n°|nro|#|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|equipo|tag|mm\/s|vib.*|vibraci[oó]n|valor(?!es\b).*|global|rms|°c|temp.*|temperatura|cf\+?|ge|l\/a.*|l\/b.*|lado.*|aviso.*|sap|estado|severidad|obs.*|observaciones|esquema|h|v|a)$/i.test(s);
+  return /^(item|n°|nro|#|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|equipo|tag|mm\/s|vib.*|vibraci[oó]n|valor(?!es\b).*|global|rms|°c|temp.*|temperatura|cf\+?|ge|l\/a.*|l\/b.*|l\/d.*|l\/i.*|lado.*|aviso.*|sap|estado|severidad|obs.*|observaciones|esquema|h|v|a)$/i.test(s);
 }
 
 function isTableHeaderRow(row) {
@@ -1360,7 +1335,8 @@ function isSubHeaderRow(row) {
     const v = String(row[c] ?? '').trim();
     if (!v) continue;
     nonEmpty++;
-    if (/^(mm\/s|°c|temp|cf\+?|ge|vib|vel|h|v|a|rms|valor|aviso|obs)/i.test(v)) metricHits++;
+    if (/^(mm\/s|°c|°cel|temp|cf\+?|ge|vib|vel|h|v|a|rms|valor|aviso|obs|l\/[abdi]\b)/i.test(v)
+      || /\b(?:mm\/s|cf\+|°\s*c(?:el[sc]ius)?)\b/i.test(v)) metricHits++;
   }
   return nonEmpty >= 2 && metricHits >= 2;
 }
@@ -1377,9 +1353,20 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
   const blocks = [];
   let cur = null;
   let detectedMh = fallbackMh || '';
+  const fechaDeHoja = (() => {
+    const cand = normalizarFechaFlexible(sheetName);
+    return /^\d{4}-\d{2}-\d{2}$/.test(cand) ? cand : '';
+  })();
+
+  const pushCur = () => {
+    if (cur && (cur.sections.length || cur.fecha || cur.om)) {
+      if (!cur.fecha && fechaDeHoja) cur.fecha = fechaDeHoja;
+      blocks.push(cur);
+    }
+  };
 
   const startNewBlock = () => {
-    if (cur && (cur.sections.length || cur.fecha || cur.om)) blocks.push(cur);
+    pushCur();
     cur = {
       id: `IMP-${Date.now()}-${blocks.length}-${Math.random().toString(36).slice(2, 6)}`,
       equipo: detectedMh || 'MH0000',
@@ -1500,13 +1487,25 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
         }
       }
 
-      const headerRow1 = strRow;
+      let headerRow1 = strRow;
       let headerRow2 = null;
       let dataStart = i + 1;
 
-      if (i + 1 < grid.length && isSubHeaderRow((grid[i + 1] || []).map((c) => String(c ?? '').trim()))) {
-        headerRow2 = (grid[i + 1] || []).map((c) => String(c ?? '').trim());
+      const rowNext1 = i + 1 < grid.length ? (grid[i + 1] || []).map((c) => String(c ?? '').trim()) : null;
+      const rowNext2 = i + 2 < grid.length ? (grid[i + 2] || []).map((c) => String(c ?? '').trim()) : null;
+      if (rowNext1 && isSubHeaderRow(rowNext1)) {
+        headerRow2 = rowNext1;
         dataStart = i + 2;
+      } else if (rowNext1 && rowNext2 && isSubHeaderRow(rowNext2)) {
+        // Cabeceras de 3 filas (ej. pulleys: fila 13 grupo, fila 14 instrumento, fila 15 L/D mm/s · L/I CF+)
+        const maxLen = Math.max(strRow.length, rowNext1.length);
+        headerRow1 = Array.from({ length: maxLen }, (_, idx) => {
+          const a = strRow[idx] || '';
+          const b = rowNext1[idx] || '';
+          return a || b;
+        });
+        headerRow2 = rowNext2;
+        dataStart = i + 3;
       }
 
       // Construir columnas dinámicas exactamente como vienen en el Excel
@@ -1579,6 +1578,21 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
         r++;
       }
 
+      // Detectar código MH desde la columna "Equipo" de la tabla de pulleys (ej. Área=54 | Equipo=2730)
+      if ((!detectedMh || !MH_RE.test(detectedMh)) && dataRows.length > 0) {
+        const eqCol = rawCols.find((c) => /^equipo$/i.test(String(c.label || '').trim()) || /^equipo$/i.test(String(c.group || '').trim()));
+        if (eqCol) {
+          for (const dRow of dataRows) {
+            const valEq = String(dRow[eqCol.key] || '').replace(/\s+/g, '').toUpperCase();
+            const mNumEq = valEq.match(/^(?:MH)?(\d{3,6}[A-Z]?)$/);
+            if (mNumEq) {
+              const candEq = `MH${mNumEq[1]}`;
+              if (MH_RE.test(candEq)) { detectedMh = candEq; break; }
+            }
+          }
+        }
+      }
+
       if (dataRows.length > 0 && rawCols.length >= 2) {
         if (!secTitle) {
           const hasPulleys = rawCols.some((c) => /l\/a|l\/b|elemento|pulley|descanso/i.test(`${c.group} ${c.label}`));
@@ -1601,7 +1615,7 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
     i++;
   }
 
-  if (cur && (cur.sections.length || cur.fecha || cur.om)) blocks.push(cur);
+  pushCur();
   return { blocks, detectedMh };
 }
 
@@ -1618,20 +1632,7 @@ function esNumeroAnioOFechaTag(numStr) {
 }
 
 function mhDeNombreArchivo(nombre, { soloExplicito = false } = {}) {
-  const up = String(nombre || '').toUpperCase();
-  const mFile = up.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
-  if (mFile) {
-    const cand = `MH${mFile[1]}`;
-    if (MH_RE.test(cand)) return cand;
-  }
-  if (soloExplicito) return '';
-  const nums = String(nombre || '').matchAll(/\b(\d{3,6})\b/g);
-  for (const m of nums) {
-    if (esNumeroAnioOFechaTag(m[1])) continue;
-    const cand = `MH${m[1]}`;
-    if (MH_RE.test(cand)) return cand;
-  }
-  return '';
+  return extraerMhDeNombreArchivo(nombre, { soloExplicito, minDigitos: 3 });
 }
 
 /**
@@ -1690,8 +1691,89 @@ function paraGuardar(b) {
   return out;
 }
 
-async function leerArchivoMediciones(file) {
+/** Devuelve la llave real en RTDB si ya existe (actual o antigua por serial de fecha). */
+async function resolverIdExistenteMedicion(mh, b, claves = null) {
+  if (claves) {
+    if (claves.has(b.id)) return b.id;
+    if (b._fechaOriginal) {
+      const idAntiguo = llaveMedicionTag({ ...b, equipo: mh, fecha: b._fechaOriginal });
+      if (idAntiguo !== b.id && claves.has(idAntiguo)) return idAntiguo;
+    }
+    return null;
+  }
+  const snap = await get(ref(db, `${NODE_TAG}/${mh}/${b.id}`));
+  if (snap.exists()) return b.id;
+  if (b._fechaOriginal) {
+    const idAntiguo = llaveMedicionTag({ ...b, equipo: mh, fecha: b._fechaOriginal });
+    if (idAntiguo !== b.id) {
+      const s2 = await get(ref(db, `${NODE_TAG}/${mh}/${idAntiguo}`));
+      if (s2.exists()) return idAntiguo;
+    }
+  }
+  return null;
+}
+
+/**
+ * Para las mediciones cuya llave ya existe, lee solo esas llaves y detecta si
+ * el Excel actualizado trae datos nuevos o completados (ej. S/M → lectura real).
+ * Nunca pisa una lectura numérica guardada con vacío ni S/M.
+ */
+async function prepararActualizacionesMediciones(mh, bloques, existeFlags) {
+  let claves = null;
+  try { claves = new Set(await clavesDelNodo(`${NODE_TAG}/${mh}`)); } catch { /* fallback por llave */ }
+  const actualizados = [];
+  for (let i = 0; i < bloques.length; i++) {
+    if (!existeFlags[i]) continue;
+    const b = bloques[i];
+    const idReal = await resolverIdExistenteMedicion(mh, b, claves);
+    if (!idReal) continue;
+    try {
+      const snap = await get(ref(db, `${NODE_TAG}/${mh}/${idReal}`));
+      if (!snap.exists()) continue;
+      const actual = snap.val();
+      const fusion = fusionarMedicionTag(actual, paraGuardar(b));
+      if (fusion.cambio) {
+        fusion.registro.id = idReal;
+        fusion.registro.updatedAt = Date.now();
+        actualizados.push({ id: idReal, registro: fusion.registro, campos: fusion.camposCambiados });
+      }
+    } catch (err) {
+      console.warn('No se pudo revisar actualización de', mh, idReal, err);
+    }
+  }
+  return actualizados;
+}
+
+/** Refresca los chips de equipos con mediciones cargadas. */
+function cargarChipsEquiposCargados(ultImportMh = '') {
+  clavesDelNodo(NODE_TAG).then((claves) => {
+    const lista = (claves || []).filter((k) => MH_RE.test(k)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    const wrap = $('mtEquiposCargadosWrap');
+    const box = $('mtEquiposCargados');
+    const cnt = $('mtEquiposCargadosCount');
+    if (!wrap || !box || !lista.length) return;
+    if (cnt) cnt.textContent = String(lista.length);
+    box.innerHTML = '';
+    const ordenados = lista.slice().sort((a, b) => (a === ultImportMh ? -1 : b === ultImportMh ? 1 : 0));
+    ordenados.slice(0, 24).forEach((eq) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      const destacado = eq === ultImportMh;
+      chip.className = destacado
+        ? 'px-2 py-0.5 rounded-full border border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-bold mono transition hover:bg-blue-100 dark:hover:bg-blue-900/50'
+        : 'px-2 py-0.5 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 text-[11px] font-semibold mono transition hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300';
+      chip.textContent = eq;
+      chip.title = destacado ? 'Último equipo importado' : `Abrir mediciones de ${eq}`;
+      chip.addEventListener('click', () => selectEquipo(eq));
+      box.appendChild(chip);
+    });
+    wrap.classList.remove('hidden');
+  }).catch(() => {});
+}
+
+async function leerArchivoMediciones(file, fallbackMh = '') {
   // Primero solo MH explícito del nombre de archivo; si no viene, se busca dentro del Excel
+  // (incluyendo la columna Equipo de la tabla de pulleys) y finalmente el nombre numérico,
   // para evitar que un año ("2026-12-28_ruta.xlsx") se confunda con MH2026.
   let mh = mhDeNombreArchivo(file.name, { soloExplicito: true });
   const allBlocks = [];
@@ -1712,6 +1794,7 @@ async function leerArchivoMediciones(file) {
     blocks.forEach((b) => allBlocks.push(b));
   }
   if (!mh) mh = mhDeNombreArchivo(file.name, { soloExplicito: false });
+  if (!mh && fallbackMh && MH_RE.test(fallbackMh)) mh = fallbackMh;
   const conSecciones = allBlocks.filter((b) => b.sections && b.sections.length > 0);
   const conDatos = conSecciones.filter((b) => countNumericValues(b) > 0);
   const bloques = conDatos.length ? conDatos : conSecciones;
@@ -1767,59 +1850,86 @@ async function importarLoteMediciones(files) {
     for (const [mh, m] of porEquipo) {
       const unicos = Array.from(m.values());
       const existe = await existenMediciones(mh, unicos);
-      plan.push({ mh, nuevos: unicos.filter((_, i) => !existe[i]), yaExistian: existe.filter(Boolean).length });
+      const nuevos = unicos.filter((_, i) => !existe[i]);
+      const actualizados = await prepararActualizacionesMediciones(mh, unicos, existe);
+      const yaExistian = unicos.length - nuevos.length - actualizados.length;
+      plan.push({ mh, nuevos, actualizados, yaExistian });
     }
     const totalNuevos = plan.reduce((a, p) => a + p.nuevos.length, 0);
+    const totalActualizados = plan.reduce((a, p) => a + p.actualizados.length, 0);
     const totalExist = plan.reduce((a, p) => a + p.yaExistian, 0);
+    const equiposGuardados = plan.map((p) => p.mh);
+    const ultimo = equiposGuardados[equiposGuardados.length - 1];
+    const esEmbebidoLote = window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
     setLoading(false);
 
-    const detalle = plan.map((p) => `${p.mh}: ${p.nuevos.length} nuevas, ${p.yaExistian} ya estaban`).join('\n');
-    if (totalNuevos === 0) {
-      prog.terminar({ leidos: totalExist, nuevos: 0, unidad: 'mediciones' });
-      notify(`Nada nuevo: las ${totalExist} mediciones ya estaban en la base.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'info');
+    const detalle = plan.map((p) => `${p.mh}: ${p.nuevos.length} nuevas, ${p.actualizados.length} actualizadas, ${p.yaExistian} sin cambios`).join('\n');
+    if (totalNuevos === 0 && totalActualizados === 0) {
+      try {
+        localStorage.setItem('moncon_ultimo_import_mediciones', JSON.stringify({ mh: ultimo, equipos: equiposGuardados, ts: Date.now() }));
+      } catch { /* sin storage */ }
+      prog.terminar({ leidos: totalExist, nuevos: 0, actualizados: 0, yaEstaban: totalExist, unidad: 'mediciones', equipos: equiposGuardados });
+      notify(`Nada nuevo: las ${totalExist} mediciones ya estaban al día en la base.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'info');
+      cargarChipsEquiposCargados(ultimo);
+      if (!esEmbebidoLote && ultimo) {
+        $('mtEquipoInput').value = ultimo;
+        await selectEquipo(ultimo);
+      }
       return;
     }
+    const totalGrabar = totalNuevos + totalActualizados;
     const ui = window.MonconUI;
     const ok = ui && typeof ui.confirm === 'function'
       ? await ui.confirm({
         title: `Carga masiva: ${porEquipo.size} equipos`,
-        message: `Se agregarán ${totalNuevos} mediciones nuevas (${totalExist} ya estaban y no se tocan).\n\n${detalle}${omitidos.length ? `\n\nOmitidos:\n${omitidos.join('\n')}` : ''}`,
-        confirmText: `Agregar ${totalNuevos}`
+        message: `Se agregarán ${totalNuevos} mediciones nuevas y se actualizarán ${totalActualizados} con cambios (${totalExist} sin cambios).\n\n${detalle}${omitidos.length ? `\n\nOmitidos:\n${omitidos.join('\n')}` : ''}`,
+        confirmText: `Guardar ${totalGrabar}`
       })
-      : window.confirm(`Agregar ${totalNuevos} mediciones nuevas de ${porEquipo.size} equipos?`);
+      : window.confirm(`Guardar ${totalNuevos} nuevas y ${totalActualizados} actualizadas de ${porEquipo.size} equipos?`);
     if (!ok) { prog.cancelado(); return; }
 
     setLoading(true, 'Guardando en Firebase...');
-    prog.paso(`Guardando ${totalNuevos.toLocaleString('es-CL')} mediciones…`, 0.85);
+    prog.paso(`Guardando ${totalGrabar.toLocaleString('es-CL')} mediciones…`, 0.85);
     for (const p of plan) {
-      if (!p.nuevos.length) continue;
+      if (!p.nuevos.length && !p.actualizados.length) continue;
       const batch = {};
       p.nuevos.forEach((b) => { batch[b.id] = paraGuardar(b); });
+      p.actualizados.forEach((a) => { batch[a.id] = a.registro; });
       await update(ref(db, `${NODE_TAG}/${p.mh}`), batch);
     }
-    // Anotar cada Excel en "Archivos subidos" con las mediciones nuevas que trajo
+    // Anotar cada Excel en "Archivos subidos" con las mediciones nuevas o actualizadas que trajo
     const porArchivo = new Map();
-    plan.forEach((p) => p.nuevos.forEach((b) => {
-      const nombre = archivoDeBloque.get(`${p.mh}/${b.id}`) || 'archivo';
-      const k = `${nombre}|${p.mh}`;
-      if (!porArchivo.has(k)) porArchivo.set(k, { nombre, mh: p.mh, rutas: [] });
-      porArchivo.get(k).rutas.push(`${NODE_TAG}/${p.mh}/${b.id}`);
-    }));
+    plan.forEach((p) => {
+      p.nuevos.forEach((b) => {
+        const nombre = archivoDeBloque.get(`${p.mh}/${b.id}`) || 'archivo';
+        const k = `${nombre}|${p.mh}`;
+        if (!porArchivo.has(k)) porArchivo.set(k, { nombre, mh: p.mh, rutas: [], act: 0 });
+        porArchivo.get(k).rutas.push(`${NODE_TAG}/${p.mh}/${b.id}`);
+      });
+      p.actualizados.forEach((a) => {
+        const nombre = archivoDeBloque.get(`${p.mh}/${a.id}`) || 'archivo';
+        const k = `${nombre}|${p.mh}`;
+        if (!porArchivo.has(k)) porArchivo.set(k, { nombre, mh: p.mh, rutas: [], act: 0 });
+        porArchivo.get(k).act += 1;
+      });
+    });
     for (const a of porArchivo.values()) {
-      await registrarArchivoSubido({ modulo: 'mediciones_tag', archivoNombre: a.nombre, mh: a.mh, rutas: a.rutas, resumen: `${a.rutas.length} medición(es) nueva(s)` })
+      const partes = [];
+      if (a.rutas.length) partes.push(`${a.rutas.length} nueva(s)`);
+      if (a.act) partes.push(`${a.act} actualizada(s)`);
+      await registrarArchivoSubido({ modulo: 'mediciones_tag', archivoNombre: a.nombre, mh: a.mh, rutas: a.rutas, resumen: partes.join(' · ') || 'actualizado' })
         .catch((err) => console.warn('No se pudo anotar el archivo subido', a.nombre, err));
     }
     const fechas = {};
     plan.forEach((p) => { const f = fechaMasReciente(Array.from(porEquipo.get(p.mh).values())); if (f) fechas[p.mh] = f; });
     await marcarUltimaMedicion(fechas);
-    const equiposGuardados = plan.map((p) => p.mh);
-    const ultimo = equiposGuardados[equiposGuardados.length - 1];
     try {
       localStorage.setItem('moncon_ultimo_import_mediciones', JSON.stringify({ mh: ultimo, equipos: equiposGuardados, ts: Date.now() }));
     } catch { /* sin storage */ }
     setLoading(false);
-    prog.terminar({ leidos: totalNuevos + totalExist, nuevos: totalNuevos, yaEstaban: totalExist, unidad: 'mediciones', equipos: equiposGuardados, extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : '' });
-    notify(`Carga masiva lista: ${totalNuevos} mediciones nuevas en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+    prog.terminar({ leidos: totalNuevos + totalActualizados + totalExist, nuevos: totalNuevos, actualizados: totalActualizados, yaEstaban: totalExist, unidad: 'mediciones', equipos: equiposGuardados, extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : '' });
+    notify(`Carga masiva lista: ${textoResumenImportacion({ nuevas: totalNuevos, modificadas: totalActualizados, yaExistian: totalExist })} en ${porEquipo.size} equipos (${filasTotal} filas leídas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+    cargarChipsEquiposCargados(ultimo);
     $('mtEquipoInput').value = ultimo;
     await selectEquipo(ultimo);
   } catch (err) {
@@ -1850,15 +1960,13 @@ async function handleCsvImport(e) {
   await new Promise((r) => setTimeout(r, 30));
 
   try {
-    // Intentar extraer MH explícito del nombre del archivo; si no viene, se busca dentro del Excel
-    // para evitar confundir un año ("2026-12-28_ruta.xlsx") con MH2026.
-    if (!currentMh || !MH_RE.test(currentMh)) {
-      const mhExp = mhDeNombreArchivo(file.name, { soloExplicito: true });
-      if (mhExp) {
-        currentMh = mhExp;
-        $('mtEquipoInput').value = currentMh;
-      }
-    }
+    // Detectar SIEMPRE el MH propio del archivo primero (para no pisar el equipo que ya esté abierto).
+    // Solo si el archivo no trae ningún MH detectable se usa el equipo seleccionado en pantalla.
+    const fallbackMhPantalla = currentMh && MH_RE.test(currentMh)
+      ? currentMh
+      : (String(($('mtEquipoInput') && $('mtEquipoInput').value) || '').trim().toUpperCase());
+    let fileMh = mhDeNombreArchivo(file.name, { soloExplicito: true });
+    let targetMh = fileMh;
 
     const allBlocks = [];
     try {
@@ -1875,29 +1983,31 @@ async function handleCsvImport(e) {
         wb.SheetNames.forEach((sheetName) => {
           const ws = wb.Sheets[sheetName];
           const grid = sheetToUnmergedGrid(ws);
-          const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, currentMh);
-          if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
-            currentMh = detectedMh;
-            $('mtEquipoInput').value = currentMh;
+          const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, targetMh);
+          if (!targetMh && detectedMh && MH_RE.test(detectedMh)) {
+            targetMh = detectedMh;
           }
           blocks.forEach((b) => allBlocks.push(b));
         });
       } else {
         const text = await file.text();
         const grid = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
-        const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, currentMh);
-        if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
-          currentMh = detectedMh;
-          $('mtEquipoInput').value = currentMh;
+        const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, targetMh);
+        if (!targetMh && detectedMh && MH_RE.test(detectedMh)) {
+          targetMh = detectedMh;
         }
         blocks.forEach((b) => allBlocks.push(b));
       }
-      if (!currentMh || !MH_RE.test(currentMh)) {
+      if (!targetMh || !MH_RE.test(targetMh)) {
         const mhFallback = mhDeNombreArchivo(file.name, { soloExplicito: false });
-        if (mhFallback) {
-          currentMh = mhFallback;
-          $('mtEquipoInput').value = currentMh;
-        }
+        if (mhFallback) targetMh = mhFallback;
+      }
+      if ((!targetMh || !MH_RE.test(targetMh)) && fallbackMhPantalla && MH_RE.test(fallbackMhPantalla)) {
+        targetMh = fallbackMhPantalla;
+      }
+      if (targetMh && MH_RE.test(targetMh)) {
+        currentMh = targetMh;
+        $('mtEquipoInput').value = currentMh;
       }
     } catch (err) {
       console.error('Error leyendo Excel/CSV:', err);
@@ -1927,7 +2037,14 @@ async function handleCsvImport(e) {
       // Llave determinista (MH + fecha + OM + identidad de la tabla): reimportar no duplica
       b.id = llaveMedicionTag(b);
     });
-    validBlocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    validBlocks.sort((a, b) => {
+      const fa = fechaOrdenIso(a.fecha);
+      const fb = fechaOrdenIso(b.fecha);
+      if (fa && fb && fa !== fb) return fb.localeCompare(fa);
+      if (fb && !fa) return 1;
+      if (fa && !fb) return -1;
+      return String(b.fecha || '').localeCompare(String(a.fecha || ''));
+    });
     const bestImportedId = validBlocks[0].id;
 
     // Mostrar en pantalla inmediatamente antes de sincronizar con Firebase
@@ -1938,24 +2055,31 @@ async function handleCsvImport(e) {
     setLoading(true, `Revisando ${validBlocks.length} medición(es) de ${currentMh} en Firebase...`);
     prog.paso(`Comparando ${validBlocks.length.toLocaleString('es-CL')} mediciones de ${currentMh} con la base…`, 0.6);
     try {
-      // Regla de Excel históricos: solo se agregan las mediciones cuya llave no existe.
-      // Se leen solo esas llaves (no el nodo completo) y nunca se sobrescribe una existente.
+      // Regla de Excel históricos: las llaves nuevas se agregan completas; en las
+      // existentes solo se actualizan campos con dato nuevo (nunca borra lecturas).
       const porLlave = new Map();
       validBlocks.forEach((b) => { if (!porLlave.has(b.id)) porLlave.set(b.id, b); });
       const unicos = Array.from(porLlave.values());
       const existe = await existenMediciones(currentMh, unicos);
       const nuevos = unicos.filter((_, idx) => !existe[idx]);
-      const yaExistian = unicos.length - nuevos.length;
-      if (nuevos.length) {
+      const actualizados = await prepararActualizacionesMediciones(currentMh, unicos, existe);
+      const yaExistian = Math.max(0, unicos.length - nuevos.length - actualizados.length);
+      if (nuevos.length || actualizados.length) {
         const batchUpdates = {};
         nuevos.forEach((b) => {
           batchUpdates[b.id] = paraGuardar(b);
         });
+        actualizados.forEach((a) => {
+          batchUpdates[a.id] = a.registro;
+        });
         await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
+        const partes = [];
+        if (nuevos.length) partes.push(`${nuevos.length} nueva(s)`);
+        if (actualizados.length) partes.push(`${actualizados.length} actualizada(s)`);
         await registrarArchivoSubido({
           modulo: 'mediciones_tag', archivoNombre: file.name, mh: currentMh,
           rutas: nuevos.map((b) => `${NODE_TAG}/${currentMh}/${b.id}`),
-          resumen: `${nuevos.length} medición(es) nueva(s)`
+          resumen: partes.join(' · ')
         }).catch((err) => console.warn('No se pudo anotar el archivo subido', file.name, err));
       }
       const fUlt = fechaMasReciente(unicos);
@@ -1963,8 +2087,9 @@ async function handleCsvImport(e) {
       try {
         localStorage.setItem('moncon_ultimo_import_mediciones', JSON.stringify({ mh: currentMh, equipos: [currentMh], ts: Date.now() }));
       } catch { /* sin storage */ }
-      prog.terminar({ leidos: unicos.length, nuevos: nuevos.length, yaEstaban: yaExistian, unidad: 'mediciones', equipos: [currentMh] });
-      notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
+      prog.terminar({ leidos: unicos.length, nuevos: nuevos.length, actualizados: actualizados.length, yaEstaban: yaExistian, unidad: 'mediciones', equipos: [currentMh] });
+      notify(`Importado ${currentMh}: ${textoResumenImportacion({ nuevas: nuevos.length, modificadas: actualizados.length, yaExistian })} (${totalRows} fila(s) leídas).`, 'success');
+      cargarChipsEquiposCargados(currentMh);
       await selectEquipo(currentMh, bestImportedId);
     } catch (err) {
       console.error('Error guardando historial en Firebase:', err);
@@ -2032,30 +2157,7 @@ function initModule() {
     } catch { /* nada */ }
     if (!mhAuto) mhAuto = ultImportMh;
 
-    clavesDelNodo(NODE_TAG).then((claves) => {
-      const lista = (claves || []).filter((k) => MH_RE.test(k)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-      const wrap = $('mtEquiposCargadosWrap');
-      const box = $('mtEquiposCargados');
-      const cnt = $('mtEquiposCargadosCount');
-      if (!wrap || !box || !lista.length) return;
-      if (cnt) cnt.textContent = String(lista.length);
-      box.innerHTML = '';
-      // Mostrar primero el último importado/activo y luego hasta 24 equipos
-      const ordenados = lista.slice().sort((a, b) => (a === ultImportMh ? -1 : b === ultImportMh ? 1 : 0));
-      ordenados.slice(0, 24).forEach((eq) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        const destacado = eq === ultImportMh;
-        chip.className = destacado
-          ? 'px-2 py-0.5 rounded-full border border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-bold mono transition hover:bg-blue-100 dark:hover:bg-blue-900/50'
-          : 'px-2 py-0.5 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 text-[11px] font-semibold mono transition hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300';
-        chip.textContent = eq;
-        chip.title = destacado ? 'Último equipo importado' : `Abrir mediciones de ${eq}`;
-        chip.addEventListener('click', () => selectEquipo(eq));
-        box.appendChild(chip);
-      });
-      wrap.classList.remove('hidden');
-    }).catch(() => {});
+    cargarChipsEquiposCargados(ultImportMh);
 
     if (mhAuto && MH_RE.test(mhAuto)) selectEquipo(mhAuto);
   }

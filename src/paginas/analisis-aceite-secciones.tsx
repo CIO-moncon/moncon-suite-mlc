@@ -93,7 +93,7 @@ export function Contenido() {
           <div id="oilExcelDateSpan" className="text-xs text-gray-700 dark:text-gray-300 font-medium">{' '}
             Rango en Excel: —
           {' '}</div>
-          <select defaultValue="2026" id="oilWindowPreset" className="w-full rounded-lg bg-white dark:bg-gray-950 border border-blue-200 dark:border-blue-400/30 px-2 py-1.5 text-xs font-semibold text-gray-900 dark:text-gray-50">
+          <select defaultValue="12m" id="oilWindowPreset" className="w-full rounded-lg bg-white dark:bg-gray-950 border border-blue-200 dark:border-blue-400/30 px-2 py-1.5 text-xs font-semibold text-gray-900 dark:text-gray-50">
             <option value="2026">Año 2026 (todas las muestras 2026)</option>
             <option value="6m">Últimos 6 meses</option>
             <option value="12m">Último año (12 meses)</option>

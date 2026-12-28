@@ -30,6 +30,13 @@ import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
+import {
+  extraerMhDeNombreArchivo,
+  normalizarFechaFlexible,
+  fechaOrdenIso,
+  buscarFilaFechaMuestraAceite,
+  fusionarComponenteAceite
+} from './import-actualizacion-core.js?v=2026-12-28a';
 import { extraerFechasMedicionesAceite } from './intervenciones-core.js?v=2026-12-28a';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-28a';
 import {
@@ -201,56 +208,10 @@ function formatExcelCellValue(raw) {
 }
 
 function normalizeExcelDate(val) {
-  if (val === null || val === undefined || val === '') return '';
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
-  }
-  if (typeof val === 'number' && val > 20000 && val < 80000) {
-    if (window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function') {
-      const dc = window.XLSX.SSF.parse_date_code(val);
-      if (dc && dc.y && dc.m && dc.d) {
-        return `${String(dc.y).padStart(4, '0')}-${String(dc.m).padStart(2, '0')}-${String(dc.d).padStart(2, '0')}`;
-      }
-    }
-    const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-    if (!Number.isNaN(d.getTime())) {
-      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-    }
-  }
-  const s = String(val).trim().replace(/\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?$/i, '').trim();
-  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)) {
-    const parts = s.slice(0, 10).split(/[-/]/);
-    return `${parts[0]}-${String(Number(parts[1])).padStart(2, '0')}-${String(Number(parts[2])).padStart(2, '0')}`;
-  }
-
-  // Formato con nombre de mes en español o inglés: "15-ene-25", "03/Ago/2025", "12 mar 2024"
-  const mText = s.match(/^(\d{1,2})[-/.\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[-/.\s]+(\d{2,4})$/);
-  if (mText) {
-    const dd = Number(mText[1]);
-    const mm = MONTH_MAP[mText[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
-    const yyyy = mText[3].length === 2 ? `20${mText[3]}` : mText[3];
-    if (mm && dd >= 1 && dd <= 31) {
-      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-    }
-  }
-
-  const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
-  if (m) {
-    let p1 = Number(m[1]);
-    let p2 = Number(m[2]);
-    const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
-    // Si p2 > 12, viene en formato M/D/YYYY (como ocurre en varias columnas del Excel)
-    let dd = p1;
-    let mm = p2;
-    if (p2 > 12 && p1 <= 12) {
-      mm = p1;
-      dd = p2;
-    }
-    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-    }
-  }
-  return s;
+  const parseDateCode = window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function'
+    ? window.XLSX.SSF.parse_date_code
+    : null;
+  return normalizarFechaFlexible(val, { parseDateCode });
 }
 
 function formatDisplayDate(ymd) {
@@ -540,47 +501,19 @@ function parseOilSheet(ws, sheetName) {
     }
   }
 
-  // Ubicar fila y columna de FECHA MUESTRA (buscar filas 0..45 y cols 0..4)
-  let fechaRowIdx = -1;
-  let labelColIdx = 0;
-  for (let r = 0; r < Math.min(45, grid.length); r++) {
-    const row = grid[r] || [];
-    for (let c = 0; c <= 4; c++) {
-      const a = String(row[c] ?? '').trim();
-      if (/^FECHA\s*(?:DE\s+)?(?:MUESTRA|MUESTREO|TOMA)$/i.test(a)) {
-        fechaRowIdx = r;
-        labelColIdx = c;
-        break;
-      }
-    }
-    if (fechaRowIdx >= 0) break;
-  }
-  if (fechaRowIdx < 0) return null;
+  // Ubicar la fila REAL de FECHA MUESTRA (MUESTRA|MUESTREO|TOMA), evitando la celda fija E8 del encabezado superior CAP
+  const ubicacionFecha = buscarFilaFechaMuestraAceite(grid, normalizeExcelDate);
+  if (!ubicacionFecha) return null;
+  const { fechaRowIdx, labelColIdx, sampleCols } = ubicacionFecha;
 
-  // Encontrar columnas de muestras dinámicamente (desde labelColIdx + 1 en adelante)
-  // Solo aceptar columnas cuya cabecera sea una fecha válida (YYYY-MM-DD) para evitar columnas de texto/notas
-  const fechaRow = grid[fechaRowIdx] || [];
-  const sampleCols = [];
-  for (let c = labelColIdx + 1; c < fechaRow.length; c++) {
-    const rawF = fechaRow[c];
-    if (rawF === '' || rawF === null || rawF === undefined) continue;
-    const rawStr = String(rawF).trim();
-    if (/^(l[ií]mites|l\.\s*base|unidad(es)?|observaci[oó]n|comentarios?|promedio)$/i.test(rawStr)) continue;
-    const normF = normalizeExcelDate(rawF);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(normF)) {
-      sampleCols.push({ colIdx: c, fecha: normF, fechaRaw: rawStr });
-    }
-  }
-  if (!sampleCols.length) return null;
-
-  // Buscar filas de cabecera de muestra (Muestra N°, Horas, Aviso SAP, Condición)
+  // Buscar filas de cabecera de muestra (Muestra N°, Horas/Horómetro, Aviso SAP, Condición)
   const metaRows = {};
   for (let r = fechaRowIdx + 1; r < Math.min(fechaRowIdx + 10, grid.length); r++) {
     const a = String((grid[r] && grid[r][labelColIdx]) ?? '').trim().toUpperCase();
     if (/MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA/i.test(a)) metaRows.muestraNro = r;
     else if (/HORAS\s+(DEL\s+)?ACEITE/i.test(a)) metaRows.horasAceite = r;
-    else if (/HORAS\s+(DEL\s+)?COMPONENTE/i.test(a)) metaRows.horasComp = r;
-    else if (/HORAS\s+(DEL\s+)?EQUIPO/i.test(a)) metaRows.horasEquipo = r;
+    else if (/(?:HORAS|HOR[OÓ]METRO)\s+(?:DEL\s+)?COMPONENTE/i.test(a)) metaRows.horasComp = r;
+    else if (/(?:HORAS|HOR[OÓ]METRO)\s+(?:DEL\s+)?EQUIPO/i.test(a)) metaRows.horasEquipo = r;
     else if (/AVISO\s+SAP/i.test(a)) metaRows.avisoSap = r;
     else if (/CONDICI[OÓ]N/i.test(a)) metaRows.condicion = r;
   }
@@ -616,18 +549,31 @@ function parseOilSheet(ws, sheetName) {
 
     const colB = formatExcelCellValue(row[limitColIdx]);
     const colC = baseColIdx < firstSampleCol ? formatExcelCellValue(row[baseColIdx]) : '';
+    const hasAnySampleData = sampleCols.some((sc) => {
+      const val = row[sc.colIdx];
+      return val !== '' && val !== null && val !== undefined;
+    });
 
-    if (!colA && !colB) continue;
-    if (colA && /^(MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA|HORAS\s+(DEL\s+)?|N[ª°]\s+DE\s+AVISO|AVISO\s+SAP|CONDICI[OÓ]N\s+DEL)/i.test(colA)) continue;
+    if (!colA && !colB) {
+      // Caso real (ej. A54-SL2728 fila 70): valor de viscosidad sin etiqueta en columna A
+      if (hasAnySampleData && /viscosidad/i.test(`${currentGroup} ${lastVarName}`)) {
+        const key = `v${variables.length}`;
+        variables.push({
+          key,
+          group: currentGroup,
+          name: /viscosidad/i.test(lastVarName) ? lastVarName : 'Viscosidad (cSt) @100°C',
+          sublabel: '',
+          limit: '',
+          base: colC,
+          rowIdx: r
+        });
+      }
+      continue;
+    }
+    if (colA && /^(MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA|HORAS\s+(DEL\s+)?|HOR[OÓ]METRO|N[ª°]\s+DE\s+AVISO|AVISO\s+SAP|CONDICI[OÓ]N\s+DEL)/i.test(colA)) continue;
 
     // Si colA está vacía (celda combinada), verificar si la fila tiene datos en las columnas de muestra
-    if (!colA && colB) {
-      const hasAnyData = sampleCols.some((sc) => {
-        const val = row[sc.colIdx];
-        return val !== '' && val !== null && val !== undefined;
-      });
-      if (!hasAnyData) continue;
-    }
+    if (!colA && colB && !hasAnySampleData) continue;
 
     const varName = colA || lastVarName || currentGroup;
     if (colA) lastVarName = colA;
@@ -1474,6 +1420,11 @@ async function selectEquipo(mh) {
     const fresco = snap.val() || {};
     if (local && JSON.stringify(fresco) === JSON.stringify(local)) return;
     componentsMap = fresco;
+    if (historicoAceite && typeof historicoAceite === 'object') {
+      historicoAceite[clean] = fresco;
+      guardarInstantanea('rtdb_aceite_historico_v1', historicoAceite).catch(() => {});
+      if (window.__monconProcesarHistoricoAceite) window.__monconProcesarHistoricoAceite(historicoAceite);
+    }
   } catch (e) {
     if (!local) componentsMap = {};
     else return;
@@ -1590,19 +1541,7 @@ function esAnioOFechaAceite(numStr) {
 }
 
 function mhDeNombreArchivoAceite(nombre) {
-  const up = String(nombre || '').toUpperCase();
-  const mFile = up.match(/\bMH[\s-]*(\d{3,6}[A-Z]?)\b/);
-  if (mFile) {
-    const cand = `MH${mFile[1]}`;
-    if (MH_RE.test(cand)) return cand;
-  }
-  const nums = String(nombre || '').matchAll(/\b(\d{4,6})\b/g);
-  for (const m of nums) {
-    if (esAnioOFechaAceite(m[1])) continue;
-    const cand = `MH${m[1]}`;
-    if (MH_RE.test(cand)) return cand;
-  }
-  return '';
+  return extraerMhDeNombreArchivo(nombre, { minDigitos: 4 });
 }
 
 const digitosArea = (txt) => { const m = String(txt || '').match(/(\d{2,3})/); return m ? m[1] : ''; };
@@ -1663,73 +1602,49 @@ function itemsAceiteDeEquipo(mh, imported) {
  */
 async function guardarFichaComponentes(mh, imported) {
   let escritos = 0;
+  let totalNuevas = 0;
+  let totalActualizadas = 0;
   const creados = []; // rutas de componentes que este archivo creó (para "Archivos subidos")
+  // Fusión incremental delegada a fusionarComponenteAceite (reemplaza const remapNuevo = {} manual)
   for (const c of imported || []) {
     if (!c || !c.id) continue;
     const ruta = `${NODE_OIL}/${mh}/${c.id}`;
     const snap = await get(ref(db, ruta)).catch(() => null);
     const actual = snap && snap.exists() ? snap.val() : null;
-    if (!actual || !actual.variables) {
-      await set(ref(db, ruta), stripUndefined({ ...actual, ...c, updatedAt: Date.now() }));
-      if (!actual) creados.push(ruta);
-      escritos++;
-      continue;
+    const res = fusionarComponenteAceite(actual, c);
+    if (!res.cambio) continue;
+    if (res.esNuevo || !actual || !actual.variables) {
+      await set(ref(db, ruta), stripUndefined({ ...res.componente, updatedAt: Date.now() }));
+      if (res.esNuevo) creados.push(ruta);
+    } else {
+      await update(ref(db, ruta), stripUndefined({
+        meta: res.componente.meta,
+        variables: res.componente.variables,
+        samples: res.componente.samples,
+        label: res.componente.label,
+        sheetName: res.componente.sheetName,
+        updatedAt: Date.now()
+      }));
     }
-    const existentes = Array.isArray(actual.samples) ? actual.samples.filter(Boolean) : Object.values(actual.samples || {});
-    const varsActuales = Array.isArray(actual.variables) ? actual.variables.filter(Boolean) : [];
-    const varsNuevas = Array.isArray(c.variables) ? c.variables.filter(Boolean) : [];
-    const mismasVariables = varsActuales.length === varsNuevas.length;
-    const llaveM = (s) => `${String(s.fecha || '').slice(0, 10)}|${String(s.muestraNro || '').trim()}`;
-    const vistos = new Set(existentes.map(llaveM));
-    if (!mismasVariables) {
-      // Fusionar variables por nombre+sublabel para no perder muestras cuando el Excel agrega/quita filas
-      const claveVar = (v) => `${normKey(v && v.name)}|${normKey(v && v.sublabel)}`;
-      const varsFusion = varsActuales.slice();
-      const mapaClave = new Map();
-      varsActuales.forEach((v) => { if (v && v.key) mapaClave.set(claveVar(v), v.key); });
-      const remapNuevo = {};
-      varsNuevas.forEach((v) => {
-        if (!v || !v.key) return;
-        const cv = claveVar(v);
-        if (mapaClave.has(cv)) {
-          remapNuevo[v.key] = mapaClave.get(cv);
-        } else {
-          const nuevaKey = `v${varsFusion.length}_${v.key}`;
-          varsFusion.push({ ...v, key: nuevaKey });
-          mapaClave.set(cv, nuevaKey);
-          remapNuevo[v.key] = nuevaKey;
-        }
-      });
-      const nuevasFusion = (c.samples || [])
-        .filter((s) => !vistos.has(llaveM(s)))
-        .map((s) => {
-          const values = {};
-          Object.entries((s && s.values) || {}).forEach(([k, val]) => {
-            values[remapNuevo[k] || k] = val;
-          });
-          return { ...s, values };
-        });
-      if (!nuevasFusion.length && varsFusion.length === varsActuales.length) continue;
-      const samples = existentes.concat(nuevasFusion).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
-      await update(ref(db, ruta), stripUndefined({ variables: varsFusion, samples, updatedAt: Date.now() }));
-      escritos++;
-      continue;
-    }
-    // Nombres y grupos de variables según el Excel (corrige grupos mal leídos antes)
-    await update(ref(db, ruta), stripUndefined({ variables: c.variables }));
-    const nuevas = (c.samples || []).filter((s) => !vistos.has(llaveM(s)));
-    if (!nuevas.length) continue;
-    const samples = existentes.concat(nuevas).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
-    await update(ref(db, ruta), stripUndefined({ samples, updatedAt: Date.now() }));
+    totalNuevas += res.nuevas;
+    totalActualizadas += res.actualizadas;
     escritos++;
   }
   guardarFichaComponentes.ultimosCreados = creados;
+  guardarFichaComponentes.ultimoResumen = { nuevas: totalNuevas, actualizadas: totalActualizadas };
   return escritos;
 }
 
-async function fichaExiste(mh) {
+async function fichaEstaAlDia(mh, imported) {
   const snap = await get(ref(db, `${NODE_OIL}/${mh}`)).catch(() => null);
-  return Boolean(snap && snap.exists());
+  if (!snap || !snap.exists()) return false;
+  const actualMh = snap.val() || {};
+  for (const c of imported || []) {
+    if (!c || !c.id) continue;
+    const res = fusionarComponenteAceite(actualMh[c.id] || null, c);
+    if (res.cambio) return false;
+  }
+  return true;
 }
 
 async function importarLoteAceite(files) {
@@ -1759,8 +1674,8 @@ async function importarLoteAceite(files) {
       if (!imported.length) { omitidos.push(`${file.name} (sin hojas de aceite)`); continue; }
       const mh = mhDeArchivoAceite(file.name, imported);
       if (!mh) { omitidos.push(`${file.name} (sin código MH)`); continue; }
-      // Ya importado: solo se vuelve a procesar si al equipo le falta su ficha (importación anterior incompleta).
-      if (duplicado && await fichaExiste(mh)) { omitidos.push(`${file.name} (ya importado)`); continue; }
+      // Ya importado: solo se omite si la ficha guardada también está completa y al día.
+      if (duplicado && await fichaEstaAlDia(mh, imported)) { omitidos.push(`${file.name} (ya importado)`); continue; }
       leidos.push({ file, mh, imported, archivoSha256 });
     } catch (err) {
       console.warn('No se pudo leer', file && file.name, err);
@@ -1825,10 +1740,16 @@ async function importarLoteAceite(files) {
     const sinCambiosV2 = (diff.nuevas.length + diff.modificadas.length) === 0;
     if (!confirmar && !sinCambiosV2) { prog.cancelado(); return; }
     prog.paso('Guardando en la base…', 0.85);
+    let fichaNuevas = 0;
+    let fichaActualizadas = 0;
     for (const l of leidos) {
       await guardarFichaComponentes(l.mh, l.imported);
       l.fichasCreadas = guardarFichaComponentes.ultimosCreados || [];
+      const rf = guardarFichaComponentes.ultimoResumen || { nuevas: 0, actualizadas: 0 };
+      fichaNuevas += Number(rf.nuevas || 0);
+      fichaActualizadas += Number(rf.actualizadas || 0);
     }
+    const esEmbebidoImport = window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
     // Anotar cada Excel en "Archivos subidos" con lo que creó (componentes nuevos y muestras nuevas)
     const anotarArchivos = async () => {
       const llavesNuevas = new Set((diff.nuevas || []).map((n) => n && n.llave).filter(Boolean));
@@ -1846,8 +1767,13 @@ async function importarLoteAceite(files) {
       await anotarArchivos();
       if (window.__monconRefrescarHistoricoAceite) await window.__monconRefrescarHistoricoAceite();
       guardarUltimoImport();
-      prog.terminar({ leidos: items.length, nuevos: 0, yaEstaban: diff.yaExistian.length, unidad: 'muestras', equipos });
-      notify(`Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
+      if (!esEmbebidoImport) await selectEquipo(ultimo.mh);
+      const yaEstabanFinal = Math.max(0, diff.yaExistian.length - fichaNuevas - fichaActualizadas);
+      prog.terminar({ leidos: items.length, nuevos: fichaNuevas, actualizados: fichaActualizadas, yaEstaban: yaEstabanFinal, unidad: 'muestras', equipos });
+      const msgFicha = (fichaNuevas || fichaActualizadas)
+        ? `Aceite ${equipos.join(', ')} actualizado: ${textoResumenImportacion({ nuevas: fichaNuevas, modificadas: fichaActualizadas, yaExistian: yaEstabanFinal })}.`
+        : `Aceite: ${equipos.join(', ')} listo para consultar (sin muestras nuevas).`;
+      notify(`${msgFicha}${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
       return;
     }
     const res = await ejecutarImportacionIncremental({
@@ -1862,16 +1788,19 @@ async function importarLoteAceite(files) {
     await anotarArchivos();
     if (window.__monconRefrescarHistoricoAceite) await window.__monconRefrescarHistoricoAceite();
     guardarUltimoImport();
+    if (!esEmbebidoImport) await selectEquipo(ultimo.mh);
+    const totalNuevasRes = Math.max(Number(res.escritas || 0), fichaNuevas);
+    const totalActRes = Math.max(Number(res.actualizadas || 0), fichaActualizadas);
     prog.terminar({
       leidos: items.length,
-      nuevos: res.escritas || 0,
-      actualizados: res.actualizadas || 0,
+      nuevos: totalNuevasRes,
+      actualizados: totalActRes,
       yaEstaban: diff.yaExistian.length + (res.yaExistian || 0),
       unidad: 'muestras',
       equipos,
       extra: omitidos.length ? `Omitidos: ${omitidos.join(' · ')}` : ''
     });
-    const txt = textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
+    const txt = textoResumenImportacion({ nuevas: totalNuevasRes, modificadas: totalActRes, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) });
     notify(`Carga masiva de aceite (${equipos.length} equipos): ${txt}.${omitidos.length ? ` Omitidos: ${omitidos.join(' · ')}` : ''}`, 'success');
   } catch (err) {
     console.error('Error en carga masiva de aceite:', err);
@@ -2819,6 +2748,7 @@ async function exportOilPdf() {
     histBoardItems = list;
     renderHistoryBoard();
   };
+  window.__monconProcesarHistoricoAceite = procesarHistorico;
   window.__monconRefrescarHistoricoAceite = async () => {
     try {
       const snap = await get(ref(db, NODE_OIL));
