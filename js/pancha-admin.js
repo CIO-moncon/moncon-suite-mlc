@@ -164,8 +164,8 @@ async function mountPanchaAdminPanel() {
       return `
         <tr>
           <td class="py-1.5 pr-3 mono font-semibold">${t.name}</td>
-          <td class="py-1.5 px-2"><select data-mat-role="analista" data-mat-tool="${t.name}" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vA)}</select></td>
-          <td class="py-1.5 px-2"><select data-mat-role="administrador" data-mat-tool="${t.name}" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vD)}</select></td>
+          <td class="py-1.5 px-2"><select data-mat-role="analista" data-mat-tool="${t.name}" aria-label="Nivel de ${t.name} para analista" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vA)}</select></td>
+          <td class="py-1.5 px-2"><select data-mat-role="administrador" data-mat-tool="${t.name}" aria-label="Nivel de ${t.name} para administrador" class="rounded-sm border border-[var(--mp-border)] bg-[var(--mp-surface)] px-1.5 py-0.5 text-[11px]">${opts(vD)}</select></td>
         </tr>
       `;
     }).join('');

@@ -43,7 +43,8 @@ export default defineConfig({
         harneros: resolve(RAIZ, 'src/paginas/harneros.tsx'),
         'prueba-dynamox': resolve(RAIZ, 'src/paginas/prueba-dynamox.tsx'),
         fichas: resolve(RAIZ, 'src/paginas/fichas.tsx'),
-        'confiabilidad-ui': resolve(RAIZ, 'src/paginas/confiabilidad-ui.tsx')
+        'confiabilidad-ui': resolve(RAIZ, 'src/paginas/confiabilidad-ui.tsx'),
+        'usuarios-ui': resolve(RAIZ, 'src/paginas/usuarios-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

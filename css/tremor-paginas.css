@@ -192,6 +192,15 @@ html[data-ui="tremor"].dark #mtVerdictBanner :is(.text-emerald-900, .text-emeral
 html[data-ui="tremor"] #mtVerdictBadge.bg-slate-200 { background: #f9fafb; color: #374151; box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.3); }
 html[data-ui="tremor"].dark #mtVerdictBadge.bg-slate-200 { background: rgba(156, 163, 175, 0.10); color: #d1d5db; box-shadow: inset 0 0 0 1px rgba(156, 163, 175, 0.2); }
 html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar, #portalHeatmapContainer, #portalAlarmsContainer, #portalPanchaPropuestas) .bg-white { background-color: var(--mp-surface) !important; }
+/* Insignias claras que escriben los módulos (bg-*-50 + text-*-700, p. ej. rol y estado en Usuarios): en oscuro el mismo
+   matiz translúcido (como el Badge de Tremor), con el texto claro de las reglas de arriba. */
+html[data-ui="tremor"].dark .tr-legado :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-cyan-50) { background-color: rgba(96, 165, 250, 0.10) !important; border-color: rgba(96, 165, 250, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-emerald-50, .bg-emerald-100) { background-color: rgba(52, 211, 153, 0.10) !important; border-color: rgba(52, 211, 153, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-amber-50, .bg-amber-100) { background-color: rgba(251, 191, 36, 0.10) !important; border-color: rgba(251, 191, 36, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50) { background-color: rgba(248, 113, 113, 0.10) !important; border-color: rgba(248, 113, 113, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-violet-50) { background-color: rgba(167, 139, 250, 0.10) !important; border-color: rgba(167, 139, 250, 0.30) !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-purple-700, .text-violet-700) { color: #c4b5fd !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800) { color: #93c5fd !important; }
 
 /* ---------------------------------------------------------------- Accesibilidad (axe en vivo, claro y oscuro)
    · Botón de modo TV (js/tv.js): opacity-75 sobre un fondo semitransparente dejaba el texto en 3,8:1;
@@ -200,6 +209,7 @@ html[data-ui="tremor"].dark :is(.tr-legado, #mtEquipoSuggest, .portal-search-bar
 html[data-ui="tremor"]:not(.tv-mode) #tvToggle { opacity: 1; background: #111827; border-color: #374151; }
 html[data-ui="tremor"].dark:not(.tv-mode) #tvToggle { background: #1f2937; }
 html[data-ui="tremor"]:not(.dark) :is(p, td, li, span).text-slate-400 { color: #6b7280; }
+html[data-ui="tremor"]:not(.dark) .tr-legado .text-slate-400 { color: #6b7280; }
 /* Contador «N filas» de las secciones de Mediciones (js/mediciones-tag.js): no se corta en dos líneas en el celular */
 html[data-ui="tremor"] h2 > span.rounded-full { display: inline-block; white-space: nowrap; }
 /* Marca PanchItA: la cabecera Tremor es clara (el amarillo del antiguo encabezado oscuro no se veía) y

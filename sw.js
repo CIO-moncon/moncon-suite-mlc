@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-27r81';
+const CACHE_VERSION = 'moncon-suite-v2026-12-27r82';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -14,7 +14,7 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-27t5',
+  './css/tremor.css?v=2026-12-27t6',
   './js/tema-tremor.js?v=2026-12-27t1',
   './js/tremor/arbol.js?v=2026-12-27t1',
   './js/tremor/comunes-Bjvars1y.js',
@@ -28,6 +28,7 @@ const APP_SHELL_URLS = [
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
   './js/tremor/tremor-DG91-JHP.js',
+  './js/tremor/usuarios-ui.js?v=2026-12-27t1',
   './js/alarmas-isa18.js?v=2026-12-26r31',
   './js/arbol-activos-core.js?v=2026-12-26a',
   './js/arbol-activos.js?v=2026-12-26r31',
@@ -58,6 +59,7 @@ const APP_SHELL_URLS = [
   './js/moncon-cbm-kit.js',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-27tw4',
+  './js/pancha-admin.js?v=2026-12-27tw5',
   './js/pancha-propuestas.js?v=2026-12-27tw4',
   './js/pdf-report.js?v=2026-12-27tw4',
   './js/portal-clima-reloj.js?v=2026-12-22g',
@@ -67,6 +69,7 @@ const APP_SHELL_URLS = [
   './js/progreso-carga.js?v=2026-12-21c',
   './js/rtdb-lectura.js?v=2026-12-26a',
   './js/tv.js?v=2026-12-22a',
+  './js/usuarios-admin.js?v=2026-12-22f',
   './js/vendor/reliability.js?v=2026-12-25i',
   './js/workers/excel-import.worker.js?v=2026-12-26ax',
   './js/workers/forma-onda-core.js?v=2026-12-27a',
@@ -119,7 +122,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/vendor/hark.css?v=2026-12-18a',
   './css/vendor/hark-cards.css?v=2026-12-18a',
-  './css/tailwind.min.css?v=2026-12-27tw8',
+  './css/tailwind.min.css?v=2026-12-27tw9',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-27tw4',
   './js/utils.js?v=2026-12-22f',
