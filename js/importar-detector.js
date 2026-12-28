@@ -28,8 +28,8 @@ export function normalizarCelda(v) {
 // (sin tildes, mayúsculas, espacios, NBSP ni puntos): "FECHA EJECUCIÓN",
 // "Fecha Ejecucion", "O.M." y la tilde NFD de macOS valen igual.
 export const CICLOS_ALIAS = {
-  equipo: ['equipo', 'tagequipo', 'codigoequipo'],
-  om: ['om', 'nroom', 'numeroom', 'nom', 'ordenom'],
+  equipo: ['equipo', 'tagequipo', 'codigoequipo', 'equipomh', 'codigomh', 'mh', 'tagmh', 'equipos', 'equipoid', 'equipotag', 'nombreequipo'],
+  om: ['om', 'nroom', 'numeroom', 'nom', 'ordenom', 'omsap', 'ordensap', 'numeroorden', 'nroorden', 'norden', 'ordenmantencion', 'ordendetrabajo', 'ot', 'nroot'],
   actividad: ['actividad', 'puntomedicion', 'punto'],
   area: ['area'],
   turno: ['turno'],

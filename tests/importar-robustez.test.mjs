@@ -139,3 +139,45 @@ test('mediciones-tag.js: evita años como MH2026, auto-abre equipo y lista equip
   assert.match(src, /mtEquiposCargadosWrap/);
   assert.match(src, /clavesDelNodo\(NODE_TAG\)/);
 });
+
+test('ciclos-import-core: MH en otra columna, separador _, encabezado >40, sin OM y respaldo Consolidado', () => {
+  const relleno = Array.from({ length: 45 }, () => ['Portada']);
+  const parsed = {
+    sheetNames: ['51'],
+    sheets: {
+      '51': [
+        ...relleno,
+        ['Equipo', 'TAG', 'Fecha Ejecución', 'Actividad', 'Realizado'],
+        ['CHANCADOR PRIMARIO', 'A54-MH_2705', '15-12-2026', 'VIB', '1']
+      ]
+    }
+  };
+  const r = filasCiclosDesdeLibro(parsed, {});
+  assert.equal(r.hojasConEncabezado, 1);
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].registro.e, 'MH2705');
+  assert.equal(r.items[0].registro.fe, '2026-12-15');
+
+  const conResumen = filasCiclosDesdeLibro({
+    sheetNames: ['51', 'Consolidado'],
+    sheets: {
+      '51': [['Sin datos']],
+      'Consolidado': [
+        ['Semana', 'Equipo', 'Orden SAP', 'Fecha Ejecución', 'Realizado'],
+        ['PMS52-2026', 'MH2708', '4099', '22-12-2026', '1']
+      ]
+    }
+  }, {});
+  assert.equal(conResumen.items.length, 1);
+  assert.equal(conResumen.items[0].registro.e, 'MH2708');
+  assert.equal(conResumen.items[0].registro.s, '52');
+  assert.equal(conResumen.items[0].registro.om, '4099');
+});
+
+test('importar.js: whitespace-normal evita que el error de estado se solape sobre los botones', () => {
+  const src = fs.readFileSync('js/importar.js', 'utf8');
+  assert.match(src, /tdNombre\.className = 'py-2\.5 pr-3 max-w-xs whitespace-normal wrap-break-word'/);
+  assert.match(src, /tdMot\.className = 'py-2\.5 pr-3 max-w-xs whitespace-normal wrap-break-word/);
+  assert.match(src, /tdEst\.className = 'py-2 pr-3 min-w-\[180px\] max-w-xs whitespace-normal'/);
+  assert.match(src, /if \(a\.estadoTipo === 'error'\) det\.open = true;/);
+});

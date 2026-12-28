@@ -67,7 +67,7 @@ import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
-import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-28a';
+import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-28b';
 import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-28a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -1359,7 +1359,7 @@ async function handleExcelUpload(event) {
     }
 
     avisarFaseImport('paso', { texto: `Procesando hojas de «${file.name}»…`, fraccion: 0.36 });
-    const { items, resumenPorEquipo, skippedNonMh, avisos = [] } = filasCiclosDesdeLibro(parsed, {
+    const { items, resumenPorEquipo, skippedNonMh, avisos = [], hojasConEncabezado = 0 } = filasCiclosDesdeLibro(parsed, {
       esMhValido: isValidMhCode,
       resolverArea: (eq, areaExcel) => resolverAreaRealEquipo(eq, areaExcel, activosCriticosMap)
     });
@@ -1367,7 +1367,12 @@ async function handleExcelUpload(event) {
     if (avisos.length) notifyUser(avisos.slice(0, 3).join(' '), 'info');
 
     if (items.length === 0) {
-      const msg = `No se encontraron registros MH válidos en "${file.name}".`;
+      const hojasN = (parsed.sheetNames || []).length;
+      const msg = hojasConEncabezado === 0
+        ? `No se encontraron columnas "Equipo" y "OM" en "${file.name}" (${hojasN} hojas). Abre "Ver lo encontrado" para revisar los encabezados.`
+        : skippedNonMh > 0
+          ? `No se encontraron registros MH válidos en "${file.name}" (${skippedNonMh} filas omitidas sin código MH).`
+          : `No se encontraron registros MH válidos en "${file.name}".`;
       notifyUser(msg, 'error');
       avisarFaseImport('error', { texto: msg });
       event.target.value = '';

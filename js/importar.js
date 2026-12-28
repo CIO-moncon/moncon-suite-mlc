@@ -10,8 +10,8 @@
 // ============================================================================
 
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
-import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28b';
-import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28e';
+import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28c';
+import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28f';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-28c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-28b';
 import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-28a';
@@ -165,7 +165,7 @@ function actualizarFilaProgreso(id, { estadoTexto, estadoTipo, progresoPct } = {
   if (txtEl && estadoTexto !== undefined) {
     txtEl.textContent = item.estadoTexto;
     txtEl.title = item.estadoTexto;
-    txtEl.className = 'text-[11px] font-semibold leading-tight wrap-break-word ' + (
+    txtEl.className = 'text-[11px] font-semibold leading-tight whitespace-normal wrap-break-word ' + (
       item.estadoTipo === 'listo' ? 'text-emerald-700 dark:text-emerald-400'
         : item.estadoTipo === 'error' ? 'text-rose-700 dark:text-rose-400'
           : (item.estadoTipo === 'cargando' || item.estadoTipo === 'leyendo') ? 'text-blue-700 dark:text-blue-400'
@@ -320,7 +320,7 @@ function render() {
     tr.setAttribute('data-archivo-id', a.id);
 
     const tdNombre = document.createElement('td');
-    tdNombre.className = 'py-2.5 pr-3 max-w-xs wrap-break-word';
+    tdNombre.className = 'py-2.5 pr-3 max-w-xs whitespace-normal wrap-break-word';
     const nomWrap = document.createElement('div');
     nomWrap.className = 'flex flex-wrap items-center gap-1.5';
     const nomDiv = document.createElement('div');
@@ -398,7 +398,7 @@ function render() {
     }
 
     const tdMot = document.createElement('td');
-    tdMot.className = 'py-2.5 pr-3 max-w-xs wrap-break-word text-gray-600 dark:text-gray-400';
+    tdMot.className = 'py-2.5 pr-3 max-w-xs whitespace-normal wrap-break-word text-gray-600 dark:text-gray-400';
     const motTxt = document.createElement('div');
     motTxt.textContent = a.motivo || '—';
     tdMot.appendChild(motTxt);
@@ -406,6 +406,7 @@ function render() {
     if ((!a.modulo || a.estadoTipo === 'error') && a.resumen && Array.isArray(a.resumen.hojas) && a.resumen.hojas.length) {
       const det = document.createElement('details');
       det.className = 'mt-1 text-[11px]';
+      if (a.estadoTipo === 'error') det.open = true;
       const sum = document.createElement('summary');
       sum.className = 'cursor-pointer font-semibold text-blue-700 dark:text-blue-400 hover:underline';
       sum.textContent = `Ver lo encontrado (${a.resumen.hojas.length} hoja${a.resumen.hojas.length === 1 ? '' : 's'})`;
@@ -421,7 +422,7 @@ function render() {
     }
 
     const tdEst = document.createElement('td');
-    tdEst.className = 'py-2 pr-3 min-w-[170px] max-w-xs';
+    tdEst.className = 'py-2 pr-3 min-w-[180px] max-w-xs whitespace-normal';
     const pct = Math.max(0, Math.min(100, Math.round(Number(a.progresoPct ?? 0))));
     const clsTxt = a.estadoTipo === 'listo'
       ? 'text-emerald-700 dark:text-emerald-400'
@@ -441,13 +442,13 @@ function render() {
           ? 'fa-solid fa-spinner fa-spin text-blue-600 dark:text-blue-400'
           : 'fa-solid fa-clock text-gray-400 dark:text-gray-500';
     const txtWrap = document.createElement('span');
-    txtWrap.className = 'inline-flex items-center gap-1.5 min-w-0';
+    txtWrap.className = 'flex items-start gap-1.5 min-w-0 flex-1 whitespace-normal';
     const icoEl = document.createElement('i');
-    icoEl.className = `${icoCls} text-[11px] shrink-0`;
+    icoEl.className = `${icoCls} text-[11px] shrink-0 mt-0.5`;
     icoEl.setAttribute('aria-hidden', 'true');
     const spanTxt = document.createElement('span');
     spanTxt.setAttribute('data-row-estado', '1');
-    spanTxt.className = `text-[11px] font-semibold leading-tight wrap-break-word ${clsTxt}`;
+    spanTxt.className = `text-[11px] font-semibold leading-tight whitespace-normal wrap-break-word ${clsTxt}`;
     spanTxt.textContent = a.estadoTexto || 'Pendiente';
     spanTxt.title = a.estadoTexto || 'Pendiente';
     txtWrap.append(icoEl, spanTxt);
@@ -467,7 +468,7 @@ function render() {
     tdEst.appendChild(wrapEst);
 
     const tdAcc = document.createElement('td');
-    tdAcc.className = 'py-2 text-right whitespace-nowrap';
+    tdAcc.className = 'py-2 pl-2 text-right whitespace-nowrap align-top';
     const accWrap = document.createElement('div');
     accWrap.className = 'inline-flex items-center gap-1.5';
     if (a.estadoTipo === 'listo' && a.modulo && MODULOS_IMPORTACION[a.modulo]) {
