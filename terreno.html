@@ -3,13 +3,13 @@
 <head>
   <link rel="preconnect" href="https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com" crossorigin />
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
   <title>CPF Terreno — Reporte de Hallazgos</title>
-  <meta name="theme-color" content="#0b1526" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,8 +17,10 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
-  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 
+  <!-- Interfaz Tremor (rama tremor, tanda 5) en HTML estático: sin skins, solo claro/oscuro de
+       js/tema-tremor.js. Estilos de Terreno en css/tremor-paginas.css bajo .tr-terreno. -->
+  <script src="./js/tema-tremor.js?v=2026-12-27t1"></script>
   <style>
     html.auth-pending body { visibility: hidden; }
     /* App exclusiva de terreno: ocultar barra global de módulos inyectada por ui.js */
@@ -34,280 +36,13 @@
     .moncon-auth-bar {
       display: none !important;
     }
-    html {
-      background-color: var(--mp-bg, #141415);
-    }
-    body.terreno-bg {
-      background-color: transparent;
-      color: var(--mp-text, #f7f7f8);
-      position: relative;
-    }
-    body.terreno-bg::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      background-image:
-        linear-gradient(180deg, rgba(9, 13, 22, 0.80) 0%, rgba(9, 13, 22, 0.90) 45%, rgba(20, 20, 21, 0.97) 100%),
-        url('./assets/login-industrial.webp');
-      background-size: cover;
-      background-position: center top;
-      will-change: transform;
-    }
-    html[data-theme="light"] body.terreno-bg::before {
-      background-image: none;
-      background-color: var(--mp-bg, #f2f2f4);
-    }
-    body.terreno-bg header {
-      background: var(--mp-header-bg, rgba(9, 13, 22, 0.94)) !important;
-      border-bottom: 1px solid var(--mp-header-border, rgba(255, 255, 255, 0.08)) !important;
-    }
-    .terreno-card {
-      background: var(--mp-surface, #111827);
-      border-color: var(--mp-border, rgba(255, 255, 255, 0.08)) !important;
-      color: var(--mp-text, #f7f7f8);
-    }
-    /* Inputs y selects en Level 2 para contraste limpio sobre tarjetas Level 1 */
-    body.terreno-bg input.bg-slate-950,
-    body.terreno-bg select.bg-slate-950,
-    body.terreno-bg textarea.bg-slate-950,
-    body.terreno-bg .bg-slate-900:not(header) {
-      background-color: var(--mp-surface-2, #2a2a2d) !important;
-      border-color: var(--mp-border, rgba(255, 255, 255, 0.12)) !important;
-      color: var(--mp-text, #f7f7f8) !important;
-    }
-    /* Acento primario cian eléctrico (#4a4744) en botón principal y tab activo */
-    body.terreno-bg .bg-blue-600 {
-      background-color: var(--mp-accent, #4a4744) !important;
-      border-color: var(--mp-accent, #4a4744) !important;
-      color: #141415 !important;
-      font-weight: 700;
-    }
-    body.terreno-bg .bg-blue-600:hover {
-      filter: brightness(1.08);
-    }
-    /* Ergonomía táctil en campo / tablet con guantes (mínimo 48px de alto + safe-area) */
-    body.terreno-bg {
-      padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
-    }
-    body.terreno-bg button,
-    body.terreno-bg .crit-btn,
-    body.terreno-bg .cond-btn,
-    body.terreno-bg .chip-btn,
-    body.terreno-bg label.cursor-pointer,
-    body.terreno-bg select,
-    body.terreno-bg input[type="text"],
-    body.terreno-bg input[type="number"] {
-      min-height: 48px;
-    }
-    .cond-btn[data-active="true"] {
-      background-color: var(--mp-accent, #0284c7) !important;
-      border-color: var(--mp-accent, #0284c7) !important;
-      color: #ffffff !important;
-      font-weight: 700;
-    }
-    html[data-theme="light"] body.terreno-bg .cond-btn[data-active="false"] {
-      background-color: #f2f2f4 !important;
-      color: #1d1d1f !important;
-      border-color: #a1a1a6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tDraftBanner {
-      background-color: #eff6ff !important;
-      border-color: #60a5fa !important;
-      color: #1e3a8a !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tStorageBar {
-      background-color: #ffffff !important;
-      border-color: #d1d1d6 !important;
-      color: #1d1d1f !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tWakeLockBtn {
-      background-color: #f7f7f8 !important;
-      color: #1d1d1f !important;
-      border-color: #a1a1a6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tWakeLockBtn[data-active="true"] {
-      background-color: #d1fae5 !important;
-      color: #065f46 !important;
-      border-color: #10b981 !important;
-    }
-    /* Adaptación de alto contraste bajo luz solar ([data-theme="light"]) */
-    html[data-theme="light"] {
-      background-color: #f2f2f4;
-    }
-    html[data-theme="light"] body.terreno-bg {
-      color: #1d1d1f;
-    }
-    html[data-theme="light"] body.terreno-bg header {
-      background: #ffffff !important;
-      border-bottom: 1px solid #d1d1d6 !important;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
-    }
-    html[data-theme="light"] body.terreno-bg header h1 {
-      color: #1d1d1f !important;
-    }
-    html[data-theme="light"] body.terreno-bg header #tUserLabel {
-      color: #636366 !important;
-    }
-    html[data-theme="light"] body.terreno-bg header #tNetBadge {
-      background-color: #ecfdf5 !important;
-      color: #047857 !important;
-      border-color: #6ee7b7 !important;
-    }
-    html[data-theme="light"] body.terreno-bg header #tLogoutBtn,
-    html[data-theme="light"] body.terreno-bg header #tPortalBackBtn {
-      background-color: #f7f7f8 !important;
-      color: #2a2a2d !important;
-      border-color: #d1d1d6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg header #tLogoutBtn:hover {
-      background-color: #fee2e2 !important;
-      color: #b91c1c !important;
-      border-color: #fca5a5 !important;
-    }
-    html[data-theme="light"] body.terreno-bg header #themeToggle {
-      background-color: #f2f2f4 !important;
-      color: #1d1d1f !important;
-      border-color: #d1d1d6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .terreno-card {
-      background: #ffffff !important;
-      border-color: #d1d1d6 !important;
-      color: #1d1d1f !important;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-    }
-    html[data-theme="light"] body.terreno-bg input.bg-slate-950,
-    html[data-theme="light"] body.terreno-bg select.bg-slate-950,
-    html[data-theme="light"] body.terreno-bg textarea.bg-slate-950 {
-      background-color: #ffffff !important;
-      border-color: #a1a1a6 !important;
-      color: #1d1d1f !important;
-    }
-    html[data-theme="light"] body.terreno-bg input::placeholder,
-    html[data-theme="light"] body.terreno-bg textarea::placeholder {
-      color: #64748b !important;
-    }
-    html[data-theme="light"] body.terreno-bg .bg-slate-900:not(header) {
-      background-color: #e8e8ea !important;
-      border-color: #d1d1d6 !important;
-      color: #1d1d1f !important;
-    }
-    html[data-theme="light"] body.terreno-bg .bg-blue-600 {
-      background-color: var(--mp-accent, #4a4744) !important;
-      border-color: var(--mp-accent, #4a4744) !important;
-      color: #ffffff !important;
-    }
-    html[data-theme="light"] body.terreno-bg .bg-slate-800,
-    html[data-theme="light"] body.terreno-bg .bg-slate-800\/70,
-    html[data-theme="light"] body.terreno-bg .bg-slate-950\/80 {
-      background-color: #f2f2f4 !important;
-      color: #2a2a2d !important;
-      border-color: #d1d1d6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg main .text-white:not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600):not(.mic-recording),
-    html[data-theme="light"] body.terreno-bg main .text-slate-100,
-    html[data-theme="light"] body.terreno-bg main .text-slate-200,
-    html[data-theme="light"] body.terreno-bg main .text-slate-300 {
-      color: #1d1d1f !important;
-    }
-    html[data-theme="light"] body.terreno-bg main .text-slate-400 {
-      color: #636366 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"] {
-      color: #92400e !important;
-      background-color: #fef3c7 !important;
-      border-color: #f59e0b !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"][data-active="true"] {
-      color: #ffffff !important;
-      background-color: #b45309 !important;
-      border-color: #92400e !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="CRITICO"] {
-      color: #991b1b !important;
-      background-color: #fee2e2 !important;
-      border-color: #ef4444 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="CRITICO"][data-active="true"] {
-      color: #ffffff !important;
-      background-color: #b91c1c !important;
-      border-color: #991b1b !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="NORMAL"] {
-      color: #065f46 !important;
-      background-color: #d1fae5 !important;
-      border-color: #10b981 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="NORMAL"][data-active="true"] {
-      color: #ffffff !important;
-      background-color: #047857 !important;
-      border-color: #065f46 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"] {
-      color: #3a3a3c !important;
-      background-color: #e8e8ea !important;
-      border-color: #a1a1a6 !important;
-    }
-    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"][data-active="true"] {
-      color: #ffffff !important;
-      background-color: #636366 !important;
-      border-color: #3a3a3c !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tTipBox {
-      background-color: #eff6ff !important;
-      border-color: #93c5fd !important;
-      color: #1e3a8a !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tTipBox i {
-      color: #b45309 !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tQueueBanner {
-      background-color: #fef3c7 !important;
-      border-color: #f59e0b !important;
-    }
-    html[data-theme="light"] body.terreno-bg #tOpenMapBtn,
-    html[data-theme="light"] body.terreno-bg main .text-sky-300,
-    html[data-theme="light"] body.terreno-bg main .text-blue-300,
-    html[data-theme="light"] body.terreno-bg main .text-blue-200 {
-      color: #0369a1 !important;
-    }
-    html[data-theme="light"] body.terreno-bg main .text-purple-200,
-    html[data-theme="light"] body.terreno-bg main .text-purple-300 {
-      color: #6d28d9 !important;
-    }
-    html[data-theme="light"] body.terreno-bg main .text-amber-200,
-    html[data-theme="light"] body.terreno-bg main .text-amber-300 {
-      color: #92400e !important;
-    }
-    html[data-theme="light"] body.terreno-bg main .text-emerald-300,
-    html[data-theme="light"] body.terreno-bg main .text-emerald-400 {
-      color: #065f46 !important; /* emerald-800: ≥4,5:1 también sobre tintes verdes */
-    }
-    html[data-theme="light"] body.terreno-bg main .text-rose-300,
-    html[data-theme="light"] body.terreno-bg main .text-rose-400 {
-      color: #b91c1c !important;
-    }
-    .chip-btn { transition: all .15s ease; }
-    .chip-btn:active { transform: scale(0.96); }
-    .crit-btn[data-active="true"] { transform: translateY(-1px); box-shadow: 0 0 0 2px currentColor; }
-    @keyframes pulseMic {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
-      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
-    }
-    .mic-recording { animation: pulseMic 1.2s infinite; background: #dc2626 !important; color: #fff !important; border-color: #ef4444 !important; }
-    /* Cabecera: ui.js inyecta la navegación común; en tablet la fila debe poder partirse en dos líneas */
-    body.terreno-bg header > div { flex-wrap: wrap; row-gap: 0.5rem; }
   </style>
 
-  <link rel="stylesheet" href="./css/vendor/hark.css?v=2026-12-18a" />
-  <link rel="stylesheet" href="./css/vendor/hark-cards.css?v=2026-12-18a" />  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-27tw11" />
+  <link rel="preload" href="./css/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-27tw11" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-26g2" />
-  <link rel="stylesheet" href="./css/tema-dia.css?v=2026-12-20a" />
-  <link rel="stylesheet" href="./css/skin-hark.css?v=2026-12-27tw5" />
-  <script>(function(){try{var p=new URLSearchParams(location.search).get('skin');if(p==='clasico'||p==='hark'||p==='industrial')localStorage.setItem('moncon_skin_v2',p);var s=p||localStorage.getItem('moncon_skin_v2')||'industrial';document.documentElement.setAttribute('data-skin',s);}catch(e){document.documentElement.setAttribute('data-skin','industrial');}})();</script>
+  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-27t8" />
   <!-- tremor:modulepreload:inicio (generado por scripts/sw-tremor.mjs) -->
   <link rel="modulepreload" href="./js/firebase-config.js" vite-ignore />
   <link rel="modulepreload" href="./js/utils.js?v=2026-12-22f" vite-ignore />
@@ -319,24 +54,22 @@
   <!-- tremor:modulepreload:fin -->
   <script type="module" src="./js/auth.js?v=2026-12-27b"></script>
   <script type="module" src="./js/ui.js?v=2026-12-27tw4"></script>
-  <script type="module" src="./js/tema-dia.js?v=2026-12-22m"></script>
-  <script type="module" src="./js/tarjetas.js?v=2026-12-22f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
-<body class="terreno-bg text-slate-100 min-h-screen pb-24" data-sin-nav-global="1">
+<body class="tr-body tr-terreno min-h-screen pb-24" data-sin-nav-global="1">
 
   <!-- Barra superior compacta móvil -->
-  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-sm border-b border-slate-800 px-4 py-3">
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-800 px-4 py-3">
     <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <a id="tPortalBackBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold shrink-0" title="Volver al Portal MONCON">
+        <a id="tPortalBackBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800 text-xs font-bold shrink-0" title="Volver al Portal MONCON">
           <i class="fa-solid fa-arrow-left"></i>
           <span class="hidden sm:inline">Portal</span>
         </a>
-        <img src="./assets/logo-cpf.png?v=2026-12-27ox" alt="CPF" class="h-8 w-8 rounded-lg object-contain bg-white p-1 border border-slate-200 shadow-xs" />
+        <img src="./assets/logo-cpf.png?v=2026-12-27ox" alt="CPF" class="h-8 w-8 rounded-lg object-contain bg-white p-1 border border-gray-200 dark:border-gray-800 shadow-xs" />
         <div class="min-w-0">
-          <h1 class="text-sm font-bold leading-tight truncate text-white">CPF Terreno</h1>
-          <p id="tUserLabel" class="text-[11px] text-slate-400 truncate">Cargando sesión...</p>
+          <h1 class="text-sm font-bold leading-tight truncate text-gray-900 dark:text-gray-50">CPF Terreno</h1>
+          <p id="tUserLabel" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Cargando sesión...</p>
         </div>
       </div>
 
@@ -345,14 +78,17 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>En línea</span>
         </span>
-        <button id="tWakeLockBtn" type="button" data-active="false" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="Mantener pantalla encendida en ruta">
+        <button id="tWakeLockBtn" type="button" data-active="false" class="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800" title="Mantener pantalla encendida en ruta">
           <i class="fa-solid fa-sun"></i>
         </button>
+        <button id="tremorTemaToggle" type="button" aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="tr-terreno-tema inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+          <i class="fa-solid fa-moon" aria-hidden="true"></i><span>Modo oscuro</span>
+        </button>
         <div id="themeToggleSlot" class="flex items-center"></div>
-        <button id="tInstallBtn" type="button" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">
+        <button id="tInstallBtn" type="button" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">
           <i class="fa-solid fa-download mr-1"></i>Instalar
         </button>
-        <button id="tLogoutBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white border border-slate-700" title="Cerrar sesión">
+        <button id="tLogoutBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-rose-100 dark:hover:bg-rose-600/80 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-50 border border-gray-300 dark:border-gray-800" title="Cerrar sesión">
           <i class="fa-solid fa-right-from-bracket"></i>
         </button>
       </div>
@@ -362,8 +98,8 @@
   <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
 
     <!-- Banner de estado de cola -->
-    <div id="tQueueBanner" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex items-center justify-between gap-3">
-      <div class="text-xs text-amber-200">
+    <div id="tQueueBanner" class="hidden rounded-md border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3 flex items-center justify-between gap-3">
+      <div class="text-xs text-amber-800 dark:text-amber-200">
         <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>
         <span id="tQueueBannerText">Tienes reportes pendientes de sincronizar.</span>
       </div>
@@ -373,7 +109,7 @@
     </div>
 
     <!-- Tabs móviles: Nuevo Hallazgo / Ruta Área / Mis Reportes -->
-    <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+    <div class="grid grid-cols-3 gap-1.5 bg-gray-100 dark:bg-gray-900 p-1 rounded-md border border-gray-200 dark:border-gray-800">
       <button id="tabBtnNew" type="button" class="py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white">
         <i class="fa-solid fa-plus-circle mr-1"></i>Hallazgo
       </button>
@@ -389,12 +125,12 @@
     <!-- VISTA 1: FORMULARIO RÁPIDO DE HALLAZGO -->
     <section id="viewNewReport" class="space-y-4">
       <!-- Banner de borrador recuperado + acceso rápido Post-Partida As-Left -->
-      <div id="tDraftBanner" class="hidden rounded-xl border border-blue-500/40 bg-blue-500/10 p-3 flex items-center justify-between gap-2 text-xs text-blue-200">
+      <div id="tDraftBanner" class="hidden rounded-md border border-blue-300 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/10 p-3 flex items-center justify-between gap-2 text-xs text-blue-800 dark:text-blue-200">
         <span><i class="fa-solid fa-floppy-disk mr-1.5"></i>Borrador recuperado automáticamente.</span>
-        <button id="tClearDraftBtn" type="button" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Limpiar</button>
+        <button id="tClearDraftBtn" type="button" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800">Limpiar</button>
       </div>
       <div class="flex justify-end">
-        <button id="tOpenAsLeftBtn" type="button" class="text-xs font-semibold px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1.5">
+        <button id="tOpenAsLeftBtn" type="button" class="text-xs font-semibold px-3 py-2 rounded-md bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 inline-flex items-center gap-1.5">
           <i class="fa-solid fa-clipboard-check"></i>
           <span>Certificar Post-Partida (As-Left)</span>
         </button>
@@ -402,38 +138,38 @@
       <form id="terrenoForm" class="space-y-4" novalidate>
 
         <!-- Equipo MH + Buscador + Tipo + Área -->
-        <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 space-y-3">
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
           <div class="relative">
             <div class="flex items-center justify-between gap-2 mb-1">
-              <label for="tEquipo" class="block text-xs font-semibold text-slate-300">
-                Buscar equipo (MH o número, ej. 09) <span class="text-rose-400">*</span>
+              <label for="tEquipo" class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Buscar equipo (MH o número, ej. 09) <span class="text-red-700 dark:text-rose-400">*</span>
               </label>
-              <button id="tOpenMapBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-500/35">
+              <button id="tOpenMapBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/35">
                 <i class="fa-solid fa-map-location-dot mr-1"></i>Ver en Mapa
               </button>
             </div>
             <input id="tEquipo" type="text" autocomplete="off" placeholder="Escribe 09, MH5101 o nombre..."
-              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-3 text-base font-bold uppercase tracking-wide text-white focus:outline-hidden focus:border-blue-500" required />
-            <div id="tEquipoResults" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-60 overflow-y-auto rounded-xl bg-slate-900 border border-blue-500/50 shadow-2xl divide-y divide-slate-800"></div>
-            <p id="tEquipoHint" class="text-[11px] text-slate-400 mt-1">Escribe parte del número (ej. 09) para ver coincidencias y cargar tipo y área automáticamente.</p>
+              class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-3 text-base font-bold uppercase tracking-wide text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" required />
+            <div id="tEquipoResults" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-60 overflow-y-auto rounded-md bg-white dark:bg-gray-950 border border-blue-300 dark:border-blue-500/50 shadow-lg divide-y divide-gray-200 dark:divide-gray-800"></div>
+            <p id="tEquipoHint" class="text-[11px] text-gray-600 dark:text-gray-400 mt-1">Escribe parte del número (ej. 09) para ver coincidencias y cargar tipo y área automáticamente.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="tTipoEquipo" class="block text-xs font-semibold text-slate-300 mb-1">Tipo de equipo</label>
+              <label for="tTipoEquipo" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Tipo de equipo</label>
               <input id="tTipoEquipo" type="text" placeholder="Se carga automático al elegir equipo..."
-                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500" />
+                class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" />
             </div>
             <div>
-              <label for="tArea" class="block text-xs font-semibold text-slate-300 mb-1">Área operativa <span class="text-rose-400">*</span></label>
-              <select id="tArea" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500" required></select>
+              <label for="tArea" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Área operativa <span class="text-red-700 dark:text-rose-400">*</span></label>
+              <select id="tArea" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" required></select>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="tTecnica" class="block text-xs font-semibold text-slate-300 mb-1">Técnica / inspección</label>
-              <select id="tTecnica" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500">
+              <label for="tTecnica" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Técnica / inspección</label>
+              <select id="tTecnica" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500">
                 <option value="Inspección Visual">Inspección Visual</option>
                 <option value="Vibraciones">Vibraciones</option>
                 <option value="Termografía">Termografía</option>
@@ -442,9 +178,9 @@
               </select>
             </div>
             <div>
-              <label for="tComponente" class="block text-xs font-semibold text-slate-300 mb-1">Componente (opcional)</label>
+              <label for="tComponente" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Componente (opcional)</label>
               <input id="tComponente" type="text" placeholder="Ej: Motor, reductor, poleas..."
-                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500" />
+                class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" />
               <div id="tCompChips" class="flex flex-wrap gap-1.5 mt-2">
                 <button type="button" data-comp="Motor" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-blue-600/30 text-slate-200 border border-slate-700">Motor</button>
                 <button type="button" data-comp="Reductor" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-blue-600/30 text-slate-200 border border-slate-700">Reductor</button>
@@ -457,122 +193,122 @@
         </div>
 
         <!-- Criticidad (botones grandes de un toque) -->
-        <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 space-y-2.5">
-          <label class="block text-xs font-semibold text-slate-300">Criticidad del hallazgo</label>
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-2.5">
+          <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Criticidad del hallazgo</label>
           <div class="grid grid-cols-2 gap-2" id="tCritGroup">
-            <button type="button" data-crit="ALERTA" data-active="true" class="crit-btn py-3 rounded-xl text-sm font-bold border border-amber-500/50 bg-amber-500/15 text-amber-300">
+            <button type="button" data-crit="ALERTA" data-active="true" class="crit-btn py-3 rounded-md text-sm font-bold border border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">
               <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>ALERTA
             </button>
-            <button type="button" data-crit="CRITICO" data-active="false" class="crit-btn py-3 rounded-xl text-sm font-bold border border-rose-500/40 bg-rose-500/10 text-rose-300">
+            <button type="button" data-crit="CRITICO" data-active="false" class="crit-btn py-3 rounded-md text-sm font-bold border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-red-800 dark:text-rose-300">
               <i class="fa-solid fa-circle-exclamation mr-1.5"></i>CRÍTICO
             </button>
-            <button type="button" data-crit="NORMAL" data-active="false" class="crit-btn py-3 rounded-xl text-sm font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
+            <button type="button" data-crit="NORMAL" data-active="false" class="crit-btn py-3 rounded-md text-sm font-bold border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
               <i class="fa-solid fa-circle-check mr-1.5"></i>NORMAL
             </button>
-            <button type="button" data-crit="DETENIDO" data-active="false" class="crit-btn py-3 rounded-xl text-sm font-bold border border-slate-600 bg-slate-800/70 text-slate-300">
+            <button type="button" data-crit="DETENIDO" data-active="false" class="crit-btn py-3 rounded-md text-sm font-bold border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300">
               <i class="fa-solid fa-circle-stop mr-1.5"></i>DETENIDO
             </button>
           </div>
 
           <!-- Tip contextual dinámico -->
-          <div id="tTipBox" class="rounded-xl bg-blue-500/10 border border-blue-500/30 p-3 text-xs text-blue-200 flex items-start gap-2.5">
-            <i class="fa-solid fa-lightbulb text-amber-300 mt-0.5 shrink-0"></i>
+          <div id="tTipBox" class="rounded-md bg-blue-50 dark:bg-blue-500/10 border border-blue-300 dark:border-blue-500/30 p-3 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2.5">
+            <i class="fa-solid fa-lightbulb text-amber-800 dark:text-amber-300 mt-0.5 shrink-0"></i>
             <span id="tTipText">Selecciona criticidad y técnica para ver recomendaciones de registro en terreno.</span>
           </div>
 
           <!-- Condición operacional (1 toque) + Modo de falla ISO 14224 + Lectura As-Found -->
-          <div class="pt-2 border-t border-slate-800 space-y-2.5">
+          <div class="pt-2 border-t border-gray-200 dark:border-gray-800 space-y-2.5">
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Condición operacional del equipo</label>
+              <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Condición operacional del equipo</label>
               <div class="grid grid-cols-3 gap-1.5" id="tCondOpGroup">
-                <button type="button" data-cond-op="Plena carga" data-active="true" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Plena carga</button>
-                <button type="button" data-cond-op="Parcial" data-active="false" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Parcial</button>
-                <button type="button" data-cond-op="Stand By" data-active="false" class="cond-btn py-2 px-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-200">Stand By</button>
+                <button type="button" data-cond-op="Plena carga" data-active="true" class="cond-btn py-2 px-2 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200">Plena carga</button>
+                <button type="button" data-cond-op="Parcial" data-active="false" class="cond-btn py-2 px-2 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200">Parcial</button>
+                <button type="button" data-cond-op="Stand By" data-active="false" class="cond-btn py-2 px-2 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200">Stand By</button>
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label for="tModoFalla" class="block text-xs font-semibold text-slate-300 mb-1">Modo de falla (ISO 14224)</label>
-                <select id="tModoFalla" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500">
+                <label for="tModoFalla" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Modo de falla (ISO 14224)</label>
+                <select id="tModoFalla" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500">
                   <option value="">Sin especificar</option>
                 </select>
               </div>
               <div>
-                <label for="tValorAntes" class="block text-xs font-semibold text-slate-300 mb-1">Lectura rápida As-Found</label>
+                <label for="tValorAntes" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Lectura rápida As-Found</label>
                 <input id="tValorAntes" type="text" placeholder="Ej: 7.4 mm/s · 82 °C"
-                  class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500" />
+                  class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" />
               </div>
             </div>
           </div>
         </div>
 
         <!-- Descripción + Dictado por voz + Atajos rápidos -->
-        <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 space-y-3">
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <label for="tDescripcion" class="text-xs font-semibold text-slate-300">
-              ¿Qué encontraste? <span class="text-rose-400">*</span>
+            <label for="tDescripcion" class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+              ¿Qué encontraste? <span class="text-red-700 dark:text-rose-400">*</span>
             </label>
-            <button id="tVoiceBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700">
+            <button id="tVoiceBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-blue-800 dark:text-blue-300 border border-gray-300 dark:border-gray-800">
               <i class="fa-solid fa-microphone"></i>
               <span id="tVoiceLabel">Dictar por voz</span>
             </button>
           </div>
 
           <textarea id="tDescripcion" rows="3" placeholder="Dicta con el micrófono, toca un atajo abajo o escribe brevemente el hallazgo..."
-            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-3 text-sm text-white focus:outline-hidden focus:border-blue-500" required></textarea>
+            class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-3 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500" required></textarea>
 
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 mb-1.5"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i>Atajos rápidos (toca para agregar):</p>
+            <p class="text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1.5"><i class="fa-solid fa-bolt text-amber-700 dark:text-amber-400 mr-1"></i>Atajos rápidos (toca para agregar):</p>
             <div id="tShortcutsContainer" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
 
         <!-- Evidencia Multimedia (Fotos y Videos) -->
-        <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 space-y-3">
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-300"><i class="fa-solid fa-camera text-blue-400 mr-1.5"></i>Fotos y videos</span>
-            <span id="tMediaCount" class="text-[11px] text-slate-400">0 / 5 adjuntos</span>
+            <span class="text-xs font-semibold text-gray-700 dark:text-gray-300"><i class="fa-solid fa-camera text-blue-700 dark:text-blue-400 mr-1.5"></i>Fotos y videos</span>
+            <span id="tMediaCount" class="text-[11px] text-gray-600 dark:text-gray-400">0 / 5 adjuntos</span>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
-            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/40 text-blue-200 text-xs font-semibold text-center">
+            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-md bg-blue-50 dark:bg-blue-600/15 hover:bg-blue-100 dark:hover:bg-blue-600/25 border border-blue-300 dark:border-blue-500/40 text-blue-800 dark:text-blue-200 text-xs font-semibold text-center">
               <i class="fa-solid fa-camera text-lg"></i>
               <span>Tomar foto</span>
               <input id="tInputPhotoCam" type="file" accept="image/*" capture="environment" class="hidden" />
             </label>
-            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 border border-purple-500/40 text-purple-200 text-xs font-semibold text-center">
+            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-md bg-purple-50 dark:bg-purple-600/15 hover:bg-purple-100 dark:hover:bg-purple-600/25 border border-purple-300 dark:border-purple-500/40 text-purple-800 dark:text-purple-200 text-xs font-semibold text-center">
               <i class="fa-solid fa-video text-lg"></i>
               <span>Grabar video</span>
               <input id="tInputVideoCam" type="file" accept="video/*" capture="environment" class="hidden" />
             </label>
-            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold text-center">
+            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-md bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 border border-gray-300 dark:border-gray-800 text-gray-800 dark:text-gray-200 text-xs font-semibold text-center">
               <i class="fa-solid fa-images text-lg"></i>
               <span>Galería</span>
               <input id="tInputGallery" type="file" accept="image/*,video/*" multiple class="hidden" />
             </label>
           </div>
-          <p class="text-[11px] text-slate-400">Fotos y videos cortos (máx. 10 s) se comprimen automáticamente en el teléfono.</p>
+          <p class="text-[11px] text-gray-600 dark:text-gray-400">Fotos y videos cortos (máx. 10 s) se comprimen automáticamente en el teléfono.</p>
 
           <div id="tMediaPreviewList" class="grid grid-cols-3 gap-2"></div>
 
           <!-- Fotos opcionales de placas técnicas (Motor / Reductor / Caja Rodamientos) -->
-          <details class="rounded-xl bg-slate-950/80 border border-slate-800 p-3">
-            <summary class="cursor-pointer text-xs font-semibold text-slate-300 flex items-center justify-between select-none">
-              <span><i class="fa-solid fa-id-card text-amber-400 mr-1.5"></i>Fotos de placas (opcional: motor, reductor, rodamientos)</span>
-              <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+          <details class="rounded-md bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800 p-3">
+            <summary class="cursor-pointer text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center justify-between select-none">
+              <span><i class="fa-solid fa-id-card text-amber-700 dark:text-amber-400 mr-1.5"></i>Fotos de placas (opcional: motor, reductor, rodamientos)</span>
+              <i class="fa-solid fa-chevron-down text-[10px] text-gray-600 dark:text-gray-400"></i>
             </summary>
             <div class="grid grid-cols-3 gap-2 mt-3">
-              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-[11px] font-semibold text-center">
+              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-md bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] font-semibold text-center">
                 <i class="fa-solid fa-bolt text-sm"></i>
                 <span>Placa Motor</span>
                 <input id="tInputPlacaMotor" type="file" accept="image/*" capture="environment" class="hidden" />
               </label>
-              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-[11px] font-semibold text-center">
+              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-md bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] font-semibold text-center">
                 <i class="fa-solid fa-gears text-sm"></i>
                 <span>Placa Reductor</span>
                 <input id="tInputPlacaReductor" type="file" accept="image/*" capture="environment" class="hidden" />
               </label>
-              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-[11px] font-semibold text-center">
+              <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-md bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-[11px] font-semibold text-center">
                 <i class="fa-solid fa-circle-dot text-sm"></i>
                 <span>Caja Rodam.</span>
                 <input id="tInputPlacaRodamiento" type="file" accept="image/*" capture="environment" class="hidden" />
@@ -582,18 +318,18 @@
         </div>
 
         <!-- Ubicación GPS opcional -->
-        <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 flex items-center justify-between gap-3">
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-xs font-semibold text-slate-300"><i class="fa-solid fa-location-dot text-emerald-400 mr-1.5"></i>Ubicación GPS (opcional)</p>
-            <p id="tGpsStatus" class="text-[11px] text-slate-400 truncate">Sin coordenadas capturadas</p>
+            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300"><i class="fa-solid fa-location-dot text-emerald-700 dark:text-emerald-400 mr-1.5"></i>Ubicación GPS (opcional)</p>
+            <p id="tGpsStatus" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Sin coordenadas capturadas</p>
           </div>
-          <button id="tGpsBtn" type="button" class="shrink-0 text-xs font-semibold px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700">
+          <button id="tGpsBtn" type="button" class="shrink-0 text-xs font-semibold px-3 py-2 rounded-md bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-emerald-800 dark:text-emerald-300 border border-gray-300 dark:border-gray-800">
             Capturar GPS
           </button>
         </div>
 
         <!-- Botón Guardar / Enviar -->
-        <button id="tSubmitBtn" type="submit" class="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-blue-900/40 transition flex items-center justify-center gap-2">
+        <button id="tSubmitBtn" type="submit" class="w-full py-4 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-base transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-paper-plane"></i>
           <span>Guardar y enviar reporte</span>
         </button>
@@ -602,12 +338,12 @@
 
     <!-- VISTA 2: MODO RUTA RÁPIDA POR ÁREA -->
     <section id="viewRoute" class="hidden space-y-3">
-      <div class="terreno-card rounded-2xl border border-slate-700/70 p-4 space-y-2.5">
-        <label for="tRouteArea" class="block text-xs font-semibold text-slate-300">
-          <i class="fa-solid fa-route text-sky-400 mr-1.5"></i>Selecciona área para ruta de inspección
+      <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-2.5">
+        <label for="tRouteArea" class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <i class="fa-solid fa-route text-sky-700 dark:text-sky-400 mr-1.5"></i>Selecciona área para ruta de inspección
         </label>
-        <select id="tRouteArea" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-hidden focus:border-blue-500"></select>
-        <p class="text-[11px] text-slate-400">Marca <strong>OK</strong> si el equipo está normal o <strong>Hallazgo</strong> para reportar anomalía al instante (funciona offline).</p>
+        <select id="tRouteArea" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-blue-500"></select>
+        <p class="text-[11px] text-gray-600 dark:text-gray-400">Marca <strong>OK</strong> si el equipo está normal o <strong>Hallazgo</strong> para reportar anomalía al instante (funciona offline).</p>
       </div>
       <div id="tRouteList" class="space-y-2"></div>
     </section>
@@ -615,14 +351,14 @@
     <!-- VISTA 3: BANDEJA DE REPORTES (ESTADOS OFFLINE / SYNC / ENVIADO / ERROR) -->
     <section id="viewQueue" class="hidden space-y-3">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-bold text-slate-200">Historial local y cola de envío</h2>
-        <button id="tSyncQueueBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">
+        <h2 class="text-sm font-bold text-gray-800 dark:text-gray-200">Historial local y cola de envío</h2>
+        <button id="tSyncQueueBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">
           <i class="fa-solid fa-rotate mr-1"></i>Sincronizar pendientes
         </button>
       </div>
-      <div id="tStorageBar" class="terreno-card rounded-xl border border-slate-700/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-        <span id="tStorageInfo"><i class="fa-solid fa-database mr-1.5 text-sky-400"></i>Calculando almacenamiento local...</span>
-        <span id="tNetTypeInfo" class="font-semibold text-slate-400">Red: —</span>
+      <div id="tStorageBar" class="terreno-card rounded-md border border-gray-200 dark:border-gray-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-700 dark:text-gray-300">
+        <span id="tStorageInfo"><i class="fa-solid fa-database mr-1.5 text-sky-700 dark:text-sky-400"></i>Calculando almacenamiento local...</span>
+        <span id="tNetTypeInfo" class="font-semibold text-gray-600 dark:text-gray-400">Red: —</span>
       </div>
       <div id="tQueueList" class="space-y-2.5"></div>
     </section>
@@ -630,21 +366,21 @@
   </main>
 
   <!-- Modal Mapa de Ubicación del Equipo -->
-  <div id="tMapModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-3">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800">
+  <div id="tMapModal" class="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 rounded-lg w-full max-w-lg overflow-hidden shadow-lg flex flex-col" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
         <div class="min-w-0">
-          <h3 id="tMapTitle" class="text-sm font-bold text-white truncate">Ubicación en planta</h3>
-          <p id="tMapSub" class="text-[11px] text-slate-400 truncate">Mina Los Colorados</p>
+          <h3 id="tMapTitle" class="text-sm font-bold text-gray-900 dark:text-gray-50 truncate">Ubicación en planta</h3>
+          <p id="tMapSub" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Mina Los Colorados</p>
         </div>
-        <button id="tMapCloseBtn" type="button" aria-label="Cerrar mapa" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+        <button id="tMapCloseBtn" type="button" aria-label="Cerrar mapa" class="w-8 h-8 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div id="tMapCanvas" class="w-full h-80 bg-slate-950"></div>
-      <div class="p-3 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
-        <span id="tMapCoordText" class="text-[11px] text-slate-400 truncate">—</span>
-        <a id="tMapGmapsLink" href="#" target="_blank" rel="noopener" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold">
+      <div id="tMapCanvas" class="w-full h-80 bg-white dark:bg-gray-950"></div>
+      <div class="p-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2 text-xs">
+        <span id="tMapCoordText" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">—</span>
+        <a id="tMapGmapsLink" href="#" target="_blank" rel="noopener" class="shrink-0 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold">
           <i class="fa-solid fa-diamond-turn-right mr-1"></i>Cómo llegar
         </a>
       </div>
@@ -652,32 +388,32 @@
   </div>
 
   <!-- Modal Certificación Post-Partida (As-Left) desde Terreno -->
-  <div id="tAsLeftModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-3">
-    <div class="terreno-card bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800">
+  <div id="tAsLeftModal" class="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-3">
+    <div class="terreno-card bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 rounded-lg w-full max-w-lg overflow-hidden shadow-lg flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
         <div class="min-w-0">
-          <h3 class="text-sm font-bold text-white truncate"><i class="fa-solid fa-clipboard-check text-emerald-400 mr-1.5"></i>Certificar Post-Partida (As-Left)</h3>
-          <p class="text-[11px] text-slate-400 truncate">Cierra un hallazgo activo directo desde planta</p>
+          <h3 class="text-sm font-bold text-gray-900 dark:text-gray-50 truncate"><i class="fa-solid fa-clipboard-check text-emerald-700 dark:text-emerald-400 mr-1.5"></i>Certificar Post-Partida (As-Left)</h3>
+          <p class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Cierra un hallazgo activo directo desde planta</p>
         </div>
-        <button id="tAsLeftCloseBtn" type="button" aria-label="Cerrar" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center">
+        <button id="tAsLeftCloseBtn" type="button" aria-label="Cerrar" class="w-10 h-10 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
       <form id="tAsLeftForm" class="p-4 space-y-3 overflow-y-auto">
         <div>
-          <label for="tAsLeftSelect" class="block text-xs font-semibold text-slate-300 mb-1">Hallazgo activo a certificar <span class="text-rose-400">*</span></label>
-          <select id="tAsLeftSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" required>
+          <label for="tAsLeftSelect" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Hallazgo activo a certificar <span class="text-red-700 dark:text-rose-400">*</span></label>
+          <select id="tAsLeftSelect" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50" required>
             <option value="">Cargando hallazgos activos...</option>
           </select>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label for="tAsLeftValor" class="block text-xs font-semibold text-slate-300 mb-1">Lectura Post-Partida (As-Left) <span class="text-rose-400">*</span></label>
-            <input id="tAsLeftValor" type="text" placeholder="Ej: 1.8 mm/s · 48 °C" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" required />
+            <label for="tAsLeftValor" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Lectura Post-Partida (As-Left) <span class="text-red-700 dark:text-rose-400">*</span></label>
+            <input id="tAsLeftValor" type="text" placeholder="Ej: 1.8 mm/s · 48 °C" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50" required />
           </div>
           <div>
-            <label for="tAsLeftResultado" class="block text-xs font-semibold text-slate-300 mb-1">Resultado diagnóstico</label>
-            <select id="tAsLeftResultado" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white">
+            <label for="tAsLeftResultado" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Resultado diagnóstico</label>
+            <select id="tAsLeftResultado" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50">
               <option value="confirmada">Falla confirmada y corregida</option>
               <option value="otro_modo_falla">Otro modo de falla encontrado</option>
               <option value="falsa_alarma">Falsa alarma / sin daño</option>
@@ -685,20 +421,20 @@
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2.5 items-center">
-          <label class="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+          <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
             <input id="tAsLeftFallaEvitada" type="checkbox" class="w-5 h-5 rounded-sm accent-emerald-500" />
             <span>¿Falla mayor evitada?</span>
           </label>
           <div>
-            <label for="tAsLeftHoras" class="block text-[11px] font-semibold text-slate-400 mb-1">Horas detención evitadas</label>
-            <input id="tAsLeftHoras" type="number" min="0" step="0.5" placeholder="Ej: 12" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <label for="tAsLeftHoras" class="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">Horas detención evitadas</label>
+            <input id="tAsLeftHoras" type="number" min="0" step="0.5" placeholder="Ej: 12" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-50" />
           </div>
         </div>
         <div>
-          <label for="tAsLeftNota" class="block text-xs font-semibold text-slate-300 mb-1">Observación de cierre (opcional)</label>
-          <textarea id="tAsLeftNota" rows="2" placeholder="Ej: Cambio de rodamiento LA, vibración normalizada en zona A ISO 20816." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"></textarea>
+          <label for="tAsLeftNota" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Observación de cierre (opcional)</label>
+          <textarea id="tAsLeftNota" rows="2" placeholder="Ej: Cambio de rodamiento LA, vibración normalizada en zona A ISO 20816." class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-50"></textarea>
         </div>
-        <button id="tAsLeftSubmitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2">
+        <button id="tAsLeftSubmitBtn" type="submit" class="w-full py-3.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm flex items-center justify-center gap-2">
           <i class="fa-solid fa-check-double"></i>
           <span>Guardar certificación As-Left</span>
         </button>
@@ -706,6 +442,23 @@
     </div>
   </div>
 
+  <script>
+    // Botón claro/oscuro de Terreno (sin React): delega en js/tema-tremor.js y sigue sus cambios.
+    (function () {
+      var b = document.getElementById('tremorTemaToggle');
+      if (!b || !window.MonconTemaTremor) return;
+      function pintar() {
+        var oscuro = window.MonconTemaTremor.actual() === 'dark';
+        var t = oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+        b.setAttribute('aria-pressed', String(oscuro)); b.setAttribute('aria-label', t); b.title = t;
+        b.querySelector('i').className = 'fa-solid ' + (oscuro ? 'fa-sun' : 'fa-moon');
+        b.querySelector('span').textContent = oscuro ? 'Modo claro' : 'Modo oscuro';
+      }
+      b.addEventListener('click', function () { window.MonconTemaTremor.alternar(); });
+      document.addEventListener('moncon-tremor-tema', pintar);
+      pintar();
+    })();
+  </script>
   <script type="module" src="./js/terreno.js?v=2026-12-27tw4"></script>
 </body>
 </html>

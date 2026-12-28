@@ -21,8 +21,12 @@ export const PAGINAS_TREMOR = Object.freeze({
   'hallazgos.html': 'hallazgos-ui', 'control-sap.html': 'control-sap-ui', 'informes-om.html': 'informes-om-ui', 'mapa-planta.html': 'mapa-planta-ui'
 });
 
+/** Páginas en Tremor con su marcado estático en el .html (sin bundle React): Terreno abre sin red aunque falle un trozo de JS. */
+export const PAGINAS_TREMOR_ESTATICAS = Object.freeze(['terreno.html']);
+
 export function esPaginaTremor(pagina) {
-  return Object.prototype.hasOwnProperty.call(PAGINAS_TREMOR, path.basename(pagina));
+  const nombre = path.basename(pagina);
+  return Object.prototype.hasOwnProperty.call(PAGINAS_TREMOR, nombre) || PAGINAS_TREMOR_ESTATICAS.includes(nombre);
 }
 
 export function marcadoPagina(pagina) {

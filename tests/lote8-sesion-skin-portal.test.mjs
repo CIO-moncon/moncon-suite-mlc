@@ -22,7 +22,8 @@ test('Skin Industrial ISA-101: 18 HTML usan moncon_skin_v2 default industrial y 
   const htmlFiles = fs.readdirSync('.').filter((f) => f.endsWith('.html'));
   assert.ok(htmlFiles.length >= 18);
   // La versión vigente de theme.css es la que precarga el service worker
-  const themeV = fs.readFileSync('sw.js', 'utf8').match(/css\/theme\.css\?v=[0-9A-Za-z-]+/)[0];
+  // (ya ninguna página carga theme.css desde que Terreno pasó a Tremor: el SW dejó de precargarla)
+  const themeV = (fs.readFileSync('sw.js', 'utf8').match(/css\/theme\.css\?v=[0-9A-Za-z-]+/) || ['css/theme.css'])[0];
   const uiV = fs.readFileSync('sw.js', 'utf8').match(/js\/ui\.js\?v=[0-9A-Za-z-]+/)[0];
   const authV = fs.readFileSync('sw.js', 'utf8').match(/js\/auth\.js\?v=[0-9A-Za-z-]+/)[0];
   for (const f of htmlFiles) {
