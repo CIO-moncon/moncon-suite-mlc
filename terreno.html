@@ -42,7 +42,7 @@
   <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-29tw17" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
-  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-29t15" />
+  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-29t16" />
   <!-- tremor:modulepreload:inicio (generado por scripts/sw-tremor.mjs) -->
   <link rel="modulepreload" href="./js/firebase-config.js" vite-ignore />
   <link rel="modulepreload" href="./js/utils.js?v=2026-12-22f" vite-ignore />
@@ -58,44 +58,43 @@
 </head>
 <body class="tr-body tr-terreno min-h-screen pb-24" data-sin-nav-global="1">
 
-  <!-- Barra superior compacta móvil -->
-  <header class="sticky top-0 z-30 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-800 px-4 py-3">
-    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <a id="tPortalBackBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800 text-xs font-bold shrink-0" title="Volver al Portal MONCON">
-          <i class="fa-solid fa-arrow-left"></i>
-          <span class="hidden sm:inline">Portal</span>
+  <!-- App Bar compacta estilo PWA (una sola fila) -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-gray-950/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-3">
+    <div class="max-w-xl mx-auto h-14 flex items-center justify-between gap-2 flex-nowrap">
+      <div class="flex items-center gap-2 min-w-0">
+        <a id="tPortalBackBtn" href="./index.html" class="w-9 h-9 rounded-full inline-flex items-center justify-center bg-white dark:bg-gray-950 hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-800 text-sm shrink-0 transition" aria-label="Volver al Portal MONCON" title="Volver al Portal MONCON">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
         </a>
-        <img src="./assets/logo-cpf.png?v=2026-12-27ox" alt="CPF" class="h-8 w-8 rounded-lg object-contain bg-white p-1 border border-gray-200 dark:border-gray-800 shadow-xs" />
+        <img src="./assets/logo-cpf.png?v=2026-12-27ox" alt="CPF" class="h-8 w-8 rounded-lg object-contain bg-white p-1 border border-gray-200 dark:border-gray-800 shadow-xs shrink-0" />
         <div class="min-w-0">
           <h1 class="text-sm font-bold leading-tight truncate text-gray-900 dark:text-gray-50">CPF Terreno</h1>
-          <p id="tUserLabel" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Cargando sesión...</p>
+          <p id="tUserLabel" class="text-[11px] leading-tight text-gray-600 dark:text-gray-400 truncate">Cargando sesión...</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <span id="tNetBadge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="tNetBadge" class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
           <span>En línea</span>
         </span>
-        <button id="tWakeLockBtn" type="button" data-active="false" class="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800" title="Mantener pantalla encendida en ruta">
-          <i class="fa-solid fa-sun"></i>
+        <button id="tInstallBtn" type="button" class="hidden text-[11px] font-semibold px-2.5 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap">
+          <i class="fa-solid fa-download mr-1" aria-hidden="true"></i>Instalar
         </button>
-        <button id="tremorTemaToggle" type="button" aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="tr-terreno-tema inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-2.5 text-xs font-semibold text-gray-900 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900/60 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
-          <i class="fa-solid fa-moon" aria-hidden="true"></i><span>Modo oscuro</span>
+        <button id="tWakeLockBtn" type="button" data-active="false" class="w-9 h-9 rounded-full inline-flex items-center justify-center bg-white dark:bg-gray-950 hover:bg-gray-100 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-800 text-xs transition" aria-label="Mantener pantalla encendida en ruta" title="Mantener pantalla encendida en ruta">
+          <i class="fa-solid fa-sun" aria-hidden="true"></i>
         </button>
-        <div id="themeToggleSlot" class="flex items-center"></div>
-        <button id="tInstallBtn" type="button" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">
-          <i class="fa-solid fa-download mr-1"></i>Instalar
+        <button id="tremorTemaToggle" type="button" aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro" class="tr-terreno-tema w-9 h-9 rounded-full inline-flex items-center justify-center border border-gray-200 bg-white text-xs font-semibold text-gray-900 transition hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 dark:hover:bg-gray-900 outline-0 outline-offset-2 outline-blue-500 focus-visible:outline-2">
+          <i class="fa-solid fa-moon" aria-hidden="true"></i><span class="sr-only">Modo oscuro</span>
         </button>
-        <button id="tLogoutBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-950 hover:bg-rose-100 dark:hover:bg-rose-600/80 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-50 border border-gray-300 dark:border-gray-800" title="Cerrar sesión">
-          <i class="fa-solid fa-right-from-bracket"></i>
+        <div id="themeToggleSlot" class="hidden" aria-hidden="true"></div>
+        <button id="tLogoutBtn" type="button" class="w-9 h-9 rounded-full inline-flex items-center justify-center bg-white dark:bg-gray-950 hover:bg-rose-50 dark:hover:bg-rose-600/20 text-gray-700 dark:text-gray-300 hover:text-rose-700 dark:hover:text-rose-300 border border-gray-200 dark:border-gray-800 text-xs transition" aria-label="Cerrar sesión" title="Cerrar sesión">
+          <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+  <main class="max-w-xl mx-auto px-4 pt-3.5 space-y-3.5">
 
     <!-- Banner de estado de cola -->
     <div id="tQueueBanner" class="hidden rounded-md border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3 flex items-center justify-between gap-3">
@@ -108,36 +107,17 @@
       </button>
     </div>
 
-    <!-- Tabs móviles: Nuevo Hallazgo / Seguridad / Ruta Área / Mis Reportes -->
-    <div class="grid grid-cols-4 gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-md border border-gray-200 dark:border-gray-800">
-      <button id="tabBtnNew" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white">
-        <i class="fa-solid fa-plus-circle mr-1"></i>Hallazgo
-      </button>
-      <button id="tabBtnSafety" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800">
-        <i class="fa-solid fa-shield-halved mr-1"></i>Seguridad
-      </button>
-      <button id="tabBtnRoute" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800">
-        <i class="fa-solid fa-route mr-1"></i>Ruta área
-      </button>
-      <button id="tabBtnQueue" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800 relative">
-        <i class="fa-solid fa-list-check mr-1"></i>Reportes
-        <span id="tPendingCountBadge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">0</span>
-      </button>
-    </div>
-
     <!-- VISTA 1: FORMULARIO RÁPIDO DE HALLAZGO -->
-    <section id="viewNewReport" class="space-y-4">
+    <section id="viewNewReport" class="space-y-3.5">
       <!-- Banner de borrador recuperado + acceso rápido Post-Partida As-Left -->
       <div id="tDraftBanner" class="hidden rounded-md border border-blue-300 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/10 p-3 flex items-center justify-between gap-2 text-xs text-blue-800 dark:text-blue-200">
         <span><i class="fa-solid fa-floppy-disk mr-1.5"></i>Borrador recuperado automáticamente.</span>
         <button id="tClearDraftBtn" type="button" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800">Limpiar</button>
       </div>
-      <div class="flex justify-end">
-        <button id="tOpenAsLeftBtn" type="button" class="text-xs font-semibold px-3 py-2 rounded-md bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 inline-flex items-center gap-1.5">
-          <i class="fa-solid fa-clipboard-check"></i>
-          <span>Certificar Post-Partida (As-Left)</span>
-        </button>
-      </div>
+      <button id="tOpenAsLeftBtn" type="button" class="w-full text-xs font-semibold px-3.5 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/15 hover:bg-emerald-100 dark:hover:bg-emerald-600/25 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 flex items-center justify-between gap-2 transition">
+        <span class="inline-flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-sm" aria-hidden="true"></i><span>Certificar Post-Partida (As-Left)</span></span>
+        <i class="fa-solid fa-chevron-right text-[10px] opacity-75" aria-hidden="true"></i>
+      </button>
       <form id="terrenoForm" class="space-y-4" novalidate>
 
         <!-- Equipo MH + Buscador + Tipo + Área -->
@@ -502,6 +482,29 @@
 
   </main>
 
+  <!-- Barra de navegación inferior fija estilo PWA -->
+  <nav id="terrenoBottomNav" aria-label="Navegación Terreno" class="terreno-bottom-nav fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-gray-950/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800">
+    <div class="max-w-xl mx-auto grid grid-cols-4 gap-1 px-2 py-1.5">
+      <button id="tabBtnNew" type="button" class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold bg-blue-600 text-white transition">
+        <i class="fa-solid fa-plus-circle text-base leading-none" aria-hidden="true"></i>
+        <span>Hallazgo</span>
+      </button>
+      <button id="tabBtnSafety" type="button" class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold text-slate-300 hover:bg-slate-800 transition">
+        <i class="fa-solid fa-shield-halved text-base leading-none" aria-hidden="true"></i>
+        <span>Seguridad</span>
+      </button>
+      <button id="tabBtnRoute" type="button" class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold text-slate-300 hover:bg-slate-800 transition">
+        <i class="fa-solid fa-route text-base leading-none" aria-hidden="true"></i>
+        <span>Ruta área</span>
+      </button>
+      <button id="tabBtnQueue" type="button" class="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold text-slate-300 hover:bg-slate-800 transition relative">
+        <i class="fa-solid fa-list-check text-base leading-none" aria-hidden="true"></i>
+        <span>Reportes</span>
+        <span id="tPendingCountBadge" class="hidden absolute top-1 right-2.5 px-1.5 py-0.5 text-[9px] leading-none font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- Modal Mapa de Ubicación del Equipo -->
   <div id="tMapModal" class="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-3">
     <div class="bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 rounded-lg w-full max-w-lg overflow-hidden shadow-lg flex flex-col" onclick="event.stopPropagation()">
@@ -596,6 +599,6 @@
       pintar();
     })();
   </script>
-  <script type="module" src="./js/terreno.js?v=2026-12-29b"></script>
+  <script type="module" src="./js/terreno.js?v=2026-12-29c"></script>
 </body>
 </html>

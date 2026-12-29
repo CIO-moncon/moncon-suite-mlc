@@ -456,15 +456,21 @@ html[data-ui="tremor"].dark .tr-legado button:disabled:is(.text-rose-700, .text-
    reportes) conserva su vocabulario «oscuro primero» (slate-950/900/800, text-white, tintes -300 sobre /15):
    aquí se traduce a los tokens Tremor en claro y en oscuro. Ergonomía de campo: alto táctil ≥ 48 px.
    ============================================================================ */
-html[data-ui="tremor"] .tr-terreno { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+html[data-ui="tremor"] .tr-terreno { padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px)); }
 /* Con el aviso «¿Quieres que lo analice?» de Pancha abierto (aparece al elegir equipo), el bloque flotante crece ~8 rem
    y tapaba «Capturar GPS» y «Guardar y enviar reporte» al bajar del todo: se reserva ese alto. :has() solo con «>»
    desde <body> (body > #panchaFloatingRoot > #panchaAutoPrompt), así la invalidación no recorre el subárbol. */
-html[data-ui="tremor"] body.tr-terreno:has(> #panchaFloatingRoot > #panchaAutoPrompt:not(.hidden)) { padding-bottom: calc(14rem + env(safe-area-inset-bottom, 0px)); }
+html[data-ui="tremor"] body.tr-terreno:has(> #panchaFloatingRoot > #panchaAutoPrompt:not(.hidden)) { padding-bottom: calc(16rem + env(safe-area-inset-bottom, 0px)); }
+/* App Shell PWA: ocultar duplicados inyectados por auth.js/paleta-comandos.js y mantener App Bar en una fila */
+html[data-ui="tremor"] .tr-terreno :is(#authLogout, #authUserChip, #themeToggleSlot, #paletaComandosBtn) { display: none !important; }
 html[data-ui="tremor"] .tr-terreno :is(button, .crit-btn, .cond-btn, .chip-btn, label.cursor-pointer, select, input[type="text"], input[type="number"]) { min-height: 48px; }
+html[data-ui="tremor"] .tr-terreno header :is(button, a) { min-height: 36px; }
 html[data-ui="tremor"] .tr-terreno .terreno-card { background: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text); box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
-html[data-ui="tremor"] .tr-terreno header > div { flex-wrap: wrap; row-gap: 0.5rem; }
+html[data-ui="tremor"] .tr-terreno header > div { flex-wrap: nowrap; }
 html[data-ui="tremor"] .tr-terreno header { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04); }
+html[data-ui="tremor"] .tr-terreno .terreno-bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06); }
+html[data-ui="tremor"].dark .tr-terreno .terreno-bottom-nav { box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.35); }
+html[data-ui="tremor"] .tr-terreno #panchaFloatingRoot { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); right: 1rem; }
 html[data-ui="tremor"] .tr-terreno :is(input, select, textarea)::placeholder { color: #6b7280; }
 html[data-ui="tremor"] .tr-terreno .chip-btn { transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease; }
 html[data-ui="tremor"] .tr-terreno .chip-btn:active { transform: scale(0.96); }
@@ -504,11 +510,13 @@ html[data-ui="tremor"] .tr-terreno .cond-btn[data-active="true"] { background: #
 html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).bg-blue-600 { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08); }
 html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).text-slate-300 { color: #374151; }
 html[data-ui="tremor"].dark .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).text-slate-300 { color: #d1d5db; }
-html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).hover\:bg-slate-800:hover { background: #fff; }
+html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).hover\:bg-slate-800:hover { background: #f3f4f6; }
 html[data-ui="tremor"].dark .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).hover\:bg-slate-800:hover { background: #1f2937; }
 html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.bg-rose-600 { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08); }
 html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.text-slate-300 { color: #374151; }
-html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.hover\:bg-slate-800:hover { background: #fff; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.hover\:bg-slate-800:hover { background: #f3f4f6; }
+html[data-ui="tremor"].dark .tr-terreno #tabBtnSafety.text-slate-300 { color: #d1d5db; }
+html[data-ui="tremor"].dark .tr-terreno #tabBtnSafety.hover\:bg-slate-800:hover { background: #1f2937; }
 /* Pantalla encendida activa (updateWakeLockBtn alterna tintes esmeralda) */
 html[data-ui="tremor"] .tr-terreno #tWakeLockBtn[data-active="true"] { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
 html[data-ui="tremor"].dark .tr-terreno #tWakeLockBtn[data-active="true"] { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.5); }

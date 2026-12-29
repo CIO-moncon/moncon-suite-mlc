@@ -878,9 +878,9 @@ function switchTab(tab) {
   if ($('viewRoute')) $('viewRoute').classList.toggle('hidden', !isRoute);
   $('viewQueue').classList.toggle('hidden', !isQueue);
 
-  const activeCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white';
-  const activeSafetyCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-rose-600 text-white';
-  const idleCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800';
+  const activeCls = 'flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold bg-blue-600 text-white transition';
+  const activeSafetyCls = 'flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold bg-rose-600 text-white transition';
+  const idleCls = 'flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[10px] leading-tight font-semibold text-slate-300 hover:bg-slate-800 transition';
   $('tabBtnNew').className = isNew ? activeCls : idleCls;
   if ($('tabBtnSafety')) $('tabBtnSafety').className = isSafety ? activeSafetyCls : idleCls;
   if ($('tabBtnRoute')) $('tabBtnRoute').className = isRoute ? activeCls : idleCls;
