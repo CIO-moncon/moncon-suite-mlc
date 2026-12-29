@@ -12,7 +12,7 @@ import {
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
-import { guardarPlacasTerreno } from './fichas-fotos.js?v=2026-12-27b';
+import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-27b';
 import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
 import {
   getPendingReports,
@@ -74,7 +74,76 @@ function uploadToCloudinary(blob, fileName, resourceType, onProgress) {
 }
 
 let isSyncing = false;
+let storageFalloEnSesion = false;
 const listeners = new Set();
+const LIMITE_FOTO_RTDB_BYTES = 260 * 1024;
+
+async function prepararAdjuntoRtdb(m, report, reportProgress) {
+  if (m.tipo === 'image') {
+    let blobFinal = m.blob;
+    if (blobFinal && blobFinal.size > LIMITE_FOTO_RTDB_BYTES) {
+      blobFinal = await comprimirImagen(blobFinal, 960, 0.65);
+    }
+    const url = await blobToDataUrl(blobFinal);
+    let thumbUrl = url;
+    try {
+      if (m.thumbBlob) {
+        thumbUrl = await blobToDataUrl(m.thumbBlob);
+      } else if (blobFinal) {
+        const thumbBlob = await comprimirImagen(blobFinal, 260, 0.58);
+        thumbUrl = await blobToDataUrl(thumbBlob);
+      }
+    } catch {
+      thumbUrl = url;
+    }
+    if (reportProgress) reportProgress(100);
+    return {
+      tipo: 'image',
+      etiqueta: m.etiqueta || '',
+      url,
+      thumbUrl,
+      sizeBytes: blobFinal ? blobFinal.size : (m.sizeBytes || 0),
+      mimeType: 'image/jpeg'
+    };
+  }
+
+  // Video en Plan Spark: si cabe dentro del límite, se guarda; si no, se guarda el poster
+  // y se avisa sin bloquear el envío del hallazgo ni de sus fotos.
+  const maxVideoBytes = Number(TERRENO_CFG.maxVideoRtdbMB || 2.2) * 1024 * 1024;
+  let posterUrl = '';
+  if (m.thumbBlob) {
+    try { posterUrl = await blobToDataUrl(m.thumbBlob); } catch { posterUrl = ''; }
+  }
+  if (m.blob && m.blob.size <= maxVideoBytes) {
+    const url = await blobToDataUrl(m.blob);
+    if (reportProgress) reportProgress(100);
+    return {
+      tipo: 'video',
+      etiqueta: m.etiqueta || '',
+      url,
+      thumbUrl: posterUrl,
+      sizeBytes: m.blob.size,
+      mimeType: m.mimeType || 'video/mp4'
+    };
+  }
+
+  if (reportProgress) reportProgress(100);
+  emitChange({
+    type: 'ficha',
+    reportId: report.id,
+    nivel: 'warning',
+    mensaje: 'El video supera el tamaño para Plan Spark (2,2 MB); el reporte se envió con su imagen de portada.'
+  });
+  if (!posterUrl) return null;
+  return {
+    tipo: 'image',
+    etiqueta: m.etiqueta ? `${m.etiqueta} (video > 2,2 MB)` : 'Video sin subir (> 2,2 MB requiere Cloudinary/Storage)',
+    url: posterUrl,
+    thumbUrl: posterUrl,
+    sizeBytes: m.thumbBlob ? m.thumbBlob.size : 0,
+    mimeType: 'image/jpeg'
+  };
+}
 
 export function onSyncChange(cb) {
   listeners.add(cb);
@@ -190,43 +259,61 @@ export async function syncSingleReport(reportId) {
 
       let url = '';
       let thumbUrl = '';
+      let tipoFinal = m.tipo;
+      let etiquetaFinal = m.etiqueta || '';
+      let sizeFinal = m.sizeBytes || 0;
+      let mimeFinal = m.mimeType || '';
 
-      if (useSparkFree) {
-        if (hasCloudinary) {
+      if (hasCloudinary) {
+        try {
           const resType = m.tipo === 'video' ? 'video' : 'image';
           url = await uploadToCloudinary(m.blob, m.fileName, resType, reportProgress);
           if (m.tipo === 'image') thumbUrl = url;
-        } else {
-          // Prohibido guardar Base64 en la RTDB (dispara el consumo de ancho de banda).
-          // Deja el reporte en cola local para reintentar cuando Storage/Cloudinary esté disponible.
-          const err = new Error('STORAGE_NO_DISPONIBLE: Se requiere Firebase Storage o Cloudinary para subir adjuntos (no se guarda Base64 en RTDB).');
-          err.code = 'STORAGE_NO_DISPONIBLE';
-          throw err;
+        } catch (cldErr) {
+          console.warn('[terreno-sync] Cloudinary falló, usando respaldo comprimido en RTDB:', cldErr && cldErr.message);
+          const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
+          if (!respaldo) continue;
+          ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
         }
+      } else if (useSparkFree || storageFalloEnSesion) {
+        const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
+        if (!respaldo) continue;
+        ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
       } else {
-        const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;
-        url = await uploadBlobWithProgress(mainPath, m.blob, m.mimeType, reportProgress);
-        if (m.thumbBlob) {
-          const thumbPath = `${STORAGE_ROOT}/${cleanId}/thumb-${m.id}.jpg`;
-          try {
-            thumbUrl = await uploadBlobWithProgress(thumbPath, m.thumbBlob, 'image/jpeg');
-          } catch (e) {
-            thumbUrl = m.tipo === 'image' ? url : '';
+        try {
+          const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;
+          url = await Promise.race([
+            uploadBlobWithProgress(mainPath, m.blob, m.mimeType, reportProgress),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Storage no responde')), 15000))
+          ]);
+          if (m.thumbBlob) {
+            const thumbPath = `${STORAGE_ROOT}/${cleanId}/thumb-${m.id}.jpg`;
+            try {
+              thumbUrl = await uploadBlobWithProgress(thumbPath, m.thumbBlob, 'image/jpeg');
+            } catch (e) {
+              thumbUrl = m.tipo === 'image' ? url : '';
+            }
+          } else if (m.tipo === 'image') {
+            thumbUrl = url;
           }
-        } else if (m.tipo === 'image') {
-          thumbUrl = url;
+        } catch (stErr) {
+          console.warn('[terreno-sync] Storage no disponible, usando respaldo comprimido en RTDB:', stErr && stErr.message);
+          storageFalloEnSesion = true;
+          const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
+          if (!respaldo) continue;
+          ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
         }
       }
 
       uploadedMedia.push({
         id: m.id,
-        tipo: m.tipo,
-        etiqueta: m.etiqueta || '',
+        tipo: tipoFinal,
+        etiqueta: etiquetaFinal,
         url,
         thumbUrl,
-        sizeBytes: m.sizeBytes || 0,
-        durationSec: m.durationSec || null,
-        mimeType: m.mimeType || ''
+        sizeBytes: sizeFinal,
+        durationSec: tipoFinal === 'video' ? (m.durationSec || null) : null,
+        mimeType: mimeFinal
       });
     }
 
@@ -240,6 +327,10 @@ export async function syncSingleReport(reportId) {
     const coverPhoto = firstPhoto
       ? (firstPhoto.thumbUrl || firstPhoto.url)
       : (firstThumb ? firstThumb.thumbUrl : '');
+    const critUpper = String(report.criticidad || 'ALERTA').toUpperCase();
+    const severidad = (critUpper === 'CRITICO' || critUpper === 'DETENIDO')
+      ? 'CRITICA'
+      : (critUpper === 'NORMAL' ? 'MEDIA' : 'ALTA');
     const findingPayload = {
       id: cleanId,
       equipo: report.equipo,
@@ -248,22 +339,26 @@ export async function syncSingleReport(reportId) {
       componente: report.componente || '',
       tecnica: report.tecnica || 'Inspección Visual',
       criticidad: report.criticidad || 'ALERTA',
+      severidad,
       condicion: report.condicion || 'ACTIVO',
       condicionOperacional: report.condicionOperacional || 'Plena carga',
       modoFalla: report.modoFalla || '',
       valorAntes: report.valorAntes || '',
       estado: 'ACTIVO',
       fecha: report.fecha,
+      fechaDeteccion: report.fecha,
       hora: report.hora || '',
       descripcion: report.descripcion || '',
       sintoma: report.descripcion || '',
       recomendacion: report.recomendacion || '',
+      accion: report.recomendacion || '',
       autor: report.autor || '',
       autorEmail: report.autorEmail || '',
       autorUid: report.autorUid || '',
       ubicacion: report.ubicacion || null,
       foto: coverPhoto,
       media: uploadedMedia,
+      adjuntos: uploadedMedia,
       origen: 'pwa_terreno',
       creadoEn: report.createdAt || Date.now(),
       sincronizadoEn: Date.now()

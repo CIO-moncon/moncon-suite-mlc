@@ -189,6 +189,17 @@ test('una sola implementación de subida/compresión: la ficha usa js/fichas-fot
   assert.match(comp, /archivos|copiarPlacasAFicha/);
 });
 
+test('terreno-sync: Plan Spark no bloquea reportes con STORAGE_NO_DISPONIBLE y sincroniza adjuntos/fechaDeteccion', () => {
+  const sync = leer('js/terreno-sync.js');
+  assert.doesNotMatch(sync, /throw err;[\s\S]*STORAGE_NO_DISPONIBLE|code = 'STORAGE_NO_DISPONIBLE'/);
+  assert.match(sync, /async function prepararAdjuntoRtdb/);
+  assert.match(sync, /comprimirImagen/);
+  assert.match(sync, /adjuntos: uploadedMedia/);
+  assert.match(sync, /fechaDeteccion: report\.fecha/);
+  assert.match(sync, /severidad,/);
+  assert.match(leer('js/hallazgos.js'), /data:image\\\/\(jpeg\|png\|webp\);base64,/);
+});
+
 test('reglas de Firebase sin cambios para el nodo de fichas (escritura solo admin/analista)', () => {
   const reglas = JSON.parse(leer('firebase-rules.json')).rules.moncon_fichas_equipo_v1;
   assert.match(reglas['.write'], /'administrador'/);

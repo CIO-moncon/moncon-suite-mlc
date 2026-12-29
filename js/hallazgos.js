@@ -1804,8 +1804,8 @@ async function saveFinding() {
     ? await uploadPendingMediaToStorage(equipo, targetId)
     : [];
   const rawCover = (adjuntos[0] && (adjuntos[0].thumbUrl || adjuntos[0].url)) || currentPhotoBase64 || '';
-  // Bloquea nuevas cadenas Base64 en moncon_hallazgos_v4: solo se persisten URLs https:// de Storage/Cloudinary
-  const coverPhoto = /^https:\/\//i.test(rawCover) ? rawCover : '';
+  // Permite URLs https:// de Storage/Cloudinary y dataURL JPEG/PNG/WEBP comprimidos (Plan Spark)
+  const coverPhoto = (/^https?:\/\//i.test(rawCover) || /^data:image\/(jpeg|png|webp);base64,/i.test(rawCover)) ? rawCover : '';
 
   let equiposAfectados = [equipo];
 

@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-28r103';
+const CACHE_VERSION = 'moncon-suite-v2026-12-28r104';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -81,7 +81,7 @@ const APP_SHELL_URLS = [
   './js/forma-onda-ui.js?v=2026-12-27tw6',
   './js/hallazgos-pdf-core.js?v=2026-12-28a',
   './js/hallazgos-terreno-bridge.js?v=2026-12-28c',
-  './js/hallazgos.js?v=2026-12-28f',
+  './js/hallazgos.js?v=2026-12-28g',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-26a',
   './js/import-actualizacion-core.js?v=2026-12-28a',
@@ -173,14 +173,14 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/tailwind.min.css?v=2026-12-28tw12',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-28c',
+  './js/terreno.js?v=2026-12-28d',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
   './js/pancha-widget.js?v=2026-12-28c',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-19w',
   './js/terreno-media.js?v=2026-12-22m',
-  './js/terreno-sync.js?v=2026-12-28c',
+  './js/terreno-sync.js?v=2026-12-28d',
   './js/termografia-universal.js?v=2026-12-26r31',
   './js/faena-context.js?v=2026-12-22g',
   './js/paleta-comandos-core.js?v=2026-12-26a',
