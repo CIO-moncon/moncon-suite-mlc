@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { obtenerConfigPancha, diagnosticarPancha } from './pancha-router.js?v=2026-12-28c';
 import { escapeHtml, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 

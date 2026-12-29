@@ -1599,6 +1599,13 @@ html[data-ui="tremor"] .tr-terreno .crit-btn[data-crit="CRITICO"][data-active="t
 html[data-ui="tremor"] .tr-terreno .crit-btn[data-crit="NORMAL"][data-active="true"] { --tr-crit: #047857; background: #047857; border-color: #065f46; }
 html[data-ui="tremor"] .tr-terreno .crit-btn[data-crit="DETENIDO"][data-active="true"] { --tr-crit: #4b5563; background: #4b5563; border-color: #374151; }
 html[data-ui="tremor"].dark .tr-terreno .crit-btn[data-active="true"] { color: #fff; }
+/* Nivel de riesgo de Seguridad (#sRiskGroup: data-risk ALTO/MEDIO/BAJO) — solo modo claro */
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="ALTO"] { color: #991b1b; background: #fef2f2; border-color: #f87171; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="MEDIO"] { color: #92400e; background: #fffbeb; border-color: #f59e0b; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="BAJO"] { color: #065f46; background: #ecfdf5; border-color: #34d399; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="ALTO"][data-active="true"] { --tr-crit: #b91c1c; background: #b91c1c; border-color: #991b1b; color: #fff; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="MEDIO"][data-active="true"] { --tr-crit: #b45309; background: #b45309; border-color: #92400e; color: #fff; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .crit-btn[data-risk="BAJO"][data-active="true"] { --tr-crit: #047857; background: #047857; border-color: #065f46; color: #fff; }
 html[data-ui="tremor"] .tr-terreno .cond-btn[data-active="false"] { background: #fff; color: #374151; border-color: #d1d5db; }
 html[data-ui="tremor"].dark .tr-terreno .cond-btn[data-active="false"] { background: #030712; color: #d1d5db; border-color: #1f2937; }
 html[data-ui="tremor"] .tr-terreno .cond-btn[data-active="true"] { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 700; }
@@ -1609,6 +1616,9 @@ html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).t
 html[data-ui="tremor"].dark .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).text-slate-300 { color: #d1d5db; }
 html[data-ui="tremor"] .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).hover\:bg-slate-800:hover { background: #fff; }
 html[data-ui="tremor"].dark .tr-terreno :is(#tabBtnNew, #tabBtnRoute, #tabBtnQueue).hover\:bg-slate-800:hover { background: #1f2937; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.bg-rose-600 { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08); }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.text-slate-300 { color: #374151; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #tabBtnSafety.hover\:bg-slate-800:hover { background: #fff; }
 /* Pantalla encendida activa (updateWakeLockBtn alterna tintes esmeralda) */
 html[data-ui="tremor"] .tr-terreno #tWakeLockBtn[data-active="true"] { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
 html[data-ui="tremor"].dark .tr-terreno #tWakeLockBtn[data-active="true"] { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.5); }
@@ -1639,7 +1649,9 @@ html[data-ui="tremor"].dark .tr-terreno .hover\:bg-blue-600\/30:not(.bg-blue-600
 html[data-ui="tremor"].dark .tr-terreno .hover\:bg-blue-600\/25:hover { background-color: rgba(37, 99, 235, 0.25); }
 html[data-ui="tremor"]:not(.dark) .tr-terreno :is(.text-emerald-300, .text-emerald-400):not(.bg-black\/75) { color: #047857; }
 html[data-ui="tremor"]:not(.dark) .tr-terreno :is(.text-amber-200, .text-amber-300):not(.bg-black\/75) { color: #92400e; }
-html[data-ui="tremor"]:not(.dark) .tr-terreno .text-rose-300 { color: #b91c1c; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #viewSafety .chip-btn { background-color: #f3f4f6; border-color: #cbd5e1; color: #111827; font-weight: 500; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno #viewSafety .chip-btn:hover { background-color: #ffe4e6; border-color: #fda4af; color: #9f1239; }
+html[data-ui="tremor"]:not(.dark) .tr-terreno .text-rose-300:not(.bg-black\/75) { color: #b91c1c; }
 html[data-ui="tremor"]:not(.dark) .tr-terreno .text-blue-300:not(.bg-black\/75) { color: #1d4ed8; }
 html[data-ui="tremor"]:not(.dark) .tr-terreno .text-sky-400 { color: #0369a1; }
 html[data-ui="tremor"]:not(.dark) .tr-terreno .hover\:text-rose-400:hover { color: #b91c1c; }

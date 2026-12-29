@@ -10,7 +10,7 @@ import {
   set
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
 import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-27b';
 import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
@@ -24,6 +24,7 @@ import {
 } from './terreno-db.js?v=2026-12-19w';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
+const NODE_SEGURIDAD = CONFIG_PLANTA.firebase.colecciones.seguridadTerreno || 'moncon_seguridad_v1';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
 const SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$[\]/]/g;
 const TERRENO_CFG = CONFIG_PLANTA.terreno || {};
@@ -320,6 +321,11 @@ export async function syncSingleReport(reportId) {
     report.progress = 92;
     emitChange({ type: 'progress', reportId: report.id, status: 'syncing', progress: 92 });
 
+    // Reportes de Seguridad (Condiciones Inseguras) → moncon_seguridad_v1
+    if (report.tipoReporte === 'SEGURIDAD') {
+      return await syncSeguridadReport(report, cleanId, uploadedMedia);
+    }
+
     // Payload 100% compatible con hallazgos.html (moncon_hallazgos_v4)
     // Si solo hay video, usa su poster/miniatura como portada clickeable en hallazgos.html
     const firstPhoto = uploadedMedia.find((x) => x.tipo === 'image');
@@ -419,6 +425,66 @@ export async function syncSingleReport(reportId) {
     emitChange({ type: 'error', reportId: report.id, status: 'error', error: report.lastError });
     return false;
   }
+}
+
+async function syncSeguridadReport(report, cleanId, uploadedMedia) {
+  const firstPhoto = uploadedMedia.find((x) => x.tipo === 'image');
+  const coverPhoto = firstPhoto ? (firstPhoto.thumbUrl || firstPhoto.url) : '';
+  const safetyPayload = {
+    id: cleanId,
+    tipoReporte: 'SEGURIDAD',
+    riesgo: String(report.riesgo || 'MEDIO').toUpperCase(),
+    tipoCondicion: report.tipoCondicion || 'Condición insegura',
+    area: report.area,
+    lugar: report.lugar || '',
+    equipo: report.equipo || '',
+    fecha: report.fecha,
+    hora: report.hora || '',
+    descripcion: report.descripcion || '',
+    accionInmediata: report.accionInmediata || '',
+    estado: 'ABIERTO',
+    autor: report.autor || '',
+    autorEmail: report.autorEmail || '',
+    autorUid: report.autorUid || '',
+    ubicacion: report.ubicacion || null,
+    foto: coverPhoto,
+    media: uploadedMedia,
+    adjuntos: uploadedMedia,
+    origen: 'pwa_terreno',
+    creadoEn: report.createdAt || Date.now(),
+    sincronizadoEn: Date.now()
+  };
+
+  try {
+    await set(ref(db, `${NODE_SEGURIDAD}/${cleanId}`), safetyPayload);
+  } catch (secErr) {
+    const esPermiso = /permission|denied/i.test(String((secErr && (secErr.code || secErr.message)) || ''));
+    if (esPermiso) {
+      throw new Error('Publica firebase-rules.json en Firebase Console para habilitar moncon_seguridad_v1 (puedes alertar por WhatsApp ahora).');
+    }
+    throw secErr;
+  }
+
+  if (window.MonconAudit && typeof window.MonconAudit.log === 'function') {
+    try {
+      window.MonconAudit.log(
+        'terreno_pwa',
+        'crear_condicion_insegura',
+        report.equipo || report.area,
+        `Seguridad ${safetyPayload.riesgo} · ${safetyPayload.tipoCondicion} en ${report.area}${report.lugar ? ` (${report.lugar})` : ''}`
+      );
+    } catch (e) {}
+  }
+
+  await deleteMediaByReport(report.id);
+  report.status = 'sent';
+  report.progress = 100;
+  report.syncedAt = Date.now();
+  report.lastError = '';
+  report.mediaCount = uploadedMedia.length;
+  await updateReport(report);
+  emitChange({ type: 'sent', reportId: report.id, status: 'sent', progress: 100 });
+  return true;
 }
 
 export async function syncPendingQueue() {

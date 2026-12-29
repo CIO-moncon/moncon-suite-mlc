@@ -339,6 +339,11 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     document.addEventListener('moncon-auth-ready', startFirebaseData, { once: true });
   }
+  try {
+    if (new URLSearchParams(location.search).get('tab') === 'seguridad') {
+      switchMainTab('seguridad');
+    }
+  } catch (e) {}
   const periodSel = document.getElementById('analysisPeriod');
   if (periodSel) periodSel.value = analysisPeriod;
   populateDatalistAndFilters();
@@ -703,10 +708,12 @@ function renderActivosCards(activos, todayStr) {
     }
 
     const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
+    const fechaCard = fechaCL(f.fechaDeteccion, f.fechaDeteccion || '—');
+    const proxCard = f.proximoSeg ? fechaCL(f.proximoSeg, f.proximoSeg) : '—';
     const isDue = f.proximoSeg && f.proximoSeg <= todayStr;
     const segBadge = isDue
-      ? `<span class="text-purple-700 font-bold"><i class="fa-solid fa-bell mr-0.5"></i>${escapeHtml(f.proximoSeg)}</span>`
-      : `<span>Próx. ${escapeHtml(f.proximoSeg || '—')}</span>`;
+      ? `<span class="text-purple-700 dark:text-purple-300 font-bold mono"><i class="fa-solid fa-bell mr-0.5"></i>${escapeHtml(proxCard)}</span>`
+      : `<span class="font-bold text-slate-600 dark:text-slate-300 mono">Próx. ${escapeHtml(proxCard)}</span>`;
 
     const thumbHtml = f.foto
       ? `<img src="${escapeHtml(f.foto)}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover" />`
@@ -741,7 +748,7 @@ function renderActivosCards(activos, todayStr) {
           </div>
           <p class="text-[10px] text-slate-600 leading-tight line-clamp-1 mt-0.5">${escapeHtml(f.descripcion)}</p>
           <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 text-[9px] text-slate-400 leading-tight mt-0.5">
-            <span class="mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(f.fechaDeteccion)}</span>
+            <span class="font-bold text-slate-700 dark:text-slate-200 mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(fechaCard)}</span>
             ${f.aviso ? `<span class="text-blue-600 font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
             ${f.ventanaParada ? `<span class="text-sky-700 font-semibold"><i class="fa-solid fa-calendar-check mr-0.5"></i>${escapeHtml(f.ventanaParada)}</span>` : ''}
             ${f.syncCiclos !== false ? `<span class="text-purple-600 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
@@ -812,8 +819,10 @@ function openFindingDetail(id) {
       <button onclick="reopenFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i>Reabrir</button>
     `;
 
+  const fechaDetCL = fechaCL(f.fechaDeteccion, f.fechaDeteccion || '—');
+  const proxSegCL = f.proximoSeg ? fechaCL(f.proximoSeg, f.proximoSeg) : '—';
   document.getElementById('findingDetailTitle').textContent = `${f.equipo} · ${f.area}`;
-  document.getElementById('findingDetailSub').textContent = `${f.componente} · ${f.tecnica} · ${origenLabel(f.origen || 'TERRENO')} · Detectado ${f.fechaDeteccion}`;
+  document.getElementById('findingDetailSub').textContent = `${f.componente} · ${f.tecnica} · ${origenLabel(f.origen || 'TERRENO')} · Detectado ${fechaDetCL}`;
 
   document.getElementById('findingDetailBody').innerHTML = `
     <div class="flex flex-wrap items-center gap-2">
@@ -827,11 +836,11 @@ function openFindingDetail(id) {
 
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
       <div class="rounded-lg bg-sky-50 border border-sky-200 py-2">
-        <div class="text-sm font-extrabold text-sky-700 mono">${escapeHtml(f.fechaDeteccion)}</div>
+        <div class="text-sm font-extrabold text-sky-700 mono">${escapeHtml(fechaDetCL)}</div>
         <div class="text-[9px] uppercase font-semibold text-sky-700/80">Detección</div>
       </div>
       <div class="rounded-lg bg-purple-50 border border-purple-200 py-2">
-        <div class="text-sm font-extrabold text-purple-700 mono">${escapeHtml(f.proximoSeg || '—')}</div>
+        <div class="text-sm font-extrabold text-purple-700 mono">${escapeHtml(proxSegCL)}</div>
         <div class="text-[9px] uppercase font-semibold text-purple-700/80">Próximo control</div>
       </div>
       <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
@@ -2692,6 +2701,19 @@ async function generarPdfSeleccion() {
 }
 window.exportPdfReport = exportPdfReport;
 
+async function exportAmenazasPptx() {
+  try {
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-29e');
+    const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
+    const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
+    notifyUser(`Presentación PowerPoint generada: ${fileName}`);
+  } catch (err) {
+    console.error('PPTX de amenazas:', err);
+    notifyUser('No se pudo generar el PowerPoint: ' + (err && err.message ? err.message : err));
+  }
+}
+window.exportAmenazasPptx = exportAmenazasPptx;
+
 async function exportHistoryExcel() {
   try {
     await ensureXLSX();
@@ -2912,14 +2934,20 @@ function switchMainTab(tab) {
   document.getElementById('viewActivos').classList.toggle('hidden', tab !== 'activos');
   document.getElementById('viewHistorico').classList.toggle('hidden', tab !== 'historico');
   document.getElementById('viewRanking').classList.toggle('hidden', tab !== 'ranking');
-  document.getElementById('filtersBar').classList.toggle('hidden', tab === 'ranking');
+  const viewSeg = document.getElementById('viewSeguridad');
+  if (viewSeg) viewSeg.classList.toggle('hidden', tab !== 'seguridad');
+  document.getElementById('filtersBar').classList.toggle('hidden', tab === 'ranking' || tab === 'seguridad');
 
   const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
+  const activeSegCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white transition flex items-center gap-2';
   const normalCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
+  const normalSegCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition flex items-center gap-2';
 
   document.getElementById('tabActivosBtn').className = tab === 'activos' ? activeCls : normalCls;
   document.getElementById('tabHistoricoBtn').className = tab === 'historico' ? activeCls : normalCls;
   document.getElementById('tabRankingBtn').className = tab === 'ranking' ? activeCls : normalCls;
+  const tabSeg = document.getElementById('tabSeguridadBtn');
+  if (tabSeg) tabSeg.className = tab === 'seguridad' ? activeSegCls : normalSegCls;
 }
 
 function filterByQuick(mode) {

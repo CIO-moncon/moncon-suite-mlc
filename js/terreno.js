@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import {
   saveReportWithMedia,
   listReports,
@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-28d';
+} from './terreno-sync.js?v=2026-12-29b';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
@@ -36,6 +36,11 @@ const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecci
 
 let currentCriticidad = 'ALERTA';
 let currentCondOp = 'Plena carga';
+let currentSafetyRisk = 'MEDIO';
+let safetyMedia = [];
+let safetyGps = null;
+let safetySpeechRecognition = null;
+let isRecordingSafetyVoice = false;
 let stagedMedia = [];
 let currentGps = null;
 let activosMap = {};
@@ -112,7 +117,7 @@ function updateNetworkBadge() {
 }
 
 function populateAreas() {
-  const targets = [$('tArea'), $('tRouteArea')].filter(Boolean);
+  const targets = [$('tArea'), $('tRouteArea'), $('sArea')].filter(Boolean);
   targets.forEach((sel) => {
     sel.innerHTML = '<option value="">Seleccionar área...</option>';
     (CONFIG_PLANTA.areas || []).forEach((a) => {
@@ -802,29 +807,43 @@ async function renderQueue() {
     const errBox = rep.status === 'error' && rep.lastError
       ? `<p class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">${esc(rep.lastError)}</p>`
       : '';
+    const esSeguridad = rep.tipoReporte === 'SEGURIDAD';
     const retryBtn = (rep.status === 'error' || rep.status === 'offline')
       ? `<button type="button" data-retry="${esc(rep.id)}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white"><i class="fa-solid fa-rotate mr-1"></i>Reintentar</button>`
+      : '';
+    const waBtn = esSeguridad
+      ? `<button type="button" data-wa="${esc(rep.id)}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp</button>`
       : '';
     const delBtn = rep.status === 'sent'
       ? `<button type="button" data-del="${esc(rep.id)}" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1">Limpiar</button>`
       : '';
+    const headerTitle = esSeguridad
+      ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-rose-600 text-white"><i class="fa-solid fa-shield-halved mr-1"></i>SEGURIDAD ${esc(rep.riesgo || 'MEDIO')}</span><span class="font-bold text-sm text-white">${esc(rep.area)}</span>${rep.lugar ? `<span class="text-[11px] text-slate-400">· ${esc(rep.lugar)}</span>` : ''}`
+      : `<span class="font-bold text-sm text-white">${esc(rep.equipo)}</span><span class="text-[11px] text-slate-400">${esc(rep.area)}</span>`;
+    const metaLinea = esSeguridad
+      ? `${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.tipoCondicion || 'Condición insegura')}${rep.equipo ? ` · ${esc(rep.equipo)}` : ''} · ${Number(rep.mediaCount) || 0} adj.`
+      : `${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.criticidad)} · ${Number(rep.mediaCount) || 0} adj.${rep.totalMediaBytes ? ` (${esc(formatBytes(rep.totalMediaBytes))})` : ''}`;
 
     card.innerHTML = `
       <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-sm text-white">${esc(rep.equipo)}</span>
-            <span class="text-[11px] text-slate-400">${esc(rep.area)}</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${headerTitle}
           </div>
-          <p class="text-[11px] text-slate-400">${esc(rep.fecha)} ${esc(rep.hora || '')} · ${esc(rep.criticidad)} · ${Number(rep.mediaCount) || 0} adj.${rep.totalMediaBytes ? ` (${esc(formatBytes(rep.totalMediaBytes))})` : ''}</p>
+          <p class="text-[11px] text-slate-400">${metaLinea}</p>
         </div>
         ${statusBadgeHtml(rep)}
       </div>
       <p class="text-xs text-slate-200 line-clamp-2">${esc(rep.descripcion || '')}</p>
       ${progressBar}
       ${errBox}
-      <div class="flex items-center justify-end gap-2 pt-1">${retryBtn}${delBtn}</div>
+      <div class="flex items-center justify-end gap-2 pt-1">${waBtn}${retryBtn}${delBtn}</div>
     `;
+
+    const wBtn = card.querySelector('[data-wa]');
+    if (wBtn) {
+      wBtn.addEventListener('click', () => abrirAlertaWhatsAppSeguridad(rep));
+    }
 
     const rBtn = card.querySelector('[data-retry]');
     if (rBtn) {
@@ -851,20 +870,248 @@ async function renderQueue() {
 
 function switchTab(tab) {
   const isNew = tab === 'new';
+  const isSafety = tab === 'safety';
   const isRoute = tab === 'route';
   const isQueue = tab === 'queue';
   $('viewNewReport').classList.toggle('hidden', !isNew);
+  if ($('viewSafety')) $('viewSafety').classList.toggle('hidden', !isSafety);
   if ($('viewRoute')) $('viewRoute').classList.toggle('hidden', !isRoute);
   $('viewQueue').classList.toggle('hidden', !isQueue);
 
-  const activeCls = 'py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white';
-  const idleCls = 'py-2.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800';
+  const activeCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white';
+  const activeSafetyCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-rose-600 text-white';
+  const idleCls = 'py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800';
   $('tabBtnNew').className = isNew ? activeCls : idleCls;
+  if ($('tabBtnSafety')) $('tabBtnSafety').className = isSafety ? activeSafetyCls : idleCls;
   if ($('tabBtnRoute')) $('tabBtnRoute').className = isRoute ? activeCls : idleCls;
   $('tabBtnQueue').className = (isQueue ? activeCls : idleCls) + ' relative';
 
   if (isRoute) renderRouteEquipos();
   if (isQueue) renderQueue();
+}
+
+// ============================================================================
+// Sección Seguridad: reporte offline de condiciones inseguras + alerta WhatsApp
+// ============================================================================
+function armarTextoAlertaSeguridad(rep) {
+  const lineas = [
+    `*ALERTA DE SEGURIDAD — ${String(rep.riesgo || 'MEDIO').toUpperCase()}*`,
+    `Planta: ${CONFIG_PLANTA.identidad.planta || ''}`,
+    `Fecha: ${rep.fecha || formatLocalDateDDMMYY()} ${rep.hora || ''}`.trim(),
+    `Área: ${rep.area || '—'}${rep.lugar ? ` · ${rep.lugar}` : ''}`,
+    rep.equipo ? `Equipo cercano: ${rep.equipo}` : '',
+    rep.tipoCondicion ? `Condición: ${rep.tipoCondicion}` : '',
+    `Detalle: ${rep.descripcion || '—'}`,
+    rep.accionInmediata ? `Acción inmediata: ${rep.accionInmediata}` : '',
+    rep.autor ? `Reporta: ${rep.autor}` : '',
+    rep.ubicacion && Number.isFinite(rep.ubicacion.lat) ? `GPS: https://maps.google.com/?q=${rep.ubicacion.lat},${rep.ubicacion.lng}` : ''
+  ].filter(Boolean);
+  return lineas.join('\n');
+}
+
+function abrirAlertaWhatsAppSeguridad(rep) {
+  const txt = armarTextoAlertaSeguridad(rep);
+  const url = `https://wa.me/?text=${encodeURIComponent(txt)}`;
+  window.open(url, '_blank', 'noopener');
+}
+
+function renderSafetyMediaPreviews() {
+  const container = $('sMediaPreviewList');
+  const counter = $('sMediaCount');
+  const maxAdj = CFG_TERRENO.maxAdjuntos || 5;
+  if (counter) counter.textContent = `${safetyMedia.length} / ${maxAdj} adjuntos`;
+  if (!container) return;
+  container.innerHTML = '';
+  safetyMedia.forEach((m, idx) => {
+    const card = document.createElement('div');
+    card.className = 'relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 aspect-square';
+    const thumb = m.thumbDataUrl && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(String(m.thumbDataUrl))
+      ? `<img src="${esc(m.thumbDataUrl)}" alt="Evidencia de seguridad" class="w-full h-full object-cover" />`
+      : `<div class="w-full h-full flex items-center justify-center text-slate-400"><i class="fa-solid fa-image text-2xl"></i></div>`;
+    card.innerHTML = `
+      ${thumb}
+      <span class="absolute bottom-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-black/75 text-rose-300">${esc(formatBytes(m.sizeBytes))}</span>
+      <button type="button" data-sremove="${idx}" aria-label="Quitar foto" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center shadow-sm">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    `;
+    card.querySelector('[data-sremove]').addEventListener('click', () => {
+      safetyMedia.splice(idx, 1);
+      renderSafetyMediaPreviews();
+    });
+    container.appendChild(card);
+  });
+}
+
+async function handleSafetyFileInput(e) {
+  const files = e.target.files;
+  if (!files || !files.length) return;
+  const { processed, errors } = await processSelectedFiles(files, safetyMedia.length);
+  e.target.value = '';
+  if (processed.length) {
+    processed.forEach((p) => safetyMedia.push({ ...p, etiqueta: 'Seguridad' }));
+    renderSafetyMediaPreviews();
+  }
+  if (errors && errors.length) notify(errors[0], 'warning');
+}
+
+function captureSafetyGps() {
+  const statusEl = $('sGpsStatus');
+  if (!navigator.geolocation) {
+    if (statusEl) statusEl.textContent = 'GPS no disponible en este dispositivo';
+    return;
+  }
+  if (statusEl) statusEl.textContent = 'Obteniendo ubicación GPS...';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      safetyGps = {
+        lat: Number(pos.coords.latitude.toFixed(6)),
+        lng: Number(pos.coords.longitude.toFixed(6)),
+        accuracy: Math.round(pos.coords.accuracy || 0)
+      };
+      if (statusEl) statusEl.textContent = `${safetyGps.lat}, ${safetyGps.lng} (±${safetyGps.accuracy} m)`;
+    },
+    () => {
+      if (statusEl) statusEl.textContent = 'No se pudo obtener ubicación GPS';
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
+}
+
+function setupSafetyVoiceDictation() {
+  const btn = $('sVoiceBtn');
+  const lbl = $('sVoiceLabel');
+  if (!btn) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    btn.classList.add('hidden');
+    return;
+  }
+  safetySpeechRecognition = new SR();
+  safetySpeechRecognition.lang = 'es-CL';
+  safetySpeechRecognition.continuous = false;
+  safetySpeechRecognition.interimResults = false;
+  safetySpeechRecognition.onstart = () => {
+    isRecordingSafetyVoice = true;
+    btn.classList.add('mic-recording');
+    if (lbl) lbl.textContent = 'Escuchando...';
+  };
+  safetySpeechRecognition.onend = () => {
+    isRecordingSafetyVoice = false;
+    btn.classList.remove('mic-recording');
+    if (lbl) lbl.textContent = 'Dictar por voz';
+  };
+  safetySpeechRecognition.onerror = () => {
+    isRecordingSafetyVoice = false;
+    btn.classList.remove('mic-recording');
+    if (lbl) lbl.textContent = 'Dictar por voz';
+    notify('No se pudo usar el dictado por voz. Escribe o usa el micrófono del teclado.', 'warning');
+  };
+  safetySpeechRecognition.onresult = (event) => {
+    const transcript = Array.from(event.results || [])
+      .map((r) => r[0] && r[0].transcript)
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    if (transcript && $('sDescripcion')) {
+      const cur = ($('sDescripcion').value || '').trim();
+      $('sDescripcion').value = cur ? `${cur} ${transcript}` : transcript;
+    }
+  };
+  btn.addEventListener('click', () => {
+    if (isRecordingSafetyVoice) {
+      try { safetySpeechRecognition.stop(); } catch (e) {}
+    } else {
+      try { safetySpeechRecognition.start(); } catch (e) {}
+    }
+  });
+}
+
+async function handleSafetySubmit(e) {
+  e.preventDefault();
+  const area = ($('sArea')?.value || '').trim();
+  const lugar = ($('sLugar')?.value || '').trim();
+  const equipo = ($('sEquipo')?.value || '').trim().toUpperCase();
+  const tipoCondicion = ($('sTipoCondicion')?.value || '').trim() || 'Condición insegura';
+  const descripcion = ($('sDescripcion')?.value || '').trim();
+  const accionInmediata = ($('sAccionInmediata')?.value || '').trim();
+
+  if (!area) {
+    notify('Selecciona el área operativa de la condición insegura.', 'warning');
+    $('sArea')?.focus();
+    return;
+  }
+  if (!lugar) {
+    notify('Indica el sector o lugar exacto.', 'warning');
+    $('sLugar')?.focus();
+    return;
+  }
+  if (!descripcion) {
+    notify('Describe la condición insegura.', 'warning');
+    $('sDescripcion')?.focus();
+    return;
+  }
+
+  const now = new Date();
+  const authApi = window.MonconAuth || {};
+  const user = authApi.user || {};
+  const profile = authApi.profile || {};
+  const reportId = `SEG-${now.getTime()}-${area.replace(/[^A-Z0-9]/gi, '').slice(0, 8) || 'PLANTA'}`;
+  const totalMediaBytes = safetyMedia.reduce((acc, m) => acc + (Number(m.sizeBytes) || 0), 0);
+  const report = {
+    id: reportId,
+    tipoReporte: 'SEGURIDAD',
+    riesgo: currentSafetyRisk,
+    tipoCondicion,
+    area,
+    lugar,
+    equipo,
+    criticidad: currentSafetyRisk === 'ALTO' ? 'CRITICO' : (currentSafetyRisk === 'BAJO' ? 'NORMAL' : 'ALERTA'),
+    condicion: 'ABIERTO',
+    fecha: formatLocalDateDDMMYY(now),
+    hora: formatLocalTimeHHMM(now),
+    descripcion,
+    accionInmediata,
+    ubicacion: safetyGps,
+    autor: profile.nombre || user.displayName || user.email || 'Técnico Terreno',
+    autorEmail: user.email || profile.email || '',
+    autorUid: user.uid || '',
+    mediaCount: safetyMedia.length,
+    totalMediaBytes,
+    status: 'offline',
+    progress: 0,
+    retries: 0,
+    lastError: '',
+    createdAt: now.getTime()
+  };
+
+  if ($('sSubmitBtn')) $('sSubmitBtn').disabled = true;
+  try {
+    await saveReportWithMedia(report, safetyMedia);
+    if ($('safetyForm')) $('safetyForm').reset();
+    currentSafetyRisk = 'MEDIO';
+    document.querySelectorAll('#sRiskGroup .crit-btn').forEach((b) => {
+      b.dataset.active = b.dataset.risk === 'MEDIO' ? 'true' : 'false';
+    });
+    safetyMedia = [];
+    safetyGps = null;
+    if ($('sGpsStatus')) $('sGpsStatus').textContent = 'Sin coordenadas capturadas';
+    renderSafetyMediaPreviews();
+    await renderQueue();
+    registerBackgroundSync();
+    if (navigator.onLine) {
+      notify('Reporte de seguridad guardado. Enviando a sala de monitoreo...', 'info');
+      syncPendingQueue();
+    } else {
+      notify('Sin conexión: reporte de seguridad guardado en tu teléfono. Puedes alertar por WhatsApp ahora.', 'success');
+    }
+    switchTab('queue');
+  } catch (err) {
+    console.error(err);
+    notify('No se pudo guardar el reporte de seguridad.', 'error');
+  } finally {
+    if ($('sSubmitBtn')) $('sSubmitBtn').disabled = false;
+  }
 }
 
 async function handleSubmit(e) {
@@ -1034,10 +1281,65 @@ async function openEquipoMapModal() {
 
 function bindEvents() {
   $('tabBtnNew').addEventListener('click', () => switchTab('new'));
+  if ($('tabBtnSafety')) $('tabBtnSafety').addEventListener('click', () => switchTab('safety'));
   if ($('tabBtnRoute')) $('tabBtnRoute').addEventListener('click', () => switchTab('route'));
   $('tabBtnQueue').addEventListener('click', () => switchTab('queue'));
   if ($('tRouteArea')) $('tRouteArea').addEventListener('change', renderRouteEquipos);
   $('terrenoForm').addEventListener('submit', handleSubmit);
+  if ($('safetyForm')) $('safetyForm').addEventListener('submit', handleSafetySubmit);
+  if ($('sInputPhotoCam')) $('sInputPhotoCam').addEventListener('change', handleSafetyFileInput);
+  if ($('sInputGallery')) $('sInputGallery').addEventListener('change', handleSafetyFileInput);
+  if ($('sGpsBtn')) $('sGpsBtn').addEventListener('click', captureSafetyGps);
+  if ($('sWhatsappBtn')) {
+    $('sWhatsappBtn').addEventListener('click', () => {
+      const area = ($('sArea')?.value || '').trim();
+      const lugar = ($('sLugar')?.value || '').trim();
+      const descripcion = ($('sDescripcion')?.value || '').trim();
+      if (!area || !descripcion) {
+        notify('Completa al menos Área y Descripción para enviar la alerta por WhatsApp.', 'warning');
+        return;
+      }
+      const now = new Date();
+      const authApi = window.MonconAuth || {};
+      const user = authApi.user || {};
+      const profile = authApi.profile || {};
+      abrirAlertaWhatsAppSeguridad({
+        riesgo: currentSafetyRisk,
+        area,
+        lugar,
+        equipo: ($('sEquipo')?.value || '').trim().toUpperCase(),
+        tipoCondicion: ($('sTipoCondicion')?.value || '').trim() || 'Condición insegura',
+        descripcion,
+        accionInmediata: ($('sAccionInmediata')?.value || '').trim(),
+        fecha: formatLocalDateDDMMYY(now),
+        hora: formatLocalTimeHHMM(now),
+        autor: profile.nombre || user.displayName || user.email || 'Técnico Terreno',
+        ubicacion: safetyGps
+      });
+    });
+  }
+  document.querySelectorAll('#sRiskGroup .crit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentSafetyRisk = btn.dataset.risk || 'MEDIO';
+      document.querySelectorAll('#sRiskGroup .crit-btn').forEach((b) => {
+        b.dataset.active = b === btn ? 'true' : 'false';
+      });
+    });
+  });
+  document.querySelectorAll('#sTipoChips [data-stipo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if ($('sTipoCondicion')) $('sTipoCondicion').value = btn.dataset.stipo || '';
+    });
+  });
+  document.querySelectorAll('#sAccionChips [data-saccion]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = $('sAccionInmediata');
+      if (!inp) return;
+      const val = btn.dataset.saccion || '';
+      const cur = (inp.value || '').trim();
+      inp.value = cur ? (cur.includes(val) ? cur : `${cur} · ${val}`) : val;
+    });
+  });
 
   $('tInputPhotoCam').addEventListener('change', (e) => handleFileInput(e));
   $('tInputVideoCam').addEventListener('change', (e) => handleFileInput(e));
@@ -1190,6 +1492,7 @@ function startApp(authDetail) {
   updateContextualTip();
   updateNetworkBadge();
   setupVoiceDictation();
+  setupSafetyVoiceDictation();
   setupInstallPrompt();
   registerServiceWorker();
   bindEvents();
@@ -1198,7 +1501,7 @@ function startApp(authDetail) {
   renderQueue();
   try {
     const tabParam = new URLSearchParams(location.search).get('tab');
-    if (tabParam === 'route' || tabParam === 'queue' || tabParam === 'new') {
+    if (tabParam === 'route' || tabParam === 'queue' || tabParam === 'new' || tabParam === 'safety') {
       switchTab(tabParam);
     }
   } catch (e) {}

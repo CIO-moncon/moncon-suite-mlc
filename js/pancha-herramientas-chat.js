@@ -15,7 +15,7 @@
 // Nunca escribe: el lector solo expone get / queryEq / queryRange.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-27tw4';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-26e';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';

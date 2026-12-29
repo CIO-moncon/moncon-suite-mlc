@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-28c';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';

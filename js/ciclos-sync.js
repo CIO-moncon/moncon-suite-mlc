@@ -18,7 +18,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-28c';
+} from './config-planta.js?v=2026-12-29a';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import {
   llaveCiclos,

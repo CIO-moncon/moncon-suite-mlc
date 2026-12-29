@@ -8,7 +8,7 @@
 //   planilla interna (moncon_ciclos_records_v3). SAP no altera el estado de ciclo.
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import {
   calcularSemanaPms,

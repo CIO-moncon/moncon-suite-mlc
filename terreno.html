@@ -39,14 +39,14 @@
   </style>
 
   <link rel="preload" href="./css/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-29tw14" />
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=2026-12-29tw17" />
   <link rel="preload" href="./css/fa/fa-solid-900.woff2?v=2026-12-22a" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/fa/fa.css?v=2026-12-22a" />
-  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-28t14" />
+  <link rel="stylesheet" href="./css/tremor.css?v=2026-12-29t15" />
   <!-- tremor:modulepreload:inicio (generado por scripts/sw-tremor.mjs) -->
   <link rel="modulepreload" href="./js/firebase-config.js" vite-ignore />
   <link rel="modulepreload" href="./js/utils.js?v=2026-12-22f" vite-ignore />
-  <link rel="modulepreload" href="./js/config-planta.js?v=2026-12-28c" vite-ignore />
+  <link rel="modulepreload" href="./js/config-planta.js?v=2026-12-29a" vite-ignore />
   <link rel="modulepreload" href="./js/faena-context.js?v=2026-12-22g" vite-ignore />
   <link rel="modulepreload" href="./js/faenas/mlc.js?v=2026-12-22g" vite-ignore />
   <link rel="modulepreload" href="./js/faenas/plantilla-nueva-faena.js?v=2026-12-22g" vite-ignore />
@@ -108,15 +108,18 @@
       </button>
     </div>
 
-    <!-- Tabs móviles: Nuevo Hallazgo / Ruta Área / Mis Reportes -->
-    <div class="grid grid-cols-3 gap-1.5 bg-gray-100 dark:bg-gray-900 p-1 rounded-md border border-gray-200 dark:border-gray-800">
-      <button id="tabBtnNew" type="button" class="py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white">
+    <!-- Tabs móviles: Nuevo Hallazgo / Seguridad / Ruta Área / Mis Reportes -->
+    <div class="grid grid-cols-4 gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-md border border-gray-200 dark:border-gray-800">
+      <button id="tabBtnNew" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white">
         <i class="fa-solid fa-plus-circle mr-1"></i>Hallazgo
       </button>
-      <button id="tabBtnRoute" type="button" class="py-2.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800">
+      <button id="tabBtnSafety" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800">
+        <i class="fa-solid fa-shield-halved mr-1"></i>Seguridad
+      </button>
+      <button id="tabBtnRoute" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800">
         <i class="fa-solid fa-route mr-1"></i>Ruta área
       </button>
-      <button id="tabBtnQueue" type="button" class="py-2.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800 relative">
+      <button id="tabBtnQueue" type="button" class="py-2.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-300 hover:bg-slate-800 relative">
         <i class="fa-solid fa-list-check mr-1"></i>Reportes
         <span id="tPendingCountBadge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">0</span>
       </button>
@@ -336,6 +339,140 @@
       </form>
     </section>
 
+    <!-- VISTA 1B: SEGURIDAD — REPORTE DE CONDICIONES INSEGURAS -->
+    <section id="viewSafety" class="hidden space-y-4">
+      <div class="rounded-md border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 p-3 flex items-start gap-2.5 text-xs text-rose-900 dark:text-rose-200">
+        <i class="fa-solid fa-shield-halved text-rose-700 dark:text-rose-400 mt-0.5 shrink-0"></i>
+        <span><strong>Condición insegura · reporte inmediato.</strong> Registra riesgos de seguridad en planta aunque no estén asociados a un equipo MH. Funciona sin conexión y permite alertar por WhatsApp al instante.</span>
+      </div>
+
+      <form id="safetyForm" class="space-y-4" novalidate>
+        <!-- Nivel de riesgo -->
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-2.5">
+          <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Nivel de riesgo <span class="text-red-700 dark:text-rose-400">*</span></label>
+          <div class="grid grid-cols-3 gap-2" id="sRiskGroup">
+            <button type="button" data-risk="ALTO" data-active="false" class="crit-btn py-3 rounded-md text-xs sm:text-sm font-bold border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-red-800 dark:text-rose-300">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i>ALTO
+            </button>
+            <button type="button" data-risk="MEDIO" data-active="true" class="crit-btn py-3 rounded-md text-xs sm:text-sm font-bold border border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i>MEDIO
+            </button>
+            <button type="button" data-risk="BAJO" data-active="false" class="crit-btn py-3 rounded-md text-xs sm:text-sm font-bold border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
+              <i class="fa-solid fa-circle-check mr-1"></i>BAJO
+            </button>
+          </div>
+        </div>
+
+        <!-- Categoría, área, lugar y equipo opcional -->
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+          <div>
+            <label for="sTipoCondicion" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Tipo de condición insegura</label>
+            <input id="sTipoCondicion" type="text" placeholder="Ej: Falta de resguardo, derrame, baranda dañada..."
+              class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" />
+            <div id="sTipoChips" class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" data-stipo="Falta de resguardo" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Falta de resguardo</button>
+              <button type="button" data-stipo="Derrame / piso resbaladizo" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Derrame / resbaladizo</button>
+              <button type="button" data-stipo="Caída distinto nivel / baranda" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Baranda / altura</button>
+              <button type="button" data-stipo="Riesgo eléctrico / bloqueo" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Riesgo eléctrico</button>
+              <button type="button" data-stipo="Iluminación / visibilidad" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Iluminación</button>
+              <button type="button" data-stipo="Aseo / acumulación material" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Aseo / acumulación</button>
+              <button type="button" data-stipo="Acceso bloqueado" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Acceso bloqueado</button>
+              <button type="button" data-stipo="Otro" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Otro</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="sArea" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Área operativa <span class="text-red-700 dark:text-rose-400">*</span></label>
+              <select id="sArea" class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" required></select>
+            </div>
+            <div>
+              <label for="sEquipo" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Equipo MH cercano (opcional)</label>
+              <input id="sEquipo" type="text" autocomplete="off" placeholder="Ej: MH5101"
+                class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm font-bold uppercase tracking-wide text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="sLugar" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Sector / lugar exacto <span class="text-red-700 dark:text-rose-400">*</span></label>
+            <input id="sLugar" type="text" placeholder="Ej: Pasillo nivel +2 lado oeste, frente a chute..."
+              class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" required />
+          </div>
+        </div>
+
+        <!-- Descripción + voz + acción inmediata -->
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="sDescripcion" class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+              Descripción de la condición insegura <span class="text-red-700 dark:text-rose-400">*</span>
+            </label>
+            <button id="sVoiceBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-rose-800 dark:text-rose-300 border border-gray-300 dark:border-gray-800">
+              <i class="fa-solid fa-microphone"></i>
+              <span id="sVoiceLabel">Dictar por voz</span>
+            </button>
+          </div>
+          <textarea id="sDescripcion" rows="3" placeholder="Describe el riesgo observado y cómo puede afectar a las personas o equipos..."
+            class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-3 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" required></textarea>
+
+          <div>
+            <label for="sAccionInmediata" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Acción inmediata tomada</label>
+            <input id="sAccionInmediata" type="text" placeholder="Ej: Área segregada y avisado a supervisor..."
+              class="w-full rounded-md bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3.5 py-2.5 text-sm text-gray-900 dark:text-gray-50 outline-0 focus:border-rose-500" />
+            <div id="sAccionChips" class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" data-saccion="Área delimitada / segregada" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Área delimitada</button>
+              <button type="button" data-saccion="Informado a supervisor" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Informado a supervisor</button>
+              <button type="button" data-saccion="Tarea detenida" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Tarea detenida</button>
+              <button type="button" data-saccion="Requiere intervención inmediata" class="chip-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-rose-600/30 text-slate-200 border border-slate-700">Intervención inmediata</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evidencia fotográfica -->
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-700 dark:text-gray-300"><i class="fa-solid fa-camera text-rose-700 dark:text-rose-400 mr-1.5"></i>Fotos de respaldo</span>
+            <span id="sMediaCount" class="text-[11px] text-gray-600 dark:text-gray-400">0 / 5 adjuntos</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-md bg-rose-50 dark:bg-rose-600/15 hover:bg-rose-100 dark:hover:bg-rose-600/25 border border-rose-300 dark:border-rose-500/40 text-rose-800 dark:text-rose-200 text-xs font-semibold text-center">
+              <i class="fa-solid fa-camera text-lg"></i>
+              <span>Tomar foto</span>
+              <input id="sInputPhotoCam" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label class="cursor-pointer flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-md bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 border border-gray-300 dark:border-gray-800 text-gray-800 dark:text-gray-200 text-xs font-semibold text-center">
+              <i class="fa-solid fa-images text-lg"></i>
+              <span>Galería</span>
+              <input id="sInputGallery" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+          </div>
+          <div id="sMediaPreviewList" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- GPS opcional -->
+        <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300"><i class="fa-solid fa-location-dot text-emerald-700 dark:text-emerald-400 mr-1.5"></i>Ubicación GPS (opcional)</p>
+            <p id="sGpsStatus" class="text-[11px] text-gray-600 dark:text-gray-400 truncate">Sin coordenadas capturadas</p>
+          </div>
+          <button id="sGpsBtn" type="button" class="shrink-0 text-xs font-semibold px-3 py-2 rounded-md bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-emerald-800 dark:text-emerald-300 border border-gray-300 dark:border-gray-800">
+            Capturar GPS
+          </button>
+        </div>
+
+        <!-- Botones -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="sSubmitBtn" type="submit" class="w-full py-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-sm transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>Guardar y enviar reporte</span>
+          </button>
+          <button id="sWhatsappBtn" type="button" class="w-full py-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm transition flex items-center justify-center gap-2">
+            <i class="fa-brands fa-whatsapp text-base"></i>
+            <span>Alertar por WhatsApp</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
     <!-- VISTA 2: MODO RUTA RÁPIDA POR ÁREA -->
     <section id="viewRoute" class="hidden space-y-3">
       <div class="terreno-card rounded-lg border border-gray-200 dark:border-gray-800 p-4 space-y-2.5">
@@ -459,6 +596,6 @@
       pintar();
     })();
   </script>
-  <script type="module" src="./js/terreno.js?v=2026-12-28d"></script>
+  <script type="module" src="./js/terreno.js?v=2026-12-29b"></script>
 </body>
 </html>

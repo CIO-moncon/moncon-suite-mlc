@@ -75,6 +75,10 @@ export function Contenido() {
             <i className="fa-solid fa-chart-bar" aria-hidden="true"></i>{' '}
             <span>Análisis por área y equipo (dónde falla más)</span>{' '}
           </button>
+          <button id="tabSeguridadBtn" onClick={() => w.switchMainTab('seguridad')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition flex items-center gap-2">
+            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>{' '}
+            <span>Seguridad · Condiciones inseguras (<span id="badgeSeguridadCount">0</span>)</span>{' '}
+          </button>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
@@ -254,6 +258,71 @@ export function Contenido() {
             </thead>
             <tbody id="rankingTableBody" className="divide-y divide-gray-200 dark:divide-gray-800"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewSeguridad" className="hidden space-y-4">
+      <div className="rounded-lg border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 p-3.5 flex flex-wrap items-start justify-between gap-3 text-xs text-rose-900 dark:text-rose-200">
+        <div className="flex items-start gap-2.5">
+          <i className="fa-solid fa-shield-halved text-rose-700 dark:text-rose-400 mt-0.5 shrink-0" aria-hidden="true"></i>
+          <div>
+            <p className="font-semibold">Bandeja exclusiva de Seguridad (Condiciones Inseguras)</p>
+            <p className="mt-0.5 text-rose-800 dark:text-rose-300">Estos reportes viven separados en <code className="mono">moncon_seguridad_v1</code> y NO se mezclan con fallas operativas, KPIs de confiabilidad, ciclos ni RUL de equipos.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btnNuevaSeguridad" type="button" data-roles="administrador,analista" data-write-action="1" className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5">
+            <i className="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>Condición insegura</span>
+          </button>
+          <button id="btnSeguridadPdf" type="button" className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-800 transition flex items-center gap-1.5">
+            <i className="fa-regular fa-file-pdf text-rose-700 dark:text-rose-400" aria-hidden="true"></i>
+            <span>PDF Seguridad</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-3.5 border-l-4 border-l-rose-500">
+          <div className="text-xs font-semibold text-gray-600 dark:text-gray-400">Condiciones abiertas</div>
+          <div id="segKpiAbiertos" className="mp-tabular text-2xl font-semibold text-gray-900 dark:text-gray-50 mt-1 mono">0</div>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-3.5 border-l-4 border-l-red-600">
+          <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">Riesgo ALTO abierto</div>
+          <div id="segKpiAlto" className="mp-tabular text-2xl font-semibold text-rose-700 dark:text-rose-400 mt-1 mono">0</div>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-3.5 border-l-4 border-l-amber-500">
+          <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">Riesgo MEDIO abierto</div>
+          <div id="segKpiMedio" className="mp-tabular text-2xl font-semibold text-amber-700 dark:text-amber-400 mt-1 mono">0</div>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-3.5 border-l-4 border-l-emerald-500">
+          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Controladas / cerradas</div>
+          <div id="segKpiCerrados" className="mp-tabular text-2xl font-semibold text-emerald-700 dark:text-emerald-400 mt-1 mono">0</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <input type="text" id="segSearchInput" aria-label="Buscar condición insegura" placeholder="Buscar sector, tipo, descripción o equipo..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-rose-500" />
+        <select id="segEstadoFilter" aria-label="Filtrar seguridad por estado" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-rose-500">
+          <option value="ABIERTO">Solo abiertas</option>
+          <option value="CERRADO">Controladas / cerradas</option>
+          <option value="ALL">Todas</option>
+        </select>
+        <select id="segRiesgoFilter" aria-label="Filtrar seguridad por riesgo" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-rose-500">
+          <option value="ALL">Todos los riesgos</option>
+          <option value="ALTO">Riesgo ALTO</option>
+          <option value="MEDIO">Riesgo MEDIO</option>
+          <option value="BAJO">Riesgo BAJO</option>
+        </select>
+        <select id="segAreaFilter" aria-label="Filtrar seguridad por área" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-rose-500">
+          <option value="ALL">Todas las áreas</option>
+        </select>
+      </div>
+
+      <div id="seguridadList" className="space-y-3">
+        <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 text-center text-xs text-gray-600 dark:text-gray-400">
+          Cargando condiciones inseguras...
         </div>
       </div>
     </section>
@@ -808,6 +877,76 @@ export function Modales() {
           <i className="fa-regular fa-copy" aria-hidden="true"></i>{' '}
           <span>Copiar mensaje</span>{' '}
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="segModal" className="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="segModalTitle">
+    <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-200 dark:border-gray-800">
+        <h3 id="segModalTitle" className="text-sm font-bold text-gray-900 dark:text-gray-50 flex items-center gap-2">
+          <i className="fa-solid fa-shield-halved text-rose-700 dark:text-rose-400" aria-hidden="true"></i>
+          <span>Registrar condición insegura</span>
+        </h3>
+        <button id="segCloseBtn" type="button" aria-label="Cerrar" className="w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400">
+          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <form id="segForm" className="p-5 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="segRiesgo" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Nivel de riesgo</label>
+            <select id="segRiesgo" className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50">
+              <option value="ALTO">ALTO</option>
+              <option value="MEDIO" defaultValue="MEDIO">MEDIO</option>
+              <option value="BAJO">BAJO</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="segTipo" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Tipo de condición</label>
+            <input id="segTipo" type="text" placeholder="Ej: Falta de resguardo, derrame..." className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="segArea" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Área operativa</label>
+            <select id="segArea" required className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50"></select>
+          </div>
+          <div>
+            <label htmlFor="segEquipo" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Equipo MH cercano (opcional)</label>
+            <input id="segEquipo" type="text" placeholder="Ej: MH5101" className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs uppercase text-gray-900 dark:text-gray-50" />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="segLugar" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Sector / lugar exacto</label>
+          <input id="segLugar" type="text" required placeholder="Ej: Pasillo nivel +2 lado oeste..." className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50" />
+        </div>
+        <div>
+          <label htmlFor="segDescripcion" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Descripción de la condición insegura</label>
+          <textarea id="segDescripcion" rows={3} required placeholder="Describe el riesgo observado..." className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50"></textarea>
+        </div>
+        <div>
+          <label htmlFor="segAccion" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Acción inmediata tomada</label>
+          <input id="segAccion" type="text" placeholder="Ej: Área segregada y avisado a supervisor..." className="w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 px-3 py-2 text-xs text-gray-900 dark:text-gray-50" />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button id="segCancelBtn" type="button" className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">Cancelar</button>
+          <button id="segSubmitBtn" type="submit" className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Guardar en Seguridad</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="segPhotoModal" className="fixed inset-0 z-50 hidden bg-black/85 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Foto de condición insegura">
+    <div className="bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 rounded-xl max-w-2xl w-full overflow-hidden shadow-2xl">
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-gray-200 dark:border-gray-800">
+        <p id="segPhotoCaption" className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate">Evidencia de seguridad</p>
+        <button id="segPhotoCloseBtn" type="button" aria-label="Cerrar foto" className="w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
+          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div className="p-3 bg-gray-50 dark:bg-gray-900 flex items-center justify-center max-h-[75vh] overflow-auto">
+        <img id="segPhotoImg" src="" alt="Evidencia de condición insegura" className="max-h-[70vh] w-auto object-contain rounded-md" />
       </div>
     </div>
   </div>

@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';

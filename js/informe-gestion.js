@@ -6,7 +6,7 @@
 // correo para copiar. Lee solo el mes elegido (índice fechaIso); no escribe.
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { fechaHoraCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';

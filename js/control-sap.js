@@ -11,7 +11,7 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, st
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-28c';
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';

@@ -19,7 +19,7 @@
 //   /agente anterior.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-28c';
 import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-28c';
 import { leerContextoPagina, sugerenciasModulo } from './pancha-contexto.js?v=2026-12-26a';

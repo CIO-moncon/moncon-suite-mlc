@@ -7,7 +7,7 @@
 
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-28c';
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-28c';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';

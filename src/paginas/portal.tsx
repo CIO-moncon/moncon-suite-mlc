@@ -18,7 +18,8 @@ import { BarList } from '../components/tremor/BarList';
 import { CategoryBar } from '../components/tremor/CategoryBar';
 import { cx } from '../components/tremor/utils/cx';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from '@legado/umbrales-norma.js?v=2026-12-26r31';
-import { resolverAreaEquipo } from '@legado/portal-heatmap-core.js?v=2026-12-26r31';
+import { formatearDelta, resumirAmenazasSemanales, type ResumenAmenazasSemanales } from '@legado/amenazas-semanal-core.js?v=2026-12-29b';
+import { descargarPptxAmenazas } from '@legado/amenazas-pptx.js?v=2026-12-29e';
 
 // ---------------------------------------------------------------- KPI
 type Kpi = { id: string; href: string; titulo: string; etiqueta: string; cardId?: string; icono: string };
@@ -65,68 +66,216 @@ function GrupoKpi({ titulo, derecha, kpis }: { titulo: string; derecha: ReactNod
   );
 }
 
-// ---------------------------------------------------------------- Hallazgos abiertos (React + Tremor)
-type ResumenHallazgos = { total: number; porSeveridad: number[]; porArea: Array<{ name: string; value: number; href: string }> };
-const SEVERIDADES = ['CRITICO', 'ALERTA', 'PRECAUCION', 'NORMAL', 'SIN_DATO'] as const;
-const ROTULO_SEV = ['Crítico', 'Alerta', 'Precaución', 'Normal', 'Sin severidad'];
+// ---------------------------------------------------------------- Amenazas y hallazgos (comparativo semanal, React + Tremor)
+const SEV_COLOR_BG: Record<string, string> = {
+  CRITICO: 'bg-(--isa-critico)',
+  ALERTA: 'bg-(--isa-alerta)',
+  PRECAUCION: 'bg-(--isa-precaucion)',
+  NORMAL: 'bg-(--isa-ok)',
+  SIN_DATO: 'bg-(--isa-sin-dato)'
+};
+const SEV_BORDER_TOP: Record<string, string> = {
+  CRITICO: 'border-t-(--isa-critico)',
+  ALERTA: 'border-t-(--isa-alerta)',
+  PRECAUCION: 'border-t-(--isa-precaucion)',
+  NORMAL: 'border-t-(--isa-ok)',
+  SIN_DATO: 'border-t-(--isa-sin-dato)'
+};
 
-function resumirHallazgos(d: Window['__monconPortalDatos']): ResumenHallazgos | null {
+function claseDelta(delta: number) {
+  if (delta > 0) return 'bg-rose-50 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300';
+  if (delta < 0) return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300';
+  return 'text-gray-600 dark:text-gray-400';
+}
+
+function resumirHallazgos(d: Window['__monconPortalDatos']): ResumenAmenazasSemanales | null {
   if (!d) return null;
-  const porSeveridad = [0, 0, 0, 0, 0];
-  const areas = new Map<string, number>();
-  let total = 0;
-  for (const h of Object.values(d.hallazgos || {})) {
-    if (!h || typeof h !== 'object' || !esHallazgoAbierto(h)) continue;
-    total += 1;
-    const nivel = normalizarSeveridadHallazgo((h as any).severidad ?? (h as any).criticidad ?? (h as any).prioridad);
-    porSeveridad[Math.max(0, SEVERIDADES.indexOf(nivel))] += 1;
-    const mh = String((h as any).equipo ?? (h as any).mh ?? (h as any).tag ?? '').toUpperCase();
-    const area = resolverAreaEquipo(mh, d.activos || {}, (h as any).area) || 'Sin área';
-    areas.set(area, (areas.get(area) || 0) + 1);
+  const r = resumirAmenazasSemanales(d.hallazgos || {}, d.activos || {});
+  if (r.totales.hoy === 0 && Object.values(d.hallazgos || {}).some((h) => h && esHallazgoAbierto(h))) {
+    void normalizarSeveridadHallazgo(undefined);
   }
-  const porArea = [...areas.entries()].map(([name, value]) => ({ name, value, href: './hallazgos.html' }));
-  return { total, porSeveridad, porArea };
+  return r;
 }
 
 function HallazgosAbiertos() {
-  const [r, setR] = useState<ResumenHallazgos | null>(() => resumirHallazgos(window.__monconPortalDatos));
+  const [r, setR] = useState<ResumenAmenazasSemanales | null>(() => resumirHallazgos(window.__monconPortalDatos));
+  const [generando, setGenerando] = useState(false);
+
   useEffect(() => {
     const alLlegar = (e: Event) => setR(resumirHallazgos((e as CustomEvent).detail));
     document.addEventListener('moncon-portal-datos', alLlegar);
     return () => document.removeEventListener('moncon-portal-datos', alLlegar);
   }, []);
+
+  const exportarPptx = async () => {
+    if (generando) return;
+    setGenerando(true);
+    try {
+      const d = window.__monconPortalDatos;
+      const { fileName } = await descargarPptxAmenazas({
+        hallazgos: d ? d.hallazgos : undefined,
+        activos: d ? d.activos : undefined
+      });
+      const ui = (window as any).MonconUI;
+      if (ui && ui.toast) ui.toast(`Presentación generada: ${fileName}`, 'success');
+    } catch (err) {
+      const ui = (window as any).MonconUI;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (ui && ui.toast) ui.toast(`No se pudo generar el PowerPoint: ${msg}`, 'error');
+    } finally {
+      setGenerando(false);
+    }
+  };
+
+  const sevPrincipales = r ? r.porSeveridad.slice(0, 4) : [];
+  const barValues = r ? r.porSeveridad.map((s) => s.hoy) : [];
+  const barColors = r
+    ? r.porSeveridad.map((s) =>
+        s.clave === 'CRITICO' ? 'isaCritico'
+          : s.clave === 'ALERTA' ? 'isaAlerta'
+            : s.clave === 'PRECAUCION' ? 'isaPrecaucion'
+              : s.clave === 'NORMAL' ? 'isaOk' : 'isaSinDato'
+      )
+    : [];
+  const maxBadActor = r && r.porEquipoTodos.length ? r.porEquipoTodos[0].hoy : 0;
+
   return (
     <Card className="p-5" aria-labelledby="trHallazgosTitulo">
       <TituloTarjeta
         id="trHallazgosTitulo"
         icono="fa-clipboard-check"
-        titulo="Hallazgos abiertos"
-        descripcion="Por severidad normalizada (ISA-101) y por área real del equipo. Se actualiza con los mismos datos del portal."
-        derecha={<a href="./hallazgos.html" className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Ver hallazgos <Ico n="fa-arrow-right" className="text-[10px]" /></a>}
+        titulo="Amenazas y hallazgos activos · comparativo semanal"
+        descripcion={r
+          ? `Corte ${r.corteAnteriorCL} → ${r.corteActualCL} · ${r.semanaPms} · severidad normalizada (ISA-101) y área real del equipo.`
+          : 'Por severidad normalizada (ISA-101) y por área real del equipo. Se actualiza con los mismos datos del portal.'}
+        derecha={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" className="h-7 gap-1.5 px-2.5 py-1 text-xs" onClick={exportarPptx} disabled={generando}>
+              <Ico n={generando ? 'fa-circle-notch' : 'fa-file-export'} className={generando ? 'fa-spin text-[11px]' : 'text-[11px] text-rose-700 dark:text-rose-400'} />
+              <span>{generando ? 'Generando…' : 'Descargar PPTX'}</span>
+            </Button>
+            <a href="./hallazgos.html" className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">
+              Ver hallazgos <Ico n="fa-arrow-right" className="text-[10px]" />
+            </a>
+          </div>
+        }
       />
       {!r ? (
         <div className="mt-4 space-y-2" aria-hidden="true"><div className="mp-skeleton h-3 w-full" /><div className="mp-skeleton h-24 w-full" /></div>
-      ) : r.total === 0 ? (
-        <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">Sin hallazgos abiertos.</p>
+      ) : r.totales.hoy === 0 && r.totales.antes === 0 ? (
+        <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">Sin hallazgos abiertos en el período.</p>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div>
-            <p className="text-3xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">{r.total}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">abiertos en total</p>
-            <CategoryBar className="mt-4" values={r.porSeveridad} colors={['isaCritico', 'isaAlerta', 'isaPrecaucion', 'isaOk', 'isaSinDato']} showLabels={false} aria-hidden="true" />
-            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">
-              {ROTULO_SEV.map((rot, i) => (
-                <li key={rot} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <span className={cx('size-2.5 shrink-0 rounded-xs', ['bg-(--isa-critico)', 'bg-(--isa-alerta)', 'bg-(--isa-precaucion)', 'bg-(--isa-ok)', 'bg-(--isa-sin-dato)'][i])} aria-hidden="true" />
-                  <span className="truncate">{rot}</span>
-                  <span className="ml-auto font-medium tabular-nums text-gray-900 dark:text-gray-50">{r.porSeveridad[i]}</span>
-                </li>
+        <div className="mt-4 space-y-5">
+          {/* Resumen superior + 4 tarjetas de variación por severidad */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-3 lg:col-span-5">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <p className="text-3xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">{r.totales.hoy}</p>
+                <span className="text-xs text-gray-600 dark:text-gray-400">abiertos hoy</span>
+                <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums', claseDelta(r.totales.delta))}>
+                  {r.totales.antes} → {r.totales.hoy} ({formatearDelta(r.totales.delta)}{r.totales.deltaPct ? `; ${r.totales.deltaPct}` : ''})
+                </span>
+              </div>
+              <CategoryBar values={barValues} colors={barColors as any} showLabels={false} aria-hidden="true" />
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                <strong className="font-semibold text-gray-900 dark:text-gray-100">{r.totales.critAlertaHoy}</strong> crítico/alerta ({String(r.totales.participacionHoy).replace('.', ',')} % del total) · {r.titularSeveridad}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:col-span-7">
+              {sevPrincipales.map((s) => (
+                <div key={s.clave} className={cx('rounded-md border border-gray-200 border-t-4 bg-white p-3 dark:border-gray-800 dark:bg-gray-950/60', SEV_BORDER_TOP[s.clave])}>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">
+                    <span className={cx('size-2 shrink-0 rounded-xs', SEV_COLOR_BG[s.clave])} aria-hidden="true" />
+                    <span className="truncate">{s.etiqueta}</span>
+                  </div>
+                  <p className="mt-1.5 text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-50">{s.antes} → {s.hoy}</p>
+                  <p className={cx('mt-0.5 inline-block rounded-sm px-1.5 py-0.5 text-[11px] font-medium tabular-nums', claseDelta(s.delta))}>
+                    {s.delta === 0 ? 'Sin variación' : `${formatearDelta(s.delta)}${s.deltaPct ? ` (${s.deltaPct})` : ''}`}
+                  </p>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
-          <div>
-            <p className="mb-2 flex justify-between text-xs font-medium text-gray-600 dark:text-gray-400"><span>Área</span><span>Abiertos</span></p>
-            <BarList data={r.porArea.slice(0, 6)} />
+
+          {/* Comparativo por área + Bad Actors por equipo */}
+          <div className="grid grid-cols-1 gap-5 border-t border-gray-200 pt-4 dark:border-gray-800 lg:grid-cols-2">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">Comparativo por área</h3>
+                <span className="text-[11px] text-gray-500 dark:text-gray-400">C/A = Crítico + Alerta</span>
+              </div>
+              <div className="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-gray-600 dark:bg-gray-900/70 dark:text-gray-400">
+                    <tr>
+                      <th className="px-2.5 py-2 font-semibold">Área</th>
+                      <th className="px-2 py-2 text-center font-semibold">Ant.</th>
+                      <th className="px-2 py-2 text-center font-semibold">Hoy</th>
+                      <th className="px-2 py-2 text-center font-semibold">Δ</th>
+                      <th className="px-2 py-2 text-center font-semibold">C/A</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                    {r.porArea.slice(0, 7).map((a) => (
+                      <tr key={a.area} className={a.delta > 0 ? 'bg-rose-50/40 dark:bg-rose-500/5' : a.delta < 0 ? 'bg-emerald-50/40 dark:bg-emerald-500/5' : ''}>
+                        <td className="px-2.5 py-1.5 font-medium text-gray-900 dark:text-gray-100">{a.area}</td>
+                        <td className="px-2 py-1.5 text-center tabular-nums text-gray-600 dark:text-gray-400">{a.antes}</td>
+                        <td className="px-2 py-1.5 text-center font-semibold tabular-nums text-gray-900 dark:text-gray-50">{a.hoy}</td>
+                        <td className="px-2 py-1.5 text-center">
+                          <span className={cx('inline-block rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', claseDelta(a.delta))}>{formatearDelta(a.delta)}</span>
+                        </td>
+                        <td className="px-2 py-1.5 text-center tabular-nums text-gray-700 dark:text-gray-300">{a.critHoy}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {r.titularesArea.length > 0 && (
+                <p className="mt-2 text-[11px] text-gray-600 dark:text-gray-400">{r.titularesArea.join(' ')}</p>
+              )}
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">Top equipos (Bad Actors)</h3>
+                <span className="text-[11px] text-gray-500 dark:text-gray-400">{r.totales.equiposConHallazgos} equipo(s)</span>
+              </div>
+              <div className="overflow-x-auto rounded-md border border-gray-200 dark:border-gray-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-gray-600 dark:bg-gray-900/70 dark:text-gray-400">
+                    <tr>
+                      <th className="px-2.5 py-2 font-semibold">Equipo</th>
+                      <th className="px-2 py-2 font-semibold">Área</th>
+                      <th className="px-2 py-2 text-center font-semibold">Ant.</th>
+                      <th className="px-2 py-2 text-center font-semibold">Hoy</th>
+                      <th className="px-2 py-2 text-center font-semibold">Δ</th>
+                      <th className="px-2 py-2 text-center font-semibold">C/A</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                    {r.porEquipoTodos.slice(0, 7).map((e) => (
+                      <tr key={e.mh} className={e.delta > 0 ? 'bg-rose-50/40 dark:bg-rose-500/5' : e.delta < 0 ? 'bg-emerald-50/40 dark:bg-emerald-500/5' : ''}>
+                        <td className="px-2.5 py-1.5 font-semibold text-blue-700 dark:text-blue-400">
+                          <a href={`./centro-operaciones.html?mh=${encodeURIComponent(e.mh)}`} className="hover:underline">{e.mh}</a>
+                        </td>
+                        <td className="max-w-[140px] truncate px-2 py-1.5 text-gray-600 dark:text-gray-400" title={e.area}>{e.area}</td>
+                        <td className="px-2 py-1.5 text-center tabular-nums text-gray-600 dark:text-gray-400">{e.antes}</td>
+                        <td className="px-2 py-1.5 text-center font-semibold tabular-nums text-gray-900 dark:text-gray-50">{e.hoy}</td>
+                        <td className="px-2 py-1.5 text-center">
+                          <span className={cx('inline-block rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', claseDelta(e.delta))}>{formatearDelta(e.delta)}</span>
+                        </td>
+                        <td className="px-2 py-1.5 text-center font-medium tabular-nums text-gray-700 dark:text-gray-300">{e.critico + e.alerta}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {r.titularBadActors && maxBadActor > 0 && (
+                <p className="mt-2 text-[11px] text-gray-600 dark:text-gray-400">{r.titularBadActors}</p>
+              )}
+              {r.porArea.length === 0 && <BarList data={[]} />}
+            </div>
           </div>
         </div>
       )}

@@ -62,6 +62,9 @@ function Hallazgos() {
           <Button type="button" variant="secondary" onClick={() => w.openWhatsappReport()} className="gap-2" title="Reporte WhatsApp" aria-label="Reporte WhatsApp">
             <i aria-hidden="true" className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400" /><span className="hidden md:inline">Reporte WhatsApp</span>
           </Button>
+          <Button type="button" variant="secondary" onClick={() => w.exportAmenazasPptx()} className="gap-2" title="Descargar presentación PowerPoint editable (comparativo semanal)">
+            <Ico n="fa-file-export" className="text-rose-700 dark:text-rose-400" /><span className="hidden md:inline">PPTX</span>
+          </Button>
           <Button type="button" variant="primary" onClick={() => w.exportPdfReport()} className="gap-2" title="Elegir qué hallazgos van al PDF corporativo">
             <Ico n="fa-file-pdf" regular /><span>PDF</span>
           </Button>

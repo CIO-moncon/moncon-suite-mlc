@@ -20,7 +20,7 @@ import {
   resumirKpisCiclos
 } from './ciclos-indice.js?v=2026-12-26ez';
 import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-28c';
-import { normalizarAreaPlanta } from './config-planta.js?v=2026-12-28c';
+import { normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
 
 /** Fecha de hoy (YYYY-MM-DD) en America/Santiago, la misma que ve el usuario en Ciclos. */
 export function hoySantiagoIso(ahora = new Date()) {

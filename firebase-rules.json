@@ -82,6 +82,16 @@
       }
     },
 
+    "moncon_seguridad_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      ".indexOn": ["area", "estado", "fecha", "riesgo"],
+      "$reportId": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (!data.exists() || root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+        ".validate": "newData.hasChildren(['tipoReporte','area','descripcion','riesgo','fecha']) && newData.child('tipoReporte').val() === 'SEGURIDAD' && newData.child('area').isString() && newData.child('area').val().length > 0 && newData.child('descripcion').isString() && newData.child('descripcion').val().length > 0 && (newData.child('riesgo').val() === 'ALTO' || newData.child('riesgo').val() === 'MEDIO' || newData.child('riesgo').val() === 'BAJO') && newData.child('fecha').isString()"
+      }
+    },
+
     "moncon_hallazgos_meta_v4": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"

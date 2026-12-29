@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-28a';

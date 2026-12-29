@@ -16,7 +16,7 @@ import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-28c';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-28b';
 import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-28a';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 
 const $ = (id) => document.getElementById(id);
 const fmtNum = (n) => Number(n || 0).toLocaleString('es-CL');

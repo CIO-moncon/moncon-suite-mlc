@@ -11,7 +11,7 @@
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';

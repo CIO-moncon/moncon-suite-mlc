@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import {
   leerConCache,
   suscribirVentanaDelta,

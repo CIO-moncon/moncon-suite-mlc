@@ -637,6 +637,7 @@ export const CONFIG_PLANTA = {
   firebase: {
     colecciones: {
       hallazgos: 'moncon_hallazgos_v4',
+      seguridadTerreno: 'moncon_seguridad_v1',
       hallazgosMediaStorage: 'hallazgos_media',
       hallazgosLegacy: 'moncon_hallazgos_v3',
       hallazgosMeta: 'moncon_hallazgos_meta_v4',

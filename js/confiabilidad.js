@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import {
   leerConCache,
   escuchar,

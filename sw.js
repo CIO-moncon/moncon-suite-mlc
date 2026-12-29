@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-29r107';
+const CACHE_VERSION = 'moncon-suite-v2026-12-29r115';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -14,7 +14,7 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-28t14',
+  './css/tremor.css?v=2026-12-29t15',
   './js/tema-tremor.js?v=2026-12-28b',
   './js/tremor/analisis-aceite-ui.js?v=2026-12-27t1',
   './js/tremor/arbol.js?v=2026-12-27t1',
@@ -26,14 +26,14 @@ const APP_SHELL_URLS = [
   './js/tremor/control-sap-ui.js?v=2026-12-29t1',
   './js/tremor/espectros.js?v=2026-12-27t3',
   './js/tremor/fichas.js?v=2026-12-27t1',
-  './js/tremor/hallazgos-ui.js?v=2026-12-27t1',
+  './js/tremor/hallazgos-ui.js?v=2026-12-29t2',
   './js/tremor/harneros.js?v=2026-12-27t1',
   './js/tremor/importar-ui.js?v=2026-12-28t1',
   './js/tremor/informes-om-ui.js?v=2026-12-27t1',
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-27t3',
   './js/tremor/paradas-ui.js?v=2026-12-27t1',
-  './js/tremor/portal.js?v=2026-12-29t1',
+  './js/tremor/portal.js?v=2026-12-29t6',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -43,6 +43,8 @@ const APP_SHELL_URLS = [
   './js/aceite-ocr.js?v=2026-12-18a',
   './js/aceite-pdf.js?v=2026-12-26a',
   './js/alarmas-isa18.js?v=2026-12-28c',
+  './js/amenazas-pptx.js?v=2026-12-29e',
+  './js/amenazas-semanal-core.js?v=2026-12-29b',
   './js/analisis-aceite.js?v=2026-12-28i',
   './js/arbol-activos-core.js?v=2026-12-26a',
   './js/arbol-activos.js?v=2026-12-26r31',
@@ -80,8 +82,9 @@ const APP_SHELL_URLS = [
   './js/forma-onda-lectores.js?v=2026-12-26a',
   './js/forma-onda-ui.js?v=2026-12-27tw6',
   './js/hallazgos-pdf-core.js?v=2026-12-28a',
+  './js/hallazgos-seguridad.js?v=2026-12-29a',
   './js/hallazgos-terreno-bridge.js?v=2026-12-28c',
-  './js/hallazgos.js?v=2026-12-28g',
+  './js/hallazgos.js?v=2026-12-29g',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-26a',
   './js/import-actualizacion-core.js?v=2026-12-28a',
@@ -165,22 +168,22 @@ const APP_SHELL_URLS = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './js/firebase-config.js',
-  './js/config-planta.js?v=2026-12-28c',
+  './js/config-planta.js?v=2026-12-29a',
   './js/auth.js?v=2026-12-28c',
   './js/ui.js?v=2026-12-28c',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2026-12-29tw14',
+  './css/tailwind.min.css?v=2026-12-29tw17',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-28d',
+  './js/terreno.js?v=2026-12-29b',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
   './js/pancha-widget.js?v=2026-12-28c',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-19w',
   './js/terreno-media.js?v=2026-12-22m',
-  './js/terreno-sync.js?v=2026-12-28d',
+  './js/terreno-sync.js?v=2026-12-29b',
   './js/termografia-universal.js?v=2026-12-26r31',
   './js/faena-context.js?v=2026-12-22g',
   './js/paleta-comandos-core.js?v=2026-12-26a',

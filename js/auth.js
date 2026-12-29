@@ -21,7 +21,7 @@ import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { escapeHtml } from './utils.js?v=2026-12-22f';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 
 const ROLE_LABELS = {
   administrador: 'Administrador',

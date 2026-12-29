@@ -19,6 +19,7 @@
   },
   "files": [
     "js/tipos.d.ts",
+    "js/amenazas-semanal-core.js",
     "js/arbol-activos-core.js",
     "js/centro-360-core.js",
     "js/ciclos-import-core.js",

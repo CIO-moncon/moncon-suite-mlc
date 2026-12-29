@@ -6,7 +6,7 @@
 // La usan js/fichas-equipo.js y js/terreno-sync.js (una sola implementación).
 // ============================================================================
 import { db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import {
   NODO_FICHAS, LIMITE_RTDB_BYTES, COMPRESION, planPlacasTerreno, copiarPlacasAFicha
