@@ -18,13 +18,9 @@ import {
 // Sentido de cada KPI: solo se colorea el cambio cuando es inequívoco.
 const KPIS = [
   ['kpiCriticosActivos', 'menos-es-mejor'],
-  ['kpiHallazgosActivos', 'menos-es-mejor'],
-  ['kpiEquiposCiclo', 'neutro'],
-  ['kpiDynamoxAlerta', 'neutro'],
+  ['kpiFueraCiclo', 'menos-es-mejor'],
   ['kpiSapAdherencia', 'mas-es-mejor'],
-  ['kpiSapSinAdjunto', 'menos-es-mejor'],
-  ['kpiSapReprog', 'menos-es-mejor'],
-  ['kpiSapEmergentes', 'neutro']
+  ['kpiSapAdjuntos', 'mas-es-mejor']
 ];
 
 function leerHist() {

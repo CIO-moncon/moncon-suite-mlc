@@ -38,7 +38,7 @@ test('dynamox-core.js se importa con una sola versión en todo el sitio', () => 
   // la versión del precache del SW es la misma que importan los módulos
   const [[, quienes]] = [...v];
   assert.ok(quienes.includes('sw.js'), 'sw.js debe precachear dynamox-core.js con la misma versión');
-  assert.ok(quienes.includes('js/dynamox.js') && quienes.includes('js/portal-controlador.js'));
+  assert.ok(quienes.includes('js/dynamox.js'));
 });
 
 test('ningún módulo JS/CSS tiene dos ?v= distintos', () => {

@@ -23,17 +23,11 @@ import { resolverAreaEquipo } from '@legado/portal-heatmap-core.js?v=2026-12-26r
 // ---------------------------------------------------------------- KPI
 type Kpi = { id: string; href: string; titulo: string; etiqueta: string; cardId?: string; icono: string };
 
-const KPI_PLANTA: Kpi[] = [
+const KPI_EJECUTIVOS: Kpi[] = [
   { id: 'kpiCriticosActivos', cardId: 'kpiCriticosCard', href: './mapa-planta.html', titulo: 'Abrir Mapa Interactivo Multi-Nivel de Planta', etiqueta: 'Críticos activos', icono: 'fa-triangle-exclamation' },
-  { id: 'kpiHallazgosActivos', href: './hallazgos.html', titulo: 'Abrir Hallazgos y Seguimiento en Terreno', etiqueta: 'Hallazgos activos', icono: 'fa-clipboard-check' },
-  { id: 'kpiEquiposCiclo', href: './ciclos.html', titulo: 'Abrir Control de Ciclos y Proyección PMS', etiqueta: 'Equipos MH / avance ciclo', icono: 'fa-gauge-high' },
-  { id: 'kpiDynamoxAlerta', href: './sensores-dynamox.html', titulo: 'Abrir Control de Sensores Dynamox', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast' }
-];
-const KPI_SAP: Kpi[] = [
-  { id: 'kpiSapAdherencia', href: './control-sap.html', titulo: 'Abrir Control Gestión SAP (PMS & KPI)', etiqueta: 'Adherencia PMS semanal', icono: 'fa-bullseye' },
-  { id: 'kpiSapSinAdjunto', href: './informes-om.html', titulo: 'Abrir Informes Técnicos OM / Respaldo SAP', etiqueta: 'Notificados sin adjunto', icono: 'fa-paperclip' },
-  { id: 'kpiSapReprog', href: './control-sap.html', titulo: 'Ver Bandeja de Reprogramación en Control SAP', etiqueta: 'Para reprogramar (REPROG)', icono: 'fa-rotate' },
-  { id: 'kpiSapEmergentes', href: './control-sap.html', titulo: 'Ver Órdenes Emergentes en Control SAP', etiqueta: 'Emergentes de la semana', icono: 'fa-bolt' }
+  { id: 'kpiFueraCiclo', href: './ciclos.html', titulo: 'Abrir Control de Ciclos y Proyección PMS', etiqueta: 'Fuera de ciclo', icono: 'fa-gauge-high' },
+  { id: 'kpiSapAdherencia', href: './control-sap.html', titulo: 'Abrir Control Gestión SAP (PMS & KPI)', etiqueta: 'Adherencia PMS', icono: 'fa-bullseye' },
+  { id: 'kpiSapAdjuntos', href: './control-sap.html', titulo: 'Abrir Control Gestión SAP (adjuntos técnicos y REPROG)', etiqueta: 'Adjuntos SAP', icono: 'fa-paperclip' }
 ];
 
 function TarjetaKpi({ k }: { k: Kpi }) {
@@ -246,25 +240,12 @@ function Portal() {
             </div>
           </div>
 
-          {/* Acción hoy (ISA-101): solo los tres números que exigen acción */}
-          <div id="portalTriageBar" className="portal-triage-bar tr-triage" role="region" aria-label="Resumen operativo prioritario">
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-400"><Ico n="fa-bolt" className="mr-1" />Acción hoy</span>
-            <a href="./mapa-planta.html" className="portal-triage-item portal-triage-item--crit"><span>Críticos activos</span><strong id="triageCriticos">—</strong></a>
-            <a href="./ciclos.html" className="portal-triage-item portal-triage-item--warn"><span>Fuera de ciclo</span><strong id="triageCiclos">—</strong></a>
-            <a href="./control-sap.html" className="portal-triage-item"><span>SAP sin adjunto</span><strong id="triageSap">—</strong></a>
-          </div>
-
-          <div className="space-y-5">
+          <div>
             <p id="portalKpiEstado" className="sr-only" role="status" aria-live="polite">Cargando indicadores…</p>
             <GrupoKpi
-              titulo="Salud y condición de planta"
-              derecha={<span className="hidden text-xs text-gray-500 dark:text-gray-400 sm:inline">Haz clic en un indicador para abrir su módulo</span>}
-              kpis={KPI_PLANTA}
-            />
-            <GrupoKpi
-              titulo="Gestión SAP y respaldos OM"
+              titulo="Resumen ejecutivo"
               derecha={<span id="sapKpiPeriodLabel" className="text-xs tabular-nums text-gray-500 dark:text-gray-400">Semana SAP activa</span>}
-              kpis={KPI_SAP}
+              kpis={KPI_EJECUTIVOS}
             />
           </div>
         </Card>

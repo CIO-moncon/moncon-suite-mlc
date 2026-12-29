@@ -21,7 +21,6 @@ import {
   ultimosDatosDesdeResumen
 } from './ciclos-indice.js?v=2026-12-26ez';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-28c';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
 import { contarEquipos } from './equipos-maestro.js?v=2026-12-26r31';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-22j';
@@ -50,25 +49,15 @@ function paintPortalKpisObject(k, suffixAge = '') {
   if (!state.loaded.activos && k.criticosActivos) {
     const valCrit = Number(k.criticosActivos.valor || 0);
     setText('kpiCriticosActivos', valCrit.toLocaleString('es-CL'));
-    setText('triageCriticos', valCrit.toLocaleString('es-CL'));
     setText('kpiCriticosActivosSub', `${k.criticosActivos.enAlerta || 0} en alerta · ${k.criticosActivos.etiqueta || 'activos críticos'}${age}`);
-  }
-  if (!state.loaded.hallazgos && k.hallazgosActivos) {
-    setText('kpiHallazgosActivos', Number(k.hallazgosActivos.valor || 0).toLocaleString('es-CL'));
-    setText('kpiHallazgosActivosSub', `${k.hallazgosActivos.etiqueta || 'hallazgos activos'}${age}`);
   }
   // Solo se pinta el valor precalculado si viene con la misma regla que Ciclos (js/ciclos-indice.js);
   // los valores antiguos usaban equipos_resumen_v1 y no cuadraban con el módulo.
   if (!state.loaded.ciclos && k.equiposCiclo && k.equiposCiclo.regla === 'ciclos-indice' && k.equiposCiclo.valor > 0) {
     const valCiclo = Number(k.equiposCiclo.valor);
     const valFuera = Number(k.equiposCiclo.fueraCiclo || 0);
-    setText('kpiEquiposCiclo', valCiclo.toLocaleString('es-CL'));
-    setText('triageCiclos', valFuera.toLocaleString('es-CL'));
-    setText('kpiEquiposCicloSub', `${valFuera} fuera de ciclo · universo Ciclos: ${valCiclo} equipos${age}`);
-  }
-  if (!state.loaded.dynamox && k.dynamox && Number.isFinite(Number(k.dynamox.sensores))) {
-    setText('kpiDynamoxAlerta', Number(k.dynamox.sensores).toLocaleString('es-CL'));
-    setText('kpiDynamoxAlertaSub', `${k.dynamox.sinGateway || 0} sin gateway · ${k.dynamox.criticos30d || 0} ≥ 30 d sin descarga · ${k.dynamox.equipos || 0} equipos MH${age}`);
+    setText('kpiFueraCiclo', valFuera.toLocaleString('es-CL'));
+    setText('kpiFueraCicloSub', `de ${valCiclo} equipos · universo Ciclos${age}`);
   }
 }
 
@@ -444,7 +433,7 @@ function normalizeSapEstado(raw) {
 }
 
 // -------------------------------------------------------------------------
-// Renderizado reactivo de las 8 tarjetas KPI Ejecutivas
+// Renderizado reactivo de las 4 tarjetas KPI Ejecutivas
 // -------------------------------------------------------------------------
 
 const pendingKpiRenders = new Set();
@@ -512,44 +501,23 @@ function renderPlantHealthKpis() {
 
     if (critCard) critCard.classList.toggle('kpi-exec-card--crit', criticosCount > 0);
     setText('kpiCriticosActivos', criticosCount.toLocaleString('es-CL'));
-    setText('triageCriticos', criticosCount.toLocaleString('es-CL'));
-    setText(
-      'kpiCriticosActivosSub',
-      activosEntries.length > 0
+    const subCrit = activosEntries.length > 0
+      ? `${alertaCount} en alerta · ${activosEntries.length} activos`
+      : (hallazgosCrit.length > 0 ? `${hallazgosCrit.length} hallazgo(s) crítico(s) en terreno` : 'Sin equipos en estado crítico');
+    setText('kpiCriticosActivosSub', subCrit);
+    const subCritEl = document.getElementById('kpiCriticosActivosSub');
+    if (subCritEl) {
+      subCritEl.title = activosEntries.length > 0
         ? `${alertaCount} en alerta · ${activosCountInfo.textoKpi}`
-        : (hallazgosCrit.length > 0 ? `${hallazgosCrit.length} hallazgo(s) crítico(s) en terreno` : 'Sin equipos en estado crítico')
-    );
+        : subCrit;
+    }
   }
 
-  // 2. Hallazgos Activos (hallazgos.html — mismo universo que equipos-maestro.js)
-  if (!state.loaded.hallazgos) {
-    marcarCargando('kpiHallazgosActivos', 'kpiHallazgosActivosSub');
-  } else {
-    const hallRegs = contarEquipos({ hallazgos: state.hallazgosRaw }, { universo: 'hallazgos_activos_registros' });
-    const hallazgosList = state.hallazgosRaw
-      ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
-      : [];
-    const hallazgosCrit = hallazgosList.filter((x) => {
-      if (!x || !esCodigoMhValido(x.equipo)) return false;
-      const st = String(x.estado || x.condicion || 'ACTIVO').toUpperCase();
-      if (st === 'RESUELTO' || st === 'CERRADO' || st === 'MITIGADO' || st === 'DESCARTADO') return false;
-      return String(x.severidad || '').toUpperCase() === 'CRITICA';
-    });
-
-    setText('kpiHallazgosActivos', hallRegs.total.toLocaleString('es-CL'));
-    setText(
-      'kpiHallazgosActivosSub',
-      hallazgosCrit.length > 0
-        ? `${hallazgosCrit.length} severidad crítica · ${hallRegs.equiposUnicos} equipos con hallazgo activo`
-        : `${hallRegs.equiposUnicos} equipos con hallazgo activo · Pendientes cierre`
-    );
-  }
-
-  // 3. Equipos MH / Avance Ciclo — MISMO cálculo que ciclos.html (js/ciclos-indice.js)
+  // 2. Fuera de ciclo — MISMO cálculo que ciclos.html (js/ciclos-indice.js)
   const ciclosListo = state.loaded.ciclos && state.loaded.config && state.loaded.activos
     && state.loaded.historial && state.loaded.dynamox;
   if (!ciclosListo) {
-    marcarCargando('kpiEquiposCiclo', 'kpiEquiposCicloSub');
+    marcarCargando('kpiFueraCiclo', 'kpiFueraCicloSub');
   } else {
     const estadoCiclos = calcularEstadoCiclos({
       activosRaw: state.activosRaw,
@@ -573,41 +541,21 @@ function renderPlantHealthKpis() {
       ? ` · SAP ${pmsActual}: ${cruceRes.conteos.OK}/${cruceRes.conteos.total} OK`
       : '';
     if (kc.total > 0) {
-      setText('kpiEquiposCiclo', kc.total.toLocaleString('es-CL'));
-      setText('triageCiclos', kc.fueraDeCiclo.toLocaleString('es-CL'));
-      const subCiclo = `${kc.fueraDeCiclo} fuera de ciclo · ${kc.sinMedicion} sin medición · universo Ciclos: ${kc.total} equipos${sapOkSuffix}`;
-      setText('kpiEquiposCicloSub', subCiclo);
-      const subEl = document.getElementById('kpiEquiposCicloSub');
-      if (subEl) subEl.title = `${subCiclo}. Universo: activos críticos + registros de ciclo de los últimos ${VENTANA_CICLOS.dias} días + configuración de ciclos + equipos con sensor Dynamox (igual que Control de Ciclos). Fuera de ciclo = tarjeta "Ciclo vencido" de Ciclos.`;
+      setText('kpiFueraCiclo', kc.fueraDeCiclo.toLocaleString('es-CL'));
+      const subCiclo = `de ${kc.total} equipos · ${kc.sinMedicion} sin medición`;
+      setText('kpiFueraCicloSub', subCiclo);
+      const subEl = document.getElementById('kpiFueraCicloSub');
+      if (subEl) subEl.title = `${kc.fueraDeCiclo} fuera de ciclo · ${kc.sinMedicion} sin medición · universo Ciclos: ${kc.total} equipos${sapOkSuffix}. Universo: activos críticos + registros de ciclo de los últimos ${VENTANA_CICLOS.dias} días + configuración de ciclos + equipos con sensor Dynamox (igual que Control de Ciclos).`;
     } else {
-      setText('kpiEquiposCiclo', '—');
-      setText('kpiEquiposCicloSub', 'Sin registros de ciclo');
+      setText('kpiFueraCiclo', '—');
+      setText('kpiFueraCicloSub', 'Sin registros de ciclo');
     }
   }
-}
-
-function renderDynamoxKpi() {
-  if (!state.loaded.dynamox) {
-    marcarCargando('kpiDynamoxAlerta', 'kpiDynamoxAlertaSub');
-    return;
-  }
-  // MISMO cálculo que sensores-dynamox.html (js/dynamox-core.js): sensores con tagEquipo MH
-  const kd = calcularKpisDynamox(state.dynamoxRaw || {});
-  setText('kpiDynamoxAlerta', kd.total.toLocaleString('es-CL'));
-  const subDyn = kd.total > 0
-    ? `${kd.sinGateway} sin gateway · ${kd.criticos} ≥ 30 d sin descarga · ${kd.equipos} equipos MH`
-    : 'Sin sensores cargados en Dynamox';
-  setText('kpiDynamoxAlertaSub', subDyn);
-  const subEl = document.getElementById('kpiDynamoxAlertaSub');
-  if (subEl) subEl.title = `${subDyn}. Universo: sensores con tag MH del módulo Dynamox (igual que su tarjeta Total sensores).`;
 }
 
 function renderSapAndOmKpis() {
   if (!state.loaded.sap) {
-    marcarCargando('kpiSapAdherencia', 'kpiSapSinAdjunto', 'kpiSapSinCtec', 'kpiSapAdherenciaSub');
-    if (!state.loaded.historial) {
-      marcarCargando('kpiOmMes', 'kpiOmMesSub');
-    }
+    marcarCargando('kpiSapAdherencia', 'kpiSapAdherenciaSub', 'kpiSapAdjuntos', 'kpiSapAdjuntosSub');
     return;
   }
   const raw = state.sapRaw || {};
@@ -645,7 +593,12 @@ function renderSapAndOmKpis() {
       : `Semana activa: ${currentPms}`
   );
 
-  // 5. Adherencia PMS Semanal
+  // Misma regla de REPROG vigente que js/control-sap.js (una marca vieja en NOTI/CTEC no cuenta).
+  const reprogVigente = (o) => Boolean(o.reprogramado) && o.estadoSAP === 'PENDIENTE';
+  const pendingUnmarked = weekOrders.filter((o) => !reprogVigente(o) && o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE').length;
+  const markedReprog = weekOrders.filter((o) => reprogVigente(o)).length;
+
+  // 3. Adherencia PMS Semanal (con órdenes restantes)
   const pmsAll = weekOrders.filter((o) => o.tipoOrden === 'PMS_PROGRAMADO');
   const pmsExec = pmsAll.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
   const adherenciaPct = pmsAll.length > 0 ? Math.round((pmsExec.length / pmsAll.length) * 1000) / 10 : null;
@@ -654,7 +607,7 @@ function renderSapAndOmKpis() {
   const adhIcon = document.getElementById('kpiSapAdherenciaIcon');
   if (adhEl) {
     adhEl.textContent = adherenciaPct !== null ? `${adherenciaPct.toFixed(1)}%` : '—';
-    adhEl.className = 'mt-2 text-2xl sm:text-[1.7rem] font-extrabold tabular-nums mp-tabular ' + (
+    adhEl.className = 'mt-1 text-2xl font-semibold tabular-nums mp-tabular ' + (
       adherenciaPct === null
         ? 'text-white'
         : adherenciaPct >= metaKpi
@@ -676,48 +629,34 @@ function renderSapAndOmKpis() {
   setText(
     'kpiSapAdherenciaSub',
     pmsAll.length > 0
-      ? `${pmsExec.length}/${pmsAll.length} PMS ejecutados · Meta ${metaKpi}%`
+      ? `${pmsExec.length}/${pmsAll.length} ejec. · ${pendingUnmarked} rest. · Meta ${metaKpi}%`
       : `0/0 PMS en ${targetWeek} · Meta ${metaKpi}%`
   );
+  const adhSubEl = document.getElementById('kpiSapAdherenciaSub');
+  if (adhSubEl) {
+    adhSubEl.title = pmsAll.length > 0
+      ? `${pmsExec.length} de ${pmsAll.length} PMS ejecutados · ${pendingUnmarked} órdenes restantes · Meta ${metaKpi}%`
+      : `Sin órdenes PMS en ${targetWeek} · Meta ${metaKpi}%`;
+  }
 
-  // 6. Notificados SIN Adjunto (cruzando semana activa y respaldo global NOTI sin informe)
-  const notiSinAdjWeek = weekOrders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
-  const notiSinAdjGlobal = orders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
+  // 4. Adjuntos técnicos SAP (NOTI + CTEC, igual que js/control-sap.js) y REPROG vigente
+  const notifiedAll = weekOrders.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+  const withAttachment = notifiedAll.filter((o) => o.tieneAdjunto).length;
+  const withoutAttachment = notifiedAll.length - withAttachment;
+  const adjuntosPct = notifiedAll.length > 0 ? Math.round((withAttachment / notifiedAll.length) * 1000) / 10 : null;
   const informesCount = totalInformesPortal({ agregado: state.historialAgregado, informes: state.historialRaw });
-  const sinAdjDisplay = notiSinAdjWeek > 0 ? notiSinAdjWeek : notiSinAdjGlobal;
 
-  setText('kpiSapSinAdjunto', sinAdjDisplay.toLocaleString('es-CL'));
-  setText('triageSap', sinAdjDisplay.toLocaleString('es-CL'));
+  setText('kpiSapAdjuntos', adjuntosPct !== null ? `${adjuntosPct.toFixed(1)}%` : '—');
   setText(
-    'kpiSapSinAdjuntoSub',
-    notiSinAdjWeek !== notiSinAdjGlobal
-      ? `${notiSinAdjWeek} en ${targetWeek} · ${notiSinAdjGlobal} global (${informesCount} inf. OM)`
-      : `${informesCount} informe(s) emitidos en historial OM`
+    'kpiSapAdjuntosSub',
+    notifiedAll.length > 0
+      ? `${withoutAttachment} sin adjunto · ${markedReprog} REPROG`
+      : `${informesCount} inf. OM · ${markedReprog} REPROG`
   );
-
-  // 7. Para Reprogramar (REPROG) en la semana activa
-  const reprogList = weekOrders.filter((o) => o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
-  const markedReprog = weekOrders.filter((o) => o.reprogramado).length;
-
-  setText('kpiSapReprog', reprogList.length.toLocaleString('es-CL'));
-  setText(
-    'kpiSapReprogSub',
-    reprogList.length > 0
-      ? `${markedReprog} marcadas REPROG · ${Math.max(0, reprogList.length - markedReprog)} PMS pend.`
-      : `Sin órdenes pendientes en ${targetWeek}`
-  );
-
-  // 8. Emergentes Semana (órdenes emergentes atendidas en la semana actual)
-  const emergAll = weekOrders.filter((o) => o.tipoOrden === 'EMERGENTE');
-  const emergAtendidas = emergAll.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
-
-  setText('kpiSapEmergentes', emergAtendidas.length.toLocaleString('es-CL'));
-  setText(
-    'kpiSapEmergentesSub',
-    emergAll.length > 0
-      ? `${emergAtendidas.length} atendidas de ${emergAll.length} emergentes (${targetWeek})`
-      : `Sin emergentes registradas en ${targetWeek}`
-  );
+  const adjSubEl = document.getElementById('kpiSapAdjuntosSub');
+  if (adjSubEl) {
+    adjSubEl.title = `${withAttachment} con informe · ${withoutAttachment} sin adjunto (NOTI + CTEC) · ${markedReprog} marcadas REPROG · ${informesCount} informes en historial OM`;
+  }
 }
 
 function renderWelcome(detail) {
@@ -989,7 +928,7 @@ function startSync() {
         if (info && info.fuente === 'red') markOk(nodeDynamox);
         state.dynamoxRaw = val || {};
         state.loaded.dynamox = true;
-        scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
+        scheduleKpiRender(renderPlantHealthKpis);
       },
       alError: (err) => markError(nodeDynamox, err)
     });

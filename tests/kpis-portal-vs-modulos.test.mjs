@@ -167,11 +167,19 @@ test('Cableado: portal y módulos usan las funciones compartidas (sin copias loc
 
   assert.match(index, /calcularEstadoCiclos\(/);
   assert.match(index, /resumirKpisCiclos\(estadoCiclos\.list\)/);
-  assert.match(index, /calcularKpisDynamox\(state\.dynamoxRaw/);
   assert.match(index, /limitToLast\(VENTANA_CICLOS\.limiteRegistros\)/);
   assert.match(index, /ventanaHistorialOm\(state\.historialRaw\)/);
   assert.equal(/EQUIPOS_BASE_FAENA/.test(index), false, 'no debe quedar un total de equipos fijo en el portal');
   assert.equal(/fueraCiclo28d/.test(index), false, 'el portal no debe usar la regla de cruzarCiclosSap para fuera de ciclo');
+
+  // Panel ejecutivo simplificado: 4 KPIs accionables, sin barra duplicada y alineado con Control SAP
+  const portalTsx = fs.readFileSync('src/paginas/portal.tsx', 'utf8');
+  for (const id of ['kpiCriticosActivos', 'kpiFueraCiclo', 'kpiSapAdherencia', 'kpiSapAdjuntos']) {
+    assert.ok(portalTsx.includes(`id: '${id}'`), `portal.tsx debe incluir KPI ${id}`);
+  }
+  assert.equal(portalTsx.includes('portalTriageBar'), false, 'la barra duplicada Acción hoy no debe estar');
+  assert.match(index, /const reprogVigente = \(o\) => Boolean\(o\.reprogramado\) && o\.estadoSAP === 'PENDIENTE';/);
+  assert.match(index, /const notifiedAll = weekOrders\.filter\(\(o\) => o\.estadoSAP === 'NOTI' \|\| o\.estadoSAP === 'CTEC'\);/);
 
   assert.match(ciclos, /resumirKpisCiclos\(allEquipments\)/);
   assert.match(ciclos, /construirRegistrosDerivadosEnVivo\(/);

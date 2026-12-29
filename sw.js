@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-29r106';
+const CACHE_VERSION = 'moncon-suite-v2026-12-29r107';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -33,7 +33,7 @@ const APP_SHELL_URLS = [
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-27t3',
   './js/tremor/paradas-ui.js?v=2026-12-27t1',
-  './js/tremor/portal.js?v=2026-12-27t3',
+  './js/tremor/portal.js?v=2026-12-29t1',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -98,7 +98,7 @@ const APP_SHELL_URLS = [
   './js/informes-om.js?v=2026-12-28c',
   './js/intervenciones-core.js?v=2026-12-28a',
   './js/intervenciones-ui.js?v=2026-12-28a',
-  './js/kpi-tendencia-portal.js?v=2026-12-20b',
+  './js/kpi-tendencia-portal.js?v=2026-12-29a',
   './js/kpi-tendencia.js?v=2026-12-20a',
   './js/libro-excel.js?v=2026-12-28c',
   './js/linea-tiempo-equipo.js?v=2026-12-28a',
@@ -112,7 +112,7 @@ const APP_SHELL_URLS = [
   './js/paradas.js?v=2026-12-28c',
   './js/pdf-report.js?v=2026-12-28e',
   './js/portal-clima-reloj.js?v=2026-12-28c',
-  './js/portal-controlador.js?v=2026-12-28c',
+  './js/portal-controlador.js?v=2026-12-29a',
   './js/portal-heatmap-core.js?v=2026-12-26r31',
   './js/portal-heatmap.js?v=2026-12-26r32',
   './js/portal-moncon-pro.js?v=2026-12-28c',
@@ -171,7 +171,7 @@ const APP_SHELL_URLS = [
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2026-12-29tw13',
+  './css/tailwind.min.css?v=2026-12-29tw14',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-28d',
   './js/utils.js?v=2026-12-22f',
