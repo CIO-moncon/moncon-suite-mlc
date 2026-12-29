@@ -1390,7 +1390,8 @@ function getFilteredOrders() {
     if (adjunto === 'CON' && !o.tieneAdjunto) return false;
     if (adjunto === 'SIN' && o.tieneAdjunto) return false;
 
-    if (activeQuickPill === 'REPROG' && !esPendienteOReprog(o)) return false;
+    if (activeQuickPill === 'RESTANTES' && (reprogVigente(o) || o.tipoOrden !== 'PMS_PROGRAMADO' || o.estadoSAP !== 'PENDIENTE')) return false;
+    if (activeQuickPill === 'REPROG' && !reprogVigente(o)) return false;
     if (activeQuickPill === 'SIN_ADJUNTO' && !((o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto)) return false;
     if (activeQuickPill === 'FALTA_CTEC' && o.estadoSAP !== 'NOTI') return false;
     if (activeQuickPill === 'EMERGENTE' && o.tipoOrden !== 'EMERGENTE') return false;
@@ -1429,8 +1430,8 @@ function computeKpis(periodOrders) {
   const consolidadoPct = pmsAll.length > 0 ? Math.round((consolidadoExec / pmsAll.length) * 1000) / 10 : null;
   const quiebrePct = consolidadoExec > 0 ? Math.round((emergentesExec.length / consolidadoExec) * 1000) / 10 : 0;
 
-  const reprogPend = periodOrders.filter((o) => reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
   const markedReprog = periodOrders.filter((o) => reprogVigente(o));
+  const pendingUnmarked = periodOrders.filter((o) => !reprogVigente(o) && o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE');
 
   return {
     pmsTotal: pmsAll.length,
@@ -1447,8 +1448,9 @@ function computeKpis(periodOrders) {
     notiPendingCtec: notiPendingCtec.length,
     emergentesTotal: emergentesAll.length,
     emergentesExec: emergentesExec.length,
-    reprogTotal: reprogPend.length,
-    markedReprog: markedReprog.length
+    reprogTotal: markedReprog.length,
+    markedReprog: markedReprog.length,
+    pendingUnmarked: pendingUnmarked.length
   };
 }
 
@@ -1505,8 +1507,47 @@ function updateKpiCards() {
   setText('kpiEmergentes', k.emergentesTotal);
   setText('kpiEmergentesSub', `${k.emergentesExec} atendidas · ${k.emergentesTotal - k.emergentesExec} pendientes`);
 
+  const subRestantes = k.pendingUnmarked > 0
+    ? `${k.pendingUnmarked} de ${k.pmsTotal} PMS por ejecutar`
+    : 'Programa PMS al día';
+  setText('kpiRestantes', k.pendingUnmarked);
+  setText('kpiRestantesSub', subRestantes);
+  const restantesCard = document.getElementById('kpiCardRestantes');
+  const restantesVal = document.getElementById('kpiRestantes');
+  if (restantesCard) {
+    restantesCard.classList.remove('border-l-slate-500', 'border-l-emerald-500');
+    restantesCard.classList.add(k.pendingUnmarked > 0 ? 'border-l-slate-500' : 'border-l-emerald-500');
+    const restantesHead = restantesCard.firstElementChild;
+    if (restantesHead) {
+      restantesHead.classList.remove('text-slate-700', 'dark:text-slate-300', 'text-emerald-700', 'dark:text-emerald-400');
+      restantesHead.classList.add(...(k.pendingUnmarked > 0 ? ['text-slate-700', 'dark:text-slate-300'] : ['text-emerald-700', 'dark:text-emerald-400']));
+    }
+  }
+  if (restantesVal) {
+    restantesVal.classList.remove('text-slate-700', 'dark:text-slate-200', 'text-emerald-700', 'dark:text-emerald-400');
+    restantesVal.classList.add(...(k.pendingUnmarked > 0 ? ['text-slate-700', 'dark:text-slate-200'] : ['text-emerald-700', 'dark:text-emerald-400']));
+  }
+
+  const subReprog = k.reprogTotal > 0
+    ? `${k.reprogTotal} marcadas REPROG`
+    : 'Sin órdenes reprogramadas';
   setText('kpiReprog', k.reprogTotal);
-  setText('kpiReprogSub', `${k.markedReprog} marcadas REPROG · ${Math.max(0, k.reprogTotal - k.markedReprog)} pend. sin marcar`);
+  setText('kpiReprogSub', subReprog);
+  const reprogCard = document.getElementById('kpiCardReprog');
+  const reprogVal = document.getElementById('kpiReprog');
+  if (reprogCard) {
+    reprogCard.classList.remove('border-l-rose-500', 'border-l-emerald-500');
+    reprogCard.classList.add(k.reprogTotal > 0 ? 'border-l-rose-500' : 'border-l-emerald-500');
+    const reprogHead = reprogCard.firstElementChild;
+    if (reprogHead) {
+      reprogHead.classList.remove('text-rose-700', 'dark:text-rose-400', 'text-emerald-700', 'dark:text-emerald-400');
+      reprogHead.classList.add(...(k.reprogTotal > 0 ? ['text-rose-700', 'dark:text-rose-400'] : ['text-emerald-700', 'dark:text-emerald-400']));
+    }
+  }
+  if (reprogVal) {
+    reprogVal.classList.remove('text-rose-700', 'dark:text-rose-400', 'text-emerald-700', 'dark:text-emerald-400');
+    reprogVal.classList.add(...(k.reprogTotal > 0 ? ['text-rose-700', 'dark:text-rose-400'] : ['text-emerald-700', 'dark:text-emerald-400']));
+  }
 
   setText('periodCount', period.length);
   setText('totalGlobalCount', ordersList.length);
@@ -1942,6 +1983,7 @@ function getCicloCrossStatus(order) {
 }
 
 function updateQuickPillsUI() {
+  document.getElementById('pillRestantesBtn')?.classList.toggle('is-active', activeQuickPill === 'RESTANTES');
   document.getElementById('pillReprogBtn')?.classList.toggle('is-active', activeQuickPill === 'REPROG');
   document.getElementById('pillSinAdjuntoBtn')?.classList.toggle('is-active', activeQuickPill === 'SIN_ADJUNTO');
   document.getElementById('pillFaltaCtecBtn')?.classList.toggle('is-active', activeQuickPill === 'FALTA_CTEC');
@@ -3012,7 +3054,7 @@ async function exportExecutiveSapPdf() {
     }
     if (o.estadoSAP === 'CTEC') row.ctec += 1;
     if (o.tipoOrden === 'EMERGENTE') row.emerg += 1;
-    if (reprogVigente(o) || (o.tipoOrden === 'PMS_PROGRAMADO' && !isExec)) row.reprog += 1;
+    if (reprogVigente(o)) row.reprog += 1;
   });
 
   const sortedWeeks = Array.from(weekMap.keys())
@@ -3137,7 +3179,9 @@ async function exportExecutiveSapPdf() {
 
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
   const emergPend = Math.max(0, k.emergentesTotal - k.emergentesExec);
-  const reprogSinMarcar = Math.max(0, k.reprogTotal - k.markedReprog);
+  const subReprogPdf = k.reprogTotal > 0
+    ? `${k.reprogTotal} marcadas REPROG`
+    : 'Sin órdenes reprogramadas';
 
   try {
     await generateCorporatePdf({
@@ -3182,9 +3226,15 @@ async function exportExecutiveSapPdf() {
           tone: emergPend > 0 ? 'warning' : 'info'
         },
         {
+          label: 'Órdenes restantes',
+          value: String(k.pendingUnmarked),
+          sub: k.pendingUnmarked > 0 ? `${k.pendingUnmarked} de ${k.pmsTotal} PMS por ejecutar` : 'Programa PMS al día',
+          tone: k.pendingUnmarked > 0 ? 'info' : 'normal'
+        },
+        {
           label: 'Bandeja REPROG',
           value: String(k.reprogTotal),
-          sub: `${k.markedReprog} marcadas REPROG · ${reprogSinMarcar} pend. sin marcar`,
+          sub: subReprogPdf,
           tone: k.reprogTotal > 0 ? 'critical' : 'normal'
         }
       ],
@@ -3612,6 +3662,7 @@ async function openWhatsappModal() {
   document.getElementById('btnExportCsv')?.addEventListener('click', exportFilteredCsv);
 
   // Filtros píldora y barra secundaria
+  document.getElementById('pillRestantesBtn')?.addEventListener('click', () => toggleQuickPill('RESTANTES'));
   document.getElementById('pillReprogBtn')?.addEventListener('click', () => toggleQuickPill('REPROG'));
   document.getElementById('pillSinAdjuntoBtn')?.addEventListener('click', () => toggleQuickPill('SIN_ADJUNTO'));
   document.getElementById('pillFaltaCtecBtn')?.addEventListener('click', () => toggleQuickPill('FALTA_CTEC'));
@@ -3630,6 +3681,7 @@ async function openWhatsappModal() {
   bindKpi('kpiCardAdjuntos', 'SIN_ADJUNTO');
   bindKpi('kpiCardCtec', 'FALTA_CTEC');
   bindKpi('kpiCardEmergentes', 'EMERGENTE');
+  bindKpi('kpiCardRestantes', 'RESTANTES');
   bindKpi('kpiCardReprog', 'REPROG');
 
   ['searchInput', 'tipoFilter', 'estadoFilter', 'adjuntoFilter'].forEach((id) => {

@@ -92,7 +92,7 @@ export function Contenido() {
     </section>
 
     
-    <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+    <section className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3.5">
       <div id="kpiCardAdherencia" className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 border-l-4 border-l-emerald-500 transition">
         <div className="flex items-center justify-between text-xs font-semibold text-gray-600 dark:text-gray-400">
           <span>% Adherencia programa</span>{' '}
@@ -138,13 +138,22 @@ export function Contenido() {
         <div id="kpiEmergentesSub" className="text-xs text-gray-600 dark:text-gray-400 mt-1">Atendidas fuera de programa semanal</div>
       </div>
 
+      <div id="kpiCardRestantes" role="button" tabIndex={0} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-slate-400 transition border-l-4 border-l-slate-500">
+        <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 text-xs font-semibold">
+          <span>Órdenes restantes</span>{' '}
+          <i className="fa-solid fa-hourglass-half" aria-hidden="true"></i>{' '}
+        </div>
+        <div id="kpiRestantes" className="mp-tabular text-2xl font-semibold text-slate-700 dark:text-slate-200 mt-1.5 mono">0</div>
+        <div id="kpiRestantesSub" className="text-xs text-gray-600 dark:text-gray-400 mt-1">PMS pendientes por programa</div>
+      </div>
+
       <div id="kpiCardReprog" role="button" tabIndex={0} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
         <div className="flex items-center justify-between text-rose-700 dark:text-rose-400 text-xs font-semibold">
           <span>Bandeja REPROG</span>{' '}
           <i className="fa-solid fa-calendar-xmark" aria-hidden="true"></i>{' '}
         </div>
         <div id="kpiReprog" className="mp-tabular text-2xl font-semibold text-rose-700 dark:text-rose-400 mt-1.5 mono">0</div>
-        <div id="kpiReprogSub" className="text-xs text-gray-600 dark:text-gray-400 mt-1">PMS pendientes / reprogramados</div>
+        <div id="kpiReprogSub" className="text-xs text-gray-600 dark:text-gray-400 mt-1">Sin órdenes reprogramadas</div>
       </div>
     </section>
 
@@ -297,9 +306,14 @@ export function Contenido() {
             <i className="fa-solid fa-filter text-blue-700 dark:text-blue-400 mr-1" aria-hidden="true"></i>Filtros rápidos:
           {' '}</span>{' '}
 
+          <button id="pillRestantesBtn" type="button" className="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-400/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-400/30 hover:border-slate-400">
+            <i className="fa-solid fa-hourglass-half" aria-hidden="true"></i>{' '}
+            <span>Órdenes restantes (por programa)</span>{' '}
+          </button>
+
           <button id="pillReprogBtn" type="button" className="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-400/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-400/30 hover:border-rose-400">
             <i className="fa-solid fa-calendar-xmark" aria-hidden="true"></i>{' '}
-            <span>Pendientes para reprogramar (fin de semana)</span>{' '}
+            <span>Marcadas REPROG</span>{' '}
           </button>
 
           <button id="pillSinAdjuntoBtn" type="button" className="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-400/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-400/30 hover:border-amber-400">

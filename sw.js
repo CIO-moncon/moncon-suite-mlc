@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-28r104';
+const CACHE_VERSION = 'moncon-suite-v2026-12-29r106';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -23,7 +23,7 @@ const APP_SHELL_URLS = [
   './js/tremor/ciclos-ui.js?v=2026-12-27t1',
   './js/tremor/comunes-D-6FOPeU.js',
   './js/tremor/confiabilidad-ui.js?v=2026-12-27t1',
-  './js/tremor/control-sap-ui.js?v=2026-12-27t1',
+  './js/tremor/control-sap-ui.js?v=2026-12-29t1',
   './js/tremor/espectros.js?v=2026-12-27t3',
   './js/tremor/fichas.js?v=2026-12-27t1',
   './js/tremor/hallazgos-ui.js?v=2026-12-27t1',
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/ciclos.js?v=2026-12-28f',
   './js/confiabilidad-detenciones.js?v=2026-12-26a',
   './js/confiabilidad.js?v=2026-12-28b',
-  './js/control-sap.js?v=2026-12-28g',
+  './js/control-sap.js?v=2026-12-29a',
   './js/cursor-sync.js?v=2026-12-20a',
   './js/diagnostico-espectral-ui.js?v=2026-12-27tw4',
   './js/diagnostico-espectral.js?v=2026-12-26d',
@@ -171,7 +171,7 @@ const APP_SHELL_URLS = [
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2026-12-28tw12',
+  './css/tailwind.min.css?v=2026-12-29tw13',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-28d',
   './js/utils.js?v=2026-12-22f',
