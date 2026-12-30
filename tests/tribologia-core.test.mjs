@@ -206,23 +206,25 @@ test('8. Viscosidad bidireccional con grado ISO VG 320 (40 °C) sin confundir 10
   assert.match(repAlta.analysisText, /Alta viscosidad/);
 });
 
-test('9. ISO 4406 escala logarítmica base 2 y tripleta; limpieza sola → FILTRACIÓN', () => {
+test('9. ISO 4406 escala logarítmica base 2 sobre objetivo permisible; limpieza sola → FILTRACIÓN', () => {
   const iso14 = { key: 'i14', group: 'ISO 4406', name: '>14', limit: '17' };
-  assert.equal(resolverLimiteVariable(iso14).warn, 16);
-  assert.equal(resolverLimiteVariable(iso14).crit, 17);
-  assert.equal(evaluarVariableTribologia(iso14, '15').level, 1);
-  assert.equal(evaluarVariableTribologia(iso14, '16').level, 2);
-  assert.equal(evaluarVariableTribologia(iso14, '17').level, 3);
+  assert.equal(resolverLimiteVariable(iso14).nominal, 17);
+  assert.equal(resolverLimiteVariable(iso14).warn, 18);
+  assert.equal(resolverLimiteVariable(iso14).crit, 19);
+  assert.equal(resolverLimiteVariable(iso14).texto, '18 / 19 (obj. 17)');
+  assert.equal(evaluarVariableTribologia(iso14, '17').level, 1);
+  assert.equal(evaluarVariableTribologia(iso14, '18').level, 2);
+  assert.equal(evaluarVariableTribologia(iso14, '19').level, 3);
 
   const triple = { key: 'iso', group: 'ISO 4406', name: 'ISO 4406', limit: '22/20/17' };
-  assert.equal(evaluarVariableTribologia(triple, '20/18/15').level, 1);
-  assert.equal(evaluarVariableTribologia(triple, '21/19/16').level, 2);
-  assert.equal(evaluarVariableTribologia(triple, '22/20/17').level, 3);
+  assert.equal(evaluarVariableTribologia(triple, '22/20/17').level, 1);
+  assert.equal(evaluarVariableTribologia(triple, '23/21/18').level, 2);
+  assert.equal(evaluarVariableTribologia(triple, '24/22/19').level, 3);
 
   const compSoloIso = crearCompBase({
     samples: [
-      { fecha: '2026-10-01', values: { ...valoresNormales(), i14: '16' } },
-      { fecha: '2026-11-01', values: { ...valoresNormales(), i14: '17' } }
+      { fecha: '2026-10-01', values: { ...valoresNormales(), i14: '18' } },
+      { fecha: '2026-11-01', values: { ...valoresNormales(), i14: '19' } }
     ]
   });
   const rep = evaluarMuestraTribologia(compSoloIso, 1);
@@ -299,4 +301,118 @@ test('13. Consistencia en analisis-aceite.js: sin auto-sobreescritura PanchItA y
   assert.match(src, /const evAnt = evalVariable\(v, val\)/);
   assert.match(src, /const repPdf = buildTribologyReport\(comp, activeSampleIdx\)/);
   assert.match(src, /hechosNormativos:\s*rep\.hechosNormativos/);
+});
+
+test('14. Libre de Agua (ppm) y lecturas en 0 nunca se marcan como Crítico ni 0 / 0 ppm', () => {
+  const vCero = { name: 'Libre de Agua (ppm)', group: 'Contaminación PPM', limit: '0' };
+  const limCero = resolverLimiteVariable(vCero);
+  assert.equal(limCero.warn, 200);
+  assert.equal(limCero.crit, 500);
+  assert.equal(limCero.texto, '200 / 500 ppm');
+  assert.equal(evaluarVariableTribologia(vCero, '0').state, 'Normal');
+  assert.equal(evaluarVariableTribologia(vCero, '0').level, 1);
+
+  const vPctSinSimbolo = { name: 'Libre de Agua (ppm)', group: 'Contaminación PPM', limit: '0.05' };
+  const limPctSinSimbolo = resolverLimiteVariable(vPctSinSimbolo);
+  assert.equal(limPctSinSimbolo.warn, 200);
+  assert.equal(limPctSinSimbolo.crit, 500);
+  assert.equal(evaluarVariableTribologia(vPctSinSimbolo, '0').state, 'Normal');
+
+  const vFraccionCruda = { name: 'Libre de Agua (ppm)', group: 'Contaminación PPM', limit: '0.0005' };
+  const limFraccionCruda = resolverLimiteVariable(vFraccionCruda);
+  assert.equal(limFraccionCruda.warn, 200);
+  assert.equal(limFraccionCruda.crit, 500);
+  assert.equal(evaluarVariableTribologia(vFraccionCruda, '0').state, 'Normal');
+
+  const vCienPorMil = { name: 'Libre de Agua (ppm)', group: 'Contaminación PPM', limit: '0.1' };
+  const limCienPorMil = resolverLimiteVariable(vCienPorMil);
+  assert.equal(limCienPorMil.warn, 750);
+  assert.equal(limCienPorMil.crit, 1000);
+  assert.equal(evaluarVariableTribologia(vCienPorMil, '0').state, 'Normal');
+
+  const vSiCero = { name: 'Silicio (Si) ppm', group: 'Contaminación PPM', limit: '0' };
+  assert.equal(evaluarVariableTribologia(vSiCero, '0').state, 'Normal');
+
+  const vFeCero = { name: 'Fierro (Fe) ppm', group: 'Desgaste PPM', limit: '0' };
+  assert.equal(evaluarVariableTribologia(vFeCero, '0').state, 'Normal');
+
+  const compSiBajo = crearCompBase({
+    variables: [
+      { key: 'si', name: 'Silicio (Si) ppm', group: 'Contaminación PPM', limit: '35' },
+      { key: 'agua', name: 'Libre de Agua (ppm)', group: 'Contaminación PPM', limit: '0.05' }
+    ],
+    samples: [
+      { fecha: '2026-10-01', values: { si: '2', agua: '0' } },
+      { fecha: '2026-11-01', values: { si: '4', agua: '0' } }
+    ]
+  });
+  const repSiBajo = evaluarMuestraTribologia(compSiBajo, 1);
+  assert.equal(repSiBajo.autoState, 'normal');
+  assert.equal(repSiBajo.critCount, 0);
+  assert.equal(repSiBajo.warnCount, 0);
+  assert.doesNotMatch(repSiBajo.analysisText, /Silicio aislado|polvo mineral/i);
+});
+
+test('15. Aditivos traza (< 20 ppm en línea base) no generan banda degenerada ni falso Crítico', () => {
+  const vMo = { name: 'Molibdeno (Mo) ppm', group: 'Aditivos PPM', base: '1' };
+  assert.equal(resolverLimiteVariable(vMo), null);
+  assert.equal(evaluarVariableTribologia(vMo, '0').state, 'Normal');
+  assert.equal(evaluarVariableTribologia(vMo, '1').state, 'Normal');
+
+  const vMoBajo = { name: 'Molibdeno (Mo) ppm', group: 'Aditivos PPM', base: '10' };
+  assert.equal(resolverLimiteVariable(vMoBajo), null);
+  assert.equal(evaluarVariableTribologia(vMoBajo, '2').state, 'Normal');
+
+  const vP = { name: 'Fosforo (P)', group: 'Aditivos PPM', base: '287' };
+  const limP = resolverLimiteVariable(vP);
+  assert.ok(limP);
+  assert.equal(limP.warnLow, 230);
+  assert.equal(limP.warnHigh, 387);
+  assert.equal(limP.texto, '230–387 ppm (base 287)');
+  assert.equal(evaluarVariableTribologia(vP, '233').state, 'Normal');
+});
+
+test('16. ISO 4406 afinado: objetivo permisible es Normal y solo limpieza sin p/ml ni desgaste no escala a Crítico', () => {
+  const compCaptura = crearCompBase({
+    variables: [
+      { key: 'i4', name: '>4', group: 'ISO 4406', limit: '' },
+      { key: 'i6', name: '>6', group: 'ISO 4406', limit: '18' },
+      { key: 'i14', name: '>14', group: 'ISO 4406', limit: '15' },
+      { key: 'pw', name: 'Desgaste severo', group: 'Partículas (p/ml)', limit: '' },
+      { key: 'fe', name: 'Fierro (Fe) ppm', group: 'Desgaste PPM', limit: '100' }
+    ],
+    samples: [
+      { fecha: '2026-10-24', values: { i4: '20', i6: '18', i14: '15', pw: '40', fe: '10' } },
+      { fecha: '2026-12-26', values: { i4: '23', i6: '21', i14: '15', pw: '50', fe: '12' } }
+    ]
+  });
+
+  // Límite Excel 18 y 15 son objetivos permisibles: <= obj es Normal
+  assert.equal(evaluarVariableTribologia(compCaptura.variables[1], '18').state, 'Normal');
+  assert.equal(evaluarVariableTribologia(compCaptura.variables[2], '15').state, 'Normal');
+  assert.equal(evaluarVariableTribologia(compCaptura.variables[2], '16').state, 'Alerta');
+  assert.equal(evaluarVariableTribologia(compCaptura.variables[0], '23').state, 'Alerta');
+  assert.equal(evaluarVariableTribologia(compCaptura.variables[1], '21').state, 'Crítico');
+
+  const rep = evaluarMuestraTribologia(compCaptura, 1);
+  assert.equal(rep.autoState, 'alerta');
+  assert.equal(rep.tipoAvisoSugerido, 'FILTRACIÓN');
+  assert.match(rep.analysisText, /particulado fino en suspensión/i);
+
+  // Con >14 a +3 sobre objetivo (18 vs 15) o con desgaste real / partículas altas, sí escala a Crítico
+  const compIsoGrueso = crearCompBase({
+    variables: compCaptura.variables,
+    samples: [
+      { fecha: '2026-12-26', values: { i4: '23', i6: '21', i14: '18', pw: '50', fe: '12' } }
+    ]
+  });
+  assert.equal(evaluarMuestraTribologia(compIsoGrueso, 0).autoState, 'critico');
+
+  const compConPart = crearCompBase({
+    variables: compCaptura.variables,
+    samples: [
+      { fecha: '2026-12-26', values: { i4: '23', i6: '21', i14: '15', pw: '180', fe: '12' } }
+    ]
+  });
+  assert.equal(evaluarMuestraTribologia(compConPart, 0).autoState, 'critico');
 });

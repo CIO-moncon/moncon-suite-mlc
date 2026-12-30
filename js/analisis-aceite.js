@@ -8,9 +8,9 @@
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v8';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v1';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v2';
 import {
   calcularSha256Hex,
   verificarArchivoDuplicado,
@@ -48,7 +48,7 @@ import {
   evaluarMuestraTribologia,
   formatearLimiteCorto,
   contextoLimiteParaVariable
-} from './tribologia-core.js?v=2026-12-28a';
+} from './tribologia-core.js?v=2026-12-30v3';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -436,28 +436,51 @@ function findPrevValidValue(comp, sampleIdx, varKey) {
   return { val: null, fecha: '', belowDetection: false };
 }
 
-function deltaBadge(curRaw, prevObj, v = null) {
+function deltaBadge(curRaw, prevObj, v = null, ev = null, lim = null) {
   const lec = parseLectura(curRaw);
   const c = lec.value;
   const p = prevObj ? prevObj.val : null;
-  if (c === null || p === null) return '<span class="text-slate-400 text-[10px]">—</span>';
+  if (c === null || p === null) return '<span class="text-slate-400 text-xs">—</span>';
   if ((lec.belowDetection && prevObj.belowDetection) || (prevObj.belowDetection && c <= p)) {
-    return `<span class="text-slate-400 text-[10px]" title="Bajo límite de detección (${escapeHtml(prevObj.fecha)})">▬ &lt;LD</span>`;
+    return `<span class="text-slate-400 text-xs" title="Bajo límite de detección (${escapeHtml(prevObj.fecha)})">▬ &lt;LD</span>`;
   }
   const diff = Math.round((c - p) * 100) / 100;
-  if (diff === 0) return `<span class="text-slate-400 text-[10px]" title="Igual a ${p} (${prevObj.fecha})">▬ 0</span>`;
+  if (diff === 0) return `<span class="text-slate-400 text-xs" title="Igual a ${p} (${prevObj.fecha})">▬ 0</span>`;
   const pct = p !== 0 ? Math.round(((c - p) / Math.abs(p)) * 100) : null;
   const pctStr = pct !== null ? ` (${pct > 0 ? '+' : ''}${pct}%)` : '';
-  const esBidireccional = Boolean(v && /viscos|aditivo/i.test(`${v.group || ''} ${v.name || ''}`));
-  if (diff > 0) {
-    const strong = (pct !== null && pct >= 25) || (!esBidireccional && diff >= 10);
-    return `<span class="${strong ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-semibold'} text-[10px]" title="Subió desde ${p} (${prevObj.fecha})">▲ +${diff}${pctStr}</span>`;
+  const sign = diff > 0 ? '+' : '';
+  const arrow = diff > 0 ? '▲' : '▼';
+  const titleTxt = `${diff > 0 ? 'Subió' : 'Bajó'} desde ${p} (${escapeHtml(prevObj.fecha)})`;
+  const neutralCls = 'text-slate-500 dark:text-slate-400 font-medium';
+  const warnCls = 'text-amber-600 dark:text-amber-400 font-semibold';
+  const critCls = 'text-rose-600 dark:text-rose-400 font-bold';
+  const okCls = 'text-emerald-600 dark:text-emerald-400 font-semibold';
+
+  const esAditivo = Boolean((ev && ev.categoria === 'aditivos') || (v && /aditivo/i.test(v.group || '')));
+  const esViscosidad = Boolean((ev && ev.categoria === 'viscosidad') || (v && /viscos/i.test(`${v.group || ''} ${v.name || ''}`)));
+  const enAlerta = Boolean(ev && ev.level >= 2);
+  let cls = neutralCls;
+
+  if (esAditivo) {
+    if (Math.max(Math.abs(c), Math.abs(p)) < 20) cls = neutralCls;
+    else if (enAlerta) cls = critCls;
+    else if (pct !== null && Math.abs(pct) >= 40) cls = warnCls;
+    else cls = neutralCls;
+  } else if (esViscosidad) {
+    if (enAlerta || (pct !== null && Math.abs(pct) >= 15)) cls = critCls;
+    else if (pct !== null && Math.abs(pct) >= 8) cls = warnCls;
+    else cls = neutralCls;
+  } else if (diff > 0) {
+    const critNum = lim && typeof lim.crit === 'number' && lim.crit > 0 ? lim.crit : null;
+    if (!enAlerta && critNum !== null && c < critNum * 0.4 && diff < critNum * 0.25) cls = neutralCls;
+    else if (!enAlerta && critNum === null && (diff < 10 || c < 20)) cls = neutralCls;
+    else if (enAlerta || (pct !== null && pct >= 35 && critNum !== null && c >= critNum * 0.5)) cls = critCls;
+    else cls = warnCls;
+  } else {
+    cls = (Math.abs(diff) < 2 && c < 10) ? neutralCls : okCls;
   }
-  if (esBidireccional && pct !== null && pct <= -10) {
-    const strong = pct <= -15;
-    return `<span class="${strong ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-semibold'} text-[10px]" title="Bajó desde ${p} (${prevObj.fecha})">▼ ${diff}${pctStr}</span>`;
-  }
-  return `<span class="text-emerald-600 dark:text-emerald-400 font-semibold text-[10px]" title="Bajó desde ${p} (${prevObj.fecha})">▼ ${diff}${pctStr}</span>`;
+
+  return `<span class="${cls} text-xs" title="${titleTxt}">${arrow} ${sign}${diff}${pctStr}</span>`;
 }
 
 // ============================================================================
@@ -877,7 +900,7 @@ function renderVariableTables() {
   // Tarjeta superior: Datos · Últimas 4 Muestras (mismo formato del PDF oficial)
   if (last4.length) {
     const datosSec = document.createElement('details');
-    datosSec.className = 'oil-datos bg-white border border-slate-200 rounded-2xl shadow-xs p-3 space-y-2';
+    datosSec.className = 'oil-datos bg-white dark:bg-[#090E1A] border border-slate-200 dark:border-gray-800 rounded-xl shadow-xs';
     datosSec.dataset.oilBloque = '__datos__';
     datosSec.open = oilBloqueAbierto('__datos__', true);
     const metaRows = [
@@ -889,25 +912,32 @@ function renderVariableTables() {
       { label: 'Datos · N° aviso SAP', fn: (s) => s.avisoSap || '—' }
     ];
     datosSec.innerHTML = `
-      <summary class="oil-plegable flex items-center justify-between gap-2 cursor-pointer select-none">
-        <h2 class="text-sm font-extrabold text-slate-900">
-          <i class="fa-solid fa-table-columns text-sky-600 mr-1.5"></i>Datos de las últimas ${last4.length} muestras
-        </h2>
-        <span class="text-[11px] text-slate-500 font-semibold whitespace-nowrap">N° muestra, horas, aviso <i class="fa-solid fa-chevron-down oil-chevron ml-1"></i></span>
+      <summary class="oil-grupo__cabecera oil-plegable flex items-center justify-between gap-4 cursor-pointer select-none">
+        <div class="oil-grupo__titulo flex items-start gap-3 min-w-0">
+          <span class="oil-grupo__icono"><i class="fa-solid fa-table-columns text-sky-600 dark:text-sky-400"></i></span>
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-gray-50 leading-snug">Datos de las últimas ${last4.length} muestras</h2>
+            <p class="oil-grupo__nota">N° de muestra, fechas, horas acumuladas y aviso SAP</p>
+          </div>
+        </div>
+        <span class="flex items-center gap-2 text-xs text-slate-500 dark:text-gray-400 font-semibold whitespace-nowrap shrink-0">
+          ${last4.length} muestra${last4.length === 1 ? '' : 's'}
+          <i class="fa-solid fa-chevron-down oil-chevron ml-0.5"></i>
+        </span>
       </summary>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+      <div class="oil-grupo__cuerpo overflow-x-auto">
+        <table class="oil-tabla w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
-            <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
-              <th class="py-2 px-2.5">Parámetro</th>
-              ${last4.map((w) => `<th class="py-2 px-2 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="text-[10px] font-semibold mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
+            <tr class="border-b border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-600 dark:text-gray-300 bg-slate-50 dark:bg-gray-900/50">
+              <th class="py-2.5 px-3">Parámetro</th>
+              ${last4.map((w) => `<th class="py-2.5 px-3 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700 dark:text-blue-400' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="mt-0.5 text-[11px] font-medium mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">
+          <tbody class="divide-y divide-slate-200 dark:divide-gray-800">
             ${metaRows.map((mr) => `
-              <tr class="hover:bg-slate-50/80">
-                <td class="py-1 px-2 font-semibold text-slate-700">${mr.label.replace('Datos · ', '')}</td>
-                ${last4.map((w) => `<td class="py-1 px-2 text-center mono text-[11px] ${w.isActual ? 'font-bold text-slate-900' : 'text-slate-600'}">${escapeHtml(mr.fn(w.sample))}</td>`).join('')}
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-gray-900/40">
+                <td class="oil-celda py-2 px-3 font-medium text-slate-700 dark:text-gray-300">${mr.label.replace('Datos · ', '')}</td>
+                ${last4.map((w) => `<td class="oil-celda py-2 px-3 text-center mono text-xs ${w.isActual ? 'font-bold text-slate-900 dark:text-gray-50' : 'text-slate-600 dark:text-gray-400'}">${escapeHtml(mr.fn(w.sample))}</td>`).join('')}
               </tr>
             `).join('')}
           </tbody>
@@ -937,13 +967,13 @@ function renderVariableTables() {
   const nivelDe = (v) => evalVariable(v, sample.values[v.key] ?? '').level;
   const fueraTotal = comp.variables.filter((v) => nivelDe(v) >= 2).length;
   const barra = document.createElement('div');
-  barra.className = 'oil-barra-compacta flex flex-wrap items-center gap-1.5 text-[11px]';
+  barra.className = 'oil-barra-compacta flex flex-wrap items-center gap-2 text-xs py-1';
   barra.innerHTML = `
-    <button type="button" data-oil-ver="todas" class="px-2.5 py-1 rounded-full border font-semibold ${soloFuera ? 'border-slate-300 text-slate-600' : 'border-blue-500 bg-blue-50 text-blue-700'}">Todas (${comp.variables.length})</button>
-    <button type="button" data-oil-ver="fuera" class="px-2.5 py-1 rounded-full border font-semibold ${soloFuera ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600'}">Solo fuera de normal (${fueraTotal})</button>
+    <button type="button" data-oil-ver="todas" class="px-3 py-1.5 rounded-full border font-semibold ${soloFuera ? 'border-slate-300 dark:border-gray-700 text-slate-600 dark:text-gray-300' : 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'}">Todas (${comp.variables.length})</button>
+    <button type="button" data-oil-ver="fuera" class="px-3 py-1.5 rounded-full border font-semibold ${soloFuera ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300' : 'border-slate-300 dark:border-gray-700 text-slate-600 dark:text-gray-300'}">Solo fuera de normal (${fueraTotal})</button>
     <span class="flex-1"></span>
-    <button type="button" data-oil-plegar="abrir" class="px-2 py-1 font-semibold text-slate-600 hover:underline">Abrir todo</button>
-    <button type="button" data-oil-plegar="cerrar" class="px-2 py-1 font-semibold text-slate-600 hover:underline">Cerrar todo</button>`;
+    <button type="button" data-oil-plegar="abrir" class="px-2.5 py-1 font-semibold text-slate-600 dark:text-gray-300 hover:underline">Abrir todo</button>
+    <button type="button" data-oil-plegar="cerrar" class="px-2.5 py-1 font-semibold text-slate-600 dark:text-gray-300 hover:underline">Cerrar todo</button>`;
   container.appendChild(barra);
   barra.querySelectorAll('[data-oil-ver]').forEach((b) => b.addEventListener('click', () => {
     try { localStorage.setItem('moncon_oil_solo_fuera', b.dataset.oilVer === 'fuera' ? '1' : '0'); } catch { /* nada */ }
@@ -965,7 +995,7 @@ function renderVariableTables() {
     const iconCls = iconEntry ? `${iconEntry[1].icon} ${iconEntry[1].color}` : 'fa-table text-slate-600';
 
     const sec = document.createElement('details');
-    sec.className = 'oil-grupo bg-white border border-slate-200 rounded-2xl shadow-xs';
+    sec.className = 'oil-grupo bg-white dark:bg-[#090E1A] border border-slate-200 dark:border-gray-800 rounded-xl shadow-xs';
     sec.dataset.oilBloque = grp.name;
     sec.open = soloFuera || oilBloqueAbierto(grp.name, true);
     sec.style.setProperty('--oil-acento', (iconEntry && iconEntry[1].acento) || '#64748b');
@@ -976,66 +1006,68 @@ function renderVariableTables() {
       const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
       const ev = evalVariable(v, curRaw, comp, activeSampleIdx);
       const lim = getVarLimit(v, comp, activeSampleIdx);
-      const limText = v.limit && lim && lim.mode !== 'band' && lim.unit !== 'ppm' && lim.mode !== 'iso_channel'
+      const limText = v.limit && lim && lim.mode !== 'band' && lim.unit !== 'ppm' && lim.mode !== 'iso_channel' && lim.mode !== 'iso_code'
         ? v.limit
         : (lim ? formatearLimiteCorto(lim) : (v.limit || '—'));
 
       const sampleCells = last4.map((w) => {
         const val = (w.sample.values && w.sample.values[v.key]) ?? '';
         if (w.isActual) {
-          const estiloActual = 'all:unset !important;box-sizing:border-box !important;display:inline-block !important;width:100% !important;min-width:2.6rem !important;max-width:4.5rem !important;text-align:center !important;font:inherit !important;font-size:10px !important;line-height:1.25 !important;color:inherit !important;background:transparent !important;border:0 !important;padding:0 !important;margin:0 !important;height:auto !important;min-height:0 !important;cursor:text !important;';
-          const campo = `<input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual"${isEditMode ? '' : ' readonly'} class="val-input oil-actual" style="${estiloActual}" />`;
+          const campo = `<input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(val)}" placeholder="—" aria-label="${escapeHtml(v.name)} actual"${isEditMode ? '' : ' readonly'} class="val-input oil-actual" />`;
           const tdEditCls = isEditMode ? ' ring-1 ring-inset ring-blue-400/70 bg-blue-50/40 dark:bg-blue-950/30' : '';
-          return `<td class="oil-celda oil-celda-actual${tdEditCls} py-0.5 px-1 text-center text-slate-600 mono">${ev.level >= 2 ? `<span class="oil-marca ${ev.cls}" title="${escapeHtml(ev.state)}">${campo}</span>` : campo}</td>`;
+          return `<td class="oil-celda oil-celda-actual${tdEditCls} py-2.5 px-3 text-center text-slate-700 dark:text-gray-200 text-xs mono">${ev.level >= 2 ? `<span class="oil-marca ${ev.cls}" title="${escapeHtml(ev.state)}">${campo}</span>` : campo}</td>`;
         }
         const evAnt = evalVariable(v, val);
         const marca = evAnt.level >= 2 ? `<span class="oil-marca ${evAnt.cls}" title="${escapeHtml(evAnt.state)}">` : '';
         const texto = val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : '—';
-        return `<td class="oil-celda py-0.5 px-1 text-center text-slate-600 text-[11px] mono">${marca ? `${marca}${texto}</span>` : texto}</td>`;
+        return `<td class="oil-celda py-2.5 px-3 text-center text-slate-600 dark:text-gray-400 text-xs mono">${marca ? `${marca}${texto}</span>` : texto}</td>`;
       }).join('');
 
       return `
-        <tr class="hover:bg-slate-50/80">
-          <td class="oil-celda py-0.5 px-1.5 font-semibold text-slate-800 text-[11px]">
+        <tr class="hover:bg-slate-50/80 dark:hover:bg-gray-900/40">
+          <td class="oil-celda py-2.5 px-3 font-medium text-slate-800 dark:text-gray-100 text-xs">
             ${escapeHtml(v.name)}
-            ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
+            ${v.sublabel ? `<span class="ml-1.5 px-1.5 py-0.5 rounded-sm bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-300 text-[11px] font-semibold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
           ${sampleCells}
-          <td class="oil-celda py-0.5 px-1 text-center text-slate-500 text-[11px] mono whitespace-nowrap">${escapeHtml(limText)}</td>
-          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">${deltaBadge(curRaw, prev, v)}</td>
-          <td class="oil-celda py-0.5 px-1 text-center whitespace-nowrap">
-            <span class="inline-block px-1.5 py-0 rounded-full text-[10px] leading-4 border ${ev.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${ev.state}</span>
+          <td class="oil-celda py-2.5 px-3 text-center text-slate-500 dark:text-gray-400 text-xs mono whitespace-nowrap">${escapeHtml(limText)}</td>
+          <td class="oil-celda py-2.5 px-3 text-center whitespace-nowrap">${deltaBadge(curRaw, prev, v, ev, lim)}</td>
+          <td class="oil-celda py-2.5 px-3 text-center whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold leading-5 border ${ev.cls || 'border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 bg-slate-50 dark:bg-gray-900'}">${ev.state}</span>
           </td>
         </tr>
       `;
     }).join('');
 
     sec.innerHTML = `
-      <summary class="oil-grupo__cabecera oil-plegable flex items-center justify-between gap-3 cursor-pointer select-none">
-        <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">
-          <i class="fa-solid ${iconCls} mr-1.5"></i>${escapeHtml(grp.name)}
-          ${iconEntry && iconEntry[1].nota ? `<span class="oil-grupo__nota normal-case tracking-normal">${escapeHtml(iconEntry[1].nota)}</span>` : ''}
-        </h2>
-        <span class="flex items-center gap-1 text-[11px] text-slate-500 font-semibold whitespace-nowrap">
-          ${criticas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-critico">${criticas} crítico${criticas === 1 ? '' : 's'}</span>` : ''}
-          ${alertas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-alerta">${alertas} alerta${alertas === 1 ? '' : 's'}</span>` : ''}
-          ${!criticas && !alertas ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] sev-normal">normal</span>` : ''}
+      <summary class="oil-grupo__cabecera oil-plegable flex items-center justify-between gap-4 cursor-pointer select-none">
+        <div class="oil-grupo__titulo flex items-start gap-3 min-w-0">
+          <span class="oil-grupo__icono"><i class="fa-solid ${iconCls}"></i></span>
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-gray-50 uppercase tracking-wide leading-snug">${escapeHtml(grp.name)}</h2>
+            ${iconEntry && iconEntry[1].nota ? `<p class="oil-grupo__nota">${escapeHtml(iconEntry[1].nota)}</p>` : ''}
+          </div>
+        </div>
+        <span class="flex items-center gap-2 text-xs text-slate-500 dark:text-gray-400 font-semibold whitespace-nowrap shrink-0">
+          ${criticas ? `<span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold sev-critico">${criticas} crítico${criticas === 1 ? '' : 's'}</span>` : ''}
+          ${alertas ? `<span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold sev-alerta">${alertas} alerta${alertas === 1 ? '' : 's'}</span>` : ''}
+          ${!criticas && !alertas ? `<span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold sev-normal">normal</span>` : ''}
           <span>${grp.vars.length} var.</span>
-          <i class="fa-solid fa-chevron-down oil-chevron ml-1"></i>
+          <i class="fa-solid fa-chevron-down oil-chevron ml-0.5"></i>
         </span>
       </summary>
       <div class="oil-grupo__cuerpo overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+        <table class="oil-tabla w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
-            <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
-              <th class="py-2 px-2.5">Parámetro</th>
-              ${last4.map((w) => `<th class="py-2 px-2 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="text-[10px] font-semibold mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
-              <th class="py-2 px-2 text-center whitespace-nowrap">Lím. Alerta/Crít.</th>
-              <th class="py-2 px-2 text-center whitespace-nowrap">Var.</th>
-              <th class="py-2 px-2 text-center whitespace-nowrap">Estado</th>
+            <tr class="border-b border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-600 dark:text-gray-300 bg-slate-50 dark:bg-gray-900/50">
+              <th class="py-2.5 px-3">Parámetro</th>
+              ${last4.map((w) => `<th class="py-2.5 px-3 text-center whitespace-nowrap ${w.isActual ? 'text-blue-700 dark:text-blue-400' : ''}">${w.isActual ? 'ACTUAL' : 'ANT.'}<div class="mt-0.5 text-[11px] font-medium mono">${escapeHtml(w.sample.fecha ? formatDisplayDate(w.sample.fecha) : '—')}</div></th>`).join('')}
+              <th class="py-2.5 px-3 text-center whitespace-nowrap">Lím. Alerta/Crít.</th>
+              <th class="py-2.5 px-3 text-center whitespace-nowrap">Var.</th>
+              <th class="py-2.5 px-3 text-center whitespace-nowrap">Estado</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
+          <tbody class="divide-y divide-slate-200 dark:divide-gray-800">${rowsHtml}</tbody>
         </table>
       </div>
     `;

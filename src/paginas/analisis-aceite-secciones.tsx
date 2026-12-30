@@ -62,7 +62,7 @@ export function Contenido() {
 
     
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div className="lg:col-span-4 rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-4 space-y-3">
+      <div className="lg:col-span-4 rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-5 space-y-4">
         <div className="relative">
           <label htmlFor="oilEquipoInput" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Equipo / TAG (MH)</label>
           <input id="oilEquipoInput" type="text" autoComplete="off" placeholder="Ej: MH2705 o sube un Excel..." className="glass-input w-full rounded-lg bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 px-3 py-2 text-sm font-semibold uppercase mono mp-tabular text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-cyan-500" />
@@ -150,7 +150,7 @@ export function Contenido() {
       </div>
 
       
-      <div className="lg:col-span-8 rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-4 space-y-3">
+      <div className="lg:col-span-8 rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-5 space-y-4">
         <div id="oilVerdictBanner" className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">Diagnóstico automático de tribología</div>
@@ -265,7 +265,7 @@ export function Contenido() {
       </div>
     </div>
 
-    <div id="oilGroupsContainer" className="space-y-2"></div>
+    <div id="oilGroupsContainer" className="space-y-4"></div>
 
     <div id="oilIntervencionesWrap"></div>
 

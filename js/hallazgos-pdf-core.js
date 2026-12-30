@@ -126,9 +126,8 @@ function ultimoSeguimiento(f) {
   return lista.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))[0];
 }
 
-function estadoTexto(f, hoy) {
+function estadoTexto(f) {
   if (esCerrado(f)) return f.fechaResuelto ? `Resuelto ${fechaCorta(f.fechaResuelto)}` : 'Resuelto';
-  if (f.proximoSeg && f.proximoSeg <= hoy) return 'Seguimiento vencido';
   return 'Activo';
 }
 
@@ -144,7 +143,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
 
   const activos = lista.filter((f) => !esCerrado(f));
   const criticos = activos.filter((f) => f.severidad === 'CRITICA').length;
-  const vencidos = activos.filter((f) => f.proximoSeg && f.proximoSeg <= hoy).length;
+  const altos = activos.filter((f) => f.severidad === 'ALTA').length;
   const resueltos = lista.filter(esCerrado).length;
   const equipos = new Set(lista.map((f) => f.equipo)).size;
 
@@ -169,7 +168,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
   const highlightArea = {};
   areas.forEach(([, r], i) => { if (r.CRITICA > 0) highlightArea[i] = 'critical'; });
 
-  // 2. Listado
+  // 2. Listado (sin próxima medición interna)
   const highlightLista = {};
   const filasLista = lista.map((f, i) => {
     if (!esCerrado(f) && TONO_SEV[f.severidad] && f.severidad !== 'MEDIA') highlightLista[i] = TONO_SEV[f.severidad];
@@ -180,23 +179,26 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
       f.tecnica || '—',
       ETIQUETA_SEV[f.severidad] || f.severidad || '—',
       fechaCorta(f.fechaDeteccion),
-      esCerrado(f) ? '—' : fechaCorta(f.proximoSeg),
-      estadoTexto(f, hoy)
+      estadoTexto(f)
     ];
   });
 
-  // 3. Detalle: descripción, acción y lo último que se supo de cada uno
+  // 3. Detalle: condición, análisis técnico, recomendación y aviso SAP
   const filasDetalle = lista.map((f) => {
     const seg = ultimoSeguimiento(f);
-    const ultimo = esCerrado(f)
-      ? (f.notaCierre ? `Cierre: ${f.notaCierre}` : 'Cerrado sin nota')
-      : (seg ? `${fechaCorta(seg.fecha)}: ${seg.nota}` : 'Sin seguimientos');
-    const extra = [f.aviso ? `Aviso ${f.aviso}` : '', origen(f)].filter(Boolean).join(' · ');
+    const analisis = textoCL(String(f.analisisTecnico || (f.pancha && (f.pancha.analisisTecnico || (f.pancha.resumenMandante && f.pancha.resumenMandante.diagnosticoEjecutivo))) || '').trim());
+    const colAnalisis = analisis
+      || (esCerrado(f)
+        ? (f.notaCierre ? `Cierre: ${f.notaCierre}` : 'Cerrado sin nota')
+        : (seg ? `${fechaCorta(seg.fecha)}: ${seg.nota}` : '—'));
+    const rec = textoCL(String(f.accion || (f.pancha && f.pancha.recomendacion) || '—').trim());
+    const tipoAv = f.pancha && f.pancha.tipoAvisoSugerido ? String(f.pancha.tipoAvisoSugerido) : '';
+    const extra = [f.aviso ? `Aviso ${f.aviso}` : (tipoAv || ''), origen(f)].filter(Boolean).join(' · ');
     return [
       `${f.equipo}${extra ? `\n${extra}` : ''}`,
       f.descripcion || '—',
-      f.accion || '—',
-      ultimo
+      colAnalisis,
+      rec
     ];
   });
 
@@ -216,7 +218,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
       heading: 'Hallazgos seleccionados',
       note: 'Ordenados por severidad y fecha de detección. Rojo: crítico activo · ámbar: alto activo.',
       table: {
-        headers: ['Equipo', 'Área', 'Componente', 'Técnica', 'Severidad', 'Detectado', 'Próx. seg.', 'Estado'],
+        headers: ['Equipo', 'Área', 'Componente', 'Técnica', 'Severidad', 'Detectado', 'Estado'],
         rows: filasLista,
         highlight: highlightLista
       }
@@ -224,7 +226,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     sections.push({
       heading: 'Detalle y seguimiento',
       table: {
-        headers: ['Equipo', 'Condición detectada', 'Acción recomendada', 'Último seguimiento / cierre'],
+        headers: ['Equipo / Aviso', 'Condición detectada', 'Análisis técnico', 'Recomendación'],
         rows: filasDetalle,
         highlight: highlightLista
       }
@@ -249,7 +251,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     kpis: [
       { label: 'Activos', value: String(activos.length), tone: 'navy' },
       { label: 'Críticos', value: String(criticos), tone: 'critical' },
-      { label: 'Seguimiento vencido', value: String(vencidos), tone: 'warning' },
+      { label: 'Severidad alta', value: String(altos), tone: 'warning' },
       { label: 'Resueltos', value: String(resueltos), tone: 'normal' }
     ],
     sections,
@@ -547,19 +549,22 @@ export function construirTarjetaEnriquecida(f, hoy) {
   const valorAntes = f.valorAntes != null && String(f.valorAntes).trim() ? textoCL(String(f.valorAntes).trim()) : '';
   const valorDespues = f.valorDespues != null && String(f.valorDespues).trim() ? textoCL(String(f.valorDespues).trim()) : '';
 
+  const analisisTecnico = '';
+  const apoyadoPancha = false;
+  const recomendacion = accion;
+  const tipoAvisoSugerido = '';
+
   let pieAccion = '';
   if (cerrado) {
     pieAccion = fechaResueltoCL
       ? `Cerrado ${fechaResueltoCL}${aviso ? ` · Aviso ${aviso}` : ''}`
       : (aviso ? `Resuelto · Aviso ${aviso}` : 'Condición resuelta / mitigada');
-  } else if (accion && aviso) {
-    pieAccion = `${accion}: ${aviso}`;
-  } else if (accion) {
-    pieAccion = accion;
+  } else if (recomendacion && aviso) {
+    pieAccion = `${recomendacion}: ${aviso}`;
+  } else if (recomendacion) {
+    pieAccion = recomendacion;
   } else if (aviso) {
     pieAccion = `Aviso SAP: ${aviso}`;
-  } else if (proximoSegCL) {
-    pieAccion = `Próximo seguimiento: ${proximoSegCL}`;
   } else {
     pieAccion = 'En seguimiento por monitoreo de condiciones';
   }
@@ -580,15 +585,19 @@ export function construirTarjetaEnriquecida(f, hoy) {
     cerrado,
     encabezado: componente ? `Hallazgo · ${componente}:` : 'Hallazgo:',
     descripcion: descClean,
-    accion,
+    analisisTecnico,
+    apoyadoPancha,
+    recomendacion,
+    accion: recomendacion,
     aviso,
+    tipoAvisoSugerido,
     ventanaParada,
     pieAccion,
     fechaDeteccionIso,
     fechaDeteccionCL,
     diasAbierto,
-    proximoSegCL,
-    segVencido,
+    proximoSegCL: '',
+    segVencido: false,
     ultimoSeguimiento: ultimoSeg,
     fechaResueltoCL,
     notaCierre,

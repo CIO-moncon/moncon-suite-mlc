@@ -491,7 +491,7 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
   /** @type {Map<string, { mh: string, area: string, antes: number, hoy: number, critico: number, alerta: number }>} */
   const eqCritMap = new Map();
 
-  /** @type {Array<{ mh: string, area: string, severidad: string, etiquetaSeveridad: string, fechaIso: string, fechaCL: string, esNuevoSemana: boolean, componente: string, tecnica: string, descripcion: string, recomendacion: string, aviso: string, om: string, diasAbierto: number | null, proximoSegCL: string, segVencido: boolean, ultimoSeguimiento: { fechaCL: string, nota: string } | null, fotos: string[] }>} */
+  /** @type {Array<{ mh: string, area: string, severidad: string, etiquetaSeveridad: string, fechaIso: string, fechaCL: string, esNuevoSemana: boolean, componente: string, tecnica: string, descripcion: string, analisisTecnico: string, apoyadoPancha: boolean, recomendacion: string, aviso: string, om: string, diasAbierto: number | null, ultimoSeguimiento: { fechaCL: string, nota: string } | null, fotos: string[] }>} */
   const hallazgosConFotoRaw = [];
 
   let totalAntes = 0;
@@ -524,7 +524,12 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
       const fotos = extraerFotosHallazgo(h, 2);
       if (fotos.length > 0) {
         const fc = fechaCreacionHallazgo(h);
-        const proxIso = extraerFechaIsoHallazgo(h.proximoSeg || h.proximoSeguimiento || h.fechaSeguimiento);
+        const recomendacion = String(
+          h.recomendacion
+          || h.accion
+          || h.accionPropuesta
+          || ''
+        ).trim();
         hallazgosConFotoRaw.push({
           mh,
           area,
@@ -536,12 +541,12 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
           componente: String(h.componente || h.sistema || '').trim(),
           tecnica: String(h.tecnica || h.especialidad || '').trim(),
           descripcion: String(h.descripcion || h.condicion || h.hallazgo || h.titulo || '').trim(),
-          recomendacion: String(h.recomendacion || h.accion || h.accionPropuesta || '').trim(),
+          analisisTecnico: '',
+          apoyadoPancha: false,
+          recomendacion,
           aviso: String(h.aviso || h.numeroAviso || h.avisoSap || '').trim(),
           om: String(h.om || h.numeroOrden || h.ordenSap || '').trim(),
           diasAbierto: fc ? diasEntreIso(fc, corteActualIso) : null,
-          proximoSegCL: proxIso ? fechaCL(proxIso) : '',
-          segVencido: Boolean(proxIso && proxIso <= corteActualIso),
           ultimoSeguimiento: ultimoSeguimientoHallazgo(h),
           fotos
         });

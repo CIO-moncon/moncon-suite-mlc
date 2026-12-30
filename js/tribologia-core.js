@@ -55,6 +55,7 @@
  * @property {number | null} [warnHigh]
  * @property {number | null} [critLow]
  * @property {number | null} [critHigh]
+ * @property {[number, number, number]} [targetIso]
  * @property {[number, number, number]} [warnIso]
  * @property {[number, number, number]} [critIso]
  */
@@ -114,9 +115,9 @@ export const DEFAULT_REF_LIMITS = Object.freeze({
   oxidacion: { warn: 15, crit: 25, unit: 'A/cm' },
   nitracion: { warn: 15, crit: 25, unit: 'A/cm' },
   sulfatacion: { warn: 20, crit: 30, unit: 'A/cm' },
-  iso_4: { warn: 22, crit: 24, unit: 'ISO' },
+  iso_4: { warn: 23, crit: 24, unit: 'ISO' },
   iso_6: { warn: 20, crit: 21, unit: 'ISO' },
-  iso_14: { warn: 16, crit: 17, unit: 'ISO' },
+  iso_14: { warn: 17, crit: 18, unit: 'ISO' },
   part_gt100: { warn: 10, crit: 30, unit: 'p/ml' },
   part_50_100: { warn: 50, crit: 150, unit: 'p/ml' },
   part_wear: { warn: 100, crit: 300, unit: 'p/ml' },
@@ -124,9 +125,11 @@ export const DEFAULT_REF_LIMITS = Object.freeze({
 });
 
 /** @type {readonly [number, number, number]} */
-const DEFAULT_ISO_TRIPLE_WARN = Object.freeze([21, 19, 16]);
+const DEFAULT_ISO_TRIPLE_TARGET = Object.freeze([22, 19, 16]);
 /** @type {readonly [number, number, number]} */
-const DEFAULT_ISO_TRIPLE_CRIT = Object.freeze([23, 20, 17]);
+const DEFAULT_ISO_TRIPLE_WARN = Object.freeze([23, 20, 17]);
+/** @type {readonly [number, number, number]} */
+const DEFAULT_ISO_TRIPLE_CRIT = Object.freeze([24, 21, 18]);
 
 const ISO_VG_VALIDOS = new Set([22, 32, 46, 68, 100, 150, 220, 320, 460, 680, 1000, 1500]);
 
@@ -541,49 +544,59 @@ export function resolverLimiteVariable(v, ctx = {}) {
     return null;
   }
 
-  // 2. ISO 4406 — canal individual (escala logarítmica base 2: Alerta = C − 1, Crítico = C)
+  // 2. ISO 4406 — canal individual (escala logarítmica base 2 sobre objetivo permisible:
+  // Normal <= objetivo, Alerta = objetivo + 1 [~2×], Crítico >= objetivo + 2 [~4×])
   if (id.canon === 'iso_4' || id.canon === 'iso_6' || id.canon === 'iso_14') {
     const excelLim = parseNum(rawLim);
     if (excelLim !== null && excelLim > 0) {
-      const crit = Math.round(excelLim);
-      const warn = Math.max(1, crit - 1);
+      const target = Math.round(excelLim);
+      const warn = target + 1;
+      const crit = target + 2;
       return {
         mode: 'iso_channel',
         source: 'Excel',
         unit: 'ISO',
+        nominal: target,
         warn,
         crit,
-        texto: `${warn} / ${crit}`
+        texto: `${warn} / ${crit} (obj. ${target})`
       };
     }
     const def = DEFAULT_REF_LIMITS[id.canon];
+    const target = def.warn - 1;
     return {
       mode: 'iso_channel',
       source: 'Ref',
       unit: 'ISO',
+      nominal: target,
       warn: def.warn,
       crit: def.crit,
-      texto: `${def.warn} / ${def.crit}`
+      texto: `${def.warn} / ${def.crit} (obj. ${target})`
     };
   }
 
-  // 3. ISO 4406 — tripleta "XX/YY/ZZ"
+  // 3. ISO 4406 — tripleta "XX/YY/ZZ" (objetivo permisible → +1 Alerta / +2 Crítico)
   if (id.canon === 'iso_code') {
     const parsed = parsearCodigoIso4406(rawLim);
     if (parsed) {
       /** @type {[number, number, number]} */
-      const critIso = [parsed.c4, parsed.c6, parsed.c14];
+      const targetIso = [parsed.c4, parsed.c6, parsed.c14];
       /** @type {[number, number, number]} */
-      const warnIso = [Math.max(1, parsed.c4 - 1), Math.max(1, parsed.c6 - 1), Math.max(1, parsed.c14 - 1)];
+      const warnIso = [parsed.c4 + 1, parsed.c6 + 1, parsed.c14 + 1];
+      /** @type {[number, number, number]} */
+      const critIso = [parsed.c4 + 2, parsed.c6 + 2, parsed.c14 + 2];
       return {
         mode: 'iso_code',
         source: 'Excel',
         unit: 'ISO',
+        targetIso,
         warnIso,
         critIso,
-        texto: `${warnIso.join('/')} / ${critIso.join('/')}`
+        texto: `${warnIso.join('/')} / ${critIso.join('/')} (obj. ${targetIso.join('/')})`
       };
     }
+    /** @type {[number, number, number]} */
+    const targetIso = [DEFAULT_ISO_TRIPLE_TARGET[0], DEFAULT_ISO_TRIPLE_TARGET[1], DEFAULT_ISO_TRIPLE_TARGET[2]];
     /** @type {[number, number, number]} */
     const warnIso = [DEFAULT_ISO_TRIPLE_WARN[0], DEFAULT_ISO_TRIPLE_WARN[1], DEFAULT_ISO_TRIPLE_WARN[2]];
     /** @type {[number, number, number]} */
@@ -592,9 +605,10 @@ export function resolverLimiteVariable(v, ctx = {}) {
       mode: 'iso_code',
       source: 'Ref',
       unit: 'ISO',
+      targetIso,
       warnIso,
       critIso,
-      texto: `${warnIso.join('/')} / ${critIso.join('/')}`
+      texto: `${warnIso.join('/')} / ${critIso.join('/')} (obj. ${targetIso.join('/')})`
     };
   }
 
@@ -602,18 +616,30 @@ export function resolverLimiteVariable(v, ctx = {}) {
   if (id.canon === 'agua') {
     const excelLim = parseNum(rawLim);
     if (excelLim !== null && excelLim > 0) {
-      const limEnPct = rawLim.includes('%') || (id.esPorcentajeAgua && excelLim <= 5);
-      const critPpm = Math.round(limEnPct ? excelLim * 10000 : excelLim);
-      const warnPpm = critPpm === 500 ? 200 : Math.round(critPpm * 0.75);
-      const txtPct = id.esPorcentajeAgua ? ` (${fmtCl(critPpm / 10000, 3)}%)` : '';
-      return {
-        mode: 'upper',
-        source: 'Excel',
-        unit: 'ppm',
-        warn: warnPpm,
-        crit: critPpm,
-        texto: `${warnPpm} / ${critPpm} ppm${txtPct}`
-      };
+      let critPpm;
+      if (rawLim.includes('%')) {
+        critPpm = Math.round(excelLim * 10000);
+      } else if (excelLim <= 0.005) {
+        // Fracción cruda de celda Excel con formato % (ej. 0,0005 = 0,05% = 500 ppm)
+        critPpm = Math.round(excelLim * 1000000);
+      } else if (excelLim <= 5) {
+        // Porcentaje escrito sin símbolo % (ej. 0,05 = 500 ppm; 0,1 = 1000 ppm)
+        critPpm = Math.round(excelLim * 10000);
+      } else {
+        critPpm = Math.round(excelLim);
+      }
+      if (critPpm >= 50) {
+        const warnPpm = critPpm === 500 ? 200 : Math.max(1, Math.round(critPpm * 0.75));
+        const txtPct = id.esPorcentajeAgua ? ` (${fmtCl(critPpm / 10000, 3)}%)` : '';
+        return {
+          mode: 'upper',
+          source: 'Excel',
+          unit: 'ppm',
+          warn: warnPpm,
+          crit: critPpm,
+          texto: `${warnPpm} / ${critPpm} ppm${txtPct}`
+        };
+      }
     }
     const def = DEFAULT_REF_LIMITS.agua;
     const txtPct = id.esPorcentajeAgua ? ' (0,02%/0,05%)' : '';
@@ -628,16 +654,19 @@ export function resolverLimiteVariable(v, ctx = {}) {
   }
 
   // 5. Aditivos bidireccionales vs línea base (−20%/−35% agotamiento, +35%/+50% mezcla)
+  // Solo aplica cuando el elemento forma parte real del paquete de aditivos (>= 20 ppm),
+  // evitando bandas degeneradas tipo "1–1 ppm (base 1)" sobre trazas ICP.
   if (id.categoria === 'aditivos') {
+    const MIN_BASE_ADITIVO_PPM = 20;
     const refBase = (baseNum !== null && baseNum > 0)
       ? baseNum
       : (ctx && typeof ctx.baselineVal === 'number' && ctx.baselineVal > 0 ? ctx.baselineVal : null);
     const refSrc = (baseNum !== null && baseNum > 0) ? 'L.Base' : 'Línea base';
-    if (refBase !== null) {
-      const warnLow = Math.round(refBase * 0.80);
-      const critLow = Math.round(refBase * 0.65);
-      const warnHigh = Math.round(refBase * 1.35);
-      const critHigh = Math.round(refBase * 1.50);
+    if (refBase !== null && refBase >= MIN_BASE_ADITIVO_PPM) {
+      const warnLow = Math.min(Math.round(refBase) - 1, Math.round(refBase * 0.80));
+      const critLow = Math.min(warnLow - 1, Math.round(refBase * 0.65));
+      const warnHigh = Math.max(Math.round(refBase) + 1, Math.round(refBase * 1.35));
+      const critHigh = Math.max(warnHigh + 1, Math.round(refBase * 1.50));
       return {
         mode: 'additive_band',
         source: refSrc,
@@ -693,15 +722,18 @@ export function resolverLimiteVariable(v, ctx = {}) {
   // 7. Límites superiores generales (metales, contaminantes, PQ, partículas, degradación)
   const excelLim = parseNum(rawLim);
   if (excelLim !== null && excelLim > 0) {
-    const warn = redondear(excelLim * 0.75, 1);
-    return {
-      mode: 'upper',
-      source: 'Excel',
-      unit: id.unidad || '',
-      warn,
-      crit: excelLim,
-      texto: `${fmtCl(warn)} / ${fmtCl(excelLim)}${id.unidad ? ` ${id.unidad}` : ''}`
-    };
+    const dec = excelLim < 1 ? 3 : (excelLim < 10 ? 2 : 1);
+    const warn = redondear(excelLim * 0.75, dec);
+    if (warn > 0) {
+      return {
+        mode: 'upper',
+        source: 'Excel',
+        unit: id.unidad || '',
+        warn,
+        crit: excelLim,
+        texto: `${fmtCl(warn)} / ${fmtCl(excelLim)}${id.unidad ? ` ${id.unidad}` : ''}`
+      };
+    }
   }
 
   const def = DEFAULT_REF_LIMITS[id.canon];
@@ -750,9 +782,10 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
         pctOfLimit: null, pctDev: null, waterPpm: null, isoDelta: null, detail: ''
       };
     }
+    const targetIso = (lim && lim.targetIso) || DEFAULT_ISO_TRIPLE_TARGET;
     const critIso = (lim && lim.critIso) || DEFAULT_ISO_TRIPLE_CRIT;
     const warnIso = (lim && lim.warnIso) || DEFAULT_ISO_TRIPLE_WARN;
-    const deltas = [parsedIso.c4 - critIso[0], parsedIso.c6 - critIso[1], parsedIso.c14 - critIso[2]];
+    const deltas = [parsedIso.c4 - targetIso[0], parsedIso.c6 - targetIso[1], parsedIso.c14 - targetIso[2]];
     const maxDelta = Math.max(...deltas);
     const hitCrit = parsedIso.c4 >= critIso[0] || parsedIso.c6 >= critIso[1] || parsedIso.c14 >= critIso[2];
     const hitWarn = parsedIso.c4 >= warnIso[0] || parsedIso.c6 >= warnIso[1] || parsedIso.c14 >= warnIso[2];
@@ -761,7 +794,7 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
         level: 3, state: 'Crítico', cls: 'sev-critico', value: parsedIso.c14, belowDetection: false, aboveDetection: false,
         canon: id.canon, categoria: id.categoria, limit: lim, direction: 'alto',
         pctOfLimit: null, pctDev: null, waterPpm: null, isoDelta: maxDelta,
-        detail: `ISO ${parsedIso.texto} (objetivo crítico < ${critIso.join('/')}, máx. ${maxDelta >= 0 ? '+' : ''}${maxDelta} código${Math.abs(maxDelta) === 1 ? '' : 's'})`
+        detail: `ISO ${parsedIso.texto} (+${maxDelta} sobre obj. ${targetIso.join('/')}, ~${2 ** Math.max(0, maxDelta)}× partículas)`
       };
     }
     if (hitWarn) {
@@ -769,7 +802,7 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
         level: 2, state: 'Alerta', cls: 'sev-alerta', value: parsedIso.c14, belowDetection: false, aboveDetection: false,
         canon: id.canon, categoria: id.categoria, limit: lim, direction: 'alto',
         pctOfLimit: null, pctDev: null, waterPpm: null, isoDelta: maxDelta,
-        detail: `ISO ${parsedIso.texto} (banda alerta ${warnIso.join('/')}–${critIso.join('/')})`
+        detail: `ISO ${parsedIso.texto} (+1 sobre obj. ${targetIso.join('/')}, ~2× partículas)`
       };
     }
     return {
@@ -855,18 +888,19 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
     };
   }
 
-  // Canal ISO 4406 (escala logarítmica base 2)
+  // Canal ISO 4406 (escala logarítmica base 2 sobre objetivo permisible)
   if (lim.mode === 'iso_channel') {
     const crit = /** @type {number} */ (lim.crit);
     const warn = /** @type {number} */ (lim.warn);
-    const isoDelta = val - crit;
+    const target = typeof lim.nominal === 'number' ? lim.nominal : Math.max(1, warn - 1);
+    const isoDelta = val - target;
     if (val >= crit) {
       return {
         level: 3, state: 'Crítico', cls: 'sev-critico', value: val,
         belowDetection: lectura.belowDetection, aboveDetection: lectura.aboveDetection,
         canon: id.canon, categoria: id.categoria, limit: lim, direction: 'alto',
         pctOfLimit: null, pctDev: null, waterPpm, isoDelta,
-        detail: `código ${val} vs. límite ${crit} (${isoDelta >= 0 ? `+${isoDelta}` : isoDelta} en escala log2)`
+        detail: `código ${val} (+${isoDelta} sobre obj. ${target}, ~${2 ** Math.max(0, isoDelta)}× partículas)`
       };
     }
     if (val >= warn) {
@@ -875,7 +909,7 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
         belowDetection: lectura.belowDetection, aboveDetection: lectura.aboveDetection,
         canon: id.canon, categoria: id.categoria, limit: lim, direction: 'alto',
         pctOfLimit: null, pctDev: null, waterPpm, isoDelta,
-        detail: `código ${val} (1 código bajo límite crítico ${crit})`
+        detail: `código ${val} (+1 sobre obj. ${target}, ~2× partículas)`
       };
     }
     return {
@@ -890,7 +924,23 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
   const cmpVal = id.canon === 'agua' && waterPpm !== null ? waterPpm : val;
   const warn = /** @type {number} */ (lim.warn);
   const crit = /** @type {number} */ (lim.crit);
-  const pctOfLimit = crit > 0 ? Math.round((cmpVal / crit) * 100) : null;
+  if (!(crit > 0)) {
+    return {
+      level: 1, state: 'Normal', cls: 'sev-normal', value: val,
+      belowDetection: lectura.belowDetection, aboveDetection: lectura.aboveDetection,
+      canon: id.canon, categoria: id.categoria, limit: lim, direction: 'normal',
+      pctOfLimit: null, pctDev: null, waterPpm, isoDelta: null, detail: ''
+    };
+  }
+  if (cmpVal <= 0) {
+    return {
+      level: 1, state: 'Normal', cls: 'sev-normal', value: val,
+      belowDetection: lectura.belowDetection, aboveDetection: lectura.aboveDetection,
+      canon: id.canon, categoria: id.categoria, limit: lim, direction: 'normal',
+      pctOfLimit: 0, pctDev: null, waterPpm, isoDelta: null, detail: ''
+    };
+  }
+  const pctOfLimit = Math.round((cmpVal / crit) * 100);
 
   // <LD cuyo umbral de detección está bajo la banda de alerta: siempre Normal
   if (lectura.belowDetection && cmpVal < warn) {
@@ -915,7 +965,7 @@ export function evaluarVariableTribologia(v, rawVal, ctx = {}) {
       detail: `${aguaTxt} (${pctOfLimit !== null ? `${pctOfLimit}% del límite` : 'sobre límite'} ${fmtCl(crit)}${lim.unit ? ` ${lim.unit}` : ''})`
     };
   }
-  if (cmpVal >= warn) {
+  if (warn > 0 && cmpVal >= warn) {
     return {
       level: 2, state: 'Alerta', cls: 'sev-alerta', value: val,
       belowDetection: lectura.belowDetection, aboveDetection: lectura.aboveDetection,
@@ -1161,7 +1211,7 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
         html: `<strong class="text-sky-700 dark:text-sky-400">[ANOMALÍA ESTADÍSTICA] ${escHtml(fullName)}:</strong> ${escHtml(detail)}.`,
         plain: `[ANOMALÍA ESTADÍSTICA] ${fullName}: ${detail}.`
       });
-    } else if (it.deltaPct !== null && it.deltaPct >= 50 && (it.ev.value ?? 0) >= 10 && it.id.categoria !== 'aditivos' && it.id.categoria !== 'iso') {
+    } else if (it.deltaPct !== null && it.deltaPct >= 50 && (it.ev.value ?? 0) >= 10 && (it.ev.pctOfLimit === null || it.ev.pctOfLimit >= 40) && it.id.categoria !== 'aditivos' && it.id.categoria !== 'iso') {
       const detail = `subió de ${fmtCl(it.prev.value ?? 0)} a ${valStr} (+${it.deltaPct}%) vs. ${fmtFechaCorta(it.prev.fecha)}`;
       findingsPairs.push({
         sev: 1,
@@ -1192,7 +1242,10 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
   const itemAgua = porCanon.agua;
   const itemGlicol = porCanon.glicol;
 
-  const isAlto = (it) => Boolean(it && (it.ev.level >= 2 || (it.deltaPct !== null && it.deltaPct >= 35 && (it.ev.value ?? 0) >= 5)));
+  const isAlto = (it) => Boolean(it && (
+    it.ev.level >= 2
+    || (it.deltaPct !== null && it.deltaPct >= 50 && (it.ev.value ?? 0) >= 10 && (it.ev.pctOfLimit === null || it.ev.pctOfLimit >= 50))
+  ));
   const isCrit = (it) => Boolean(it && it.ev.level === 3);
 
   const isoItems = analizadas.filter((x) => x.id.categoria === 'iso' && x.ev.level >= 2);
@@ -1307,7 +1360,11 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
   if (isoItems.length || partItems.length) {
     const isoDesc = isoItems.map((x) => x.ev.detail || `${x.v.name}=${x.raw}`).slice(0, 3).join('; ');
     const partDesc = partItems.map((x) => `${x.v.sublabel || x.v.name}=${fmtCl(x.ev.value ?? 0)}`).slice(0, 3).join('; ');
-    pilaresContam.push(`Limpieza fuera de objetivo: ${[isoDesc, partDesc].filter(Boolean).join(' · ')}.`);
+    if (isoItems.length && !partItems.length && !hasFe && !hasPq && !hasPolvoAbrasivo) {
+      pilaresContam.push(`Limpieza ISO 4406 fuera de objetivo (${isoDesc}), sin alza en metales de desgaste ni en conteo morfológico de partículas (p/ml): sugiere particulado fino en suspensión más que desgaste mecánico activo.`);
+    } else {
+      pilaresContam.push(`Limpieza fuera de objetivo: ${[isoDesc, partDesc].filter(Boolean).join(' · ')}.`);
+    }
     if (!hasFe && !hasPolvoAbrasivo) {
       acciones.push('Programar filtración / diálisis fuera de línea para restaurar código ISO 4406 objetivo antes de generar desgaste.');
     }
@@ -1392,7 +1449,11 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
   let tipoAvisoSugerido = 'SIN AVISO';
   let reglaAplicada = '';
 
-  const isoCritSevero = isoCritItems.some((x) => (x.ev.isoDelta ?? 0) >= 2);
+  const critNoIsoCount = critItems.filter((x) => x.id.categoria !== 'iso').length;
+  const isoCritSevero = isoCritItems.some((x) => (
+    ((x.id.canon === 'iso_14' || x.id.canon === 'iso_code') && (x.ev.isoDelta ?? 0) >= 3)
+    || (x.ev.isoDelta ?? 0) >= 4
+  ));
   const desgasteCritConfirmado = critItems.some((x) => x.id.categoria === 'desgaste' || x.id.categoria === 'ferro');
   const siCritCorrelacionado = isCrit(itemSi) && hasPolvoAbrasivo;
   const cambioAceiteCrit = hasAguaCrit || hasRefrigeranteCrit || viscCrit.length > 0 || degCrit.length > 0 || aditCritHigh.length > 0;
@@ -1415,8 +1476,8 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
     desgasteCritConfirmado
     || cambioAceiteCrit
     || siCritCorrelacionado
-    || (isoCritItems.length > 0 && (hasFe || hasSi || hasCuPbSn || isoCritSevero))
-    || critCount >= 2
+    || (isoCritItems.length > 0 && (hasFe || hasPq || hasSi || hasCuPbSn || partItems.length > 0 || isoCritSevero))
+    || critNoIsoCount >= 2
   ) {
     autoState = 'critico';
     if (cambioAceiteCrit) {
@@ -1433,7 +1494,7 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
       plazoAccion = 'Plazo: acción inmediata / próxima oportunidad ≤ 7 días (emitir Aviso A2 + orden cambio de aceite).';
     } else if (soloLimpiezaCrit) {
       tipoAvisoSugerido = 'FILTRACIÓN';
-      reglaAplicada = `Limpieza ISO 4406 severa (≥ +2 códigos sobre crítico o ${critCount} parámetros críticos).`;
+      reglaAplicada = `Limpieza ISO 4406 severa (exceso extremo sobre objetivo o correlacionado con partículas p/ml).`;
       plazoAccion = 'Plazo: programar diálisis/filtración en ≤ 7 días.';
     } else {
       tipoAvisoSugerido = 'AVISO A2';
@@ -1448,7 +1509,9 @@ export function evaluarMuestraTribologia(comp, sampleIdx, opts = {}) {
     autoState = 'alerta';
     if (soloLimpiezaCrit || soloLimpiezaWarn) {
       tipoAvisoSugerido = 'FILTRACIÓN';
-      reglaAplicada = 'Código ISO 4406 o conteo de partículas fuera de objetivo sin desgaste metálico elevado.';
+      reglaAplicada = soloLimpiezaCrit
+        ? 'Limpieza ISO 4406 fuera de objetivo sin desgaste metálico ni alza en partículas (p/ml) → programar filtración/diálisis.'
+        : 'Código ISO 4406 o conteo de partículas fuera de objetivo sin desgaste metálico elevado.';
       plazoAccion = 'Plazo: programar filtración/diálisis en próxima ventana de mantención.';
     } else if (droppingCrit.length && !risingItems.length) {
       tipoAvisoSugerido = 'SEGUIMIENTO';

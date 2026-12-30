@@ -12,7 +12,7 @@
 
 import { auth, db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
-import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-30v1';
+import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-30v2';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r31';

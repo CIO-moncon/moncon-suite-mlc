@@ -188,6 +188,34 @@ test('Lote 7: pancha-especialistas soporta salida dual Analista/Mandante, fallba
   assert.equal(parsedClasico.guiaAnalista.hipotesisFmea[0], 'Desbalanceo leve');
   assert.ok(parsedClasico.resumenMandante.diagnosticoEjecutivo.length > 0);
   assert.equal(parsedClasico.resumenMandante.normaRespaldo, 'ISO 20816-3');
+  const promptFoto = construirPromptUsuario(esp, {
+    equipo: 'MH2712',
+    descripcion: 'Fuga y corrosión en descanso',
+    conImagen: true
+  });
+  assert.match(promptFoto, /fotograf[ií]a o imagen t[eé]cnica/);
+  assert.match(promptFoto, /observacion_foto/);
+  assert.match(promptFoto, /tipo_aviso_sugerido/);
+
+  assert.equal(parsedClasico.tipoAvisoSugerido, 'AVISO A1');
+  assert.ok(parsedClasico.analisisTecnico.length > 0);
+  assert.equal(parsedDual.tipoAvisoSugerido, 'AVISO A2');
+  assert.ok(parsedDual.analisisTecnico.length > 0);
+
+  const dualFotoJson = JSON.stringify({
+    especialista: 'vibraciones',
+    severidad_sugerida: 'CRITICO',
+    tipo_aviso_sugerido: 'AVISO A2',
+    observacion_foto: 'Se observa pérdida de grasa y óxido en carcasa.',
+    analisis_tecnico: 'Deterioro de sello confirmado por imagen y alza térmica.',
+    causas_probables: ['Sello dañado'],
+    puntos_verificar: ['Revisar rodamiento'],
+    recomendacion: 'Emitir A2 y reemplazar sello y rodamiento.'
+  });
+  const parsedFoto = parsearYValidarRespuesta(dualFotoJson, esp);
+  assert.equal(parsedFoto.observacionFoto, 'Se observa pérdida de grasa y óxido en carcasa.');
+  assert.equal(parsedFoto.analisisTecnico, 'Deterioro de sello confirmado por imagen y alza térmica.');
+  assert.equal(parsedFoto.tipoAvisoSugerido, 'AVISO A2');
 });
 
 test('Lote 7: pancha-propuestas expone lazo cerrado post-intervención e íconos válidos', () => {

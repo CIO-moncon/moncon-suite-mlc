@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v6';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v8';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v4';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v6';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
@@ -24,7 +24,7 @@ import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
-import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v1';
+import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 
 // ============================================================================
@@ -730,32 +730,37 @@ function renderActivosCards(activos, todayStr) {
     const lastSeg = lastFollowup(f);
     const lastSegText = lastSeg && lastSeg.nota.length > 160 ? lastSeg.nota.slice(0, 160) + '…' : (lastSeg ? lastSeg.nota : '');
 
+    const tituloComp = [f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · ');
+
     return `
-      <article onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-2.5 py-2 border ${borderClass} flex items-center gap-2 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
-        <div class="w-9 h-9 shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
+      <article onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-3 py-2.5 border ${borderClass} flex items-start gap-2.5 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
+        <div class="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center mt-0.5">
           ${thumbHtml}
         </div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="px-1 py-0 rounded-sm bg-slate-100 text-slate-500 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
-            <span class="text-xs font-extrabold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
+        <div class="flex-1 min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-1.5 py-0 rounded-sm bg-slate-100 text-slate-600 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
+            <span class="text-xs font-extrabold text-slate-900 dark:text-slate-50 mono">${escapeHtml(f.equipo)}</span>
             ${sevBadge}
             ${prioBadge}
+            ${f.aviso ? `<span class="px-1.5 py-0 rounded-sm bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold mono">${escapeHtml(f.aviso)}</span>` : ''}
             <span class="ml-auto inline-flex items-center gap-1 text-[9px] text-slate-400 whitespace-nowrap">
               <i class="fa-solid fa-clock-rotate-left"></i>${totalHistEq}
               <i class="fa-solid fa-chevron-right text-[8px] text-sky-600"></i>
             </span>
           </div>
-          <div class="text-[10px] text-amber-700 truncate leading-tight mt-0.5">
-            <i class="fa-solid fa-cog mr-0.5 text-[9px]"></i>${escapeHtml(f.componente)}
-            <span class="text-slate-400 mx-0.5">·</span><span class="text-slate-500 font-normal">${escapeHtml(f.modoFalla || f.tecnica)}</span>
+          <div class="text-xs font-bold text-slate-900 dark:text-slate-50 leading-snug break-words">
+            <i class="fa-solid fa-cog mr-1 text-[10px] text-amber-700 dark:text-amber-400"></i><span class="text-slate-500 dark:text-slate-400 font-semibold">Título:</span> ${escapeHtml(tituloComp)}
           </div>
-          <p class="text-[10px] text-slate-600 leading-tight line-clamp-1 mt-0.5">${escapeHtml(f.descripcion)}</p>
-          <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 text-[9px] text-slate-400 leading-tight mt-0.5">
+          <p class="text-[11px] text-slate-700 dark:text-slate-300 leading-snug break-words"><span class="font-bold text-sky-800 dark:text-sky-300">Análisis:</span> ${escapeHtml(f.descripcion)}</p>
+          ${f.accion ? `
+            <div class="text-[11px] text-slate-700 dark:text-slate-300 leading-snug break-words">
+              <span class="font-bold text-slate-900 dark:text-slate-100">Recomendación:</span> ${escapeHtml(f.accion)}
+            </div>` : ''}
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-slate-500 leading-tight pt-0.5">
             <span class="font-bold text-slate-700 dark:text-slate-200 mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(fechaCard)}</span>
-            ${f.aviso ? `<span class="text-blue-600 font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
-            ${f.ventanaParada ? `<span class="text-sky-700 font-semibold"><i class="fa-solid fa-calendar-check mr-0.5"></i>${escapeHtml(f.ventanaParada)}</span>` : ''}
-            ${f.syncCiclos !== false ? `<span class="text-purple-600 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
+            ${f.ventanaParada ? `<span class="text-sky-700 dark:text-sky-300 font-semibold"><i class="fa-solid fa-calendar-check mr-0.5"></i>${escapeHtml(f.ventanaParada)}</span>` : ''}
+            ${f.syncCiclos !== false ? `<span class="text-purple-600 dark:text-purple-300 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
             ${segBadge}
           </div>
         </div>
@@ -858,11 +863,16 @@ function openFindingDetail(id) {
     </div>
 
     <div>
-      <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Descripción del hallazgo</h4>
-      <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(f.descripcion)}</p>
+      <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Título / componente</h4>
+      <p class="text-xs font-bold text-slate-900 dark:text-slate-50 leading-relaxed">${escapeHtml([f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · '))}</p>
     </div>
 
-    ${f.accion ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Plan / acción recomendada</h4><p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">${escapeHtml(f.accion)}</p></div>` : ''}
+    <div>
+      <h4 class="text-[10px] uppercase tracking-wider font-bold text-sky-800 dark:text-sky-300 mb-1">Análisis del hallazgo</h4>
+      <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(f.descripcion)}</p>
+    </div>
+
+    ${f.accion ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Recomendación / acción técnica</h4><p class="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 leading-relaxed">${escapeHtml(f.accion)}</p></div>` : ''}
 
     ${f.estado === 'RESUELTO' && f.notaCierre ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-1">Cierre (${escapeHtml(f.fechaResuelto || '')})</h4><p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 leading-relaxed">${escapeHtml(f.notaCierre)}</p></div>` : ''}
 
@@ -2785,7 +2795,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v7');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v9');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);

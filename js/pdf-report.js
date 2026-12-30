@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v6';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v8';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,7 +27,7 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
-import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v8';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -2148,7 +2148,7 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
   const kpiH = 22.5;
   dibujarKpiCardTremor(doc, MX, y, kpiW, kpiH, 'Activos', k.activos, `${k.equipos || 0} equipo(s) en registro`, 'info', 17.5);
   dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap), y, kpiW, kpiH, 'Críticos activos', k.criticos, k.criticos > 0 ? 'Atención prioritaria' : 'Sin críticos activos', k.criticos > 0 ? 'critical' : 'resolved', 17.5);
-  dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap) * 2, y, kpiW, kpiH, 'Seg. vencido / hoy', k.vencidos, k.vencidos > 0 ? 'Requiere control' : 'Seguimientos al día', k.vencidos > 0 ? 'high' : 'neutral', 17.5);
+  dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap) * 2, y, kpiW, kpiH, 'Severidad alta', k.altos ?? 0, 'Planificar intervención', (k.altos ?? 0) > 0 ? 'high' : 'neutral', 17.5);
   dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap) * 3, y, kpiW, kpiH, 'Resueltos', k.resueltos, `Tasa cierre: ${k.pctResolucionCL || '0%'}`, 'resolved', 17.5);
   y += kpiH + 4;
 
@@ -2208,11 +2208,11 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
   }
 
   // Fichas horizontales por grupo
-  const CARD_H = 49;
+  const CARD_H = 58;
   const CARD_GAP = 3.5;
   const FOTO_X_OFF = 4.2;
   const FOTO_W = 45;
-  const FOTO_H = 32;
+  const FOTO_H = 34;
   const RIGHT_W = 46;
   const MID_W = CW - FOTO_X_OFF - FOTO_W - RIGHT_W - 6.5;
 
@@ -2279,61 +2279,66 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
     }
     cy += 7.2;
 
-    if (f.componente || f.modoFalla) {
+    if (f.componente || f.modoFalla || f.tecnica) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      setInk(TREMOR_PDF.inkSoft);
-      const compTxt = [f.componente, f.modoFalla].filter(Boolean).join(' · ');
-      fText(recortarTextoLineas(doc, compTxt, MID_W, 1)[0], midX, cy + 1);
-      cy += 4.3;
+      doc.setFontSize(7.4);
+      setInk(TREMOR_PDF.ink);
+      const compTxt = `Título: ${[f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · ')}`;
+      const compLines = recortarTextoLineas(doc, compTxt, MID_W, 2);
+      compLines.forEach((ln) => {
+        doc.text(ln, midX, cy + 1);
+        cy += 3.5;
+      });
+      cy += 0.9;
     }
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.4);
+    doc.setFontSize(7.2);
     setInk(TREMOR_PDF.inkSoft);
-    const maxDescLines = (f.ultimoSeguimiento || (f.cerrado && (f.notaCierre || f.valorAntes || f.valorDespues))) ? 4 : 6;
-    const descLines = recortarTextoLineas(doc, f.descripcion || 'Sin descripción registrada.', MID_W, maxDescLines);
+    const tieneCierre = Boolean(f.cerrado && (f.notaCierre || f.valorAntes || f.valorDespues));
+    const maxDescLines = tieneCierre ? 4 : 7;
+    const descLines = recortarTextoLineas(doc, `Análisis: ${f.descripcion || 'Sin análisis registrado.'}`, MID_W, maxDescLines);
     descLines.forEach((ln) => {
       doc.text(ln, midX, cy + 1);
-      cy += 3.35;
+      cy += 3.25;
     });
 
-    // Caja sutil de último seguimiento o cierre (si cabe)
-    const segBoxY = yTop + CARD_H - 13.8;
-    const segBoxH = 10.6;
-    if (f.cerrado && (f.notaCierre || f.valorAntes || f.valorDespues)) {
+    // Caja de cierre o último seguimiento
+    const segBoxY = yTop + CARD_H - 16.5;
+    const segBoxH = 13.5;
+    if (tieneCierre) {
       setFill(TREMOR_ISA.resolved.bg);
       setDraw(TREMOR_ISA.resolved.border);
       doc.setLineWidth(0.2);
       doc.roundedRect(midX, segBoxY, MID_W, segBoxH, 1.2, 1.2, 'FD');
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.1);
+      doc.setFontSize(6.0);
       setInk(TREMOR_ISA.resolved.text);
       const headCierre = f.fechaResueltoCL ? `CIERRE (${f.fechaResueltoCL})` : 'CIERRE';
       const asFound = (f.valorAntes || f.valorDespues) ? `  ·  ${f.valorAntes || '—'} → ${f.valorDespues || '—'}` : '';
       fText(recortarTextoLineas(doc, `${headCierre}${asFound}`, MID_W - 4, 1)[0], midX + 2, segBoxY + 3.4);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.3);
+      doc.setFontSize(6.2);
       setInk(TREMOR_PDF.inkSoft);
-      const lns = recortarTextoLineas(doc, f.notaCierre || 'Condición mitigada / cerrada.', MID_W - 4, 2);
-      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.5 + kIdx * 2.9));
+      const lns = recortarTextoLineas(doc, f.notaCierre || 'Condición mitigada / cerrada.', MID_W - 4, 3);
+      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.4 + kIdx * 2.8));
     } else if (f.ultimoSeguimiento && f.ultimoSeguimiento.nota) {
       setFill(TREMOR_PDF.surfaceSoft);
       setDraw(TREMOR_PDF.border);
       doc.setLineWidth(0.2);
       doc.roundedRect(midX, segBoxY, MID_W, segBoxH, 1.2, 1.2, 'FD');
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.1);
+      doc.setFontSize(6.0);
       setInk(TREMOR_PDF.muted);
       fText(sanitizePdfText(`ÚLTIMO SEGUIMIENTO${f.ultimoSeguimiento.fechaCL ? ` · ${f.ultimoSeguimiento.fechaCL}` : ''}`), midX + 2, segBoxY + 3.4);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.3);
+      doc.setFontSize(6.2);
       setInk(TREMOR_PDF.inkSoft);
-      const lns = recortarTextoLineas(doc, f.ultimoSeguimiento.nota, MID_W - 4, 2);
-      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.5 + kIdx * 2.9));
+      const lns = recortarTextoLineas(doc, f.ultimoSeguimiento.nota, MID_W - 4, 3);
+      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.4 + kIdx * 2.8));
     }
 
-    // Caja derecha: fechas, control, aviso SAP, parada y acción recomendada
+    // Caja derecha: fechas, aviso SAP, parada y recomendación (sin próxima medición interna)
     const rpx = rx + 3;
     const rw = RIGHT_W - 6;
     let ry = yTop + 4.8;
@@ -2346,34 +2351,31 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
       doc.setFontSize(7);
       setInk(colVal);
       fText(recortarTextoLineas(doc, val, rw, 1)[0], rpx, ry + 3.2);
-      ry += 7.2;
+      ry += 7.4;
     };
 
     pintarDato('Detectado', f.fechaDeteccionCL || '—');
-    if (f.cerrado) {
-      pintarDato('Estado', f.fechaResueltoCL ? `Cerrado ${f.fechaResueltoCL}` : 'Resuelto', TREMOR_ISA.resolved.text);
-    } else if (f.proximoSegCL) {
-      pintarDato(f.segVencido ? 'Próx. control (VENCIDO)' : 'Próx. control', f.proximoSegCL, f.segVencido ? TREMOR_ISA.critical.text : TREMOR_PDF.accentText);
-    }
-    pintarDato('Aviso SAP', f.aviso || 'Sin aviso', f.aviso ? TREMOR_PDF.accentText : TREMOR_PDF.muted);
+    pintarDato('Estado', f.cerrado ? (f.fechaResueltoCL ? `Cerrado ${f.fechaResueltoCL}` : 'Resuelto') : 'Activo', f.cerrado ? TREMOR_ISA.resolved.text : TREMOR_PDF.ink);
+    const avisoTxt = f.aviso || f.tipoAvisoSugerido || 'Por emitir';
+    pintarDato('Aviso SAP', avisoTxt, f.aviso ? TREMOR_PDF.accentText : TREMOR_PDF.muted);
     if (f.ventanaParada) {
       pintarDato('Ventana parada', f.ventanaParada);
     }
 
-    // Acción recomendada al pie de la caja derecha
-    const accY = Math.max(ry, yTop + CARD_H - 16);
+    // Recomendación al pie de la caja derecha
+    const accY = Math.max(ry + 1, yTop + CARD_H - 19);
     setDraw(TREMOR_PDF.border);
     doc.setLineWidth(0.18);
     doc.line(rpx, accY - 1.5, rx + RIGHT_W - 3, accY - 1.5);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.7);
     setInk(TREMOR_PDF.muted);
-    fText('ACCIÓN RECOMENDADA', rpx, accY + 1);
+    fText('RECOMENDACIÓN', rpx, accY + 1);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.2);
+    doc.setFontSize(6.1);
     setInk(TREMOR_PDF.inkSoft);
-    const accLns = recortarTextoLineas(doc, f.accion || f.pieAccion || 'Seguimiento en terreno.', rw, 3);
-    accLns.forEach((ln, kIdx) => doc.text(ln, rpx, accY + 4 + kIdx * 2.8));
+    const accLns = recortarTextoLineas(doc, f.recomendacion || f.accion || f.pieAccion || 'Seguimiento en terreno.', rw, 4);
+    accLns.forEach((ln, kIdx) => doc.text(ln, rpx, accY + 4 + kIdx * 2.7));
   };
 
   if (!grupos.length || grupos.every((g) => !(g.fichas && g.fichas.length))) {
@@ -2580,7 +2582,7 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
   const kwPort = (W - 36 - 15) / 4;
   dibujarKpiCardTremor(doc, 18, 127, kwPort, 27, 'Total hallazgos', kpisData.total ?? 0, `${kpisData.activos ?? 0} activo(s) en registro`, 'info', 21);
   dibujarKpiCardTremor(doc, 18 + (kwPort + 5), 127, kwPort, 27, 'Críticos activos', kpisData.criticos ?? 0, (kpisData.criticos ?? 0) > 0 ? 'Prioridad inmediata' : 'Sin críticos', (kpisData.criticos ?? 0) > 0 ? 'critical' : 'resolved', 21);
-  dibujarKpiCardTremor(doc, 18 + (kwPort + 5) * 2, 127, kwPort, 27, 'Severidad alta', kpisData.altos ?? 0, kpisData.vencidos ? `${kpisData.vencidos} seg. vencido(s)` : 'En seguimiento', 'high', 21);
+  dibujarKpiCardTremor(doc, 18 + (kwPort + 5) * 2, 127, kwPort, 27, 'Severidad alta', kpisData.altos ?? 0, 'Planificar intervención', 'high', 21);
   dibujarKpiCardTremor(doc, 18 + (kwPort + 5) * 3, 127, kwPort, 27, 'Resueltos', kpisData.resueltos ?? 0, `Tasa cierre: ${kpisData.pctResolucionCL || '0%'}`, 'resolved', 21);
 
   let pagActual = 1;
@@ -2595,7 +2597,7 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
     const kwR = (CW - kGap * 3) / 4;
     dibujarKpiCardTremor(doc, MX, 27, kwR, 21.5, 'Activos', kpisData.activos ?? 0, `${kpisData.equipos ?? 0} equipo(s)`, 'info', 17);
     dibujarKpiCardTremor(doc, MX + (kwR + kGap), 27, kwR, 21.5, 'Críticos activos', kpisData.criticos ?? 0, 'Atención inmediata', (kpisData.criticos ?? 0) > 0 ? 'critical' : 'resolved', 17);
-    dibujarKpiCardTremor(doc, MX + (kwR + kGap) * 2, 27, kwR, 21.5, 'Seg. vencido / hoy', kpisData.vencidos ?? 0, 'Control atrasado', (kpisData.vencidos ?? 0) > 0 ? 'high' : 'neutral', 17);
+    dibujarKpiCardTremor(doc, MX + (kwR + kGap) * 2, 27, kwR, 21.5, 'Severidad alta', kpisData.altos ?? 0, 'Planificar intervención', (kpisData.altos ?? 0) > 0 ? 'high' : 'neutral', 17);
     dibujarKpiCardTremor(doc, MX + (kwR + kGap) * 3, 27, kwR, 21.5, 'Resueltos', kpisData.resueltos ?? 0, `Cierre: ${kpisData.pctResolucionCL || '0%'}`, 'resolved', 17);
 
     // Barra semáforo ISA-101
@@ -2669,7 +2671,7 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     setInk(TREMOR_PDF.ink);
-    fText('Foco inmediato (críticos y vencidos)', rxBox + 4.5, boxY + 7);
+    fText('Foco inmediato (prioritarios)', rxBox + 4.5, boxY + 7);
     if (!prioritarios.length) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
@@ -2693,8 +2695,8 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
         doc.setFontSize(6.4);
         setInk(TREMOR_PDF.muted);
         fText(recortarTextoLineas(doc, `${pItem.areaLabel || ''}${pItem.componente ? ` · ${pItem.componente}` : ''}`, rightW - 44, 1)[0], rxBox + 25, py + 4.3);
-        const estTxt = pItem.segVencido ? 'VENCIDO' : (pItem.aviso ? `SAP ${pItem.aviso}` : pItem.criticidadCorto || '');
-        dibujarBadgePildora(doc, estTxt, rxBox + rightW - 31, py + 1.9, pItem.segVencido ? 'critical' : pItem.criticidadTone, 5.5, 25);
+        const estTxt = pItem.aviso ? `SAP ${pItem.aviso}` : (pItem.tipoAvisoSugerido || pItem.criticidadCorto || '');
+        dibujarBadgePildora(doc, estTxt, rxBox + rightW - 31, py + 1.9, pItem.criticidadTone, 5.5, 25);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.3);
         setInk(TREMOR_PDF.inkSoft);
@@ -2771,45 +2773,55 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
         dibujarPlaceholderFoto(doc, fotoX, fotoY, fotoW, fotoH, t.tecnica);
       }
 
-      // Columna derecha: componente + descripción + último seguimiento
+      // Columna derecha: Título, Análisis y cierre/seguimiento
       const rx = fotoX + fotoW + 3.5;
       const rw = x + cardW - rx - 3.5;
       let ty = fotoY + 2.8;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(modo2x2 ? 7.8 : 7);
+      doc.setFontSize(modo2x2 ? 7.6 : 6.8);
       setInk(TREMOR_PDF.ink);
-      const subComp = [t.componente || 'General', t.tecnica].filter(Boolean).join(' · ');
-      fText(recortarTextoLineas(doc, subComp, rw, 1)[0], rx, ty);
-      ty += modo2x2 ? 4.4 : 3.5;
+      const subComp = `Título: ${[t.componente || 'General', t.modoFalla || t.tecnica].filter(Boolean).join(' · ')}`;
+      const compLines = recortarTextoLineas(doc, subComp, rw, 2);
+      compLines.forEach((ln) => {
+        doc.text(ln, rx, ty);
+        ty += modo2x2 ? 3.5 : 2.95;
+      });
+      ty += modo2x2 ? 1.0 : 0.7;
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(modo2x2 ? 7.5 : 6.7);
+      doc.setFontSize(modo2x2 ? 7.2 : 6.5);
       setInk(TREMOR_PDF.inkSoft);
-      const tieneSeg = modo2x2 && ((t.ultimoSeguimiento && t.ultimoSeguimiento.nota) || (t.cerrado && t.notaCierre));
-      const descLines = recortarTextoLineas(doc, t.descripcion || '', rw, modo2x2 ? (tieneSeg ? 5 : 8) : 4);
+      const tieneCierre = Boolean(t.cerrado && t.notaCierre);
+      const tieneBloque = tieneCierre || (modo2x2 && Boolean(t.ultimoSeguimiento && t.ultimoSeguimiento.nota));
+      const descLines = recortarTextoLineas(doc, `Análisis: ${t.descripcion || 'Sin análisis registrado.'}`, rw, modo2x2 ? (tieneBloque ? 4 : 7) : (tieneBloque ? 2 : 4));
       descLines.forEach((ln) => {
         doc.text(ln, rx, ty);
-        ty += modo2x2 ? 3.5 : 3.0;
+        ty += modo2x2 ? 3.3 : 2.8;
       });
 
-      if (tieneSeg) {
-        const sy = yCard + cardH - barFootH - 12.6;
-        setFill(t.cerrado ? TREMOR_ISA.resolved.bg : TREMOR_PDF.surfaceSoft);
-        setDraw(t.cerrado ? TREMOR_ISA.resolved.border : TREMOR_PDF.border);
+      if (tieneBloque) {
+        const bh = modo2x2 ? 11.4 : 8.6;
+        const sy = yCard + cardH - barFootH - bh - 2.2;
+        setFill(tieneCierre ? TREMOR_ISA.resolved.bg : TREMOR_PDF.surfaceSoft);
+        setDraw(tieneCierre ? TREMOR_ISA.resolved.border : TREMOR_PDF.border);
         doc.setLineWidth(0.18);
-        doc.roundedRect(rx, sy, rw, 9.8, 1, 1, 'FD');
+        doc.roundedRect(rx, sy, rw, bh, 1, 1, 'FD');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(5.8);
-        setInk(t.cerrado ? TREMOR_ISA.resolved.text : TREMOR_PDF.muted);
-        fText(sanitizePdfText(t.cerrado ? `CIERRE${t.fechaResueltoCL ? ` · ${t.fechaResueltoCL}` : ''}` : `ÚLT. SEG.${t.ultimoSeguimiento.fechaCL ? ` · ${t.ultimoSeguimiento.fechaCL}` : ''}`), rx + 2, sy + 3);
+        doc.setFontSize(modo2x2 ? 5.7 : 5.3);
+        setInk(tieneCierre ? TREMOR_ISA.resolved.text : TREMOR_PDF.muted);
+        const titBloque = tieneCierre
+          ? `CIERRE${t.fechaResueltoCL ? ` · ${t.fechaResueltoCL}` : ''}`
+          : `ÚLT. SEG.${t.ultimoSeguimiento.fechaCL ? ` · ${t.ultimoSeguimiento.fechaCL}` : ''}`;
+        fText(sanitizePdfText(titBloque), rx + 2, sy + 2.9);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.2);
+        doc.setFontSize(modo2x2 ? 6.0 : 5.6);
         setInk(TREMOR_PDF.inkSoft);
-        const sLns = recortarTextoLineas(doc, t.cerrado ? t.notaCierre : t.ultimoSeguimiento.nota, rw - 4, 2);
-        sLns.forEach((ln, kIdx) => doc.text(ln, rx + 2, sy + 5.9 + kIdx * 2.7));
+        const bodyBloque = tieneCierre ? t.notaCierre : t.ultimoSeguimiento.nota;
+        const sLns = recortarTextoLineas(doc, bodyBloque, rw - 4, modo2x2 ? 3 : 2);
+        sLns.forEach((ln, kIdx) => doc.text(ln, rx + 2, sy + 5.6 + kIdx * (modo2x2 ? 2.5 : 2.3)));
       }
 
-      // Pie de tarjeta: Acción recomendada + Aviso SAP + próximo control
+      // Pie de tarjeta: Recomendación + Aviso SAP (sin próxima medición interna)
       const fyFoot = yCard + cardH - barFootH;
       setFill(TREMOR_PDF.surfaceSoft);
       doc.roundedRect(x + 2.2, fyFoot, cardW - 2.4, barFootH - 0.2, 0.8, 0.8, 'F');
@@ -2817,16 +2829,13 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
       doc.setLineWidth(0.18);
       doc.line(x + 2.2, fyFoot, x + cardW - 0.2, fyFoot);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(modo2x2 ? 6.6 : 6.1);
+      doc.setFontSize(modo2x2 ? 6.5 : 6.0);
       setInk(TREMOR_PDF.inkSoft);
-      const pieIzq = t.accion || t.pieAccion || 'En seguimiento';
-      fText(recortarTextoLineas(doc, pieIzq, cardW - 56, 1)[0], x + 5, fyFoot + barFootH / 2 + 1.1);
-      const metaDer = [
-        t.aviso ? `SAP ${t.aviso}` : '',
-        !t.cerrado && t.proximoSegCL ? `Próx: ${t.proximoSegCL}` : ''
-      ].filter(Boolean).join('  ·  ');
+      const pieIzq = `Recomendación: ${t.recomendacion || t.accion || t.pieAccion || 'En seguimiento'}`;
+      const metaDer = t.aviso ? `SAP ${t.aviso}` : (t.tipoAvisoSugerido || '');
+      fText(recortarTextoLineas(doc, pieIzq, cardW - (metaDer ? 42 : 12), 1)[0], x + 5, fyFoot + barFootH / 2 + 1.1);
       if (metaDer) {
-        setInk(t.segVencido ? TREMOR_ISA.critical.text : TREMOR_PDF.accentText);
+        setInk(t.aviso ? TREMOR_PDF.accentText : TREMOR_PDF.muted);
         fText(sanitizePdfText(metaDer), x + cardW - 3.5, fyFoot + barFootH / 2 + 1.1, { align: 'right' });
       }
     });

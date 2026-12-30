@@ -12,7 +12,7 @@ import {
   resolverEspecialista,
   construirPromptUsuario,
   parsearYValidarRespuesta
-} from './pancha-especialistas.js?v=2026-12-30v1';
+} from './pancha-especialistas.js?v=2026-12-30v2';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';
@@ -190,14 +190,18 @@ export async function analizarConPancha(payload = {}, options = {}) {
     return { ok: false, userMessage: MENSAJE_FALLO_TOTAL };
   }
   const especialista = resolverEspecialista(payload, options.especialista || '');
-  const userPrompt = construirPromptUsuario(especialista, payload);
+  const imagenRaw = String(options.imagen || payload.imagenDataUrl || '').trim();
+  const imagenValida = (imagenRaw && imagenRaw.length < 4_800_000 && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(imagenRaw))
+    ? imagenRaw
+    : '';
+  const userPrompt = construirPromptUsuario(especialista, { ...payload, conImagen: Boolean(imagenValida) });
   const cfg = await obtenerConfigPancha(Boolean(options.forceRefreshConfig));
 
-  if (cfg.ollamaLocal.habilitado && !ollamaDisabled404 && Date.now() >= ollamaCooldownUntil) {
+  if (!imagenValida && cfg.ollamaLocal.habilitado && !ollamaDisabled404 && Date.now() >= ollamaCooldownUntil) {
     try {
       const rawText = await invocarOllamaLocal(cfg.ollamaLocal, especialista, userPrompt);
       const resultado = parsearYValidarRespuesta(rawText, especialista);
-      return { ok: true, especialista: especialista.id, data: resultado };
+      return { ok: true, especialista: especialista.id, conFoto: false, data: resultado };
     } catch (err) {
       const msg = String((err && err.message) || '');
       if (msg === 'HTTP_404') ollamaDisabled404 = true;
@@ -207,11 +211,33 @@ export async function analizarConPancha(payload = {}, options = {}) {
     }
   }
 
+  if (imagenValida) {
+    try {
+      const workerResVis = await invocarWorkerPancha(cfg.workerUrl, {
+        especialista: especialista.id,
+        systemPrompt: especialista.systemPrompt,
+        prompt: userPrompt,
+        imagen: imagenValida,
+        temperatura: especialista.temperatura ?? 0.2,
+        maxTokens: Math.max(1600, especialista.maxTokens || 1100),
+        forceRefreshModels: Boolean(options.forceRefreshConfig)
+      }, 60000);
+      const rawTextVis = workerResVis.rawText || JSON.stringify(workerResVis.data || {});
+      const resultadoVis = parsearYValidarRespuesta(rawTextVis, especialista);
+      return { ok: true, especialista: especialista.id, conFoto: true, data: resultadoVis };
+    } catch (errVis) {
+      console.warn('[Pancha] Visión no disponible, respaldo solo texto:', { errorCode: errVis && errVis.errorCode, message: errVis && errVis.message });
+    }
+  }
+
   try {
+    const promptTexto = imagenValida
+      ? construirPromptUsuario(especialista, { ...payload, conImagen: false })
+      : userPrompt;
     const workerRes = await invocarWorkerPancha(cfg.workerUrl, {
       especialista: especialista.id,
       systemPrompt: especialista.systemPrompt,
-      prompt: userPrompt,
+      prompt: promptTexto,
       temperatura: especialista.temperatura ?? 0.2,
       maxTokens: Math.max(1400, especialista.maxTokens || 700),
       tools: options.tools,
@@ -223,7 +249,7 @@ export async function analizarConPancha(payload = {}, options = {}) {
     }
     const rawText = workerRes.rawText || JSON.stringify(workerRes.data || {});
     const resultado = parsearYValidarRespuesta(rawText, especialista);
-    return { ok: true, especialista: especialista.id, data: resultado };
+    return { ok: true, especialista: especialista.id, conFoto: false, data: resultado };
   } catch (err) {
     console.warn('[Pancha] Error en Worker proxy:', { errorCode: err && err.errorCode, message: err && err.message, attempts: err && err.attempts });
     return { ok: false, especialista: especialista.id, userMessage: MENSAJE_FALLO_TOTAL };
@@ -240,6 +266,10 @@ export async function enriquecerHallazgoAsync(findingId, findingPayload, options
         especialista: res.data.especialista,
         especialistaNombre: res.data.especialistaNombre,
         severidadSugerida: res.data.severidadSugerida,
+        tipoAvisoSugerido: res.data.tipoAvisoSugerido || '',
+        analisisTecnico: res.data.analisisTecnico || '',
+        observacionFoto: res.data.observacionFoto || '',
+        conFoto: Boolean(res.conFoto),
         confianzaPct: res.data.confianzaPct ?? null,
         datosFaltantes: res.data.datosFaltantes || [],
         causasProbables: res.data.causasProbables,

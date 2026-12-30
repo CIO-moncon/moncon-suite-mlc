@@ -36,10 +36,12 @@ test('el PDF lleva la estructura común: datos, 4 KPI y 3 secciones', () => {
   const o = opcionesPdfHallazgos(lista, { hoy: '2026-12-22', sel: { periodo: 'todos' } });
   assert.equal(o.kpis.length, 4);
   assert.equal(o.kpis[1].value, '1');           // un crítico activo
-  assert.equal(o.kpis[2].value, '1');           // a tiene el seguimiento vencido
+  assert.equal(o.kpis[2].label, 'Severidad alta');
+  assert.equal(o.kpis[2].value, '1');           // b alta activa
   assert.equal(o.kpis[3].value, '1');           // c resuelto
   assert.equal(o.status.tone, 'critical');
   assert.deepEqual(o.sections.map((s) => s.heading), ['Resumen por área', 'Hallazgos seleccionados', 'Detalle y seguimiento']);
+  assert.equal(o.sections[1].table.headers.includes('Próx. seg.'), false);
   assert.equal(o.sections[1].table.rows.length, 4);
   assert.equal(o.sections[1].table.highlight[0], 'critical');
   assert.equal(o.fileName, 'MONCON_Hallazgos_todos_2026-12-22.pdf');
@@ -234,12 +236,50 @@ test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, 
   assert.equal(bol.porArea[0].peorNivel, 'critical');
   assert.deepEqual(bol.grupos.map((g) => g.clave), ['CRITICA', 'ALTA', 'RESUELTO']);
   assert.equal(bol.fichas[0].diasAbierto, 12);
-  assert.equal(bol.fichas[0].segVencido, true);
+  assert.equal(bol.fichas[0].proximoSegCL, '');
+  assert.equal(bol.fichas[0].segVencido, false);
   assert.equal(bol.fichas[0].ultimoSeguimiento.fechaCL, '22-12-2026');
   assert.equal(bol.fichas[1].descripcion, 'Vibración 5,2 mm/s');
   assert.equal(bol.fichas[2].valorAntes, '6,8 mm/s');
   assert.equal(bol.fichas[2].valorDespues, '1,9 mm/s');
   assert.match(bol.fileName, /^MONCON_Hallazgos-Boletin_.*_2026-12-30\.pdf$/);
+
+  // Sin análisis de PanchItA en hallazgos/PDF, con Título, Análisis y Recomendación claros y sin próxima medición
+  const sinPancha = prepararBoletinTremorHallazgos([{
+    id: 'p1', equipo: 'MH2709', area: 'AR52', componente: 'Polea motriz lado derecho',
+    tecnica: 'Vibraciones', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-28',
+    proximoSeg: '2027-01-04', descripcion: 'Aumento 1X radial', accion: 'Balancear en parada',
+    analisisTecnico: 'Texto legado de PanchItA que no debe mostrarse.',
+    pancha: { estado: 'listo', analisisTecnico: 'Legacy IA', recomendacion: 'Rec IA', tipoAvisoSugerido: 'AVISO A1' }
+  }], { hoy: '2026-12-30' });
+  assert.equal(sinPancha.fichas[0].apoyadoPancha, false);
+  assert.equal(sinPancha.fichas[0].analisisTecnico, '');
+  assert.equal(sinPancha.fichas[0].recomendacion, 'Balancear en parada');
+  assert.equal(sinPancha.fichas[0].tipoAvisoSugerido, '');
+  assert.equal(sinPancha.fichas[0].proximoSegCL, '');
+
+  const pdfSrc = fs.readFileSync('js/pdf-report.js', 'utf8');
+  assert.doesNotMatch(pdfSrc, /Próx\. control|Próx: |Seg\. vencido \/ hoy|críticos y vencidos/);
+  assert.doesNotMatch(pdfSrc, /PANCHITA|PanchItA/);
+  assert.match(pdfSrc, /Título:/);
+  assert.match(pdfSrc, /Análisis:/);
+  assert.match(pdfSrc, /Recomendación:/);
+  const hallUi = fs.readFileSync('src/paginas/hallazgos-secciones.tsx', 'utf8');
+  assert.doesNotMatch(hallUi, /btnPanchaAnalizarHallazgo|fAnalisisTecnico|PanchItA/);
+  assert.match(hallUi, /Título \/ Componente/);
+  assert.match(hallUi, /Análisis del hallazgo/);
+  assert.match(hallUi, /Recomendación \/ acción técnica/);
+  const hallJs = fs.readFileSync('js/hallazgos.js', 'utf8');
+  assert.doesNotMatch(hallJs, /analizarHallazgoConPancha|analizarHallazgoDesdeDetalle|fAnalisisTecnico|PanchItA/);
+  assert.match(hallJs, /Título:/);
+  assert.match(hallJs, /Análisis:/);
+  assert.match(hallJs, /Recomendación:/);
+  assert.doesNotMatch(hallJs, /text-amber-700 truncate/);
+  const pptxSrc = fs.readFileSync('js/amenazas-pptx.js', 'utf8');
+  assert.doesNotMatch(pptxSrc, /PanchItA|analisisTecnico/);
+  assert.match(pptxSrc, /Título: /);
+  assert.match(pptxSrc, /Análisis: /);
+  assert.match(pptxSrc, /Recomendación: /);
 
   const deck2x2 = prepararLaminasHallazgosVisual(datos, {
     hoy: '2026-12-30',

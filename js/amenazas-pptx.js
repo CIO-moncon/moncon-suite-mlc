@@ -25,7 +25,7 @@ import {
   estaEnVentanaIso,
   filtrarPuntosVentana,
   filtrarDatos360Ventana
-} from './amenazas-semanal-core.js?v=2026-12-30v4';
+} from './amenazas-semanal-core.js?v=2026-12-30v6';
 import {
   ensamblarDatosEquipo360,
   evaluarEquipo360,
@@ -802,7 +802,104 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     });
   }
 
-  // ------------------------------------------------------------------ 7. Evidencia fotográfica (espejo de la ficha Tremor + ISA-101 del PDF)
+  // ------------------------------------------------------------------ 7. Evidencia fotográfica (espejo Tremor + ISA-101, 100% del texto sin recortes)
+  const limpiarBloqueTexto = (s) => limpiarTextoXml(s)
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((ln) => ln.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  const estimarLineasTexto = (texto, anchoPulg, fontSizePt) => {
+    const t = limpiarBloqueTexto(texto);
+    if (!t) return 1;
+    const cpl = Math.max(18, Math.floor((anchoPulg * 72) / (fontSizePt * 0.56)));
+    return t.split('\n').reduce((acc, parrafo) => {
+      const p = parrafo.trim();
+      if (!p) return acc + 1;
+      const palabras = p.split(/\s+/);
+      let lineas = 1;
+      let col = 0;
+      for (const pal of palabras) {
+        const l = pal.length;
+        if (col === 0) {
+          if (l > cpl) {
+            lineas += Math.ceil(l / cpl) - 1;
+            col = l % cpl || cpl;
+          } else {
+            col = l;
+          }
+        } else if (col + 1 + l <= cpl) {
+          col += 1 + l;
+        } else {
+          lineas += 1;
+          if (l > cpl) {
+            lineas += Math.ceil(l / cpl) - 1;
+            col = l % cpl || cpl;
+          } else {
+            col = l;
+          }
+        }
+      }
+      return acc + lineas;
+    }, 0);
+  };
+
+  const altoBloque = (lineas, fs) => Math.max(0.24, Math.ceil((lineas * ((fs * 1.24) / 72) + 0.08) * 100) / 100);
+
+  const calcularLayoutEvidencia2Up = (titTxt, anaTxt, recTxt) => {
+    const tw = 5.52;
+    const presupuesto = 4.02;
+    const presets = [
+      { fsTit: 10, fsAna: 10, fsRec: 9 },
+      { fsTit: 9, fsAna: 9, fsRec: 9 },
+      { fsTit: 9, fsAna: 8, fsRec: 8 },
+      { fsTit: 8, fsAna: 8, fsRec: 8 }
+    ];
+    for (const p of presets) {
+      const hTit = altoBloque(estimarLineasTexto(`Título: ${titTxt}`, tw, p.fsTit), p.fsTit);
+      const hAna = altoBloque(estimarLineasTexto(`Análisis: ${anaTxt}`, tw, p.fsAna), p.fsAna);
+      const hRec = altoBloque(estimarLineasTexto(`Recomendación: ${recTxt}`, tw, p.fsRec), p.fsRec);
+      const fhLibre = presupuesto - hTit - hAna - hRec;
+      if (fhLibre >= 1.15) {
+        const fh = Math.min(1.88, Math.round(fhLibre * 100) / 100);
+        return { cabe: true, fullWidth: false, ...p, hTit, hAna, hRec, fh };
+      }
+    }
+    return { cabe: false, fullWidth: true };
+  };
+
+  const calcularLayoutEvidenciaFull = (titTxt, anaTxt, recTxt) => {
+    const tw = 6.57;
+    const presupuesto = 3.66;
+    const presets = [
+      { fsTit: 10, fsAna: 10, fsRec: 10 },
+      { fsTit: 10, fsAna: 9, fsRec: 9 },
+      { fsTit: 9, fsAna: 8, fsRec: 8 },
+      { fsTit: 8, fsAna: 7, fsRec: 7 }
+    ];
+    for (const p of presets) {
+      const hTit = altoBloque(estimarLineasTexto(`Título: ${titTxt}`, tw, p.fsTit), p.fsTit);
+      const hAna = altoBloque(estimarLineasTexto(`Análisis: ${anaTxt}`, tw, p.fsAna), p.fsAna);
+      const hRec = altoBloque(estimarLineasTexto(`Recomendación: ${recTxt}`, tw, p.fsRec), p.fsRec);
+      if (hTit + hAna + hRec <= presupuesto) {
+        return { ...p, hTit, hAna, hRec };
+      }
+    }
+    const base = { fsTit: 8, fsAna: 7, fsRec: 7 };
+    const hTit0 = altoBloque(estimarLineasTexto(`Título: ${titTxt}`, tw, base.fsTit), base.fsTit);
+    const hAna0 = altoBloque(estimarLineasTexto(`Análisis: ${anaTxt}`, tw, base.fsAna), base.fsAna);
+    const hRec0 = altoBloque(estimarLineasTexto(`Recomendación: ${recTxt}`, tw, base.fsRec), base.fsRec);
+    const escala = presupuesto / Math.max(presupuesto, hTit0 + hAna0 + hRec0);
+    return {
+      ...base,
+      hTit: Math.max(0.32, Math.round(hTit0 * escala * 100) / 100),
+      hAna: Math.max(0.6, Math.round(hAna0 * escala * 100) / 100),
+      hRec: Math.max(0.45, Math.round(hRec0 * escala * 100) / 100)
+    };
+  };
+
   const listaConFoto = (Array.isArray(r.hallazgosConFoto) ? r.hallazgosConFoto : [])
     .map((h) => {
       const imgs = (Array.isArray(h.fotos) ? h.fotos : [])
@@ -813,103 +910,195 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
           return typeof img === 'string' && img.length > 0 && (!fotosMap || img.startsWith('data:image/'));
         })
         .slice(0, 2);
-      return { ...h, imgs };
+      const titTxt = limpiarBloqueTexto([h.componente || '', h.tecnica || ''].filter(Boolean).join(' · ') || 'Hallazgo operativo');
+      const anaTxt = limpiarBloqueTexto(h.descripcion || 'Sin análisis registrado.');
+      const recTxt = limpiarBloqueTexto(h.recomendacion || 'Mantener en seguimiento operativo.');
+      const layout2 = calcularLayoutEvidencia2Up(titTxt, anaTxt, recTxt);
+      return { ...h, imgs, titTxt, anaTxt, recTxt, layout2 };
     })
     .filter((h) => h.imgs.length > 0);
 
-  const gruposFoto = trozos(listaConFoto, 2);
-  gruposFoto.forEach((par, idx) => {
+  const paginasFoto = [];
+  let cola2Up = [];
+  for (const item of listaConFoto) {
+    if (item.layout2.cabe) {
+      cola2Up.push(item);
+      if (cola2Up.length === 2) {
+        paginasFoto.push({ fullWidth: false, items: cola2Up });
+        cola2Up = [];
+      }
+    } else {
+      if (cola2Up.length) {
+        paginasFoto.push({ fullWidth: false, items: cola2Up });
+        cola2Up = [];
+      }
+      paginasFoto.push({ fullWidth: true, items: [item] });
+    }
+  }
+  if (cola2Up.length) paginasFoto.push({ fullWidth: false, items: cola2Up });
+
+  const pintarCabeceraTarjeta = (sf, h, x, y, cw) => {
+    const sevCol = SEV_HEX[h.severidad] || CPF.muted;
+    const sevSoft = SEV_SOFT[h.severidad] || SEV_SOFT.SIN_DATO;
+    sf.addShape('roundRect', { x, y, w: cw, h: 5.56, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
+    sf.addShape('rect', { x, y, w: 0.1, h: 5.56, fill: { color: sevCol } });
+
+    const sevLbl = limpiarTextoXml(String(h.etiquetaSeveridad || h.severidad).toUpperCase());
+    sf.addShape('roundRect', { x: x + 0.24, y: y + 0.16, w: 1.48, h: 0.26, fill: { color: sevSoft.bg }, line: { color: sevSoft.border, width: 1 }, rectRadius: 0.12 });
+    sf.addText(sevLbl, {
+      x: x + 0.24, y: y + 0.17, w: 1.48, h: 0.24, align: 'center', fontSize: 9, bold: true, color: sevSoft.fg, fontFace: FUENTE
+    });
+    if (h.esNuevoSemana) {
+      sf.addShape('roundRect', { x: x + 1.82, y: y + 0.16, w: 0.88, h: 0.26, fill: { color: CPF.accent }, rectRadius: 0.12 });
+      sf.addText('NUEVO', {
+        x: x + 1.82, y: y + 0.17, w: 0.88, h: 0.24, align: 'center', fontSize: 8, bold: true, color: CPF.white, fontFace: FUENTE
+      });
+    }
+    const metaFecha = [h.fechaCL || '—', h.diasAbierto != null ? `${h.diasAbierto} d abierto` : ''].filter(Boolean).join(' · ');
+    sf.addText(limpiarTextoXml(metaFecha), {
+      x: x + cw - 2.32, y: y + 0.17, w: 2.1, h: 0.24, align: 'right', fontSize: 9, color: CPF.muted, fontFace: FUENTE
+    });
+
+    sf.addText(limpiarTextoXml(h.mh) || '—', {
+      x: x + 0.24, y: y + 0.48, w: 2.1, h: 0.34, fontSize: 15, bold: true, color: CPF.ink, fontFace: FUENTE
+    });
+    sf.addText(limpiarTextoXml(h.area || 'SIN ÁREA').toUpperCase(), {
+      x: x + 2.3, y: y + 0.54, w: cw - 2.54, h: 0.24, align: 'right', fontSize: 10, bold: true, color: CPF.accentText, fontFace: FUENTE
+    });
+  };
+
+  paginasFoto.forEach((pagina, idx) => {
     const sf = pptx.addSlide({ masterName: 'CPF_AMENAZAS' });
-    const suf = gruposFoto.length > 1 ? ` (${idx + 1}/${gruposFoto.length})` : '';
+    const suf = paginasFoto.length > 1 ? ` (${idx + 1}/${paginasFoto.length})` : '';
     encabezadoLamina(sf, plantaLabel, 'Evidencia', `Hallazgos con foto${suf}`, logoHref);
 
-    par.forEach((h, col) => {
-      const x = 0.5 + col * 6.33;
+    if (pagina.fullWidth) {
+      const h = pagina.items[0];
+      const x = 0.5;
       const y = 1.24;
-      const cw = 6.0;
+      const cw = 12.33;
       const ch = 5.56;
-      const sevCol = SEV_HEX[h.severidad] || CPF.muted;
-      const sevSoft = SEV_SOFT[h.severidad] || SEV_SOFT.SIN_DATO;
+      pintarCabeceraTarjeta(sf, h, x, y, cw);
+      sf.addShape('rect', { x: x + 0.24, y: y + 0.86, w: cw - 0.48, h: 0.02, fill: { color: CPF.border } });
 
-      // Tarjeta blanca Tremor con borde fino y acento lateral izquierdo ISA-101
-      sf.addShape('roundRect', { x, y, w: cw, h: ch, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
-      sf.addShape('rect', { x, y, w: 0.1, h: ch, fill: { color: sevCol } });
-
-      // Cabecera limpia: píldora suave ISA-101 + NUEVO (acento Tremor) + fecha / días abierto
-      const sevLbl = limpiarTextoXml(String(h.etiquetaSeveridad || h.severidad).toUpperCase());
-      sf.addShape('roundRect', { x: x + 0.24, y: y + 0.18, w: 1.48, h: 0.28, fill: { color: sevSoft.bg }, line: { color: sevSoft.border, width: 1 }, rectRadius: 0.12 });
-      sf.addText(sevLbl, {
-        x: x + 0.24, y: y + 0.2, w: 1.48, h: 0.24, align: 'center', fontSize: 9, bold: true, color: sevSoft.fg, fontFace: FUENTE
-      });
-      if (h.esNuevoSemana) {
-        sf.addShape('roundRect', { x: x + 1.82, y: y + 0.18, w: 0.88, h: 0.28, fill: { color: CPF.accent }, rectRadius: 0.12 });
-        sf.addText('NUEVO', {
-          x: x + 1.82, y: y + 0.2, w: 0.88, h: 0.24, align: 'center', fontSize: 8, bold: true, color: CPF.white, fontFace: FUENTE
-        });
-      }
-      const metaFecha = [h.fechaCL || '—', h.diasAbierto != null ? `${h.diasAbierto} d abierto` : ''].filter(Boolean).join(' · ');
-      sf.addText(limpiarTextoXml(metaFecha), {
-        x: x + cw - 2.32, y: y + 0.2, w: 2.1, h: 0.24, align: 'right', fontSize: 9, color: CPF.muted, fontFace: FUENTE
-      });
-
-      // MH destacado + área + componente / técnica
-      sf.addText(limpiarTextoXml(h.mh) || '—', {
-        x: x + 0.24, y: y + 0.56, w: 1.9, h: 0.34, fontSize: 15, bold: true, color: CPF.ink, fontFace: FUENTE
-      });
-      sf.addText(cortar(h.area || 'SIN ÁREA', 28).toUpperCase(), {
-        x: x + 2.1, y: y + 0.62, w: cw - 2.32, h: 0.24, align: 'right', fontSize: 10, bold: true, color: CPF.accentText, fontFace: FUENTE
-      });
-      const subComp = [h.componente || '', h.tecnica || ''].filter(Boolean).join('  ·  ');
-      if (subComp) {
-        sf.addText(cortar(subComp, 68), {
-          x: x + 0.24, y: y + 0.9, w: cw - 0.48, h: 0.24, fontSize: 10, bold: true, color: CPF.inkSoft, fontFace: FUENTE
-        });
-      }
-      sf.addShape('rect', { x: x + 0.24, y: y + 1.18, w: cw - 0.48, h: 0.02, fill: { color: CPF.border } });
-
-      // Marco de fotos limpio (1 grande o 2 lado a lado)
-      const fy = y + 1.28;
-      const fh = 2.2;
-      sf.addShape('rect', { x: x + 0.24, y: fy, w: cw - 0.48, h: fh, fill: { color: CPF.canvas }, line: { color: CPF.border, width: 1 } });
+      // Columna izquierda: 1 o 2 fotos grandes
+      const fx = x + 0.24;
+      const fy = y + 0.98;
+      const fw = 5.05;
+      const fh = 4.34;
+      sf.addShape('rect', { x: fx, y: fy, w: fw, h: fh, fill: { color: CPF.canvas }, line: { color: CPF.border, width: 1 } });
       if (h.imgs.length === 1) {
-        const opt = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.06, cw - 0.6, fh - 0.12, !fotosMap);
+        const opt = opcionesImagenPptx(h.imgs[0], fx + 0.08, fy + 0.08, fw - 0.16, fh - 0.16, !fotosMap);
         if (opt) { try { sf.addImage(opt); } catch (_) {} }
       } else {
-        const iw = (cw - 0.68) / 2;
-        const opt1 = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.06, iw, fh - 0.12, !fotosMap);
-        const opt2 = opcionesImagenPptx(h.imgs[1], x + 0.38 + iw, fy + 0.06, iw, fh - 0.12, !fotosMap);
+        const ih = (fh - 0.24) / 2;
+        const opt1 = opcionesImagenPptx(h.imgs[0], fx + 0.08, fy + 0.08, fw - 0.16, ih, !fotosMap);
+        const opt2 = opcionesImagenPptx(h.imgs[1], fx + 0.08, fy + 0.16 + ih, fw - 0.16, ih, !fotosMap);
         if (opt1) { try { sf.addImage(opt1); } catch (_) {} }
         if (opt2) { try { sf.addImage(opt2); } catch (_) {} }
       }
 
-      // Descripción del hallazgo (+ último seguimiento si existe)
-      const tieneSeg = Boolean(h.ultimoSeguimiento && h.ultimoSeguimiento.nota);
-      sf.addText(cortar(h.descripcion || 'Sin descripción registrada.', tieneSeg ? 145 : 220), {
-        x: x + 0.24, y: y + 3.56, w: cw - 0.48, h: tieneSeg ? 0.56 : 0.88, fontSize: 10, color: CPF.inkSoft, valign: 'top', fontFace: FUENTE
+      // Columna derecha: Título, Análisis y Recomendación 100% completos + AVISO / OM
+      const rx = x + 5.52;
+      const tw = 6.57;
+      const lay = calcularLayoutEvidenciaFull(h.titTxt, h.anaTxt, h.recTxt);
+      let cy = y + 0.98;
+
+      sf.addText(
+        [
+          { text: 'Título: ', options: { bold: true, color: CPF.ink } },
+          { text: h.titTxt, options: { bold: true, color: CPF.inkSoft } }
+        ],
+        { x: rx, y: cy, w: tw, h: lay.hTit, fontSize: lay.fsTit, valign: 'top', fontFace: FUENTE }
+      );
+      cy += lay.hTit + 0.1;
+
+      const pieH = lay.hRec + 0.44;
+      const hAnaReal = Math.max(0.5, y + ch - 0.22 - pieH - 0.12 - cy);
+      sf.addText(
+        [
+          { text: 'Análisis: ', options: { bold: true, color: CPF.accentText } },
+          { text: h.anaTxt, options: { color: CPF.inkSoft } }
+        ],
+        { x: rx, y: cy, w: tw, h: hAnaReal, fontSize: lay.fsAna, valign: 'top', fontFace: FUENTE }
+      );
+
+      const ry = y + ch - 0.22 - pieH;
+      sf.addShape('roundRect', { x: rx, y: ry, w: tw, h: pieH, fill: { color: CPF.surfaceSoft }, line: { color: CPF.border, width: 1 }, rectRadius: 0.06 });
+      sf.addText(
+        [
+          { text: 'Recomendación: ', options: { bold: true, color: CPF.ink } },
+          { text: h.recTxt, options: { color: CPF.inkSoft } }
+        ],
+        { x: rx + 0.14, y: ry + 0.08, w: tw - 0.28, h: lay.hRec, fontSize: lay.fsRec, valign: 'top', fontFace: FUENTE }
+      );
+      const metaSap = limpiarTextoXml([`AVISO: ${h.aviso || '—'}`, `OM: ${h.om || '—'}`].join('   ·   '));
+      sf.addText(metaSap, {
+        x: rx + 0.14, y: ry + pieH - 0.3, w: tw - 0.28, h: 0.24, fontSize: 9, bold: true, color: CPF.accentText, fontFace: FUENTE
       });
-      if (tieneSeg) {
-        sf.addShape('roundRect', { x: x + 0.24, y: y + 4.14, w: cw - 0.48, h: 0.4, fill: { color: CPF.surfaceSoft }, line: { color: CPF.border, width: 1 }, rectRadius: 0.05 });
-        const segTxt = `Últ. seg.${h.ultimoSeguimiento.fechaCL ? ` (${h.ultimoSeguimiento.fechaCL})` : ''}: ${cortar(h.ultimoSeguimiento.nota, 92)}`;
-        sf.addText(limpiarTextoXml(segTxt), {
-          x: x + 0.34, y: y + 4.2, w: cw - 0.68, h: 0.28, fontSize: 9, color: CPF.inkSoft, valign: 'middle', fontFace: FUENTE
-        });
+      return;
+    }
+
+    pagina.items.forEach((h, col) => {
+      const x = 0.5 + col * 6.33;
+      const y = 1.24;
+      const cw = 6.0;
+      const ch = 5.56;
+      const lay = h.layout2;
+      pintarCabeceraTarjeta(sf, h, x, y, cw);
+
+      // Título completo (sin cortar)
+      const ty = y + 0.86;
+      sf.addText(
+        [
+          { text: 'Título: ', options: { bold: true, color: CPF.ink } },
+          { text: h.titTxt, options: { bold: true, color: CPF.inkSoft } }
+        ],
+        { x: x + 0.24, y: ty, w: cw - 0.48, h: lay.hTit, fontSize: lay.fsTit, valign: 'top', fontFace: FUENTE }
+      );
+      sf.addShape('rect', { x: x + 0.24, y: ty + lay.hTit + 0.02, w: cw - 0.48, h: 0.02, fill: { color: CPF.border } });
+
+      // Marco de fotos adaptable (1 grande o 2 lado a lado)
+      const fy = ty + lay.hTit + 0.08;
+      const fh = lay.fh;
+      sf.addShape('rect', { x: x + 0.24, y: fy, w: cw - 0.48, h: fh, fill: { color: CPF.canvas }, line: { color: CPF.border, width: 1 } });
+      if (h.imgs.length === 1) {
+        const opt = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.05, cw - 0.6, fh - 0.1, !fotosMap);
+        if (opt) { try { sf.addImage(opt); } catch (_) {} }
+      } else {
+        const iw = (cw - 0.68) / 2;
+        const opt1 = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.05, iw, fh - 0.1, !fotosMap);
+        const opt2 = opcionesImagenPptx(h.imgs[1], x + 0.38 + iw, fy + 0.05, iw, fh - 0.1, !fotosMap);
+        if (opt1) { try { sf.addImage(opt1); } catch (_) {} }
+        if (opt2) { try { sf.addImage(opt2); } catch (_) {} }
       }
 
-      // Pie Tremor: recomendación + trazabilidad SAP / próximo control
-      const ry = y + 4.62;
-      sf.addShape('roundRect', { x: x + 0.1, y: ry, w: cw - 0.12, h: 0.92, fill: { color: CPF.surfaceSoft }, rectRadius: 0.05 });
+      // Análisis completo (sin recorte)
+      const pieH = Math.max(0.72, lay.hRec + 0.4);
+      const ry = y + ch - pieH;
+      const ay = fy + fh + 0.08;
+      const ah = Math.max(0.32, ry - ay - 0.06);
+      sf.addText(
+        [
+          { text: 'Análisis: ', options: { bold: true, color: CPF.accentText } },
+          { text: h.anaTxt, options: { color: CPF.inkSoft } }
+        ],
+        { x: x + 0.24, y: ay, w: cw - 0.48, h: ah, fontSize: lay.fsAna, valign: 'top', fontFace: FUENTE }
+      );
+
+      // Pie Tremor: recomendación completa + trazabilidad SAP (sin próxima medición interna)
+      sf.addShape('roundRect', { x: x + 0.1, y: ry, w: cw - 0.12, h: pieH, fill: { color: CPF.surfaceSoft }, rectRadius: 0.05 });
       sf.addShape('rect', { x: x + 0.1, y: ry, w: cw - 0.12, h: 0.02, fill: { color: CPF.border } });
       sf.addText(
         [
-          { text: 'Acción: ', options: { bold: true, color: CPF.ink } },
-          { text: cortar(h.recomendacion || 'Mantener en seguimiento operativo.', 120), options: { color: CPF.inkSoft } }
+          { text: 'Recomendación: ', options: { bold: true, color: CPF.ink } },
+          { text: h.recTxt, options: { color: CPF.inkSoft } }
         ],
-        { x: x + 0.24, y: ry + 0.1, w: cw - 0.48, h: 0.42, fontSize: 9, valign: 'top', fontFace: FUENTE }
+        { x: x + 0.24, y: ry + 0.08, w: cw - 0.48, h: lay.hRec, fontSize: lay.fsRec, valign: 'top', fontFace: FUENTE }
       );
-      const proxTxt = h.proximoSegCL ? `Próx: ${h.proximoSegCL}${h.segVencido ? ' (VENCIDO)' : ''}` : '';
-      const metaSap = limpiarTextoXml([`AVISO: ${h.aviso || '—'}`, `OM: ${h.om || '—'}`, proxTxt].filter(Boolean).join('   ·   '));
+      const metaSap = limpiarTextoXml([`AVISO: ${h.aviso || '—'}`, `OM: ${h.om || '—'}`].join('   ·   '));
       sf.addText(metaSap, {
-        x: x + 0.24, y: ry + 0.56, w: cw - 0.48, h: 0.26, fontSize: 9, bold: true, color: h.segVencido ? CPF.roseText : CPF.accentText, fontFace: FUENTE
+        x: x + 0.24, y: ry + pieH - 0.28, w: cw - 0.48, h: 0.24, fontSize: 9, bold: true, color: CPF.accentText, fontFace: FUENTE
       });
     });
   });

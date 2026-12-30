@@ -20,8 +20,8 @@ import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './r
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-30v1';
-import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-30v1';
+} from './pancha-router.js?v=2026-12-30v2';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-30v2';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

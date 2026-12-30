@@ -167,17 +167,18 @@ test('amenazas-pptx arma láminas nativas editables con identidad CPF', async ()
     }
   }, {}, { corteAnteriorIso: '2026-12-21', corteActualIso: '2026-12-28' });
 
-  // Solo imágenes válidas (video descartado), críticos primero y campos Tremor enriquecidos
+  // Solo imágenes válidas (video descartado), críticos primero y sin próxima medición interna
   assert.equal(r.hallazgosConFoto.length, 2);
   assert.equal(r.hallazgosConFoto[0].mh, 'MH1001');
   assert.equal(r.hallazgosConFoto[0].fotos.length, 1);
   assert.equal(r.hallazgosConFoto[0].tecnica, 'Vibraciones');
   assert.equal(r.hallazgosConFoto[0].diasAbierto, 18);
-  assert.equal(r.hallazgosConFoto[0].segVencido, true);
-  assert.equal(r.hallazgosConFoto[0].proximoSegCL, '25-12-2026');
+  assert.equal(r.hallazgosConFoto[0].proximoSegCL, undefined);
+  assert.equal(r.hallazgosConFoto[0].segVencido, undefined);
   assert.equal(r.hallazgosConFoto[0].ultimoSeguimiento.fechaCL, '20-12-2026');
   assert.equal(r.hallazgosConFoto[1].mh, 'MH2001');
   assert.equal(r.hallazgosConFoto[1].esNuevoSemana, true);
+  assert.doesNotMatch(srcPptx, /Próx:/);
 
   const fichas360 = [
     {
@@ -670,4 +671,76 @@ test('ventana máxima de 6 meses: restarMesesIso, resumen, datos 360° y gráfic
   assert.equal(slideRufPost.charts.length, 1);
   assert.deepEqual(slideRufPost.charts[0].data[0].labels, ['20-10-2026', '20-12-2026']);
   assert.match(slideRufPost.charts[0].opts.title, /Desde Componente \(15-10-2026\)/);
+});
+
+test('PPT evidencia: muestra 100% del texto sin recortes ni PanchItA y pasa a ancho completo si es muy extenso', async () => {
+  const srcPptx = fs.readFileSync('js/amenazas-pptx.js', 'utf8');
+  const ini = srcPptx.indexOf('const FUENTE =');
+  const fin = srcPptx.indexOf('/**\r\n * Convierte una imagen') >= 0
+    ? srcPptx.indexOf('/**\r\n * Convierte una imagen')
+    : srcPptx.indexOf('/**\n * Convierte una imagen');
+  const cuerpo = srcPptx.slice(ini, fin)
+    .replace(/export\s+function\s+armarPptxAmenazas/, 'function armarPptxAmenazas')
+    .replace(/import\.meta\.url/g, "'file:///app/js/amenazas-pptx.js'");
+  const { fechaHoraCL, numCL } = await import('../js/formato-cl.js');
+  const armarPptx = new Function(
+    'CONFIG_PLANTA', 'fechaHoraCL', 'numCL', 'formatearDelta', 'VENTANA_MESES_PPTX', 'restarMesesIso', 'filtrarPuntosVentana',
+    `${cuerpo}; return armarPptxAmenazas;`
+  )(
+    { identidad: { nombre: 'Mina Los Colorados', logo: 'assets/logo-cpf.png' } },
+    fechaHoraCL, numCL, formatearDelta, VENTANA_MESES_PPTX, restarMesesIso, filtrarPuntosVentana
+  );
+  const tituloLargo = 'Polea N°2 deflectora lado derecho — descanso motriz con holgura axial y base metálica';
+  const analisisLargo = 'Durante inspección en terreno en polea 2 lado derecho se detecta ruido anormal, golpeteo al tacto y aumento sostenido de amplitudes en alta frecuencia en envolvente de aceleración, acompañado de vibración estructural en pernos de fijación y posible pérdida de rigidez en el pedestal. Se descarta interferencia con la correa principal y se verifica temperatura estable en el descanso opuesto para comparación técnica completa.';
+  const recLarga = 'Programar inspección vibratoria detallada con espectro y forma de onda en plena carga, ejecutar torqueo de pernos de anclaje del pedestal antes de la próxima parada programada y dejar repuesto de rodamiento listo en bodega por si se confirma daño incipiente en pista exterior durante la revisión.';
+  const analisisMuyExtenso = `${analisisLargo} `.repeat(3).trim();
+
+  const hallazgos = [
+    {
+      id: 'h-largo', equipo: 'MH27303', area: 'AREA 84', componente: tituloLargo,
+      tecnica: 'Inspección Visual / Mecánica', severidad: 'MEDIA', estado: 'ACTIVO',
+      fechaDeteccion: '2026-12-29', descripcion: analisisLargo, accion: recLarga,
+      aviso: '16008953',
+      analisisTecnico: 'Análisis legado PanchItA que NO debe aparecer.',
+      pancha: { estado: 'listo', analisisTecnico: 'Legacy IA', recomendacion: 'Rec IA' },
+      fotos: ['data:image/png;base64,AA==']
+    },
+    {
+      id: 'h-xl', equipo: 'MH3401', area: 'AREA 53', componente: 'Condición en sistema de transmisión',
+      tecnica: 'Inspección Visual / Mecánica', severidad: 'ALTA', estado: 'ACTIVO',
+      fechaDeteccion: '2026-12-29', descripcion: analisisMuyExtenso, accion: recLarga,
+      aviso: '16008215',
+      fotos: ['data:image/png;base64,AA==']
+    }
+  ];
+
+  const r = resumirAmenazasSemanales(hallazgos, {}, { fechaCorte: '2026-12-30' });
+  assert.equal(r.hallazgosConFoto[0].analisisTecnico, '');
+  assert.equal(r.hallazgosConFoto[0].apoyadoPancha, false);
+
+  const mock = crearMockPptx();
+  armarPptx(mock.MockPptx, r, { logoHref: 'data:image/png;base64,AA==' });
+
+  const evidSlides = mock.slides.slice(6);
+  assert.ok(evidSlides.length >= 2, 'el hallazgo muy extenso debe ir en lámina individual de ancho completo');
+
+  const todoTexto = evidSlides
+    .flatMap((sl) => sl.texts)
+    .map((tx) => (Array.isArray(tx.text) ? tx.text.map((x) => x.text).join('') : String(tx.text || '')))
+    .join('\n');
+
+  assert.doesNotMatch(todoTexto, /PanchItA|Legacy IA/);
+  assert.ok(todoTexto.includes(`Título: ${tituloLargo}`), 'el título completo debe verse sin recorte');
+  assert.ok(todoTexto.includes(`Análisis: ${analisisLargo}`), 'el análisis largo debe verse completo');
+  assert.ok(todoTexto.includes(`Análisis: ${analisisMuyExtenso}`), 'el análisis muy extenso debe verse completo');
+  assert.ok(todoTexto.includes(`Recomendación: ${recLarga}`), 'la recomendación larga debe verse completa');
+  assert.equal(todoTexto.includes('…'), false, 'no debe haber puntos suspensivos de truncado en evidencia');
+
+  evidSlides.forEach((sl, si) => {
+    sl.texts.forEach((tx) => {
+      if (tx.opts && tx.opts.fontSize !== undefined) {
+        assert.ok(Number.isInteger(tx.opts.fontSize), `evidencia slide ${si} fontSize debe ser entero (${tx.opts.fontSize})`);
+      }
+    });
+  });
 });

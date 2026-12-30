@@ -155,6 +155,8 @@ declare namespace Moncon {
     fechaResuelto?: FechaIso;
     proximoSeg?: FechaIso;
     descripcion?: string;
+    analisisTecnico?: string;
+    pancha?: Record<string, any>;
     componente?: string;
     tecnica?: string;
     modoFalla?: string;

@@ -21,7 +21,7 @@
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-30v1';
-import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-30v1';
+import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-30v2';
 import { leerContextoPagina, sugerenciasModulo } from './pancha-contexto.js?v=2026-12-26a';
 import { crearAccionesPagina, crearConfirmacionUsuario, confirmarPropuesta, ejecutarAccionEnPagina } from './pancha-acciones.js?v=2026-12-26a';
 import { ejecutarAgenteChat, crearLlamadorModeloWorker } from './pancha-agente-chat.js?v=2026-12-26a';

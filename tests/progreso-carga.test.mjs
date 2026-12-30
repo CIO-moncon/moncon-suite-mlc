@@ -51,9 +51,11 @@ test('tema: el botón Solo lectura / Modo edición no queda oculto en Tremor', (
   assert.match(leer('../js/ui.js'), /function mountEditModeToggle\(\)[\s\S]*?getElementById\('themeToggleSlot'\)/);
 });
 
-test('aceite: filas bajas y lectura actual del mismo tamaño que las anteriores; bloques abiertos', () => {
+test('aceite: lectura actual del mismo tamaño que las anteriores en CSS Tremor; bloques abiertos', () => {
   const a = leer('../js/analisis-aceite.js');
-  assert.match(a, /class="val-input oil-actual" style="\$\{estiloActual\}"/);
+  const css = leer('../css/tremor.css');
+  assert.match(a, /class="val-input oil-actual"/);
+  assert.match(css, /\.tr-aceite \.val-input\.oil-actual/);
   assert.match(a, /sec\.open = soloFuera \|\| oilBloqueAbierto\(grp\.name, true\)/);
 });
 

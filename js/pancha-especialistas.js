@@ -306,6 +306,13 @@ function defaultRiesgoPorSeveridad(sev) {
   return 'Bajo riesgo operacional bajo las condiciones observadas.';
 }
 
+export function sugerirTipoAvisoPorSeveridad(sev) {
+  const s = normalizarSeveridad(sev);
+  if (s === 'CRITICO' || s === 'DETENIDO') return 'AVISO A2';
+  if (s === 'NORMAL') return 'SIN AVISO';
+  return 'AVISO A1';
+}
+
 function normalizarConfianzaPct(raw, fallback = 60) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
@@ -379,9 +386,18 @@ export function construirPromptUsuario(especialista, payload = {}) {
   if (payload.correlacion) contexto.correlacion_multitecnica = payload.correlacion;
   if (problemas.length) contexto.catalogo_problemas_faena = problemas;
 
+  const instruccionesFoto = payload.conImagen
+    ? [
+        'Se adjunta fotografía o imagen técnica del hallazgo (terreno, termograma o espectro).',
+        'Analiza conjuntamente lo descrito por el analista Y lo que se observa en la imagen (fugas, corrosión, desgaste, fractura/fisura, soltura, desalineamiento, contaminación, escala/puntos calientes en termogramas o patrones espectrales).',
+        'Incluye además en el mismo JSON los campos opcionales: "observacion_foto" (string breve con lo observado), "analisis_tecnico" (string de 2-3 frases integrando descripción + foto + causa probable) y "tipo_aviso_sugerido" ("AVISO A2" | "AVISO A1" | "SIN AVISO").'
+      ].join(' ')
+    : 'Incluye además en el mismo JSON los campos opcionales: "analisis_tecnico" (string de 2-3 frases integrando condición + causa probable) y "tipo_aviso_sugerido" ("AVISO A2" | "AVISO A1" | "SIN AVISO").';
+
   return [
     `Analiza el siguiente reporte de campo para ${especialista.nombre} (${contexto.planta} / ${contexto.cliente}):`,
     JSON.stringify(contexto, null, 2),
+    instruccionesFoto,
     'Respeta estrictamente cualquier hecho normativo fijo provisto y devuelve exclusivamente el JSON solicitado.'
   ].join('\n\n');
 }
@@ -434,10 +450,28 @@ export function parsearYValidarRespuesta(rawText, especialista) {
             indicadoresClave,
             parsed
           });
+          const observacionFoto = String(parsed.observacion_foto || parsed.observacionFoto || '').trim();
+          const tipoAvisoRaw = String(parsed.tipo_aviso_sugerido || parsed.tipoAvisoSugerido || '').trim().toUpperCase();
+          const tipoAvisoSugerido = /^(AVISO\s*A2|A2)$/i.test(tipoAvisoRaw)
+            ? 'AVISO A2'
+            : (/^(AVISO\s*A1|A1)$/i.test(tipoAvisoRaw)
+              ? 'AVISO A1'
+              : (/^SIN\s*AVISO$/i.test(tipoAvisoRaw) ? 'SIN AVISO' : sugerirTipoAvisoPorSeveridad(severidadSugerida)));
+          const analisisExplicito = String(parsed.analisis_tecnico || parsed.analisisTecnico || '').trim();
+          const analisisTecnico = analisisExplicito || [
+            observacionFoto ? `En imagen: ${observacionFoto}` : '',
+            dual.resumenMandante.diagnosticoEjecutivo,
+            causasProbables[0] && !(dual.resumenMandante.diagnosticoEjecutivo || '').includes(causasProbables[0])
+              ? `Causa probable: ${causasProbables[0]}`
+              : ''
+          ].filter(Boolean).join(' ');
           return {
             especialista: especialista.id,
             especialistaNombre: especialista.nombre,
             severidadSugerida,
+            tipoAvisoSugerido,
+            observacionFoto,
+            analisisTecnico,
             causasProbables,
             puntosVerificar,
             recomendacion,
@@ -475,6 +509,9 @@ export function parsearYValidarRespuesta(rawText, especialista) {
         especialista: especialista.id,
         especialistaNombre: especialista.nombre,
         severidadSugerida,
+        tipoAvisoSugerido: sugerirTipoAvisoPorSeveridad(severidadSugerida),
+        observacionFoto: '',
+        analisisTecnico: [dual.resumenMandante.diagnosticoEjecutivo, causasProbables[0] || ''].filter(Boolean).join(' ').trim(),
         causasProbables,
         puntosVerificar,
         recomendacion,

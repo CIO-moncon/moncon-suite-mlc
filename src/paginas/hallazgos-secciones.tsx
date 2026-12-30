@@ -434,7 +434,7 @@ export function Modales() {
           <input type="text" id="fArea" placeholder="Ej: AR50" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 uppercase mono focus:outline-hidden focus:border-blue-500" />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Componente / posición *</label>
+          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Título / Componente *</label>
           <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500" />
         </div>
 
@@ -554,13 +554,13 @@ export function Modales() {
         </label>
 
         <div className="sm:col-span-3">
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Descripción del hallazgo / parámetro medido *</label>
-          <textarea id="fDescripcion" rows={2} placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-2.5 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500"></textarea>
+          <label htmlFor="fDescripcion" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Análisis del hallazgo *</label>
+          <textarea id="fDescripcion" rows={3} placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-2.5 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500"></textarea>
         </div>
 
         <div className="sm:col-span-3">
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Acción recomendada / plan de seguimiento</label>
-          <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500" />
+          <label htmlFor="fAccion" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Recomendación / acción técnica</label>
+          <textarea id="fAccion" rows={2} placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y verificar alineamiento del conjunto..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-2.5 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500"></textarea>
         </div>
 
         
