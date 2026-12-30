@@ -11,7 +11,7 @@
 
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r34';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
-import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-30v1';
+import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-30v2';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';

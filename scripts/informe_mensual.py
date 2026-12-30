@@ -44,20 +44,20 @@ LOGO = os.path.join(RAIZ, "assets", "logo-cpf.png")
 SIN_INFO = "s/i"
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
          "octubre", "noviembre", "diciembre"]
-# Paleta del PDF corporativo (js/pdf-report.js → PDF_HEX).
+# Paleta del PDF corporativo Tremor + ISA-101 (js/pdf-report.js → PDF_HEX).
 HEX = {
-    "navy": "#0B1B6B",
-    "accent": "#CC181E",
-    "text": "#334155",
-    "muted": "#64748B",
-    "line": "#CBD5E1",
-    "soft": "#F5F7FB",
-    "navySoft": "#E6ECF7",
+    "navy": "#111827",
+    "accent": "#3B82F6",
+    "text": "#374151",
+    "muted": "#6B7280",
+    "line": "#E5E7EB",
+    "soft": "#F9FAFB",
+    "navySoft": "#EFF6FF",
     "critical": "#B91C1C",
     "warning": "#B45309",
     "normal": "#047857",
-    "info": "#0B1B6B",
-    "sky": "#DDE4F0",
+    "info": "#1D4ED8",
+    "sky": "#D1D5DB",
 }
 ESTADOS_CERRADOS = {"RESUELTO", "CERRADO", "MITIGADO", "ATENDIDO", "EJECUTADO", "NORMALIZADO", "DESCARTADO"}
 RUTAS = {

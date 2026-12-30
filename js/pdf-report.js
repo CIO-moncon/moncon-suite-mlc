@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v8';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v9';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,30 +27,31 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
-import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v8';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
-// Paleta corporativa fija (misma identidad visual en toda la plataforma).
-// Fondo #FFFFFF y texto oscuro siempre; la franja y los acentos NO cambian con
-// el tema de la página salvo que se pida colores: 'pagina'.
+// Paleta corporativa fija Tremor + ISA-101 (misma identidad visual en PDF y PPT).
+// Fondo #FFFFFF / #F9FAFB y texto oscuro siempre; el azul (#3B82F6) solo marca
+// gestión y el rojo queda reservado para estado Crítico (ISA-101). La franja y
+// los acentos NO cambian con el tema salvo que se pida colores: 'pagina'.
 const PDF_HEX = {
-  navy: '#0B1B6B',
-  navyLight: '#1E3A8A',
-  navySoft: '#E6ECF7',
-  accent: '#CC181E',
-  sky: '#CBD5E1',
-  ink: '#0F172A',
-  text: '#334155',
-  muted: '#64748B',
-  line: '#CBD5E1',
-  soft: '#F5F7FB',
+  navy: '#111827',
+  navyLight: '#1F2937',
+  navySoft: '#EFF6FF',
+  accent: '#3B82F6',
+  sky: '#E5E7EB',
+  ink: '#111827',
+  text: '#374151',
+  muted: '#6B7280',
+  line: '#E5E7EB',
+  soft: '#F9FAFB',
   white: '#FFFFFF',
   critical: '#B91C1C',
   warning: '#B45309',
   normal: '#047857',
-  info: '#0B1B6B',
-  neutral: '#64748B'
+  info: '#1D4ED8',
+  neutral: '#6B7280'
 };
 
 function hexToRgb(hex) {
@@ -131,7 +132,7 @@ export function paletaDesdePagina(leer) {
 }
 
 // Texto secundario sobre la franja oscura.
-const SKY_SOFT_FIJO = hexToRgb('#DDE4F0');
+const SKY_SOFT_FIJO = hexToRgb('#D1D5DB');
 
 /**
  * Paleta de un informe. Por defecto es FIJA (formato único: el mismo PDF sale
@@ -1137,9 +1138,8 @@ function renderCorporateDeckPdf(options, assets) {
   const LIMIT = 151;
   const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: [W, H], compress: true });
 
-  const bgWatermark = recorteFondoDeck(bgImg, 1280, 720, 'rgba(245, 247, 251, 0.88)', 0.14);
-  const bgBand = recorteFondoDeck(bgImg, 1280, 260, 'rgba(11, 27, 107, 0.72)', 1);
-  const bgBack = recorteFondoDeck(bgImg, 1280, 720, 'rgba(11, 27, 107, 0.52)', 1);
+  const bgWatermark = recorteFondoDeck(bgImg, 1280, 720, 'rgba(249, 250, 251, 0.90)', 0.14);
+  const bgBand = recorteFondoDeck(bgImg, 1280, 260, 'rgba(9, 14, 26, 0.78)', 1);
   const lineaRoja = lineaDegradadaRoja();
 
   const setFill = (c) => doc.setFillColor(c[0], c[1], c[2]);
@@ -1679,29 +1679,9 @@ function renderCorporateDeckPdf(options, assets) {
     });
   }
 
-  // ---------------- Última lámina: Contraportada 16:9 ----------------
-  doc.addPage([W, H], 'landscape');
-  if (bgBack) doc.addImage(bgBack, 'JPEG', 0, 0, W, H);
-  else { setFill(DECK_CPF.navy); doc.rect(0, 0, W, H, 'F'); }
-  setFill([248, 250, 252]);
-  doc.rect(18, 42, W - 36, 80, 'F');
-  setFill(DECK_CPF.red);
-  doc.rect(18, 42, W - 36, 1.8, 'F');
-  setFill(DECK_CPF.navy);
-  doc.rect(18, 120.2, W - 36, 2.2, 'F');
-  dibujarLogoAjustado(doc, logo, W / 2 - 70, 52, 140, 48, 'center');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  setInk(DECK_CPF.navy);
-  fText(`${organizacion}  ·  Monitoreo de Condiciones`, W / 2, 108, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  setInk(DECK_CPF.slate);
-  fText(`MONCON Suite  ·  ${plantaLabel}  ·  ${ubicacion}`, W / 2, 114.5, { align: 'center' });
-
-  // Pie unificado en todas las láminas interiores
+  // Pie unificado en todas las láminas interiores (sin contraportada oscura)
   const totalPaginas = doc.internal.getNumberOfPages();
-  for (let p = 2; p <= totalPaginas - 1; p++) {
+  for (let p = 2; p <= totalPaginas; p++) {
     doc.setPage(p);
     setDraw(DECK_CPF.border);
     doc.setLineWidth(0.2);
@@ -1742,8 +1722,8 @@ function openPreview(doc, fileName, opts = {}) {
     };
     const estiloBtnFormato = (activo) => (
       activo
-        ? 'color: #FFFFFF !important; background-color: #0B1B6B !important; border-color: #0B1B6B !important;'
-        : 'color: #0F172A !important; background-color: #FFFFFF !important; border-color: #CBD5E1 !important;'
+        ? 'color: #FFFFFF !important; background-color: #2563EB !important; border-color: #2563EB !important;'
+        : 'color: #111827 !important; background-color: #FFFFFF !important; border-color: #E5E7EB !important;'
     );
     const selectorHtml = permitirCambio ? `
       <div role="group" aria-label="Formato de exportación PDF" class="inline-flex items-center gap-1 shrink-0">
@@ -1757,25 +1737,25 @@ function openPreview(doc, fileName, opts = {}) {
     overlay.className = 'fixed inset-0 z-[10002] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6';
     overlay.style.colorScheme = 'light';
     overlay.innerHTML = `
-      <div role="dialog" aria-modal="true" aria-label="Vista previa del PDF" class="w-full max-w-5xl h-full max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900" style="color: #0F172A !important; background-color: #FFFFFF !important;">
-        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50" style="background-color: #F8FAFC !important; border-color: #E2E8F0 !important;">
+      <div role="dialog" aria-modal="true" aria-label="Vista previa del PDF" class="w-full max-w-5xl h-full max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900" style="color: #111827 !important; background-color: #FFFFFF !important;">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50" style="background-color: #F9FAFB !important; border-color: #E5E7EB !important;">
           <div class="min-w-0">
-            <p class="text-[10px] font-bold uppercase tracking-[0.18em]" style="color: #CC181E !important;">Vista previa del reporte</p>
-            <h2 data-pdf-titulo class="text-sm font-extrabold text-slate-900 truncate" style="color: #0F172A !important;">${escapeAttr(nombreActual)}</h2>
+            <p class="text-[10px] font-bold uppercase tracking-[0.18em]" style="color: #1D4ED8 !important;">Vista previa del reporte</p>
+            <h2 data-pdf-titulo class="text-sm font-extrabold text-slate-900 truncate" style="color: #111827 !important;">${escapeAttr(nombreActual)}</h2>
           </div>
           <div class="flex items-center gap-3 shrink-0">
             ${selectorHtml}
-            <span data-pdf-paginas class="text-[11px] font-mono text-slate-500" style="color: #64748B !important;">${textoPaginas()}</span>
-            <button type="button" data-pdf-close class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 transition" aria-label="Cerrar vista previa" style="color: #64748B !important;"><i class="fa-solid fa-xmark"></i></button>
+            <span data-pdf-paginas class="text-[11px] font-mono text-slate-500" style="color: #6B7280 !important;">${textoPaginas()}</span>
+            <button type="button" data-pdf-close class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-200 transition" aria-label="Cerrar vista previa" style="color: #6B7280 !important;"><i class="fa-solid fa-xmark"></i></button>
           </div>
         </div>
-        <div class="flex-1 min-h-0 bg-slate-200" style="background-color: #E2E8F0 !important;">
+        <div class="flex-1 min-h-0 bg-slate-200" style="background-color: #E5E7EB !important;">
           <iframe title="Vista previa PDF" src="${url}" class="w-full h-full border-0"></iframe>
         </div>
-        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-white" style="background-color: #FFFFFF !important; border-color: #E2E8F0 !important;">
-          <button type="button" data-pdf-close class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition" style="color: #475569 !important; background-color: #FFFFFF !important; border-color: #CBD5E1 !important;">Cancelar</button>
-          <button type="button" data-pdf-print class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition" style="color: #0F172A !important; background-color: #F1F5F9 !important; border-color: #CBD5E1 !important;"><i class="fa-solid fa-print mr-1"></i>Imprimir</button>
-          <button type="button" data-pdf-save class="px-4 py-2.5 rounded-lg text-xs font-bold text-white transition" style="color: #FFFFFF !important; background-color: #0B1B6B !important;"><i class="fa-solid fa-file-arrow-down mr-1"></i>Descargar PDF</button>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-white" style="background-color: #FFFFFF !important; border-color: #E5E7EB !important;">
+          <button type="button" data-pdf-close class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition" style="color: #374151 !important; background-color: #FFFFFF !important; border-color: #E5E7EB !important;">Cancelar</button>
+          <button type="button" data-pdf-print class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition" style="color: #111827 !important; background-color: #F3F4F6 !important; border-color: #E5E7EB !important;"><i class="fa-solid fa-print mr-1"></i>Imprimir</button>
+          <button type="button" data-pdf-save class="px-4 py-2.5 rounded-lg text-xs font-bold text-white transition" style="color: #FFFFFF !important; background-color: #2563EB !important;"><i class="fa-solid fa-file-arrow-down mr-1"></i>Descargar PDF</button>
         </div>
       </div>`;
 
@@ -1842,15 +1822,15 @@ function openPreview(doc, fileName, opts = {}) {
 // CONSTANTES Y HELPERS COMPARTIDOS PARA DECK 16:9 (usados por renderCorporateDeckPdf)
 // ============================================================================
 const DECK_CPF = {
-  navy: [11, 27, 107],       // #0B1B6B (logo corporativo)
-  navySoft: [230, 236, 247], // #E6ECF7
-  barFoot: [221, 228, 240],  // #DDE4F0
-  cardBg: [247, 249, 252],   // #F7F9FC
-  canvasBg: [245, 247, 251], // #F5F7FB
-  red: [204, 24, 30],        // #CC181E
-  slate: [51, 65, 85],       // #334155
-  muted: [100, 116, 139],    // #64748B
-  border: [148, 163, 184],   // #94A3B8
+  navy: [17, 24, 39],        // #111827 (Tremor gray-900)
+  navySoft: [239, 246, 255], // #EFF6FF (blue-50)
+  barFoot: [243, 244, 246],  // #F3F4F6 (gray-100)
+  cardBg: [249, 250, 251],   // #F9FAFB (gray-50)
+  canvasBg: [249, 250, 251], // #F9FAFB (gray-50)
+  red: [59, 130, 246],       // #3B82F6 (acento de gestión Tremor; rojo solo en Crítico ISA-101)
+  slate: [55, 65, 81],       // #374151 (gray-700)
+  muted: [107, 114, 128],    // #6B7280 (gray-500)
+  border: [229, 231, 235],   // #E5E7EB (gray-200)
   white: [255, 255, 255]
 };
 
@@ -1897,10 +1877,10 @@ function lineaDegradadaRoja(W = 600, H = 10) {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
     const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, 'rgba(204, 24, 30, 1)');
-    g.addColorStop(0.65, 'rgba(204, 24, 30, 0.35)');
-    g.addColorStop(1, 'rgba(204, 24, 30, 0)');
-    ctx.fillStyle = '#F5F7FB';
+    g.addColorStop(0, 'rgba(59, 130, 246, 1)');
+    g.addColorStop(0.65, 'rgba(59, 130, 246, 0.35)');
+    g.addColorStop(1, 'rgba(59, 130, 246, 0)');
+    ctx.fillStyle = '#F9FAFB';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);

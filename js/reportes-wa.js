@@ -105,7 +105,7 @@ export function ordenarHallazgosWa(lista = []) {
     || String(a.equipo || '').localeCompare(String(b2.equipo || '')));
 }
 
-/** datos: { planta, hoy (ISO), hallazgos } — sólo los no cerrados (mismo criterio que el PDF). */
+/** datos: { planta, hoy (ISO), hallazgos } — sólo los no cerrados (mismo criterio que el PDF y PPT). */
 export function textoHallazgosWa(datos = {}) {
   const hoyIso = isoDe(datos.hoy) || isoDe(new Date());
   const activos = ordenarHallazgosWa((datos.hallazgos || []).filter((f) => f && !CERRADOS.includes(String(f.estado || '').toUpperCase())));
@@ -116,14 +116,38 @@ export function textoHallazgosWa(datos = {}) {
   if (!activos.length) L.push('', '✅ Sin hallazgos activos.');
   activos.forEach((f) => {
     const sev = normSev(f.severidad);
-    const prox = isoDe(f.proximoSeg);
-    const vencido = prox && prox < hoyIso ? ' ⚠️ vencido' : '';
-    L.push('', `${ICONO_SEV[sev]} ${b(f.equipo, '*Sin equipo*')} · ${limpio(f.area, 'Sin área')}`);
-    L.push(`${SANGRIA}Componente: ${limpio(f.componente, 'sin componente')}`);
-    L.push(`${SANGRIA}Hallazgo: ${cortarEnPalabra(textoCL(limpio(f.descripcion, 'sin descripción')), 160)}`);
+    const tituloComp = [limpio(f.componente, ''), limpio(f.modoFalla || f.tecnica, '')].filter(Boolean).join(' · ') || 'sin componente';
+    const rec = limpio(f.accion || f.recomendacion, '');
+    L.push('', `${ICONO_SEV[sev]} ${b(f.equipo, '*Sin equipo*')} · ${limpio(f.area, 'Sin área')} · ${ETIQUETA_SEV[sev]}`);
+    L.push(`${SANGRIA}Título: ${tituloComp}`);
+    L.push(`${SANGRIA}Análisis: ${cortarEnPalabra(textoCL(limpio(f.descripcion, 'sin análisis')), 220)}`);
+    if (rec) L.push(`${SANGRIA}Recomendación: ${cortarEnPalabra(textoCL(rec), 180)}`);
     if (limpio(f.aviso, '')) L.push(`${SANGRIA}Aviso SAP: ${limpio(f.aviso)}`);
-    L.push(`${SANGRIA}Próximo seguimiento: ${prox ? `${b(fechaCL(prox))}${vencido}` : 'sin fecha'}`);
   });
+  return cerrar(L);
+}
+
+// ---------------------------------------------------------------------------
+// Reporte de Seguridad (Condiciones Inseguras)
+// ---------------------------------------------------------------------------
+const ICONO_RIESGO = { ALTO: '🔴', MEDIO: '🟠', BAJO: '🟡' };
+
+/** rep: registro de moncon_seguridad_v1; planta opcional. */
+export function textoSeguridadWa(rep = {}, planta = '') {
+  const riesgoRaw = String(rep.riesgo || 'MEDIO').toUpperCase();
+  const riesgo = ICONO_RIESGO[riesgoRaw] ? riesgoRaw : 'MEDIO';
+  const fCl = fechaCL(rep.fecha, '');
+  const fechaHora = [fCl, limpio(rep.hora, '')].filter(Boolean).join(' ');
+  const areaLugar = [limpio(rep.area, 'Sin área'), limpio(rep.lugar, '')].filter(Boolean).join(' · ');
+  const L = [
+    ...encabezadoWa('Reporte de seguridad', planta, `${fechaHora ? `${fechaHora} · ` : ''}${ICONO_RIESGO[riesgo]} Riesgo ${riesgo}`),
+    `• Área / lugar: ${b(areaLugar)}`,
+    limpio(rep.equipo, '') ? `• Equipo cercano: ${limpio(rep.equipo)}` : null,
+    limpio(rep.tipoCondicion, '') ? `• Título / condición: ${limpio(rep.tipoCondicion)}` : null,
+    `• Análisis: ${textoCL(limpio(rep.descripcion, 'sin análisis'))}`,
+    limpio(rep.accionInmediata, '') ? `• Recomendación / acción inmediata: ${textoCL(limpio(rep.accionInmediata))}` : null,
+    limpio(rep.notaCierre, '') ? `• Cierre: ${textoCL(limpio(rep.notaCierre))}` : null
+  ];
   return cerrar(L);
 }
 
@@ -217,7 +241,10 @@ export function textoControlSapWa(datos = {}) {
  *          rul, decision: { titulo, confianza }, recomendaciones: [html o texto] }
  */
 export function textoCentro360Wa(datos = {}) {
-  const L = [b(`Resumen 360° · ${limpio(datos.mh, 'Equipo')}`), `Área: ${limpio(datos.area, 'Sin área')}`];
+  const cabecera = (limpio(datos.planta, '') || datos.fecha)
+    ? encabezadoWa(`Resumen 360° · ${limpio(datos.mh, 'Equipo')}`, datos.planta, datos.fecha ? fechaCL(datos.fecha, '') : '')
+    : [b(`Resumen 360° · ${limpio(datos.mh, 'Equipo')}`)];
+  const L = [...cabecera, `Área: ${limpio(datos.area, 'Sin área')}`];
   const salud = Number.isFinite(Number(datos.salud)) && datos.salud !== null && datos.salud !== '' ? `${b(`${Math.round(Number(datos.salud))}/100`)}` : b('Sin datos');
   L.push(`🩺 Salud integral: ${salud}${limpio(datos.estado, '') ? ` · ${limpio(datos.estado)}` : ''}`);
   if (datos.decision && limpio(datos.decision.titulo, '')) {

@@ -2,7 +2,7 @@
 // amenazas-pptx.js — Presentación PowerPoint editable «Amenazas y Vulnerabilidades»
 // ----------------------------------------------------------------------------
 // Usa PptxGenJS 4.0.1 (MIT) bajo demanda vía js/vendor-loader.js.
-// Identidad CPF estricta (#0B1B6B, #CC181E, #F5F7FB, logo CPF, Arial) con
+// Identidad Tremor + ISA-101 (#111827, #3B82F6, #F9FAFB, logo CPF, Arial) con
 // gráficos y tablas nativas editables en PowerPoint:
 //   1. Portada CPF
 //   2. Resumen de hallazgos activos (Doughnut + 4 KPIs + variación semanal)
@@ -35,7 +35,7 @@ import {
   limiteDefectoSerie,
   puntosOrdenados
 } from './centro-360-core.js?v=2026-12-30v4';
-import { textoRangoRulCorto } from './decision-rul.js?v=2026-12-30v1';
+import { textoRangoRulCorto } from './decision-rul.js?v=2026-12-30v2';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
   evaluarIntervencionesEquipo,

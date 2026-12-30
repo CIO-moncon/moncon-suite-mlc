@@ -13,7 +13,7 @@ let carga = null;
 
 /** Importa js/pdf-report.js una vez; si falla (sin red), el próximo intento reintenta. */
 export function cargarPdfReport() {
-  if (!carga) carga = import('./pdf-report.js?v=2026-12-30v8').catch((e) => { carga = null; throw e; });
+  if (!carga) carga = import('./pdf-report.js?v=2026-12-30v9').catch((e) => { carga = null; throw e; });
   return carga;
 }
 

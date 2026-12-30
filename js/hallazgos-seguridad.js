@@ -12,9 +12,10 @@ import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=202
 import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v8';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
 import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-30v6';
 import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
+import { textoSeguridadWa } from './reportes-wa.js?v=2026-12-30v2';
 
 const NODE_SEGURIDAD = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.seguridadTerreno) || 'moncon_seguridad_v1';
 const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
@@ -144,18 +145,9 @@ function filtrarReportes() {
 }
 
 function abrirWhatsapp(rep) {
-  const lineas = [
-    `*ALERTA DE SEGURIDAD — ${String(rep.riesgo || 'MEDIO').toUpperCase()}*`,
-    `Planta: ${(CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || ''}`,
-    `Fecha: ${rep.fecha || ''} ${rep.hora || ''}`.trim(),
-    `Área: ${rep.area || '—'}${rep.lugar ? ` · ${rep.lugar}` : ''}`,
-    rep.equipo ? `Equipo cercano: ${rep.equipo}` : '',
-    rep.tipoCondicion ? `Condición: ${rep.tipoCondicion}` : '',
-    `Detalle: ${rep.descripcion || '—'}`,
-    rep.accionInmediata ? `Acción inmediata: ${rep.accionInmediata}` : '',
-    rep.notaCierre ? `Cierre: ${rep.notaCierre}` : ''
-  ].filter(Boolean);
-  window.open(`https://wa.me/?text=${encodeURIComponent(lineas.join('\n'))}`, '_blank', 'noopener');
+  const planta = (CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || '';
+  const msg = textoSeguridadWa(rep, planta);
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
 }
 
 function abrirFoto(fullUrl, caption) {

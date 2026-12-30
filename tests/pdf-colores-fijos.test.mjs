@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { paletaPdf } from '../js/pdf-report.js';
 
-test('PDF: paleta fija por defecto, aunque la página tenga otro tema', () => {
+test('PDF: paleta fija Tremor por defecto, aunque la página tenga otro tema', () => {
   const temaAzul = (n) => ({ '--mp-header-bg': '#0B2545', '--mp-accent': '#3b6e8f' })[n];
   const fija = paletaPdf(undefined, temaAzul);
   assert.deepEqual(fija, paletaPdf('fijos', temaAzul));
-  assert.deepEqual(fija.navy, [11, 27, 107]);
-  assert.deepEqual(fija.accent, [204, 24, 30]);
-  assert.deepEqual(fija.skySoft, [221, 228, 240]);
+  assert.deepEqual(fija.navy, [17, 24, 39]);
+  assert.deepEqual(fija.accent, [59, 130, 246]);
+  assert.deepEqual(fija.skySoft, [209, 213, 219]);
   // Sólo con colores: 'pagina' sigue al tema.
   assert.deepEqual(paletaPdf('pagina', temaAzul).navy, [11, 37, 69]);
 });
@@ -38,11 +38,17 @@ test('PDF: vista previa incluye conmutador Informe A4 / Presentación 16:9 y ren
   assert.match(src, /options\.firmas/);
 });
 
-test('PDF mensual Python: alineado a la paleta corporativa (#0B1B6B / #CC181E)', () => {
+test('PDF mensual Python, PPT y PDF JS: alineados a la paleta Tremor (#111827 / #3B82F6 / #F9FAFB)', () => {
   const py = fs.readFileSync('scripts/informe_mensual.py', 'utf8');
-  assert.match(py, /"navy":\s*"#0B1B6B"/);
-  assert.match(py, /"accent":\s*"#CC181E"/);
-  assert.match(py, /"soft":\s*"#F5F7FB"/);
+  assert.match(py, /"navy":\s*"#111827"/);
+  assert.match(py, /"accent":\s*"#3B82F6"/);
+  assert.match(py, /"soft":\s*"#F9FAFB"/);
+  assert.doesNotMatch(py, /#0B1B6B|#CC181E/);
+  const pdf = fs.readFileSync('js/pdf-report.js', 'utf8');
+  assert.doesNotMatch(pdf, /#0B1B6B|#CC181E/);
+  assert.doesNotMatch(pdf, /Contraportada 16:9/);
+  const pptx = fs.readFileSync('js/amenazas-pptx.js', 'utf8');
+  assert.doesNotMatch(pptx, /#0B1B6B|#CC181E/);
 });
 
 test('PDF: soporta hasta 8 KPIs en filas balanceadas (A4 y 16:9)', () => {

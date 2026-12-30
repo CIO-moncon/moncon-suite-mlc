@@ -21,4 +21,8 @@ test('Centro 360°: sin &amp;, unidades después del número y coma decimal', ()
   assert.match(t, /2\. Emitir Aviso A2\./);
   assert.match(t, /sellos & retenes/);
   sinProblemas(textoCentro360Wa({ mh: 'MH-1' }));
+
+  const conCabecera = textoCentro360Wa({ planta: P, fecha: '2026-12-30', mh: 'MH-2210', area: 'Chancado Primario' });
+  sinProblemas(conCabecera);
+  assert.match(conCabecera, /^\*Resumen 360° · MH-2210 · Mina Los Colorados\*\n📅 30-12-2026\n/);
 });

@@ -58,9 +58,9 @@ test('el PDF toma los colores de la barra y el acento de la página', () => {
   const p = paletaDesdePagina((n) => vars[n]);
   assert.deepEqual(p.navy, [11, 37, 69]);
   assert.deepEqual(p.accent, [59, 110, 143]);
-  // Barra clara (no sirve para texto blanco): vuelve a la paleta fija.
+  // Barra clara (no sirve para texto blanco): vuelve a la paleta fija Tremor.
   const fija = paletaDesdePagina((n) => ({ '--mp-header-bg': '#ffffff' })[n]);
-  assert.deepEqual(fija.navy, [11, 27, 107]);
+  assert.deepEqual(fija.navy, [17, 24, 39]);
   // Acento muy claro: usa el color de la barra.
   const p2 = paletaDesdePagina((n) => ({ '--mp-header-bg': '#111827', '--mp-accent': '#9cc3dc' })[n]);
   assert.deepEqual(p2.accent, [17, 24, 39]);

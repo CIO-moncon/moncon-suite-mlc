@@ -10,10 +10,10 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v8';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v9';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
-import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
+import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v2';
 import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v6';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
@@ -2981,8 +2981,10 @@ function openAnalysisWhatsappReport() {
       .sort((x, y) => String(x.proximoSeg || '').localeCompare(String(y.proximoSeg || '')))
       .slice(0, 5)
       .forEach(f => {
-        L.push(`🔴 ${b(f.equipo)} · ${limpio(f.area, 'Sin área')} · ${limpio(f.componente, 'sin componente')}`);
-        L.push(`${S}Próximo control: ${f.proximoSeg ? b(fechaCL(f.proximoSeg)) : 'sin fecha'}`);
+        const titCrit = [limpio(f.componente, ''), limpio(f.modoFalla || f.tecnica, '')].filter(Boolean).join(' · ') || 'sin componente';
+        L.push(`🔴 ${b(f.equipo)} · ${limpio(f.area, 'Sin área')}`);
+        L.push(`${S}Título: ${titCrit}`);
+        if (limpio(f.aviso, '')) L.push(`${S}Aviso SAP: ${limpio(f.aviso)}`);
       });
   }
 
