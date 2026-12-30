@@ -8,7 +8,17 @@
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { construirIndiceEquipos, buscarEquipos, urlCentro360 } from './buscador-equipos.js?v=2026-12-28c';
+// Buscador 360° (MiniSearch, ~19 KB gzip): se descarga al enfocar o tocar el buscador, no al abrir el portal.
+let buscador = null;
+let cargaBuscador = null;
+function cargarBuscador() {
+  if (!cargaBuscador) {
+    cargaBuscador = import('./buscador-equipos.js?v=2026-12-28c')
+      .then((m) => { buscador = m; return m; })
+      .catch((e) => { cargaBuscador = null; throw e; });
+  }
+  return cargaBuscador;
+}
 import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-30v1';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
@@ -28,9 +38,9 @@ const data = {
 
 // Índice de búsqueda: equipos_resumen_v1 (en vivo) + catálogo de planta.
 let indiceCache = null;
-function indiceEquipos() {
+function indiceEquipos(b) {
   if (!indiceCache) {
-    indiceCache = construirIndiceEquipos({
+    indiceCache = b.construirIndiceEquipos({
       equiposResumen: data.resumen,
       catalogo: CONFIG_PLANTA.areaPorEquipo || {},
       activos: data.activos
@@ -134,16 +144,24 @@ function mountPortalWidgets() {
       input.removeAttribute('aria-activedescendant');
     }
   };
-  const abrir = (mh) => {
-    const url = urlCentro360(mh);
+  const abrir = async (mh) => {
+    const url = (buscador || await cargarBuscador()).urlCentro360(mh);
     if (!url) return;
     cerrar();
     input.value = mh;
     window.location.href = url;
   };
 
-  input.addEventListener('input', debounce(() => {
-    opciones = buscarEquipos(indiceEquipos(), input.value, 10);
+  input.addEventListener('focus', () => { cargarBuscador().catch(() => {}); }, { once: true });
+  input.addEventListener('pointerdown', () => { cargarBuscador().catch(() => {}); }, { once: true });
+  input.addEventListener('input', debounce(async () => {
+    let b;
+    try { b = buscador || await cargarBuscador(); } catch (err) {
+      if (estado) estado.textContent = 'No se pudo cargar el buscador; revisa la conexión.';
+      console.warn('Buscador 360°:', err);
+      return;
+    }
+    opciones = b.buscarEquipos(indiceEquipos(b), input.value, 10);
     if (!opciones.length) {
       results.innerHTML = '';
       cerrar();
@@ -186,8 +204,10 @@ function mountPortalWidgets() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (abierta && activa >= 0) { abrir(opciones[activa].mh); return; }
-      const directo = buscarEquipos(indiceEquipos(), input.value, 1)[0];
-      if (directo) abrir(directo.mh);
+      cargarBuscador().then((b) => {
+        const directo = b.buscarEquipos(indiceEquipos(b), input.value, 1)[0];
+        if (directo) abrir(directo.mh);
+      }).catch(() => {});
     } else if (e.key === 'Escape') {
       if (abierta) { e.preventDefault(); cerrar(); }
     }

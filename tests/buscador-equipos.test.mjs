@@ -68,7 +68,10 @@ test('navega al Centro 360° del equipo con el código normalizado', () => {
 
 test('el portal usa el índice, es un combobox accesible y MiniSearch es MIT local', () => {
   const src = fs.readFileSync(new URL('../js/portal-moncon-pro.js', import.meta.url), 'utf8');
-  assert.match(src, /from '\.\/buscador-equipos\.js\?v=/);
+  // velocidad 2: MiniSearch se descarga al enfocar o tocar el buscador (import dinámico)
+  assert.match(src, /import\('\.\/buscador-equipos\.js\?v=/);
+  assert.doesNotMatch(src, /from '\.\/buscador-equipos\.js/);
+  assert.match(src, /addEventListener\('focus', \(\) => \{ cargarBuscador\(\)/);
   assert.match(src, /role="combobox"/);
   assert.match(src, /aria-activedescendant/);
   for (const k of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) assert.ok(src.includes(`'${k}'`), k);

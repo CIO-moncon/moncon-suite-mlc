@@ -12,7 +12,7 @@ import { db, auth, ref, onValue, update } from './firebase-config.js';
 import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-30v1';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
 import { nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { analizarEspectroConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
 import { generarMarcadoresEspectro } from './espectros-frecuencias.js?v=2026-12-18a';

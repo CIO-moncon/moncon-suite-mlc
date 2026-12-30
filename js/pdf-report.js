@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-28e';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v2';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,6 +27,7 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -276,18 +277,9 @@ function avisarImagen(caption, err) {
   try { console.warn(`[pdf-report] No se pudo insertar la imagen${caption ? ` "${caption}"` : ''}:`, err && err.message ? err.message : err); } catch (_) {}
 }
 
-// Identidad de la faena activa (js/config-planta.js): para llevar la suite a otra
-// planta se edita sólo config-planta.js; el motor no repite nombres a mano.
-export function identidadPdf() {
-  const id = (CONFIG_PLANTA && CONFIG_PLANTA.identidad) || {};
-  return { organizacion: id.organizacion || '', planta: id.planta || id.faena || '' };
-}
-
-/** Subtítulo común: "<organización> · <planta> · <complementos>". */
-export function subtituloPdf(...extras) {
-  const { organizacion, planta } = identidadPdf();
-  return [organizacion, planta, ...extras].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
-}
+// Identidad y subtítulo: una sola implementación en js/pdf-diferido.js (la usan las
+// páginas sin cargar este motor); se reexportan para los que importan de aquí.
+export { identidadPdf, subtituloPdf };
 
 // Fecha de emisión en formato común dd-mm-aaaa y hora de Chile (js/formato-cl.js).
 export function stampOf(date) {
