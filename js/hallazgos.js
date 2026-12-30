@@ -14,7 +14,7 @@ import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoleti
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v3';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v4';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';

@@ -234,7 +234,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
   return {
     title: 'Registro de hallazgos',
     subtitle: rango ? `${rango.texto} · ${textoEstado}` : `Todos los hallazgos · ${textoEstado}`,
-    reference: referenciaPdf('HAL', fechaDeIso(hoy) || new Date()),
+    reference: referenciaPdf('HAL', /** @type {any} */ (hoy)),
     status: criticos > 0
       ? { text: criticos === 1 ? '1 CRÍTICO ACTIVO' : `${criticos} CRÍTICOS ACTIVOS`, tone: 'critical' }
       : { text: 'SIN CRÍTICOS ACTIVOS', tone: 'normal' },
@@ -820,7 +820,7 @@ export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
     organizacion,
     ubicacion,
     responsable,
-    reference: referenciaPdf('HAL', fechaDeIso(hoy) || new Date()),
+    reference: referenciaPdf('HAL', /** @type {any} */ (hoy)),
     semanaPms: pms.code,
     periodoTexto,
     fechaEmisionCL: fechaCL(hoy),
