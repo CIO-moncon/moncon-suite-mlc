@@ -48,5 +48,8 @@ test('hallazgos.js: el PDF busca el original local antes de descargar las fotos'
   const src = fs.readFileSync(new URL('../js/hallazgos.js', import.meta.url), 'utf8');
   assert.match(src, /await usarOriginalesLocalesPdf\(plan\.items, 'fuente', 'localId'\)/);
   assert.match(src, /await usarOriginalesLocalesPdf\(tarjetasConFoto, 'fotoUrl', 'fotoLocalId'\)/);
-  assert.match(src, /fetch\(src, \{ signal: ctrl\.signal, mode: 'cors' \}\)/);
+  // la descarga (CORS → canvas → dataURL) vive en pdf-fotos.js, compartida con Seguridad
+  assert.match(src, /from '\.\/pdf-fotos\.js\?v=/);
+  const fotos = fs.readFileSync(new URL('../js/pdf-fotos.js', import.meta.url), 'utf8');
+  assert.match(fotos, /fetch\(src, \{ signal: ctrl\.signal, mode: 'cors' \}\)/);
 });

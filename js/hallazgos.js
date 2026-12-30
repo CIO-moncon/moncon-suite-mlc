@@ -14,7 +14,8 @@ import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.j
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v1';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v2';
+import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { miniaturaBajoLimite } from './terreno-media-core.js?v=2026-12-30v2';
@@ -2651,69 +2652,6 @@ function exportPdfReport() {
   }
   pintarListaPdf();
   document.getElementById('pdfSelModal').classList.remove('hidden');
-}
-
-// Foto → JPEG recortado y achicado (cover-fit), para que el PDF pese poco y sin deformar.
-async function fotoAJpegPdf(src, anchoPx, ratio = 0.75) {
-  let fuente;
-  if (/^data:/i.test(src)) {
-    fuente = await new Promise((resolve, reject) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = reject;
-      im.src = src;
-    });
-  } else {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 15000);
-    try {
-      const resp = await fetch(src, { signal: ctrl.signal, mode: 'cors' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      fuente = await createImageBitmap(await resp.blob());
-    } finally {
-      clearTimeout(t);
-    }
-  }
-  const w0 = fuente.naturalWidth || fuente.width;
-  const h0 = fuente.naturalHeight || fuente.height;
-  if (!w0 || !h0) throw new Error('imagen vacía');
-  const W = anchoPx;
-  const H = Math.round(anchoPx * ratio);
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const esc = Math.max(W / w0, H / h0);
-  ctx.drawImage(fuente, (W - w0 * esc) / 2, (H - h0 * esc) / 2, w0 * esc, h0 * esc);
-  if (typeof fuente.close === 'function') fuente.close();
-  return canvas.toDataURL('image/jpeg', 0.76);
-}
-
-// Adjuntos de Terreno cuyo original quedó solo en el teléfono que los capturó: si este
-// equipo es ese teléfono, el PDF usa el original (blob:) en vez de la miniatura ≤ 30 KB.
-async function usarOriginalesLocalesPdf(items, campoFuente, campoId) {
-  if (!items.some((it) => it[campoId])) return;
-  try {
-    const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v3');
-    for (const it of items) {
-      if (it[campoId]) it[campoFuente] = await srcCompleto({ id: it[campoId], originalLocal: true, url: it[campoFuente] });
-    }
-  } catch {
-    // sin IndexedDB: queda la miniatura
-  }
-}
-
-async function cargarFotosPdf(items, anchoPx, ratio = 0.75) {
-  const out = items.map((it) => ({ caption: it.caption, tone: it.tono, dataUrl: null }));
-  let i = 0;
-  const trabajador = async () => {
-    while (i < items.length) {
-      const k = i++;
-      try { out[k].dataUrl = await fotoAJpegPdf(items[k].fuente, anchoPx, ratio); } catch (err) { console.warn('Foto para PDF:', err); }
-    }
-  };
-  await Promise.all([trabajador(), trabajador(), trabajador(), trabajador()]);
-  return out;
 }
 
 async function generarPdfSeleccion() {

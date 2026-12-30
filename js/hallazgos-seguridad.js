@@ -13,6 +13,8 @@ import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-30v2';
+import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 
 const NODE_SEGURIDAD = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.seguridadTerreno) || 'moncon_seguridad_v1';
 const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
@@ -365,18 +367,14 @@ async function exportarPdfSeguridad() {
   const medios = abiertos.filter((r) => String(r.riesgo || 'MEDIO').toUpperCase() === 'MEDIO').length;
   const cerrados = visibles.length - abiertos.length;
 
-  const galleryItems = [];
-  visibles.forEach((r) => {
-    const fotos = extraerFotos(r).slice(0, 2);
-    fotos.forEach((f) => {
-      if (galleryItems.length < 24) {
-        galleryItems.push({
-          src: f.full,
-          caption: `${r.area || ''} · ${r.lugar || ''} (${r.fecha || ''}) — ${r.riesgo || 'MEDIO'}`
-        });
-      }
-    });
-  });
+  // jsPDF solo dibuja dataURL: cada foto se baja antes (derivado de Cloudinary para
+  // PDF, original local si quedó en este teléfono, si no la miniatura guardada).
+  const btnPdf = $('btnSeguridadPdf');
+  if (btnPdf) btnPdf.disabled = true;
+  const plan = planFotosSeguridad(visibles);
+  await usarOriginalesLocalesPdf(plan.items, 'fuente', 'localId');
+  const galleryItems = plan.items.length ? await cargarFotosPdf(plan.items, 820, 0.75) : [];
+  const fallidas = galleryItems.filter((it) => !it.dataUrl).length;
 
   const sections = [
     {
@@ -400,7 +398,12 @@ async function exportarPdfSeguridad() {
   if (galleryItems.length) {
     sections.push({
       heading: 'Evidencia fotográfica de Seguridad',
-      gallery: { columns: 2, ratio: 0.75, items: galleryItems }
+      gallery: {
+        columns: plan.columnas,
+        ratio: 0.75,
+        items: galleryItems,
+        ...(fallidas ? { note: `${fallidas} foto(s) no se pudieron cargar (sin conexión o enlace vencido).` } : {})
+      }
     });
   }
 
@@ -420,6 +423,8 @@ async function exportarPdfSeguridad() {
     });
   } catch (err) {
     notify(`No se pudo generar el PDF de Seguridad: ${err.message || err}`, 'error');
+  } finally {
+    if (btnPdf) btnPdf.disabled = false;
   }
 }
 

@@ -312,6 +312,43 @@ export function planFotos(lista) {
   return { columnas, porHallazgo, items, conFoto: n, recortadas: items.length >= MAX_FOTOS_PDF };
 }
 
+// Galería del PDF de Seguridad (moncon_seguridad_v1): mismo tope que antes (24 fotos,
+// 2 por reporte) y 2 por fila, así que va el derivado grande de Cloudinary (w_1024);
+// con 4 o más por fila iría el chico (w_400), igual que planFotos.
+export const MAX_FOTOS_SEGURIDAD = 24;
+
+/**
+ * Fotos de los reportes de Seguridad para el PDF, con la misma regla que Hallazgos
+ * (fotosDeHallazgo): original de Cloudinary transformado; adjunto cuyo original quedó
+ * solo en el teléfono → `localId` (srcCompleto); si no, la miniatura/Base64 guardada.
+ * La RTDB puede traer `adjuntos` como objeto (claves push): se normaliza a lista.
+ * @param {any[]} lista reportes visibles
+ * @param {{columnas?:number, porReporte?:number}} [op]
+ * @returns {{columnas:number, items:{id:any, fuente:string, localId?:string, caption:string}[]}}
+ */
+export function planFotosSeguridad(lista, op = {}) {
+  const columnas = op.columnas || 2;
+  const porReporte = op.porReporte || 2;
+  const items = [];
+  (Array.isArray(lista) ? lista : []).forEach((r) => {
+    if (!r) return;
+    const adj = r.adjuntos ? (Array.isArray(r.adjuntos) ? r.adjuntos : Object.values(r.adjuntos)) : [];
+    const fotos = fotosDeHallazgo({ adjuntos: adj, foto: r.foto })
+      .filter((foto) => /^(https?:|data:image\/)/i.test(String(foto.grande || '')))
+      .slice(0, porReporte);
+    fotos.forEach((foto) => {
+      if (items.length >= MAX_FOTOS_SEGURIDAD) return;
+      items.push({
+        id: r.id,
+        fuente: columnas >= 4 ? foto.chica : foto.grande,
+        ...(foto.localId ? { localId: foto.localId } : {}),
+        caption: `${r.area || ''} · ${r.lugar || ''} (${r.fecha || ''}) — ${r.riesgo || 'MEDIO'}`
+      });
+    });
+  });
+  return { columnas, items };
+}
+
 // ---------------------------------------------------------------------------
 // Presentación visual 16:9 de hallazgos (tarjetas con foto por fecha)
 // ---------------------------------------------------------------------------

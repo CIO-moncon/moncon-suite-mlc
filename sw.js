@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-30r126';
+const CACHE_VERSION = 'moncon-suite-v2026-12-30r127';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -84,10 +84,10 @@ const APP_SHELL_URLS = [
   './js/forma-onda-diagnostico.js?v=2026-12-28c',
   './js/forma-onda-lectores.js?v=2026-12-26a',
   './js/forma-onda-ui.js?v=2026-12-30v1',
-  './js/hallazgos-pdf-core.js?v=2026-12-30v1',
-  './js/hallazgos-seguridad.js?v=2026-12-30v5',
+  './js/hallazgos-pdf-core.js?v=2026-12-30v2',
+  './js/hallazgos-seguridad.js?v=2026-12-30v6',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v4',
-  './js/hallazgos.js?v=2026-12-30v9',
+  './js/hallazgos.js?v=2026-12-30v10',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-28a',
@@ -117,6 +117,7 @@ const APP_SHELL_URLS = [
   './js/pancha-propuestas.js?v=2026-12-30v2',
   './js/paradas.js?v=2026-12-30v5',
   './js/pdf-diferido.js?v=2026-12-30v4',
+  './js/pdf-fotos.js?v=2026-12-30v1',
   './js/pdf-report.js?v=2026-12-30v4',
   './js/portal-clima-reloj.js?v=2026-12-30v1',
   './js/portal-controlador.js?v=2026-12-30v5',
