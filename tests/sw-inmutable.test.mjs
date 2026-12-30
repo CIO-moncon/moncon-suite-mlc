@@ -78,3 +78,32 @@ test('fetch de un trozo con hash: caché primero, sin red si ya está', async ()
   assert.equal(res.viejo, true);
   assert.deepEqual(sw.pedidos, []);
 });
+
+test('install pide cada URL con cache: reload (salta la caché HTTP del navegador)', () => {
+  const modos = [];
+  const src = swSrc.slice(swSrc.indexOf("self.addEventListener('install'"), swSrc.indexOf("self.addEventListener('message'"));
+  for (const m of src.matchAll(/\.add\(([^;]+)\);/g)) modos.push(m[1]);
+  assert.ok(modos.length >= 2);
+  for (const m of modos) assert.match(m, /new Request\(url, \{ cache: 'reload' \}\)/);
+});
+
+test("fetch de un módulo con ?v=: caché primero, sin red si ya está; si no está, red y se guarda", async () => {
+  const conV = `${ORIGEN}/js/ui.js?v=2026-12-30v2`;
+  const sw = cargarSw({ cachesIniciales: { 'moncon-suite-v2026-12-30r121': [conV] } });
+  let p; sw.handlers.fetch({ request: { url: conV, method: 'GET', mode: 'cors' }, respondWith: (x) => { p = x; } });
+  assert.equal((await p).viejo, true);
+  assert.deepEqual(sw.pedidos, [], 'con ?v= no se revalida contra la red');
+  const nueva = `${ORIGEN}/js/ui.js?v=2026-12-30v3`;
+  sw.handlers.fetch({ request: { url: nueva, method: 'GET', mode: 'cors' }, respondWith: (x) => { p = x; } });
+  const res = await p;
+  assert.equal(res.ok, true);
+  assert.deepEqual(sw.pedidos, [nueva], 'una ?v= nueva es una URL nueva: va a la red');
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.ok(sw.almacen.get(sw.version).has(nueva), 'y queda en la caché de la versión');
+});
+
+test('fetch de un módulo con ?v= sin red y sin copia: 503, no rompe', async () => {
+  const sw = cargarSw({ red: async () => { throw new Error('sin red'); } });
+  let p; sw.handlers.fetch({ request: { url: `${ORIGEN}/js/x.js?v=1`, method: 'GET', mode: 'cors' }, respondWith: (x) => { p = x; } });
+  assert.equal((await p).status, 503);
+});

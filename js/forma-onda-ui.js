@@ -15,7 +15,7 @@ import { analizarFormaOnda, generarSenalSintetica, TIPOS_SINTETICOS, reducirMinM
 import { guardarSenal, listarSenales, leerSenal, borrarSenal } from './forma-onda-almacen.js?v=2026-12-26a';
 import { diagnosticoFormaOnda, crearHerramientaFormaOnda } from './forma-onda-diagnostico.js?v=2026-12-28c';
 
-const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-27a';
+const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-30v1';
 const $ = (id) => document.getElementById(id);
 const estado = { canales: [], senal: null, resultado: null, opciones: null, diag: null, worker: null, pedido: 0, pintado: 0 };
 let baseRod = null;

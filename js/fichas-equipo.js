@@ -13,7 +13,7 @@ import { db, ref, onValue, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v1';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
-import { subirConRespaldo, prepararFotoFicha } from './fichas-fotos.js?v=2026-12-27b';
+import { subirConRespaldo, prepararFotoFicha } from './fichas-fotos.js?v=2026-12-30v1';
 import { metaFoto, cambiosFotoFicha, contarFotos, origenFotoFicha } from './fichas-fotos-core.js?v=2026-12-28c';
 import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import {

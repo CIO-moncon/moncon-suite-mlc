@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-30r120';
+const CACHE_VERSION = 'moncon-suite-v2026-12-30r121';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -20,11 +20,11 @@ const APP_SHELL_URLS = [
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
   './css/tremor.css?v=2026-12-29t16',
   './js/tema-tremor.js?v=2026-12-28b',
-  './js/tremor/analisis-aceite-ui.js?v=2026-12-27t1',
+  './js/tremor/analisis-aceite-ui.js?v=2026-12-30v1',
   './js/tremor/arbol.js?v=2026-12-27t1',
   './js/tremor/biblioteca-ui.js?v=2026-12-27t1',
   './js/tremor/centro-operaciones-ui.js?v=2026-12-27t1',
-  './js/tremor/ciclos-ui.js?v=2026-12-27t1',
+  './js/tremor/ciclos-ui.js?v=2026-12-30v1',
   './js/tremor/comunes-D-6FOPeU.js',
   './js/tremor/confiabilidad-ui.js?v=2026-12-27t1',
   './js/tremor/control-sap-ui.js?v=2026-12-29t1',
@@ -35,9 +35,9 @@ const APP_SHELL_URLS = [
   './js/tremor/importar-ui.js?v=2026-12-28t1',
   './js/tremor/informes-om-ui.js?v=2026-12-27t1',
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
-  './js/tremor/mediciones.js?v=2026-12-27t3',
+  './js/tremor/mediciones.js?v=2026-12-30v1',
   './js/tremor/paradas-ui.js?v=2026-12-27t1',
-  './js/tremor/portal.js?v=2026-12-30v2',
+  './js/tremor/portal.js?v=2026-12-30v3',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -47,10 +47,10 @@ const APP_SHELL_URLS = [
   './js/aceite-ocr.js?v=2026-12-18a',
   './js/aceite-pdf.js?v=2026-12-30v1',
   './js/alarmas-isa18.js?v=2026-12-28c',
-  './js/amenazas-semanal-core.js?v=2026-12-29b',
+  './js/amenazas-semanal-core.js?v=2026-12-30v1',
   './js/analisis-aceite.js?v=2026-12-30v3',
-  './js/arbol-activos-core.js?v=2026-12-26a',
-  './js/arbol-activos.js?v=2026-12-30v1',
+  './js/arbol-activos-core.js?v=2026-12-30v1',
+  './js/arbol-activos.js?v=2026-12-30v2',
   './js/archivos-subidos.js?v=2026-12-28c',
   './js/biblioteca-componentes-ui.js?v=2026-12-27tw4',
   './js/biblioteca-componentes.js?v=2026-12-20b',
@@ -58,50 +58,50 @@ const APP_SHELL_URLS = [
   './js/biblioteca-rodamientos-dimensiones.js?v=2026-12-20a',
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
-  './js/centro-operaciones.js?v=2026-12-30v3',
+  './js/centro-operaciones.js?v=2026-12-30v4',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-28b',
   './js/ciclos-seguimientos-core.js?v=2026-12-28a',
   './js/ciclos-seguimientos.js?v=2026-12-28a',
   './js/ciclos-tracker.js?v=2026-12-20a',
-  './js/ciclos.js?v=2026-12-30v3',
+  './js/ciclos.js?v=2026-12-30v4',
   './js/confiabilidad-detenciones.js?v=2026-12-26a',
   './js/confiabilidad.js?v=2026-12-30v3',
-  './js/control-sap.js?v=2026-12-30v3',
+  './js/control-sap.js?v=2026-12-30v4',
   './js/cursor-sync.js?v=2026-12-20a',
-  './js/diagnostico-espectral-ui.js?v=2026-12-27tw4',
+  './js/diagnostico-espectral-ui.js?v=2026-12-30v1',
   './js/diagnostico-espectral.js?v=2026-12-26d',
   './js/dynamox-prueba-ejemplo.js?v=2026-12-22a',
-  './js/dynamox-prueba.js?v=2026-12-30v2',
-  './js/dynamox-tendencias-core.js?v=2026-12-26dy',
+  './js/dynamox-prueba.js?v=2026-12-30v3',
+  './js/dynamox-tendencias-core.js?v=2026-12-30v1',
   './js/dynamox.js?v=2026-12-30v3',
   './js/espectros-frecuencias.js?v=2026-12-18a',
   './js/espectros-ia.js?v=2026-12-30v3',
-  './js/fichas-equipo.js?v=2026-12-30v2',
+  './js/fichas-equipo.js?v=2026-12-30v3',
   './js/filas-por-tandas.js?v=2026-12-22a',
   './js/firma-inspector.js?v=2026-12-30v1',
   './js/forma-onda-almacen.js?v=2026-12-26a',
   './js/forma-onda-diagnostico.js?v=2026-12-28c',
   './js/forma-onda-lectores.js?v=2026-12-26a',
-  './js/forma-onda-ui.js?v=2026-12-27tw6',
+  './js/forma-onda-ui.js?v=2026-12-30v1',
   './js/hallazgos-pdf-core.js?v=2026-12-28a',
   './js/hallazgos-seguridad.js?v=2026-12-30v3',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v2',
-  './js/hallazgos.js?v=2026-12-30v4',
+  './js/hallazgos.js?v=2026-12-30v5',
   './js/historial-contador-core.js?v=2026-12-26a',
-  './js/historial-contador.js?v=2026-12-26a',
+  './js/historial-contador.js?v=2026-12-30v1',
   './js/import-actualizacion-core.js?v=2026-12-28a',
   './js/import-incremental.js?v=2026-12-30v1',
   './js/import-ui.js?v=2026-12-30v1',
   './js/importar-cola.js?v=2026-12-28f',
   './js/importar-detector.js?v=2026-12-28c',
-  './js/importar-tendencias.js?v=2026-12-30v2',
-  './js/importar.js?v=2026-12-30v2',
+  './js/importar-tendencias.js?v=2026-12-30v3',
+  './js/importar.js?v=2026-12-30v3',
   './js/informe-gestion-core.js?v=2026-12-26a',
   './js/informe-gestion.js?v=2026-12-30v2',
   './js/informe-mensual.js?v=2026-12-26r34',
   './js/informes-om-core.js?v=2026-12-28c',
-  './js/informes-om.js?v=2026-12-30v3',
+  './js/informes-om.js?v=2026-12-30v4',
   './js/intervenciones-core.js?v=2026-12-28a',
   './js/intervenciones-ui.js?v=2026-12-28a',
   './js/kpi-tendencia-portal.js?v=2026-12-29a',
@@ -113,15 +113,15 @@ const APP_SHELL_URLS = [
   './js/moncon-cbm-kit.js',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-30v2',
-  './js/pancha-admin.js?v=2026-12-27tw5',
+  './js/pancha-admin.js?v=2026-12-30v1',
   './js/pancha-propuestas.js?v=2026-12-30v1',
-  './js/paradas.js?v=2026-12-30v3',
+  './js/paradas.js?v=2026-12-30v4',
   './js/pdf-diferido.js?v=2026-12-30v3',
   './js/pdf-report.js?v=2026-12-30v3',
   './js/portal-clima-reloj.js?v=2026-12-28c',
-  './js/portal-controlador.js?v=2026-12-30v3',
-  './js/portal-heatmap-core.js?v=2026-12-26r31',
-  './js/portal-heatmap.js?v=2026-12-30v1',
+  './js/portal-controlador.js?v=2026-12-30v4',
+  './js/portal-heatmap-core.js?v=2026-12-30v1',
+  './js/portal-heatmap.js?v=2026-12-30v2',
   './js/portal-moncon-pro.js?v=2026-12-30v2',
   './js/presentacion-semanal-core.js?v=2026-12-26a',
   './js/presentacion-semanal.js?v=2026-12-30v1',
@@ -136,7 +136,7 @@ const APP_SHELL_URLS = [
   './js/visor-fotos.js?v=2026-12-30v1',
   './js/workers/excel-import.worker.js?v=2026-12-28a',
   './js/workers/forma-onda-core.js?v=2026-12-28c',
-  './js/workers/forma-onda.worker.js?v=2026-12-27a',
+  './js/workers/forma-onda.worker.js?v=2026-12-30v1',
   './js/workers/libro-excel.worker.js?v=2026-12-26ax',
   // tremor:precarga:fin
   './index.html',
@@ -174,20 +174,20 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-29a',
   './js/auth.js?v=2026-12-28c',
-  './js/ui.js?v=2026-12-30v1',
+  './js/ui.js?v=2026-12-30v2',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/tailwind.min.css?v=2026-12-29tw17',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-30v2',
+  './js/terreno.js?v=2026-12-30v3',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
-  './js/pancha-widget.js?v=2026-12-30v1',
+  './js/pancha-widget.js?v=2026-12-30v2',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-30v1',
-  './js/terreno-media.js?v=2026-12-22m',
-  './js/terreno-sync.js?v=2026-12-30v1',
+  './js/terreno-media.js?v=2026-12-30v1',
+  './js/terreno-sync.js?v=2026-12-30v2',
   './js/terreno-media-core.js?v=2026-12-30v1',
   './js/terreno-originales.js?v=2026-12-30v2',
   './js/termografia-universal.js?v=2026-12-26r31',
@@ -196,16 +196,16 @@ const APP_SHELL_URLS = [
   './js/pancha-router.js?v=2026-12-28c',
   './js/pancha-chat-core.js?v=2026-12-27tw4',
   './js/storage-diferido.js?v=2026-12-22a',
-  './js/fichas-fotos.js?v=2026-12-27b',
+  './js/fichas-fotos.js?v=2026-12-30v1',
   './js/fichas-fotos-core.js?v=2026-12-28c',
-  './js/ciclos-sync.js?v=2026-12-28c',
+  './js/ciclos-sync.js?v=2026-12-30v1',
   './js/umbrales-norma.js?v=2026-12-26r31',
   './js/faenas/mlc.js?v=2026-12-22g',
   './js/faenas/plantilla-nueva-faena.js?v=2026-12-22g',
   './js/pancha-especialistas.js?v=2026-12-28a',
   './js/semana-pms.js?v=2026-12-26a',
   './js/import-incremental-core.js?v=2026-12-28c',
-  './js/ciclos-indice.js?v=2026-12-26ez',
+  './js/ciclos-indice.js?v=2026-12-30v1',
   './js/faenas/mlc-equipos.js?v=2026-12-22g',
   './js/dynamox-core.js?v=2026-12-28c',
   './js/fechas-excel.js?v=2026-12-26by',
@@ -214,28 +214,28 @@ const APP_SHELL_URLS = [
   './js/formato-cl.js?v=2026-12-28c',
   './js/vendor-loader.js?v=2026-12-30v1',
   './js/detenciones-equipo.js?v=2026-12-26d',
-  './js/reportes-wa.js?v=2026-12-26d',
+  './js/reportes-wa.js?v=2026-12-30v1',
   // Chat de PanchItA con herramientas (se cargan al primer mensaje)
   './js/pancha-contexto.js?v=2026-12-26a',
   './js/pancha-acciones.js?v=2026-12-26a',
   './js/pancha-agente-chat.js?v=2026-12-26a',
   './js/pancha-rtdb-chat.js?v=2026-12-28c',
-  './js/pancha-herramientas-chat.js?v=2026-12-30v1',
+  './js/pancha-herramientas-chat.js?v=2026-12-30v2',
   './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
-  './js/centro-360-core.js?v=2026-12-27tw4',
-  './js/kpis-compartidos-core.js?v=2026-12-26e',
-  './js/cruce-ciclos-sap.js?v=2026-12-26r31',
-  './js/paradas-core.js?v=2026-12-26r42',
+  './js/centro-360-core.js?v=2026-12-30v1',
+  './js/kpis-compartidos-core.js?v=2026-12-30v1',
+  './js/cruce-ciclos-sap.js?v=2026-12-30v1',
+  './js/paradas-core.js?v=2026-12-30v1',
   './js/confiabilidad-core.js?v=2026-12-28c',
   './js/fichas-equipo-core.js?v=2026-12-28c',
   './js/limites-equipo-core.js?v=2026-12-26b',
-  './js/decision-rul.js?v=2026-12-26r14',
+  './js/decision-rul.js?v=2026-12-30v1',
   './js/anomalia-dynamox.js?v=2026-12-27tw4',
   './js/rtdb-lectura-core.js?v=2026-12-30v1',
   './js/buscador-equipos.js?v=2026-12-28c',
   // Bajo demanda (velocidad 2): el portal importa el generador PPTX al pedirlo; se
   // precarga igual para que el PowerPoint funcione sin red.
-  './js/amenazas-pptx.js?v=2026-12-30v1',
+  './js/amenazas-pptx.js?v=2026-12-30v2',
   './js/indice-salud.js?v=2026-12-26r34',
   './js/equipos-maestro.js?v=2026-12-26r31',
   './js/vendor/minisearch.js?v=7.2.0'
@@ -279,10 +279,12 @@ const esInmutable = (url) => url.origin === self.location.origin && RUTAS_INMUTA
 self.addEventListener('install', (event) => {
   event.waitUntil(Promise.all([caches.open(CACHE_VERSION), caches.open(INMUTABLE_CACHE)])
     .then(([cache, inmutable]) => Promise.allSettled(APP_SHELL_URLS.map(async (url) => {
-      if (!esInmutable(new URL(url, BASE_SW))) return cache.add(url);
+      // cache: 'reload' salta la caché HTTP del navegador: la precarga de una versión nueva
+      // nunca guarda una copia vieja que el servidor (o un proxy) haya dejado en disco.
+      if (!esInmutable(new URL(url, BASE_SW))) return cache.add(new Request(url, { cache: 'reload' }));
       // Ya guardado por una versión anterior: mismo nombre = mismo contenido, no se descarga.
       if (await inmutable.match(url)) return undefined;
-      return inmutable.add(url);
+      return inmutable.add(new Request(url, { cache: 'reload' }));
     }))));
 });
 
@@ -352,6 +354,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Módulos propios con ?v= (./js/x.js?v=2026-12-30v1): caché primero. Cada cambio publica una
+  // ?v= nueva (scripts/version-cambia.mjs lo exige), o sea, una URL nueva que no está en caché y
+  // se pide a la red; la misma ?v= es siempre el mismo contenido. Antes se revalidaban en cada
+  // carga (~400 KB por página). La copia se guarda en la caché de la versión, que 'activate'
+  // borra al publicar: nada queda para siempre.
+  if (isSameOrigin && url.searchParams.has('v')) {
+    event.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
+        }
+        return res;
+      })).catch(() => caches.match(req).then((hit) => hit || new Response('', { status: 503, statusText: 'Offline' })))
+    );
+    return;
+  }
+
   // Librerías externas con versión en la URL: caché primero, sin volver a la red.
   if (isAllowedCdn && /\d+\.\d+\.\d+/.test(url.pathname)) {
     event.respondWith(
@@ -365,7 +385,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets estáticos y CDNs: Stale-While-Revalidate
+  // Assets estáticos sin ?v= y CDNs: Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)

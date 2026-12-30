@@ -27,7 +27,7 @@ import {
   candidatosSensor,
   lecturasDiariasTendencia,
   fusionarLecturaDiariaTendencia
-} from './dynamox-tendencias-core.js?v=2026-12-26dy';
+} from './dynamox-tendencias-core.js?v=2026-12-30v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODO_SENSORES = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';

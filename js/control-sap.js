@@ -10,12 +10,12 @@
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-30v1';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v1';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v1';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
-import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
+import { textoControlSapWa } from './reportes-wa.js?v=2026-12-30v1';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import {

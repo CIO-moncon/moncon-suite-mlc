@@ -13,14 +13,14 @@ import {
   saveCatalogCache,
   getCatalogCache
 } from './terreno-db.js?v=2026-12-30v1';
-import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-22m';
+import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-30v1';
 import {
   syncPendingQueue,
   syncSingleReport,
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-30v1';
+} from './terreno-sync.js?v=2026-12-30v2';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-30v1';
 

@@ -15,7 +15,7 @@ import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-1
 import {
   METRICAS_TENDENCIA, leerCsvTendencia, sugerirMetrica, pistasDelNombre, candidatosSensor,
   lecturasDiariasTendencia, nombreArchivoListo
-} from './dynamox-tendencias-core.js?v=2026-12-26dy';
+} from './dynamox-tendencias-core.js?v=2026-12-30v1';
 import { EJEMPLO_MH3304_CSV, EJEMPLO_MH3304_NOMBRE } from './dynamox-prueba-ejemplo.js?v=2026-12-22a';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
