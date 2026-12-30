@@ -397,8 +397,11 @@ export function openTerrenoMediaModal(finding) {
         const tag = p.etiqueta
           ? `<div class="px-2.5 py-1 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold border-b border-gray-200 dark:border-gray-800"><i class="fa-solid fa-id-card mr-1"></i>${escapeHtml(p.etiqueta)}</div>`
           : '';
+        const local = p.originalLocal === true && p.id
+          ? ` data-original-local="${escapeHtml(p.id)}"${p.tipoOriginal === 'video' ? ' data-tipo-original="video"' : ''}`
+          : '';
         html += `
-          <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="block rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 hover:border-blue-500 transition">
+          <a href="${escapeHtml(p.url)}"${local} target="_blank" rel="noopener" class="block rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 hover:border-blue-500 transition">
             ${tag}
             <img src="${escapeHtml(p.url)}" loading="lazy" alt="${escapeHtml(p.etiqueta || 'Foto ' + (i + 1))}" class="w-full max-h-80 object-contain bg-black" />
           </a>
@@ -413,6 +416,10 @@ export function openTerrenoMediaModal(finding) {
   }
 
   body.innerHTML = html;
+  // Adjuntos de Plan Spark: si el original está en este teléfono, se muestra ese
+  if (body.querySelector('[data-original-local]')) {
+    import('./terreno-originales.js?v=2026-12-30v2').then((m) => m.mejorarVistaConOriginales(body)).catch(() => {});
+  }
 
   const saveAvoidedBtn = document.getElementById('tmAvoidedSave');
   if (saveAvoidedBtn && finding.id) {

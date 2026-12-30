@@ -169,7 +169,8 @@ test('cableado: terreno-sync copia tras escribir el hallazgo y antes de borrar l
   const sync = leer('js/terreno-sync.js');
   const iSet = sync.indexOf('await set(ref(db, `${NODE_HALLAZGOS}/${cleanId}`)');
   const iCopia = sync.indexOf('await copiarPlacasAFichaSinBloquear(report, cleanId, mediaRecords)');
-  const iBorra = sync.indexOf('await deleteMediaByReport(report.id)');
+  // Plan Spark: liberarMediaEnviada borra lo subido a la nube y conserva los originales locales
+  const iBorra = sync.indexOf('await liberarMediaEnviada(report, uploadedMedia, NODE_HALLAZGOS, cleanId)');
   assert.ok(iSet > 0 && iCopia > iSet && iBorra > iCopia, 'orden set → copia → borrar blobs');
   const fn = sync.slice(sync.indexOf('async function copiarPlacasAFichaSinBloquear'), sync.indexOf('export async function syncSingleReport'));
   assert.match(fn, /try \{[\s\S]*guardarPlacasTerreno[\s\S]*\} catch \(err\) \{[\s\S]*return null;/);

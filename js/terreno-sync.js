@@ -7,21 +7,28 @@
 import {
   db,
   ref,
-  set
+  set,
+  get,
+  update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
 import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-27b';
 import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
+import { miniaturaBajoLimite, adjuntoMiniaturaLocal, parcheOriginalSubido } from './terreno-media-core.js?v=2026-12-30v1';
 import {
   getPendingReports,
   recoverStuckSyncingReports,
   getReport,
   updateReport,
+  listReports,
   getMediaByReport,
-  deleteMediaByReport
-} from './terreno-db.js?v=2026-12-19w';
+  deleteMediaByReport,
+  conservarMediaLocal,
+  updateMedia,
+  deleteMediaById
+} from './terreno-db.js?v=2026-12-30v1';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const NODE_SEGURIDAD = CONFIG_PLANTA.firebase.colecciones.seguridadTerreno || 'moncon_seguridad_v1';
@@ -77,73 +84,86 @@ function uploadToCloudinary(blob, fileName, resourceType, onProgress) {
 let isSyncing = false;
 let storageFalloEnSesion = false;
 const listeners = new Set();
-const LIMITE_FOTO_RTDB_BYTES = 260 * 1024;
 
+// Plan Spark / respaldo sin Cloudinary ni Storage: a la RTDB solo va una miniatura
+// JPEG ≤ 30 KB (terreno-media-core.js); la foto o el video original queda en la
+// cola local (IndexedDB) hasta que exista Cloudinary/Storage (subirOriginalesPendientes).
 async function prepararAdjuntoRtdb(m, report, reportProgress) {
-  if (m.tipo === 'image') {
-    let blobFinal = m.blob;
-    if (blobFinal && blobFinal.size > LIMITE_FOTO_RTDB_BYTES) {
-      blobFinal = await comprimirImagen(blobFinal, 960, 0.65);
-    }
-    const url = await blobToDataUrl(blobFinal);
-    let thumbUrl = url;
-    try {
-      if (m.thumbBlob) {
-        thumbUrl = await blobToDataUrl(m.thumbBlob);
-      } else if (blobFinal) {
-        const thumbBlob = await comprimirImagen(blobFinal, 260, 0.58);
-        thumbUrl = await blobToDataUrl(thumbBlob);
-      }
-    } catch {
-      thumbUrl = url;
-    }
-    if (reportProgress) reportProgress(100);
-    return {
-      tipo: 'image',
-      etiqueta: m.etiqueta || '',
-      url,
-      thumbUrl,
-      sizeBytes: blobFinal ? blobFinal.size : (m.sizeBytes || 0),
-      mimeType: 'image/jpeg'
-    };
+  const fuente = m.tipo === 'video' ? m.thumbBlob : (m.blob || m.thumbBlob);
+  let miniatura = '';
+  if (fuente) {
+    miniatura = await miniaturaBajoLimite(fuente, { comprimir: comprimirImagen, aDataUrl: blobToDataUrl });
   }
-
-  // Video en Plan Spark: si cabe dentro del límite, se guarda; si no, se guarda el poster
-  // y se avisa sin bloquear el envío del hallazgo ni de sus fotos.
-  const maxVideoBytes = Number(TERRENO_CFG.maxVideoRtdbMB || 2.2) * 1024 * 1024;
-  let posterUrl = '';
-  if (m.thumbBlob) {
-    try { posterUrl = await blobToDataUrl(m.thumbBlob); } catch { posterUrl = ''; }
-  }
-  if (m.blob && m.blob.size <= maxVideoBytes) {
-    const url = await blobToDataUrl(m.blob);
-    if (reportProgress) reportProgress(100);
-    return {
-      tipo: 'video',
-      etiqueta: m.etiqueta || '',
-      url,
-      thumbUrl: posterUrl,
-      sizeBytes: m.blob.size,
-      mimeType: m.mimeType || 'video/mp4'
-    };
-  }
-
   if (reportProgress) reportProgress(100);
-  emitChange({
-    type: 'ficha',
-    reportId: report.id,
-    nivel: 'warning',
-    mensaje: 'El video supera el tamaño para Plan Spark (2,2 MB); el reporte se envió con su imagen de portada.'
-  });
-  if (!posterUrl) return null;
-  return {
-    tipo: 'image',
-    etiqueta: m.etiqueta ? `${m.etiqueta} (video > 2,2 MB)` : 'Video sin subir (> 2,2 MB requiere Cloudinary/Storage)',
-    url: posterUrl,
-    thumbUrl: posterUrl,
-    sizeBytes: m.thumbBlob ? m.thumbBlob.size : 0,
-    mimeType: 'image/jpeg'
-  };
+  if (m.tipo === 'video') {
+    emitChange({
+      type: 'ficha',
+      reportId: report.id,
+      nivel: 'info',
+      mensaje: 'El video queda guardado en este teléfono hasta que exista Cloudinary/Storage; el reporte se envió con su imagen de portada.'
+    });
+  }
+  return adjuntoMiniaturaLocal(m, miniatura);
+}
+
+// Tras confirmar el registro en Firebase: borra de IndexedDB lo que ya está en la nube
+// y conserva los originales que solo quedaron como miniatura en la RTDB.
+async function liberarMediaEnviada(report, uploadedMedia, nodo, cleanId) {
+  const locales = uploadedMedia.filter((x) => x && x.originalLocal === true).map((x) => x.id);
+  if (!locales.length) {
+    await deleteMediaByReport(report.id);
+    report.originalesLocales = 0;
+    return;
+  }
+  report.originalesLocales = await conservarMediaLocal(report.id, locales, { nodo, registroId: cleanId });
+}
+
+function tieneCloudinary() {
+  return Boolean(TERRENO_CFG.cloudinary && TERRENO_CFG.cloudinary.cloudName && TERRENO_CFG.cloudinary.uploadPreset);
+}
+
+/**
+ * Sube a Cloudinary/Storage los originales que quedaron solo en este teléfono
+ * (Plan Spark) y cambia la miniatura del registro por la URL remota. No hace nada
+ * mientras no haya Cloudinary configurado ni modoStorage distinto de spark_free.
+ */
+export async function subirOriginalesPendientes() {
+  const hasCloudinary = tieneCloudinary();
+  const conStorage = (TERRENO_CFG.modoStorage || 'spark_free') !== 'spark_free' && !storageFalloEnSesion;
+  if (!navigator.onLine || (!hasCloudinary && !conStorage)) return 0;
+  const enviados = (await listReports()).filter((r) => r.status === 'sent' && Number(r.originalesLocales) > 0);
+  let subidos = 0;
+  for (const rep of enviados) {
+    const media = (await getMediaByReport(rep.id)).filter((m) => m.conservado && !m.sinVinculo);
+    const cleanId = sanitizeId(rep.id);
+    const nodo = (media[0] && media[0].nodo) || (rep.tipoReporte === 'SEGURIDAD' ? NODE_SEGURIDAD : NODE_HALLAZGOS);
+    if (!media.length) { rep.originalesLocales = 0; await updateReport(rep); continue; }
+    const snap = await get(ref(db, `${nodo}/${cleanId}`));
+    const registro = snap && snap.exists() ? snap.val() : null;
+    if (!registro) continue; // borrado en la web: el original se conserva en el teléfono
+    let restantes = media.length;
+    for (const m of media) {
+      try {
+        const url = hasCloudinary
+          ? await uploadToCloudinary(m.blob, m.fileName, m.tipo === 'video' ? 'video' : 'image')
+          : await uploadBlobWithProgress(`${STORAGE_ROOT}/${cleanId}/${m.fileName}`, m.blob, m.mimeType);
+        const parche = parcheOriginalSubido(registro, m.id, url);
+        if (!parche) { await updateMedia({ ...m, sinVinculo: true }); continue; }
+        await update(ref(db, `${nodo}/${cleanId}`), parche);
+        await deleteMediaById(m.id);
+        restantes -= 1;
+        subidos += 1;
+      } catch (e) {
+        console.warn('[terreno-sync] Original local sin subir:', e && e.message);
+        if (!hasCloudinary) storageFalloEnSesion = true;
+        break;
+      }
+    }
+    rep.originalesLocales = restantes;
+    await updateReport(rep);
+  }
+  if (subidos) emitChange({ type: 'originales-subidos', count: subidos });
+  return subidos;
 }
 
 export function onSyncChange(cb) {
@@ -246,8 +266,9 @@ export async function syncSingleReport(reportId) {
     const totalFiles = mediaRecords.length;
 
     const useSparkFree = (TERRENO_CFG.modoStorage || 'spark_free') === 'spark_free';
-    const hasCloudinary = Boolean(TERRENO_CFG.cloudinary && TERRENO_CFG.cloudinary.cloudName && TERRENO_CFG.cloudinary.uploadPreset);
+    const hasCloudinary = tieneCloudinary();
 
+    let respaldoLocal = null;
     for (let i = 0; i < totalFiles; i++) {
       const m = mediaRecords[i];
       const basePct = 10 + Math.round((i / Math.max(1, totalFiles)) * 75);
@@ -272,14 +293,10 @@ export async function syncSingleReport(reportId) {
           if (m.tipo === 'image') thumbUrl = url;
         } catch (cldErr) {
           console.warn('[terreno-sync] Cloudinary falló, usando respaldo comprimido en RTDB:', cldErr && cldErr.message);
-          const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
-          if (!respaldo) continue;
-          ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
+          respaldoLocal = await prepararAdjuntoRtdb(m, report, reportProgress);
         }
       } else if (useSparkFree || storageFalloEnSesion) {
-        const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
-        if (!respaldo) continue;
-        ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
+        respaldoLocal = await prepararAdjuntoRtdb(m, report, reportProgress);
       } else {
         try {
           const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;
@@ -300,12 +317,15 @@ export async function syncSingleReport(reportId) {
         } catch (stErr) {
           console.warn('[terreno-sync] Storage no disponible, usando respaldo comprimido en RTDB:', stErr && stErr.message);
           storageFalloEnSesion = true;
-          const respaldo = await prepararAdjuntoRtdb(m, report, reportProgress);
-          if (!respaldo) continue;
-          ({ tipo: tipoFinal, etiqueta: etiquetaFinal, url, thumbUrl, sizeBytes: sizeFinal, mimeType: mimeFinal } = respaldo);
+          respaldoLocal = await prepararAdjuntoRtdb(m, report, reportProgress);
         }
       }
 
+      if (respaldoLocal) {
+        uploadedMedia.push(respaldoLocal);
+        respaldoLocal = null;
+        continue;
+      }
       uploadedMedia.push({
         id: m.id,
         tipo: tipoFinal,
@@ -405,8 +425,8 @@ export async function syncSingleReport(reportId) {
     // Va antes de liberar los blobs locales; si falla, el reporte igual queda enviado.
     await copiarPlacasAFichaSinBloquear(report, cleanId, mediaRecords);
 
-    // Liberar blobs pesados de IndexedDB una vez confirmado en Firebase
-    await deleteMediaByReport(report.id);
+    // Liberar blobs ya subidos a la nube; los originales sin nube quedan en el teléfono
+    await liberarMediaEnviada(report, uploadedMedia, NODE_HALLAZGOS, cleanId);
 
     report.status = 'sent';
     report.progress = 100;
@@ -476,7 +496,7 @@ async function syncSeguridadReport(report, cleanId, uploadedMedia) {
     } catch (e) {}
   }
 
-  await deleteMediaByReport(report.id);
+  await liberarMediaEnviada(report, uploadedMedia, NODE_SEGURIDAD, cleanId);
   report.status = 'sent';
   report.progress = 100;
   report.syncedAt = Date.now();
@@ -501,6 +521,9 @@ export async function syncPendingQueue() {
       const ok = await syncSingleReport(rep.id);
       if (ok) synced++;
       else failed++;
+    }
+    if (navigator.onLine) {
+      try { await subirOriginalesPendientes(); } catch (e) { console.warn('[terreno-sync] Originales locales sin subir:', e && e.message); }
     }
   } finally {
     isSyncing = false;

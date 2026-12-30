@@ -12,7 +12,7 @@ import {
   deleteReport,
   saveCatalogCache,
   getCatalogCache
-} from './terreno-db.js?v=2026-12-19w';
+} from './terreno-db.js?v=2026-12-30v1';
 import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-22m';
 import {
   syncPendingQueue,
@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-29b';
+} from './terreno-sync.js?v=2026-12-30v1';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
 
@@ -807,6 +807,10 @@ async function renderQueue() {
     const errBox = rep.status === 'error' && rep.lastError
       ? `<p class="text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-lg px-2.5 py-1.5">${esc(rep.lastError)}</p>`
       : '';
+    const nLocales = rep.status === 'sent' ? Number(rep.originalesLocales) || 0 : 0;
+    const localesBox = nLocales
+      ? `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-mobile-screen-button mr-1"></i>${nLocales === 1 ? '1 original guardado' : `${nLocales} originales guardados`} solo en este teléfono; la base tiene la miniatura.</p>`
+      : '';
     const esSeguridad = rep.tipoReporte === 'SEGURIDAD';
     const retryBtn = (rep.status === 'error' || rep.status === 'offline')
       ? `<button type="button" data-retry="${esc(rep.id)}" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white"><i class="fa-solid fa-rotate mr-1"></i>Reintentar</button>`
@@ -837,6 +841,7 @@ async function renderQueue() {
       <p class="text-xs text-slate-200 line-clamp-2">${esc(rep.descripcion || '')}</p>
       ${progressBar}
       ${errBox}
+      ${localesBox}
       <div class="flex items-center justify-end gap-2 pt-1">${waBtn}${retryBtn}${delBtn}</div>
     `;
 
@@ -859,6 +864,13 @@ async function renderQueue() {
     const dBtn = card.querySelector('[data-del]');
     if (dBtn) {
       dBtn.addEventListener('click', async () => {
+        if (nLocales) {
+          const msg = `Este reporte guarda ${nLocales === 1 ? '1 foto o video original' : `${nLocales} fotos o videos originales`} solo en este teléfono (en la base queda la miniatura). Si limpias, el original se pierde.`;
+          const ok = window.MonconUI && typeof window.MonconUI.confirm === 'function'
+            ? await window.MonconUI.confirm(msg, { title: 'Limpiar reporte', confirmText: 'Limpiar igual' })
+            : window.confirm(msg);
+          if (!ok) return;
+        }
         await deleteReport(rep.id);
         renderQueue();
       });

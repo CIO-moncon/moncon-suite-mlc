@@ -136,6 +136,51 @@ export async function deleteMediaByReport(reporteId) {
   await txDone(tx);
 }
 
+export async function getMediaById(id) {
+  const db = await openDb();
+  const tx = db.transaction(STORE_MEDIA, 'readonly');
+  return reqPromise(tx.objectStore(STORE_MEDIA).get(id));
+}
+
+export async function updateMedia(item) {
+  const db = await openDb();
+  const tx = db.transaction(STORE_MEDIA, 'readwrite');
+  tx.objectStore(STORE_MEDIA).put(item);
+  await txDone(tx);
+  return item;
+}
+
+export async function deleteMediaById(id) {
+  const db = await openDb();
+  const tx = db.transaction(STORE_MEDIA, 'readwrite');
+  tx.objectStore(STORE_MEDIA).delete(id);
+  await txDone(tx);
+}
+
+/**
+ * Reporte ya enviado: borra los blobs subidos a la nube y conserva (marcados) los
+ * originales que en la RTDB solo quedaron como miniatura. Devuelve cuántos quedan.
+ */
+export async function conservarMediaLocal(reporteId, idsConservar, destino = {}) {
+  const items = await getMediaByReport(reporteId);
+  if (!items || !items.length) return 0;
+  const conservar = new Set(idsConservar || []);
+  const db = await openDb();
+  const tx = db.transaction(STORE_MEDIA, 'readwrite');
+  const store = tx.objectStore(STORE_MEDIA);
+  let n = 0;
+  for (const item of items) {
+    if (conservar.has(item.id)) {
+      store.put({ ...item, conservado: true, nodo: destino.nodo || '', registroId: destino.registroId || '', conservadoEn: Date.now() });
+      n += 1;
+    } else {
+      store.delete(item.id);
+    }
+  }
+  await txDone(tx);
+  return n;
+}
+
 export async function deleteReport(reporteId) {
   await deleteMediaByReport(reporteId);
   const db = await openDb();

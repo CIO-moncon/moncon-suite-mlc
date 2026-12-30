@@ -2073,7 +2073,7 @@ export function fotosDeHallazgo(item) {
   if (!item) return [];
   const pie = [item.equipo, item.componente, item.fechaDeteccion].filter(Boolean).join(' · ');
   const adj = Array.isArray(item.adjuntos)
-    ? item.adjuntos.filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl)).map((a) => ({ src: a.url || a.thumbUrl, alt: `Evidencia ${item.equipo || ''}`.trim(), caption: pie }))
+    ? item.adjuntos.filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl)).map((a) => ({ src: a.url || a.thumbUrl, alt: `Evidencia ${item.equipo || ''}`.trim(), caption: pie, ...(a.originalLocal === true && a.id ? { localId: a.id } : {}) }))
     : [];
   if (adj.length) return adj;
   return item.foto ? [{ src: item.foto, alt: `Evidencia ${item.equipo || ''}`.trim(), caption: pie }] : [];
@@ -2084,6 +2084,15 @@ async function openPhotoViewer(id, srcInicial) {
   if (!item) return;
   const fotos = fotosDeHallazgo(item);
   const inicio = Math.max(0, fotos.findIndex((f) => f.src === srcInicial));
+  // Adjuntos de Terreno en Plan Spark: el original, si quedó en este teléfono; si no, la miniatura
+  if (fotos.some((f) => f.localId)) {
+    try {
+      const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v2');
+      for (const f of fotos) if (f.localId) f.src = await srcCompleto({ id: f.localId, originalLocal: true, url: f.src });
+    } catch {
+      // sin IndexedDB: queda la miniatura
+    }
+  }
   if (await abrirVisorFotos(fotos, inicio)) return;
   if (!item.foto) return;
   document.getElementById('pvTitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · ${item.fechaDeteccion}`;
