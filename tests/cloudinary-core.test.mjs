@@ -112,3 +112,18 @@ test('terreno-sync usa el módulo compartido, sin public_id y con portada de vid
   assert.doesNotMatch(src, /new XMLHttpRequest/);
   assert.match(src, /portadaVideoCloudinary\(url\)/);
 });
+
+test('panel liviano: listas con miniatura w_400 y visor w_1600 en Hallazgos, Seguridad y detalle de Terreno', () => {
+  const leer = (f) => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  const h = leer('hallazgos.js');
+  assert.equal((h.match(/src="\$\{escapeHtml\(miniaturaCloudinary\(/g) || []).length, 5, 'las 5 miniaturas de hallazgos.js');
+  assert.match(h, /for \(const f of fotos\) f\.src = visorCloudinary\(f\.src\);/);
+  assert.doesNotMatch(h, /<img src="\$\{escapeHtml\(f\.foto\)\}"/);
+  const s = leer('hallazgos-seguridad.js');
+  assert.match(s, /miniaturaCloudinary\(f\.thumb\)/);
+  assert.match(s, /abrirFoto\(visorCloudinary\(f\.full\)/);
+  const b = leer('hallazgos-terreno-bridge.js');
+  assert.match(b, /visorCloudinary\(p\.url\)/);
+  // el enlace "abrir en pestaña nueva" sigue apuntando al original
+  assert.match(b, /<a href="\$\{escapeHtml\(p\.url\)\}"/);
+});

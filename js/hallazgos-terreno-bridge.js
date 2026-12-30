@@ -14,6 +14,7 @@ import {
   update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
+import { visorCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-30v2';
 import {
@@ -403,14 +404,14 @@ export function openTerrenoMediaModal(finding) {
         html += `
           <a href="${escapeHtml(p.url)}"${local} target="_blank" rel="noopener" class="block rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 hover:border-blue-500 transition">
             ${tag}
-            <img src="${escapeHtml(p.url)}" loading="lazy" alt="${escapeHtml(p.etiqueta || 'Foto ' + (i + 1))}" class="w-full max-h-80 object-contain bg-black" />
+            <img src="${escapeHtml(visorCloudinary(p.url))}" loading="lazy" alt="${escapeHtml(p.etiqueta || 'Foto ' + (i + 1))}" class="w-full max-h-80 object-contain bg-black" />
           </a>
         `;
       });
       html += `</div></div>`;
     }
   } else if (finding.foto) {
-    html += `<img src="${escapeHtml(finding.foto)}" alt="Evidencia" class="max-h-[70vh] mx-auto rounded-md border border-gray-200 dark:border-gray-800" />`;
+    html += `<img src="${escapeHtml(visorCloudinary(finding.foto))}" alt="Evidencia" class="max-h-[70vh] mx-auto rounded-md border border-gray-200 dark:border-gray-800" />`;
   } else {
     html += `<p class="text-xs text-gray-600 dark:text-gray-400">Este hallazgo no tiene archivos multimedia adjuntos.</p>`;
   }

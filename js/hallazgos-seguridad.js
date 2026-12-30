@@ -8,6 +8,7 @@
 
 import { db, ref, onValue, set, update, remove } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
@@ -207,7 +208,7 @@ function renderSeguridad() {
     const fotosHtml = fotos.length
       ? `<div class="flex flex-wrap gap-2 pt-1">${fotos.map((f, i) => `
           <button type="button" data-seg-foto="${i}" class="w-16 h-16 rounded-md overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 hover:border-rose-400">
-            <img src="${esc(f.thumb)}" alt="Foto seguridad ${i + 1}" class="w-full h-full object-cover" />
+            <img src="${esc(miniaturaCloudinary(f.thumb))}" loading="lazy" decoding="async" alt="Foto seguridad ${i + 1}" class="w-full h-full object-cover" />
           </button>`).join('')}</div>`
       : '';
 
@@ -255,7 +256,7 @@ function renderSeguridad() {
     card.querySelectorAll('[data-seg-foto]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const f = fotos[Number(btn.dataset.segFoto)];
-        if (f) abrirFoto(f.full, `${rep.area || ''} · ${rep.tipoCondicion || 'Seguridad'} (${rep.fecha || ''})`);
+        if (f) abrirFoto(visorCloudinary(f.full), `${rep.area || ''} · ${rep.tipoCondicion || 'Seguridad'} (${rep.fecha || ''})`);
       });
     });
     card.querySelector('[data-seg-wa]')?.addEventListener('click', () => abrirWhatsapp(rep));

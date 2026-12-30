@@ -16,6 +16,7 @@ import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
 import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
+import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
@@ -716,7 +717,7 @@ function renderActivosCards(activos, todayStr) {
       : `<span class="font-bold text-slate-600 dark:text-slate-300 mono">Próx. ${escapeHtml(proxCard)}</span>`;
 
     const thumbHtml = f.foto
-      ? `<img src="${escapeHtml(f.foto)}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover" />`
+      ? `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover" />`
       : `<i class="fa-solid fa-camera text-slate-400"></i>`;
 
     // Contar cuántas veces ha fallado este equipo en total
@@ -798,13 +799,13 @@ function openFindingDetail(id) {
                  </video>
                </div>`
             : `<button type="button" onclick="openPhotoViewer(${jsArg(f.id)}, ${jsArg(a.url || a.thumbUrl)})" class="block w-full" aria-label="Ver foto de ${escapeHtml(f.equipo)} en grande">
-                 <img src="${escapeHtml(a.url || a.thumbUrl)}" loading="lazy" decoding="async" class="w-full h-44 object-cover rounded-xl border border-slate-200 hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />
+                 <img src="${escapeHtml(miniaturaCloudinary(a.url || a.thumbUrl))}" loading="lazy" decoding="async" class="w-full h-44 object-cover rounded-xl border border-slate-200 hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />
                </button>`
         )).join('')}
       </div>
     `;
   } else if (f.foto) {
-    photoHtml = `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`;
+    photoHtml = `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`;
   } else {
     photoHtml = `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin fotos ni videos adjuntos</div>`;
   }
@@ -931,7 +932,7 @@ function renderHistoricoTable(resueltos) {
     <tr class="hover:bg-slate-100 transition">
       <td class="py-2.5 px-3.5">
         ${f.foto
-          ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded-sm border border-slate-200 cursor-pointer hover:scale-110 transition" />`
+          ? `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded-sm border border-slate-200 cursor-pointer hover:scale-110 transition" />`
           : '<span class="text-slate-500 text-[10px]">Sin foto</span>'}
       </td>
       <td class="py-2.5 px-3 font-semibold text-slate-500 mono">${escapeHtml(f.area)}</td>
@@ -2093,10 +2094,12 @@ async function openPhotoViewer(id, srcInicial) {
       // sin IndexedDB: queda la miniatura
     }
   }
+  // Originales en Cloudinary: el visor pide 1600 px (q_auto), no el archivo completo
+  for (const f of fotos) f.src = visorCloudinary(f.src);
   if (await abrirVisorFotos(fotos, inicio)) return;
   if (!item.foto) return;
   document.getElementById('pvTitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · ${item.fechaDeteccion}`;
-  document.getElementById('pvImg').src = item.foto;
+  document.getElementById('pvImg').src = visorCloudinary(item.foto);
   document.getElementById('pvDesc').textContent = item.descripcion;
   document.getElementById('photoViewerModal').classList.remove('hidden');
 }
@@ -2108,7 +2111,7 @@ function openEquipmentHistory(equipo) {
 
   document.getElementById('eqHistList').innerHTML = eqItems.map(f => `
     <div class="bg-white/90 border ${f.estado === 'ACTIVO' ? 'border-amber-300' : 'border-emerald-200'} rounded-xl p-3.5 flex gap-3.5 items-start">
-      ${f.foto ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer shrink-0" />` : ''}
+      ${f.foto ? `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer shrink-0" />` : ''}
       <div class="flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-xs text-amber-700">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
