@@ -7,7 +7,7 @@
 // área, tendencia, no realizadas y hallazgos activos. No escribe nada.
 // ============================================================================
 import { db, ref, get, query, orderByChild, startAt, endAt, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import { ultimasSemanasPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { datosSemana, resumirHallazgos, trozos, periodoSemana } from './presentacion-semanal-core.js?v=2026-12-26a';

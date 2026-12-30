@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import {
   saveReportWithMedia,
   listReports,

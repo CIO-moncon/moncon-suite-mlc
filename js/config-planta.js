@@ -873,13 +873,33 @@ const MAPA_ALIAS_AREAS = (() => {
   return m;
 })();
 
-const VALORES_SIN_AREA = new Set(['', 'S/A', 'SA', 'SIN AREA', 'SIN_AREA', 'N/A', 'NA', 'NULL', 'UNDEFINED', '-']);
+const VALORES_SIN_AREA = new Set([
+  '', 'S/A', 'SA', 'SIN AREA', 'SIN_AREA', 'SIN DATO', 'SIN VALOR', 'S/D', 'S/I',
+  'N/A', 'NA', 'NULL', 'UNDEFINED', 'NAN', 'INVALID DATE', 'NONE', 'TBD', '-'
+]);
+
+const RE_AREA_OFICIAL_NUM = /^AREA\s+\d{2,3}[A-Z]?$/;
+const RE_TEXTO_BASURA_AREA = /INVALID\s*DATE|SIN\s*VALOR|\bMH\d{3,6}[A-Z]?\b|^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}$/;
+
+/**
+ * Devuelve true únicamente si `rawArea` corresponde a un área oficial de planta
+ * (definida en `CONFIG_PLANTA.areas` o con formato `AREA XX`). Rechaza valores
+ * genéricos/corruptos como `'PLANTA'`, `'INVALID DATE'` o descripciones de equipos.
+ */
+export function esAreaOficialPlanta(rawArea) {
+  const clean = limpiarClaveArea(rawArea);
+  if (!clean || VALORES_SIN_AREA.has(clean) || RE_TEXTO_BASURA_AREA.test(clean)) return false;
+  if (MAPA_ALIAS_AREAS.has(clean)) return true;
+  const compact = clean.replace(/[^A-Z0-9]/g, '');
+  if (MAPA_ALIAS_AREAS.has(compact)) return true;
+  return RE_AREA_OFICIAL_NUM.test(clean);
+}
 
 /**
  * Normaliza cualquier variante histórica o de terreno ("AR51", "AR 51",
  * "ÁREA 51", "AREA51", "Linea Electrica", etc.) al nombre real unificado
- * ("AREA 51", "LINEA ELECTRICA", etc.). Si recibe un área nueva registrada en
- * activos_criticos (ej. "AREA 70" o "PLANTA FILTRADO"), la conserva limpia.
+ * ("AREA 51", "LINEA ELECTRICA", etc.). Rechaza textos corruptos o códigos MH
+ * y, si se entrega `mhCode`, resuelve el área real desde `CONFIG_PLANTA.areaPorEquipo`.
  */
 export function normalizarAreaPlanta(rawArea, mhCode = '') {
   const clean = limpiarClaveArea(rawArea);
@@ -902,7 +922,7 @@ export function normalizarAreaPlanta(rawArea, mhCode = '') {
       return MAPA_ALIAS_AREAS.get(candidate) || candidate;
     }
 
-    return clean;
+    if (!RE_TEXTO_BASURA_AREA.test(clean)) return clean;
   }
 
   const mh = String(mhCode || '').trim().toUpperCase();
@@ -914,8 +934,8 @@ export function normalizarAreaPlanta(rawArea, mhCode = '') {
 
 /**
  * Resuelve el área real maestra de un equipo MH:
- *   1. activos_criticos/{MH}.area (fuente maestra de terreno si existe)
- *   2. fallbackArea proporcionada por el registro/formulario (si es específica)
+ *   1. activos_criticos/{MH}.area (solo si es área oficial de planta)
+ *   2. fallbackArea proporcionada por el registro/formulario (solo si es área oficial)
  *   3. CONFIG_PLANTA.areaPorEquipo[MH]
  *   4. CONFIG_PLANTA.areaPorDefecto ('PLANTA')
  */
@@ -925,13 +945,13 @@ export function resolverAreaRealEquipo(mhCode, fallbackArea = '', activosCritico
     const asset = activosCriticosMap[mh];
     const assetAreaRaw = asset && typeof asset === 'object' ? asset.area : '';
     const normAsset = normalizarAreaPlanta(assetAreaRaw);
-    if (normAsset && normAsset !== CONFIG_PLANTA.areaPorDefecto) {
+    if (esAreaOficialPlanta(normAsset)) {
       return normAsset;
     }
   }
 
   const normFallback = normalizarAreaPlanta(fallbackArea);
-  if (normFallback && normFallback !== CONFIG_PLANTA.areaPorDefecto) {
+  if (esAreaOficialPlanta(normFallback)) {
     return normFallback;
   }
 
@@ -1015,7 +1035,7 @@ export function obtenerCatalogoAreas(activosCriticosMap = null, areasAdicionales
       const mh = String(mhKey || '').trim().toUpperCase();
       if (!mhRegex.test(mh) || !val || typeof val !== 'object') return;
       const codigo = resolverAreaRealEquipo(mh, val.area, activosCriticosMap);
-      if (!codigo) return;
+      if (!esAreaOficialPlanta(codigo)) return;
       if (!map.has(codigo)) {
         const reglas = obtenerReglasArea(codigo);
         map.set(codigo, {
@@ -1033,7 +1053,7 @@ export function obtenerCatalogoAreas(activosCriticosMap = null, areasAdicionales
 
   (Array.isArray(areasAdicionales) ? areasAdicionales : []).forEach((raw) => {
     const codigo = normalizarAreaPlanta(raw);
-    if (!codigo || codigo === 'ALL') return;
+    if (!codigo || codigo === 'ALL' || !esAreaOficialPlanta(codigo)) return;
     if (!map.has(codigo)) {
       const reglas = obtenerReglasArea(codigo);
       map.set(codigo, {
@@ -1052,6 +1072,7 @@ export function obtenerCatalogoAreas(activosCriticosMap = null, areasAdicionales
 
 // Exponer utilidades también dentro de CONFIG_PLANTA para acceso unificado
 Object.assign(CONFIG_PLANTA, {
+  esAreaOficialPlanta,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,

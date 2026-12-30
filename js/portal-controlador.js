@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, startAt, equalTo, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import {
   construirIndiceCiclosPorEquipo,
   obtenerInfoSemanaPms,
@@ -19,7 +19,7 @@ import {
   resumirKpisCiclos,
   aplicarVentanaRegistrosV2,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v2';
+} from './ciclos-indice.js?v=2026-12-30v3';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
 import { contarEquipos } from './equipos-maestro.js?v=2026-12-26r31';

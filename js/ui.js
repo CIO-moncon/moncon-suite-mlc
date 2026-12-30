@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-30v2';
 import { escapeHtml as escapeText } from './utils.js?v=2026-12-22f';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";

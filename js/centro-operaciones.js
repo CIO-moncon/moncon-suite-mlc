@@ -6,8 +6,8 @@
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-30v2';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v2';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v3';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
 import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';

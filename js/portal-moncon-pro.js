@@ -7,7 +7,7 @@
 
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 // Buscador 360° (MiniSearch, ~19 KB gzip): se descarga al enfocar o tocar el buscador, no al abrir el portal.
 let buscador = null;
 let cargaBuscador = null;

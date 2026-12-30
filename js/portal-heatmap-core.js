@@ -11,7 +11,7 @@
 // - diagnosticarVacio(): razón legible cuando ninguna celda tiene datos.
 // ============================================================================
 
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA, esAreaOficialPlanta, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import {
@@ -47,14 +47,15 @@ export function extraerFechaIso(obj = {}) {
   return '';
 }
 
-/** Área de planta de un equipo: la de la fila, la de activos o la del catálogo por MH. */
+/** Área oficial de planta de un equipo: la de la fila, la de activos o la del catálogo por MH. */
 export function resolverAreaEquipo(mh, activos = {}, ...candidatas) {
   const act = (activos && activos[mh]) || {};
   for (const c of [act.area, act.areaReal, ...candidatas]) {
     const a = normalizarAreaPlanta(c || '', '');
-    if (a && a !== 'SIN ÁREA') return a;
+    if (esAreaOficialPlanta(a)) return a;
   }
-  return normalizarAreaPlanta('', mh) || '';
+  const cat = normalizarAreaPlanta('', mh) || '';
+  return esAreaOficialPlanta(cat) ? cat : '';
 }
 
 /** equipos_resumen_v1 → filas tipo ciclo. Toda `ultimaMedicion` es una medición hecha. */
@@ -88,7 +89,7 @@ export function construirMatrizHeatmap({
   const pushSample = (area, sem, mh, nivel, detalle, norma, tecnica) => {
     stats.muestras += 1;
     if (filtroTecnica !== 'TODAS' && tecnica !== filtroTecnica) { stats.porFiltro += 1; return; }
-    if (!area) { stats.sinArea += 1; return; }
+    if (!area || !esAreaOficialPlanta(area)) { stats.sinArea += 1; return; }
     if (!semanaSet.has(sem)) { stats.fueraDeRango += 1; return; }
     areasSet.add(area);
     const k = `${area}|${sem}`;
@@ -168,7 +169,7 @@ export function construirMatrizHeatmap({
     }
   }
 
-  const areas = Array.from(areasSet).filter((a) => a && a !== 'SIN ÁREA');
+  const areas = Array.from(areasSet).filter((a) => esAreaOficialPlanta(a));
   return { semanas, areas, cells, eventosAlarmas, stats };
 }
 

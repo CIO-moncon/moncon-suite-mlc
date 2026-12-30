@@ -14,11 +14,12 @@
 
 import {
   CONFIG_PLANTA,
+  esAreaOficialPlanta,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-30v1';
+} from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-30v1';
 
@@ -419,7 +420,11 @@ export function calcularAvanceCiclosPorArea(consolidatedList = [], activosRaw = 
   });
 
   consolidatedList.forEach((item) => {
-    const areaKey = item.area || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+    let areaKey = item.area || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+    if (!esAreaOficialPlanta(areaKey)) {
+      areaKey = resolverAreaRealEquipo(item.equipo, '', activosRaw);
+    }
+    if (!esAreaOficialPlanta(areaKey)) return;
     if (!byArea.has(areaKey)) {
       const reglas = obtenerReglasArea(areaKey);
       byArea.set(areaKey, {
@@ -449,7 +454,7 @@ export function calcularAvanceCiclosPorArea(consolidatedList = [], activosRaw = 
   });
 
   return Array.from(byArea.values())
-    .filter((r) => r.total > 0 || r.enActivosCriticos > 0)
+    .filter((r) => esAreaOficialPlanta(r.area) && (r.total > 0 || r.enActivosCriticos > 0))
     .map((r) => {
       const pctCumplimiento = r.total > 0 ? Math.round((r.medidos / r.total) * 100) : 0;
       const pctCoberturaGestionada = r.total > 0 ? Math.round(((r.medidos + r.noMedidos) / r.total) * 100) : 0;

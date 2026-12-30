@@ -10,7 +10,7 @@
 // ============================================================================
 
 import { db, ref, get, update, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 
 const NODE_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 

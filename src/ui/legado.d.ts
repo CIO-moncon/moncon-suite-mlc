@@ -4,7 +4,7 @@ declare module '@legado/umbrales-norma.js?v=2026-12-26r31' {
   export function esHallazgoAbierto(h: unknown): boolean;
   export function normalizarSeveridadHallazgo(raw: unknown): 'CRITICO' | 'ALERTA' | 'PRECAUCION' | 'NORMAL' | 'SIN_DATO';
 }
-declare module '@legado/portal-heatmap-core.js?v=2026-12-30v2' {
+declare module '@legado/portal-heatmap-core.js?v=2026-12-30v3' {
   export function resolverAreaEquipo(mh: string, activos?: Record<string, unknown>, ...candidatas: unknown[]): string;
 }
 declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v6' {

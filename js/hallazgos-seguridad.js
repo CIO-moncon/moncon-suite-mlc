@@ -7,7 +7,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';

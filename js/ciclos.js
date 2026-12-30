@@ -22,7 +22,7 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-30v1';
+} from './config-planta.js?v=2026-12-30v2';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,
@@ -44,7 +44,7 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v2';
+} from './ciclos-indice.js?v=2026-12-30v3';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';

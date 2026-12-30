@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
-import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v2';
+import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v3';
 import { hoySantiagoISO, calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { fechaCL, numCL } from './formato-cl.js?v=2026-12-28c';
 

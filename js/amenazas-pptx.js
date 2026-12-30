@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import { fechaCL, fechaHoraCL, nombreArchivoPdf, numCL } from './formato-cl.js?v=2026-12-28c';
 import {
@@ -43,7 +43,7 @@ import {
   extraerFechasMedicionesAceite,
   textoCorteReinicio
 } from './intervenciones-core.js?v=2026-12-30v2';
-import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v2';
+import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v3';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
 import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-30v1';
 

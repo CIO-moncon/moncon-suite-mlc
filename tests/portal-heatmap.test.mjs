@@ -67,3 +67,26 @@ test('estado vacío con razón: sin datos, fuera de rango, filtro y sin conexió
 
   assert.match(diagnosticarVacio({ cells: new Map(), semanas, datosRecibidos: false }).titulo, /No llegaron/);
 });
+
+test('descarta áreas basura/genéricas y resuelve equipos MH desde catálogo oficial', () => {
+  const activos = {
+    MH3472: { area: 'TAM. MAGNETICO 1° MH3472', criticidad: 'NORMAL' },
+    MH99998: { area: 'INVALID DATE', criticidad: 'NORMAL' }
+  };
+  assert.equal(resolverAreaEquipo('MH3472', activos), 'AREA 82');
+  assert.equal(resolverAreaEquipo('MH99998', activos, 'PLANTA'), '');
+
+  const ciclos = [
+    { e: 'MH3472', r: 1, fe: '2026-12-15', a: 'TAM. MAGNETICO 1° MH3472' },
+    { e: 'MH99998', r: 1, fe: '2026-12-15', a: 'STACKER PILA DE RECHAZOS SIN VALOR' }
+  ];
+  const { areas, cells, stats } = construirMatrizHeatmap({ semanas, ciclos, activos });
+  assert.equal(areas.includes('INVALID DATE'), false);
+  assert.equal(areas.includes('PLANTA'), false);
+  assert.equal(areas.includes('STACKER PILA DE RECHAZOS SIN VALOR'), false);
+  assert.equal(areas.includes('TAM. MAGNETICO 1° MH3472'), false);
+  assert.ok(areas.includes('AREA 82'));
+  assert.equal(stats.enMapa, 1);
+  assert.equal(stats.sinArea, 1);
+  assert.ok(cells.has(`AREA 82|${calcularSemanaPms('2026-12-15').code}`));
+});
