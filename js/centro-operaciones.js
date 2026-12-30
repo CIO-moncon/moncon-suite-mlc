@@ -9,10 +9,10 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-26d';
-import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
+import { chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-28a';
 import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2026-12-26r34';

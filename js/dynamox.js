@@ -12,9 +12,9 @@ import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } f
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-30v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { debounce } from './utils.js?v=2026-12-22f';
 import {
@@ -25,8 +25,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-28a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
+} from './import-incremental.js?v=2026-12-30v1';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
 import {
   formatDateLocal,
   isValidCalendarDate,

@@ -47,11 +47,11 @@ import {
 } from './ciclos-indice.js?v=2026-12-26ez';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-26d';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -62,8 +62,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-28a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
+} from './import-incremental.js?v=2026-12-30v1';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';

@@ -14,10 +14,10 @@ import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-26ez';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-26r31';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-26d';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
+import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -27,8 +27,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-28a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
+} from './import-incremental.js?v=2026-12-30v1';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
@@ -1562,6 +1562,9 @@ function isDarkTheme() {
 }
 
 function renderCharts() {
+  // Bajo el pliegue: se dibujan (y se descarga Chart.js) al acercarse a la pantalla.
+  const lienzos = ['adherenceChart', 'deviationsChart', 'consolidadoChart'].map((id) => document.getElementById(id));
+  if (!graficoVisible('sap-graficos', lienzos, () => renderCharts())) return;
   if (!chartDisponible('sap-graficos', () => renderCharts())) return;
   const dark = isDarkTheme();
   const scale = uiScale();
@@ -2969,7 +2972,8 @@ function tablaDetalleComoPantalla(orders) {
 async function renderChartConfigToPdfImage(config, widthPx, heightPx) {
   if (!config) return null;
   if (!window.Chart) {
-    const ok = await chartDisponible().catch(() => false);
+    // chartDisponible() devuelve un booleano (no una promesa): se espera la carga real.
+    const ok = await ensureChart().then(() => true).catch(() => false);
     if (!ok || !window.Chart) return null;
   }
   const canvas = document.createElement('canvas');

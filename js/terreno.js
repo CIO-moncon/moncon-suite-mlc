@@ -22,7 +22,7 @@ import {
   registerBackgroundSync
 } from './terreno-sync.js?v=2026-12-30v1';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
-import { ensureLeaflet } from './vendor-loader.js?v=2026-12-26a';
+import { ensureLeaflet } from './vendor-loader.js?v=2026-12-30v1';
 
 // Escapa texto que viene del catálogo compartido (Excel/RTDB) o de la cola local antes de usarlo en innerHTML.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

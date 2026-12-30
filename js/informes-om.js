@@ -12,10 +12,10 @@ import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectu
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
-import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-26a';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-30v1';
+import { iniciarFirmaInspector, firmaParaPdf } from './firma-inspector.js?v=2026-12-30v1';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { altaInformesHistorial, bajaInformesHistorial, recalcularTotalHistorial } from './historial-contador.js?v=2026-12-26a';
 import {

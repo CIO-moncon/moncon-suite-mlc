@@ -15,7 +15,7 @@ import { leerConCache, escuchar, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { subirConRespaldo, prepararFotoFicha } from './fichas-fotos.js?v=2026-12-27b';
 import { metaFoto, cambiosFotoFicha, contarFotos, origenFotoFicha } from './fichas-fotos-core.js?v=2026-12-28c';
-import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
+import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import {
   leerPlaca, frecuenciasRodamiento, sanearFicha, resumenFicha, PUNTOS_RODAMIENTO
 } from './fichas-equipo-core.js?v=2026-12-28c';

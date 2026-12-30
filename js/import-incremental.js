@@ -27,7 +27,7 @@ import {
 import { orderByKey, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
 import { clavesDelNodo } from './archivos-subidos.js?v=2026-12-28c';
-import { ensureXLSX } from './vendor-loader.js?v=2026-12-26a';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-30v1';
 import { pasarLibroFecha1904A1900 } from './fechas-excel.js?v=2026-12-26by';
 import {
   sanearLlaveRtdb,

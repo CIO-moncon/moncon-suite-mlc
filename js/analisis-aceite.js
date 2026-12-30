@@ -7,8 +7,8 @@
 
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-26a';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
 import {
@@ -20,12 +20,12 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-28a';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-28c';
+} from './import-incremental.js?v=2026-12-30v1';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
-import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-26a';
+import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-30v1';
 import { registrarArchivoSubido, abrirArchivosSubidos } from './archivos-subidos.js?v=2026-12-28c';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';

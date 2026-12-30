@@ -15,7 +15,7 @@
 
 import { db, ref, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { loadVendor } from './vendor-loader.js?v=2026-12-26a';
+import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import { fechaCL, fechaHoraCL, nombreArchivoPdf, numCL } from './formato-cl.js?v=2026-12-28c';
 import { resumirAmenazasSemanales, formatearDelta } from './amenazas-semanal-core.js?v=2026-12-29b';
 import {

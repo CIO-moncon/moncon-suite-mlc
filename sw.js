@@ -3,13 +3,17 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-30r119';
+const CACHE_VERSION = 'moncon-suite-v2026-12-30r120';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
 // borra las moncon-cdn-* anteriores (v1 podía guardar respuestas opacas con error).
 const CDN_VERSION = 2;
 const CDN_CACHE = `moncon-cdn-v${CDN_VERSION}`;
+// Trozos compartidos de React/Tremor con hash de contenido en el nombre (js/tremor/react-AbC123.js):
+// el mismo nombre es siempre el mismo contenido, así que van a una caché aparte que NO se borra al
+// subir CACHE_VERSION. Una publicación que no cambió React no lo vuelve a descargar.
+const INMUTABLE_CACHE = 'moncon-inmutable-v1';
 const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
@@ -33,7 +37,7 @@ const APP_SHELL_URLS = [
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-27t3',
   './js/tremor/paradas-ui.js?v=2026-12-27t1',
-  './js/tremor/portal.js?v=2026-12-30v1',
+  './js/tremor/portal.js?v=2026-12-30v2',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -41,10 +45,10 @@ const APP_SHELL_URLS = [
   './js/tremor/tremor-DG91-JHP.js',
   './js/tremor/usuarios-ui.js?v=2026-12-27t1',
   './js/aceite-ocr.js?v=2026-12-18a',
-  './js/aceite-pdf.js?v=2026-12-26a',
+  './js/aceite-pdf.js?v=2026-12-30v1',
   './js/alarmas-isa18.js?v=2026-12-28c',
   './js/amenazas-semanal-core.js?v=2026-12-29b',
-  './js/analisis-aceite.js?v=2026-12-30v2',
+  './js/analisis-aceite.js?v=2026-12-30v3',
   './js/arbol-activos-core.js?v=2026-12-26a',
   './js/arbol-activos.js?v=2026-12-30v1',
   './js/archivos-subidos.js?v=2026-12-28c',
@@ -54,73 +58,73 @@ const APP_SHELL_URLS = [
   './js/biblioteca-rodamientos-dimensiones.js?v=2026-12-20a',
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
-  './js/centro-operaciones.js?v=2026-12-30v2',
+  './js/centro-operaciones.js?v=2026-12-30v3',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-28b',
   './js/ciclos-seguimientos-core.js?v=2026-12-28a',
   './js/ciclos-seguimientos.js?v=2026-12-28a',
   './js/ciclos-tracker.js?v=2026-12-20a',
-  './js/ciclos.js?v=2026-12-30v2',
+  './js/ciclos.js?v=2026-12-30v3',
   './js/confiabilidad-detenciones.js?v=2026-12-26a',
-  './js/confiabilidad.js?v=2026-12-30v2',
-  './js/control-sap.js?v=2026-12-30v2',
+  './js/confiabilidad.js?v=2026-12-30v3',
+  './js/control-sap.js?v=2026-12-30v3',
   './js/cursor-sync.js?v=2026-12-20a',
   './js/diagnostico-espectral-ui.js?v=2026-12-27tw4',
   './js/diagnostico-espectral.js?v=2026-12-26d',
   './js/dynamox-prueba-ejemplo.js?v=2026-12-22a',
-  './js/dynamox-prueba.js?v=2026-12-30v1',
+  './js/dynamox-prueba.js?v=2026-12-30v2',
   './js/dynamox-tendencias-core.js?v=2026-12-26dy',
-  './js/dynamox.js?v=2026-12-30v2',
+  './js/dynamox.js?v=2026-12-30v3',
   './js/espectros-frecuencias.js?v=2026-12-18a',
-  './js/espectros-ia.js?v=2026-12-30v2',
-  './js/fichas-equipo.js?v=2026-12-30v1',
+  './js/espectros-ia.js?v=2026-12-30v3',
+  './js/fichas-equipo.js?v=2026-12-30v2',
   './js/filas-por-tandas.js?v=2026-12-22a',
-  './js/firma-inspector.js?v=2026-12-26a',
+  './js/firma-inspector.js?v=2026-12-30v1',
   './js/forma-onda-almacen.js?v=2026-12-26a',
   './js/forma-onda-diagnostico.js?v=2026-12-28c',
   './js/forma-onda-lectores.js?v=2026-12-26a',
   './js/forma-onda-ui.js?v=2026-12-27tw6',
   './js/hallazgos-pdf-core.js?v=2026-12-28a',
-  './js/hallazgos-seguridad.js?v=2026-12-30v2',
+  './js/hallazgos-seguridad.js?v=2026-12-30v3',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v2',
-  './js/hallazgos.js?v=2026-12-30v3',
+  './js/hallazgos.js?v=2026-12-30v4',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-26a',
   './js/import-actualizacion-core.js?v=2026-12-28a',
-  './js/import-incremental.js?v=2026-12-28a',
-  './js/import-ui.js?v=2026-12-28c',
+  './js/import-incremental.js?v=2026-12-30v1',
+  './js/import-ui.js?v=2026-12-30v1',
   './js/importar-cola.js?v=2026-12-28f',
   './js/importar-detector.js?v=2026-12-28c',
-  './js/importar-tendencias.js?v=2026-12-30v1',
-  './js/importar.js?v=2026-12-30v1',
+  './js/importar-tendencias.js?v=2026-12-30v2',
+  './js/importar.js?v=2026-12-30v2',
   './js/informe-gestion-core.js?v=2026-12-26a',
-  './js/informe-gestion.js?v=2026-12-30v1',
+  './js/informe-gestion.js?v=2026-12-30v2',
   './js/informe-mensual.js?v=2026-12-26r34',
   './js/informes-om-core.js?v=2026-12-28c',
-  './js/informes-om.js?v=2026-12-30v2',
+  './js/informes-om.js?v=2026-12-30v3',
   './js/intervenciones-core.js?v=2026-12-28a',
   './js/intervenciones-ui.js?v=2026-12-28a',
   './js/kpi-tendencia-portal.js?v=2026-12-29a',
   './js/kpi-tendencia.js?v=2026-12-20a',
   './js/libro-excel.js?v=2026-12-28c',
   './js/linea-tiempo-equipo.js?v=2026-12-28a',
-  './js/mapa-planta.js?v=2026-12-30v2',
-  './js/mediciones-tag.js?v=2026-12-30v2',
+  './js/mapa-planta.js?v=2026-12-30v3',
+  './js/mediciones-tag.js?v=2026-12-30v3',
   './js/moncon-cbm-kit.js',
   './js/orbitas-core.js?v=2026-12-26a',
-  './js/orbitas.js?v=2026-12-30v1',
+  './js/orbitas.js?v=2026-12-30v2',
   './js/pancha-admin.js?v=2026-12-27tw5',
   './js/pancha-propuestas.js?v=2026-12-30v1',
-  './js/paradas.js?v=2026-12-30v2',
-  './js/pdf-diferido.js?v=2026-12-30v2',
-  './js/pdf-report.js?v=2026-12-30v2',
+  './js/paradas.js?v=2026-12-30v3',
+  './js/pdf-diferido.js?v=2026-12-30v3',
+  './js/pdf-report.js?v=2026-12-30v3',
   './js/portal-clima-reloj.js?v=2026-12-28c',
-  './js/portal-controlador.js?v=2026-12-30v2',
+  './js/portal-controlador.js?v=2026-12-30v3',
   './js/portal-heatmap-core.js?v=2026-12-26r31',
   './js/portal-heatmap.js?v=2026-12-30v1',
   './js/portal-moncon-pro.js?v=2026-12-30v2',
   './js/presentacion-semanal-core.js?v=2026-12-26a',
-  './js/presentacion-semanal.js?v=2026-12-28c',
+  './js/presentacion-semanal.js?v=2026-12-30v1',
   './js/progreso-carga.js?v=2026-12-28c',
   './js/rango-url.js?v=2026-12-20a',
   './js/rtdb-lectura.js?v=2026-12-30v1',
@@ -129,7 +133,7 @@ const APP_SHELL_URLS = [
   './js/tv.js?v=2026-12-28c',
   './js/usuarios-admin.js?v=2026-12-30v1',
   './js/vendor/reliability.js?v=2026-12-25i',
-  './js/visor-fotos.js?v=2026-12-26a',
+  './js/visor-fotos.js?v=2026-12-30v1',
   './js/workers/excel-import.worker.js?v=2026-12-28a',
   './js/workers/forma-onda-core.js?v=2026-12-28c',
   './js/workers/forma-onda.worker.js?v=2026-12-27a',
@@ -176,7 +180,7 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/tailwind.min.css?v=2026-12-29tw17',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2026-12-30v1',
+  './js/terreno.js?v=2026-12-30v2',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
   './js/pancha-widget.js?v=2026-12-30v1',
@@ -208,7 +212,7 @@ const APP_SHELL_URLS = [
   // Helpers de reportes (WhatsApp y PDF), puros y compartidos por varios módulos
   './js/wa-texto.js?v=2026-12-26c',
   './js/formato-cl.js?v=2026-12-28c',
-  './js/vendor-loader.js?v=2026-12-26a',
+  './js/vendor-loader.js?v=2026-12-30v1',
   './js/detenciones-equipo.js?v=2026-12-26d',
   './js/reportes-wa.js?v=2026-12-26d',
   // Chat de PanchItA con herramientas (se cargan al primer mensaje)
@@ -231,7 +235,7 @@ const APP_SHELL_URLS = [
   './js/buscador-equipos.js?v=2026-12-28c',
   // Bajo demanda (velocidad 2): el portal importa el generador PPTX al pedirlo; se
   // precarga igual para que el PowerPoint funcione sin red.
-  './js/amenazas-pptx.js?v=2026-12-29e',
+  './js/amenazas-pptx.js?v=2026-12-30v1',
   './js/indice-salud.js?v=2026-12-26r34',
   './js/equipos-maestro.js?v=2026-12-26r31',
   './js/vendor/minisearch.js?v=7.2.0'
@@ -265,11 +269,21 @@ const BYPASS_HOSTS = [
   '127.0.0.1'
 ];
 
+// Rutas (pathname) de los trozos con hash: los de js/tremor/ que la lista precarga sin ?v=.
+const BASE_SW = (self.location && self.location.href) || `${self.location.origin}/sw.js`;
+const RUTAS_INMUTABLES = new Set(APP_SHELL_URLS
+  .filter((u) => u.startsWith('./js/tremor/') && !u.includes('?'))
+  .map((u) => new URL(u, BASE_SW).pathname));
+const esInmutable = (url) => url.origin === self.location.origin && RUTAS_INMUTABLES.has(url.pathname);
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_VERSION)
-      .then((cache) => Promise.allSettled(APP_SHELL_URLS.map((url) => cache.add(url))))
-  );
+  event.waitUntil(Promise.all([caches.open(CACHE_VERSION), caches.open(INMUTABLE_CACHE)])
+    .then(([cache, inmutable]) => Promise.allSettled(APP_SHELL_URLS.map(async (url) => {
+      if (!esInmutable(new URL(url, BASE_SW))) return cache.add(url);
+      // Ya guardado por una versión anterior: mismo nombre = mismo contenido, no se descarga.
+      if (await inmutable.match(url)) return undefined;
+      return inmutable.add(url);
+    }))));
 });
 
 self.addEventListener('message', (event) => {
@@ -282,8 +296,14 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE_VERSION && k !== CDN_CACHE).map((k) => caches.delete(k))
+        keys.filter((k) => k !== CACHE_VERSION && k !== CDN_CACHE && k !== INMUTABLE_CACHE).map((k) => caches.delete(k))
       ))
+      // Trozos con hash que ya no usa ninguna página: se sueltan para no acumular versiones viejas.
+      .then(() => caches.open(INMUTABLE_CACHE))
+      .then((c) => c.keys().then((reqs) => Promise.all(reqs
+        .filter((r) => !esInmutable(new URL(r.url)))
+        .map((r) => c.delete(r)))))
+      .catch(() => {}) // la limpieza es opcional: nunca impide activar el SW nuevo
       .then(() => self.clients.claim())
   );
 });
@@ -316,6 +336,18 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match('./terreno.html')))
+    );
+    return;
+  }
+
+  // Trozos React/Tremor con hash: caché primero (no cambian nunca con el mismo nombre).
+  if (esInmutable(url)) {
+    event.respondWith(
+      caches.open(INMUTABLE_CACHE).then((cache) => cache.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && res.ok) cache.put(req, res.clone());
+        return res;
+      })))
+        .catch(() => caches.match(req).then((hit) => hit || new Response('', { status: 503, statusText: 'Offline' })))
     );
     return;
   }

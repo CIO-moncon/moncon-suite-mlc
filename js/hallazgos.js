@@ -10,13 +10,13 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-26d';
 import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-28a';
-import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-26a';
-import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-26a';
+import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
+import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-26r42';
@@ -2712,7 +2712,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-29e');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v1');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);

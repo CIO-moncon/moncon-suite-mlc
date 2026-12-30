@@ -169,3 +169,56 @@ export function chartDisponible(clave, redibujar) {
   }).catch((e) => console.warn(e && e.message ? e.message : e));
   return false;
 }
+
+// ---------------------------------------------------------------------------
+// Gráficos bajo el pliegue (velocidad 2): se dibujan (y Chart.js se descarga) cuando
+// su lienzo entra o está por entrar en pantalla, no al abrir la página. Una vez
+// visible, la clave queda marcada y los redibujos siguientes son inmediatos.
+// ---------------------------------------------------------------------------
+const graficosVisibles = new Set();
+const graficosPendientes = new Map();
+const graficosObservadores = new Map();
+const MARGEN_GRAFICO_PX = 200;
+
+function cercaDePantalla(el) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+  const r = el.getBoundingClientRect();
+  if (!r.width && !r.height) return false;
+  const alto = window.innerHeight || document.documentElement.clientHeight || 0;
+  return r.bottom > -MARGEN_GRAFICO_PX && r.top < alto + MARGEN_GRAFICO_PX;
+}
+
+/**
+ * true si los gráficos de `clave` ya pueden dibujarse (alguno de `elementos` está en o
+ * cerca de la pantalla, o ya lo estuvo). Si no, guarda `redibujar` y lo llama una vez
+ * cuando entren en pantalla. Sin IntersectionObserver dibuja al tiro, como antes.
+ */
+export function graficoVisible(clave, elementos, redibujar) {
+  if (graficosVisibles.has(clave)) return true;
+  const els = (elementos || []).filter(Boolean);
+  if (!els.length || typeof IntersectionObserver === 'undefined' || els.some(cercaDePantalla)) {
+    graficosVisibles.add(clave);
+    return true;
+  }
+  if (typeof redibujar === 'function') graficosPendientes.set(clave, redibujar);
+  if (!graficosObservadores.has(clave)) {
+    const io = new IntersectionObserver((entradas) => {
+      if (!entradas.some((e) => e.isIntersecting)) return;
+      const fn = forzarGraficoVisible(clave);
+      if (fn) { try { fn(); } catch (e) { console.warn('No se pudo dibujar el gráfico:', e); } }
+    }, { rootMargin: `${MARGEN_GRAFICO_PX}px 0px` });
+    els.forEach((el) => io.observe(el));
+    graficosObservadores.set(clave, io);
+  }
+  return false;
+}
+
+/** Marca la clave como visible (p. ej. para exportar a PDF) y devuelve el redibujo pendiente, si había. */
+export function forzarGraficoVisible(clave) {
+  graficosVisibles.add(clave);
+  const io = graficosObservadores.get(clave);
+  if (io) { io.disconnect(); graficosObservadores.delete(clave); }
+  const fn = graficosPendientes.get(clave) || null;
+  graficosPendientes.delete(clave);
+  return fn;
+}

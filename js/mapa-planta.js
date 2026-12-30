@@ -17,9 +17,9 @@ import { db, ref, onValue, update, query, orderByChild, equalTo } from './fireba
 import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-30v1';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-29a';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
-import { chartDisponible, ensureLeafletHeat } from './vendor-loader.js?v=2026-12-26a';
+import { chartDisponible, ensureChart, ensureLeafletHeat, graficoVisible, forzarGraficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -1613,8 +1613,24 @@ function renderAreaRankingTable(areaRows) {
   }).join('');
 }
 
+let ultimosDatosGraficos = null;
+
+// El PDF lleva la imagen del ranking por área: si el gráfico aún no se dibujó (quedó bajo
+// el pliegue), se dibuja ahora, sin animación, antes de leer el lienzo.
+async function asegurarGraficosParaPdf() {
+  forzarGraficoVisible('mapa-graficos');
+  if (!ultimosDatosGraficos) return;
+  try { await ensureChart(); } catch { return; }
+  if (!chartAreaRanking) renderCharts(...ultimosDatosGraficos);
+  [chartAreaRanking, chartVerticalLevels].forEach((c) => { if (c) { try { c.stop(); c.update('none'); } catch { /* sin gráfico */ } } });
+}
+
 function renderCharts(areaRows, vertStats) {
-  if (!chartDisponible('mapa-graficos', () => renderCharts(areaRows, vertStats))) return;
+  ultimosDatosGraficos = [areaRows, vertStats];
+  // Bajo el pliegue (en móvil y escritorio): se dibujan y Chart.js se descarga al acercarse a la pantalla.
+  const lienzos = [document.getElementById('chartAreaRanking'), document.getElementById('chartVerticalLevels')];
+  if (!graficoVisible('mapa-graficos', lienzos, () => renderCharts(...ultimosDatosGraficos))) return;
+  if (!chartDisponible('mapa-graficos', () => renderCharts(...ultimosDatosGraficos))) return;
 
   const ct = getChartTheme();
   const scale = uiScale();
@@ -1758,6 +1774,7 @@ async function exportCriticidadPdf() {
     notify('No hay activos cargados para exportar.', 'warning');
     return;
   }
+  await asegurarGraficosParaPdf();
 
   const areaRows = computeAreaStats();
   const vertStats = computeVerticalStats();
