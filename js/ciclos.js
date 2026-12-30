@@ -15,14 +15,14 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-30v1';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-30v2';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-29a';
+} from './config-planta.js?v=2026-12-30v1';
 import {
   construirIndiceCiclosPorEquipo,
   renderizarInsigniaCiclo,
@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-30v1';
+} from './ciclos-sync.js?v=2026-12-30v2';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,10 +44,10 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v1';
+} from './ciclos-indice.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v1';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-30v1';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
@@ -62,13 +62,13 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-30v1';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
+} from './import-incremental.js?v=2026-12-30v2';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v2';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
 import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-28b';
-import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-28a';
+import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-30v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;

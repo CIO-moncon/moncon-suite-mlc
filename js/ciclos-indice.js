@@ -18,9 +18,9 @@ import {
   resolverAreaRealEquipo,
   obtenerReglasArea,
   obtenerCatalogoAreas
-} from './config-planta.js?v=2026-12-29a';
+} from './config-planta.js?v=2026-12-30v1';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-28c';
+import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-30v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [

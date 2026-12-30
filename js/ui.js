@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA, esModuloActivo } from './config-planta.js?v=2026-12-30v1';
 import { escapeHtml as escapeText } from './utils.js?v=2026-12-22f';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -1635,7 +1635,7 @@ window.MonconUI = {
     if (widgetsIniciados) return;
     widgetsIniciados = true;
     const arrancar = () => {
-      import('./pancha-widget.js?v=2026-12-30v2').catch((e) => console.warn('[pancha]', e));
+      import('./pancha-widget.js?v=2026-12-30v3').catch((e) => console.warn('[pancha]', e));
       asegurarPaleta();
       import('./recorrido-novedades.js?v=2026-12-22f')
         .then((mod) => {

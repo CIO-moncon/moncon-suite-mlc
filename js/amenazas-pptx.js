@@ -14,10 +14,10 @@
 // ============================================================================
 
 import { db, ref, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import { fechaCL, fechaHoraCL, nombreArchivoPdf, numCL } from './formato-cl.js?v=2026-12-28c';
-import { resumirAmenazasSemanales, formatearDelta } from './amenazas-semanal-core.js?v=2026-12-30v1';
+import { resumirAmenazasSemanales, formatearDelta } from './amenazas-semanal-core.js?v=2026-12-30v2';
 import {
   ensamblarDatosEquipo360,
   evaluarEquipo360,
@@ -25,7 +25,7 @@ import {
   enrichAndSortSeries,
   limiteDefectoSerie,
   puntosOrdenados
-} from './centro-360-core.js?v=2026-12-30v1';
+} from './centro-360-core.js?v=2026-12-30v2';
 import { textoRangoRulCorto } from './decision-rul.js?v=2026-12-30v1';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
@@ -33,9 +33,9 @@ import {
   extraerFechasMedicionesVib,
   extraerFechasMedicionesAceite
 } from './intervenciones-core.js?v=2026-12-28a';
-import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v1';
+import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v2';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
-import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-28c';
+import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-30v1';
 
 const FUENTE = 'Arial';
 const CPF = {

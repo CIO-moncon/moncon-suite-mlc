@@ -5,7 +5,7 @@
 // video, el original sigue en IndexedDB (moncon_terreno_v1) y se muestra ese;
 // si no, se queda la miniatura. Se carga solo cuando hay adjuntos así.
 // ============================================================================
-import { esOriginalLocal, srcVistaCompleta } from './terreno-media-core.js?v=2026-12-30v1';
+import { esOriginalLocal, srcVistaCompleta } from './terreno-media-core.js?v=2026-12-30v2';
 
 const urls = new Map();
 

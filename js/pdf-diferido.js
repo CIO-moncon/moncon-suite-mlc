@@ -7,13 +7,13 @@
 // subtituloPdf e identidadPdf viven aquí (son síncronos y livianos) y
 // pdf-report.js los reexporta, así hay una sola implementación.
 // ============================================================================
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 
 let carga = null;
 
 /** Importa js/pdf-report.js una vez; si falla (sin red), el próximo intento reintenta. */
 export function cargarPdfReport() {
-  if (!carga) carga = import('./pdf-report.js?v=2026-12-30v3').catch((e) => { carga = null; throw e; });
+  if (!carga) carga = import('./pdf-report.js?v=2026-12-30v4').catch((e) => { carga = null; throw e; });
   return carga;
 }
 

@@ -10,7 +10,7 @@
 // No importa Firebase ni toca el DOM.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-28c';
 import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26by';
 

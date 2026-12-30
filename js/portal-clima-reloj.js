@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { escapeHtml, fetchWithTimeout, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
-import { CONFIG_PLANTA, tenantCacheKey, obtenerUbicacionFaena } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA, tenantCacheKey, obtenerUbicacionFaena } from './config-planta.js?v=2026-12-30v1';
 
 const UBI = obtenerUbicacionFaena();
 const CACHE_KEY = tenantCacheKey('moncon_weather_5d_v1');

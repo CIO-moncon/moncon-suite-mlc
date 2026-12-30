@@ -7,12 +7,12 @@
 // ============================================================================
 
 import { auth, db, ref, get, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import {
   resolverEspecialista,
   construirPromptUsuario,
   parsearYValidarRespuesta
-} from './pancha-especialistas.js?v=2026-12-28a';
+} from './pancha-especialistas.js?v=2026-12-30v1';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};
 const MENSAJE_FALLO_TOTAL = PANCHA_CFG.mensajeFalloTotal || 'Problemas con el asistente';

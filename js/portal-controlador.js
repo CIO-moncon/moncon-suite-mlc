@@ -4,12 +4,12 @@
 // ============================================================================
 
 import { db, ref, onValue, get, query, orderByChild, startAt, equalTo, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import {
   construirIndiceCiclosPorEquipo,
   obtenerInfoSemanaPms,
   esCodigoMhValido
-} from './ciclos-sync.js?v=2026-12-30v1';
+} from './ciclos-sync.js?v=2026-12-30v2';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -19,9 +19,9 @@ import {
   resumirKpisCiclos,
   aplicarVentanaRegistrosV2,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v1';
+} from './ciclos-indice.js?v=2026-12-30v2';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v1';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
 import { contarEquipos } from './equipos-maestro.js?v=2026-12-26r31';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-22j';
 import {
@@ -36,7 +36,7 @@ import {
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos,
   unirHistorialOm
-} from './rtdb-lectura.js?v=2026-12-30v1';
+} from './rtdb-lectura.js?v=2026-12-30v2';
 import {
   agregadoHistorialValido,
   ultimoInformeDeMh,
@@ -67,7 +67,7 @@ if (btnMensual) {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
         import('./informe-mensual.js?v=2026-12-26r34'),
-        import('./pdf-report.js?v=2026-12-30v3')
+        import('./pdf-report.js?v=2026-12-30v4')
       ]);
       const resumen = construirResumenMensual({
         activos: state.activosRaw || {},

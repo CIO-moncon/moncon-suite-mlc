@@ -5,16 +5,16 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
-import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-30v1';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v1';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
+import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-30v2';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-28c';
+import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v1';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
-import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-28c';
+import { registrarArchivoSubido, abrirArchivosSubidos, clavesDelNodo } from './archivos-subidos.js?v=2026-12-30v1';
 import { iniciarProgreso } from './progreso-carga.js?v=2026-12-28c';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { deepClone, stripUndefined } from './utils.js?v=2026-12-22f';
@@ -25,7 +25,7 @@ import {
   fusionarMedicionTag
 } from './import-actualizacion-core.js?v=2026-12-28a';
 import { extraerFechasMedicionesVib } from './intervenciones-core.js?v=2026-12-28a';
-import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-28a';
+import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v1';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

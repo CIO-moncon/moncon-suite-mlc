@@ -14,13 +14,13 @@ import {
   update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura.js?v=2026-12-30v2';
 import {
   enriquecerHallazgoAsync,
   getMensajeFalloTotal
-} from './pancha-router.js?v=2026-12-28c';
-import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-28a';
+} from './pancha-router.js?v=2026-12-30v1';
+import { resolverEspecialista } from './pancha-especialistas.js?v=2026-12-30v1';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
@@ -418,7 +418,7 @@ export function openTerrenoMediaModal(finding) {
   body.innerHTML = html;
   // Adjuntos de Plan Spark: si el original está en este teléfono, se muestra ese
   if (body.querySelector('[data-original-local]')) {
-    import('./terreno-originales.js?v=2026-12-30v2').then((m) => m.mejorarVistaConOriginales(body)).catch(() => {});
+    import('./terreno-originales.js?v=2026-12-30v3').then((m) => m.mejorarVistaConOriginales(body)).catch(() => {});
   }
 
   const saveAvoidedBtn = document.getElementById('tmAvoidedSave');

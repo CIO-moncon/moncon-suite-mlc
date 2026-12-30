@@ -19,9 +19,9 @@
 //   /agente anterior.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-28c';
-import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-28c';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { lectorRtdb, escritorHallazgos } from './pancha-rtdb-chat.js?v=2026-12-30v1';
+import { consultarAgentePancha, obtenerConfigPancha, obtenerTokenPancha } from './pancha-router.js?v=2026-12-30v1';
 import { leerContextoPagina, sugerenciasModulo } from './pancha-contexto.js?v=2026-12-26a';
 import { crearAccionesPagina, crearConfirmacionUsuario, confirmarPropuesta, ejecutarAccionEnPagina } from './pancha-acciones.js?v=2026-12-26a';
 import { ejecutarAgenteChat, crearLlamadorModeloWorker } from './pancha-agente-chat.js?v=2026-12-26a';
@@ -81,7 +81,7 @@ export function herramientasDePagina(win = typeof window !== 'undefined' ? windo
 let herramientasLecturaPromesa = null;
 function herramientasLectura() {
   if (!herramientasLecturaPromesa) {
-    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-30v2').then((m) => m.crearHerramientasLectura(lectorRtdb, {
+    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-30v3').then((m) => m.crearHerramientasLectura(lectorRtdb, {
       cargarRodamientos: () => import('./biblioteca-rodamientos-datos.js?v=2026-12-20a').then((r) => r.RODAMIENTOS || [])
     })).catch((e) => { herramientasLecturaPromesa = null; throw e; });
   }

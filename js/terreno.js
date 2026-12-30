@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { db, ref, get, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import {
   saveReportWithMedia,
   listReports,
@@ -13,14 +13,14 @@ import {
   saveCatalogCache,
   getCatalogCache
 } from './terreno-db.js?v=2026-12-30v1';
-import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-30v1';
+import { processSelectedFiles, formatBytes, isSlowConnection } from './terreno-media.js?v=2026-12-30v2';
 import {
   syncPendingQueue,
   syncSingleReport,
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2026-12-30v2';
+} from './terreno-sync.js?v=2026-12-30v3';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-30v1';
 

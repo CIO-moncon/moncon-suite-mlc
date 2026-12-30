@@ -9,12 +9,12 @@
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
-import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-30v1';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v1';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-29a';
+import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-30v2';
+import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v2';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v1';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v1';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
 import { textoControlSapWa } from './reportes-wa.js?v=2026-12-30v1';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
@@ -27,8 +27,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-30v1';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
+} from './import-incremental.js?v=2026-12-30v2';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v2';
 import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';

@@ -20,7 +20,7 @@ import {
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox,
   parseFlexibleDate
-} from './dynamox-core.js?v=2026-12-28c';
+} from './dynamox-core.js?v=2026-12-30v1';
 
 /**
  * Número de una celda de medición ("3,2", "1,234.5", "4.5 mm/s"); null si no es un valor.

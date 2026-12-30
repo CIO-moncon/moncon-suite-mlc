@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, remove, get } from './firebase-config.js';
-import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-30v1';
 import { escapeHtml } from './utils.js?v=2026-12-22f';
 import {
   TIPOS_INTERVENCION,

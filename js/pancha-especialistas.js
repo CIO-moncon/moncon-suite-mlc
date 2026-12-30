@@ -4,7 +4,7 @@
 // validación estricta de esquema de salida diferenciados por disciplina.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { obtenerCatalogoProblemas } from './faena-context.js?v=2026-12-22g';
 
 const PANCHA_CFG = CONFIG_PLANTA.pancha || {};

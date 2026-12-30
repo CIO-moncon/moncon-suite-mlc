@@ -8,9 +8,9 @@
   }
 import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v1';
+import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.js?v=2026-12-30v3';
+import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.js?v=2026-12-30v4';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
@@ -20,7 +20,7 @@ import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
-import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-28a';
+import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v1';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 
 // ============================================================================
@@ -2087,7 +2087,7 @@ async function openPhotoViewer(id, srcInicial) {
   // Adjuntos de Terreno en Plan Spark: el original, si quedó en este teléfono; si no, la miniatura
   if (fotos.some((f) => f.localId)) {
     try {
-      const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v2');
+      const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v3');
       for (const f of fotos) if (f.localId) f.src = await srcCompleto({ id: f.localId, originalLocal: true, url: f.src });
     } catch {
       // sin IndexedDB: queda la miniatura
@@ -2712,7 +2712,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v2');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v3');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);

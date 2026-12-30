@@ -7,7 +7,7 @@
 // - Ofrece botón "Deshacer última importación" por módulo.
 // ============================================================================
 
-import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-30v1';
+import { deshacerUltimaImportacion, textoResumenImportacion } from './import-incremental.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 
 // esc centralizado en ./utils.js

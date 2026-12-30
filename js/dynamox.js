@@ -9,10 +9,10 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-30v1';
+import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v3';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
@@ -25,8 +25,8 @@ import {
   ejecutarImportacionIncremental,
   construirResumenEquipoPatch,
   textoResumenImportacion
-} from './import-incremental.js?v=2026-12-30v1';
-import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v1';
+} from './import-incremental.js?v=2026-12-30v2';
+import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v2';
 import {
   formatDateLocal,
   isValidCalendarDate,
@@ -46,7 +46,7 @@ import {
   construirLecturaDynamox,
   fechaHoraDescargaIso,
   esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-28c';
+} from './dynamox-core.js?v=2026-12-30v1';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';

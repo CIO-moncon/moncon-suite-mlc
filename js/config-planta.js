@@ -697,14 +697,22 @@ export const CONFIG_PLANTA = {
   // Configuración PWA Terreno (offline-first, multimedia, atajos y tips)
   // ---------------------------------------------------------------------------
   terreno: {
-    modoStorage: 'spark_free', // 'spark_free' (Plan Spark gratis: fotos en RTDB + Cloudinary gratis para videos)
+    modoStorage: 'spark_free', // 'spark_free': sin Firebase Storage; fotos y videos van a Cloudinary (abajo)
+    // Cloudinary plan gratis (25 créditos/mes): originales de fotos y videos de Terreno y
+    // de hallazgos creados en la web. Subida sin firma: no hay API secret en el cliente.
+    // El preset "moncon-terreno" fija la carpeta y tiene "Disallow public ID" (no se manda public_id).
+    // Sin cloudName/uploadPreset la RTDB guarda solo una miniatura ≤ 30 KB y el original
+    // queda en el teléfono hasta que haya nube (subirOriginalesPendientes).
     cloudinary: {
-      cloudName: '',     // Opcional (gratis en cloudinary.com): pega tu Cloud Name para subir videos
-      uploadPreset: ''   // Opcional: pega tu Upload Preset (Unsigned)
+      cloudName: 'bdxmtmit',
+      uploadPreset: 'moncon-terreno',
+      carpeta: 'cpf_terreno_hallazgos'
     },
     maxAdjuntos: 5,
-    maxFotoPx: 1280,
-    fotoCalidad: 0.72,
+    // Original de cada foto: 1024 px a calidad 0,70 (~80-110 KB por foto, medido con
+    // fotos de planta) para que el plan gratis de Cloudinary no se llene.
+    maxFotoPx: 1024,
+    fotoCalidad: 0.70,
     thumbPx: 320,
     maxVideoMB: 80,
     maxVideoRtdbMB: 2.2,

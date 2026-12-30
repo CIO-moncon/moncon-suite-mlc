@@ -12,11 +12,12 @@ import {
   update
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-30v1';
-import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-30v2';
+import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-30v2';
 import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
-import { miniaturaBajoLimite, adjuntoMiniaturaLocal, parcheOriginalSubido } from './terreno-media-core.js?v=2026-12-30v1';
+import { miniaturaBajoLimite, adjuntoMiniaturaLocal, parcheOriginalSubido } from './terreno-media-core.js?v=2026-12-30v2';
+import { subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import {
   getPendingReports,
   recoverStuckSyncingReports,
@@ -45,40 +46,10 @@ function blobToDataUrl(blob) {
   });
 }
 
+// Subida sin firma (preset unsigned, sin public_id) con la carpeta del preset: js/cloudinary-core.js
 function uploadToCloudinary(blob, fileName, resourceType, onProgress) {
-  const cld = TERRENO_CFG.cloudinary || {};
-  if (!cld.cloudName || !cld.uploadPreset) {
-    return Promise.reject(new Error('CLOUDINARY_NOT_CONFIGURED'));
-  }
-  return new Promise((resolve, reject) => {
-    const url = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cld.cloudName)}/${resourceType}/upload`;
-    const form = new FormData();
-    form.append('file', blob, fileName);
-    form.append('upload_preset', cld.uploadPreset);
-    form.append('folder', 'cpf_terreno_hallazgos');
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
-    xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable && onProgress) {
-        onProgress(Math.round((ev.loaded / ev.total) * 100));
-      }
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const json = JSON.parse(xhr.responseText);
-          resolve(json.secure_url || json.url);
-        } catch (e) {
-          reject(new Error('Respuesta inválida de Cloudinary'));
-        }
-      } else {
-        reject(new Error(`Error Cloudinary (${xhr.status})`));
-      }
-    };
-    xhr.onerror = () => reject(new Error('Error de red al subir a Cloudinary'));
-    xhr.send(form);
-  });
+  const cfg = { carpeta: 'cpf_terreno_hallazgos', ...TERRENO_CFG.cloudinary };
+  return subirACloudinary(blob, fileName, resourceType, { cfg, onProgress });
 }
 
 let isSyncing = false;
@@ -119,7 +90,7 @@ async function liberarMediaEnviada(report, uploadedMedia, nodo, cleanId) {
 }
 
 function tieneCloudinary() {
-  return Boolean(TERRENO_CFG.cloudinary && TERRENO_CFG.cloudinary.cloudName && TERRENO_CFG.cloudinary.uploadPreset);
+  return cloudinaryConfigurado(TERRENO_CFG.cloudinary);
 }
 
 /**
@@ -147,7 +118,8 @@ export async function subirOriginalesPendientes() {
         const url = hasCloudinary
           ? await uploadToCloudinary(m.blob, m.fileName, m.tipo === 'video' ? 'video' : 'image')
           : await uploadBlobWithProgress(`${STORAGE_ROOT}/${cleanId}/${m.fileName}`, m.blob, m.mimeType);
-        const parche = parcheOriginalSubido(registro, m.id, url);
+        // Video en Cloudinary: su portada sale de la misma URL (sin Base64 en la RTDB)
+        const parche = parcheOriginalSubido(registro, m.id, url, portadaVideoCloudinary(url));
         if (!parche) { await updateMedia({ ...m, sinVinculo: true }); continue; }
         await update(ref(db, `${nodo}/${cleanId}`), parche);
         await deleteMediaById(m.id);
@@ -290,7 +262,9 @@ export async function syncSingleReport(reportId) {
         try {
           const resType = m.tipo === 'video' ? 'video' : 'image';
           url = await uploadToCloudinary(m.blob, m.fileName, resType, reportProgress);
-          if (m.tipo === 'image') thumbUrl = url;
+          // Sin Base64 en la RTDB: la miniatura de la foto es la misma URL (las listas piden
+          // w_400 a Cloudinary) y la del video, su portada generada por Cloudinary.
+          thumbUrl = m.tipo === 'image' ? url : portadaVideoCloudinary(url);
         } catch (cldErr) {
           console.warn('[terreno-sync] Cloudinary falló, usando respaldo comprimido en RTDB:', cldErr && cldErr.message);
           respaldoLocal = await prepararAdjuntoRtdb(m, report, reportProgress);

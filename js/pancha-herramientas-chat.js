@@ -15,10 +15,10 @@
 // Nunca escribe: el lector solo expone get / queryEq / queryRange.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-30v1';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v1';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v1';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-30v2';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v2';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
 import { resumirDetenciones } from './paradas-core.js?v=2026-12-30v1';
 import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-28c';
@@ -27,7 +27,7 @@ import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma
 import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-30v1';
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26d';
-import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-28c';
+import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-30v1';
 import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-30v1';
 
 /** @type {Record<string, string>} */
@@ -485,7 +485,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
     },
 
     async buscarEquipos({ texto = '' } = {}) {
-      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-28c');
+      const { construirIndiceEquipos, buscarEquipos } = await import('./buscador-equipos.js?v=2026-12-30v1');
       const [activos, resumen] = await Promise.all([L.get(RUTA.activos), L.get(RUTA.equiposResumen)]);
       const indice = construirIndiceEquipos({ activos: activos || {}, equiposResumen: resumen || {}, catalogo: CONFIG_PLANTA.areaPorEquipo || {} });
       return { fuente: 'Buscador de equipos', resultados: buscarEquipos(indice, texto, 10) };

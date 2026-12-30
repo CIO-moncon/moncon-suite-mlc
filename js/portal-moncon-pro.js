@@ -7,19 +7,19 @@
 
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 // Buscador 360° (MiniSearch, ~19 KB gzip): se descarga al enfocar o tocar el buscador, no al abrir el portal.
 let buscador = null;
 let cargaBuscador = null;
 function cargarBuscador() {
   if (!cargaBuscador) {
-    cargaBuscador = import('./buscador-equipos.js?v=2026-12-28c')
+    cargaBuscador = import('./buscador-equipos.js?v=2026-12-30v1')
       .then((m) => { buscador = m; return m; })
       .catch((e) => { cargaBuscador = null; throw e; });
   }
   return cargaBuscador;
 }
-import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-30v1';
+import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2026-12-30v2';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
 import { db, ref, get, query, orderByChild, startAt } from './firebase-config.js';

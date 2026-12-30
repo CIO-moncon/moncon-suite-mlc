@@ -94,6 +94,22 @@ test('parche al subir el original: cambia url en adjuntos y media por id, quita 
   assert.equal(parcheOriginalSubido(reg, 'nada', 'https://x'), null);
 });
 
+test('parche al subir el original: la portada (foto) en Base64 pasa a la URL remota', () => {
+  const mini = 'data:image/jpeg;base64,MINI';
+  const foto = { id: 'f1', tipo: 'image', tipoOriginal: 'image', url: mini, mimeOriginal: 'image/jpeg', originalLocal: true };
+  const url = 'https://res.cloudinary.com/bdxmtmit/image/upload/v1/cpf_terreno_hallazgos/a.jpg';
+  const p = parcheOriginalSubido({ foto: mini, adjuntos: [foto], media: [foto] }, 'f1', url);
+  assert.equal(p.foto, url);
+  assert.equal(p['adjuntos/0/thumbUrl'], url);
+  // video con portada de Cloudinary: la portada del registro pasa a esa portada
+  const vid = { id: 'v1', tipo: 'image', tipoOriginal: 'video', url: mini, mimeOriginal: 'video/mp4', originalLocal: true };
+  const pv = parcheOriginalSubido({ foto: mini, adjuntos: [vid] }, 'v1', 'https://res.cloudinary.com/b/video/upload/v1/c/x.mp4', 'https://res.cloudinary.com/b/video/upload/so_0,w_400,c_limit,q_auto/v1/c/x.jpg');
+  assert.equal(pv.foto, 'https://res.cloudinary.com/b/video/upload/so_0,w_400,c_limit,q_auto/v1/c/x.jpg');
+  assert.equal(pv['adjuntos/0/thumbUrl'], pv.foto);
+  // portada de otro adjunto: no se toca
+  assert.equal(parcheOriginalSubido({ foto: 'https://otra', adjuntos: [foto] }, 'f1', url).foto, undefined);
+});
+
 test('terreno-sync: Plan Spark ya no guarda la foto ni el video completos en la RTDB', () => {
   const sync = leer('js/terreno-sync.js');
   assert.doesNotMatch(sync, /LIMITE_FOTO_RTDB_BYTES|maxVideoRtdbMB|blobToDataUrl\(m\.blob\)|blobToDataUrl\(blobFinal\)/);

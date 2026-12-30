@@ -85,12 +85,16 @@ export function bytesRtdb(valor) {
 
 /**
  * Parche RTDB que reemplaza la miniatura por la URL remota del original ya
- * subido, buscando el adjunto por id en las listas `adjuntos` y `media`.
+ * subido, buscando el adjunto por id en las listas `adjuntos` y `media`. Si la
+ * portada del registro (`foto`) era esa miniatura, también pasa a la URL remota
+ * (la de la portada del video si era video), para no dejar Base64 en la RTDB.
  * @returns {Object|null} rutas relativas al registro → valor, o null si no está
  */
 export function parcheOriginalSubido(registro, idAdjunto, urlRemota, thumbRemota = '') {
   if (!registro || !idAdjunto || !/^https:\/\//i.test(String(urlRemota || ''))) return null;
   const parche = {};
+  let miniaturaVieja = '';
+  let portadaNueva = '';
   for (const lista of ['adjuntos', 'media']) {
     const arr = registro[lista];
     if (!arr || typeof arr !== 'object') continue;
@@ -102,7 +106,10 @@ export function parcheOriginalSubido(registro, idAdjunto, urlRemota, thumbRemota
       parche[`${lista}/${i}/tipo`] = video ? 'video' : 'image';
       parche[`${lista}/${i}/mimeType`] = a.mimeOriginal || a.mimeType || '';
       parche[`${lista}/${i}/originalLocal`] = null;
+      miniaturaVieja = miniaturaVieja || a.url || '';
+      portadaNueva = portadaNueva || (video ? (thumbRemota || '') : (thumbRemota || urlRemota));
     }
   }
+  if (miniaturaVieja && portadaNueva && registro.foto === miniaturaVieja) parche.foto = portadaNueva;
   return Object.keys(parche).length ? parche : null;
 }

@@ -18,7 +18,7 @@ import { BarList } from '../components/tremor/BarList';
 import { CategoryBar } from '../components/tremor/CategoryBar';
 import { cx } from '../components/tremor/utils/cx';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from '@legado/umbrales-norma.js?v=2026-12-26r31';
-import { formatearDelta, resumirAmenazasSemanales, type ResumenAmenazasSemanales } from '@legado/amenazas-semanal-core.js?v=2026-12-30v1';
+import { formatearDelta, resumirAmenazasSemanales, type ResumenAmenazasSemanales } from '@legado/amenazas-semanal-core.js?v=2026-12-30v2';
 
 // ---------------------------------------------------------------- KPI
 type Kpi = { id: string; href: string; titulo: string; etiqueta: string; cardId?: string; icono: string };
@@ -112,7 +112,7 @@ function HallazgosAbiertos() {
     try {
       const d = window.__monconPortalDatos;
       // El generador PPTX (y PptxGenJS) se descarga al pedir la presentación, no al abrir el portal.
-      const { descargarPptxAmenazas } = await import('@legado/amenazas-pptx.js?v=2026-12-30v2');
+      const { descargarPptxAmenazas } = await import('@legado/amenazas-pptx.js?v=2026-12-30v3');
       const { fileName } = await descargarPptxAmenazas({
         hallazgos: d ? d.hallazgos : undefined,
         activos: d ? d.activos : undefined
