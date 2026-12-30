@@ -9,7 +9,7 @@ import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fu
 import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v2';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
 import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2026-12-30v1';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
@@ -20,10 +20,11 @@ import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=20
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2026-12-30v1';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360 } from './centro-360-core.js?v=2026-12-30v2';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro } from './centro-360-core.js?v=2026-12-30v4';
+import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervenciones-core.js?v=2026-12-30v2';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
-import { leerRangoDeUrl, escribirRangoEnUrl, diasDePreset, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
+import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
   normalizarCodigoEquipo,
   variantesCodigoEquipo,
@@ -103,11 +104,12 @@ const $ = (id) => document.getElementById(id);
 // escribir en la URL en cada cambio, para compartir el enlace con la misma vista.
 function aplicarRangoDesdeUrl() {
   const r = leerRangoDeUrl(location.search);
-  if (!r) return;
-  if ($('coGlobalPreset')) $('coGlobalPreset').value = r.preset;
-  if ($('coGlobalFrom')) $('coGlobalFrom').value = r.from;
-  if ($('coGlobalTo')) $('coGlobalTo').value = r.to;
-  // Marca la píldora activa sin esperar a los datos (tras evaluar el módulo).
+  if (r) {
+    if ($('coGlobalPreset')) $('coGlobalPreset').value = r.preset;
+    if ($('coGlobalFrom')) $('coGlobalFrom').value = r.from;
+    if ($('coGlobalTo')) $('coGlobalTo').value = r.to;
+  }
+  // Marca la píldora activa (por defecto 6m si la URL no indica rango) sin esperar a los datos.
   setTimeout(() => { try { updateRangeDataSpanAndPills(); } catch (e) {} }, 0);
 }
 function guardarRangoEnUrl() {
@@ -142,8 +144,24 @@ function getDefaultLimitForSeries(s) {
   return limiteDefectoSerie(s, limitesIsoCentro(currentData && currentData.asset).cd);
 }
 
+function seriesFiltradasEnVentana(list = availableSeries) {
+  return (list || [])
+    .map((s) => ({ ...s, points: filterSeriesPointsByGlobalRange(s.points, s) }))
+    .filter((s) => s.points.length > 0);
+}
+
 function enrichAndSortSeries(list, minPoints = 1) {
-  return enrichAndSortSeriesCore(list, minPoints, getDefaultLimitForSeries);
+  return enrichAndSortSeriesCore(seriesFiltradasEnVentana(list), minPoints, getDefaultLimitForSeries);
+}
+
+function mensajeSinDatosVentana(corte = null) {
+  const { from, to, preset } = getActiveDateFilter();
+  if (!from && corte && corte.fecha) {
+    return `Sin mediciones tras ${corte.etiqueta} (${corte.fechaCL})`;
+  }
+  if (from || to) return `Sin datos entre ${from || 'inicio'} y ${to || 'hoy'}`;
+  const et = etiquetaDePreset(preset);
+  return preset === 'all' ? 'Sin datos registrados' : `Sin datos en ${et.toLowerCase()}`;
 }
 
 function formatSeriesOptionText(item) {
@@ -178,15 +196,16 @@ function pickAutoCrossIds(ranked) {
   return picks.slice(0, 5);
 }
 
-function populateCrossSelectors() {
+function populateCrossSelectors(preservar = false) {
   const selects = CROSS_SLOTS.map((sl) => $(sl.id)).filter(Boolean);
+  const prevVals = preservar ? selects.map((s) => s.value) : [];
   selects.forEach((sel, idx) => {
     sel.innerHTML = idx === 0 ? '' : `<option value="">— Variable ${idx + 1} (opcional) —</option>`;
   });
 
   const ranked = enrichAndSortSeries(availableSeries, 1);
   if (!ranked.length) {
-    if (selects[0]) selects[0].innerHTML = '<option value="">Sin series numéricas cargadas</option>';
+    if (selects[0]) selects[0].innerHTML = '<option value="">Sin series numéricas en la ventana</option>';
     return;
   }
 
@@ -202,7 +221,10 @@ function populateCrossSelectors() {
 
   const picks = pickAutoCrossIds(ranked);
   selects.forEach((sel, idx) => {
-    sel.value = picks[idx] || '';
+    const prev = prevVals[idx];
+    if (preservar && prev && ranked.some((x) => x.series.id === prev)) sel.value = prev;
+    else if (preservar && idx > 0 && prev === '') sel.value = '';
+    else sel.value = picks[idx] || '';
   });
 }
 
@@ -262,7 +284,7 @@ function saveEquipoHitos(mh, list) {
 function getActiveDateFilter() {
   const from = ($('coGlobalFrom') && $('coGlobalFrom').value) || '';
   const to = ($('coGlobalTo') && $('coGlobalTo').value) || '';
-  const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || 'all';
+  const preset = ($('coGlobalPreset') && $('coGlobalPreset').value) || VENTANA_DEFECTO_CENTRO;
   return { from, to, preset };
 }
 
@@ -305,36 +327,42 @@ function updateRangeDataSpanAndPills() {
     const txt = (from || to)
       ? `${from || 'inicio'} → ${to || 'hoy'}`
       : etiquetaDePreset(preset);
-    rulPill.textContent = `Ventana: ${txt} ↑`;
+    const cortesAct = !from && currentData && currentData.cortesReinicio
+      ? currentData.cortesReinicio
+      : null;
+    const hayCorte = Boolean(cortesAct && (cortesAct.vibraciones || cortesAct.aceite));
+    rulPill.textContent = `Ventana: ${txt}${hayCorte ? ' · Reinicio post-cambio' : ''} ↑`;
   }
 }
 
-function filterSeriesPointsByGlobalRange(points) {
-  const mapped = (points || [])
-    .map((p) => {
-      const iso = normalizeFechaIso(p.fecha);
-      const ms = iso ? new Date(`${iso}T00:00:00`).getTime() : NaN;
-      return { ...p, fechaIso: iso, ms };
-    })
-    .filter((p) => p.fechaIso && Number.isFinite(p.ms))
-    .sort((a, b) => a.ms - b.ms);
-  if (!mapped.length) return [];
-
-  const { from, to, preset } = getActiveDateFilter();
-  let out = mapped;
-  if (from) out = out.filter((p) => p.fechaIso >= from);
-  if (to) out = out.filter((p) => p.fechaIso <= to);
-
-  if (!from && !to) {
-    if (preset === 'last6') out = out.slice(-6);
-    else if (preset === 'last12') out = out.slice(-12);
-    else if (diasDePreset(preset) && out.length) {
-      // 24 h / 7 d / 30 d / 90 d / 6 m / 1 año, contados desde la última medición.
-      const cut = out[out.length - 1].ms - diasDePreset(preset) * 86400000;
-      out = out.filter((p) => p.ms >= cut);
-    }
+function obtenerCorteAutomaticoSerie(seriesObj) {
+  if (!currentData) return null;
+  const hitos = getEquipoHitos(currentMh);
+  const cached = currentData.cortesReinicio || null;
+  if (seriesObj && seriesObj.source === 'oil') {
+    const labelClean = String(seriesObj.label || '').replace(/^\[ACEITE[^\]]*\]\s*/i, '').trim();
+    const porComp = cortesReinicioIntervenciones(currentData.intervenciones, {
+      oilComponents: currentData.oilComponents || null,
+      componente: labelClean,
+      hitos
+    }).aceite;
+    return porComp || (cached && cached.aceite) || null;
   }
-  return out;
+  if (seriesObj && seriesObj.source === 'vib') {
+    return (cached && cached.vibraciones) || cortesReinicioIntervenciones(currentData.intervenciones, { hitos }).vibraciones || null;
+  }
+  return null;
+}
+
+function filterSeriesPointsByGlobalRange(points, seriesObj = null) {
+  const { from, to, preset } = getActiveDateFilter();
+  return filtrarPuntosSerieCentro(points, {
+    from,
+    to,
+    preset,
+    corteAuto: from ? null : obtenerCorteAutomaticoSerie(seriesObj),
+    hoyIso: hoyChile()
+  });
 }
 
 // Tendencia triaxial X/Y/Z (Dynamox con ejes, centro-360-core.seriesTriaxiales):
@@ -355,7 +383,7 @@ function renderTriaxial() {
   sel.dataset.mh = currentMh;
   if (prev && lista.some((t) => t.id === prev)) sel.value = prev;
   const serie = lista.find((t) => t.id === sel.value) || lista[0];
-  const pts = filterSeriesPointsByGlobalRange(serie.puntos);
+  const pts = filterSeriesPointsByGlobalRange(serie.puntos, { source: 'vib' });
   const ult = pts[pts.length - 1];
   const fmtN = (v) => (v === null || v === undefined ? '—' : String(Math.round(v * 100) / 100).replace('.', ','));
   if (ult) {
@@ -404,12 +432,13 @@ function renderCrossChart() {
   const activeItems = CROSS_SLOTS.map((sl) => {
     const el = $(sl.id);
     const ser = el && el.value ? availableSeries.find((s) => s.id === el.value) : null;
-    return ser ? { slot: sl, series: ser, pts: filterSeriesPointsByGlobalRange(ser.points) } : null;
+    return ser ? { slot: sl, series: ser, pts: filterSeriesPointsByGlobalRange(ser.points, ser) } : null;
   }).filter(Boolean);
 
   if (crossChart) crossChart.destroy();
   if (!activeItems.length) {
-    toggleChartEmpty90d(canvas, true, 'Sin datos en los últimos 90 días');
+    const cortesEq = (currentData && currentData.cortesReinicio) || {};
+    toggleChartEmpty90d(canvas, true, mensajeSinDatosVentana(cortesEq.vibraciones || cortesEq.aceite || null));
     return;
   }
   toggleChartEmpty90d(canvas, false);
@@ -492,8 +521,8 @@ function computeCrossCorrelations(seriesList) {
   const maxGapMs = 20 * 86400000;
 
   const pairCheck = (s1, s2) => {
-    const p1 = filterSeriesPointsByGlobalRange(s1.points);
-    const p2 = filterSeriesPointsByGlobalRange(s2.points);
+    const p1 = filterSeriesPointsByGlobalRange(s1.points, s1);
+    const p2 = filterSeriesPointsByGlobalRange(s2.points, s2);
     if (p1.length < 3 || p2.length < 3) return null;
     const xs = [];
     const ys = [];
@@ -615,7 +644,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const rows = [];
 
   availableSeries.forEach((ser) => {
-    const pts = filterSeriesPointsByGlobalRange(ser.points);
+    const pts = filterSeriesPointsByGlobalRange(ser.points, ser);
     if (!pts.length) return;
     const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(ser.label || '');
     const lim = getDefaultLimitForSeries(ser);
@@ -687,7 +716,8 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   if (barCanvas && chartDisponible('centro-analitica', () => renderAnalyticsChartsAndMatrix(metricsCtx))) {
     if (varsBarChart) { varsBarChart.destroy(); varsBarChart = null; }
     if (!finalTopVars.length) {
-      toggleChartEmpty90d(barCanvas, true, 'Sin datos en los últimos 90 días');
+      const cortesEq = (currentData && currentData.cortesReinicio) || {};
+      toggleChartEmpty90d(barCanvas, true, mensajeSinDatosVentana(cortesEq.vibraciones || cortesEq.aceite || null));
     } else {
       toggleChartEmpty90d(barCanvas, false);
       varsBarChart = new Chart(barCanvas.getContext('2d'), {
@@ -752,7 +782,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const saludScore = currentData && currentData.salud ? ` · Salud: ${currentData.salud.score}/100${currentData.salud.limitante ? ` (manda: ${currentData.salud.limitante})` : ''}` : '';
   if ($('coRadarSummary')) {
     if (!hasAnyRadarData) {
-      $('coRadarSummary').textContent = `Sin datos en 90 días${saludScore}`;
+      $('coRadarSummary').textContent = `${mensajeSinDatosVentana()}${saludScore}`;
     } else {
       $('coRadarSummary').textContent = `Pico dimensión: ${maxDim}%${saludScore}`;
     }
@@ -760,7 +790,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   if (radarCanvas && chartDisponible('centro-analitica', () => renderAnalyticsChartsAndMatrix(metricsCtx))) {
     if (radarChart) { radarChart.destroy(); radarChart = null; }
     if (!hasAnyRadarData) {
-      toggleChartEmpty90d(radarCanvas, true, 'Sin datos en los últimos 90 días');
+      toggleChartEmpty90d(radarCanvas, true, mensajeSinDatosVentana());
     } else {
       toggleChartEmpty90d(radarCanvas, false);
       radarChart = new Chart(radarCanvas.getContext('2d'), {
@@ -831,7 +861,21 @@ function limitesIsoCentro(asset) {
 }
 
 function evaluateAndRender360(data) {
-  const { mh, asset, cicloCfg, hallazgos, sapOrders, vibRecords, oilComponents } = data;
+  const { from: fFiltro, to: tFiltro, preset: pFiltro } = getActiveDateFilter();
+  const desdeVentanaIso = fFiltro || ((!tFiltro && pFiltro !== 'all' && pFiltro !== 'last6' && pFiltro !== 'last12')
+    ? fechaCortePresetVentana(pFiltro, hoyChile())
+    : '');
+  const baseConRaw = { ...data, prediccion: data._prediccionRaw !== undefined ? data._prediccionRaw : data.prediccion };
+  const vistaDatos = aplicarCortesIntervencionDatos360(baseConRaw, {
+    hitos: getEquipoHitos(data.mh),
+    desdeVentanaIso,
+    hastaIso: tFiltro,
+    aplicarIntervenciones: !fFiltro
+  });
+  data.cortesReinicio = vistaDatos.cortesReinicio;
+  data.prediccion = vistaDatos.prediccion;
+  const { mh, asset, cicloCfg, hallazgos, sapOrders } = data;
+  const { vibRecords, oilComponents } = vistaDatos;
 
   // Ficha activo
   $('coAssetMh').textContent = mh;
@@ -873,7 +917,11 @@ function evaluateAndRender360(data) {
   const limIso = limitesIsoCentro(asset);
   const { evalVibIso, nivelVibIso, vibCrit, vibWarn } = nivelesVibracion360({ maxVib, maxTemp, maxCf }, limIso);
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
-  $('kpiVibSub').textContent = lastVib ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)${maxVib !== null ? ` · ${evalVibIso.zona} ${limIso.norma}` : ''}` : (resumenDynamoxSinValores(data) || 'Carga mediciones en mediciones TAG');
+  $('kpiVibSub').textContent = lastVib
+    ? `Última: ${normalizeFechaIso(lastVib.fecha) || '—'} (${vibRecords.length} reg.)${maxVib !== null ? ` · ${evalVibIso.zona} ${limIso.norma}` : ''}`
+    : ((!fFiltro && data.cortesReinicio && data.cortesReinicio.vibraciones)
+        ? `Sin mediciones tras ${data.cortesReinicio.vibraciones.etiqueta} (${data.cortesReinicio.vibraciones.fechaCL})`
+        : (resumenDynamoxSinValores(data) || (desdeVentanaIso ? mensajeSinDatosVentana() : 'Carga mediciones en mediciones TAG')));
   setBadge(
     'kpiVibBadge',
     !lastVib ? 'S/D' : (vibCrit ? 'CRÍTICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
@@ -884,7 +932,11 @@ function evaluateAndRender360(data) {
   const oilComps = Object.values(oilComponents || {});
   const { oilCrit, oilWarn, oilFeHigh, oilSiHigh, oilWaterHigh, oilSummaryParts, lastOilDate } = evaluarAceite360(oilComponents, getDefaultLimitForSeries);
   $('kpiOilVal').textContent = oilComps.length ? (oilSummaryParts.length ? oilSummaryParts.slice(0, 2).join(' · ') : `${oilComps.length} comp. OK`) : 'Sin datos';
-  $('kpiOilSub').textContent = oilComps.length ? `Última muestra: ${lastOilDate || '—'}` : 'Carga Excel en análisis aceite';
+  $('kpiOilSub').textContent = oilComps.length
+    ? `Última muestra: ${lastOilDate || '—'}`
+    : ((!fFiltro && data.cortesReinicio && data.cortesReinicio.aceite)
+        ? `Sin muestras tras ${data.cortesReinicio.aceite.etiqueta} (${data.cortesReinicio.aceite.fechaCL})`
+        : (desdeVentanaIso ? mensajeSinDatosVentana() : 'Carga Excel en análisis aceite'));
   setBadge(
     'kpiOilBadge',
     !oilComps.length ? 'S/D' : (oilCrit ? 'CRÍTICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
@@ -908,8 +960,8 @@ function evaluateAndRender360(data) {
   if (!hasVib) faltantes.push('Vibraciones');
   if (!hasOil) faltantes.push('Análisis de Aceite');
 
-  // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas)
-  const filterPointsByRulRange = (points) => filterSeriesPointsByGlobalRange(points);
+  // 6. Proyección RUF / RUL Predictivo Integrada (Vibración + Tribología + Rango de Fechas + Corte post-intervención)
+  const filterPointsByRulRange = (points, seriesObj) => filterSeriesPointsByGlobalRange(points, seriesObj);
 
   // RUL único (calcularRul de decision-rul.js): regresión lineal de las últimas
   // mediciones en días reales, contado desde HOY. Lo usan la tarjeta, el KPI,
@@ -1024,12 +1076,18 @@ function evaluateAndRender360(data) {
 
     const isCrossActive = Boolean(activeRul && crossRul);
     if ($('coRulDataCount')) {
+      const { from: fManual } = getActiveDateFilter();
+      const cortesEq = (currentData && currentData.cortesReinicio) || {};
+      const notaCorte = !fManual
+        ? [textoCorteReinicio(cortesEq.vibraciones), textoCorteReinicio(cortesEq.aceite)].filter(Boolean).join(' · ')
+        : '';
+      const sufCorte = notaCorte ? ` · ${notaCorte}` : '';
       if (isCrossActive) {
-        $('coRulDataCount').textContent = `Cruce activo (% límite): ${activeRul.pts.length} pts (${activeRul.series.source === 'vib' ? 'Vib' : 'Aceite'}) × ${crossRul.pts.length} pts (${crossRul.series.source === 'vib' ? 'Vib' : 'Aceite'})`;
+        $('coRulDataCount').textContent = `Cruce activo (% límite): ${activeRul.pts.length} pts (${activeRul.series.source === 'vib' ? 'Vib' : 'Aceite'}) × ${crossRul.pts.length} pts (${crossRul.series.source === 'vib' ? 'Vib' : 'Aceite'})${sufCorte}`;
       } else if (activeRul) {
-        $('coRulDataCount').textContent = `${activeRul.pts.length} puntos en rango · R²=${(activeRul.r2 * 100).toFixed(0)}%`;
+        $('coRulDataCount').textContent = `${activeRul.pts.length} puntos en rango · R²=${(activeRul.r2 * 100).toFixed(0)}%${sufCorte}`;
       } else {
-        $('coRulDataCount').textContent = 'Sin ≥ 2 puntos en el rango elegido';
+        $('coRulDataCount').textContent = `Sin ≥ 2 puntos en el rango elegido${sufCorte}`;
       }
     }
 
@@ -1126,7 +1184,15 @@ function evaluateAndRender360(data) {
     let computedRufText = '';
     if (rufEl) {
       const hitos = getEquipoHitos(mh);
-      const hitoNota = hitos.length ? ` · Hitos registrados: ${hitos.slice(-2).map((h) => `${h.fecha || 's/f'} (${h.nota})`).join(', ')}.` : '';
+      const { from: fManualHito } = getActiveDateFilter();
+      const cortesEqHito = (currentData && currentData.cortesReinicio) || {};
+      const cortesTxt = !fManualHito
+        ? [textoCorteReinicio(cortesEqHito.vibraciones), textoCorteReinicio(cortesEqHito.aceite)].filter(Boolean).join(' · ')
+        : '';
+      const hitoNota = [
+        cortesTxt ? ` · Línea base reiniciada (${cortesTxt}).` : '',
+        hitos.length ? ` · Hitos registrados: ${hitos.slice(-2).map((h) => `${h.fecha || 's/f'} (${h.nota})`).join(', ')}.` : ''
+      ].join('');
       const vibModeTxt = (maxCf !== null && maxCf > 10)
         ? 'Patrón vibratorio compatible con impactos/daño incipiente en rodamiento (CF+ elevado).'
         : (vibCrit || vibWarn
@@ -1157,7 +1223,7 @@ function evaluateAndRender360(data) {
     // Decisión para jefatura: intervenir, seguir con seguimiento o mantener monitoreo.
     try {
       const gSerie = gVibSerie;
-      const vibPts = gSerie ? filterPointsByRulRange(gSerie.points).map((q) => ({ ms: q.ms, val: q.val })) : [];
+      const vibPts = gSerie ? filterPointsByRulRange(gSerie.points, gSerie).map((q) => ({ ms: q.ms, val: q.val })) : [];
       const decision = dictaminarEquipo({
         vibPts,
         limites: lim,
@@ -1468,32 +1534,44 @@ function evaluateAndRender360(data) {
 
   const refreshAllVisualsForRange = () => {
     guardarRangoEnUrl();
-    updateRangeDataSpanAndPills();
+    if (currentData) {
+      try { evaluateAndRender360(currentData); } catch (e) { console.warn('Eval 360:', e); }
+    } else {
+      updateRangeDataSpanAndPills();
+    }
+    populateCrossSelectors(true);
     renderCrossChart();
     try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); }
-    try { renderIntegratedRufRul(false); } catch (e) {}
-    if (currentData && currentData.latestMetrics) {
-      try { renderAnalyticsChartsAndMatrix(currentData.latestMetrics); } catch (e) {}
-    }
   };
 
   const renderHitosPills = () => {
     const box = $('coChangeList');
     if (!box) return;
     const hitos = getEquipoHitos(mh);
-    if (!hitos.length) {
+    const { from: fManualPills } = getActiveDateFilter();
+    const cortesAuto = (!fManualPills && data && data.cortesReinicio) ? data.cortesReinicio : {};
+    const autoTags = [];
+    if (cortesAuto.vibraciones) autoTags.push(`Vib: ${textoCorteReinicio(cortesAuto.vibraciones)}`);
+    if (cortesAuto.aceite) autoTags.push(`Aceite: ${textoCorteReinicio(cortesAuto.aceite)}`);
+    if (!hitos.length && !autoTags.length) {
       box.classList.add('hidden');
       box.innerHTML = '';
       return;
     }
     box.classList.remove('hidden');
-    box.innerHTML = `<span class="text-[10px] font-bold uppercase text-slate-500 mr-1">Hitos/Cambios:</span>` + hitos.map((h, idx) => `
+    const autoHtml = autoTags.length
+      ? `<span class="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] text-amber-900" title="Usa «Desde» si necesitas revisar el historial previo al cambio"><strong>Reinicio automático</strong> · ${escapeHtml(autoTags.join(' | '))}</span>`
+      : '';
+    const hitosHtml = hitos.length
+      ? `<span class="text-[10px] font-bold uppercase text-slate-500 mr-1">Hitos/Cambios:</span>` + hitos.map((h, idx) => `
       <span class="inline-flex items-center gap-1.5 rounded-lg bg-cyan-50 border border-cyan-200 px-2 py-0.5 text-[11px] text-cyan-900">
         <strong>${escapeHtml(h.fecha || 's/f')}</strong> · ${escapeHtml(h.nota)}
         ${h.fecha ? `<button type="button" data-hito-from="${escapeHtml(h.fecha)}" class="text-blue-700 font-bold hover:underline" title="Filtrar todo desde esta fecha">Desde aquí</button>` : ''}
         <button type="button" data-hito-del="${idx}" class="text-slate-400 hover:text-rose-600" title="Eliminar hito">×</button>
       </span>
-    `).join('');
+    `).join('')
+      : '';
+    box.innerHTML = `${autoHtml}${hitosHtml}`;
 
     box.querySelectorAll('[data-hito-from]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -1507,8 +1585,7 @@ function evaluateAndRender360(data) {
         const idx = Number(b.getAttribute('data-hito-del'));
         const next = getEquipoHitos(mh).filter((_, i) => i !== idx);
         saveEquipoHitos(mh, next);
-        renderHitosPills();
-        try { renderIntegratedRufRul(false); } catch (e) {}
+        refreshAllVisualsForRange();
       });
     });
   };
@@ -1524,8 +1601,7 @@ function evaluateAndRender360(data) {
       const next = [...getEquipoHitos(currentMh), { fecha: d, nota }];
       saveEquipoHitos(currentMh, next);
       if ($('coChangeNote')) $('coChangeNote').value = '';
-      renderHitosPills();
-      try { renderIntegratedRufRul(false); } catch (e) {}
+      refreshAllVisualsForRange();
       notify('Hito/cambio anotado en el equipo.', 'success');
     });
   }
@@ -1536,7 +1612,7 @@ function evaluateAndRender360(data) {
     pillsContainer.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-range-preset]');
       if (!btn) return;
-      const presetVal = btn.getAttribute('data-range-preset') || 'all';
+      const presetVal = btn.getAttribute('data-range-preset') || VENTANA_DEFECTO_CENTRO;
       if ($('coGlobalPreset')) $('coGlobalPreset').value = presetVal;
       if ($('coGlobalFrom')) $('coGlobalFrom').value = '';
       if ($('coGlobalTo')) $('coGlobalTo').value = '';
@@ -1556,7 +1632,7 @@ function evaluateAndRender360(data) {
     $('coGlobalClear').addEventListener('click', () => {
       if ($('coGlobalFrom')) $('coGlobalFrom').value = '';
       if ($('coGlobalTo')) $('coGlobalTo').value = '';
-      if ($('coGlobalPreset')) $('coGlobalPreset').value = 'all';
+      if ($('coGlobalPreset')) $('coGlobalPreset').value = VENTANA_DEFECTO_CENTRO;
       refreshAllVisualsForRange();
     });
   }
@@ -1919,12 +1995,12 @@ async function loadEquipo360(mhRaw) {
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
-  // Mismo armado que PanchItA (centro-360-core): hallazgos, SAP, TAG + Dynamox, aceite y días sin medir.
+  // Mismo armado que PanchItA (centro-360-core): hallazgos, SAP, TAG + Dynamox, aceite, intervenciones y días sin medir.
   currentData = ensamblarDatosEquipo360(mh, {
     activos: activosMap, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw,
-    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw
+    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw, intervRaw
   });
-  currentData.intervenciones = intervRaw || {};
+  currentData._prediccionRaw = currentData.prediccion;
   const { vibRecords, oilComponents } = currentData;
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
@@ -2326,9 +2402,14 @@ async function exportCoPdf() {
       : 'normal';
   const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
 
-  const rangePillTxt = ($('coRulActiveRangePill') && $('coRulActiveRangePill').textContent.replace('↑', '').trim()) || 'Todo el historial';
+  const rangePillTxt = ($('coRulActiveRangePill') && $('coRulActiveRangePill').textContent.replace('↑', '').trim()) || etiquetaDePreset(VENTANA_DEFECTO_CENTRO);
   const hitos = getEquipoHitos(mh);
-  const hitosSummary = hitos.length ? `${hitos.length} registrado${hitos.length === 1 ? '' : 's'} (detalle en la línea cronológica)` : 'Sin hitos registrados';
+  const cortesPdf = (!getActiveDateFilter().from && currentData && currentData.cortesReinicio) ? currentData.cortesReinicio : {};
+  const cortesPdfTxt = [textoCorteReinicio(cortesPdf.vibraciones), textoCorteReinicio(cortesPdf.aceite)].filter(Boolean).join(' · ');
+  const hitosSummary = [
+    hitos.length ? `${hitos.length} registrado${hitos.length === 1 ? '' : 's'} (detalle en la línea cronológica)` : 'Sin hitos registrados',
+    cortesPdfTxt ? `Reinicio automático: ${cortesPdfTxt}` : ''
+  ].filter(Boolean).join(' · ');
 
   const correlations = Array.from(document.querySelectorAll('#coCorrelationsList li')).map((li) => li.textContent.trim()).filter(Boolean);
   const actions = Array.from(document.querySelectorAll('#coActionsList li')).map((li) => li.textContent.trim()).filter(Boolean);
@@ -2638,9 +2719,9 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
     if (mySeq !== pancha360Seq || mh !== currentMh || !currentData) return;
     try {
       const resumen360 = String(currentData.summaryText || '').slice(0, 1800);
-      const seriesResumen = availableSeries.slice(0, 8).map((s) => {
+      const seriesResumen = seriesFiltradasEnVentana(availableSeries).slice(0, 8).map((s) => {
         const last = s.points && s.points.length ? s.points[s.points.length - 1] : null;
-        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
+        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fechaIso || last.fecha})` : 'N/D'}`;
       }).join(' | ');
 
       const esp = cobertura.hasOil && !cobertura.hasVib ? 'lubricantes' : 'vibraciones';
@@ -2649,8 +2730,12 @@ function autoEnrichTop360WithPancha(mh, cobertura = {}) {
         : '';
 
       const hitosTxt = getEquipoHitos(mh).map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ');
-      const { from, to } = getActiveDateFilter();
-      const rangoTxt = (from || to) ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.` : '';
+      const { from, to, preset } = getActiveDateFilter();
+      const cortesEq = (!from && currentData.cortesReinicio) ? currentData.cortesReinicio : {};
+      const cortesTxt = [textoCorteReinicio(cortesEq.vibraciones), textoCorteReinicio(cortesEq.aceite)].filter(Boolean).join(' · ');
+      const rangoTxt = (from || to)
+        ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.`
+        : `Ventana activa: ${etiquetaDePreset(preset)}${cortesTxt ? ` (${cortesTxt})` : ''}.`;
 
       const cacheKey = `${mh}|${esp}|${resumen360.slice(0, 300)}|${rangoTxt}`;
       const hit = pancha360Cache.get(cacheKey);
@@ -2708,14 +2793,18 @@ function bindPancha360() {
 
     try {
       const resumen360 = String(currentData.summaryText || '').slice(0, 1800);
-      const seriesResumen = availableSeries.slice(0, 8).map((s) => {
+      const seriesResumen = seriesFiltradasEnVentana(availableSeries).slice(0, 8).map((s) => {
         const last = s.points && s.points.length ? s.points[s.points.length - 1] : null;
-        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fecha})` : 'N/D'}`;
+        return `${s.label}: ${last ? `${last.val} ${s.unit} (${last.fechaIso || last.fecha})` : 'N/D'}`;
       }).join(' | ');
 
       const hitosTxt = getEquipoHitos(currentMh).map((h) => `${h.fecha || 's/f'}: ${h.nota}`).join(' | ');
-      const { from, to } = getActiveDateFilter();
-      const rangoTxt = (from || to) ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.` : '';
+      const { from, to, preset } = getActiveDateFilter();
+      const cortesEq = (!from && currentData.cortesReinicio) ? currentData.cortesReinicio : {};
+      const cortesTxt = [textoCorteReinicio(cortesEq.vibraciones), textoCorteReinicio(cortesEq.aceite)].filter(Boolean).join(' · ');
+      const rangoTxt = (from || to)
+        ? `Rango analizado: ${from || 'inicio'} a ${to || 'hoy'}.`
+        : `Ventana activa: ${etiquetaDePreset(preset)}${cortesTxt ? ` (${cortesTxt})` : ''}.`;
 
       const res = await analizarConPancha(
         {

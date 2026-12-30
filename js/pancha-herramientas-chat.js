@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-30v2';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-30v4';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v2';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
@@ -263,7 +263,7 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
 
   async function datosEquipo(mh) {
     const dynQueries = [L.queryEq(RUTA.dynLecturas, 'equipo', mh), ...variantesCodigoEquipo(mh).map((v) => L.queryEq(RUTA.dynLecturas, 'tagEquipo', v))];
-    const [asset, cicloCfg, vibRaw, dynParts, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, hTodos, detRaw, predRaw] = await Promise.all([
+    const [asset, cicloCfg, vibRaw, dynParts, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, hTodos, detRaw, predRaw, intervRaw] = await Promise.all([
       L.get(`${RUTA.activos}/${mh}`),
       L.get(`${RUTA.ciclosConfig}/${mh}`),
       L.get(`${RUTA.medicionesTag}/${mh}`),
@@ -276,14 +276,16 @@ export function crearHerramientasLectura(lector, { ahora = () => Date.now(), car
       hallazgosTodos(),
       L.get(RUTA.paradas),
       // Rango P10/P50/P90 del análisis nocturno (si falla la lectura, sigue sin rango).
-      Promise.resolve().then(() => L.get(`${RUTA.predictivos}/${mh}`)).catch(() => null)
+      Promise.resolve().then(() => L.get(`${RUTA.predictivos}/${mh}`)).catch(() => null),
+      // Intervenciones técnicas (cambios de componente/aceite) para reiniciar línea base y RUL.
+      Promise.resolve().then(() => L.get(`${RUTA.fichas}/intervenciones/${mh}`)).catch(() => null)
     ]);
     let sapTodas = [];
     if (!sapV2Raw || !Object.keys(sapV2Raw).length) sapTodas = valores(await L.get(RUTA.sapLegacy));
     return ensamblarDatosEquipo360(mh, {
       activos: asset ? { [mh]: asset } : {},
       cicloCfg, vibRaw, dynRaw: Object.assign({}, ...(dynParts || []).map((p) => p || {})), oilRaw, oilV2Raw, rulRaw, sapV2Raw,
-      sensoresRaw, hallazgosTodos: hTodos, sapTodas, detencionesRaw: detRaw || {}, predRaw
+      sensoresRaw, hallazgosTodos: hTodos, sapTodas, detencionesRaw: detRaw || {}, predRaw, intervRaw
     }, { ahora: ahora() });
   }
 

@@ -18,7 +18,7 @@ import {
   formatearFechaCortaCL,
   extraerFechasMedicionesVib,
   extraerFechasMedicionesAceite
-} from './intervenciones-core.js?v=2026-12-28a';
+} from './intervenciones-core.js?v=2026-12-30v2';
 import {
   construirPanelSeguimientos,
   formatearWhatsappSeguimientos,

@@ -17,48 +17,73 @@ import { db, ref, get, query, orderByChild, equalTo } from './firebase-config.js
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { loadVendor } from './vendor-loader.js?v=2026-12-30v1';
 import { fechaCL, fechaHoraCL, nombreArchivoPdf, numCL } from './formato-cl.js?v=2026-12-28c';
-import { resumirAmenazasSemanales, formatearDelta } from './amenazas-semanal-core.js?v=2026-12-30v2';
+import {
+  resumirAmenazasSemanales,
+  formatearDelta,
+  VENTANA_MESES_PPTX,
+  restarMesesIso,
+  estaEnVentanaIso,
+  filtrarPuntosVentana,
+  filtrarDatos360Ventana
+} from './amenazas-semanal-core.js?v=2026-12-30v4';
 import {
   ensamblarDatosEquipo360,
   evaluarEquipo360,
+  aplicarCortesIntervencionDatos360,
   buildCrossSeries,
   enrichAndSortSeries,
   limiteDefectoSerie,
   puntosOrdenados
-} from './centro-360-core.js?v=2026-12-30v2';
+} from './centro-360-core.js?v=2026-12-30v4';
 import { textoRangoRulCorto } from './decision-rul.js?v=2026-12-30v1';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
   evaluarIntervencionesEquipo,
   extraerFechasMedicionesVib,
-  extraerFechasMedicionesAceite
-} from './intervenciones-core.js?v=2026-12-28a';
+  extraerFechasMedicionesAceite,
+  textoCorteReinicio
+} from './intervenciones-core.js?v=2026-12-30v2';
 import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v2';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
 import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-30v1';
 
 const FUENTE = 'Arial';
 const CPF = {
-  navy: '0B1B6B',
-  navyDark: '07124A',
-  navySoft: 'E6ECF7',
-  red: 'CC181E',
-  canvas: 'F5F7FB',
+  // Paleta Tremor claro + acento de gestión #3B82F6 + cierre Tremor oscuro #090E1A
+  navy: '111827',         // tinta / encabezado de tabla Tremor (gray-900)
+  navyDark: '090E1A',     // contraportada Tremor oscuro
+  navySoft: 'EFF6FF',     // fondo acento gestión suave (blue-50)
+  accent: '3B82F6',       // acento gestión Tremor (blue-500)
+  accentText: '1D4ED8',   // texto acento AA (blue-700)
+  accentBorder: 'BFDBFE', // borde acento (blue-200)
+  red: 'DC2626',          // ISA-101 crítico
+  canvas: 'F9FAFB',       // lienzo Tremor (gray-50)
+  surfaceSoft: 'F3F4F6',  // superficie suave Tremor (gray-100)
+  tableTotal: '1F2937',   // fila TOTAL (gray-800)
   white: 'FFFFFF',
   ink: '111827',
-  muted: '4B5563',
-  border: 'D7E0EE',
-  roseSoft: 'FEE2E2',
-  roseText: '991B1B',
-  emeraldSoft: 'DCFCE7',
-  emeraldText: '065F46'
+  inkSoft: '374151',
+  muted: '6B7280',
+  darkMuted: '9CA3AF',
+  border: 'E5E7EB',
+  roseSoft: 'FEF2F2',
+  roseText: 'B91C1C',
+  emeraldSoft: 'ECFDF5',
+  emeraldText: '047857'
 };
 const SEV_HEX = {
-  CRITICO: 'CC181E',
-  ALERTA: 'D97706',
-  PRECAUCION: 'CA8A04',
-  NORMAL: '047857',
-  SIN_DATO: '64748B'
+  CRITICO: 'DC2626',
+  ALERTA: 'F97316',
+  PRECAUCION: 'EAB308',
+  NORMAL: '15803D',
+  SIN_DATO: '6B7280'
+};
+const SEV_SOFT = {
+  CRITICO: { bg: 'FEF2F2', fg: 'B91C1C', border: 'FECACA' },
+  ALERTA: { bg: 'FFF7ED', fg: 'C2410C', border: 'FED7AA' },
+  PRECAUCION: { bg: 'FEFCE8', fg: 'A16207', border: 'FEF08A' },
+  NORMAL: { bg: 'ECFDF5', fg: '047857', border: 'A7F3D0' },
+  SIN_DATO: { bg: 'F3F4F6', fg: '4B5563', border: 'E5E7EB' }
 };
 
 const limpiarTextoXml = (s) => String(s ?? '')
@@ -85,22 +110,22 @@ function trozos(lista, tam) {
 }
 
 function encabezadoLamina(slide, plantaLabel, tituloPrefijo, tituloAcento, logoHref) {
-  // Franja superior azul marino CPF + línea carmesí sutil
-  slide.addShape('rect', { x: 0, y: 0, w: 13.33, h: 0.08, fill: { color: CPF.navy } });
-  slide.addShape('rect', { x: 0, y: 0.08, w: 2.2, h: 0.04, fill: { color: CPF.red } });
+  // Franja superior fina de acento Tremor
+  slide.addShape('rect', { x: 0, y: 0, w: 13.33, h: 0.06, fill: { color: CPF.accent } });
 
   if (plantaLabel) {
     slide.addText(limpiarTextoXml(plantaLabel), {
-      x: 0.5, y: 0.24, w: 9.5, h: 0.28, fontSize: 10, bold: true, color: CPF.muted, fontFace: FUENTE
+      x: 0.5, y: 0.2, w: 9.5, h: 0.26, fontSize: 10, bold: true, color: CPF.muted, fontFace: FUENTE
     });
   }
-  const runs = [{ text: limpiarTextoXml(tituloPrefijo), options: { color: CPF.navy, bold: true } }];
-  if (tituloAcento) runs.push({ text: ` | ${limpiarTextoXml(tituloAcento)}`, options: { color: CPF.red, bold: true } });
-  slide.addText(runs, { x: 0.5, y: 0.48, w: 9.8, h: 0.52, fontSize: 22, fontFace: FUENTE });
-  slide.addShape('rect', { x: 0.5, y: 1.04, w: 9.6, h: 0.04, fill: { color: CPF.red } });
+  const runs = [{ text: limpiarTextoXml(tituloPrefijo), options: { color: CPF.ink, bold: true } }];
+  if (tituloAcento) runs.push({ text: ` | ${limpiarTextoXml(tituloAcento)}`, options: { color: CPF.accentText, bold: true } });
+  slide.addText(runs, { x: 0.5, y: 0.44, w: 9.8, h: 0.5, fontSize: 22, fontFace: FUENTE });
+  slide.addShape('rect', { x: 0.5, y: 1.0, w: 12.33, h: 0.02, fill: { color: CPF.border } });
+  slide.addShape('rect', { x: 0.5, y: 0.99, w: 1.6, h: 0.04, fill: { color: CPF.accent } });
 
   if (logoHref) {
-    const logoEnc = opcionesImagenPptx(logoHref, 11.0, 0.24, 1.8, 0.72, false);
+    const logoEnc = opcionesImagenPptx(logoHref, 11.0, 0.2, 1.8, 0.68, false);
     if (logoEnc) {
       try { slide.addImage(logoEnc); } catch (_) {}
     }
@@ -147,12 +172,17 @@ function opcionesImagenPptx(src, x, y, w, h, permitirRemoto = true) {
  * Construye el objeto PptxGenJS de «Amenazas y Vulnerabilidades» (editable).
  * @param {any} PptxGenJS Constructor de PptxGenJS
  * @param {ReturnType<typeof resumirAmenazasSemanales>} r Resumen semanal
- * @param {{ logoHref?: string | { data: string, wPx?: number, hPx?: number }, fotosPorHallazgo?: Record<string, string | { data: string, wPx?: number, hPx?: number }>, fichas360?: any[], graficosRuf?: any[] }} [opciones]
+ * @param {{ logoHref?: string | { data: string, wPx?: number, hPx?: number }, fotosPorHallazgo?: Record<string, string | { data: string, wPx?: number, hPx?: number }>, fichas360?: any[], graficosRuf?: any[], ventanaMeses?: number }} [opciones]
  */
 export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
   const ident = (CONFIG_PLANTA && CONFIG_PLANTA.identidad) || {};
   const org = limpiarTextoXml(ident.organizacion || '');
   const planta = limpiarTextoXml(ident.planta || ident.faena || '');
+  const maxMeses = Math.min(VENTANA_MESES_PPTX, Math.max(1, Number(opciones.ventanaMeses || r.ventanaMeses || VENTANA_MESES_PPTX)));
+  const hastaIso = r.corteActualIso || '';
+  const desdeIso = r.ventanaDesdeIso || (hastaIso ? restarMesesIso(hastaIso, maxMeses) : '');
+  const ventanaTxt = `últimos ${maxMeses} meses`;
+  const desdeCL = r.ventanaDesdeCL || (desdeIso ? `${desdeIso.slice(8, 10)}-${desdeIso.slice(5, 7)}-${desdeIso.slice(0, 4)}` : '');
   const plantaLabel = [planta, limpiarTextoXml(r.semanaPms)].filter(Boolean).join(' · ');
   const pie = ['MONCON Suite', org, planta].filter(Boolean).join(' · ');
   let logoHref = opciones.logoHref !== undefined ? opciones.logoHref : '';
@@ -179,40 +209,50 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
   const t = r.totales;
   const emitTxt = limpiarTextoXml(`Emitido ${fechaHoraCL(new Date())}`);
 
-  // ------------------------------------------------------------------ 1. Portada (logo sobre banda clara)
+  // ------------------------------------------------------------------ 1. Portada limpia Tremor
   const p = pptx.addSlide();
   p.background = { color: CPF.white };
-  // Franja superior blanca con logo CPF nítido y línea carmesí
-  const logoPortada = opcionesImagenPptx(logoHref, 0.75, 0.42, 3.25, 1.32, false);
+  p.addShape('rect', { x: 0, y: 0, w: 0.18, h: 7.5, fill: { color: CPF.accent } });
+
+  const logoPortada = opcionesImagenPptx(logoHref, 0.75, 0.48, 3.25, 1.32, false);
   if (logoPortada) {
     try { p.addImage(logoPortada); } catch (_) {}
   }
   p.addText([org, 'Monitoreo de Condiciones y Confiabilidad de Activos'].filter(Boolean).join('  ·  '), {
-    x: 4.35, y: 0.92, w: 8.2, h: 0.36, fontSize: 12, bold: true, color: CPF.muted, align: 'right', fontFace: FUENTE
+    x: 4.35, y: 0.96, w: 8.2, h: 0.36, fontSize: 12, bold: true, color: CPF.muted, align: 'right', fontFace: FUENTE
   });
-  p.addShape('rect', { x: 0, y: 2.1, w: 13.33, h: 0.08, fill: { color: CPF.red } });
+  p.addShape('rect', { x: 0.75, y: 2.02, w: 11.83, h: 0.02, fill: { color: CPF.border } });
 
-  // Banda central azul marino CPF
-  p.addShape('rect', { x: 0, y: 2.18, w: 13.33, h: 3.38, fill: { color: CPF.navy } });
-  p.addShape('rect', { x: 0, y: 2.18, w: 0.22, h: 3.38, fill: { color: CPF.red } });
+  p.addText(limpiarTextoXml(`${r.semanaPms}  ·  Comparativo semanal`), {
+    x: 0.75, y: 2.48, w: 11.8, h: 0.38, fontSize: 14, bold: true, color: CPF.accentText, fontFace: FUENTE
+  });
   p.addText('Amenazas y Vulnerabilidades', {
-    x: 0.75, y: 2.75, w: 11.8, h: 0.95, fontSize: 38, bold: true, color: CPF.white, fontFace: FUENTE
+    x: 0.75, y: 2.9, w: 11.8, h: 0.95, fontSize: 38, bold: true, color: CPF.ink, fontFace: FUENTE
   });
   p.addText(plantaLabel, {
-    x: 0.75, y: 3.78, w: 11.8, h: 0.55, fontSize: 20, color: CPF.navySoft, fontFace: FUENTE
+    x: 0.75, y: 3.92, w: 11.8, h: 0.5, fontSize: 20, color: CPF.accentText, fontFace: FUENTE
   });
-  p.addText(limpiarTextoXml(`Comparativo semanal: ${r.corteAnteriorCL} vs. ${r.corteActualCL}`), {
-    x: 0.75, y: 4.46, w: 11.8, h: 0.4, fontSize: 14, color: 'CBD5E1', fontFace: FUENTE
+  p.addText(limpiarTextoXml(`Cortes comparados: ${r.corteAnteriorCL} vs. ${r.corteActualCL}  ·  Ventana de análisis: ${ventanaTxt}${desdeCL ? ` (${desdeCL} al ${r.corteActualCL})` : ''}  ·  ${emitTxt}`), {
+    x: 0.75, y: 4.48, w: 11.8, h: 0.36, fontSize: 12, color: CPF.muted, fontFace: FUENTE
   });
 
-  // Pie claro con resumen ejecutivo
-  p.addShape('rect', { x: 0, y: 5.56, w: 13.33, h: 1.94, fill: { color: CPF.canvas } });
-  p.addText(
-    limpiarTextoXml(`${t.hoy} hallazgos activos (${formatearDelta(t.delta)})  ·  ${t.critAlertaHoy} críticos/alerta (${formatearDelta(t.deltaCritAlerta)})  ·  ${t.equiposConHallazgos} equipos MH`),
-    { x: 0.75, y: 6.08, w: 11.8, h: 0.42, fontSize: 14, bold: true, color: CPF.navy, fontFace: FUENTE }
-  );
-  p.addText([org, emitTxt].filter(Boolean).join(' · '), {
-    x: 0.75, y: 6.56, w: 11.8, h: 0.32, fontSize: 11, color: CPF.muted, fontFace: FUENTE
+  // Banda inferior Tremor con 4 KPI Cards
+  p.addShape('rect', { x: 0.18, y: 5.18, w: 13.15, h: 2.32, fill: { color: CPF.canvas } });
+  p.addShape('rect', { x: 0.18, y: 5.18, w: 13.15, h: 0.02, fill: { color: CPF.border } });
+
+  const portKpis = [
+    ['HALLAZGOS ACTIVOS', String(t.hoy), `Anterior: ${t.antes} (${formatearDelta(t.delta)})`, CPF.accent],
+    ['CRÍTICO / ALERTA', String(t.critAlertaHoy), `Anterior: ${t.critAlertaAntes} (${formatearDelta(t.deltaCritAlerta)})`, t.critAlertaHoy > 0 ? SEV_HEX.CRITICO : SEV_HEX.NORMAL],
+    ['EQUIPOS MH', String(t.equiposConHallazgos), 'Con hallazgos abiertos', CPF.accent],
+    ['CRÍTICO PRINCIPAL', limpiarTextoXml(t.equipoCriticoTop || '—'), 'Mayor carga crítica / alerta', t.equipoCriticoTop && t.equipoCriticoTop !== '—' ? SEV_HEX.CRITICO : CPF.muted]
+  ];
+  portKpis.forEach(([lbl, val, sub, col], i) => {
+    const kx = 0.75 + i * 3.02;
+    p.addShape('roundRect', { x: kx, y: 5.56, w: 2.78, h: 1.52, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
+    p.addShape('rect', { x: kx, y: 5.56, w: 2.78, h: 0.08, fill: { color: col } });
+    p.addText(lbl, { x: kx + 0.18, y: 5.76, w: 2.42, h: 0.24, fontSize: 9, bold: true, color: CPF.muted, fontFace: FUENTE });
+    p.addText(val, { x: kx + 0.18, y: 6.06, w: 2.42, h: 0.52, fontSize: val.length > 6 ? 20 : 28, bold: true, color: col === CPF.accent ? CPF.ink : col, fontFace: FUENTE });
+    p.addText(limpiarTextoXml(sub), { x: kx + 0.18, y: 6.64, w: 2.42, h: 0.28, fontSize: 10, color: CPF.muted, fontFace: FUENTE });
   });
 
   // ------------------------------------------------------------------ 2. Resumen
@@ -254,8 +294,9 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     s2.addText(limpiarTextoXml(sub), { x: cx + 0.22, y: cy + 1.56, w: 2.75, h: 0.42, fontSize: 10, color: CPF.muted, fontFace: FUENTE });
   });
 
-  // Franja resumen de variación semanal
-  s2.addShape('roundRect', { x: 0.5, y: 5.95, w: 12.33, h: 0.9, fill: { color: CPF.navySoft }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
+  // Franja resumen de variación semanal (acento gestión Tremor)
+  s2.addShape('roundRect', { x: 0.5, y: 5.95, w: 12.33, h: 0.9, fill: { color: CPF.navySoft }, line: { color: CPF.accentBorder, width: 1 }, rectRadius: 0.08 });
+  s2.addShape('rect', { x: 0.5, y: 5.95, w: 0.08, h: 0.9, fill: { color: CPF.accent } });
   const deltaStr = `${formatearDelta(t.delta)}${t.deltaPct ? `; ${t.deltaPct}` : ''}`;
   const deltaCritStr = `${formatearDelta(t.deltaCritAlerta)}${t.deltaCritAlertaPct ? `; ${t.deltaCritAlertaPct}` : ''}`;
   const deltaPpStr = `${t.deltaPp > 0 ? '+' : ''}${numCL(t.deltaPp, 1)} pp`;
@@ -295,7 +336,7 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     ], {
       x: 0.75, y: 3.3, w: 11.83, h: 2.82,
       barDir: 'col', barGrouping: 'clustered',
-      chartColors: ['94A3B8', CPF.navy],
+      chartColors: ['9CA3AF', CPF.accent],
       showValue: true, showLegend: true, legendPos: 'b',
       valAxisMinVal: 0, catAxisLabelFontSize: 11, valGridLine: { color: CPF.border, size: 1 }
     });
@@ -347,13 +388,13 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     { text: formatearDelta(a.deltaCrit), options: { align: 'center', ...estiloDelta(a.deltaCrit) } }
   ]));
   filasArea.push([
-    { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'left' } },
-    { text: String(t.antes), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(t.hoy), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: formatearDelta(t.delta), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(t.critAlertaAntes), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(t.critAlertaHoy), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: formatearDelta(t.deltaCritAlerta), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } }
+    { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'left' } },
+    { text: String(t.antes), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(t.hoy), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: formatearDelta(t.delta), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(t.critAlertaAntes), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(t.critAlertaHoy), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: formatearDelta(t.deltaCritAlerta), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } }
   ]);
   s4.addTable(
     [cabBase(['Área', 'Ant.', 'Act.', 'Δ', 'C/A ant.', 'C/A act.', 'Δ C/A']), ...filasArea],
@@ -398,12 +439,12 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     { text: formatearDelta(e.delta), options: { align: 'center', ...estiloDelta(e.delta) } }
   ]));
   filasCrit.push([
-    { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'left' } },
-    { text: String(r.porEquipoCritico.reduce((s, e) => s + e.critico, 0)), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(r.porEquipoCritico.reduce((s, e) => s + e.alerta, 0)), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(t.critAlertaAntes), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: String(t.critAlertaHoy), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-    { text: formatearDelta(t.deltaCritAlerta), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } }
+    { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'left' } },
+    { text: String(r.porEquipoCritico.reduce((s, e) => s + e.critico, 0)), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(r.porEquipoCritico.reduce((s, e) => s + e.alerta, 0)), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(t.critAlertaAntes), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: String(t.critAlertaHoy), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+    { text: formatearDelta(t.deltaCritAlerta), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } }
   ]);
   s5.addTable(
     [cabBase(['Equipo MH', 'Crítico', 'Alerta', 'Ant.', 'Act.', 'Δ']), ...filasCrit],
@@ -458,11 +499,11 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     ]));
     if (idx === gruposEq.length - 1) {
       filasEq.push([
-        { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'left' } },
-        { text: `${t.equiposConHallazgos} equipo(s) activos`, options: { color: CPF.white, fill: { color: CPF.navy }, align: 'left' } },
-        { text: String(t.antes), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-        { text: String(t.hoy), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } },
-        { text: formatearDelta(t.delta), options: { bold: true, color: CPF.white, fill: { color: CPF.navy }, align: 'center' } }
+        { text: 'TOTAL', options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'left' } },
+        { text: `${t.equiposConHallazgos} equipo(s) activos`, options: { color: CPF.white, fill: { color: CPF.tableTotal }, align: 'left' } },
+        { text: String(t.antes), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+        { text: String(t.hoy), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } },
+        { text: formatearDelta(t.delta), options: { bold: true, color: CPF.white, fill: { color: CPF.tableTotal }, align: 'center' } }
       ]);
     }
     sl.addTable(
@@ -627,9 +668,13 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
         sf.addText(limpiarTextoXml(sub), { x: mx + 0.1, y: 1.84, w: 1.78, h: 0.22, fontSize: 8, color: CPF.muted, fontFace: FUENTE });
       });
 
-      // Zona central adaptable
-      const vibPtsValidos = (Array.isArray(f.vibPuntos) ? f.vibPuntos : []).filter((pt) => pt && Number.isFinite(Number(pt.val)));
-      const oilPtsValidos = (Array.isArray(f.aceitePuntos) ? f.aceitePuntos : []).filter((pt) => pt && Number.isFinite(Number(pt.val)));
+      // Zona central adaptable (últimos 6 meses y desde último cambio/intervención registrada)
+      const desdeVibEf = f.corteVibIso && (!desdeIso || f.corteVibIso > desdeIso) ? f.corteVibIso : desdeIso;
+      const desdeOilEf = f.corteOilIso && (!desdeIso || f.corteOilIso > desdeIso) ? f.corteOilIso : desdeIso;
+      const etiqVib = f.corteVibTexto || ventanaTxt;
+      const etiqOil = f.corteOilTexto || ventanaTxt;
+      const vibPtsValidos = filtrarPuntosVentana(f.vibPuntos, { desdeIso: desdeVibEf, hastaIso }).filter((pt) => pt && Number.isFinite(Number(pt.val)));
+      const oilPtsValidos = filtrarPuntosVentana(f.aceitePuntos, { desdeIso: desdeOilEf, hastaIso }).filter((pt) => pt && Number.isFinite(Number(pt.val)));
       const tieneVib = vibPtsValidos.length >= 2 && pptx.ChartType && pptx.ChartType.line;
       const tieneOil = oilPtsValidos.length >= 2 && pptx.ChartType && pptx.ChartType.line;
       const fotoSrc = f.fotoSrc ? (fotosMap ? (fotosMap[f.fotoSrc] || null) : f.fotoSrc) : null;
@@ -638,20 +683,20 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
 
       if (tieneVib && tieneOil) {
         dibujarGraficoLinea(sf, 0.45, cy, 6.1, ch, {
-          tituloGraf: `Vibración global vs. límites ISO (${f.vibUnidad || 'mm/s'})`,
+          tituloGraf: `Vibración global vs. límites ISO (${f.vibUnidad || 'mm/s'} · ${etiqVib})`,
           puntos: vibPtsValidos, labelSerie: 'Vibración', unidad: f.vibUnidad || 'mm/s',
           colorSerie: CPF.navy, limAlerta: f.bc, limCritico: f.cd,
           lblAlerta: `B/C (${numCL(f.bc, 1)})`, lblCritico: `C/D (${numCL(f.cd, 1)})`
         });
         dibujarGraficoLinea(sf, 6.75, cy, 6.1, ch, {
-          tituloGraf: `Tribología: ${cortar(f.aceiteLabel || 'Variable crítica', 32)}`,
+          tituloGraf: `Tribología: ${cortar(f.aceiteLabel || 'Variable crítica', 24)} (${etiqOil})`,
           puntos: oilPtsValidos, labelSerie: cortar(f.aceiteLabel || 'Aceite', 20), unidad: f.aceiteUnidad || '',
           colorSerie: '0F766E', limAlerta: null, limCritico: f.aceiteLimite,
           lblCritico: f.aceiteLimite ? `Límite (${numCL(f.aceiteLimite, 1)})` : ''
         });
       } else if (tieneVib) {
         dibujarGraficoLinea(sf, 0.45, cy, 7.9, ch, {
-          tituloGraf: `Vibración global vs. límites ISO (${f.vibUnidad || 'mm/s'})`,
+          tituloGraf: `Vibración global vs. límites ISO (${f.vibUnidad || 'mm/s'} · ${etiqVib})`,
           puntos: vibPtsValidos, labelSerie: 'Vibración', unidad: f.vibUnidad || 'mm/s',
           colorSerie: CPF.navy, limAlerta: f.bc, limCritico: f.cd,
           lblAlerta: `B/C (${numCL(f.bc, 1)})`, lblCritico: `C/D (${numCL(f.cd, 1)})`
@@ -659,7 +704,7 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
         dibujarPanelDiag(sf, 8.55, cy, 4.3, ch, f, fotoSrc);
       } else if (tieneOil) {
         dibujarGraficoLinea(sf, 0.45, cy, 7.9, ch, {
-          tituloGraf: `Tribología: ${cortar(f.aceiteLabel || 'Variable crítica', 36)}`,
+          tituloGraf: `Tribología: ${cortar(f.aceiteLabel || 'Variable crítica', 28)} (${etiqOil})`,
           puntos: oilPtsValidos, labelSerie: cortar(f.aceiteLabel || 'Aceite', 20), unidad: f.aceiteUnidad || '',
           colorSerie: '0F766E', limAlerta: null, limCritico: f.aceiteLimite,
           lblCritico: f.aceiteLimite ? `Límite (${numCL(f.aceiteLimite, 1)})` : ''
@@ -676,7 +721,7 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
           f.seguimientoTexto ? `Post-cambio: ${f.seguimientoTexto}` : '',
           f.factoresSalud && f.factoresSalud.length ? `Factores salud: ${f.factoresSalud.join(' · ')}` : '',
           f.hallazgoDesc ? `Hallazgo principal: ${cortar(f.hallazgoDesc, 220)}` : '',
-          'Sin serie histórica suficiente (≥ 2 puntos) para graficar curvas todavía.'
+          `Sin serie histórica suficiente (≥ 2 puntos) en los ${ventanaTxt} para graficar curvas todavía.`
         ].filter(Boolean);
         sf.addText(limpiarTextoXml(detLineas.join('\n\n')), {
           x: 0.68, y: cy + 0.62, w: 6.0, h: ch - 0.8, fontSize: 10, color: CPF.ink, valign: 'top', fontFace: FUENTE
@@ -684,9 +729,9 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
         dibujarPanelDiag(sf, 7.1, cy, 5.75, ch, f, fotoSrc);
       }
 
-      // Franja inferior CPF: «Por qué y recomendación»
-      sf.addShape('roundRect', { x: 0.45, y: 5.82, w: 12.4, h: 1.06, fill: { color: CPF.navySoft }, line: { color: CPF.border, width: 1 }, rectRadius: 0.06 });
-      sf.addShape('rect', { x: 0.45, y: 5.82, w: 0.1, h: 1.06, fill: { color: CPF.navy } });
+      // Franja inferior Tremor: «Por qué y recomendación»
+      sf.addShape('roundRect', { x: 0.45, y: 5.82, w: 12.4, h: 1.06, fill: { color: CPF.navySoft }, line: { color: CPF.accentBorder, width: 1 }, rectRadius: 0.06 });
+      sf.addShape('rect', { x: 0.45, y: 5.82, w: 0.09, h: 1.06, fill: { color: CPF.accent } });
 
       const notasExtra = [
         tieneVib && tieneOil && f.anomaliaTexto ? `Alerta Dynamox: ${f.anomaliaTexto}` : '',
@@ -719,7 +764,9 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
       const sr = pptx.addSlide({ masterName: 'CPF_AMENAZAS' });
       encabezadoLamina(sr, plantaLabel, 'RUF / RUL', `${g.mh}${g.area ? ` · ${cortar(g.area, 28)}` : ''}`, logoHref);
       sr.addShape('roundRect', { x: 0.5, y: 1.32, w: 8.35, h: 5.2, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
-      const ptsValidos = (Array.isArray(g.puntos) ? g.puntos : []).filter((pt) => pt && Number.isFinite(Number(pt.val)));
+      const desdeRufEf = g.corteDesdeIso && (!desdeIso || g.corteDesdeIso > desdeIso) ? g.corteDesdeIso : desdeIso;
+      const etiqRuf = g.corteTexto || ventanaTxt;
+      const ptsValidos = filtrarPuntosVentana(g.puntos, { desdeIso: desdeRufEf, hastaIso }).filter((pt) => pt && Number.isFinite(Number(pt.val)));
       if (ptsValidos.length >= 2 && pptx.ChartType && pptx.ChartType.line) {
         const labels = ptsValidos.map((pt, i) => limpiarTextoXml(pt.fechaCL) || String(i + 1));
         const vals = ptsValidos.map((pt) => Number(pt.val));
@@ -740,7 +787,7 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
           x: 0.7, y: 1.5, w: 7.95, h: 4.82, chartColors: colors, lineSize: 3, lineDataSymbolSize: 6,
           showLegend: true, legendPos: 'b', valAxisMinVal: 0, valAxisMaxVal: Math.max(1, Math.ceil(maxVal * 1.18)),
           catAxisLabelFontSize: 9, valGridLine: { color: CPF.border, size: 1 },
-          showTitle: true, title: limpiarTextoXml(`Tendencia ${g.fuenteSerie || 'vibración global'} vs. límites ISO`),
+          showTitle: true, title: limpiarTextoXml(`Tendencia ${g.fuenteSerie || 'vibración global'} vs. límites ISO (${etiqRuf})`),
           titleFontSize: 12, titleColor: CPF.navy
         });
       }
@@ -755,7 +802,7 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
     });
   }
 
-  // ------------------------------------------------------------------ 7. Evidencia fotográfica (2 tarjetas por lámina)
+  // ------------------------------------------------------------------ 7. Evidencia fotográfica (espejo de la ficha Tremor + ISA-101 del PDF)
   const listaConFoto = (Array.isArray(r.hallazgosConFoto) ? r.hallazgosConFoto : [])
     .map((h) => {
       const imgs = (Array.isArray(h.fotos) ? h.fotos : [])
@@ -778,91 +825,93 @@ export function armarPptxAmenazas(PptxGenJS, r, opciones = {}) {
 
     par.forEach((h, col) => {
       const x = 0.5 + col * 6.33;
-      const y = 1.32;
+      const y = 1.24;
       const cw = 6.0;
-      const ch = 5.48;
+      const ch = 5.56;
       const sevCol = SEV_HEX[h.severidad] || CPF.muted;
+      const sevSoft = SEV_SOFT[h.severidad] || SEV_SOFT.SIN_DATO;
 
-      // Marco de tarjeta
-      sf.addShape('roundRect', { x, y, w: cw, h: ch, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.06 });
+      // Tarjeta blanca Tremor con borde fino y acento lateral izquierdo ISA-101
+      sf.addShape('roundRect', { x, y, w: cw, h: ch, fill: { color: CPF.white }, line: { color: CPF.border, width: 1 }, rectRadius: 0.08 });
+      sf.addShape('rect', { x, y, w: 0.1, h: ch, fill: { color: sevCol } });
 
-      // Barra de área
-      sf.addShape('rect', { x, y, w: cw, h: 0.36, fill: { color: CPF.navy } });
-      sf.addText(cortar(h.area || 'SIN ÁREA', 36).toUpperCase(), {
-        x: x + 0.16, y: y + 0.05, w: cw - (h.esNuevoSemana ? 1.2 : 0.32), h: 0.26, fontSize: 10, bold: true, color: CPF.white, fontFace: FUENTE
+      // Cabecera limpia: píldora suave ISA-101 + NUEVO (acento Tremor) + fecha / días abierto
+      const sevLbl = limpiarTextoXml(String(h.etiquetaSeveridad || h.severidad).toUpperCase());
+      sf.addShape('roundRect', { x: x + 0.24, y: y + 0.18, w: 1.48, h: 0.28, fill: { color: sevSoft.bg }, line: { color: sevSoft.border, width: 1 }, rectRadius: 0.12 });
+      sf.addText(sevLbl, {
+        x: x + 0.24, y: y + 0.2, w: 1.48, h: 0.24, align: 'center', fontSize: 9, bold: true, color: sevSoft.fg, fontFace: FUENTE
       });
       if (h.esNuevoSemana) {
-        sf.addShape('roundRect', { x: x + cw - 1.0, y: y + 0.065, w: 0.84, h: 0.23, fill: { color: CPF.red }, rectRadius: 0.04 });
+        sf.addShape('roundRect', { x: x + 1.82, y: y + 0.18, w: 0.88, h: 0.28, fill: { color: CPF.accent }, rectRadius: 0.12 });
         sf.addText('NUEVO', {
-          x: x + cw - 1.0, y: y + 0.075, w: 0.84, h: 0.21, align: 'center', fontSize: 8, bold: true, color: CPF.white, fontFace: FUENTE
+          x: x + 1.82, y: y + 0.2, w: 0.88, h: 0.24, align: 'center', fontSize: 8, bold: true, color: CPF.white, fontFace: FUENTE
         });
       }
-
-      // Barra de severidad ISA + fecha
-      sf.addShape('rect', { x, y: y + 0.36, w: cw, h: 0.3, fill: { color: sevCol } });
-      sf.addText(limpiarTextoXml(`CRITICIDAD ${String(h.etiquetaSeveridad || h.severidad).toUpperCase()}`), {
-        x: x + 0.16, y: y + 0.4, w: 3.6, h: 0.22, fontSize: 9, bold: true, color: CPF.white, fontFace: FUENTE
-      });
-      sf.addText(limpiarTextoXml(h.fechaCL || '—'), {
-        x: x + cw - 1.66, y: y + 0.4, w: 1.5, h: 0.22, align: 'right', fontSize: 9, bold: true, color: CPF.white, fontFace: FUENTE
+      const metaFecha = [h.fechaCL || '—', h.diasAbierto != null ? `${h.diasAbierto} d abierto` : ''].filter(Boolean).join(' · ');
+      sf.addText(limpiarTextoXml(metaFecha), {
+        x: x + cw - 2.32, y: y + 0.2, w: 2.1, h: 0.24, align: 'right', fontSize: 9, color: CPF.muted, fontFace: FUENTE
       });
 
-      // Equipo MH + componente
-      sf.addShape('rect', { x, y: y + 0.66, w: cw, h: 0.42, fill: { color: CPF.navySoft }, line: { color: CPF.border, width: 1 } });
-      const tituloEq = h.componente ? `${limpiarTextoXml(h.mh)}  ·  ${cortar(h.componente, 44)}` : limpiarTextoXml(h.mh);
-      sf.addText(tituloEq || '—', {
-        x: x + 0.16, y: y + 0.72, w: cw - 0.32, h: 0.3, fontSize: 12, bold: true, color: CPF.navy, fontFace: FUENTE
+      // MH destacado + área + componente / técnica
+      sf.addText(limpiarTextoXml(h.mh) || '—', {
+        x: x + 0.24, y: y + 0.56, w: 1.9, h: 0.34, fontSize: 15, bold: true, color: CPF.ink, fontFace: FUENTE
       });
-
-      // Descripción del hallazgo
-      sf.addText(cortar(h.descripcion || 'Sin descripción registrada.', 210), {
-        x: x + 0.18, y: y + 1.16, w: cw - 0.36, h: 0.86, fontSize: 10, color: CPF.ink, valign: 'top', fontFace: FUENTE
+      sf.addText(cortar(h.area || 'SIN ÁREA', 28).toUpperCase(), {
+        x: x + 2.1, y: y + 0.62, w: cw - 2.32, h: 0.24, align: 'right', fontSize: 10, bold: true, color: CPF.accentText, fontFace: FUENTE
       });
+      const subComp = [h.componente || '', h.tecnica || ''].filter(Boolean).join('  ·  ');
+      if (subComp) {
+        sf.addText(cortar(subComp, 68), {
+          x: x + 0.24, y: y + 0.9, w: cw - 0.48, h: 0.24, fontSize: 10, bold: true, color: CPF.inkSoft, fontFace: FUENTE
+        });
+      }
+      sf.addShape('rect', { x: x + 0.24, y: y + 1.18, w: cw - 0.48, h: 0.02, fill: { color: CPF.border } });
 
-      // Marco de fotos (1 grande o 2 lado a lado)
-      const fy = y + 2.08;
-      const fh = 2.28;
-      sf.addShape('rect', { x: x + 0.18, y: fy, w: cw - 0.36, h: fh, fill: { color: CPF.canvas }, line: { color: CPF.border, width: 1 } });
+      // Marco de fotos limpio (1 grande o 2 lado a lado)
+      const fy = y + 1.28;
+      const fh = 2.2;
+      sf.addShape('rect', { x: x + 0.24, y: fy, w: cw - 0.48, h: fh, fill: { color: CPF.canvas }, line: { color: CPF.border, width: 1 } });
       if (h.imgs.length === 1) {
-        const opt = opcionesImagenPptx(h.imgs[0], x + 0.24, fy + 0.06, cw - 0.48, fh - 0.12, !fotosMap);
+        const opt = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.06, cw - 0.6, fh - 0.12, !fotosMap);
         if (opt) { try { sf.addImage(opt); } catch (_) {} }
       } else {
-        const iw = (cw - 0.56) / 2;
-        const opt1 = opcionesImagenPptx(h.imgs[0], x + 0.24, fy + 0.06, iw, fh - 0.12, !fotosMap);
-        const opt2 = opcionesImagenPptx(h.imgs[1], x + 0.32 + iw, fy + 0.06, iw, fh - 0.12, !fotosMap);
+        const iw = (cw - 0.68) / 2;
+        const opt1 = opcionesImagenPptx(h.imgs[0], x + 0.3, fy + 0.06, iw, fh - 0.12, !fotosMap);
+        const opt2 = opcionesImagenPptx(h.imgs[1], x + 0.38 + iw, fy + 0.06, iw, fh - 0.12, !fotosMap);
         if (opt1) { try { sf.addImage(opt1); } catch (_) {} }
         if (opt2) { try { sf.addImage(opt2); } catch (_) {} }
       }
 
-      // Bloque inferior de recomendación + trazabilidad SAP
-      const ry = y + 4.46;
-      sf.addShape('rect', { x: x + 0.18, y: ry, w: cw - 0.36, h: 0.86, fill: { color: CPF.navySoft }, line: { color: CPF.border, width: 1 } });
-      sf.addText(`Recomendación: ${cortar(h.recomendacion || 'Mantener en seguimiento operativo.', 135)}`, {
-        x: x + 0.3, y: ry + 0.08, w: cw - 0.6, h: 0.46, fontSize: 9, color: CPF.navy, valign: 'top', fontFace: FUENTE
+      // Descripción del hallazgo (+ último seguimiento si existe)
+      const tieneSeg = Boolean(h.ultimoSeguimiento && h.ultimoSeguimiento.nota);
+      sf.addText(cortar(h.descripcion || 'Sin descripción registrada.', tieneSeg ? 145 : 220), {
+        x: x + 0.24, y: y + 3.56, w: cw - 0.48, h: tieneSeg ? 0.56 : 0.88, fontSize: 10, color: CPF.inkSoft, valign: 'top', fontFace: FUENTE
       });
-      const metaSap = limpiarTextoXml([`AVISO: ${h.aviso || '—'}`, `OM: ${h.om || '—'}`].join('   |   '));
+      if (tieneSeg) {
+        sf.addShape('roundRect', { x: x + 0.24, y: y + 4.14, w: cw - 0.48, h: 0.4, fill: { color: CPF.surfaceSoft }, line: { color: CPF.border, width: 1 }, rectRadius: 0.05 });
+        const segTxt = `Últ. seg.${h.ultimoSeguimiento.fechaCL ? ` (${h.ultimoSeguimiento.fechaCL})` : ''}: ${cortar(h.ultimoSeguimiento.nota, 92)}`;
+        sf.addText(limpiarTextoXml(segTxt), {
+          x: x + 0.34, y: y + 4.2, w: cw - 0.68, h: 0.28, fontSize: 9, color: CPF.inkSoft, valign: 'middle', fontFace: FUENTE
+        });
+      }
+
+      // Pie Tremor: recomendación + trazabilidad SAP / próximo control
+      const ry = y + 4.62;
+      sf.addShape('roundRect', { x: x + 0.1, y: ry, w: cw - 0.12, h: 0.92, fill: { color: CPF.surfaceSoft }, rectRadius: 0.05 });
+      sf.addShape('rect', { x: x + 0.1, y: ry, w: cw - 0.12, h: 0.02, fill: { color: CPF.border } });
+      sf.addText(
+        [
+          { text: 'Acción: ', options: { bold: true, color: CPF.ink } },
+          { text: cortar(h.recomendacion || 'Mantener en seguimiento operativo.', 120), options: { color: CPF.inkSoft } }
+        ],
+        { x: x + 0.24, y: ry + 0.1, w: cw - 0.48, h: 0.42, fontSize: 9, valign: 'top', fontFace: FUENTE }
+      );
+      const proxTxt = h.proximoSegCL ? `Próx: ${h.proximoSegCL}${h.segVencido ? ' (VENCIDO)' : ''}` : '';
+      const metaSap = limpiarTextoXml([`AVISO: ${h.aviso || '—'}`, `OM: ${h.om || '—'}`, proxTxt].filter(Boolean).join('   ·   '));
       sf.addText(metaSap, {
-        x: x + 0.3, y: ry + 0.56, w: cw - 0.6, h: 0.24, fontSize: 9, bold: true, color: CPF.muted, fontFace: FUENTE
+        x: x + 0.24, y: ry + 0.56, w: cw - 0.48, h: 0.26, fontSize: 9, bold: true, color: h.segVencido ? CPF.roseText : CPF.accentText, fontFace: FUENTE
       });
     });
-  });
-
-  // ------------------------------------------------------------------ Cierre (logo sobre placa blanca)
-  const fin = pptx.addSlide();
-  fin.background = { color: CPF.navy };
-  fin.addShape('rect', { x: 0, y: 0, w: 0.24, h: 7.5, fill: { color: CPF.red } });
-  if (logoHref) {
-    fin.addShape('roundRect', { x: 4.55, y: 1.78, w: 4.23, h: 1.78, fill: { color: CPF.white }, rectRadius: 0.14 });
-    const logoFin = opcionesImagenPptx(logoHref, 4.86, 1.98, 3.6, 1.38, false);
-    if (logoFin) {
-      try { fin.addImage(logoFin); } catch (_) {}
-    }
-  }
-  fin.addText([org, planta].filter(Boolean).join(' · '), {
-    x: 1, y: 3.92, w: 11.33, h: 0.5, align: 'center', fontSize: 20, bold: true, color: CPF.white, fontFace: FUENTE
-  });
-  fin.addText(limpiarTextoXml(`MONCON Suite · ${r.semanaPms} · ${emitTxt}`), {
-    x: 1, y: 4.5, w: 11.33, h: 0.4, align: 'center', fontSize: 12, color: CPF.navySoft, fontFace: FUENTE
   });
 
   return pptx;
@@ -975,7 +1024,7 @@ function seleccionarCandidatosCriticos(resumen, activos, maxCandidatos = 16) {
  * tribología/aceite, índice de salud, dictamen, RUL, anomalía Dynamox y
  * seguimientos post-cambio (4 mediciones). Devuelve el Top 12 por riesgo real.
  */
-async function construirFichas360Criticos(resumen, hallazgos, activos) {
+async function construirFichas360Criticos(resumen, hallazgos, activos, { desdeIso = '', hastaIso = '' } = {}) {
   const col = (CONFIG_PLANTA && CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
   const nodoTag = col.medicionesTag || 'moncon_mediciones_tag_v1';
   const nodoDyn = col.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
@@ -1015,21 +1064,25 @@ async function construirFichas360Criticos(resumen, hallazgos, activos) {
 
     const dynRaw = Object.assign({}, ...dynParts.filter(Boolean));
     const datos = ensamblarDatosEquipo360(mh, {
-      activos, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, predRaw, hallazgosTodos: listaHall
+      activos, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, predRaw, hallazgosTodos: listaHall, intervRaw
     });
-    const eval360 = evaluarEquipo360(datos);
+    const datosVentana = aplicarCortesIntervencionDatos360(filtrarDatos360Ventana(datos, { desdeIso, hastaIso }), { hastaIso });
+    const cortes = datosVentana.cortesReinicio || { vibraciones: null, aceite: null };
+    const corteVibIso = cortes.vibraciones && (!desdeIso || cortes.vibraciones.fecha > desdeIso) ? cortes.vibraciones.fecha : desdeIso;
+    const corteOilIso = cortes.aceite && (!desdeIso || cortes.aceite.fecha > desdeIso) ? cortes.aceite.fecha : desdeIso;
+    const eval360 = evaluarEquipo360(datosVentana, { aplicarIntervenciones: false });
     const limIso = eval360.limites || limitesVibracionEquipo((activos && activos[mh]) || {}, { grupo: 'auto', soporte: 'auto' });
     const limiteFn = (s) => limiteDefectoSerie(s, limIso.cd);
 
-    const series = eval360.series || buildCrossSeries(datos.vibRecords || [], datos.oilComponents || {});
+    const series = eval360.series || buildCrossSeries(datosVentana.vibRecords || [], datosVentana.oilComponents || {});
     const gVib = series.find((s) => s.id === 'VIB::__GLOBAL_MAX__')
       || series.find((s) => s.source === 'vib' && s.unit === 'mm/s')
       || null;
-    const vibPts = gVib ? puntosOrdenados(gVib.points).slice(-12) : [];
+    const vibPts = gVib ? filtrarPuntosVentana(puntosOrdenados(gVib.points), { desdeIso: corteVibIso, hastaIso }).slice(-12) : [];
 
     const rankedOil = enrichAndSortSeries(series, 2, limiteFn).filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd);
     const oilTop = rankedOil[0] || null;
-    const oilPts = oilTop ? puntosOrdenados(oilTop.series.points).slice(-12) : [];
+    const oilPts = oilTop ? filtrarPuntosVentana(puntosOrdenados(oilTop.series.points), { desdeIso: corteOilIso, hastaIso }).slice(-12) : [];
     const oilLabel = oilTop ? String(oilTop.series.label || '').replace(/^\[ACEITE[^\]]*\]\s*/i, '').trim() : '';
 
     const vibUltimo = vibPts.length ? Number(vibPts[vibPts.length - 1].val) : eval360.vibracion.maxVib;
@@ -1051,16 +1104,28 @@ async function construirFichas360Criticos(resumen, hallazgos, activos) {
       ? `Pend.: ${eval360.rul.vibracion.slope >= 0 ? '+' : ''}${numCL(eval360.rul.vibracion.slope, 3)} mm/s/d`
       : '';
 
-    // Seguimiento post-cambio (4 mediciones)
+    // Seguimiento post-cambio (4 mediciones) dentro de la ventana de 6 meses
     let seguimientoTexto = '';
     if (intervRaw && typeof intervRaw === 'object') {
-      const fechasVib = extraerFechasMedicionesVib(vibRaw);
-      const fechasAceite = extraerFechasMedicionesAceite(oilRaw);
-      const segRes = evaluarIntervencionesEquipo(intervRaw, { fechasVib, fechasAceite });
-      const seg = segRes.emergentesActivos[0] || segRes.listosParaCerrar[0] || null;
-      if (seg) {
-        const nom = seg.intervencion && (seg.intervencion.tipoEtiqueta || seg.intervencion.componente || 'Post-cambio');
-        seguimientoTexto = `${nom} · med. ${seg.realizadas}/${seg.meta}`;
+      const intervFiltradas = {};
+      Object.entries(intervRaw).forEach(([k, val]) => {
+        if (!val || typeof val !== 'object') return;
+        const fInt = val.fecha || val.fechaIntervencion || val.fechaIso || val.createdAt;
+        if (!desdeIso && !hastaIso) {
+          intervFiltradas[k] = val;
+        } else if (fInt && estaEnVentanaIso(fInt, desdeIso, hastaIso)) {
+          intervFiltradas[k] = val;
+        }
+      });
+      if (Object.keys(intervFiltradas).length > 0) {
+        const fechasVib = extraerFechasMedicionesVib(vibRaw).filter((f) => estaEnVentanaIso(f, desdeIso, hastaIso));
+        const fechasAceite = extraerFechasMedicionesAceite(oilRaw).filter((f) => estaEnVentanaIso(f, desdeIso, hastaIso));
+        const segRes = evaluarIntervencionesEquipo(intervFiltradas, { fechasVib, fechasAceite });
+        const seg = segRes.emergentesActivos[0] || segRes.listosParaCerrar[0] || null;
+        if (seg) {
+          const nom = seg.intervencion && (seg.intervencion.tipoEtiqueta || seg.intervencion.componente || 'Post-cambio');
+          seguimientoTexto = `${nom} · med. ${seg.realizadas}/${seg.meta}`;
+        }
       }
     }
 
@@ -1117,6 +1182,10 @@ async function construirFichas360Criticos(resumen, hallazgos, activos) {
       fotoSrc: (hFoto && hFoto.fotos && hFoto.fotos[0]) || '',
       hallazgoDesc: (hFoto && hFoto.descripcion) || (hAct && (hAct.descripcion || hAct.sintoma)) || '',
       recomendacion: (hFoto && hFoto.recomendacion) || (hAct && (hAct.recomendacion || hAct.accion)) || '',
+      corteVibIso: cortes.vibraciones ? cortes.vibraciones.fecha : '',
+      corteOilIso: cortes.aceite ? cortes.aceite.fecha : '',
+      corteVibTexto: textoCorteReinicio(cortes.vibraciones),
+      corteOilTexto: textoCorteReinicio(cortes.aceite),
       aviso,
       om
     };
@@ -1137,12 +1206,13 @@ async function construirFichas360Criticos(resumen, hallazgos, activos) {
 /**
  * Descarga la presentación .pptx editable de Amenazas y Vulnerabilidades.
  * Solo lectura: si no recibe `hallazgos` o `activos`, los consulta con `get()`.
- * @param {{ hallazgos?: unknown, activos?: Record<string, any>, fechaCorte?: string }} [opciones]
+ * @param {{ hallazgos?: unknown, activos?: Record<string, any>, fechaCorte?: string, ventanaMeses?: number }} [opciones]
  */
 export async function descargarPptxAmenazas(opciones = {}) {
   const col = (CONFIG_PLANTA && CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
   const nodoHall = col.hallazgos || 'moncon_hallazgos_v4';
   const nodoAct = col.activosCriticos || 'activos_criticos';
+  const ventanaMeses = Math.min(VENTANA_MESES_PPTX, Math.max(1, Number(opciones.ventanaMeses) || VENTANA_MESES_PPTX));
 
   const tieneHall = opciones.hallazgos && (Array.isArray(opciones.hallazgos)
     ? opciones.hallazgos.length > 0
@@ -1155,16 +1225,16 @@ export async function descargarPptxAmenazas(opciones = {}) {
     tieneAct ? Promise.resolve(opciones.activos) : get(ref(db, nodoAct)).then((s) => s.val() || {}).catch(() => ({}))
   ]);
 
-  const resumen = resumirAmenazasSemanales(hallazgos, activos, { corteActualIso: opciones.fechaCorte });
+  const resumen = resumirAmenazasSemanales(hallazgos, activos, { corteActualIso: opciones.fechaCorte, maxMeses: ventanaMeses });
 
-  // Precargar logo PNG con transparencia, fotos de hallazgos y evaluación 360° Top 12 en paralelo
+  // Precargar logo PNG con transparencia, fotos de hallazgos y evaluación 360° Top 12 en paralelo (ventana ≤ 6 meses)
   const logoRaw = new URL('../assets/logo-cpf.png', import.meta.url).href;
   const srcsUnicos = Array.from(new Set(
     (resumen.hallazgosConFoto || []).flatMap((h) => (Array.isArray(h.fotos) ? h.fotos : []))
   ));
   const [logoData, fichas360, ...fotosData] = await Promise.all([
     prepararImagenPptx(logoRaw, { maxAncho: 900, formato: 'image/png', calidad: 1 }),
-    construirFichas360Criticos(resumen, hallazgos, activos),
+    construirFichas360Criticos(resumen, hallazgos, activos, { desdeIso: resumen.ventanaDesdeIso, hastaIso: resumen.corteActualIso }),
     ...srcsUnicos.map((src) => prepararImagenPptx(src, { maxAncho: 960, formato: 'image/jpeg', calidad: 0.82 }))
   ]);
   const fotosPorHallazgo = {};
@@ -1175,7 +1245,8 @@ export async function descargarPptxAmenazas(opciones = {}) {
   const pptx = armarPptxAmenazas(PptxGenJS, resumen, {
     logoHref: logoData || '',
     fotosPorHallazgo,
-    fichas360
+    fichas360,
+    ventanaMeses
   });
   const fileName = nombreArchivoPdf('Amenazas-Vulnerabilidades', resumen.semanaPms).replace(/\.pdf$/, '.pptx');
   await pptx.writeFile({ fileName });

@@ -7,7 +7,7 @@ declare module '@legado/umbrales-norma.js?v=2026-12-26r31' {
 declare module '@legado/portal-heatmap-core.js?v=2026-12-30v2' {
   export function resolverAreaEquipo(mh: string, activos?: Record<string, unknown>, ...candidatas: unknown[]): string;
 }
-declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v2' {
+declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v4' {
   export interface AmenazaSeveridad {
     clave: 'CRITICO' | 'ALERTA' | 'PRECAUCION' | 'NORMAL' | 'SIN_DATO';
     etiqueta: string;
@@ -45,6 +45,9 @@ declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v2' {
     corteActualIso: string;
     corteAnteriorCL: string;
     corteActualCL: string;
+    ventanaMeses?: number | null;
+    ventanaDesdeIso?: string;
+    ventanaDesdeCL?: string;
     totales: {
       antes: number;
       hoy: number;
@@ -88,14 +91,15 @@ declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v2' {
   export function resumirAmenazasSemanales(
     hallazgos: unknown,
     activos?: Record<string, any>,
-    opciones?: { corteActualIso?: string; corteAnteriorIso?: string }
+    opciones?: { corteActualIso?: string; corteAnteriorIso?: string; maxMeses?: number }
   ): ResumenAmenazasSemanales;
 }
-declare module '@legado/amenazas-pptx.js?v=2026-12-30v3' {
+declare module '@legado/amenazas-pptx.js?v=2026-12-30v7' {
   export function descargarPptxAmenazas(opciones?: {
     hallazgos?: unknown;
     activos?: Record<string, any>;
     fechaCorte?: string;
+    ventanaMeses?: number;
   }): Promise<{ fileName: string; resumen: unknown }>;
 }
 interface Window {

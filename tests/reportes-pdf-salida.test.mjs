@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { opcionesPdfHallazgos, filtrarParaPdf } from '../js/hallazgos-pdf-core.js';
+import { opcionesPdfHallazgos, filtrarParaPdf, prepararBoletinTremorHallazgos } from '../js/hallazgos-pdf-core.js';
 import { celdaPdf } from '../js/pdf-report.js';
 import { textosDe, problemasReporte } from './validar-reporte.mjs';
 
@@ -36,5 +36,24 @@ test('PDF: ningún generador arma la fecha de emisión con año de 2 dígitos', 
       if (/pdf|Pdf|PDF|Report|Informe|stamp/i.test(m[1]) && /getFullYear\(\)\)\.slice\(-2\)|y\.slice\(-2\)/.test(m[0])) malos.push(`${f}:${m[1]}`);
     }
   }
+  assert.deepEqual(malos, []);
+});
+
+test('boletín Tremor A4: sin undefined, fechas ISO ni decimales con punto', () => {
+  const lista = [
+    { id: 'a', equipo: 'MH-2210', area: 'AR52', componente: 'Rodamiento', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-20', proximoSeg: '2026-12-21', descripcion: 'Velocidad 7.8 mm/s', seguimientos: [{ fecha: '2026-12-22', nota: 'Control 8.1 mm/s' }] },
+    { id: 'b', equipo: 'MH-1450', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '2026-12-18' }
+  ];
+  const bol = prepararBoletinTremorHallazgos(filtrarParaPdf(lista, { periodo: 'todos' }), { hoy: '2026-12-30', sel: { periodo: 'todos' } });
+  const malos = textosDe({
+    titulo: bol.titulo,
+    subtitulo: bol.subtitulo,
+    semanaPms: bol.semanaPms,
+    periodoTexto: bol.periodoTexto,
+    fechaEmisionCL: bol.fechaEmisionCL,
+    distribucionSev: bol.distribucionSev,
+    porArea: bol.porArea,
+    grupos: bol.grupos
+  }).map((t) => celdaPdf(t)).flatMap((t) => problemasReporte(t).map((p) => `${p}: ${t}`));
   assert.deepEqual(malos, []);
 });

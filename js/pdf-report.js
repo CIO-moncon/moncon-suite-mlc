@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v4';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v6';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,7 +27,7 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
-import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -1839,29 +1839,19 @@ function openPreview(doc, fileName, opts = {}) {
 }
 
 // ============================================================================
-// PRESENTACIÓN VISUAL 16:9 DE HALLAZGOS (identidad CPF Ingeniería Ltda)
-// ----------------------------------------------------------------------------
-// Reutiliza el mismo motor único (jsPDF bajo demanda, sanitización Latin-1,
-// vista previa openPreview y logo/foto corporativos).
+// CONSTANTES Y HELPERS COMPARTIDOS PARA DECK 16:9 (usados por renderCorporateDeckPdf)
 // ============================================================================
 const DECK_CPF = {
-  navy: [11, 27, 107],       // #0B1B6B (logo CPF)
+  navy: [11, 27, 107],       // #0B1B6B (logo corporativo)
   navySoft: [230, 236, 247], // #E6ECF7
   barFoot: [221, 228, 240],  // #DDE4F0
   cardBg: [247, 249, 252],   // #F7F9FC
   canvasBg: [245, 247, 251], // #F5F7FB
-  red: [204, 24, 30],        // #CC181E (arcos logo CPF)
+  red: [204, 24, 30],        // #CC181E
   slate: [51, 65, 85],       // #334155
   muted: [100, 116, 139],    // #64748B
   border: [148, 163, 184],   // #94A3B8
   white: [255, 255, 255]
-};
-
-const DECK_TONES = {
-  critical: [185, 28, 28],   // #B91C1C
-  high: [220, 38, 38],       // #DC2626
-  medium: [217, 119, 6],     // #D97706
-  resolved: [4, 120, 87]     // #047857
 };
 
 function cargarImagenHtml(url) {
@@ -1895,24 +1885,6 @@ function recorteFondoDeck(img, W, H, overlayRgba, alphaImg = 1) {
       ctx.fillRect(0, 0, W, H);
     }
     return canvas.toDataURL('image/jpeg', 0.84);
-  } catch {
-    return null;
-  }
-}
-
-function barraDegradadoHorizontal(rgb, W = 480, H = 36, izqRgb = [238, 242, 247]) {
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, `rgb(${izqRgb[0]}, ${izqRgb[1]}, ${izqRgb[2]})`);
-    g.addColorStop(0.55, `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`);
-    g.addColorStop(1, `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    return canvas.toDataURL('image/jpeg', 0.88);
   } catch {
     return null;
   }
@@ -1958,31 +1930,537 @@ function recortarTextoLineas(doc, raw, maxW, maxLines) {
   return out;
 }
 
+// ============================================================================
+// PALETA TREMOR CLARO + SEMÁFORO ISA-101 (Boletín A4 y Presentación 16:9)
+// ----------------------------------------------------------------------------
+// Reutiliza el mismo motor único (jsPDF bajo demanda, sanitización Latin-1,
+// vista previa openPreview y logo corporativo desde CONFIG_PLANTA).
+// El color de acento (#3B82F6) solo marca gestión; el semáforo ISA-101 solo
+// marca estado. Fondo claro con contraste AA; contraportada Tremor oscura.
+// ============================================================================
+const TREMOR_PDF = {
+  canvas: [249, 250, 251],       // #F9FAFB
+  white: [255, 255, 255],        // #FFFFFF
+  surfaceSoft: [243, 244, 246],  // #F3F4F6
+  border: [229, 231, 235],       // #E5E7EB
+  borderStrong: [209, 213, 219], // #D1D5DB
+  ink: [17, 24, 39],             // #111827
+  inkSoft: [55, 65, 81],         // #374151
+  muted: [107, 114, 128],        // #6B7280
+  accent: [59, 130, 246],        // #3B82F6
+  accentText: [29, 78, 216],     // #1D4ED8
+  accentSoft: [239, 246, 255],   // #EFF6FF
+  accentBorder: [191, 219, 254], // #BFDBFE
+  darkBg: [9, 14, 26],           // #090E1A
+  darkMuted: [156, 163, 175]     // #9CA3AF
+};
+
+const TREMOR_ISA = {
+  critical: { solid: [220, 38, 38], text: [185, 28, 28], bg: [254, 242, 242], border: [254, 202, 202] },
+  high: { solid: [249, 115, 22], text: [194, 65, 12], bg: [255, 247, 237], border: [254, 215, 170] },
+  medium: { solid: [234, 179, 8], text: [161, 98, 7], bg: [254, 252, 232], border: [254, 240, 138] },
+  resolved: { solid: [21, 128, 61], text: [4, 120, 87], bg: [236, 253, 245], border: [167, 243, 208] },
+  info: { solid: [59, 130, 246], text: [29, 78, 216], bg: [239, 246, 255], border: [191, 219, 254] },
+  neutral: { solid: [107, 114, 128], text: [75, 85, 99], bg: [243, 244, 246], border: [229, 231, 235] }
+};
+
+function isaDe(tone) {
+  return TREMOR_ISA[tone] || TREMOR_ISA.neutral;
+}
+
+function dibujarBadgePildora(doc, texto, x, y, tone, fontSize = 6.5, maxW = 42) {
+  const pal = isaDe(tone);
+  const label = sanitizePdfText(String(texto || '').toUpperCase());
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(fontSize);
+  let out = label;
+  while (out.length > 2 && doc.getTextWidth(out) + 5 > maxW) out = out.slice(0, -1);
+  if (out !== label) out = `${out.trimEnd()}..`;
+  const pw = Math.min(maxW, doc.getTextWidth(out) + 5.2);
+  const ph = fontSize * 0.42 + 2.3;
+  doc.setFillColor(pal.bg[0], pal.bg[1], pal.bg[2]);
+  doc.setDrawColor(pal.border[0], pal.border[1], pal.border[2]);
+  doc.setLineWidth(0.22);
+  doc.roundedRect(x, y, pw, ph, ph / 2, ph / 2, 'FD');
+  doc.setTextColor(pal.text[0], pal.text[1], pal.text[2]);
+  doc.text(out, x + pw / 2, y + ph - 1.55, { align: 'center' });
+  return pw;
+}
+
+function dibujarKpiCardTremor(doc, x, y, w, h, label, valor, sub, tone = 'info', sizeVal = 17) {
+  const pal = isaDe(tone);
+  doc.setFillColor(TREMOR_PDF.canvas[0], TREMOR_PDF.canvas[1], TREMOR_PDF.canvas[2]);
+  doc.setDrawColor(TREMOR_PDF.border[0], TREMOR_PDF.border[1], TREMOR_PDF.border[2]);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(x, y, w, h, 1.8, 1.8, 'FD');
+  doc.setFillColor(pal.solid[0], pal.solid[1], pal.solid[2]);
+  doc.roundedRect(x, y, w, 1.4, 0.7, 0.7, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(TREMOR_PDF.muted[0], TREMOR_PDF.muted[1], TREMOR_PDF.muted[2]);
+  doc.text(sanitizePdfText(String(label || '').toUpperCase()), x + 3.2, y + 5.8);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(sizeVal);
+  const valCol = tone === 'info' ? TREMOR_PDF.ink : pal.text;
+  doc.setTextColor(valCol[0], valCol[1], valCol[2]);
+  doc.text(sanitizePdfText(String(valor ?? '0')), x + 3.2, y + (h > 22 ? 14.2 : 12.6));
+  if (sub) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(TREMOR_PDF.muted[0], TREMOR_PDF.muted[1], TREMOR_PDF.muted[2]);
+    const subL = recortarTextoLineas(doc, sub, w - 6.4, 1)[0];
+    doc.text(subL, x + 3.2, y + h - 2.8);
+  }
+}
+
+function dibujarBarraSemaforoTremor(doc, x, y, w, distribucion) {
+  const items = (Array.isArray(distribucion) ? distribucion : []).filter((d) => Number(d.cantidad) > 0);
+  const total = items.reduce((s, d) => s + Number(d.cantidad || 0), 0);
+  const barH = 3.6;
+  doc.setFillColor(TREMOR_PDF.surfaceSoft[0], TREMOR_PDF.surfaceSoft[1], TREMOR_PDF.surfaceSoft[2]);
+  doc.roundedRect(x, y, w, barH, 1.8, 1.8, 'F');
+  if (total > 0) {
+    let cx = x;
+    items.forEach((d, idx) => {
+      const segW = idx === items.length - 1 ? Math.max(0.8, x + w - cx) : Math.max(1.2, (Number(d.cantidad) / total) * w);
+      const pal = isaDe(d.tono);
+      doc.setFillColor(pal.solid[0], pal.solid[1], pal.solid[2]);
+      doc.rect(cx, y, Math.min(segW, x + w - cx), barH, 'F');
+      cx += segW;
+    });
+    doc.setDrawColor(TREMOR_PDF.border[0], TREMOR_PDF.border[1], TREMOR_PDF.border[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(x, y, w, barH, 1.8, 1.8, 'S');
+  }
+  let lx = x;
+  const ly = y + barH + 4.4;
+  (Array.isArray(distribucion) ? distribucion : []).forEach((d) => {
+    const pal = isaDe(d.tono);
+    doc.setFillColor(pal.solid[0], pal.solid[1], pal.solid[2]);
+    doc.circle(lx + 1.3, ly - 1.1, 1.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(TREMOR_PDF.ink[0], TREMOR_PDF.ink[1], TREMOR_PDF.ink[2]);
+    const txt = sanitizePdfText(`${d.etiqueta}: ${d.cantidad} (${d.pctCL || `${numCL(d.pct || 0, 1)}%`})`);
+    doc.text(txt, lx + 3.6, ly);
+    lx += doc.getTextWidth(txt) + 8.5;
+  });
+}
+
+function dibujarPlaceholderFoto(doc, x, y, w, h, tecnica) {
+  doc.setFillColor(TREMOR_PDF.surfaceSoft[0], TREMOR_PDF.surfaceSoft[1], TREMOR_PDF.surfaceSoft[2]);
+  doc.setDrawColor(TREMOR_PDF.border[0], TREMOR_PDF.border[1], TREMOR_PDF.border[2]);
+  doc.setLineWidth(0.2);
+  doc.roundedRect(x, y, w, h, 1.4, 1.4, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.3);
+  doc.setTextColor(TREMOR_PDF.muted[0], TREMOR_PDF.muted[1], TREMOR_PDF.muted[2]);
+  doc.text('SIN FOTO', x + w / 2, y + h / 2 - (tecnica ? 0.8 : -0.8), { align: 'center' });
+  if (tecnica) {
+    const tL = recortarTextoLineas(doc, tecnica, w - 4, 1)[0];
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.8);
+    doc.setTextColor(TREMOR_PDF.accentText[0], TREMOR_PDF.accentText[1], TREMOR_PDF.accentText[2]);
+    doc.text(tL, x + w / 2, y + h / 2 + 2.6, { align: 'center' });
+  }
+}
+
 /**
- * Genera una presentación PDF widescreen 16:9 (297×167 mm) de hallazgos con
- * portada, láminas de tarjetas 2×3 agrupadas por fecha ("Novedades | dd-mm-aaaa")
- * y contraportada, usando la identidad de CONFIG_PLANTA / MONCON Suite.
+ * Genera el Boletín Ejecutivo Tremor de hallazgos en A4 vertical (210×297 mm):
+ * resumen ejecutivo directo en página 1 (4 KPIs, barra semáforo ISA-101 y
+ * estado por área) seguido de fichas horizontales con foto, seguimiento y gestión.
+ */
+export async function generateHallazgosBoletinPdf(opciones = {}) {
+  const JsPDF = await getJsPdf();
+  const logoUrl = opciones.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
+  const logo = await loadLogo(logoUrl);
+
+  const W = 210;
+  const H = 297;
+  const MX = 12;
+  const CW = W - MX * 2;
+  const LIMIT_Y = H - 18;
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+
+  const setFill = (c) => doc.setFillColor(c[0], c[1], c[2]);
+  const setDraw = (c) => doc.setDrawColor(c[0], c[1], c[2]);
+  const setInk = (c) => doc.setTextColor(c[0], c[1], c[2]);
+  const fText = (t, x, y, opts) => doc.text(sanitizePdfText(t), x, y, opts);
+
+  const idCfg = identidadPdf();
+  const ubiCfg = (CONFIG_PLANTA && CONFIG_PLANTA.ubicacion) || {};
+  const organizacion = opciones.organizacion || idCfg.organizacion || '';
+  const plantaBase = idCfg.planta || '';
+  const plantaLabel = opciones.plantaLabel || (plantaBase ? (/^planta\b/i.test(plantaBase) ? plantaBase : `Planta ${plantaBase}`) : '');
+  const ubicacion = opciones.ubicacion || [ubiCfg.zona || ubiCfg.region || '', (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.unidad) || ''].filter(Boolean).join(' | ');
+  const responsable = opciones.responsable || (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.equipo) || '';
+  const k = opciones.kpis || { total: 0, activos: 0, criticos: 0, altos: 0, medios: 0, vencidos: 0, resueltos: 0, equipos: 0, pctResolucionCL: '0%' };
+  const dist = Array.isArray(opciones.distribucionSev) ? opciones.distribucionSev : [];
+  const areas = Array.isArray(opciones.porArea) ? opciones.porArea : [];
+  const grupos = Array.isArray(opciones.grupos) ? opciones.grupos : [];
+
+  const pintarCabeceraPagina = (esPrimera) => {
+    setFill(TREMOR_PDF.accent);
+    doc.rect(0, 0, W, 1.8, 'F');
+    if (esPrimera) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.2);
+      setInk(TREMOR_PDF.accentText);
+      fText(`${opciones.semanaPms || ''}  ·  ${opciones.reference || ''}`.replace(/^\s*·\s*|\s*·\s*$/g, ''), MX, 11.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(17.5);
+      setInk(TREMOR_PDF.ink);
+      fText(String(opciones.titulo || 'Registro de hallazgos').toUpperCase(), MX, 19.2);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      setInk(TREMOR_PDF.muted);
+      const subLine = recortarTextoLineas(doc, opciones.subtitulo || `${plantaLabel} · Emitido ${opciones.fechaEmisionCL || fechaCL(new Date())}`, CW - 48, 1)[0];
+      fText(subLine, MX, 24.2);
+      dibujarLogoAjustado(doc, logo, W - MX - 42, 7.5, 42, 16, 'right');
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.3);
+      doc.line(MX, 27.5, W - MX, 27.5);
+      return 32.5;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setInk(TREMOR_PDF.ink);
+    fText(`${String(opciones.titulo || 'Registro de hallazgos').toUpperCase()}  ·  `, MX, 11.5);
+    const pw = doc.getTextWidth(sanitizePdfText(`${String(opciones.titulo || 'Registro de hallazgos').toUpperCase()}  ·  `));
+    setInk(TREMOR_PDF.accentText);
+    fText(opciones.semanaPms || plantaLabel, MX + pw, 11.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    setInk(TREMOR_PDF.muted);
+    fText(`${opciones.reference || ''}  ·  Emitido ${opciones.fechaEmisionCL || fechaCL(new Date())}`, MX, 15.6);
+    dibujarLogoAjustado(doc, logo, W - MX - 30, 5.2, 30, 11, 'right');
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.25);
+    doc.line(MX, 18.2, W - MX, 18.2);
+    return 23;
+  };
+
+  let y = pintarCabeceraPagina(true);
+
+  // Resumen ejecutivo (4 KPIs Tremor + barra semáforo + grilla de áreas)
+  const kpiGap = 3.5;
+  const kpiW = (CW - kpiGap * 3) / 4;
+  const kpiH = 22.5;
+  dibujarKpiCardTremor(doc, MX, y, kpiW, kpiH, 'Activos', k.activos, `${k.equipos || 0} equipo(s) en registro`, 'info', 17.5);
+  dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap), y, kpiW, kpiH, 'Críticos activos', k.criticos, k.criticos > 0 ? 'Atención prioritaria' : 'Sin críticos activos', k.criticos > 0 ? 'critical' : 'resolved', 17.5);
+  dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap) * 2, y, kpiW, kpiH, 'Seg. vencido / hoy', k.vencidos, k.vencidos > 0 ? 'Requiere control' : 'Seguimientos al día', k.vencidos > 0 ? 'high' : 'neutral', 17.5);
+  dibujarKpiCardTremor(doc, MX + (kpiW + kpiGap) * 3, y, kpiW, kpiH, 'Resueltos', k.resueltos, `Tasa cierre: ${k.pctResolucionCL || '0%'}`, 'resolved', 17.5);
+  y += kpiH + 4;
+
+  // Bloque barra semáforo ISA-101 + metadatos de filtro
+  setFill(TREMOR_PDF.white);
+  setDraw(TREMOR_PDF.border);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(MX, y, CW, 17, 1.8, 1.8, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  setInk(TREMOR_PDF.muted);
+  fText('DISTRIBUCIÓN POR SEVERIDAD (ISA-101)', MX + 3.5, y + 4.8);
+  const metaFiltro = sanitizePdfText(`Estado: ${opciones.estadoTexto || 'Todos'}  ·  Severidad: ${opciones.severidadTexto || 'Todas'}  ·  Total: ${k.total}`);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.5);
+  fText(metaFiltro, W - MX - 3.5, y + 4.8, { align: 'right' });
+  dibujarBarraSemaforoTremor(doc, MX + 3.5, y + 6.8, CW - 7, dist);
+  y += 20.5;
+
+  // Mapa rápido por área (hasta 12 áreas, filas de 4)
+  if (areas.length > 0) {
+    const visibles = areas.slice(0, 12);
+    const cols = 4;
+    const rows = Math.ceil(visibles.length / cols);
+    const pillGap = 2.6;
+    const pillW = (CW - pillGap * (cols - 1)) / cols;
+    const pillH = 10.6;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.6);
+    setInk(TREMOR_PDF.muted);
+    fText(`SEMÁFORO POR ÁREA (${areas.length}${areas.length > 12 ? ', top 12' : ''})`, MX, y + 3);
+    y += 4.8;
+    visibles.forEach((a, idx) => {
+      const c = idx % cols;
+      const r = Math.floor(idx / cols);
+      const px = MX + c * (pillW + pillGap);
+      const py = y + r * (pillH + 2.2);
+      const pal = isaDe(a.peorNivel);
+      setFill(TREMOR_PDF.white);
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.22);
+      doc.roundedRect(px, py, pillW, pillH, 1.5, 1.5, 'FD');
+      setFill(pal.solid);
+      doc.circle(px + 3.4, py + pillH / 2, 1.45, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.1);
+      setInk(TREMOR_PDF.ink);
+      const areaNom = recortarTextoLineas(doc, a.area, pillW - 9, 1)[0];
+      fText(areaNom, px + 6.4, py + 4.4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.1);
+      setInk(TREMOR_PDF.muted);
+      const detArea = a.criticos > 0 ? `${a.activos} act. · ${a.criticos} crít.` : (a.activos > 0 ? `${a.activos} act. · ${a.resueltos} res.` : `${a.resueltos} resuelto(s)`);
+      fText(sanitizePdfText(detArea), px + 6.4, py + 8.3);
+    });
+    y += rows * (pillH + 2.2) + 3.2;
+  }
+
+  // Fichas horizontales por grupo
+  const CARD_H = 49;
+  const CARD_GAP = 3.5;
+  const FOTO_X_OFF = 4.2;
+  const FOTO_W = 45;
+  const FOTO_H = 32;
+  const RIGHT_W = 46;
+  const MID_W = CW - FOTO_X_OFF - FOTO_W - RIGHT_W - 6.5;
+
+  const dibujarFichaHorizontal = (f, yTop) => {
+    const pal = isaDe(f.criticidadTone);
+    // Tarjeta blanca con borde fino y barra izquierda ISA-101
+    setFill(TREMOR_PDF.white);
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(MX, yTop, CW, CARD_H, 1.8, 1.8, 'FD');
+    setFill(pal.solid);
+    doc.roundedRect(MX, yTop, 2.2, CARD_H, 0.9, 0.9, 'F');
+
+    // Columna derecha (caja de gestión #F9FAFB)
+    const rx = MX + CW - RIGHT_W;
+    setFill(TREMOR_PDF.canvas);
+    doc.roundedRect(rx, yTop + 0.3, RIGHT_W - 0.3, CARD_H - 0.6, 1.4, 1.4, 'F');
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.2);
+    doc.line(rx, yTop + 1, rx, yTop + CARD_H - 1);
+
+    // Cabecera de foto + foto
+    const fx = MX + FOTO_X_OFF;
+    const fy = yTop + 3.4;
+    if (f.fotoDataUrl) {
+      try {
+        doc.addImage(f.fotoDataUrl, formatoImagenPdf(f.fotoDataUrl, 'JPEG'), fx, fy, FOTO_W, FOTO_H);
+        setDraw(TREMOR_PDF.border);
+        doc.setLineWidth(0.2);
+        doc.rect(fx, fy, FOTO_W, FOTO_H);
+      } catch (err) {
+        avisarImagen(f.equipo, err);
+        dibujarPlaceholderFoto(doc, fx, fy, FOTO_W, FOTO_H, f.tecnica);
+      }
+    } else {
+      dibujarPlaceholderFoto(doc, fx, fy, FOTO_W, FOTO_H, f.tecnica);
+    }
+    // Pie de foto: área + técnica
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.2);
+    setInk(TREMOR_PDF.muted);
+    fText(recortarTextoLineas(doc, f.areaLabel || '', FOTO_W, 1)[0], fx, fy + FOTO_H + 4.1);
+    if (f.tecnica) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      setInk(TREMOR_PDF.accentText);
+      fText(recortarTextoLineas(doc, f.tecnica, FOTO_W, 1)[0], fx, fy + FOTO_H + 7.6);
+    }
+
+    // Columna central: badge + MH + componente + descripción + último seguimiento/cierre
+    const midX = fx + FOTO_W + 3.5;
+    let cy = yTop + 3.2;
+    const bw = dibujarBadgePildora(doc, f.criticidadCorto || f.criticidadLabel, midX, cy, f.criticidadTone, 6.2, 26);
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(9.5);
+    setInk(TREMOR_PDF.ink);
+    fText(f.equipo || '', midX + bw + 2.5, cy + 3.6);
+    const eqW = doc.getTextWidth(sanitizePdfText(f.equipo || ''));
+    if (f.diasAbierto != null) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.2);
+      setInk(TREMOR_PDF.muted);
+      fText(sanitizePdfText(`· ${f.diasAbierto} d abierto`), midX + bw + eqW + 4, cy + 3.5);
+    }
+    cy += 7.2;
+
+    if (f.componente || f.modoFalla) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      setInk(TREMOR_PDF.inkSoft);
+      const compTxt = [f.componente, f.modoFalla].filter(Boolean).join(' · ');
+      fText(recortarTextoLineas(doc, compTxt, MID_W, 1)[0], midX, cy + 1);
+      cy += 4.3;
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.4);
+    setInk(TREMOR_PDF.inkSoft);
+    const maxDescLines = (f.ultimoSeguimiento || (f.cerrado && (f.notaCierre || f.valorAntes || f.valorDespues))) ? 4 : 6;
+    const descLines = recortarTextoLineas(doc, f.descripcion || 'Sin descripción registrada.', MID_W, maxDescLines);
+    descLines.forEach((ln) => {
+      doc.text(ln, midX, cy + 1);
+      cy += 3.35;
+    });
+
+    // Caja sutil de último seguimiento o cierre (si cabe)
+    const segBoxY = yTop + CARD_H - 13.8;
+    const segBoxH = 10.6;
+    if (f.cerrado && (f.notaCierre || f.valorAntes || f.valorDespues)) {
+      setFill(TREMOR_ISA.resolved.bg);
+      setDraw(TREMOR_ISA.resolved.border);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(midX, segBoxY, MID_W, segBoxH, 1.2, 1.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.1);
+      setInk(TREMOR_ISA.resolved.text);
+      const headCierre = f.fechaResueltoCL ? `CIERRE (${f.fechaResueltoCL})` : 'CIERRE';
+      const asFound = (f.valorAntes || f.valorDespues) ? `  ·  ${f.valorAntes || '—'} → ${f.valorDespues || '—'}` : '';
+      fText(recortarTextoLineas(doc, `${headCierre}${asFound}`, MID_W - 4, 1)[0], midX + 2, segBoxY + 3.4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.3);
+      setInk(TREMOR_PDF.inkSoft);
+      const lns = recortarTextoLineas(doc, f.notaCierre || 'Condición mitigada / cerrada.', MID_W - 4, 2);
+      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.5 + kIdx * 2.9));
+    } else if (f.ultimoSeguimiento && f.ultimoSeguimiento.nota) {
+      setFill(TREMOR_PDF.surfaceSoft);
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(midX, segBoxY, MID_W, segBoxH, 1.2, 1.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.1);
+      setInk(TREMOR_PDF.muted);
+      fText(sanitizePdfText(`ÚLTIMO SEGUIMIENTO${f.ultimoSeguimiento.fechaCL ? ` · ${f.ultimoSeguimiento.fechaCL}` : ''}`), midX + 2, segBoxY + 3.4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.3);
+      setInk(TREMOR_PDF.inkSoft);
+      const lns = recortarTextoLineas(doc, f.ultimoSeguimiento.nota, MID_W - 4, 2);
+      lns.forEach((ln, kIdx) => doc.text(ln, midX + 2, segBoxY + 6.5 + kIdx * 2.9));
+    }
+
+    // Caja derecha: fechas, control, aviso SAP, parada y acción recomendada
+    const rpx = rx + 3;
+    const rw = RIGHT_W - 6;
+    let ry = yTop + 4.8;
+    const pintarDato = (lbl, val, colVal = TREMOR_PDF.ink) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.7);
+      setInk(TREMOR_PDF.muted);
+      fText(lbl.toUpperCase(), rpx, ry);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      setInk(colVal);
+      fText(recortarTextoLineas(doc, val, rw, 1)[0], rpx, ry + 3.2);
+      ry += 7.2;
+    };
+
+    pintarDato('Detectado', f.fechaDeteccionCL || '—');
+    if (f.cerrado) {
+      pintarDato('Estado', f.fechaResueltoCL ? `Cerrado ${f.fechaResueltoCL}` : 'Resuelto', TREMOR_ISA.resolved.text);
+    } else if (f.proximoSegCL) {
+      pintarDato(f.segVencido ? 'Próx. control (VENCIDO)' : 'Próx. control', f.proximoSegCL, f.segVencido ? TREMOR_ISA.critical.text : TREMOR_PDF.accentText);
+    }
+    pintarDato('Aviso SAP', f.aviso || 'Sin aviso', f.aviso ? TREMOR_PDF.accentText : TREMOR_PDF.muted);
+    if (f.ventanaParada) {
+      pintarDato('Ventana parada', f.ventanaParada);
+    }
+
+    // Acción recomendada al pie de la caja derecha
+    const accY = Math.max(ry, yTop + CARD_H - 16);
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.18);
+    doc.line(rpx, accY - 1.5, rx + RIGHT_W - 3, accY - 1.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.7);
+    setInk(TREMOR_PDF.muted);
+    fText('ACCIÓN RECOMENDADA', rpx, accY + 1);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.2);
+    setInk(TREMOR_PDF.inkSoft);
+    const accLns = recortarTextoLineas(doc, f.accion || f.pieAccion || 'Seguimiento en terreno.', rw, 3);
+    accLns.forEach((ln, kIdx) => doc.text(ln, rpx, accY + 4 + kIdx * 2.8));
+  };
+
+  if (!grupos.length || grupos.every((g) => !(g.fichas && g.fichas.length))) {
+    setFill(TREMOR_PDF.white);
+    setDraw(TREMOR_PDF.border);
+    doc.roundedRect(MX, y + 4, CW, 24, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    setInk(TREMOR_PDF.ink);
+    fText('Sin hallazgos para la selección', W / 2, y + 14.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    setInk(TREMOR_PDF.muted);
+    fText('Ajusta el período, estado o severidad en el selector para incluir registros.', W / 2, y + 20.5, { align: 'center' });
+  } else {
+    grupos.forEach((g) => {
+      const fichas = Array.isArray(g.fichas) ? g.fichas : [];
+      if (!fichas.length) return;
+      // Cabecera de grupo + primera ficha juntas en la misma página
+      if (y + 9 + CARD_H > LIMIT_Y) {
+        doc.addPage('a4', 'portrait');
+        y = pintarCabeceraPagina(false);
+      }
+      const palG = isaDe(g.tono || 'info');
+      setFill(palG.solid);
+      doc.circle(MX + 1.8, y + 3.4, 1.4, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      setInk(TREMOR_PDF.ink);
+      fText(`${g.titulo}  (${fichas.length})`, MX + 5, y + 4.5);
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.2);
+      doc.line(MX, y + 6.4, W - MX, y + 6.4);
+      y += 8.6;
+
+      fichas.forEach((f) => {
+        if (y + CARD_H > LIMIT_Y) {
+          doc.addPage('a4', 'portrait');
+          y = pintarCabeceraPagina(false);
+        }
+        dibujarFichaHorizontal(f, y);
+        y += CARD_H + CARD_GAP;
+      });
+      y += 2;
+    });
+  }
+
+  // Pie de página en todas las hojas (con total real de páginas)
+  const totalPags = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPags; p++) {
+    doc.setPage(p);
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.22);
+    doc.line(MX, H - 12.5, W - MX, H - 12.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    setInk(TREMOR_PDF.muted);
+    const izq = [ubicacion, responsable].filter(Boolean).join('  ·  ');
+    fText(izq, MX, H - 7.8);
+    doc.setFont('helvetica', 'bold');
+    setInk(TREMOR_PDF.inkSoft);
+    fText(`${organizacion}  ·  Pág. ${p}/${totalPags}`, W - MX, H - 7.8, { align: 'right' });
+  }
+
+  const fileName = opciones.fileName || nombreArchivoPdf('Hallazgos-Boletin');
+  if (opciones.preview === false) {
+    doc.save(fileName);
+    return true;
+  }
+  return openPreview(doc, fileName);
+}
+
+/**
+ * Genera una presentación PDF widescreen 16:9 (297×167 mm) estilo Tremor + ISA-101:
+ * portada limpia, lámina opcional «Pulso de Planta» (KPIs + barras por área +
+ * foco inmediato) y láminas de tarjetas 2×2 o 2×3 con foto/seguimiento/SAP.
  */
 export async function generateHallazgosDeckPdf(opciones = {}) {
   const JsPDF = await getJsPdf();
   const logoUrl = opciones.logoUrl || new URL('../assets/logo-cpf.png', import.meta.url).href;
-  const bgUrl = new URL('../assets/login-industrial.jpg', import.meta.url).href;
-  const [logo, bgImg] = await Promise.all([loadLogo(logoUrl), cargarImagenHtml(bgUrl)]);
+  const logo = await loadLogo(logoUrl);
 
   const W = 297;
   const H = 167;
+  const MX = 12;
+  const CW = W - MX * 2;
   const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: [W, H], compress: true });
-
-  const bgWatermark = recorteFondoDeck(bgImg, 1280, 720, 'rgba(245, 247, 251, 0.88)', 0.14);
-  const bgBand = recorteFondoDeck(bgImg, 1280, 260, 'rgba(11, 27, 107, 0.72)', 1);
-  const bgBack = recorteFondoDeck(bgImg, 1280, 720, 'rgba(11, 27, 107, 0.52)', 1);
-  const lineaRoja = lineaDegradadaRoja();
-  const barrasTone = {
-    critical: barraDegradadoHorizontal(DECK_TONES.critical),
-    high: barraDegradadoHorizontal(DECK_TONES.high),
-    medium: barraDegradadoHorizontal(DECK_TONES.medium),
-    resolved: barraDegradadoHorizontal(DECK_TONES.resolved)
-  };
 
   const setFill = (c) => doc.setFillColor(c[0], c[1], c[2]);
   const setDraw = (c) => doc.setDrawColor(c[0], c[1], c[2]);
@@ -1990,7 +2468,22 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
   const fText = (t, x, y, opts) => doc.text(sanitizePdfText(t), x, y, opts);
 
   const laminas = Array.isArray(opciones.laminas) ? opciones.laminas : [];
-  const totalPaginas = laminas.length + 2; // portada + láminas + contraportada
+  const porArea = Array.isArray(opciones.porArea) ? opciones.porArea : [];
+  const dist = Array.isArray(opciones.distribucionSev) ? opciones.distribucionSev : [];
+  const prioritarios = Array.isArray(opciones.prioritarios) ? opciones.prioritarios : [];
+  const kpisData = opciones.kpis || {
+    total: opciones.totalHallazgos || 0,
+    activos: Math.max(0, (opciones.totalHallazgos || 0) - (opciones.totalResueltos || 0)),
+    criticos: opciones.totalCriticos || 0,
+    altos: opciones.totalAltos || 0,
+    vencidos: 0,
+    resueltos: opciones.totalResueltos || 0,
+    equipos: 0,
+    pctResolucionCL: '0%'
+  };
+  const incluirResumen = opciones.incluirResumen !== false && (porArea.length > 0 || dist.length > 0 || Boolean(opciones.kpis));
+  const totalPaginas = laminas.length + (incluirResumen ? 2 : 1);
+
   const idCfg = identidadPdf();
   const ubiCfg = (CONFIG_PLANTA && CONFIG_PLANTA.ubicacion) || {};
   const organizacion = opciones.organizacion || idCfg.organizacion || '';
@@ -1999,252 +2492,347 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
   const ubicacion = opciones.ubicacion || [ubiCfg.zona || ubiCfg.region || '', (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.unidad) || ''].filter(Boolean).join(' | ');
   const responsable = opciones.responsable || (CONFIG_PLANTA && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.equipo) || '';
 
-  // ---------------- Página 1: Portada ----------------
-  if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
-  else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
-
-  // Logo CPF grande a la izquierda y lema abajo del logo
-  dibujarLogoAjustado(doc, logo, 18, 12, 118, 46, 'left');
-  setFill(DECK_CPF.red);
-  doc.rect(18, 60.5, 116, 1.4, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  setInk(DECK_CPF.slate);
-  fText(`${organizacion}  ·  Monitoreo de Condiciones y Confiabilidad de Activos`, 18, 66.5);
-
-  // Franja fotográfica central azul marino CPF
-  const bandY = 72;
-  const bandH = 54;
-  if (bgBand) doc.addImage(bgBand, 'JPEG', 0, bandY, W, bandH);
-  else { setFill(DECK_CPF.navy); doc.rect(0, bandY, W, bandH, 'F'); }
-
-  // Detalle rojo lateral derecho
-  setFill(DECK_CPF.red);
-  doc.rect(0, bandY, 4.5, bandH, 'F');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  setInk(DECK_CPF.white);
-  fText(opciones.tituloPortada || 'HALLAZGOS RELEVANTES', W - 16, bandY + 21, { align: 'right' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(16.5);
-  setInk(DECK_CPF.white);
-  fText(plantaLabel, W - 16, bandY + 32.5, { align: 'right' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17.5);
-  setInk(DECK_CPF.navySoft);
-  fText(opciones.periodoPortada || '', W - 16, bandY + 44, { align: 'right' });
-
-  // Pie de portada
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14.5);
-  setInk(DECK_CPF.navy);
-  fText(opciones.fechaLarga || fechaCL(new Date()), 18, 149);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  setInk(DECK_CPF.navy);
-  fText(`MONCON Suite · ${organizacion}`, W - 16, 140, { align: 'right' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(11);
-  setInk(DECK_CPF.slate);
-  fText(responsable, W - 16, 150, { align: 'right' });
-
-  // Pequeña línea de resumen de hallazgos en portada
-  const totTxt = `${opciones.totalHallazgos || 0} hallazgo(s)  ·  ${opciones.totalCriticos || 0} crítico(s)  ·  ${opciones.totalAltos || 0} alto(s)  ·  ${opciones.totalResueltos || 0} resuelto(s)`;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.2);
-  setInk(DECK_CPF.muted);
-  fText(totTxt, 18, 156.5);
-
-  // ---------------- Láminas de novedades (2×3) ----------------
-  const MX = 11;
-  const GAP_X = 6;
-  const GAP_Y = 4;
-  const GRID_TOP = 28;
-  const GRID_BOTTOM = 152.5;
-  const CARD_W = (W - MX * 2 - GAP_X) / 2;
-  const CARD_H = (GRID_BOTTOM - GRID_TOP - GAP_Y * 2) / 3;
-  const LEFT_W = 42;
-  const RIGHT_W = CARD_W - LEFT_W;
-  const BAR_H = 6.2;
-
-  laminas.forEach((lamina, idx) => {
-    doc.addPage([W, H], 'landscape');
-    if (bgWatermark) doc.addImage(bgWatermark, 'JPEG', 0, 0, W, H);
-    else { setFill(DECK_CPF.canvasBg); doc.rect(0, 0, W, H, 'F'); }
-
-    // Cabecera de lámina
+  const pintarCabeceraLamina = (prefijo, acento) => {
+    setFill(TREMOR_PDF.canvas);
+    doc.rect(0, 0, W, H, 'F');
+    setFill(TREMOR_PDF.accent);
+    doc.rect(0, 0, W, 1.5, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
-    setInk(DECK_CPF.muted);
-    fText(plantaLabel, MX, 10.5);
-
+    doc.setFontSize(7.8);
+    setInk(TREMOR_PDF.muted);
+    fText(`${plantaLabel}${opciones.semanaPms ? `  ·  ${opciones.semanaPms}` : ''}`, MX, 9.8);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(19);
-    setInk(DECK_CPF.navy);
-    const pref = 'Novedades | ';
-    fText(pref, MX, 19.5);
-    const prefW = doc.getTextWidth(pref);
-    setInk(DECK_CPF.red);
-    const sufFecha = `${lamina.fechaTexto || ''}${lamina.totalPaginasDia > 1 ? ` (${lamina.paginaDia}/${lamina.totalPaginasDia})` : ''}`;
-    fText(sufFecha, MX + prefW, 19.5);
+    doc.setFontSize(17.5);
+    setInk(TREMOR_PDF.ink);
+    const pref = `${sanitizePdfText(prefijo)} | `;
+    fText(pref, MX, 18.2);
+    const pw = doc.getTextWidth(pref);
+    setInk(TREMOR_PDF.accentText);
+    fText(recortarTextoLineas(doc, acento, CW - pw - 50, 1)[0], MX + pw, 18.2);
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.28);
+    doc.line(MX, 21.8, W - MX, 21.8);
+    setFill(TREMOR_PDF.accent);
+    doc.rect(MX, 21.4, 34, 0.9, 'F');
+    dibujarLogoAjustado(doc, logo, W - MX - 44, 5.2, 44, 15, 'right');
+  };
 
-    if (lineaRoja) doc.addImage(lineaRoja, 'JPEG', MX, 21.8, 195, 1.4);
-    else { setFill(DECK_CPF.red); doc.rect(MX, 22, 160, 1.1, 'F'); }
-
-    dibujarLogoAjustado(doc, logo, W - MX - 46, 5.5, 46, 17, 'right');
-
-    // Tarjetas (máx. 6: 2 columnas × 3 filas)
-    (lamina.tarjetas || []).forEach((t, k) => {
-      const col = Math.floor(k / 3);
-      const row = k % 3;
-      const x = MX + col * (CARD_W + GAP_X);
-      const yCard = GRID_TOP + row * (CARD_H + GAP_Y);
-
-      // Fondo claro de tarjeta
-      setFill(DECK_CPF.cardBg);
-      doc.rect(x, yCard, CARD_W, CARD_H, 'F');
-
-      // Columna izquierda: Área + Equipo + Foto
-      setFill(DECK_CPF.navy);
-      doc.rect(x, yCard, LEFT_W, BAR_H, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.3);
-      setInk(DECK_CPF.white);
-      fText(t.areaLabel || 'ÁREA', x + LEFT_W / 2, yCard + 4.4, { align: 'center' });
-
-      setFill(DECK_CPF.navySoft);
-      doc.rect(x, yCard + BAR_H, LEFT_W, BAR_H, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      setInk(DECK_CPF.navy);
-      fText(t.equipo || '', x + LEFT_W / 2, yCard + BAR_H + 4.6, { align: 'center' });
-
-      const fotoY = yCard + BAR_H * 2;
-      const fotoH = CARD_H - BAR_H * 2;
-      if (t.fotoDataUrl) {
-        try {
-          doc.addImage(t.fotoDataUrl, formatoImagenPdf(t.fotoDataUrl, 'JPEG'), x, fotoY, LEFT_W, fotoH);
-        } catch (err) {
-          avisarImagen(t.equipo, err);
-        }
-      } else {
-        setFill([229, 234, 243]);
-        doc.rect(x, fotoY, LEFT_W, fotoH, 'F');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.6);
-        setInk(DECK_CPF.muted);
-        fText('SIN EVIDENCIA', x + LEFT_W / 2, fotoY + fotoH / 2 - 1.5, { align: 'center' });
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.3);
-        fText('FOTOGRÁFICA', x + LEFT_W / 2, fotoY + fotoH / 2 + 2, { align: 'center' });
-        if (t.tecnica) {
-          const tecLine = recortarTextoLineas(doc, t.tecnica, LEFT_W - 4, 1)[0];
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(5.8);
-          setInk(DECK_CPF.navy);
-          fText(tecLine, x + LEFT_W / 2, fotoY + fotoH - 2.6, { align: 'center' });
-        }
-      }
-
-      // Columna derecha: Barra de criticidad + Descripción + Pie acción/SAP
-      const rx = x + LEFT_W;
-      const toneRgb = DECK_TONES[t.criticidadTone] || DECK_TONES.medium;
-      const gradImg = barrasTone[t.criticidadTone] || barrasTone.medium;
-      if (gradImg) doc.addImage(gradImg, 'JPEG', rx, yCard, RIGHT_W, BAR_H);
-      else { setFill(toneRgb); doc.rect(rx, yCard, RIGHT_W, BAR_H, 'F'); }
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.2);
-      setInk(DECK_CPF.white);
-      fText(t.criticidadLabel || 'CRITICIDAD', rx + RIGHT_W - 3, yCard + 4.4, { align: 'right' });
-
-      // Cuerpo: Hallazgo + descripción
-      const bodyTop = yCard + BAR_H + 4.8;
-      const bodyPadX = 3.5;
-      const bodyMaxW = RIGHT_W - bodyPadX * 2;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      setInk(DECK_CPF.navy);
-      const encLine = recortarTextoLineas(doc, t.encabezado || 'Hallazgo:', bodyMaxW, 1)[0];
-      fText(encLine, rx + bodyPadX, bodyTop);
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.2);
-      setInk(DECK_CPF.slate);
-      const descLines = recortarTextoLineas(doc, t.descripcion || '', bodyMaxW, 5);
-      let dy = bodyTop + 3.6;
-      descLines.forEach((ln) => {
-        doc.text(ln, rx + bodyPadX, dy);
-        dy += 3.35;
-      });
-
-      // Barra inferior: acción recomendada y aviso SAP
-      const footY = yCard + CARD_H - BAR_H;
-      setFill(DECK_CPF.barFoot);
-      doc.rect(rx, footY, RIGHT_W, BAR_H, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(6.9);
-      setInk(DECK_CPF.navy);
-      const footLine = recortarTextoLineas(doc, t.pieAccion || '', RIGHT_W - 6, 1)[0];
-      fText(footLine, rx + 3, footY + 4.3);
-
-      // Marco de tarjeta y línea divisoria sutil entre foto y texto
-      setDraw(DECK_CPF.navy);
-      doc.setLineWidth(0.28);
-      doc.rect(x, yCard, CARD_W, CARD_H);
-      setDraw(DECK_CPF.border);
-      doc.setLineWidth(0.18);
-      doc.line(rx, yCard, rx, yCard + CARD_H);
-    });
-
-    // Pie de lámina
-    setDraw(DECK_CPF.border);
+  const pintarPieLamina = (pagNum) => {
+    setDraw(TREMOR_PDF.border);
     doc.setLineWidth(0.2);
     doc.line(MX, 155, W - MX, 155);
-
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.2);
-    setInk(DECK_CPF.navy);
-    fText(ubicacion, MX, 161.2);
-
+    doc.setFontSize(8.2);
+    setInk(TREMOR_PDF.inkSoft);
+    fText(ubicacion, MX, 161);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    setInk(DECK_CPF.muted);
-    fText(responsable, W / 2, 161.2, { align: 'center' });
+    doc.setFontSize(8);
+    setInk(TREMOR_PDF.muted);
+    fText(responsable, W / 2, 161, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    setInk(TREMOR_PDF.inkSoft);
+    fText(`${organizacion}  ·  Pág. ${pagNum}/${totalPaginas}`, W - MX, 161, { align: 'right' });
+  };
 
+  // ---------------- Lámina 1: Portada limpia Tremor ----------------
+  setFill(TREMOR_PDF.white);
+  doc.rect(0, 0, W, H, 'F');
+  setFill(TREMOR_PDF.accent);
+  doc.rect(0, 0, 3.2, H, 'F');
+
+  dibujarLogoAjustado(doc, logo, 18, 13, 88, 32, 'left');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
+  setInk(TREMOR_PDF.muted);
+  fText(`${organizacion}  ·  Monitoreo de Condiciones`, W - 18, 28, { align: 'right' });
+  setDraw(TREMOR_PDF.border);
+  doc.setLineWidth(0.28);
+  doc.line(18, 49, W - 18, 49);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  setInk(TREMOR_PDF.accentText);
+  fText(`${opciones.periodoPortada || ''}${opciones.semanaPms ? `  ·  ${opciones.semanaPms}` : ''}`.replace(/^\s*·\s*|\s*·\s*$/g, ''), 18, 66);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(30);
+  setInk(TREMOR_PDF.ink);
+  fText(opciones.tituloPortada || 'HALLAZGOS RELEVANTES', 18, 80);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(16);
+  setInk(TREMOR_PDF.accentText);
+  fText(plantaLabel, 18, 91.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  setInk(TREMOR_PDF.muted);
+  fText(`${opciones.fechaLarga || fechaCL(new Date())}  ·  ${responsable}`, 18, 102);
+
+  // Banda inferior con 4 KPI Cards Tremor
+  setFill(TREMOR_PDF.canvas);
+  doc.rect(3.2, 118, W - 3.2, H - 118, 'F');
+  setDraw(TREMOR_PDF.border);
+  doc.setLineWidth(0.28);
+  doc.line(3.2, 118, W, 118);
+
+  const kwPort = (W - 36 - 15) / 4;
+  dibujarKpiCardTremor(doc, 18, 127, kwPort, 27, 'Total hallazgos', kpisData.total ?? 0, `${kpisData.activos ?? 0} activo(s) en registro`, 'info', 21);
+  dibujarKpiCardTremor(doc, 18 + (kwPort + 5), 127, kwPort, 27, 'Críticos activos', kpisData.criticos ?? 0, (kpisData.criticos ?? 0) > 0 ? 'Prioridad inmediata' : 'Sin críticos', (kpisData.criticos ?? 0) > 0 ? 'critical' : 'resolved', 21);
+  dibujarKpiCardTremor(doc, 18 + (kwPort + 5) * 2, 127, kwPort, 27, 'Severidad alta', kpisData.altos ?? 0, kpisData.vencidos ? `${kpisData.vencidos} seg. vencido(s)` : 'En seguimiento', 'high', 21);
+  dibujarKpiCardTremor(doc, 18 + (kwPort + 5) * 3, 127, kwPort, 27, 'Resueltos', kpisData.resueltos ?? 0, `Tasa cierre: ${kpisData.pctResolucionCL || '0%'}`, 'resolved', 21);
+
+  let pagActual = 1;
+
+  // ---------------- Lámina 2 (opcional): Pulso de Planta ----------------
+  if (incluirResumen) {
+    pagActual += 1;
+    doc.addPage([W, H], 'landscape');
+    pintarCabeceraLamina('Pulso de Planta', 'Resumen ejecutivo');
+
+    const kGap = 4.5;
+    const kwR = (CW - kGap * 3) / 4;
+    dibujarKpiCardTremor(doc, MX, 27, kwR, 21.5, 'Activos', kpisData.activos ?? 0, `${kpisData.equipos ?? 0} equipo(s)`, 'info', 17);
+    dibujarKpiCardTremor(doc, MX + (kwR + kGap), 27, kwR, 21.5, 'Críticos activos', kpisData.criticos ?? 0, 'Atención inmediata', (kpisData.criticos ?? 0) > 0 ? 'critical' : 'resolved', 17);
+    dibujarKpiCardTremor(doc, MX + (kwR + kGap) * 2, 27, kwR, 21.5, 'Seg. vencido / hoy', kpisData.vencidos ?? 0, 'Control atrasado', (kpisData.vencidos ?? 0) > 0 ? 'high' : 'neutral', 17);
+    dibujarKpiCardTremor(doc, MX + (kwR + kGap) * 3, 27, kwR, 21.5, 'Resueltos', kpisData.resueltos ?? 0, `Cierre: ${kpisData.pctResolucionCL || '0%'}`, 'resolved', 17);
+
+    // Barra semáforo ISA-101
+    setFill(TREMOR_PDF.white);
+    setDraw(TREMOR_PDF.border);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(MX, 52.5, CW, 17, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    setInk(TREMOR_PDF.muted);
+    fText('DISTRIBUCIÓN DE SEVERIDAD (ISA-101)', MX + 4, 57.5);
+    if (dist.length) dibujarBarraSemaforoTremor(doc, MX + 4, 59.5, CW - 8, dist);
+
+    // Izquierda: gráfico de barras horizontales apiladas por Área (top 8)
+    const boxY = 74;
+    const boxH = 77;
+    const leftW = 148;
+    setFill(TREMOR_PDF.white);
+    setDraw(TREMOR_PDF.border);
+    doc.roundedRect(MX, boxY, leftW, boxH, 1.8, 1.8, 'FD');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
-    setInk(DECK_CPF.navy);
-    fText(`${organizacion}  ·  Pág. ${idx + 2}/${totalPaginas}`, W - MX, 161.2, { align: 'right' });
+    setInk(TREMOR_PDF.ink);
+    fText('Hallazgos activos por área (top 8)', MX + 4.5, boxY + 7);
+    const MAX_AREAS_DECK = 8;
+    const topAreas = porArea.filter((a) => a.activos > 0).slice(0, MAX_AREAS_DECK);
+    const maxAct = Math.max(1, ...topAreas.map((a) => a.activos));
+    if (!topAreas.length) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      setInk(TREMOR_PDF.muted);
+      fText('Sin hallazgos activos por área.', MX + leftW / 2, boxY + boxH / 2, { align: 'center' });
+    } else {
+      const barStartX = MX + 36;
+      const barMaxW = leftW - 50;
+      const stepY = Math.min(8.1, (boxH - 15) / topAreas.length);
+      topAreas.forEach((a, i) => {
+        const by = boxY + 13 + i * stepY;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        setInk(TREMOR_PDF.inkSoft);
+        fText(recortarTextoLineas(doc, a.area, 30, 1)[0], MX + 4.5, by + 3.6);
+        setFill(TREMOR_PDF.surfaceSoft);
+        doc.roundedRect(barStartX, by, barMaxW, 4.4, 0.8, 0.8, 'F');
+        let sx = barStartX;
+        const segs = [
+          { n: a.criticos, c: TREMOR_ISA.critical.solid },
+          { n: a.altos, c: TREMOR_ISA.high.solid },
+          { n: a.medios, c: TREMOR_ISA.medium.solid }
+        ];
+        segs.forEach((sg) => {
+          if (!sg.n) return;
+          const sw = Math.max(1, (sg.n / maxAct) * barMaxW);
+          setFill(sg.c);
+          doc.rect(sx, by, Math.min(sw, barStartX + barMaxW - sx), 4.4, 'F');
+          sx += sw;
+        });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        setInk(TREMOR_PDF.ink);
+        fText(String(a.activos), barStartX + barMaxW + 2.5, by + 3.5);
+      });
+    }
+
+    // Derecha: Foco inmediato (top 5 críticos / vencidos)
+    const rxBox = MX + leftW + 5;
+    const rightW = CW - leftW - 5;
+    setFill(TREMOR_PDF.white);
+    setDraw(TREMOR_PDF.border);
+    doc.roundedRect(rxBox, boxY, rightW, boxH, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setInk(TREMOR_PDF.ink);
+    fText('Foco inmediato (críticos y vencidos)', rxBox + 4.5, boxY + 7);
+    if (!prioritarios.length) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      setInk(TREMOR_PDF.muted);
+      fText('Sin hallazgos prioritarios abiertos.', rxBox + rightW / 2, boxY + boxH / 2, { align: 'center' });
+    } else {
+      prioritarios.slice(0, 5).forEach((pItem, idx) => {
+        const py = boxY + 11.5 + idx * 12.6;
+        const pal = isaDe(pItem.criticidadTone);
+        setFill(TREMOR_PDF.canvas);
+        setDraw(TREMOR_PDF.border);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(rxBox + 4, py, rightW - 8, 10.6, 1.2, 1.2, 'FD');
+        setFill(pal.solid);
+        doc.rect(rxBox + 4, py, 1.6, 10.6, 'F');
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(7.6);
+        setInk(TREMOR_PDF.ink);
+        fText(pItem.equipo || '', rxBox + 7.5, py + 4.4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.4);
+        setInk(TREMOR_PDF.muted);
+        fText(recortarTextoLineas(doc, `${pItem.areaLabel || ''}${pItem.componente ? ` · ${pItem.componente}` : ''}`, rightW - 44, 1)[0], rxBox + 25, py + 4.3);
+        const estTxt = pItem.segVencido ? 'VENCIDO' : (pItem.aviso ? `SAP ${pItem.aviso}` : pItem.criticidadCorto || '');
+        dibujarBadgePildora(doc, estTxt, rxBox + rightW - 31, py + 1.9, pItem.segVencido ? 'critical' : pItem.criticidadTone, 5.5, 25);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.3);
+        setInk(TREMOR_PDF.inkSoft);
+        fText(recortarTextoLineas(doc, pItem.descripcion || '', rightW - 14, 1)[0], rxBox + 7.5, py + 8.5);
+      });
+    }
+    pintarPieLamina(pagActual);
+  }
+
+  // ---------------- Láminas de hallazgos (2×2 amplio o 2×3 compacto) ----------------
+  const GRID_TOP = 26.5;
+  const GRID_BOTTOM = 152;
+  const GAP_X = 5.5;
+  const GAP_Y = 4.5;
+
+  laminas.forEach((lamina) => {
+    pagActual += 1;
+    doc.addPage([W, H], 'landscape');
+    const sufPag = lamina.totalPaginasDia > 1 ? ` (${lamina.paginaDia}/${lamina.totalPaginasDia})` : '';
+    const tituloDest = `${lamina.tituloGrupo || lamina.fechaTexto || ''}${sufPag}`;
+    pintarCabeceraLamina('Hallazgos', tituloDest);
+
+    const tarjetas = Array.isArray(lamina.tarjetas) ? lamina.tarjetas : [];
+    const modo2x2 = Number(opciones.porLamina) === 4 || tarjetas.length <= 4;
+    const filas = modo2x2 ? 2 : 3;
+    const cardW = (CW - GAP_X) / 2;
+    const cardH = (GRID_BOTTOM - GRID_TOP - GAP_Y * (filas - 1)) / filas;
+    const fotoW = modo2x2 ? 52 : 42;
+    const barFootH = modo2x2 ? 9.5 : 7.5;
+
+    tarjetas.forEach((t, k) => {
+      const col = Math.floor(k / filas);
+      const row = k % filas;
+      const x = MX + col * (cardW + GAP_X);
+      const yCard = GRID_TOP + row * (cardH + GAP_Y);
+      const pal = isaDe(t.criticidadTone);
+
+      // Marco blanco redondeado Tremor + acento lateral izquierdo ISA-101
+      setFill(TREMOR_PDF.white);
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.28);
+      doc.roundedRect(x, yCard, cardW, cardH, 2, 2, 'FD');
+      setFill(pal.solid);
+      doc.roundedRect(x, yCard, 2.2, cardH, 1, 1, 'F');
+
+      // Cabecera interna: badge suave + MH + área + fecha/días
+      const headY = yCard + 3.2;
+      const bw = dibujarBadgePildora(doc, t.criticidadCorto || t.criticidadLabel, x + 5, headY, t.criticidadTone, modo2x2 ? 6.5 : 5.8, 28);
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(modo2x2 ? 9.6 : 8.5);
+      setInk(TREMOR_PDF.ink);
+      fText(t.equipo || '', x + 5 + bw + 2.5, headY + (modo2x2 ? 3.8 : 3.4));
+      const areaMeta = [t.areaLabel, t.fechaDeteccionCL, t.diasAbierto != null ? `${t.diasAbierto} d` : ''].filter(Boolean).join(' · ');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(modo2x2 ? 6.5 : 5.8);
+      setInk(TREMOR_PDF.muted);
+      fText(sanitizePdfText(areaMeta), x + cardW - 3.5, headY + (modo2x2 ? 3.6 : 3.2), { align: 'right' });
+
+      // Foto izquierda
+      const fotoX = x + 5;
+      const fotoY = yCard + (modo2x2 ? 10.8 : 9.4);
+      const fotoH = cardH - (modo2x2 ? 10.8 : 9.4) - barFootH - 2.6;
+      if (t.fotoDataUrl) {
+        try {
+          doc.addImage(t.fotoDataUrl, formatoImagenPdf(t.fotoDataUrl, 'JPEG'), fotoX, fotoY, fotoW, fotoH);
+          setDraw(TREMOR_PDF.border);
+          doc.setLineWidth(0.2);
+          doc.rect(fotoX, fotoY, fotoW, fotoH);
+        } catch (err) {
+          avisarImagen(t.equipo, err);
+          dibujarPlaceholderFoto(doc, fotoX, fotoY, fotoW, fotoH, t.tecnica);
+        }
+      } else {
+        dibujarPlaceholderFoto(doc, fotoX, fotoY, fotoW, fotoH, t.tecnica);
+      }
+
+      // Columna derecha: componente + descripción + último seguimiento
+      const rx = fotoX + fotoW + 3.5;
+      const rw = x + cardW - rx - 3.5;
+      let ty = fotoY + 2.8;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(modo2x2 ? 7.8 : 7);
+      setInk(TREMOR_PDF.ink);
+      const subComp = [t.componente || 'General', t.tecnica].filter(Boolean).join(' · ');
+      fText(recortarTextoLineas(doc, subComp, rw, 1)[0], rx, ty);
+      ty += modo2x2 ? 4.4 : 3.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(modo2x2 ? 7.5 : 6.7);
+      setInk(TREMOR_PDF.inkSoft);
+      const tieneSeg = modo2x2 && ((t.ultimoSeguimiento && t.ultimoSeguimiento.nota) || (t.cerrado && t.notaCierre));
+      const descLines = recortarTextoLineas(doc, t.descripcion || '', rw, modo2x2 ? (tieneSeg ? 5 : 8) : 4);
+      descLines.forEach((ln) => {
+        doc.text(ln, rx, ty);
+        ty += modo2x2 ? 3.5 : 3.0;
+      });
+
+      if (tieneSeg) {
+        const sy = yCard + cardH - barFootH - 12.6;
+        setFill(t.cerrado ? TREMOR_ISA.resolved.bg : TREMOR_PDF.surfaceSoft);
+        setDraw(t.cerrado ? TREMOR_ISA.resolved.border : TREMOR_PDF.border);
+        doc.setLineWidth(0.18);
+        doc.roundedRect(rx, sy, rw, 9.8, 1, 1, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        setInk(t.cerrado ? TREMOR_ISA.resolved.text : TREMOR_PDF.muted);
+        fText(sanitizePdfText(t.cerrado ? `CIERRE${t.fechaResueltoCL ? ` · ${t.fechaResueltoCL}` : ''}` : `ÚLT. SEG.${t.ultimoSeguimiento.fechaCL ? ` · ${t.ultimoSeguimiento.fechaCL}` : ''}`), rx + 2, sy + 3);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.2);
+        setInk(TREMOR_PDF.inkSoft);
+        const sLns = recortarTextoLineas(doc, t.cerrado ? t.notaCierre : t.ultimoSeguimiento.nota, rw - 4, 2);
+        sLns.forEach((ln, kIdx) => doc.text(ln, rx + 2, sy + 5.9 + kIdx * 2.7));
+      }
+
+      // Pie de tarjeta: Acción recomendada + Aviso SAP + próximo control
+      const fyFoot = yCard + cardH - barFootH;
+      setFill(TREMOR_PDF.surfaceSoft);
+      doc.roundedRect(x + 2.2, fyFoot, cardW - 2.4, barFootH - 0.2, 0.8, 0.8, 'F');
+      setDraw(TREMOR_PDF.border);
+      doc.setLineWidth(0.18);
+      doc.line(x + 2.2, fyFoot, x + cardW - 0.2, fyFoot);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(modo2x2 ? 6.6 : 6.1);
+      setInk(TREMOR_PDF.inkSoft);
+      const pieIzq = t.accion || t.pieAccion || 'En seguimiento';
+      fText(recortarTextoLineas(doc, pieIzq, cardW - 56, 1)[0], x + 5, fyFoot + barFootH / 2 + 1.1);
+      const metaDer = [
+        t.aviso ? `SAP ${t.aviso}` : '',
+        !t.cerrado && t.proximoSegCL ? `Próx: ${t.proximoSegCL}` : ''
+      ].filter(Boolean).join('  ·  ');
+      if (metaDer) {
+        setInk(t.segVencido ? TREMOR_ISA.critical.text : TREMOR_PDF.accentText);
+        fText(sanitizePdfText(metaDer), x + cardW - 3.5, fyFoot + barFootH / 2 + 1.1, { align: 'right' });
+      }
+    });
+
+    pintarPieLamina(pagActual);
   });
-
-  // ---------------- Última página: Contraportada ----------------
-  doc.addPage([W, H], 'landscape');
-  if (bgBack) doc.addImage(bgBack, 'JPEG', 0, 0, W, H);
-  else { setFill(DECK_CPF.navy); doc.rect(0, 0, W, H, 'F'); }
-
-  // Banda translúcida clara al centro para máximo contraste del logo CPF
-  setFill([248, 250, 252]);
-  doc.rect(18, 42, W - 36, 80, 'F');
-  setFill(DECK_CPF.red);
-  doc.rect(18, 42, W - 36, 1.8, 'F');
-  setFill(DECK_CPF.navy);
-  doc.rect(18, 120.2, W - 36, 2.2, 'F');
-
-  dibujarLogoAjustado(doc, logo, W / 2 - 70, 52, 140, 48, 'center');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  setInk(DECK_CPF.navy);
-  fText(`${organizacion}  ·  Monitoreo de Condiciones`, W / 2, 108, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  setInk(DECK_CPF.slate);
-  fText(`MONCON Suite  ·  ${plantaLabel}  ·  ${ubicacion}`, W / 2, 114.5, { align: 'center' });
 
   const fileName = opciones.fileName || nombreArchivoPdf('Hallazgos-Visual');
   if (opciones.preview === false) {

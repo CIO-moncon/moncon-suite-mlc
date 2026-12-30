@@ -10,7 +10,7 @@ import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { llaveMedicionTag, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { actualizarUltimaMedicionResumen } from './import-incremental.js?v=2026-12-30v2';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v1';
 import { detectarCambioRegimen, evaluarSupresionRecurrente, calcularKurtosis } from './moncon-cbm-kit.js';
@@ -23,8 +23,8 @@ import {
   normalizarFechaFlexible,
   fechaOrdenIso,
   fusionarMedicionTag
-} from './import-actualizacion-core.js?v=2026-12-28a';
-import { extraerFechasMedicionesVib } from './intervenciones-core.js?v=2026-12-28a';
+} from './import-actualizacion-core.js?v=2026-12-30v1';
+import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v1';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
@@ -856,10 +856,20 @@ function renderChart() {
       return true;
     });
     if (rangeLimit > 0) slice = slice.slice(-rangeLimit);
-  } else if (rangeLimit > 0) {
-    const activePos = ordered.findIndex((r) => r.id === activeRecord.id);
-    const endIdx = activePos >= 0 ? activePos + 1 : ordered.length;
-    slice = ordered.slice(Math.max(0, endIdx - rangeLimit), endIdx);
+  } else {
+    if (intervencionesCtrl && currentMh) {
+      const listaInt = (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion);
+      const corteVib = cortesReinicioIntervenciones(listaInt, { componente: key !== '__changed__' ? key : '' }).vibraciones;
+      if (corteVib && corteVib.fecha) {
+        const post = slice.filter((r) => r && r.fecha && r.fecha >= corteVib.fecha);
+        if (post.length) slice = post;
+      }
+    }
+    if (rangeLimit > 0) {
+      const activePos = slice.findIndex((r) => r.id === activeRecord.id);
+      const endIdx = activePos >= 0 ? activePos + 1 : slice.length;
+      slice = slice.slice(Math.max(0, endIdx - rangeLimit), endIdx);
+    }
   }
 
   const labels = slice.map((rec) => {

@@ -14,6 +14,7 @@ import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, 
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2026-12-30v1';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
+import { cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';
 import {
   normalizarCodigoEquipo,
   sensoresDynamoxDeEquipo,
@@ -291,7 +292,7 @@ export function puntosOrdenados(points) {
 /** RUL de una serie contra un umbral (calcularRul, días desde hoy). `filtrar` aplica el rango de fechas de la página. */
 export function rulDeSerie(seriesObj, threshold, { ahora = Date.now(), filtrar = puntosOrdenados } = {}) {
   if (!seriesObj || !Array.isArray(seriesObj.points)) return null;
-  const pts = filtrar(seriesObj.points);
+  const pts = /** @type {any} */ (filtrar)(seriesObj.points, seriesObj);
   if (pts.length < 2) return null;
   const r = calcularRul({ pts: pts.map((p) => ({ ms: p.ms, val: p.val })), umbral: threshold, ahora });
   if (!r) return null;
@@ -409,6 +410,92 @@ function hoyChileIso(ahora = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(ahora);
 }
 
+/** Ventana temporal por defecto del Centro 360° (últimos 6 meses). */
+export const VENTANA_DEFECTO_CENTRO = '6m';
+
+/**
+ * Resta `meses` calendario a una fecha `AAAA-MM-DD`, ajustando al último día válido del mes destino.
+ * @param {string} iso
+ * @param {number} meses
+ * @returns {string}
+ */
+export function restarMesesIsoCentro(iso, meses) {
+  const s = normalizeFechaIso(iso);
+  if (!s) return '';
+  const [y0, m0, d0] = s.split('-').map(Number);
+  const totalMeses = (y0 * 12 + (m0 - 1)) - Math.max(0, Math.round(Number(meses) || 0));
+  const y = Math.floor(totalMeses / 12);
+  const m = totalMeses - y * 12;
+  const maxDia = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const d = Math.min(d0, maxDia);
+  return `${String(y).padStart(4, '0')}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/**
+ * Devuelve la fecha mínima `AAAA-MM-DD` para un preset de ventana anclado a `hoyIso`
+ * (fecha Chile). Devuelve '' para 'all', 'last6', 'last12' o presets desconocidos.
+ * @param {string} preset
+ * @param {string} [hoyIso]
+ * @returns {string}
+ */
+export function fechaCortePresetVentana(preset, hoyIso = hoyChileIso()) {
+  const hoy = normalizeFechaIso(hoyIso) || hoyChileIso();
+  const p = String(preset || '').trim().toLowerCase();
+  if (p === '24h') return restarDiasIso(hoy, 1);
+  if (p === '7d') return restarDiasIso(hoy, 7);
+  if (p === '1m') return restarMesesIsoCentro(hoy, 1);
+  if (p === '3m') return restarMesesIsoCentro(hoy, 3);
+  if (p === '6m') return restarMesesIsoCentro(hoy, 6);
+  if (p === '12m') return restarMesesIsoCentro(hoy, 12);
+  return '';
+}
+
+/**
+ * Filtra puntos de una serie según rango manual (`from`/`to`), corte automático
+ * post-intervención (`corteAuto`, estricto: nunca vuelve a puntos pre-cambio)
+ * y preset de ventana anclado a hoy (`hoyIso`).
+ * @param {Array<Record<string, any>>} points
+ * @param {{
+ *   from?: string,
+ *   to?: string,
+ *   preset?: string,
+ *   corteAuto?: { fecha?: string } | null,
+ *   hoyIso?: string
+ * }} [opciones]
+ * @returns {Array<Record<string, any>>}
+ */
+export function filtrarPuntosSerieCentro(points, {
+  from = '',
+  to = '',
+  preset = VENTANA_DEFECTO_CENTRO,
+  corteAuto = null,
+  hoyIso = ''
+} = {}) {
+  let out = puntosOrdenados(points);
+  if (!out.length) return [];
+
+  const fManual = normalizeFechaIso(from);
+  const tManual = normalizeFechaIso(to);
+  if (fManual) {
+    out = out.filter((p) => p.fechaIso >= fManual);
+  } else if (corteAuto && corteAuto.fecha) {
+    const fCorte = normalizeFechaIso(corteAuto.fecha);
+    if (fCorte) out = out.filter((p) => p.fechaIso >= fCorte);
+  }
+  if (tManual) out = out.filter((p) => p.fechaIso <= tManual);
+
+  if (!fManual && !tManual) {
+    const p = String(preset || '').trim().toLowerCase();
+    if (p === 'last6') out = out.slice(-6);
+    else if (p === 'last12') out = out.slice(-12);
+    else {
+      const cutIso = fechaCortePresetVentana(p, hoyIso || hoyChileIso());
+      if (cutIso) out = out.filter((p) => p.fechaIso >= cutIso);
+    }
+  }
+  return out;
+}
+
 /** Detenciones desde hace `dias` días (fecha de Chile). */
 export function detencionesDesdeDias(lista, dias, ahora = new Date()) {
   const desde = restarDiasIso(hoyChileIso(ahora), dias);
@@ -455,7 +542,8 @@ export function seriesTriaxiales(lecturas = []) {
  */
 export function ensamblarDatosEquipo360(mh, {
   activos = {}, cicloCfg = null, vibRaw = null, dynRaw = null, oilRaw = null, oilV2Raw = null, rulRaw = null,
-  sapV2Raw = null, sensoresRaw = null, hallazgosTodos = [], sapTodas = [], detencionesRaw = {}, predRaw = null
+  sapV2Raw = null, sensoresRaw = null, hallazgosTodos = [], sapTodas = [], detencionesRaw = {}, predRaw = null,
+  intervRaw = null
 } = {}, { ahora = Date.now() } = {}) {
   const hallazgos = (hallazgosTodos || []).filter((h) => h && normalizarCodigoEquipo(h.equipo || h.tag) === mh);
   const sapV2List = Object.values(sapV2Raw || {});
@@ -490,7 +578,117 @@ export function ensamblarDatosEquipo360(mh, {
     sapDesdeV2: sapV2List.length > 0,
     vibRecords,
     oilComponents,
+    intervenciones: intervRaw && typeof intervRaw === 'object' ? intervRaw : {},
     dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length, triaxial: seriesTriaxiales(dynLecturas) }
+  };
+}
+
+/**
+ * Recorta automáticamente vibraciones, aceite y RUL nocturno a partir de la
+ * última intervención que reinicia cada técnica (cambio de rodamiento,
+ * componente, alineamiento/balanceo, cambio de aceite o filtración) y, si se
+ * indica, acota también por una ventana temporal (`desdeVentanaIso` / `hastaIso`).
+ * @param {Record<string, any>} data
+ * @param {{
+ *   hastaIso?: string,
+ *   desdeVentanaIso?: string,
+ *   hitos?: Array<{ fecha?: string, nota?: string, componente?: string }> | null,
+ *   aplicarIntervenciones?: boolean
+ * }} [opciones]
+ */
+export function aplicarCortesIntervencionDatos360(data, {
+  hastaIso = '',
+  desdeVentanaIso = '',
+  hitos = null,
+  aplicarIntervenciones = true
+} = {}) {
+  if (!data || typeof data !== 'object') return data;
+  const desdeWin = normalizeFechaIso(desdeVentanaIso);
+  const hasta = normalizeFechaIso(hastaIso);
+  const maxIso = (a, b) => (!a ? b : (!b ? a : (a >= b ? a : b)));
+
+  const cortes = aplicarIntervenciones
+    ? cortesReinicioIntervenciones(data.intervenciones, {
+        oilComponents: data.oilComponents || null,
+        hastaIso: hasta,
+        hitos
+      })
+    : { vibraciones: null, aceite: null };
+
+  let vibRecords = Array.isArray(data.vibRecords) ? data.vibRecords : [];
+  const desdeVib = maxIso(desdeWin, cortes.vibraciones ? normalizeFechaIso(cortes.vibraciones.fecha) : '');
+  if (desdeVib || hasta) {
+    vibRecords = vibRecords.filter((r) => {
+      const f = normalizeFechaIso(r && (r.fecha || r.fechaIso || r.date));
+      if (!f) return false;
+      if (desdeVib && f < desdeVib) return false;
+      if (hasta && f > hasta) return false;
+      return true;
+    });
+  }
+
+  /** @type {Record<string, any>} */
+  const oilComponents = {};
+  Object.entries(data.oilComponents && typeof data.oilComponents === 'object' ? data.oilComponents : {}).forEach(([k, comp]) => {
+    if (!comp || typeof comp !== 'object') return;
+    const compNombre = String(comp.sheetName || comp.id || k || '').trim();
+    const corteComp = aplicarIntervenciones
+      ? cortesReinicioIntervenciones(data.intervenciones, {
+          oilComponents: { [k]: comp },
+          componente: compNombre,
+          hastaIso: hasta,
+          hitos
+        }).aceite
+      : null;
+    const desdeOil = maxIso(desdeWin, corteComp ? normalizeFechaIso(corteComp.fecha) : '');
+    if (!desdeOil && !hasta) {
+      oilComponents[k] = comp;
+      return;
+    }
+    const rawSamples = Array.isArray(comp.samples) ? comp.samples : Object.values(comp.samples || {});
+    const samples = rawSamples.filter((s) => {
+      const f = normalizeFechaIso(s && (s.fecha || s.fechaMuestra || s.fechaIso || s.date));
+      if (!f) return false;
+      if (desdeOil && f < desdeOil) return false;
+      if (hasta && f > hasta) return false;
+      return true;
+    });
+    if (samples.length > 0) oilComponents[k] = { ...comp, samples };
+  });
+
+  let prediccion = data.prediccion || null;
+  if (cortes.vibraciones && prediccion && typeof prediccion === 'object') {
+    const copia = { ...prediccion };
+    delete copia.rulP10;
+    delete copia.rulP50;
+    delete copia.rulP90;
+    delete copia.probZonaD30d;
+    delete copia.rulModelo;
+    delete copia.rulConfianza;
+    if (Array.isArray(copia.puntos)) {
+      copia.puntos = copia.puntos.map((pt) => {
+        if (!pt || typeof pt !== 'object') return pt;
+        const p2 = { ...pt };
+        delete p2.rulP10;
+        delete p2.rulP50;
+        delete p2.rulP90;
+        delete p2.probZonaD30d;
+        delete p2.rulModelo;
+        delete p2.rulConfianza;
+        return p2;
+      });
+    }
+    const anomIso = copia.anomaliaDesde ? normalizeFechaIso(copia.anomaliaDesde) : '';
+    const anomPost = Boolean(anomIso && anomIso >= cortes.vibraciones.fecha && vibRecords.length > 0);
+    prediccion = anomPost ? copia : null;
+  }
+
+  return {
+    ...data,
+    vibRecords,
+    oilComponents,
+    prediccion,
+    cortesReinicio: cortes
   };
 }
 
@@ -499,21 +697,22 @@ export function ensamblarDatosEquipo360(mh, {
  * los mismos pasos de evaluateAndRender360 (tarjetas, índice de salud, RUL
  * vibración C/D ISO y aceite, ventana crítica y dictamen).
  */
-export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now() } = {}) {
-  const asset = data.asset || {};
+export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now(), aplicarIntervenciones = true } = {}) {
+  const base = aplicarIntervenciones ? aplicarCortesIntervencionDatos360(data) : data;
+  const asset = base.asset || {};
   const limIso = limites || limitesVibracionEquipo(asset, { grupo: 'auto', soporte: 'auto' });
   const limiteFn = (s) => limiteDefectoSerie(s, limIso.cd);
-  const hallazgos = data.hallazgos || [];
+  const hallazgos = base.hallazgos || [];
   const activeHall = hallazgos.filter((h) => esHallazgoAbierto(h));
   const critHall = activeHall.filter((h) => /crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || '')));
-  const sapOrders = data.sapOrders || [];
+  const sapOrders = base.sapOrders || [];
   const pendingSap = sapOrders.filter((o) => o.estadoSAP === 'PENDIENTE' || o.reprogramado);
   const notiSinAdj = sapOrders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto);
-  const cycleDays = data.cicloCfg && data.cicloCfg.cycleDays ? Number(data.cicloCfg.cycleDays) : 30;
+  const cycleDays = base.cicloCfg && base.cicloCfg.cycleDays ? Number(base.cicloCfg.cycleDays) : 30;
 
-  const vib = maximosUltimaMedicion(data.vibRecords || []);
+  const vib = maximosUltimaMedicion(base.vibRecords || []);
   const niv = nivelesVibracion360(vib, limIso);
-  const oil = evaluarAceite360(data.oilComponents || {}, limiteFn);
+  const oil = evaluarAceite360(base.oilComponents || {}, limiteFn);
   const nivelVibracion = !vib.lastVib ? 'SIN_DATO' : (niv.vibCrit ? 'CRITICO' : (niv.vibWarn ? 'ALERTA' : 'NORMAL'));
   const nivelAceite = !oil.componentes ? 'SIN_DATO' : (oil.oilCrit ? 'CRITICO' : (oil.oilWarn ? 'ALERTA' : 'NORMAL'));
   const ahoraDate = new Date(ahora);
@@ -521,11 +720,11 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     nivelVibracion,
     nivelAceite,
     hallazgosAbiertos: activeHall,
-    diasSinMedir: Number.isFinite(Number(data.diasSinMedir)) ? Number(data.diasSinMedir) : 0,
-    detencionesRecientes: detencionesDesdeDias(data.detenciones, DIAS_DETENCION_SALUD, ahoraDate)
+    diasSinMedir: Number.isFinite(Number(base.diasSinMedir)) ? Number(base.diasSinMedir) : 0,
+    detencionesRecientes: detencionesDesdeDias(base.detenciones, DIAS_DETENCION_SALUD, ahoraDate)
   });
 
-  const series = buildCrossSeries(data.vibRecords || [], data.oilComponents || {});
+  const series = buildCrossSeries(base.vibRecords || [], base.oilComponents || {});
   const rankedAll = enrichAndSortSeries(series, 2, limiteFn);
   const vibSeries = rankedAll.filter((x) => x.series.source === 'vib' && x.series.unit === 'mm/s').map((x) => x.series);
   const oilSeries = rankedAll.filter((x) => x.series.source === 'oil' && !x.isMetaOrAdd).map((x) => x.series);
@@ -533,7 +732,7 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   const vibRul = rulDeSerie(gVibSerie, limIso.cd, { ahora });
   const oilRul = rulDeSerie(oilSeries[0], limiteFn(oilSeries[0]), { ahora });
   // Rango probabilístico del nightly (máximo global del equipo); null → solo calcularRul.
-  const rango = rangoRulDePrediccion(data.prediccion, { ahora });
+  const rango = rangoRulDePrediccion(base.prediccion, { ahora });
   // Mismo criterio que el KPI y la ventana crítica del Centro 360°: con rango, la vibración vale su P50.
   const manda = rulQueManda({ vibDias: vibRul ? rulDiasEfectivos(vibRul) : null, oilDias: oilRul ? rulDiasEfectivos(oilRul) : null, rango });
   const ganador = manda.fuente === 'vib' ? vibRul : (manda.fuente === 'oil' ? oilRul : null);
@@ -551,16 +750,16 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
       degradando: !oilRul.estable
     } : null,
     hallazgosActivos: activeHall.map((h) => ({ nivel: normalizarSeveridadHallazgo(h.criticidad || h.severidad) })),
-    detenciones: detencionesDesdeDias(data.detenciones, DIAS_DETENCION_RECIENTE, ahoraDate),
+    detenciones: detencionesDesdeDias(base.detenciones, DIAS_DETENCION_RECIENTE, ahoraDate),
     cf: vib.maxCf,
     ahora,
     rangoRul: rango
   });
 
   return {
-    mh: data.mh,
+    mh: base.mh,
     limites: limIso,
-    ciclo: { cycleDays, diasSinMedir: data.diasSinMedir },
+    ciclo: { cycleDays, diasSinMedir: base.diasSinMedir },
     hallazgos: { activos: activeHall, criticos: critHall, total: hallazgos.length },
     sap: { pendientes: pendingSap, notiSinAdjunto: notiSinAdj, total: sapOrders.length },
     vibracion: { ...vib, ...niv, nivel: nivelVibracion },
@@ -568,8 +767,9 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
     salud,
     rul: { vibracion: vibRul, aceite: oilRul, ganador, diasGanador: manda.dias === null ? rulDiasEfectivos(null) : manda.dias, fuenteGanador: manda.fuente, rango },
     // Comportamiento anómalo Dynamox del nightly (fase 4); null = sin anomalía vigente.
-    anomalia: anomaliaDePrediccion(data.prediccion, { ahora }),
-    decision: { ...decision, texto: textoJefatura(data.mh, decision, asset.area || '') },
+    anomalia: anomaliaDePrediccion(base.prediccion, { ahora }),
+    decision: { ...decision, texto: textoJefatura(base.mh, decision, asset.area || '') },
+    cortesReinicio: base.cortesReinicio || { vibraciones: null, aceite: null },
     series
   };
 }

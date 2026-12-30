@@ -12,8 +12,8 @@ import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=202
 import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
-import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-30v2';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
+import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-30v3';
 import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 
 const NODE_SEGURIDAD = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.seguridadTerreno) || 'moncon_seguridad_v1';

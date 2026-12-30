@@ -157,11 +157,99 @@ test('presentación visual 16:9: fechas largas, áreas y armado de láminas 2×3
 });
 
 test('presentación visual cableada en pdf-report.js, hallazgos.js y modal', () => {
-  assert.match(fs.readFileSync('js/pdf-report.js', 'utf8'), /export async function generateHallazgosDeckPdf/);
+  const motor = fs.readFileSync('js/pdf-report.js', 'utf8');
+  assert.match(motor, /export async function generateHallazgosDeckPdf/);
+  assert.match(motor, /export async function generateHallazgosBoletinPdf/);
   const h = fs.readFileSync('js/hallazgos.js', 'utf8');
   assert.match(h, /generateHallazgosDeckPdf/);
+  assert.match(h, /generateHallazgosBoletinPdf/);
   assert.match(h, /prepararLaminasHallazgosVisual/);
+  assert.match(h, /prepararBoletinTremorHallazgos/);
   const ui = fs.readFileSync('src/paginas/hallazgos-secciones.tsx', 'utf8');
   assert.match(ui, /name="pdfSelFormato"/);
+  assert.match(ui, /defaultValue="boletin"/);
+  assert.match(ui, /id="pdfSelAgrupar"/);
   assert.match(ui, /id="pdfSelResponsable"/);
+});
+
+import { prepararBoletinTremorHallazgos } from '../js/hallazgos-pdf-core.js';
+
+test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, seguimiento y vencido)', () => {
+  const datos = [
+    {
+      id: 'x1',
+      equipo: 'MH2709',
+      area: 'AR52',
+      componente: 'Polea Motriz P1',
+      tecnica: 'Termografía',
+      severidad: 'CRITICA',
+      estado: 'ACTIVO',
+      fechaDeteccion: '2026-12-18',
+      proximoSeg: '2026-12-26',
+      aviso: 'A1 15984200',
+      accion: 'Cambio de rodamiento',
+      descripcion: 'Temperatura 68 °C en descanso',
+      seguimientos: [{ fecha: '2026-12-22', nota: 'Sube a 71 °C en carga' }]
+    },
+    {
+      id: 'x2',
+      equipo: 'MH2710',
+      area: 'AR52',
+      componente: 'Reductor',
+      severidad: 'ALTA',
+      estado: 'ACTIVO',
+      fechaDeteccion: '2026-12-25',
+      proximoSeg: '2027-01-05',
+      descripcion: 'Vibración 5.2 mm/s'
+    },
+    {
+      id: 'x3',
+      equipo: 'MH3301',
+      area: 'AR61',
+      componente: 'Motor',
+      severidad: 'MEDIA',
+      estado: 'RESUELTO',
+      fechaDeteccion: '2026-12-10',
+      fechaResuelto: '2026-12-20',
+      notaCierre: 'Alineación láser ejecutada',
+      valorAntes: '6.8 mm/s',
+      valorDespues: '1.9 mm/s',
+      descripcion: 'Desalineación leve'
+    }
+  ];
+
+  const bol = prepararBoletinTremorHallazgos(datos, {
+    hoy: '2026-12-30',
+    sel: { periodo: 'todos', estado: 'todos' },
+    agruparPor: 'severidad'
+  });
+
+  assert.equal(bol.kpis.total, 3);
+  assert.equal(bol.kpis.activos, 2);
+  assert.equal(bol.kpis.criticos, 1);
+  assert.equal(bol.kpis.vencidos, 1);
+  assert.equal(bol.kpis.resueltos, 1);
+  assert.equal(bol.distribucionSev.length, 4);
+  assert.equal(bol.porArea[0].area, 'ÁREA 52');
+  assert.equal(bol.porArea[0].peorNivel, 'critical');
+  assert.deepEqual(bol.grupos.map((g) => g.clave), ['CRITICA', 'ALTA', 'RESUELTO']);
+  assert.equal(bol.fichas[0].diasAbierto, 12);
+  assert.equal(bol.fichas[0].segVencido, true);
+  assert.equal(bol.fichas[0].ultimoSeguimiento.fechaCL, '22-12-2026');
+  assert.equal(bol.fichas[1].descripcion, 'Vibración 5,2 mm/s');
+  assert.equal(bol.fichas[2].valorAntes, '6,8 mm/s');
+  assert.equal(bol.fichas[2].valorDespues, '1,9 mm/s');
+  assert.match(bol.fileName, /^MONCON_Hallazgos-Boletin_.*_2026-12-30\.pdf$/);
+
+  const deck2x2 = prepararLaminasHallazgosVisual(datos, {
+    hoy: '2026-12-30',
+    sel: { periodo: 'todos' },
+    porLamina: 4,
+    agruparPor: 'area'
+  });
+  assert.equal(deck2x2.porLamina, 4);
+  assert.equal(deck2x2.agruparPor, 'area');
+  assert.equal(deck2x2.laminas.length, 2); // ÁREA 52 y ÁREA 61
+  assert.equal(deck2x2.laminas[0].tituloGrupo, 'ÁREA 52');
+  assert.equal(deck2x2.prioritarios[0].equipo, 'MH-2709');
 });

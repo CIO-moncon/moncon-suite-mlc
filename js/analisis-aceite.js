@@ -8,7 +8,7 @@
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v6';
 import { fechaCL, fechaRef, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v1';
 import {
@@ -35,9 +35,10 @@ import {
   normalizarFechaFlexible,
   fechaOrdenIso,
   buscarFilaFechaMuestraAceite,
+  buscarTablaVerticalAceite,
   fusionarComponenteAceite
-} from './import-actualizacion-core.js?v=2026-12-28a';
-import { extraerFechasMedicionesAceite } from './intervenciones-core.js?v=2026-12-28a';
+} from './import-actualizacion-core.js?v=2026-12-30v1';
+import { extraerFechasMedicionesAceite, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v1';
 import {
   parseLectura,
@@ -209,7 +210,7 @@ function formatExcelCellValue(raw) {
 
 function normalizeExcelDate(val) {
   const parseDateCode = window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function'
-    ? window.XLSX.SSF.parse_date_code
+    ? (s) => window.XLSX.SSF.parse_date_code(s)
     : null;
   return normalizarFechaFlexible(val, { parseDateCode });
 }
@@ -462,9 +463,41 @@ function deltaBadge(curRaw, prevObj, v = null) {
 // ============================================================================
 // Parser del Excel Histórico de Análisis de Aceite (Multi-hoja horizontal)
 // ============================================================================
-function parseOilSheet(ws, sheetName) {
+function extraerMhCandidatosAceite(meta, sheetName) {
+  let mh = '';
+  const mhCandidatos = [];
+  const candidates = [meta.tagComponente, sheetName, meta.idMuestra, meta.idComponente];
+  for (const cand of candidates) {
+    const s = String(cand || '').toUpperCase();
+    const mMh = s.match(/MH\d{3,6}[A-Z]?/);
+    // "RE2704" / "AH2705" / "SH2402" / "SL2402" / "RF2501": el número pegado a las letras del componente también cuenta
+    const mNum = s.match(/\b(\d{4,6})\b/) || s.match(/(?:^|[^0-9])(?:RE|AH|MO|CO|RD|BO|SH|SL|RF|CE|CH|TR|HP)(\d{4,6})\b/);
+    const c = mMh ? mMh[0] : (mNum ? `MH${mNum[1]}` : '');
+    if (c) { mhCandidatos.push(c); if (!mh) mh = c; }
+  }
+  return { mh, mhCandidatos: Array.from(new Set(mhCandidatos)) };
+}
+
+function parseOilSheet(ws, sheetName, diagOut = null) {
   const grid = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
-  if (!grid.length) return null;
+  // Ubicar la fila REAL de FECHA MUESTRA (MUESTRA|MUESTREO|TOMA), evitando la celda fija E8 del encabezado superior CAP
+  const ubicacionFecha = buscarFilaFechaMuestraAceite(grid, normalizeExcelDate);
+  let gridBase = grid;
+  let gridFmt = null;
+  let ubicacionFinal = ubicacionFecha;
+
+  if (!grid.length || !ubicacionFinal || ubicacionFinal.sampleCols.length <= 1) {
+    gridFmt = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+    if (!grid.length && gridFmt.length) gridBase = gridFmt;
+    if (!gridBase.length) {
+      if (Array.isArray(diagOut)) diagOut.push(`${sheetName}: hoja vacía`);
+      return null;
+    }
+    const reintento = buscarFilaFechaMuestraAceite(gridBase, normalizeExcelDate, { gridFmt });
+    if (reintento && (!ubicacionFinal || reintento.sampleCols.length > ubicacionFinal.sampleCols.length)) {
+      ubicacionFinal = reintento;
+    }
+  }
 
   const meta = {
     empresa: '',
@@ -477,10 +510,10 @@ function parseOilSheet(ws, sheetName) {
     lubricante: ''
   };
 
-  // Extraer metadatos de las primeras 10 filas
-  for (let r = 0; r < Math.min(10, grid.length); r++) {
-    const row = grid[r] || [];
-    for (let c = 0; c < Math.min(10, row.length); c++) {
+  // Extraer metadatos de las primeras 18 filas y hasta 20 columnas
+  for (let r = 0; r < Math.min(18, gridBase.length); r++) {
+    const row = gridBase[r] || [];
+    for (let c = 0; c < Math.min(20, row.length); c++) {
       const cell = String(row[c] ?? '').trim();
       if (!cell) continue;
       const nextVal = () => {
@@ -501,15 +534,72 @@ function parseOilSheet(ws, sheetName) {
     }
   }
 
-  // Ubicar la fila REAL de FECHA MUESTRA (MUESTRA|MUESTREO|TOMA), evitando la celda fija E8 del encabezado superior CAP
-  const ubicacionFecha = buscarFilaFechaMuestraAceite(grid, normalizeExcelDate);
-  if (!ubicacionFecha) return null;
-  const { fechaRowIdx, labelColIdx, sampleCols } = ubicacionFecha;
+  if (!ubicacionFinal) {
+    // Respaldo para hojas en orientación vertical (una muestra por fila)
+    const tablaVert = buscarTablaVerticalAceite(gridBase, normalizeExcelDate, { gridFmt });
+    if (!tablaVert) {
+      if (Array.isArray(diagOut)) diagOut.push(`${sheetName}: sin fila de fechas`);
+      return null;
+    }
+    const varsVert = tablaVert.varCols.map((vc, i) => ({
+      key: `v${i}`,
+      group: 'General',
+      name: vc.name,
+      sublabel: '',
+      limit: '',
+      base: '',
+      colIdx: vc.colIdx
+    }));
+    const samplesVert = tablaVert.sampleRows.map((sr, idx) => {
+      const row = gridBase[sr.rowIdx] || [];
+      const values = {};
+      varsVert.forEach((v) => {
+        values[v.key] = formatExcelCellValue(row[v.colIdx]);
+      });
+      return {
+        _origIdx: idx,
+        id: `S-${idx}-${sr.fecha || 'NA'}`,
+        fecha: sr.fecha,
+        fechaRaw: sr.fechaRaw,
+        muestraNro: '',
+        horasAceite: '',
+        horasComp: '',
+        horasEquipo: '',
+        avisoSap: '',
+        condicion: '',
+        values
+      };
+    });
+    samplesVert.sort((a, b) => {
+      const aIso = /^\d{4}-\d{2}-\d{2}$/.test(a.fecha);
+      const bIso = /^\d{4}-\d{2}-\d{2}$/.test(b.fecha);
+      if (aIso && bIso && a.fecha !== b.fecha) return a.fecha < b.fecha ? -1 : 1;
+      if (aIso && !bIso) return -1;
+      if (!aIso && bIso) return 1;
+      return a._origIdx - b._origIdx;
+    });
+    samplesVert.forEach((s) => { delete s._origIdx; });
+    const { mh, mhCandidatos } = extraerMhCandidatosAceite(meta, sheetName);
+    const cleanCompId = String(meta.idMuestra || sheetName || 'COMP').replace(/[.#$[\]/]/g, '-');
+    return {
+      id: cleanCompId,
+      mh,
+      mhCandidatos,
+      sheetName,
+      label: `${meta.idMuestra || sheetName} — ${meta.idComponente || 'Componente'}`,
+      meta,
+      variables: varsVert.map(({ key, group, name, sublabel, limit, base }) => ({ key, group, name, sublabel, limit, base })),
+      samples: samplesVert,
+      updatedAt: Date.now()
+    };
+  }
+
+  const { fechaRowIdx, labelColIdx, sampleCols } = ubicacionFinal;
 
   // Buscar filas de cabecera de muestra (Muestra N°, Horas/Horómetro, Aviso SAP, Condición)
   const metaRows = {};
-  for (let r = fechaRowIdx + 1; r < Math.min(fechaRowIdx + 10, grid.length); r++) {
-    const a = String((grid[r] && grid[r][labelColIdx]) ?? '').trim().toUpperCase();
+  for (let r = fechaRowIdx + 1; r < Math.min(fechaRowIdx + 10, gridBase.length); r++) {
+    const a = String((gridBase[r] && gridBase[r][labelColIdx]) ?? '').trim().toUpperCase();
     if (/MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA/i.test(a)) metaRows.muestraNro = r;
     else if (/HORAS\s+(DEL\s+)?ACEITE/i.test(a)) metaRows.horasAceite = r;
     else if (/(?:HORAS|HOR[OÓ]METRO)\s+(?:DEL\s+)?COMPONENTE/i.test(a)) metaRows.horasComp = r;
@@ -527,8 +617,8 @@ function parseOilSheet(ws, sheetName) {
   let baseColIdx = labelColIdx + 2;
   const firstSampleCol = sampleCols[0].colIdx;
 
-  for (let r = fechaRowIdx + 1; r < grid.length; r++) {
-    const row = grid[r] || [];
+  for (let r = fechaRowIdx + 1; r < gridBase.length; r++) {
+    const row = gridBase[r] || [];
     const colA = String(row[labelColIdx] ?? '').trim();
 
     // Detectar cabecera de grupo buscando "Límites" o "L. Base" entre labelColIdx+1 y firstSampleCol-1
@@ -592,12 +682,17 @@ function parseOilSheet(ws, sheetName) {
     });
   }
 
+  if (!variables.length) {
+    if (Array.isArray(diagOut)) diagOut.push(`${sheetName}: sin variables`);
+    return null;
+  }
+
   // Construir array de muestras y ordenar cronológicamente
   const samples = sampleCols.map((sc, idx) => {
-    const getMeta = (rIdx) => (rIdx !== undefined && grid[rIdx] ? formatExcelCellValue(grid[rIdx][sc.colIdx]) : '');
+    const getMeta = (rIdx) => (rIdx !== undefined && gridBase[rIdx] ? formatExcelCellValue(gridBase[rIdx][sc.colIdx]) : '');
     const values = {};
     variables.forEach((v) => {
-      const raw = grid[v.rowIdx] ? grid[v.rowIdx][sc.colIdx] : '';
+      const raw = gridBase[v.rowIdx] ? gridBase[v.rowIdx][sc.colIdx] : '';
       values[v.key] = formatExcelCellValue(raw);
     });
     return {
@@ -626,23 +721,13 @@ function parseOilSheet(ws, sheetName) {
   samples.forEach((s) => { delete s._origIdx; });
 
   // Extraer MH del TAG componente, nombre de hoja o ID muestra
-  let mh = '';
-  const mhCandidatos = [];
-  const candidates = [meta.tagComponente, sheetName, meta.idMuestra, meta.idComponente];
-  for (const cand of candidates) {
-    const s = String(cand || '').toUpperCase();
-    const mMh = s.match(/MH\d{3,6}[A-Z]?/);
-    // "RE2704" / "AH2705": el número pegado a las letras del componente también cuenta
-    const mNum = s.match(/\b(\d{4,6})\b/) || s.match(/(?:^|[^0-9])(?:RE|AH|MO|CO|RD|BO)(\d{4,6})\b/);
-    const c = mMh ? mMh[0] : (mNum ? `MH${mNum[1]}` : '');
-    if (c) { mhCandidatos.push(c); if (!mh) mh = c; }
-  }
+  const { mh, mhCandidatos } = extraerMhCandidatosAceite(meta, sheetName);
 
   const cleanCompId = String(meta.idMuestra || sheetName || 'COMP').replace(/[.#$[\]/]/g, '-');
   return {
     id: cleanCompId,
     mh,
-    mhCandidatos: Array.from(new Set(mhCandidatos)),
+    mhCandidatos,
     sheetName,
     label: `${meta.idMuestra || sheetName} — ${meta.idComponente || 'Componente'}`,
     meta,
@@ -1098,12 +1183,21 @@ function renderChart() {
       return true;
     });
     slice = rangeLimit > 0 ? ranged.slice(-rangeLimit) : ranged;
-  } else if (rangeLimit > 0) {
-    const endIdx = activeSampleIdx >= 0 ? activeSampleIdx + 1 : comp.samples.length;
-    slice = comp.samples.slice(Math.max(0, endIdx - rangeLimit), endIdx);
   } else {
     const filteredIndices = getFilteredSampleIndices(comp);
     slice = filteredIndices.map((idx) => comp.samples[idx]);
+    const listaInt = intervencionesCtrl && currentMh
+      ? (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion)
+      : [];
+    const corteOil = cortesReinicioIntervenciones(listaInt, {
+      oilComponents: { [activeCompId]: comp },
+      componente: comp.sheetName || comp.id || activeCompId
+    }).aceite;
+    if (corteOil && corteOil.fecha) {
+      const post = slice.filter((s) => s && s.fecha && s.fecha >= corteOil.fecha);
+      if (post.length) slice = post;
+    }
+    if (rangeLimit > 0) slice = slice.slice(-rangeLimit);
   }
 
   const eventos = Array.isArray(comp.eventos) ? comp.eventos : [];
@@ -1666,12 +1760,29 @@ async function importarLoteAceite(files) {
       const archivoSha256 = await calcularSha256Hex(buf);
       const duplicado = await verificarArchivoDuplicado(archivoSha256, 'aceite');
       const wb = await leerLibroExcel(buf, { cellDates: false });
-      const imported = [];
+      const diagHojas = [];
+      let imported = [];
       wb.SheetNames.forEach((name) => {
-        const parsed = parseOilSheet(wb.Sheets[name], name);
+        const parsed = parseOilSheet(wb.Sheets[name], name, diagHojas);
         if (parsed) imported.push(parsed);
       });
-      if (!imported.length) { omitidos.push(`${file.name} (sin hojas de aceite)`); continue; }
+      // Descartar hojas auxiliares de gráficos/resumen cuando el libro trae fichas de componentes reales
+      const RE_HOJA_AUX = /^(hoja\s*\d+|sheet\s*\d+|gr[aá]ficos?(\s+de)?(\s+tendencias?)?|tendencias?|resumen)$/i;
+      const tieneFichaReal = imported.some((c) => {
+        const m = c.meta || {};
+        return Boolean(m.idMuestra || m.empresa || m.idComponente) || !RE_HOJA_AUX.test(String(c.sheetName || '').trim());
+      });
+      if (tieneFichaReal) {
+        imported = imported.filter((c) => {
+          const m = c.meta || {};
+          return Boolean(m.idMuestra || m.empresa || m.idComponente) || !RE_HOJA_AUX.test(String(c.sheetName || '').trim());
+        });
+      }
+      if (!imported.length) {
+        console.warn('[aceite] Sin hojas reconocidas en', file.name, diagHojas);
+        omitidos.push(`${file.name} (sin hojas de aceite${diagHojas.length ? ` — ${diagHojas.length} hoja(s) revisada(s)` : ''})`);
+        continue;
+      }
       const mh = mhDeArchivoAceite(file.name, imported);
       if (!mh) { omitidos.push(`${file.name} (sin código MH)`); continue; }
       // Ya importado: solo se omite si la ficha guardada también está completa y al día.

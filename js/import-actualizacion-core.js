@@ -177,11 +177,13 @@ export function normalizarFechaFlexible(val, { parseDateCode = null } = {}) {
   }
   if (serial !== null) {
     if (typeof parseDateCode === 'function') {
-      const dc = parseDateCode(serial);
-      if (dc && dc.y && dc.m && dc.d) {
-        const iso = aIso(dc.y, dc.m, dc.d);
-        if (iso) return iso;
-      }
+      try {
+        const dc = parseDateCode(serial);
+        if (dc && dc.y && dc.m && dc.d) {
+          const iso = aIso(dc.y, dc.m, dc.d);
+          if (iso) return iso;
+        }
+      } catch { /* fallback a serialExcelAPartes */ }
     }
     const p = serialExcelAPartes(serial);
     if (p) {
@@ -190,13 +192,17 @@ export function normalizarFechaFlexible(val, { parseDateCode = null } = {}) {
     }
   }
 
-  let s = String(val).trim()
+  let s = String(val)
+    .replace(/[\u00a0\u200b\ufeff]/g, ' ')
+    .trim()
+    .replace(/\*+$/g, '')
+    .replace(/\s*\(\d+\)\s*$/g, '')
     .replace(/\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?$/i, '')
     .trim();
   if (!s) return '';
 
   // ISO: YYYY-MM-DD o YYYY/MM/DD
-  const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|T|\s)/);
+  const mIso = s.match(/^(\d{4})\s*[-/]\s*(\d{1,2})\s*[-/]\s*(\d{1,2})(?:$|T|\s)/);
   if (mIso) {
     const iso = aIso(Number(mIso[1]), Number(mIso[2]), Number(mIso[3]));
     if (iso) return iso;
@@ -210,7 +216,8 @@ export function normalizarFechaFlexible(val, { parseDateCode = null } = {}) {
   if (mMesPrimero) {
     const mm = MESES[mMesPrimero[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
     const dd = Number(mMesPrimero[2]);
-    const yyyy = mMesPrimero[3].length === 2 ? Number(`20${mMesPrimero[3]}`) : Number(mMesPrimero[3]);
+    const yRaw = Number(mMesPrimero[3]);
+    const yyyy = mMesPrimero[3].length === 2 ? (yRaw >= 70 ? 1900 + yRaw : 2000 + yRaw) : yRaw;
     if (mm) {
       const iso = aIso(yyyy, mm, dd);
       if (iso) return iso;
@@ -222,19 +229,33 @@ export function normalizarFechaFlexible(val, { parseDateCode = null } = {}) {
   if (mDiaMes) {
     const dd = Number(mDiaMes[1]);
     const mm = MESES[mDiaMes[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
-    const yyyy = mDiaMes[3].length === 2 ? Number(`20${mDiaMes[3]}`) : Number(mDiaMes[3]);
+    const yRaw = Number(mDiaMes[3]);
+    const yyyy = mDiaMes[3].length === 2 ? (yRaw >= 70 ? 1900 + yRaw : 2000 + yRaw) : yRaw;
     if (mm) {
       const iso = aIso(yyyy, mm, dd);
       if (iso) return iso;
     }
   }
 
+  // Mes-año: "oct-19", "ene-20", "dic/2026" → primer día del mes
+  const mMesAnio = sinDia.match(/^([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)\s*[-/.]\s*(\d{2,4})$/i);
+  if (mMesAnio) {
+    const mm = MESES[mMesAnio[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    const yRaw = Number(mMesAnio[2]);
+    if (mm && mMesAnio[2].length !== 3) {
+      const yyyy = mMesAnio[2].length === 2 ? (yRaw >= 70 ? 1900 + yRaw : 2000 + yRaw) : yRaw;
+      const iso = aIso(yyyy, mm, 1);
+      if (iso) return iso;
+    }
+  }
+
   // Numérico: DD-MM-YYYY, DD/MM/YYYY, M/D/YYYY (si p2 > 12)
-  const mNum = sinDia.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  const mNum = sinDia.match(/^(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{2,4})$/);
   if (mNum) {
     const p1 = Number(mNum[1]);
     const p2 = Number(mNum[2]);
-    const yyyy = mNum[3].length === 2 ? Number(`20${mNum[3]}`) : Number(mNum[3]);
+    const yRaw = Number(mNum[3]);
+    const yyyy = mNum[3].length === 2 ? (yRaw >= 70 ? 1900 + yRaw : 2000 + yRaw) : yRaw;
     let dd = p1;
     let mm = p2;
     if (p2 > 12 && p1 <= 12) {
@@ -261,78 +282,246 @@ export function fechaOrdenIso(raw) {
   return /^\d{4}-\d{2}-\d{2}$/.test(norm) ? norm : '';
 }
 
-const RE_ETIQUETA_FECHA_MUESTRA = /^FECHA\s*(?:DE\s+)?(?:MUESTRA|MUESTREO|TOMA)$/i;
+const RE_ETIQUETA_FECHA_MUESTRA = /^fecha(?:\s+(?:de(?:\s+la)?\s+)?(?:toma\s+de\s+)?(?:muestras?|muestreo|toma|analisis|informe|laboratorio|reporte))(?:\s*\([^)]*\))?$|^sample\s*date$/i;
+const RE_ETIQUETA_FECHA_SOLA = /^fecha(?:\s*\([^)]*\))?$/i;
+const RE_SEGUNDA_CELDA_MUESTRA = /^(?:de\s+)?(?:la\s+)?(?:muestras?|muestreo|toma)$/i;
 const RE_META_BAJO_FECHA = /MUESTRA\s*N|N[ª°]\s*(?:DE\s+)?MUESTRA|HORAS|HOR[OÓ]METRO|AVISO\s+SAP|CONDICI[OÓ]N/i;
+const RE_VAR_ACEITE = /MUESTRA\s*N|N[ª°]\s*(?:DE\s+)?MUESTRA|HORAS|HOR[OÓ]METRO|DESGASTE|CONTAMINACI[OÓ]N|ADITIVOS?|FIERRO|SILICIO|COBRE|VISCOSIDAD|ISO\s*4406|FERROCHECK|PART[IÍ]CULAS|AGUA|ALUMINIO|CROMO|PLOMO/i;
 const RE_CABECERA_NO_MUESTRA = /^(?:l[ií]mites?|l\.?\s*base|unidad(?:es)?|observaci[oó]n(?:es)?|comentarios?|promedio)$/i;
+
+/**
+ * Limpia una celda de etiqueta para reconocer "FECHA MUESTRA" aunque tenga
+ * tildes, caracteres invisibles, dos puntos o espacios extra.
+ * @param {unknown} v
+ * @returns {string}
+ */
+function limpiarEtiquetaFecha(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u00a0\u200b\ufeff]/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[:.;-]+$/g, '')
+    .trim();
+}
+
+/**
+ * Recolecta columnas con fechas válidas a la derecha de `colInicio` en la fila `r`,
+ * usando `gridFmt` (raw:false) como respaldo si la celda raw no normalizó a ISO.
+ * @param {any[][]} grid
+ * @param {any[][] | null} gridFmt
+ * @param {number} r
+ * @param {number} colInicio
+ * @param {(val: unknown) => string} normalizarFechaFn
+ * @returns {Array<{ colIdx: number, fecha: string, fechaRaw: string }>}
+ */
+function recolectarFechasEnFila(grid, gridFmt, r, colInicio, normalizarFechaFn) {
+  const row = Array.isArray(grid[r]) ? grid[r] : [];
+  const rowFmt = gridFmt && Array.isArray(gridFmt[r]) ? gridFmt[r] : null;
+  const maxLen = Math.max(row.length, rowFmt ? rowFmt.length : 0);
+  /** @type {Array<{ colIdx: number, fecha: string, fechaRaw: string }>} */
+  const sampleCols = [];
+  for (let k = colInicio; k < maxLen; k++) {
+    const rawF = row[k];
+    const fmtF = rowFmt ? rowFmt[k] : undefined;
+    const rawStr = String(rawF ?? fmtF ?? '').trim();
+    if (!rawStr) continue;
+    if (RE_CABECERA_NO_MUESTRA.test(rawStr)) continue;
+    let normF = rawF !== '' && rawF !== null && rawF !== undefined ? normalizarFechaFn(rawF) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(normF) && fmtF !== '' && fmtF !== null && fmtF !== undefined) {
+      normF = normalizarFechaFn(fmtF);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(normF)) {
+      sampleCols.push({ colIdx: k, fecha: normF, fechaRaw: rawStr });
+    }
+  }
+  return sampleCols;
+}
 
 /**
  * Ubica la fila REAL de tabla "FECHA MUESTRA" en una hoja de aceite.
  * Puntúa cada candidato para que la fila de la matriz (ej. A11 con 51 fechas y
  * 6 filas de metadatos debajo) siempre gane a la celda fija del encabezado
  * superior (ej. E8 con una sola fecha y "TAG COMPONENTE" a la izquierda).
+ * Incluye respaldo para etiquetas extendidas, celdas divididas, celdas
+ * combinadas verticalmente, valores formateados (`gridFmt`) y detección estructural.
  * @param {any[][]} grid
  * @param {(val: unknown) => string} [normalizarFechaFn]
+ * @param {{ gridFmt?: any[][] | null }} [opciones]
  * @returns {{ fechaRowIdx: number, labelColIdx: number, sampleCols: Array<{ colIdx: number, fecha: string, fechaRaw: string }> } | null}
  */
-export function buscarFilaFechaMuestraAceite(grid, normalizarFechaFn = (v) => normalizarFechaFlexible(v)) {
+export function buscarFilaFechaMuestraAceite(grid, normalizarFechaFn = (v) => normalizarFechaFlexible(v), { gridFmt = null } = {}) {
   if (!Array.isArray(grid) || !grid.length) return null;
-  const maxR = Math.min(45, grid.length);
+  const maxR = Math.min(120, grid.length);
   /** @type {{ fechaRowIdx: number, labelColIdx: number, sampleCols: Array<{ colIdx: number, fecha: string, fechaRaw: string }>, score: number } | null} */
   let mejor = null;
 
+  const contarMetaAbajo = (/** @type {number} */ rowBase, /** @type {number} */ colLabel) => {
+    let n = 0;
+    const finMeta = Math.min(rowBase + 9, grid.length);
+    for (let mr = rowBase + 1; mr < finMeta; mr++) {
+      const mRow = grid[mr];
+      const cell = mRow ? String(mRow[colLabel] ?? '').trim() : '';
+      if (cell && RE_META_BAJO_FECHA.test(cell)) n++;
+    }
+    return n;
+  };
+
+  const evaluarCandidato = (/** @type {number} */ fechaRowIdx, /** @type {number} */ labelColIdx, /** @type {any[]} */ row, /** @type {Array<{ colIdx: number, fecha: string, fechaRaw: string }>} */ sampleCols, /** @type {boolean} */ esEtiquetaSola) => {
+    if (!sampleCols.length) return;
+    const filasMetaAbajo = contarMetaAbajo(fechaRowIdx, labelColIdx);
+    if (esEtiquetaSola && sampleCols.length < 2 && filasMetaAbajo < 1) return;
+
+    let tieneEtiquetaIzquierda = false;
+    for (let k = 0; k < labelColIdx; k++) {
+      if (String(row[k] ?? '').trim() !== '') {
+        tieneEtiquetaIzquierda = true;
+        break;
+      }
+    }
+
+    const score = filasMetaAbajo * 1000
+      + sampleCols.length * 10
+      + (labelColIdx <= 1 ? 200 : 0)
+      - (tieneEtiquetaIzquierda ? 500 : 0)
+      - (esEtiquetaSola ? 150 : 0);
+
+    if (!mejor || score > mejor.score) {
+      mejor = { fechaRowIdx, labelColIdx, sampleCols, score };
+    }
+  };
+
   for (let r = 0; r < maxR; r++) {
     const row = Array.isArray(grid[r]) ? grid[r] : [];
-    for (let c = 0; c <= 4; c++) {
-      const texto = String(row[c] ?? '').trim();
-      if (!RE_ETIQUETA_FECHA_MUESTRA.test(texto)) continue;
+    const maxC = Math.min(row.length, 60);
+    for (let c = 0; c < maxC; c++) {
+      const limpia = limpiarEtiquetaFecha(row[c]);
+      if (!limpia) continue;
 
-      /** @type {Array<{ colIdx: number, fecha: string, fechaRaw: string }>} */
-      const sampleCols = [];
-      for (let k = c + 1; k < row.length; k++) {
-        const rawF = row[k];
-        if (rawF === '' || rawF === null || rawF === undefined) continue;
-        const rawStr = String(rawF).trim();
-        if (RE_CABECERA_NO_MUESTRA.test(rawStr)) continue;
-        const normF = normalizarFechaFn(rawF);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(normF)) {
-          sampleCols.push({ colIdx: k, fecha: normF, fechaRaw: rawStr });
+      const esExplicita = RE_ETIQUETA_FECHA_MUESTRA.test(limpia);
+      const esSola = !esExplicita && RE_ETIQUETA_FECHA_SOLA.test(limpia);
+      if (!esExplicita && !esSola) continue;
+
+      const esDividida = esSola && c + 1 < row.length && RE_SEGUNDA_CELDA_MUESTRA.test(limpiarEtiquetaFecha(row[c + 1]));
+      const colInicio = esDividida ? c + 2 : c + 1;
+      const esEtiquetaSolaFinal = esSola && !esDividida;
+
+      const sampleCols = recolectarFechasEnFila(grid, gridFmt, r, colInicio, normalizarFechaFn);
+      if (sampleCols.length) {
+        evaluarCandidato(r, c, row, sampleCols, esEtiquetaSolaFinal);
+        continue;
+      }
+
+      // Celda combinada verticalmente: etiqueta en fila r y fechas en fila r + 1
+      if (r + 1 < grid.length) {
+        const nextRow = Array.isArray(grid[r + 1]) ? grid[r + 1] : [];
+        const celdaBajoVacia = String(nextRow[c] ?? '').replace(/[\s\u00a0\u200b\ufeff]/g, '') === '';
+        if (celdaBajoVacia) {
+          const sampleColsNext = recolectarFechasEnFila(grid, gridFmt, r + 1, colInicio, normalizarFechaFn);
+          if (sampleColsNext.length) {
+            evaluarCandidato(r + 1, c, nextRow, sampleColsNext, esEtiquetaSolaFinal);
+          }
         }
-      }
-      if (!sampleCols.length) continue;
-
-      let tieneEtiquetaIzquierda = false;
-      for (let k = 0; k < c; k++) {
-        if (String(row[k] ?? '').trim() !== '') {
-          tieneEtiquetaIzquierda = true;
-          break;
-        }
-      }
-
-      let filasMetaAbajo = 0;
-      const finMeta = Math.min(r + 9, grid.length);
-      for (let mr = r + 1; mr < finMeta; mr++) {
-        const mRow = grid[mr];
-        const cell = mRow ? String(mRow[c] ?? '').trim() : '';
-        if (cell && RE_META_BAJO_FECHA.test(cell)) filasMetaAbajo++;
-      }
-
-      const score = filasMetaAbajo * 1000
-        + sampleCols.length * 10
-        + (c <= 1 ? 200 : 0)
-        - (tieneEtiquetaIzquierda ? 500 : 0);
-
-      if (!mejor || score > mejor.score) {
-        mejor = { fechaRowIdx: r, labelColIdx: c, sampleCols, score };
       }
     }
   }
 
-  if (!mejor) return null;
+  if (mejor) {
+    return {
+      fechaRowIdx: mejor.fechaRowIdx,
+      labelColIdx: mejor.labelColIdx,
+      sampleCols: mejor.sampleCols
+    };
+  }
+
+  // Respaldo estructural: fila con >= 2 fechas y >= 2 etiquetas de aceite/tribología debajo
+  /** @type {{ fechaRowIdx: number, labelColIdx: number, sampleCols: Array<{ colIdx: number, fecha: string, fechaRaw: string }>, score: number } | null} */
+  let mejorEst = null;
+  for (let r = 0; r < maxR; r++) {
+    const sampleCols = recolectarFechasEnFila(grid, gridFmt, r, 1, normalizarFechaFn);
+    if (sampleCols.length < 2) continue;
+    const firstSampleCol = sampleCols[0].colIdx;
+    let bestCol = -1;
+    let bestHits = 0;
+    const fin = Math.min(r + 36, grid.length);
+    for (let c = 0; c < firstSampleCol; c++) {
+      let hits = 0;
+      for (let mr = r + 1; mr < fin; mr++) {
+        const mRow = Array.isArray(grid[mr]) ? grid[mr] : [];
+        const txt = String(mRow[c] ?? '').trim();
+        if (txt && RE_VAR_ACEITE.test(txt)) hits++;
+      }
+      if (hits > bestHits) { bestHits = hits; bestCol = c; }
+    }
+    if (bestHits >= 2 && bestCol >= 0) {
+      const score = bestHits * 1000 + sampleCols.length * 10 + (bestCol <= 1 ? 200 : 0);
+      if (!mejorEst || score > mejorEst.score) {
+        mejorEst = { fechaRowIdx: r, labelColIdx: bestCol, sampleCols, score };
+      }
+    }
+  }
+
+  if (!mejorEst) return null;
   return {
-    fechaRowIdx: mejor.fechaRowIdx,
-    labelColIdx: mejor.labelColIdx,
-    sampleCols: mejor.sampleCols
+    fechaRowIdx: mejorEst.fechaRowIdx,
+    labelColIdx: mejorEst.labelColIdx,
+    sampleCols: mejorEst.sampleCols
   };
+}
+
+/**
+ * Respaldo para hojas de aceite en orientación vertical (una muestra por fila,
+ * columnas con "FECHA MUESTRA" y al menos 2 variables de tribología/aceite).
+ * @param {any[][]} grid
+ * @param {(val: unknown) => string} [normalizarFechaFn]
+ * @param {{ gridFmt?: any[][] | null }} [opciones]
+ * @returns {{ headerRowIdx: number, dateColIdx: number, varCols: Array<{ colIdx: number, name: string }>, sampleRows: Array<{ rowIdx: number, fecha: string, fechaRaw: string }> } | null}
+ */
+export function buscarTablaVerticalAceite(grid, normalizarFechaFn = (v) => normalizarFechaFlexible(v), { gridFmt = null } = {}) {
+  if (!Array.isArray(grid) || !grid.length) return null;
+  const maxR = Math.min(40, grid.length);
+  for (let r = 0; r < maxR; r++) {
+    const row = Array.isArray(grid[r]) ? grid[r] : [];
+    const maxC = Math.min(row.length, 60);
+    let dateColIdx = -1;
+    /** @type {Array<{ colIdx: number, name: string }>} */
+    const varCols = [];
+    for (let c = 0; c < maxC; c++) {
+      const rawTxt = String(row[c] ?? '').trim();
+      if (!rawTxt) continue;
+      const limpia = limpiarEtiquetaFecha(rawTxt);
+      if (dateColIdx === -1 && (RE_ETIQUETA_FECHA_MUESTRA.test(limpia) || RE_ETIQUETA_FECHA_SOLA.test(limpia))) {
+        dateColIdx = c;
+      } else if (RE_VAR_ACEITE.test(rawTxt)) {
+        varCols.push({ colIdx: c, name: rawTxt });
+      }
+    }
+    if (dateColIdx === -1 || varCols.length < 2) continue;
+
+    /** @type {Array<{ rowIdx: number, fecha: string, fechaRaw: string }>} */
+    const sampleRows = [];
+    for (let sr = r + 1; sr < grid.length; sr++) {
+      const sRow = Array.isArray(grid[sr]) ? grid[sr] : [];
+      const sRowFmt = gridFmt && Array.isArray(gridFmt[sr]) ? gridFmt[sr] : null;
+      const rawF = sRow[dateColIdx];
+      const fmtF = sRowFmt ? sRowFmt[dateColIdx] : undefined;
+      const rawStr = String(rawF ?? fmtF ?? '').trim();
+      if (!rawStr) continue;
+      let normF = rawF !== '' && rawF !== null && rawF !== undefined ? normalizarFechaFn(rawF) : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(normF) && fmtF !== '' && fmtF !== null && fmtF !== undefined) {
+        normF = normalizarFechaFn(fmtF);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(normF)) {
+        sampleRows.push({ rowIdx: sr, fecha: normF, fechaRaw: rawStr });
+      }
+    }
+    if (sampleRows.length >= 1) {
+      return { headerRowIdx: r, dateColIdx, varCols, sampleRows };
+    }
+  }
+  return null;
 }
 
 /**

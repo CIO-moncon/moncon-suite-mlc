@@ -10,7 +10,11 @@ import {
   extraerFechasMedicionesAceite,
   evaluarSeguimientoIntervencion,
   evaluarIntervencionesEquipo,
-  resumenSeguimientosPlanta
+  resumenSeguimientosPlanta,
+  cortesReinicioIntervenciones,
+  coincideComponenteIntervencion,
+  inferirTipoIntervencionDesdeTexto,
+  textoCorteReinicio
 } from '../js/intervenciones-core.js';
 import { construirLineaTiempo } from '../js/linea-tiempo-equipo.js';
 
@@ -149,5 +153,65 @@ describe('intervenciones-core', () => {
     assert.match(tl[0].titulo, /Cambio de rodamiento.*Emergente activo/);
     assert.equal(tl[1].nivel, 'NORMAL');
     assert.match(tl[1].titulo, /Falla corregida/);
+  });
+
+  it('cortesReinicioIntervenciones separa vibraciones/aceite, respeta cambio_componente y eventos legados', () => {
+    const intvs = {
+      i1: { id: 'i1', mh: 'MH2709', fecha: '2026-10-05', tipo: 'cambio_rodamiento', componente: 'Motor LA' },
+      i2: { id: 'i2', mh: 'MH2709', fecha: '2026-11-10', tipo: 'cambio_aceite', componente: 'Reductor principal' },
+      i3: { id: 'i3', mh: 'MH2709', fecha: '2026-12-01', tipo: 'otra_intervencion', componente: 'Motor' }
+    };
+    const c1 = cortesReinicioIntervenciones(intvs);
+    assert.equal(c1.vibraciones.fecha, '2026-10-05');
+    assert.equal(c1.aceite.fecha, '2026-11-10');
+    assert.equal(textoCorteReinicio(c1.vibraciones), 'Desde Rodamiento (05-10-2026)');
+    assert.equal(textoCorteReinicio(c1.aceite), 'Desde Cambio aceite (10-11-2026)');
+
+    // cambio_componente reinicia ambas técnicas
+    const c2 = cortesReinicioIntervenciones({
+      ...intvs,
+      i4: { id: 'i4', mh: 'MH2709', fecha: '2026-12-12', tipo: 'cambio_componente', componente: 'Reductor' }
+    });
+    assert.equal(c2.vibraciones.fecha, '2026-12-12');
+    assert.equal(c2.aceite.fecha, '2026-12-12');
+
+    // Eventos legados en comp.eventos[] de análisis de aceite
+    const cLeg = cortesReinicioIntervenciones(intvs, {
+      oilComponents: {
+        RED: { id: 'RED', sheetName: 'Reductor principal', eventos: [{ tipo: 'filtracion', fecha: '2026-12-15', nota: 'Diálisis' }] }
+      },
+      componente: 'Reductor'
+    });
+    assert.equal(cLeg.aceite.fecha, '2026-12-15');
+    assert.equal(cLeg.aceite.tipo, 'filtracion');
+
+    // Coincidencia por componente
+    assert.equal(coincideComponenteIntervencion('Reductor principal', 'Reductor'), true);
+    assert.equal(coincideComponenteIntervencion('Motor LA', 'Reductor'), false);
+    assert.equal(coincideComponenteIntervencion('', 'Reductor'), true);
+    assert.equal(textoCorteReinicio(null), '');
+  });
+
+  it('inferirTipoIntervencionDesdeTexto y hitos locales en cortesReinicioIntervenciones', () => {
+    assert.equal(inferirTipoIntervencionDesdeTexto('Cambio de rodamiento motor LA'), 'cambio_rodamiento');
+    assert.equal(inferirTipoIntervencionDesdeTexto('Cambio aceite reductor principal'), 'cambio_aceite');
+    assert.equal(inferirTipoIntervencionDesdeTexto('Filtración y diálisis de aceite'), 'filtracion');
+    assert.equal(inferirTipoIntervencionDesdeTexto('Alineamiento láser acoplamiento'), 'alineamiento_balanceo');
+    assert.equal(inferirTipoIntervencionDesdeTexto('Reemplazo de bomba'), 'cambio_componente');
+    assert.equal(inferirTipoIntervencionDesdeTexto('Inspección visual de rutina'), '');
+
+    const c = cortesReinicioIntervenciones(
+      { i1: { id: 'i1', mh: 'MH2709', fecha: '2026-12-20', tipo: 'cambio_rodamiento', componente: 'Motor' } },
+      {
+        hitos: [
+          { fecha: '2026-11-01', nota: 'Cambio de rodamiento motor' }, // más antiguo que Firebase: no pisa
+          { fecha: '2026-12-10', nota: 'Cambio de aceite reductor' }, // más nuevo en aceite: sí aplica
+          { fecha: '2026-12-25', nota: 'Inspección visual sin intervención' } // genérico: no reinicia
+        ]
+      }
+    );
+    assert.equal(c.vibraciones.fecha, '2026-12-20');
+    assert.equal(c.aceite.fecha, '2026-12-10');
+    assert.equal(c.aceite.tipo, 'cambio_aceite');
   });
 });

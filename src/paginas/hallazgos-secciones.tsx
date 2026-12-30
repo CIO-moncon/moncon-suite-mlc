@@ -730,12 +730,23 @@ export function Modales() {
       <fieldset className="space-y-2">
         <legend className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Formato del PDF</legend>
         <div className="flex flex-wrap gap-3 text-xs text-gray-700 dark:text-gray-300">
-          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="visual" defaultChecked /> Presentación visual (16:9 con tarjetas y fotos)</label>
-          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="corporativo" /> Informe corporativo (tablas A4)</label>
+          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="boletin" defaultChecked /> Boletín Ejecutivo Tremor (A4 · resumen + fichas con foto)</label>
+          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="visual" /> Presentación Tremor (16:9 · láminas 2×2 con foto)</label>
+          <label className="inline-flex items-center gap-1.5"><input type="radio" name="pdfSelFormato" defaultValue="corporativo" /> Informe tabular (A4 · tablas de gestión)</label>
         </div>
-        <div id="pdfSelRespBox">
-          <label htmlFor="pdfSelResponsable" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Responsable / Analista (portada y pie)</label>
-          <input type="text" id="pdfSelResponsable" placeholder="Ej: Equipo Monitoreo de Condiciones · MLC" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-50" />
+        <div id="pdfSelRespBox" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="pdfSelResponsable" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Responsable / Analista (portada y pie)</label>
+            <input type="text" id="pdfSelResponsable" placeholder="Ej: Equipo Monitoreo de Condiciones · MLC" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-50" />
+          </div>
+          <div>
+            <label htmlFor="pdfSelAgrupar" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Orden / agrupación</label>
+            <select id="pdfSelAgrupar" defaultValue="severidad" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-50">
+              <option value="severidad">Por severidad (urgentes primero)</option>
+              <option value="area">Por área operativa</option>
+              <option value="fecha">Por fecha de detección</option>
+            </select>
+          </div>
         </div>
       </fieldset>
       <fieldset className="space-y-2">

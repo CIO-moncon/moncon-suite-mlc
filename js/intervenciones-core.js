@@ -430,3 +430,170 @@ export function resumenSeguimientosPlanta(intervencionesPorMh, fechasPorMh = {})
     equiposPendientes
   };
 }
+
+// ============================================================================
+// Reinicio inteligente de gráficos y RUF/RUL desde la última intervención
+// ============================================================================
+/**
+ * Mapa de qué técnica reinicia cada tipo de intervención registrada.
+ * @type {Readonly<Record<string, TecnicaSeguimiento>>}
+ */
+export const TIPOS_REINICIO_BASE = Object.freeze({
+  cambio_rodamiento: 'vibraciones',
+  cambio_componente: 'ambas',
+  cambio_reductor: 'ambas',
+  alineamiento_balanceo: 'vibraciones',
+  cambio_aceite: 'aceite',
+  filtracion: 'aceite'
+});
+
+/**
+ * Devuelve qué técnica reinicia un tipo de intervención, o null si no reinicia línea base.
+ * @param {string} tipo
+ * @returns {TecnicaSeguimiento | null}
+ */
+export function reiniciaTecnicaIntervencion(tipo) {
+  const key = String(tipo || '').trim().toLowerCase();
+  return TIPOS_REINICIO_BASE[key] || null;
+}
+
+const normCompToken = (v) => String(v || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+
+/**
+ * Evalúa si el componente de una intervención aplica a un componente/serie objetivo.
+ * Si cualquiera viene vacío, se asume alcance global (true).
+ * @param {unknown} compInterv
+ * @param {unknown} compObjetivo
+ * @returns {boolean}
+ */
+export function coincideComponenteIntervencion(compInterv, compObjetivo) {
+  const a = normCompToken(compInterv);
+  const b = normCompToken(compObjetivo);
+  if (!a || !b) return true;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const tokA = a.split(' ').filter((t) => t.length >= 3);
+  const tokB = new Set(b.split(' ').filter((t) => t.length >= 3));
+  return tokA.some((t) => tokB.has(t));
+}
+
+/**
+ * @typedef {{
+ *   fecha: string,
+ *   fechaCL: string,
+ *   tipo: string,
+ *   etiqueta: string,
+ *   componente: string,
+ *   nota: string
+ * }} CorteReinicio
+ */
+
+/**
+ * Infiere un tipo de intervención que reinicia línea base a partir de un texto libre
+ * (por ejemplo, un hito anotado manualmente en el Centro 360°).
+ * Devuelve '' para notas genéricas que no implican reemplazo ni mantenimiento correctivo.
+ * @param {unknown} texto
+ * @returns {string}
+ */
+export function inferirTipoIntervencionDesdeTexto(texto) {
+  const s = normCompToken(texto);
+  if (!s) return '';
+  if (/(filtracion|dialisis)/.test(s)) return 'filtracion';
+  if (/(cambio|reemplazo|drenaje)\s+(de\s+)?(aceite|lubricante)|relleno\s+total/.test(s)) return 'cambio_aceite';
+  if (/(cambio|reemplazo)\s+(de\s+)?(rodamiento|chumacera|descanso|cojinete)/.test(s)) return 'cambio_rodamiento';
+  if (/(alineamiento|alineacion|balanceo)/.test(s)) return 'alineamiento_balanceo';
+  if (/(cambio|reemplazo)\s+(de\s+)?(componente|reductor|motor|bomba|polea|eje|acople|acoplamiento|pinon|engranaje|ventilador|harnero|chancador|correa|cinta|caja)/.test(s)) return 'cambio_componente';
+  return '';
+}
+
+/**
+ * Determina la fecha de reinicio más reciente para vibraciones y aceite a partir
+ * del historial de intervenciones (`moncon_fichas_equipo_v1/intervenciones/{mh}`),
+ * de los eventos legados `comp.eventos[]` de análisis de aceite y, opcionalmente,
+ * de los hitos locales anotados en pantalla.
+ * @param {any} intervencionesRaw
+ * @param {{ oilComponents?: Record<string, any> | null, componente?: string, hastaIso?: string, hitos?: Array<{ fecha?: string, nota?: string, componente?: string }> | null }} [opciones]
+ * @returns {{ vibraciones: CorteReinicio | null, aceite: CorteReinicio | null }}
+ */
+export function cortesReinicioIntervenciones(intervencionesRaw, { oilComponents = null, componente = '', hastaIso = '', hitos = null } = {}) {
+  const hasta = normalizarFechaIntervencion(hastaIso);
+  /** @type {{ vibraciones: CorteReinicio | null, aceite: CorteReinicio | null }} */
+  const out = { vibraciones: null, aceite: null };
+
+  const considerar = (/** @type {'vibraciones'|'aceite'} */ tec, /** @type {CorteReinicio} */ cand) => {
+    const prev = out[tec];
+    if (!prev || cand.fecha > prev.fecha) out[tec] = cand;
+  };
+
+  const registrarEvento = (/** @type {string} */ tipoRaw, /** @type {unknown} */ fechaRaw, /** @type {string} */ compRaw, /** @type {string} */ notaRaw) => {
+    const reinicia = reiniciaTecnicaIntervencion(tipoRaw);
+    if (!reinicia) return;
+    const fecha = normalizarFechaIntervencion(fechaRaw);
+    if (!fecha) return;
+    if (hasta && fecha > hasta) return;
+    if (!coincideComponenteIntervencion(compRaw, componente)) return;
+    const meta = obtenerTipoIntervencion(tipoRaw);
+    /** @type {CorteReinicio} */
+    const corte = {
+      fecha,
+      fechaCL: formatearFechaCortaCL(fecha),
+      tipo: meta.id,
+      etiqueta: meta.etiquetaCorta || meta.etiqueta,
+      componente: String(compRaw || '').trim(),
+      nota: String(notaRaw || '').trim()
+    };
+    if (reinicia === 'vibraciones' || reinicia === 'ambas') considerar('vibraciones', corte);
+    if (reinicia === 'aceite' || reinicia === 'ambas') considerar('aceite', corte);
+  };
+
+  const pares = Array.isArray(intervencionesRaw)
+    ? intervencionesRaw.map((v, i) => [v && v.id ? String(v.id) : String(i), v])
+    : (intervencionesRaw && typeof intervencionesRaw === 'object' ? Object.entries(intervencionesRaw) : []);
+  pares.forEach(([k, raw]) => {
+    if (!raw || typeof raw !== 'object') return;
+    const norm = normalizarIntervencion(raw, k);
+    registrarEvento(norm.tipo, norm.fecha, norm.componente, norm.nota);
+  });
+
+  if (oilComponents && typeof oilComponents === 'object') {
+    Object.entries(oilComponents).forEach(([k, comp]) => {
+      if (!comp || typeof comp !== 'object') return;
+      const compNombre = String(comp.sheetName || comp.id || k || '').trim();
+      if (!coincideComponenteIntervencion(compNombre, componente)) return;
+      const evs = Array.isArray(comp.eventos)
+        ? comp.eventos
+        : (comp.eventos && typeof comp.eventos === 'object' ? Object.values(comp.eventos) : []);
+      evs.forEach((ev) => {
+        if (!ev || typeof ev !== 'object') return;
+        registrarEvento(String(ev.tipo || ''), ev.fecha, ev.componente || compNombre, String(ev.nota || ''));
+      });
+    });
+  }
+
+  if (Array.isArray(hitos)) {
+    hitos.forEach((h) => {
+      if (!h || typeof h !== 'object') return;
+      const nota = String(h.nota || '').trim();
+      if (!nota) return;
+      const tipoInf = inferirTipoIntervencionDesdeTexto(nota);
+      if (!tipoInf) return;
+      registrarEvento(tipoInf, h.fecha, String(h.componente || ''), nota);
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Etiqueta legible para mostrar el corte post-intervención en gráficos o reportes.
+ * @param {CorteReinicio | null | undefined} corte
+ * @returns {string}
+ */
+export function textoCorteReinicio(corte) {
+  if (!corte || !corte.fecha) return '';
+  return `Desde ${corte.etiqueta} (${corte.fechaCL})`;
+}

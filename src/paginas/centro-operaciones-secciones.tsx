@@ -90,14 +90,14 @@ export function Contenido() {
           <span id="coRangeDataSpan" className="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-300">{' '}
             Histórico: —
           {' '}</span>{' '}
-          <input id="coGlobalPreset" type="hidden" defaultValue="all" />
+          <input id="coGlobalPreset" type="hidden" defaultValue="6m" />
           <div id="coRangePills" className="no-print flex flex-wrap items-center gap-1" role="group" aria-label="Rango de tiempo de todos los gráficos">
-            <button type="button" data-range-preset="all" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-700 text-white border border-cyan-600 transition">Todo</button>
+            <button type="button" data-range-preset="all" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">Todo</button>
             <button type="button" data-range-preset="24h" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">24 h</button>
             <button type="button" data-range-preset="7d" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">7 d</button>
             <button type="button" data-range-preset="1m" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">30 d</button>
             <button type="button" data-range-preset="3m" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">90 d</button>
-            <button type="button" data-range-preset="6m" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">6m</button>
+            <button type="button" data-range-preset="6m" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-700 text-white border border-cyan-600 transition">6m</button>
             <button type="button" data-range-preset="12m" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">1 año</button>
             <button type="button" data-range-preset="last6" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">Últ. 6 med.</button>
             <button type="button" data-range-preset="last12" className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-800 hover:border-cyan-500 transition">Últ. 12 med.</button>
@@ -395,7 +395,7 @@ export function Contenido() {
           <input id="coRulCrossLimit" type="number" step="0.5" min="0.5" defaultValue="100" className="w-16 text-xs font-semibold text-purple-700 dark:text-purple-400 mono text-center focus:outline-hidden" />
         </div>
         <a href="#coGlobalRangeSection" id="coRulActiveRangePill" className="px-2.5 py-1 rounded-full bg-cyan-50 dark:bg-cyan-400/10 border border-cyan-200 dark:border-cyan-400/30 text-xs font-semibold text-cyan-800 dark:text-cyan-300 hover:border-cyan-400 transition shrink-0">{' '}
-          Ventana: todo el historial ↑
+          Ventana: últimos 6 meses ↑
         {' '}</a>{' '}
       </div>
 

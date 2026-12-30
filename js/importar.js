@@ -14,7 +14,7 @@ import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from '.
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28f';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-30v2';
 import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2026-12-30v4';
-import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-28a';
+import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-30v1';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 

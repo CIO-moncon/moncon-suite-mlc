@@ -5,7 +5,11 @@ import {
   extraerFechaIsoHallazgo,
   estaActivoAlCorte,
   formatearDelta,
-  resumirAmenazasSemanales
+  resumirAmenazasSemanales,
+  VENTANA_MESES_PPTX,
+  restarMesesIso,
+  filtrarPuntosVentana,
+  filtrarDatos360Ventana
 } from '../js/amenazas-semanal-core.js';
 
 const srcPptx = fs.readFileSync(new URL('../js/amenazas-pptx.js', import.meta.url), 'utf8');
@@ -134,19 +138,24 @@ test('amenazas-pptx arma láminas nativas editables con identidad CPF', async ()
     .replace(/import\.meta\.url/g, "'file:///app/js/amenazas-pptx.js'");
   const { fechaHoraCL, numCL } = await import('../js/formato-cl.js');
   const armarPptxAmenazas = new Function(
-    'CONFIG_PLANTA', 'fechaHoraCL', 'numCL', 'formatearDelta',
+    'CONFIG_PLANTA', 'fechaHoraCL', 'numCL', 'formatearDelta', 'VENTANA_MESES_PPTX', 'restarMesesIso', 'filtrarPuntosVentana',
     `${cuerpo}; return armarPptxAmenazas;`
   )(
     { identidad: { organizacion: 'Org Test', planta: 'Planta Test' } },
     fechaHoraCL,
     numCL,
-    formatearDelta
+    formatearDelta,
+    VENTANA_MESES_PPTX,
+    restarMesesIso,
+    filtrarPuntosVentana
   );
 
   const r = resumirAmenazasSemanales({
     h1: {
       equipo: 'MH1001', area: 'AREA 49', estado: 'ACTIVO', severidad: 'CRITICA', fechaDeteccion: '2026-12-10',
-      componente: 'Reductor', descripcion: 'Vibración alta', recomendacion: 'Inspeccionar rodamiento', aviso: '16001', om: '11001',
+      componente: 'Reductor', tecnica: 'Vibraciones', descripcion: 'Vibración alta', recomendacion: 'Inspeccionar rodamiento', aviso: '16001', om: '11001',
+      proximoSeg: '2026-12-25',
+      seguimientos: [{ fecha: '2026-12-20', nota: 'Control intermedio OK' }],
       adjuntos: [
         { tipo: 'video', mimeType: 'video/mp4', url: 'https://ejemplo.cl/v.mp4' },
         { tipo: 'imagen', mimeType: 'image/jpeg', url: 'data:image/jpeg;base64,BBB==' }
@@ -158,10 +167,15 @@ test('amenazas-pptx arma láminas nativas editables con identidad CPF', async ()
     }
   }, {}, { corteAnteriorIso: '2026-12-21', corteActualIso: '2026-12-28' });
 
-  // Solo imágenes válidas (video descartado), críticos primero
+  // Solo imágenes válidas (video descartado), críticos primero y campos Tremor enriquecidos
   assert.equal(r.hallazgosConFoto.length, 2);
   assert.equal(r.hallazgosConFoto[0].mh, 'MH1001');
   assert.equal(r.hallazgosConFoto[0].fotos.length, 1);
+  assert.equal(r.hallazgosConFoto[0].tecnica, 'Vibraciones');
+  assert.equal(r.hallazgosConFoto[0].diasAbierto, 18);
+  assert.equal(r.hallazgosConFoto[0].segVencido, true);
+  assert.equal(r.hallazgosConFoto[0].proximoSegCL, '25-12-2026');
+  assert.equal(r.hallazgosConFoto[0].ultimoSeguimiento.fechaCL, '20-12-2026');
   assert.equal(r.hallazgosConFoto[1].mh, 'MH2001');
   assert.equal(r.hallazgosConFoto[1].esNuevoSemana, true);
 
@@ -256,8 +270,8 @@ test('amenazas-pptx arma láminas nativas editables con identidad CPF', async ()
 
   assert.equal(masters.length, 1);
   assert.equal(masters[0].title, 'CPF_AMENAZAS');
-  // portada + resumen + severidad + área + críticos + bad actors + priorización 360° + 2 fichas 360° + 1 evidencia + cierre = 11
-  assert.equal(slides.length, 11);
+  // portada + resumen + severidad + área + críticos + bad actors + priorización 360° + 2 fichas 360° + 1 evidencia = 10
+  assert.equal(slides.length, 10);
   assert.equal(slides[0].background.color, 'FFFFFF');
   assert.equal(slides[0].images.length, 1);
   assert.equal(slides[1].charts[0].type, 'doughnut');
@@ -278,11 +292,9 @@ test('amenazas-pptx arma láminas nativas editables con identidad CPF', async ()
   assert.ok(slides[8].images.length >= 2, 'ficha 360° sin aceite debe mostrar logo y foto del hallazgo');
   // Lámina 9: Evidencia fotográfica (logo + 2 fotos)
   assert.ok(slides[9].images.length >= 3, 'lámina de evidencia debe incluir logo y ambas fotos');
-  // Contraportada: placa blanca redondeada detrás del logo CPF
-  const backSlide = slides[10];
-  assert.equal(backSlide.background.color, '0B1B6B');
-  assert.ok(backSlide.shapes.some((s) => s.type === 'roundRect' && s.opts.fill && s.opts.fill.color === 'FFFFFF'));
-  assert.equal(backSlide.images.length, 1);
+  // Sin contraportada oscura: el mazo termina en la última lámina de contenido (evidencia)
+  assert.equal(slides.some((s) => s.background && s.background.color === '090E1A'), false);
+  assert.equal(slides[slides.length - 1], slides[9]);
 
   // Auditoría estricta OOXML sobre el mazo generado
   const verificarOoxml = (deckSlides, deckMasters, { permitirRemoto = true } = {}) => {
@@ -466,4 +478,196 @@ test('PWA Terreno: sección Seguridad (condiciones inseguras) y reglas Firebase'
   assert.match(hallTsx, /id="segModal"/);
   assert.match(hallSegJs, /moncon_seguridad_v1/);
   assert.equal(/ref\(db,\s*['"`]?moncon_hallazgos_v4/.test(hallSegJs), false, 'bandeja seguridad no lee ni escribe hallazgos operativos');
+});
+
+test('ventana máxima de 6 meses: restarMesesIso, resumen, datos 360° y gráficos PPTX', async () => {
+  // Ajuste de fin de mes en aritmética UTC
+  assert.equal(restarMesesIso('2026-08-31', 6), '2026-02-28');
+  assert.equal(restarMesesIso('2026-12-30', 6), '2026-06-30');
+
+  // Resumen con maxMeses=6 excluye hallazgos y fotos anteriores a 2026-06-30
+  const r6 = resumirAmenazasSemanales({
+    viejo: {
+      equipo: 'MH1001', area: 'AREA 49', estado: 'ACTIVO', severidad: 'CRITICA',
+      fechaDeteccion: '2026-06-29', descripcion: 'Hallazgo antiguo', foto: 'data:image/jpeg;base64,OLD=='
+    },
+    limite: {
+      equipo: 'MH1002', area: 'AREA 52', estado: 'ACTIVO', severidad: 'ALTA',
+      fechaDeteccion: '2026-06-30', descripcion: 'Hallazgo en borde', foto: 'data:image/jpeg;base64,LIM=='
+    },
+    reciente: {
+      equipo: 'MH1003', area: 'AREA 52', estado: 'ACTIVO', severidad: 'MEDIA',
+      fechaDeteccion: '2026-12-20', descripcion: 'Hallazgo reciente', foto: 'data:image/jpeg;base64,NEW=='
+    }
+  }, {}, { corteActualIso: '2026-12-30', maxMeses: 6 });
+
+  assert.equal(r6.ventanaMeses, 6);
+  assert.equal(r6.ventanaDesdeIso, '2026-06-30');
+  assert.equal(r6.totales.hoy, 2);
+  assert.equal(r6.hallazgosConFoto.length, 2);
+  assert.equal(r6.hallazgosConFoto.some((h) => h.mh === 'MH1001'), false);
+
+  // filtrarDatos360Ventana limpia vibRecords, oilComponents, hallazgos, sapOrders, detenciones, rul y rango RUL nocturno
+  const datos = {
+    mh: 'MH1002',
+    vibRecords: [
+      { fecha: '2026-05-10', rms: 3.1 },
+      { fecha: '2026-09-15', rms: 5.4 }
+    ],
+    oilComponents: {
+      COMP1: {
+        id: 'COMP1',
+        samples: [
+          { fecha: '2026-04-01', values: { fe: 90 } },
+          { fecha: '2026-10-01', values: { fe: 110 } }
+        ]
+      },
+      COMP_VIEJO: {
+        id: 'COMP_VIEJO',
+        samples: [{ fecha: '2026-01-10', values: { fe: 40 } }]
+      }
+    },
+    hallazgos: [
+      { fechaDeteccion: '2026-05-01', descripcion: 'viejo' },
+      { fechaDeteccion: '2026-11-01', descripcion: 'reciente' }
+    ],
+    sapOrders: [
+      { fechaProgramada: '2026-03-10', numeroOrden: '1' },
+      { fechaProgramada: '2026-11-12', numeroOrden: '2' }
+    ],
+    detenciones: [
+      { fecha: '2026-02-01' },
+      { fecha: '2026-10-20' }
+    ],
+    rul: { fecha: '2026-04-01', dias: 10 },
+    prediccion: {
+      rulP10: 5, rulP50: 12, rulP90: 20, probZonaD30d: 0.7, rulModelo: 'lineal', rulConfianza: 0.8,
+      anomaliaDesde: '2026-11-01', anomaliaScore: 3.2,
+      puntos: [{ fechaIso: '2026-11-01', rulP50: 12 }]
+    }
+  };
+  const filt = filtrarDatos360Ventana(datos, { desdeIso: '2026-06-30', hastaIso: '2026-12-30' });
+  assert.equal(filt.vibRecords.length, 1);
+  assert.equal(Object.keys(filt.oilComponents).join(','), 'COMP1');
+  assert.equal(filt.oilComponents.COMP1.samples.length, 1);
+  assert.equal(filt.hallazgos.length, 1);
+  assert.equal(filt.sapOrders.length, 1);
+  assert.equal(filt.detenciones.length, 1);
+  assert.equal(filt.rul, null);
+  assert.equal(filt.prediccion.rulP50, undefined);
+  assert.equal(filt.prediccion.probZonaD30d, undefined);
+  assert.equal(filt.prediccion.puntos[0].rulP50, undefined);
+  assert.equal(filt.prediccion.anomaliaDesde, '2026-11-01');
+
+  // Si la anomalía también es anterior a 6 meses, prediccion queda null
+  const filtAnomVieja = filtrarDatos360Ventana(
+    { ...datos, prediccion: { ...datos.prediccion, anomaliaDesde: '2026-04-01' } },
+    { desdeIso: '2026-06-30', hastaIso: '2026-12-30' }
+  );
+  assert.equal(filtAnomVieja.prediccion, null);
+
+  // armarPptxAmenazas filtra defensivamente curvas > 6 meses en fichas 360° y graficosRuf
+  const ini = srcPptx.indexOf('const FUENTE =');
+  const fin = srcPptx.indexOf('async function safeGet');
+  const cuerpo = srcPptx.slice(ini, fin)
+    .replace(/export\s+function\s+armarPptxAmenazas/, 'function armarPptxAmenazas')
+    .replace(/import\.meta\.url/g, "'file:///app/js/amenazas-pptx.js'");
+  const { fechaHoraCL, numCL } = await import('../js/formato-cl.js');
+  const armarPptx = new Function(
+    'CONFIG_PLANTA', 'fechaHoraCL', 'numCL', 'formatearDelta', 'VENTANA_MESES_PPTX', 'restarMesesIso', 'filtrarPuntosVentana',
+    `${cuerpo}; return armarPptxAmenazas;`
+  )(
+    { identidad: { organizacion: 'Org Test', planta: 'Planta Test' } },
+    fechaHoraCL, numCL, formatearDelta, VENTANA_MESES_PPTX, restarMesesIso, filtrarPuntosVentana
+  );
+
+  const mockFichas = crearMockPptx();
+  armarPptx(mockFichas.MockPptx, r6, {
+    logoHref: 'data:image/png;base64,AA==',
+    fichas360: [{
+      mh: 'MH1002', area: 'AREA 52', critico: 0, alerta: 1, saludScore: 70, saludBanda: 'OBSERVACIÓN',
+      dictamenCodigo: 'SEGUIMIENTO', dictamenFrase: 'Monitoreo', vibUnidad: 'mm/s', vibUltimo: 5.5, vibNivel: 'ALERTA',
+      vibPuntos: [
+        { fechaCL: '01-05-2026', val: 2.0 },
+        { fechaCL: '01-08-2026', val: 4.1 },
+        { fechaCL: '01-12-2026', val: 5.5 }
+      ],
+      bc: 4.5, cd: 7.1, aceiteNivel: 'ALERTA', aceiteLabel: 'Fe', aceiteUnidad: 'ppm', aceiteLimite: 100,
+      aceitePuntos: [
+        { fechaCL: '01-02-2026', val: 30 },
+        { fechaCL: '15-09-2026', val: 75 },
+        { fechaCL: '15-12-2026', val: 90 }
+      ]
+    }]
+  });
+  const slideFicha = mockFichas.slides[7];
+  assert.equal(slideFicha.charts.length, 2);
+  assert.deepEqual(slideFicha.charts[0].data[0].labels, ['01-08-2026', '01-12-2026']);
+  assert.deepEqual(slideFicha.charts[1].data[0].labels, ['15-09-2026', '15-12-2026']);
+  assert.match(slideFicha.charts[0].opts.title, /últimos 6 meses/);
+  assert.match(slideFicha.charts[1].opts.title, /últimos 6 meses/);
+
+  const mockRuf = crearMockPptx();
+  armarPptx(mockRuf.MockPptx, r6, {
+    logoHref: 'data:image/png;base64,AA==',
+    graficosRuf: [{
+      mh: 'MH1002', area: 'AREA 52', unidad: 'mm/s', ultimoVal: 5.5, bc: 4.5, cd: 7.1,
+      puntos: [
+        { fechaCL: '01-03-2026', val: 1.5 },
+        { fechaCL: '01-09-2026', val: 4.2 },
+        { fechaCL: '20-12-2026', val: 5.5 }
+      ]
+    }]
+  });
+  const slideRuf = mockRuf.slides[6];
+  assert.equal(slideRuf.charts.length, 1);
+  assert.deepEqual(slideRuf.charts[0].data[0].labels, ['01-09-2026', '20-12-2026']);
+  assert.match(slideRuf.charts[0].opts.title, /últimos 6 meses/);
+
+  // Corte post-intervención más reciente que los 6 meses manda en fichas 360° y graficosRuf
+  const mockPost = crearMockPptx();
+  armarPptx(mockPost.MockPptx, r6, {
+    logoHref: 'data:image/png;base64,AA==',
+    fichas360: [{
+      mh: 'MH1002', area: 'AREA 52', critico: 0, alerta: 1, saludScore: 70, saludBanda: 'OBSERVACIÓN',
+      dictamenCodigo: 'SEGUIMIENTO', dictamenFrase: 'Monitoreo', vibUnidad: 'mm/s', vibUltimo: 3.1, vibNivel: 'NORMAL',
+      corteVibIso: '2026-10-01', corteVibTexto: 'Desde Rodamiento (01-10-2026)',
+      vibPuntos: [
+        { fechaCL: '01-08-2026', val: 6.5 },
+        { fechaCL: '15-10-2026', val: 2.8 },
+        { fechaCL: '01-12-2026', val: 3.1 }
+      ],
+      bc: 4.5, cd: 7.1, aceiteNivel: 'NORMAL', aceiteLabel: 'Fe', aceiteUnidad: 'ppm', aceiteLimite: 100,
+      corteOilIso: '2026-11-01', corteOilTexto: 'Desde Cambio aceite (01-11-2026)',
+      aceitePuntos: [
+        { fechaCL: '15-09-2026', val: 95 },
+        { fechaCL: '15-11-2026', val: 18 },
+        { fechaCL: '15-12-2026', val: 22 }
+      ]
+    }]
+  });
+  const slidePost = mockPost.slides[7];
+  assert.equal(slidePost.charts.length, 2);
+  assert.deepEqual(slidePost.charts[0].data[0].labels, ['15-10-2026', '01-12-2026']);
+  assert.deepEqual(slidePost.charts[1].data[0].labels, ['15-11-2026', '15-12-2026']);
+  assert.match(slidePost.charts[0].opts.title, /Desde Rodamiento \(01-10-2026\)/);
+  assert.match(slidePost.charts[1].opts.title, /Desde Cambio aceite \(01-11-2026\)/);
+
+  const mockRufPost = crearMockPptx();
+  armarPptx(mockRufPost.MockPptx, r6, {
+    logoHref: 'data:image/png;base64,AA==',
+    graficosRuf: [{
+      mh: 'MH1002', area: 'AREA 52', unidad: 'mm/s', ultimoVal: 3.1, bc: 4.5, cd: 7.1,
+      corteDesdeIso: '2026-10-15', corteTexto: 'Desde Componente (15-10-2026)',
+      puntos: [
+        { fechaCL: '01-09-2026', val: 6.2 },
+        { fechaCL: '20-10-2026', val: 2.9 },
+        { fechaCL: '20-12-2026', val: 3.1 }
+      ]
+    }]
+  });
+  const slideRufPost = mockRufPost.slides[6];
+  assert.equal(slideRufPost.charts.length, 1);
+  assert.deepEqual(slideRufPost.charts[0].data[0].labels, ['20-10-2026', '20-12-2026']);
+  assert.match(slideRufPost.charts[0].opts.title, /Desde Componente \(15-10-2026\)/);
 });

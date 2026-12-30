@@ -13,6 +13,8 @@ import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v2';
 import { hoySantiagoISO, calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { fechaCL, numCL } from './formato-cl.js?v=2026-12-28c';
 
+export const VENTANA_MESES_PPTX = 6;
+
 export const ORDEN_SEVERIDAD = /** @type {const} */ (['CRITICO', 'ALERTA', 'PRECAUCION', 'NORMAL', 'SIN_DATO']);
 
 /** @type {Record<string, string>} */
@@ -253,14 +255,228 @@ export function extraerFotosHallazgo(h, maxFotos = 2) {
 }
 
 /**
+ * Días enteros entre dos fechas ISO (YYYY-MM-DD) en aritmética UTC.
+ * Devuelve null si alguna falta o el resultado es negativo.
+ * @param {string} desdeIso
+ * @param {string} hastaIso
+ * @returns {number|null}
+ */
+function diasEntreIso(desdeIso, hastaIso) {
+  const m1 = String(desdeIso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const m2 = String(hastaIso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m1 || !m2) return null;
+  const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  const diff = Math.round((t2 - t1) / 86400000);
+  return diff >= 0 ? diff : null;
+}
+
+/**
+ * Último seguimiento con nota de un hallazgo.
+ * @param {Record<string, any>} h
+ * @returns {{ fechaCL: string, nota: string } | null}
+ */
+function ultimoSeguimientoHallazgo(h) {
+  const segRaw = h && h.seguimientos;
+  const lista = segRaw
+    ? (Array.isArray(segRaw) ? segRaw : Object.values(segRaw))
+      .filter((s) => s && typeof s === 'object' && String(s.nota || '').trim())
+    : [];
+  if (!lista.length) return null;
+  const ult = lista.slice().sort((a, b) =>
+    extraerFechaIsoHallazgo(b.fecha).localeCompare(extraerFechaIsoHallazgo(a.fecha))
+  )[0];
+  const fIso = extraerFechaIsoHallazgo(ult.fecha);
+  return {
+    fechaCL: fIso ? fechaCL(fIso) : '',
+    nota: String(ult.nota || '').trim().replace(/\s+/g, ' ')
+  };
+}
+
+/**
+ * Resta `meses` calendario en aritmética UTC a una fecha YYYY-MM-DD, ajustando
+ * al último día del mes destino si este tiene menos días (ej. 31-08 − 6 → 28-02).
+ * @param {string} iso
+ * @param {number} meses
+ * @returns {string}
+ */
+export function restarMesesIso(iso, meses) {
+  const base = extraerFechaIsoHallazgo(iso) || hoySantiagoISO();
+  const [y, m, d] = base.split('-').map(Number);
+  const totalMeses = y * 12 + (m - 1) - Math.max(0, Math.round(Number(meses || 0)));
+  const ny = Math.floor(totalMeses / 12);
+  const nm = ((totalMeses % 12) + 12) % 12;
+  const maxDia = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  const nd = Math.min(d, maxDia);
+  return `${String(ny).padStart(4, '0')}-${String(nm + 1).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
+}
+
+/**
+ * Determina si una fecha en cualquier formato habitual cae dentro de [desdeIso, hastaIso].
+ * Devuelve false si la fecha no es reconocible.
+ * @param {unknown} fechaRaw
+ * @param {string} desdeIso
+ * @param {string} hastaIso
+ * @returns {boolean}
+ */
+export function estaEnVentanaIso(fechaRaw, desdeIso = '', hastaIso = '') {
+  const f = extraerFechaIsoHallazgo(fechaRaw);
+  if (!f) return false;
+  if (desdeIso && f < desdeIso) return false;
+  if (hastaIso && f > hastaIso) return false;
+  return true;
+}
+
+/**
+ * Filtra una lista de puntos `{ fechaIso?, fechaCL?, fecha?, date?, val }` a la
+ * ventana `[desdeIso, hastaIso]`. Si no se define ventana, devuelve copia intacta.
+ * @param {unknown} puntos
+ * @param {{ desdeIso?: string, hastaIso?: string }} [ventana]
+ * @returns {Array<Record<string, any>>}
+ */
+export function filtrarPuntosVentana(puntos, { desdeIso = '', hastaIso = '' } = {}) {
+  const arr = Array.isArray(puntos) ? puntos : [];
+  if (!desdeIso && !hastaIso) return arr.slice();
+  return arr.filter((pt) => {
+    if (!pt || typeof pt !== 'object') return false;
+    const raw = pt.fechaIso || pt.fechaCL || pt.fecha || pt.date || '';
+    return estaEnVentanaIso(raw, desdeIso, hastaIso);
+  });
+}
+
+/**
+ * Fecha de referencia de un hallazgo para evaluar pertenencia a la ventana:
+ * fecha de detección primero, o último seguimiento si no tiene detección.
+ * @param {Record<string, any>} h
+ * @returns {string}
+ */
+function fechaReferenciaVentanaHallazgo(h) {
+  const fc = fechaCreacionHallazgo(h);
+  if (fc) return fc;
+  const ult = ultimoSeguimientoHallazgo(h);
+  return ult ? extraerFechaIsoHallazgo(ult.fechaCL) : '';
+}
+
+/**
+ * Restringe todos los datos temporales de `ensamblarDatosEquipo360(...)` a la
+ * ventana `[desdeIso, hastaIso]`. Elimina también los campos históricos de RUL
+ * nocturno (`rulP10`/`rulP50`/`rulP90`/`probZonaD30d`/`rulModelo`/`rulConfianza`)
+ * para que el RUL se calcule estrictamente sobre la ventana filtrada.
+ * @param {Record<string, any>} datos
+ * @param {{ desdeIso?: string, hastaIso?: string }} [ventana]
+ * @returns {Record<string, any>}
+ */
+export function filtrarDatos360Ventana(datos, { desdeIso = '', hastaIso = '' } = {}) {
+  if (!datos || typeof datos !== 'object') return datos;
+  if (!desdeIso && !hastaIso) return { ...datos };
+
+  const vibRecords = (Array.isArray(datos.vibRecords) ? datos.vibRecords : []).filter((r) => {
+    if (!r || typeof r !== 'object') return false;
+    return estaEnVentanaIso(r.fecha || r.fechaIso || r.date, desdeIso, hastaIso);
+  });
+
+  /** @type {Record<string, any>} */
+  const oilComponents = {};
+  Object.entries(datos.oilComponents && typeof datos.oilComponents === 'object' ? datos.oilComponents : {}).forEach(([k, comp]) => {
+    if (!comp || typeof comp !== 'object') return;
+    const rawSamples = Array.isArray(comp.samples) ? comp.samples : Object.values(comp.samples || {});
+    const samples = rawSamples.filter((s) => {
+      if (!s || typeof s !== 'object') return false;
+      return estaEnVentanaIso(s.fecha || s.fechaMuestra || s.fechaIso || s.date, desdeIso, hastaIso);
+    });
+    if (samples.length > 0) oilComponents[k] = { ...comp, samples };
+  });
+
+  const hallazgos = (Array.isArray(datos.hallazgos) ? datos.hallazgos : []).filter((h) => {
+    if (!h || typeof h !== 'object') return false;
+    return estaEnVentanaIso(fechaReferenciaVentanaHallazgo(h), desdeIso, hastaIso);
+  });
+
+  const sapOrders = (Array.isArray(datos.sapOrders) ? datos.sapOrders : []).filter((o) => {
+    if (!o || typeof o !== 'object') return false;
+    return estaEnVentanaIso(
+      o.fecha || o.fechaProgramada || o.fechaEjecucion || o.fechaInicio || o.fechaNotificacion || o.createdAt,
+      desdeIso,
+      hastaIso
+    );
+  });
+
+  const detenciones = (Array.isArray(datos.detenciones) ? datos.detenciones : []).filter((d) => {
+    if (!d || typeof d !== 'object') return false;
+    return estaEnVentanaIso(d.fecha || d.fechaInicio || d.fechaIso, desdeIso, hastaIso);
+  });
+
+  let rul = null;
+  if (Array.isArray(datos.rul)) {
+    const filt = datos.rul.filter((x) => x && typeof x === 'object' && estaEnVentanaIso(x.fecha || x.fechaIso || x.actualizadoEn, desdeIso, hastaIso));
+    rul = filt.length ? filt : null;
+  } else if (datos.rul && typeof datos.rul === 'object') {
+    const rFecha = datos.rul.fecha || datos.rul.fechaIso || datos.rul.actualizadoEn;
+    if (rFecha) {
+      rul = estaEnVentanaIso(rFecha, desdeIso, hastaIso) ? datos.rul : null;
+    } else {
+      /** @type {Record<string, any>} */
+      const limpio = {};
+      Object.entries(datos.rul).forEach(([k, v]) => {
+        if (v && typeof v === 'object' && (v.fecha || v.fechaIso || v.actualizadoEn)) {
+          if (estaEnVentanaIso(v.fecha || v.fechaIso || v.actualizadoEn, desdeIso, hastaIso)) limpio[k] = v;
+        }
+      });
+      rul = Object.keys(limpio).length ? limpio : null;
+    }
+  }
+
+  let prediccion = null;
+  if (datos.prediccion && typeof datos.prediccion === 'object' && vibRecords.length > 0) {
+    const copia = { ...datos.prediccion };
+    delete copia.rulP10;
+    delete copia.rulP50;
+    delete copia.rulP90;
+    delete copia.probZonaD30d;
+    delete copia.rulModelo;
+    delete copia.rulConfianza;
+    if (Array.isArray(copia.puntos)) {
+      copia.puntos = copia.puntos.map((pt) => {
+        if (!pt || typeof pt !== 'object') return pt;
+        const p2 = { ...pt };
+        delete p2.rulP10;
+        delete p2.rulP50;
+        delete p2.rulP90;
+        delete p2.probZonaD30d;
+        delete p2.rulModelo;
+        delete p2.rulConfianza;
+        return p2;
+      });
+    }
+    const anomDesde = copia.anomaliaDesde ? extraerFechaIsoHallazgo(copia.anomaliaDesde) : '';
+    const anomValida = Boolean(anomDesde && estaEnVentanaIso(anomDesde, desdeIso, hastaIso));
+    prediccion = anomValida ? copia : null;
+  }
+
+  return {
+    ...datos,
+    vibRecords,
+    oilComponents,
+    hallazgos,
+    sapOrders,
+    detenciones,
+    rul,
+    prediccion
+  };
+}
+
+/**
  * Construye el resumen semanal comparativo de Amenazas y Vulnerabilidades.
  * @param {unknown} hallazgos Mapa u arreglo de hallazgos (`moncon_hallazgos_v4`).
  * @param {Record<string, any>} [activos] Mapa `activos_criticos` para resolver áreas reales.
- * @param {{ corteActualIso?: string, corteAnteriorIso?: string }} [opciones]
+ * @param {{ corteActualIso?: string, corteAnteriorIso?: string, maxMeses?: number }} [opciones]
  */
 export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {}) {
   const corteActualIso = extraerFechaIsoHallazgo(opciones.corteActualIso) || hoySantiagoISO();
   const corteAnteriorIso = extraerFechaIsoHallazgo(opciones.corteAnteriorIso) || restarDiasIso(corteActualIso, 7);
+  const maxMesesNum = Number(opciones.maxMeses || 0);
+  const ventanaMeses = Number.isFinite(maxMesesNum) && maxMesesNum > 0 ? Math.round(maxMesesNum) : null;
+  const ventanaDesdeIso = ventanaMeses ? restarMesesIso(corteActualIso, ventanaMeses) : '';
   const semanaPms = calcularSemanaPms(corteActualIso).code;
   const lista = listaHallazgos(hallazgos);
 
@@ -275,7 +491,7 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
   /** @type {Map<string, { mh: string, area: string, antes: number, hoy: number, critico: number, alerta: number }>} */
   const eqCritMap = new Map();
 
-  /** @type {Array<{ mh: string, area: string, severidad: string, etiquetaSeveridad: string, fechaIso: string, fechaCL: string, esNuevoSemana: boolean, componente: string, descripcion: string, recomendacion: string, aviso: string, om: string, fotos: string[] }>} */
+  /** @type {Array<{ mh: string, area: string, severidad: string, etiquetaSeveridad: string, fechaIso: string, fechaCL: string, esNuevoSemana: boolean, componente: string, tecnica: string, descripcion: string, recomendacion: string, aviso: string, om: string, diasAbierto: number | null, proximoSegCL: string, segVencido: boolean, ultimoSeguimiento: { fechaCL: string, nota: string } | null, fotos: string[] }>} */
   const hallazgosConFotoRaw = [];
 
   let totalAntes = 0;
@@ -284,6 +500,7 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
   let critAlertaHoy = 0;
 
   for (const h of lista) {
+    if (ventanaDesdeIso && !estaEnVentanaIso(fechaReferenciaVentanaHallazgo(h), ventanaDesdeIso, corteActualIso)) continue;
     const activoHoy = estaActivoAlCorte(h, corteActualIso, true);
     const activoAntes = estaActivoAlCorte(h, corteAnteriorIso, false);
     if (!activoHoy && !activoAntes) continue;
@@ -307,6 +524,7 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
       const fotos = extraerFotosHallazgo(h, 2);
       if (fotos.length > 0) {
         const fc = fechaCreacionHallazgo(h);
+        const proxIso = extraerFechaIsoHallazgo(h.proximoSeg || h.proximoSeguimiento || h.fechaSeguimiento);
         hallazgosConFotoRaw.push({
           mh,
           area,
@@ -316,10 +534,15 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
           fechaCL: fc ? fechaCL(fc) : '—',
           esNuevoSemana: Boolean(fc && fc > corteAnteriorIso && fc <= corteActualIso),
           componente: String(h.componente || h.sistema || '').trim(),
+          tecnica: String(h.tecnica || h.especialidad || '').trim(),
           descripcion: String(h.descripcion || h.condicion || h.hallazgo || h.titulo || '').trim(),
           recomendacion: String(h.recomendacion || h.accion || h.accionPropuesta || '').trim(),
           aviso: String(h.aviso || h.numeroAviso || h.avisoSap || '').trim(),
           om: String(h.om || h.numeroOrden || h.ordenSap || '').trim(),
+          diasAbierto: fc ? diasEntreIso(fc, corteActualIso) : null,
+          proximoSegCL: proxIso ? fechaCL(proxIso) : '',
+          segVencido: Boolean(proxIso && proxIso <= corteActualIso),
+          ultimoSeguimiento: ultimoSeguimientoHallazgo(h),
           fotos
         });
       }
@@ -466,6 +689,9 @@ export function resumirAmenazasSemanales(hallazgos, activos = {}, opciones = {})
     corteActualIso,
     corteAnteriorCL: fechaCL(corteAnteriorIso),
     corteActualCL: fechaCL(corteActualIso),
+    ventanaMeses,
+    ventanaDesdeIso,
+    ventanaDesdeCL: ventanaDesdeIso ? fechaCL(ventanaDesdeIso) : '',
     totales: {
       antes: totalAntes,
       hoy: totalHoy,

@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.js?v=2026-12-30v4';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v6';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v2';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v3';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
@@ -2549,10 +2549,12 @@ const SEV_TXT_PDF = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Media' };
 
 function leerSeleccionPdf() {
   const periodo = (document.querySelector('input[name="pdfSelPeriodo"]:checked') || {}).value || 'todos';
-  const formato = (document.querySelector('input[name="pdfSelFormato"]:checked') || {}).value || 'visual';
+  const formato = (document.querySelector('input[name="pdfSelFormato"]:checked') || {}).value || 'boletin';
   const respEl = document.getElementById('pdfSelResponsable');
+  const agruparEl = document.getElementById('pdfSelAgrupar');
   return {
     formato,
+    agruparPor: agruparEl ? agruparEl.value : 'severidad',
     responsable: respEl ? respEl.value.trim() : '',
     periodo,
     fecha: document.getElementById('pdfSelFecha').value,
@@ -2566,7 +2568,7 @@ function leerSeleccionPdf() {
 function pintarListaPdf() {
   const sel = leerSeleccionPdf();
   const respBox = document.getElementById('pdfSelRespBox');
-  if (respBox) respBox.classList.toggle('hidden', sel.formato !== 'visual');
+  if (respBox) respBox.classList.toggle('hidden', sel.formato === 'corporativo');
   const fechaBox = document.getElementById('pdfSelFechaBox');
   const rangoBox = document.getElementById('pdfSelRangoBox');
   fechaBox.classList.toggle('hidden', !(sel.periodo === 'dia' || sel.periodo === 'semana'));
@@ -2664,6 +2666,47 @@ async function generarPdfSeleccion() {
     const hoy = document.getElementById('todayRefInput').value || todayISO();
     const conFotos = document.getElementById('pdfSelFotos');
 
+    if (sel.formato === 'boletin') {
+      const identidad = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.identidad) || {};
+      const ubi = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.ubicacion) || {};
+      const ubicacionTxt = [ubi.zona || ubi.region || 'Valle de Huasco', identidad.unidad || 'CMP'].filter(Boolean).join(' | ');
+      const boletin = prepararBoletinTremorHallazgos(elegidos, {
+        hoy,
+        sel,
+        agruparPor: sel.agruparPor,
+        responsable: sel.responsable || identidad.equipo || 'Equipo Monitoreo de Condiciones',
+        organizacion: identidad.organizacion || 'CPF Ingeniería Ltda',
+        planta: identidad.planta || identidad.faena || 'Mina Los Colorados',
+        ubicacion: ubicacionTxt
+      });
+      if (conFotos && conFotos.checked) {
+        const tarjetasConFoto = boletin.fichas.filter((t) => t.fotoUrl);
+        await usarOriginalesLocalesPdf(tarjetasConFoto, 'fotoUrl', 'fotoLocalId');
+        if (tarjetasConFoto.length) {
+          btn.textContent = `Cargando ${tarjetasConFoto.length} foto(s)…`;
+          const unicas = Array.from(new Set(tarjetasConFoto.map((t) => t.fotoUrl)));
+          const mapa = new Map();
+          let i = 0;
+          const worker = async () => {
+            while (i < unicas.length) {
+              const url = unicas[i++];
+              try {
+                // Proporción de la foto en Boletín A4 (45 × 32 mm ≈ 0.71)
+                mapa.set(url, await fotoAJpegPdf(url, 680, 0.71));
+              } catch (err) {
+                console.warn('Foto para boletín PDF:', err);
+              }
+            }
+          };
+          await Promise.all([worker(), worker(), worker(), worker()]);
+          tarjetasConFoto.forEach((t) => { t.fotoDataUrl = mapa.get(t.fotoUrl) || null; });
+        }
+      }
+      closeModal('pdfSelModal');
+      await generateHallazgosBoletinPdf(boletin);
+      return;
+    }
+
     if (sel.formato === 'visual') {
       const identidad = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.identidad) || {};
       const ubi = (window.CONFIG_PLANTA && window.CONFIG_PLANTA.ubicacion) || {};
@@ -2671,6 +2714,8 @@ async function generarPdfSeleccion() {
       const deck = prepararLaminasHallazgosVisual(elegidos, {
         hoy,
         sel,
+        porLamina: 4,
+        agruparPor: sel.agruparPor,
         responsable: sel.responsable || identidad.equipo || 'Equipo Monitoreo de Condiciones',
         organizacion: identidad.organizacion || 'CPF Ingeniería Ltda',
         planta: identidad.planta || identidad.faena || 'Mina Los Colorados',
@@ -2688,8 +2733,8 @@ async function generarPdfSeleccion() {
             while (i < unicas.length) {
               const url = unicas[i++];
               try {
-                // Proporción exacta de la caja de foto en tarjeta 16:9 (42 × 26.9 mm → 0.64)
-                mapa.set(url, await fotoAJpegPdf(url, 640, 0.64));
+                // Proporción de la foto en lámina 2×2 Tremor (52 × 38 mm ≈ 0.73)
+                mapa.set(url, await fotoAJpegPdf(url, 720, 0.73));
               } catch (err) {
                 console.warn('Foto para presentación PDF:', err);
               }
@@ -2740,7 +2785,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v3');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v7');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);

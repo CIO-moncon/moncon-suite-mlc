@@ -40,6 +40,6 @@ test('Centro 360° muestra la sección triaxial solo con ejes y respeta la venta
   const html = marcadoPagina('centro-operaciones.html');
   assert.match(html, /id="coTriaxialSection" class="hidden/);
   assert.match(js, /sec\.classList\.toggle\('hidden', !lista\.length\)/);
-  assert.match(js, /const pts = filterSeriesPointsByGlobalRange\(serie\.puntos\)/);
+  assert.match(js, /const pts = filterSeriesPointsByGlobalRange\(serie\.puntos, \{ source: 'vib' \}\)/);
   assert.match(js, /renderCrossChart\(\);\n    try \{ renderTriaxial\(\); \}/);
 });

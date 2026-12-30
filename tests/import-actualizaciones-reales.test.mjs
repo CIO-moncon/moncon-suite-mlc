@@ -13,6 +13,7 @@ import {
   normalizarFechaFlexible,
   fechaOrdenIso,
   buscarFilaFechaMuestraAceite,
+  buscarTablaVerticalAceite,
   fusionarComponenteAceite,
   fusionarMedicionTag
 } from '../js/import-actualizacion-core.js';
@@ -232,4 +233,72 @@ test('cableado en analisis-aceite.js, mediciones-tag.js y analisis-aceite-seccio
   assert.match(tag, /Cabeceras de 3 filas/);
   assert.match(tag, /prepararActualizacionesMediciones/);
   assert.match(tag, /cargarChipsEquiposCargados/);
+});
+
+test('buscarFilaFechaMuestraAceite: columnas >= F, fila > 45, etiquetas extendidas, merge vertical, gridFmt y respaldo estructural', () => {
+  // 1) Etiqueta con ":" y "(DD/MM/AA)" en columna F (index 5) y fila 50
+  const gColF = Array.from({ length: 56 }, () => []);
+  gColF[50] = ['', '', '', '', '', 'FECHA DE LA MUESTRA (DD/MM/AA):', '06/10/2019', '18/10/2019'];
+  gColF[51] = ['', '', '', '', '', 'MUESTRA N°', 101, 102];
+  const rColF = buscarFilaFechaMuestraAceite(gColF);
+  assert.ok(rColF);
+  assert.equal(rColF.fechaRowIdx, 50);
+  assert.equal(rColF.labelColIdx, 5);
+  assert.deepEqual(rColF.sampleCols.map((s) => s.fecha), ['2019-10-06', '2019-10-18']);
+
+  // 2) Celda combinada vertical (etiqueta en r, fechas en r + 1) y respaldo gridFmt
+  const gMerge = Array.from({ length: 16 }, () => []);
+  gMerge[10] = ['FECHA MUESTRA\u200b', '', '', ''];
+  gMerge[11] = ['', '', null, null];
+  gMerge[12] = ['MUESTRA N°', '', 1, 2];
+  const gFmt = Array.from({ length: 16 }, () => []);
+  gFmt[11] = ['', '', '06/10/2019', '1/5/20'];
+  const rMerge = buscarFilaFechaMuestraAceite(gMerge, (v) => normalizarFechaFlexible(v), { gridFmt: gFmt });
+  assert.ok(rMerge);
+  assert.equal(rMerge.fechaRowIdx, 11);
+  assert.equal(rMerge.sampleCols.length, 2);
+  assert.equal(rMerge.sampleCols[0].fecha, '2019-10-06');
+
+  // 3) Respaldo estructural sin etiqueta FECHA MUESTRA
+  const gEst = [
+    ['Resumen histórico'],
+    ['', '', '2026-08-01', '2026-09-01'],
+    ['Fierro (Fe)', '', 10, 14],
+    ['Silicio (Si)', '', 5, 6],
+    ['Viscosidad', '', 220, 218]
+  ];
+  const rEst = buscarFilaFechaMuestraAceite(gEst);
+  assert.ok(rEst);
+  assert.equal(rEst.fechaRowIdx, 1);
+  assert.equal(rEst.labelColIdx, 0);
+  assert.equal(rEst.sampleCols.length, 2);
+});
+
+test('buscarTablaVerticalAceite: detecta hojas verticales con columna FECHA MUESTRA y variables', () => {
+  const gVert = [
+    ['FECHA MUESTRA', 'Fierro (Fe)', 'Silicio (Si)', 'Viscosidad @40°C'],
+    ['2026-09-10', 12, 6, 220],
+    ['2026-10-12', 18, 8, 219]
+  ];
+  const rVert = buscarTablaVerticalAceite(gVert);
+  assert.ok(rVert);
+  assert.equal(rVert.headerRowIdx, 0);
+  assert.equal(rVert.dateColIdx, 0);
+  assert.equal(rVert.varCols.length, 3);
+  assert.deepEqual(rVert.sampleRows.map((s) => s.fecha), ['2026-09-10', '2026-10-12']);
+});
+
+test('normalizarFechaFlexible: espacios, asteriscos, mes-año y excepción en parseDateCode', () => {
+  assert.equal(normalizarFechaFlexible('06 / 10 / 2019'), '2019-10-06');
+  assert.equal(normalizarFechaFlexible('06/10/2019*'), '2019-10-06');
+  assert.equal(normalizarFechaFlexible('oct-19'), '2019-10-01');
+  assert.equal(normalizarFechaFlexible('dic/2026'), '2026-12-01');
+  assert.equal(normalizarFechaFlexible(46372, {
+    parseDateCode: () => { throw new Error('fallo simulado'); }
+  }), '2026-12-16');
+
+  const aceite = fs.readFileSync('js/analisis-aceite.js', 'utf8');
+  assert.match(aceite, /gridFmt/);
+  assert.match(aceite, /buscarTablaVerticalAceite/);
+  assert.match(aceite, /SH\|SL\|RF/);
 });
