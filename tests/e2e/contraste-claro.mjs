@@ -24,9 +24,9 @@ const FALSO = path.join(RAIZ, 'tests/e2e/firebase-falso');
 const CASOS = [
   ['index.html', 'tremor', '#sapKpiPeriodLabel'],
   ['index.html', 'tremor', 'txt:Panel de control ejecutivo'],
-  ['index.html', 'tremor', '#portalTriageBar > span'],
-  ['index.html', 'tremor', '#triageCriticos'],
-  ['index.html', 'tremor', '#triageSap'],
+  ['index.html', 'tremor', '#kpiCriticosActivosSub'],
+  ['index.html', 'tremor', '#kpiFueraCicloSub'],
+  ['index.html', 'tremor', '#kpiSapAdjuntosSub'],
   ['index.html', 'tremor', 'txt:Fallas evitadas:'],
   ['biblioteca.html', 'tremor', '.tab-btn.active'],
   ['biblioteca.html', 'tremor', '.filter-btn.active'],
