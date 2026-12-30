@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-30r124';
+const CACHE_VERSION = 'moncon-suite-v2026-12-30r125';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -87,7 +87,7 @@ const APP_SHELL_URLS = [
   './js/hallazgos-pdf-core.js?v=2026-12-30v1',
   './js/hallazgos-seguridad.js?v=2026-12-30v5',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v4',
-  './js/hallazgos.js?v=2026-12-30v8',
+  './js/hallazgos.js?v=2026-12-30v9',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-28a',

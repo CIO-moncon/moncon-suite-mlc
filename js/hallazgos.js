@@ -16,7 +16,9 @@ import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
 import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
-import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
+import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
+import { miniaturaBajoLimite } from './terreno-media-core.js?v=2026-12-30v2';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v1';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
@@ -1727,6 +1729,58 @@ function clearCurrentPhoto() {
   renderMediaPreviewList();
 }
 
+// Hallazgo creado o editado en la web: el original va a Cloudinary si está configurado
+// (misma cuenta y preset que Terreno); si no o si falla, a Firebase Storage; si tampoco,
+// la RTDB guarda solo una miniatura ≤ 30 KB (como Terreno), nunca la foto completa en Base64.
+const TIEMPO_MAX_STORAGE_MS = 15000;
+
+function cloudinaryHallazgos() {
+  return { carpeta: 'cpf_terreno_hallazgos', ...((CONFIG_PLANTA.terreno || {}).cloudinary) };
+}
+
+function comprimirJpeg(blob, max, calidad) {
+  return createImageBitmap(blob).then((bmp) => new Promise((resolve, reject) => {
+    const k = Math.min(1, max / Math.max(bmp.width || 1, bmp.height || 1));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (typeof bmp.close === 'function') bmp.close();
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo comprimir la imagen'))), 'image/jpeg', calidad);
+  }));
+}
+
+function blobADataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function subirStorageHallazgo(m, equipo, findingId) {
+  const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
+  const path = `hallazgos_media/${equipo}/${findingId}/${m.id}.${ext}`;
+  const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
+  const sRef = storageRef(storage, path);
+  await Promise.race([
+    new Promise((resolve, reject) => {
+      const task = uploadBytesResumable(sRef, m.blob, { contentType: m.mimeType });
+      task.on('state_changed', null, reject, resolve);
+    }),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('Storage no responde')), TIEMPO_MAX_STORAGE_MS))
+  ]);
+  return getDownloadURL(sRef);
+}
+
+async function adjuntoSoloMiniatura(m) {
+  const fuente = m.blob || (m.dataUrl ? await (await fetch(m.dataUrl)).blob() : null);
+  const mini = fuente ? await miniaturaBajoLimite(fuente, { comprimir: comprimirJpeg, aDataUrl: blobADataUrl }) : '';
+  if (!mini) return null;
+  return { id: m.id, tipo: 'image', url: mini, thumbUrl: '', mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '', soloMiniatura: true };
+}
+
 async function uploadPendingMediaToStorage(equipo, findingId) {
   const adjuntos = [];
   for (const m of currentMediaItems) {
@@ -1744,20 +1798,33 @@ async function uploadPendingMediaToStorage(equipo, findingId) {
     }
     if (!m.blob) {
       if (m.dataUrl) {
-        adjuntos.push({ id: m.id, tipo: 'image', url: m.dataUrl, thumbUrl: m.thumbDataUrl || m.dataUrl, mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '' });
+        const mini = await adjuntoSoloMiniatura(m).catch(() => null);
+        if (mini) adjuntos.push(mini);
       }
       continue;
     }
+    const cld = cloudinaryHallazgos();
+    if (cloudinaryConfigurado(cld)) {
+      try {
+        const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
+        const url = await subirACloudinary(m.blob, `${m.id}.${ext}`, m.tipo === 'video' ? 'video' : 'image', { cfg: cld });
+        adjuntos.push({
+          id: m.id,
+          tipo: m.tipo,
+          url,
+          // sin Base64: las listas piden w_400 a Cloudinary; el video usa la portada de Cloudinary
+          thumbUrl: m.tipo === 'image' ? url : portadaVideoCloudinary(url),
+          mimeType: m.mimeType,
+          sizeBytes: m.sizeBytes || 0,
+          name: m.name || ''
+        });
+        continue;
+      } catch (cldErr) {
+        console.warn('Cloudinary no disponible, se intenta Storage:', cldErr && cldErr.message);
+      }
+    }
     try {
-      const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
-      const path = `hallazgos_media/${equipo}/${findingId}/${m.id}.${ext}`;
-      const { storage, storageRef, uploadBytesResumable, getDownloadURL } = await cargarStorage();
-      const sRef = storageRef(storage, path);
-      await new Promise((resolve, reject) => {
-        const task = uploadBytesResumable(sRef, m.blob, { contentType: m.mimeType });
-        task.on('state_changed', null, reject, resolve);
-      });
-      const url = await getDownloadURL(sRef);
+      const url = await subirStorageHallazgo(m, equipo, findingId);
       adjuntos.push({
         id: m.id,
         tipo: m.tipo,
@@ -1769,8 +1836,12 @@ async function uploadPendingMediaToStorage(equipo, findingId) {
       });
     } catch (err) {
       console.warn('Error subiendo archivo a storage:', err);
-      if (m.tipo === 'image' && m.dataUrl) {
-        adjuntos.push({ id: m.id, tipo: 'image', url: m.dataUrl, thumbUrl: m.thumbDataUrl || m.dataUrl, mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '' });
+      const mini = m.tipo === 'image' ? await adjuntoSoloMiniatura(m).catch(() => null) : null;
+      if (mini) {
+        adjuntos.push(mini);
+        notifyUser(`No se pudo subir "${m.name || 'la foto'}" a la nube: quedó guardada solo una miniatura (≤ 30 KB).`);
+      } else if (m.tipo === 'image') {
+        notifyUser(`No se pudo guardar la foto "${m.name || ''}".`);
       } else {
         notifyUser(`No se pudo subir el video "${m.name}" a Storage: ${err.message}`);
       }

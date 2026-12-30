@@ -99,6 +99,12 @@ grande con estado de módulo compartido); los cálculos no cambian, solo de arch
 
 ## 6. `hallazgos.js` todavía guarda Base64 en la RTDB cuando falla Storage
 
+> **Hecho en la rama `cloudinary` (2026-12-30).** La web sube primero a Cloudinary (misma
+> cuenta y preset que Terreno); si falla, prueba Storage (con 15 s de tope) y, si tampoco,
+> guarda solo una miniatura ≤ 30 KB con `soloMiniatura: true` y avisa al usuario. Queda
+> pendiente lo de abajo: guardar el original en IndexedDB para subirlo después (hoy, sin
+> nube, el original de una foto subida desde la web se pierde y queda la miniatura).
+
 **Hoy.** En la web, `uploadPendingMediaToStorage` (en `js/hallazgos.js`) sube las fotos a
 Storage, pero si Storage no está disponible (sin red, sin plan, error) agrega el
 `dataUrl` completo (hasta ~140 KB por foto, 960 px) como `url` y `thumbUrl` del
