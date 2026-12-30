@@ -14,7 +14,7 @@ import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-diferido.j
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-28a';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
@@ -2615,6 +2615,20 @@ async function fotoAJpegPdf(src, anchoPx, ratio = 0.75) {
   return canvas.toDataURL('image/jpeg', 0.76);
 }
 
+// Adjuntos de Terreno cuyo original quedó solo en el teléfono que los capturó: si este
+// equipo es ese teléfono, el PDF usa el original (blob:) en vez de la miniatura ≤ 30 KB.
+async function usarOriginalesLocalesPdf(items, campoFuente, campoId) {
+  if (!items.some((it) => it[campoId])) return;
+  try {
+    const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v3');
+    for (const it of items) {
+      if (it[campoId]) it[campoFuente] = await srcCompleto({ id: it[campoId], originalLocal: true, url: it[campoFuente] });
+    }
+  } catch {
+    // sin IndexedDB: queda la miniatura
+  }
+}
+
 async function cargarFotosPdf(items, anchoPx, ratio = 0.75) {
   const out = items.map((it) => ({ caption: it.caption, tone: it.tono, dataUrl: null }));
   let i = 0;
@@ -2652,6 +2666,7 @@ async function generarPdfSeleccion() {
       });
       if (conFotos && conFotos.checked) {
         const tarjetasConFoto = deck.laminas.flatMap((l) => l.tarjetas).filter((t) => t.fotoUrl);
+        await usarOriginalesLocalesPdf(tarjetasConFoto, 'fotoUrl', 'fotoLocalId');
         if (tarjetasConFoto.length) {
           btn.textContent = `Cargando ${tarjetasConFoto.length} foto(s)…`;
           const unicas = Array.from(new Set(tarjetasConFoto.map((t) => t.fotoUrl)));
@@ -2687,6 +2702,7 @@ async function generarPdfSeleccion() {
       if (plan.items.length) {
         btn.textContent = `Cargando ${plan.items.length} foto(s)…`;
         const anchoPx = plan.columnas >= 4 ? 420 : (plan.columnas === 3 ? 560 : 820);
+        await usarOriginalesLocalesPdf(plan.items, 'fuente', 'localId');
         const listas = await cargarFotosPdf(plan.items, anchoPx);
         const fallidas = listas.filter((it) => !it.dataUrl).length;
         const notas = [];

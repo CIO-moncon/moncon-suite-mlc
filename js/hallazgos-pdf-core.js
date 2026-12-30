@@ -13,6 +13,7 @@
 
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
+import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -263,14 +264,24 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
 // miniaturas y una por hallazgo, para que el PDF siga liviano.
 export const MAX_FOTOS_PDF = 48;
 
-/** Fotos (no videos) de un hallazgo: adjuntos primero; si no hay, la foto antigua. */
+/**
+ * Fotos (no videos) de un hallazgo: adjuntos primero; si no hay, la foto antigua.
+ * Original en Cloudinary: el PDF pide un derivado nítido pero liviano (1024 px
+ * JPEG para "grande", 400 px para "chica") en vez de la miniatura. Adjunto cuyo
+ * original quedó solo en el teléfono que lo capturó (originalLocal): lleva
+ * `localId` para que quien arma el PDF use ese original si está en el equipo.
+ */
 export function fotosDeHallazgo(f) {
   const adj = Array.isArray(f && f.adjuntos) ? f.adjuntos : [];
   const fotos = adj
     .filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl) && !/^video\//i.test(String(a.mimeType || '')))
-    .map((a) => ({ grande: a.url || a.thumbUrl, chica: a.thumbUrl || a.url }));
+    .map((a) => ({
+      grande: transformarCloudinary(a.url || a.thumbUrl, TRANSF_PDF),
+      chica: transformarCloudinary(a.thumbUrl || a.url, TRANSF_PDF_CHICA),
+      ...(a.originalLocal === true && a.id ? { localId: String(a.id) } : {})
+    }));
   if (fotos.length) return fotos;
-  return f && f.foto ? [{ grande: f.foto, chica: f.foto }] : [];
+  return f && f.foto ? [{ grande: transformarCloudinary(f.foto, TRANSF_PDF), chica: transformarCloudinary(f.foto, TRANSF_PDF_CHICA) }] : [];
 }
 
 /**
@@ -292,6 +303,7 @@ export function planFotos(lista) {
       items.push({
         id: f.id,
         fuente: columnas >= 4 ? foto.chica : foto.grande,
+        ...(foto.localId ? { localId: foto.localId } : {}),
         caption: `${f.equipo}${f.componente ? ` · ${f.componente}` : ''} · ${fechaCorta(f.fechaDeteccion)}${arr.length > 1 ? ` (${k + 1}/${arr.length})` : ''}`,
         tono: esCerrado(f) ? 'normal' : (TONO_SEV[f.severidad] || 'info')
       });
@@ -427,6 +439,7 @@ export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
           descripcion: String(f.descripcion || 'Sin descripción registrada.').trim(),
           pieAccion,
           fotoUrl: fotos.length ? fotos[0].grande : '',
+          fotoLocalId: fotos.length && fotos[0].localId ? fotos[0].localId : '',
           fotoDataUrl: /** @type {string|null} */ (null)
         };
       });
