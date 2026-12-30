@@ -11,7 +11,7 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-28c';
+} from './rtdb-lectura.js?v=2026-12-30v1';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2026-12-26r42';

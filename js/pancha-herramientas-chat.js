@@ -28,7 +28,7 @@ import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2026-12-26r1
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26d';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-28c';
-import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-28c';
+import { fusionarHallazgos, ESTADO_HALLAZGO_ACTIVO } from './rtdb-lectura-core.js?v=2026-12-30v1';
 
 /** @type {Record<string, string>} */
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

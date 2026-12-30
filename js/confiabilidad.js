@@ -10,7 +10,7 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos
-} from './rtdb-lectura.js?v=2026-12-28c';
+} from './rtdb-lectura.js?v=2026-12-30v1';
 import { chartDisponible } from './vendor-loader.js?v=2026-12-26a';
 import { escapeHtml as esc, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
 import {

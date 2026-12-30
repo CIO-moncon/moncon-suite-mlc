@@ -23,15 +23,16 @@ import {
   debeRevalidar,
   aplicarDeltaResumen,
   marcaMaximaResumen,
-  PAUSA_OCULTA_MS
-} from './rtdb-lectura-core.js?v=2026-12-28c';
+  PAUSA_OCULTA_MS,
+  crearLectorCompartido
+} from './rtdb-lectura-core.js?v=2026-12-30v1';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-28c';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2026-12-30v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 
@@ -128,6 +129,9 @@ export function actualizarAhora() {
  * @param {(valor, info) => void} o.alRecibir  se llama con la copia local y/o la de red
  * @param {(err) => void} [o.alError]
  */
+// Lecturas en vuelo por clave compartidas (rtdb-lectura-core.js: crearLectorCompartido).
+const getCompartido = crearLectorCompartido(get);
+
 export async function leerConCache({ clave, consulta, ttlMs, alRecibir, alError }) {
   let copia = null;
   try { copia = await leerInstantanea(clave); } catch (_) { copia = null; }
@@ -136,7 +140,7 @@ export async function leerConCache({ clave, consulta, ttlMs, alRecibir, alError 
     if (!forzarRed && !debeRevalidar(copia.ts, ttlMs)) return copia.valor;
   }
   try {
-    const snap = await get(consulta);
+    const snap = await getCompartido(clave, consulta, ttlMs);
     const valor = snap.val() || {};
     alRecibir(valor, { fuente: 'red', edadMs: 0 });
     guardarInstantanea(clave, valor).catch(() => {});

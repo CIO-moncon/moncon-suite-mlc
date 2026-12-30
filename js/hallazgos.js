@@ -8,7 +8,7 @@
   }
 import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
-import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-28c';
+import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { generateCorporatePdf, generateHallazgosDeckPdf } from './pdf-report.js?v=2026-12-28e';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';

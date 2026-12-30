@@ -112,3 +112,24 @@ export function marcaMaximaResumen(mapa = {}) {
   });
   return marca;
 }
+
+/**
+ * get() compartido por clave dentro de la página: si dos módulos piden la misma copia
+ * (p. ej. hallazgos.js y el puente de Terreno con rtdb_hallazgos_historico), la segunda
+ * usa la descarga de la primera, esté en vuelo o recién llegada y dentro de la vigencia
+ * (ttlMs), igual que si la hubiera encontrado vigente en IndexedDB. Se comparte el
+ * snapshot; cada llamador arma su propio objeto con snap.val(), como con dos get()
+ * separados. Un error libera la clave para que la próxima lectura vuelva a la red.
+ */
+export function crearLectorCompartido(getFn, ahora = () => Date.now()) {
+  const lecturas = new Map();
+  return function getCompartido(clave, consulta, ttlMs = 0) {
+    const previa = lecturas.get(clave);
+    if (previa && (previa.enVuelo || ahora() - previa.ts < (Number(ttlMs) || 0))) return previa.p;
+    const e = { enVuelo: true, ts: 0, p: null };
+    e.p = Promise.resolve().then(() => getFn(consulta));
+    e.p.then(() => { e.enVuelo = false; e.ts = ahora(); }, () => { if (lecturas.get(clave) === e) lecturas.delete(clave); });
+    lecturas.set(clave, e);
+    return e.p;
+  };
+}

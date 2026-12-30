@@ -9,7 +9,7 @@
 // ============================================================================
 import { db, ref } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-28c';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v1';
 import { normalizeSensorRecord, construirLecturaDynamox, registrosVibracionDynamox } from './dynamox-core.js?v=2026-12-28c';
 import { prepararVistaPreviaIncremental } from './import-incremental.js?v=2026-12-28a';
 import {

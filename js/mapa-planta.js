@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, query, orderByChild, equalTo } from './firebase-config.js';
-import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-28c';
+import { leerConCache, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-30v1';
 import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-29a';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';
@@ -1962,7 +1962,7 @@ function startFirebaseSubscriptions() {
   // Lectura complementaria (no destructiva) para respaldo de criticidad y expediente.
   // historial_informes completo desde la copia local de 6 h (compartida con el portal).
   leerConCache({
-    clave: 'rtdb_historial_completo',
+    clave: 'rtdb_historial_informes',
     consulta: ref(db, PATH_HISTORIAL),
     ttlMs: TTL_LECTURA.historialCompleto,
     alRecibir: (val) => {

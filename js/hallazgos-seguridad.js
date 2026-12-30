@@ -8,7 +8,7 @@
 
 import { db, ref, onValue, set, update, remove } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-29a';
-import { escuchar } from './rtdb-lectura.js?v=2026-12-28c';
+import { escuchar } from './rtdb-lectura.js?v=2026-12-30v1';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-report.js?v=2026-12-28e';

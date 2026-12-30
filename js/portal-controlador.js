@@ -36,7 +36,7 @@ import {
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos,
   unirHistorialOm
-} from './rtdb-lectura.js?v=2026-12-28c';
+} from './rtdb-lectura.js?v=2026-12-30v1';
 import {
   agregadoHistorialValido,
   ultimoInformeDeMh,
