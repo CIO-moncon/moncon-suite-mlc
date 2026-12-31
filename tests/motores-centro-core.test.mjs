@@ -20,7 +20,9 @@ test('esSerieBanda reconoce viscosidad y no el índice de viscosidad', () => {
 });
 
 test('una viscosidad sana ya no deja el aceite «crítico» (antes sí, contra 100)', () => {
-  assert.equal(evaluarAceite360({ RE: VISC }).oilCrit, true); // el error que se corrige
+  // centro-360-core (PanchItA, dictamen, amenazas-pptx) usa la misma banda: ya no sale crítico
+  assert.equal(evaluarAceite360({ RE: VISC }).oilCrit, false);
+  assert.equal(evaluarAceite360({ RE: VISC }).oilWarn, false);
   const r = evaluarAceiteCentro({ RE: VISC });
   assert.equal(r.oilCrit, false);
   assert.equal(r.oilWarn, false);

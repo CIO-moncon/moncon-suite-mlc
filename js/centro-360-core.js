@@ -15,6 +15,7 @@ import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rul
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
+import { evaluarVariableTribologia } from './tribologia-core.js?v=2026-12-31v1';
 import {
   normalizarCodigoEquipo,
   sensoresDynamoxDeEquipo,
@@ -238,7 +239,11 @@ export function limiteDefectoSerie(s, cdEquipo) {
   return 100;
 }
 
-const RE_META_ADITIVO = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i;
+// La viscosidad es una banda alrededor del grado ISO VG, no «más es peor» (2026-12-31,
+// mismo criterio que js/motores-centro-core.js): sin límite numérico caía en 100 y un
+// ISO VG 320 sano salía crítico y mandaba el RUL de aceite y el dictamen.
+const RE_META_ADITIVO = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro|viscosidad|visc)\b/i;
+const RE_VISCOSIDAD = /\b(viscosidad|visc)\b|\bcst\b/i;
 
 /** Ordena las series por frescura y cercanía a su límite (`limiteFn(serie)`). */
 export function enrichAndSortSeries(list, minPoints = 1, limiteFn = (s) => limiteDefectoSerie(s, 7.1)) {
@@ -389,6 +394,15 @@ export function evaluarAceite360(oilComponents = {}, limiteFn = (s) => limiteDef
       const n = parseNum(s.values && s.values[v.key]);
       if (n === null) return;
       const name = String(v.name || '').toLowerCase();
+      if (RE_VISCOSIDAD.test(`${name} ${v.sublabel || ''}`) && !/[ií]ndice/.test(name)) {
+        const ev = evaluarVariableTribologia(v, s.values && s.values[v.key], { meta: comp.meta || {} });
+        if (ev.level >= 2) {
+          if (ev.level === 3) oilCrit = true; else oilWarn = true;
+          const dev = ev.pctDev !== null ? ` (${ev.pctDev > 0 ? '+' : ''}${Math.round(ev.pctDev)} %)` : '';
+          oilSummaryParts.push(`${compShort ? compShort + ' ' : ''}${v.name}=${n}${dev}`);
+        }
+        return;
+      }
       if (RE_META_ADITIVO.test(name)) return;
       const realLim = parseNum(v.limit);
       const lim = realLim && realLim > 0 ? realLim : limiteFn({ source: 'oil', label: v.name, limit: realLim });
