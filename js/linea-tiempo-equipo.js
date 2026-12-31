@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { evaluarVibracionIso, normalizarSeveridadHallazgo, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
-import { obtenerTipoIntervencion, normalizarIntervencion } from './intervenciones-core.js?v=2026-12-30v2';
+import { obtenerTipoIntervencion, normalizarIntervencion } from './intervenciones-core.js?v=2026-12-30v3';
 
 export function fechaIso(raw) {
   const s = String(raw ?? '').trim();

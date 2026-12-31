@@ -24,8 +24,8 @@ import {
   fechaOrdenIso,
   fusionarMedicionTag
 } from './import-actualizacion-core.js?v=2026-12-30v1';
-import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';
-import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v1';
+import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
+import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

@@ -112,7 +112,7 @@ function HallazgosAbiertos() {
     try {
       const d = window.__monconPortalDatos;
       // El generador PPTX (y PptxGenJS) se descarga al pedir la presentación, no al abrir el portal.
-      const { descargarPptxAmenazas } = await import('@legado/amenazas-pptx.js?v=2026-12-30v9');
+      const { descargarPptxAmenazas } = await import('@legado/amenazas-pptx.js?v=2026-12-30v10');
       const { fileName } = await descargarPptxAmenazas({
         hallazgos: d ? d.hallazgos : undefined,
         activos: d ? d.activos : undefined

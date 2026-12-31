@@ -38,8 +38,8 @@ import {
   buscarTablaVerticalAceite,
   fusionarComponenteAceite
 } from './import-actualizacion-core.js?v=2026-12-30v1';
-import { extraerFechasMedicionesAceite, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v2';
-import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v1';
+import { extraerFechasMedicionesAceite, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
+import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import {
   parseLectura,
   parseNum,

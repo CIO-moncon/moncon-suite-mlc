@@ -462,7 +462,7 @@ export function Modales() {
 
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
         <button onClick={() => w.closeModal('newMedModal')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">Cancelar</button>
-        <button onClick={() => w.saveNewMeasurement()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Registrar y reiniciar ciclo</button>
+        <button onClick={() => w.saveNewMeasurement()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white" title="Queda en el historial. El ciclo lo cierra la OM programada en NOTI/CTEC de SAP.">Registrar en historial</button>
       </div>
     </div>
   </div>

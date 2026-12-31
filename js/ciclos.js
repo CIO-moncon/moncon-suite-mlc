@@ -68,7 +68,7 @@ import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leer
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
 import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-30v1';
-import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-30v1';
+import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-30v2';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -465,6 +465,12 @@ function initFirebaseSync() {
     onEditarCiclo: (eq) => openEditModal(eq),
     onVolverA28D: (eq) => quickUpdateCycle(eq, DEFAULT_CYCLE_FALLBACK),
     onAbrirDetalle: (eq) => openEqDetail(eq),
+    // Emergente / medición puntual por puntos: historial + seguimiento opcional, no cierra ciclo
+    onRegistrarEmergente: () => import('./emergente-registro.js?v=2026-12-30v2').then((m) => m.abrirRegistroEmergente({
+      activosMap: activosCriticosMap,
+      sensoresMap: dynamoxSensorsMap,
+      opcionesMh: Object.keys(activosCriticosMap || {}).sort()
+    })).catch((err) => notifyUser('No se pudo abrir el registro de emergente: ' + err.message, 'error')),
     getFechaCorte: () => (document.getElementById('refDateInput') && document.getElementById('refDateInput').value) || todayISO()
   });
   renderAll();

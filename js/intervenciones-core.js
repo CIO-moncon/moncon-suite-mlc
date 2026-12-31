@@ -86,6 +86,19 @@ export const TIPOS_INTERVENCION = Object.freeze([
     tecnicaDefault: 'vibraciones'
   }),
   Object.freeze({
+    // Orden emergente o medición puntual: se miden solo algunos puntos del equipo.
+    // Queda en el historial; NO cierra el ciclo ni reinicia línea base. El
+    // seguimiento (si se pide) usa el mismo conteo de mediciones posteriores.
+    id: 'medicion_emergente',
+    etiqueta: 'Medición emergente / puntual',
+    etiquetaCorta: 'Emergente',
+    icono: 'fa-bolt',
+    tono: 'amber',
+    seguimientoDefault: false,
+    metaDefault: 4,
+    tecnicaDefault: 'vibraciones'
+  }),
+  Object.freeze({
     id: 'otra_intervencion',
     etiqueta: 'Otra intervención técnica',
     etiquetaCorta: 'Intervención',

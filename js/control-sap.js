@@ -2073,6 +2073,9 @@ function renderTable() {
     const actionsCell = editable ? `
       <td class="py-2.5 px-3 text-right whitespace-nowrap">
         <div class="inline-flex items-center gap-1">
+          ${o.tipoOrden === 'EMERGENTE' ? `<button type="button" data-action="registrar-puntos" data-key="${escapeHtml(o.key)}" class="p-1.5 rounded-lg text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40 transition" title="Registrar puntos medidos de esta emergente (historial y seguimiento; no cierra el ciclo)" aria-label="Registrar puntos medidos de la emergente ${escapeHtml(o.numeroOrden || '')}">
+            <i class="fa-solid fa-bolt"></i>
+          </button>` : ''}
           <button type="button" data-action="edit" data-key="${escapeHtml(o.key)}" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition" title="Editar orden completa">
             <i class="fa-solid fa-pen-to-square"></i>
           </button>
@@ -3717,6 +3720,17 @@ async function openWhatsappModal() {
     } else if (action === 'toggle-reprog') {
       const next = !order.reprogramado;
       patchOrderField(key, { reprogramado: next }, 'reprogramacion', `Reprogramado: ${next ? 'SI' : 'NO'}`);
+    } else if (action === 'registrar-puntos') {
+      // Emergente: qué puntos se midieron y si necesitan seguimiento (historial, no cierra el ciclo)
+      import('./emergente-registro.js?v=2026-12-30v2')
+        .then((m) => m.abrirRegistroEmergente({
+          mh: order.tagEquipo,
+          om: order.numeroOrden,
+          fecha: getOrderDateYMD(order) || undefined,
+          area: order.area || '',
+          activosMap: activosCriticosRaw
+        }))
+        .catch((err) => toast('No se pudo abrir el registro de emergente: ' + err.message, 'error'));
     } else if (action === 'edit') {
       openOrderModal(key);
     } else if (action === 'delete') {

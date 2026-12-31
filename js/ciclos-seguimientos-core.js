@@ -12,7 +12,7 @@
 import {
   evaluarIntervencionesEquipo,
   formatearFechaCortaCL
-} from './intervenciones-core.js?v=2026-12-30v2';
+} from './intervenciones-core.js?v=2026-12-30v3';
 
 /** @typedef {'todos' | 'urgentes' | 'ciclo' | 'emergentes' | 'listos'} FiltroTipoSeguimiento */
 

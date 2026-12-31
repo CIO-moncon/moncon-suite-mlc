@@ -21,7 +21,7 @@ import {
   extraerFechasMedicionesAceite,
   evaluarIntervencionesEquipo,
   resumenSeguimientosPlanta
-} from './intervenciones-core.js?v=2026-12-30v2';
+} from './intervenciones-core.js?v=2026-12-30v3';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

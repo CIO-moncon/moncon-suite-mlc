@@ -34,7 +34,7 @@ import {
   enrichAndSortSeries,
   limiteDefectoSerie,
   puntosOrdenados
-} from './centro-360-core.js?v=2026-12-30v4';
+} from './centro-360-core.js?v=2026-12-30v5';
 import { textoRangoRulCorto } from './decision-rul.js?v=2026-12-30v2';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
@@ -42,7 +42,7 @@ import {
   extraerFechasMedicionesVib,
   extraerFechasMedicionesAceite,
   textoCorteReinicio
-} from './intervenciones-core.js?v=2026-12-30v2';
+} from './intervenciones-core.js?v=2026-12-30v3';
 import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v3';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
 import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-30v1';

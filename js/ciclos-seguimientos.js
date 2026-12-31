@@ -18,12 +18,12 @@ import {
   formatearFechaCortaCL,
   extraerFechasMedicionesVib,
   extraerFechasMedicionesAceite
-} from './intervenciones-core.js?v=2026-12-30v2';
+} from './intervenciones-core.js?v=2026-12-30v3';
 import {
   construirPanelSeguimientos,
   formatearWhatsappSeguimientos,
   construirFilasCsvSeguimientos
-} from './ciclos-seguimientos-core.js?v=2026-12-28a';
+} from './ciclos-seguimientos-core.js?v=2026-12-30v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -97,6 +97,7 @@ function escapeCsvCell(val) {
  *   onEditarCiclo?: (mh: string) => void,
  *   onVolverA28D?: (mh: string) => void,
  *   onAbrirDetalle?: (mh: string) => void,
+ *   onRegistrarEmergente?: () => void,
  *   getFechaCorte?: () => string,
  *   cicloBase?: number
  * }} opts
@@ -112,6 +113,7 @@ export function crearControladorSeguimientosCiclos(opts) {
     onEditarCiclo,
     onVolverA28D,
     onAbrirDetalle,
+    onRegistrarEmergente,
     getFechaCorte,
     cicloBase = 28
   } = opts;
@@ -509,6 +511,10 @@ export function crearControladorSeguimientosCiclos(opts) {
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            ${typeof onRegistrarEmergente === 'function' && puedeEditar() ? `<button type="button" id="segBtnEmergente" class="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300" title="Registrar qué puntos se midieron en una orden emergente o medición puntual (no cierra el ciclo)">
+              <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+              <span>Registrar emergente</span>
+            </button>` : ''}
             <button type="button" id="segBtnCopyWa" class="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
               <i class="fa-solid fa-copy" aria-hidden="true"></i>
               <span>Copiar WhatsApp</span>
@@ -550,6 +556,9 @@ export function crearControladorSeguimientosCiclos(opts) {
       ${bloqueEmergentes}
       ${bloqueCiclo}
     `;
+
+    const emgBtn = viewEl.querySelector('#segBtnEmergente');
+    if (emgBtn && typeof onRegistrarEmergente === 'function') emgBtn.addEventListener('click', () => onRegistrarEmergente());
 
     const waBtn = viewEl.querySelector('#segBtnCopyWa');
     if (waBtn) {
