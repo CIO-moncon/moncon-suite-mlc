@@ -48,12 +48,14 @@ test('acciones secundarias en un menú; las que escriben piden rol y Modo edici�
   assert.ok(!c.includes('Control vencido'), 'un cerrado no muestra control vencido');
 });
 
-test('Badge de criticidad con color semántico y texto; estado derivado', () => {
+test('Badge de criticidad con color semántico y texto; «En seguimiento» solo marcado a mano', () => {
   assert.ok(badgeCriticidad({ severidad: 'CRITICA' }).includes(BADGE.error));
   assert.ok(badgeCriticidad({ severidad: 'ALTA' }).includes(BADGE.alto));
   assert.ok(badgeCriticidad({ severidad: 'MEDIA' }).includes(BADGE.warning));
   assert.match(badgeCriticidad({ severidad: 'BAJA' }), />Bajo</);
-  assert.match(badgeEstado({ estado: 'ACTIVO', seguimientos: [{ nota: 'x' }] }), /En seguimiento/);
+  assert.match(badgeEstado({ estado: 'ACTIVO', enSeguimiento: true }), /En seguimiento/);
+  assert.match(badgeEstado({ estado: 'EN_SEGUIMIENTO' }), /En seguimiento/, 'registro antiguo con estado EN_SEGUIMIENTO');
+  assert.match(badgeEstado({ estado: 'ACTIVO', seguimientos: [{ nota: 'x' }] }), />Abierto</, 'ya no se deriva de tener seguimientos');
   assert.match(badgeEstado({ estado: 'CERRADO' }), /Cerrado/);
   assert.deepEqual(textoEdad({ estado: 'ACTIVO', fechaDeteccion: '' }, HOY), { corto: '', largo: '' });
 });

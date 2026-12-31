@@ -15,7 +15,8 @@
 import { fechaCL, numCL, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
-import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h2';
+import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
+import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2026-12-31s2';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -124,9 +125,13 @@ function ultimoSeguimiento(f) {
   return lista.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))[0];
 }
 
-function estadoTexto(f) {
+function estadoTexto(f, hoy) {
   if (esCerrado(f)) return f.fechaResuelto ? `Cerrado ${fechaCorta(f.fechaResuelto)}` : 'Cerrado';
-  return ESTADO_META[estadoVisible(f)].etiqueta;
+  const seg = resumenSeguimiento(f, hoy);
+  if (!seg.activo) return ESTADO_META[estadoVisible(f)].etiqueta;
+  // «En seguimiento» marcado a mano: frecuencia y próximo control (vencido si ya pasó)
+  const prox = seg.proximo ? `\n${seg.control === 'vencido' ? 'Control vencido' : 'Próx. control'} ${fechaCorta(seg.proximo)}` : '';
+  return `En seguimiento · ${seg.frecuenciaTexto}${prox}`;
 }
 
 /** «21 d» abierto / «duró 10 d» cerrado; '—' sin fecha. */
@@ -183,7 +188,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
       f.componente || '—',
       f.area || '—',
       metaCriticidad(f).etiqueta,
-      estadoTexto(f),
+      estadoTexto(f, hoy),
       fechaCorta(f.fechaDeteccion),
       edadTexto(f, hoy)
     ];
@@ -531,10 +536,10 @@ export function construirTarjetaEnriquecida(f, hoy) {
   const fechaDeteccionCL = fechaDeteccionIso ? fechaCorta(fechaDeteccionIso) : 'Sin fecha';
   const fechaResIso = String(f.fechaResuelto || '').slice(0, 10);
   const fechaResueltoCL = /^\d{4}-\d{2}-\d{2}$/.test(fechaResIso) ? fechaCorta(fechaResIso) : '';
-  const rawProx = String(f.proximoSeg || '').slice(0, 10);
-  const proximoSegIso = /^\d{4}-\d{2}-\d{2}$/.test(rawProx) ? rawProx : '';
-  const proximoSegCL = proximoSegIso ? fechaCorta(proximoSegIso) : '';
-  const segVencido = !cerrado && Boolean(proximoSegIso && proximoSegIso <= hoy);
+  // Próximo control y frecuencia: solo para «En seguimiento» (marcado a mano)
+  const seg = resumenSeguimiento(f, hoy);
+  const proximoSegCL = seg.activo && seg.proximo ? fechaCorta(seg.proximo) : '';
+  const segVencido = seg.activo && seg.control === 'vencido';
   const diasAbierto = !cerrado && fechaDeteccionIso ? diasEntreIso(fechaDeteccionIso, hoy) : null;
   const ultSegRaw = ultimoSeguimiento(f);
   const ultimoSeg = ultSegRaw
@@ -611,8 +616,10 @@ export function construirTarjetaEnriquecida(f, hoy) {
     fechaDeteccionIso,
     fechaDeteccionCL,
     diasAbierto,
-    proximoSegCL: '',
-    segVencido: false,
+    proximoSegCL,
+    segVencido,
+    enSeguimiento: seg.activo,
+    frecuenciaTexto: seg.activo ? seg.frecuenciaTexto : '',
     ultimoSeguimiento: ultimoSeg,
     fechaResueltoCL,
     notaCierre,

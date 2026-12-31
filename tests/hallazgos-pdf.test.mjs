@@ -260,7 +260,12 @@ test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, 
   assert.equal(sinPancha.fichas[0].proximoSegCL, '');
 
   const pdfSrc = fs.readFileSync('js/pdf-report.js', 'utf8');
-  assert.doesNotMatch(pdfSrc, /Próx\. control|Próx: |Seg\. vencido \/ hoy|críticos y vencidos/);
+  // Próximo control solo en hallazgos «En seguimiento» (marcados a mano): f.enSeguimiento / t.enSeguimiento
+  assert.doesNotMatch(pdfSrc, /Próx: |Seg\. vencido \/ hoy|críticos y vencidos/);
+  for (const m of pdfSrc.matchAll(/'Próx\. control'/g)) {
+    const antes = pdfSrc.slice(Math.max(0, m.index - 260), m.index);
+    assert.match(antes, /[ft]\.enSeguimiento/, 'Próx. control solo con «En seguimiento»');
+  }
   assert.doesNotMatch(pdfSrc, /PANCHITA|PanchItA/);
   // El título de cada ficha es el equipo MH + componente / punto (como en pantalla); sin rótulo «Título:»
   assert.doesNotMatch(pdfSrc, /`Título: /);
@@ -308,7 +313,7 @@ test('el PDF sigue el mismo orden y agrupación que la pantalla (js/hallazgos-or
     { id: 'cerr-viejo', equipo: 'MH2501', area: 'AREA 51', severidad: 'CRITICA', estado: 'RESUELTO', fechaDeteccion: '2026-10-01', fechaResuelto: '2026-11-01' },
     { id: 'c-nuevo', equipo: 'MH2501', area: 'AREA 51', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-27' },
     { id: 'a-viejo', equipo: 'MH5501', area: 'AREA 55', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-10-02' },
-    { id: 'c-viejo', equipo: 'MH2704', area: 'AREA 52', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-10', seguimientos: [{ fecha: '2026-12-20', nota: 'sigue' }] },
+    { id: 'c-viejo', equipo: 'MH2704', area: 'AREA 52', severidad: 'CRITICA', estado: 'ACTIVO', enSeguimiento: true, freqDias: 7, proximoSeg: '2026-12-27', fechaDeteccion: '2026-12-10', seguimientos: [{ fecha: '2026-12-20', nota: 'sigue' }] },
     { id: 'cerr-reciente', equipo: 'MH5410', area: 'AREA 54', severidad: 'ALTA', estado: 'RESUELTO', fechaDeteccion: '2026-11-21', fechaResuelto: '2026-12-28' }
   ];
   const pantalla = ordenarHallazgos(L, 'prioridad').map((f) => f.id);
@@ -340,6 +345,15 @@ test('el PDF sigue el mismo orden y agrupación que la pantalla (js/hallazgos-or
   assert.equal(f0.titulo, 'MH-2704 · General');
   assert.equal(f0.criticidadToneActual, 'critical');
   assert.equal(f0.estadoEtiqueta, 'En seguimiento');
+  // Marcado a mano: frecuencia y próximo control (vencido: 27-12 < 31-12)
+  assert.equal(f0.frecuenciaTexto, 'cada 7 d');
+  assert.equal(f0.proximoSegCL, '27-12-2026');
+  assert.equal(f0.segVencido, true);
+  assert.equal(corp.sections[1].table.rows[0][4], 'En seguimiento · cada 7 d\nControl vencido 27-12-2026');
+  // «m-nuevo» abierto sin marcar: ni frecuencia ni próximo control en el PDF
+  const abierto = porCrit.fichas.find((f) => f.id === 'm-nuevo');
+  assert.equal(abierto.estadoEtiqueta, 'Abierto');
+  assert.equal(abierto.frecuenciaTexto, '');
   assert.equal(f0.edadTexto, '21 d abierto');
   const cerrada = porCrit.fichas.find((f) => f.id === 'cerr-reciente');
   assert.equal(cerrada.estadoEtiqueta, 'Cerrado');

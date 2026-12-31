@@ -9,9 +9,11 @@
 //
 // Jerarquía pensada para terreno (390 px, sin desplazamiento horizontal):
 //   1. Equipo MH (grande) + área; componente / punto debajo.
-//   2. Criticidad (Badge con color semántico), estado y edad en días.
+//   2. Criticidad (Badge con color semántico), estado, frecuencia si está «En
+//      seguimiento» (marcado a mano: «cada 7 d») y edad en días.
 //   3. Análisis (diagnóstico corto) y recomendación / acción.
-//   4. Pie: detección, próximo control, aviso SAP / OM, responsable, técnica.
+//   4. Pie: detección, próximo control (rojo si está vencido), aviso SAP / OM,
+//      responsable, técnica.
 //   5. Miniatura Cloudinary w_400 con cantidad de fotos.
 //   6. Acciones secundarias en un menú (⋮), no repartidas por la tarjeta.
 // El título es role="heading" y no <h3>: PanchItA ofrece analizar el MH que vea en
@@ -19,7 +21,8 @@
 // Puro: no toca el DOM ni la base. Prueba: tests/hallazgos-vista.test.mjs.
 // ============================================================================
 
-import { metaCriticidad, estadoVisible, ESTADO_META, edadDias, fechaCierreIso, fechaDeteccionIso, estaAbierto } from './hallazgos-orden.js?v=2026-12-31h2';
+import { metaCriticidad, estadoVisible, ESTADO_META, edadDias, fechaCierreIso, fechaDeteccionIso, estaAbierto } from './hallazgos-orden.js?v=2026-12-31h3';
+import { resumenSeguimiento, estadoControl } from './hallazgos-seguimiento.js?v=2026-12-31s2';
 
 /** Clases del Badge de Tremor Raw (Badge.tsx) + «alto» en naranja con el mismo patrón. */
 export const BADGE = Object.freeze({
@@ -110,8 +113,9 @@ export function tarjetaHallazgoHtml(f, ctx) {
   const edad = textoEdad(f, hoy);
   const det = fecha(fechaDeteccionIso(f));
   const cierre = fecha(fechaCierreIso(f));
-  const prox = String(f.proximoSeg || '').slice(0, 10);
-  const vencido = abierto && /^\d{4}-\d{2}-\d{2}$/.test(prox) && prox <= hoy;
+  const seg = resumenSeguimiento(f, hoy);
+  const prox = /^\d{4}-\d{2}-\d{2}$/.test(String(f.proximoSeg || '').slice(0, 10)) ? String(f.proximoSeg).slice(0, 10) : '';
+  const control = abierto ? estadoControl(prox, hoy) : '';
 
   const foto = fotos.length
     ? `<button type="button" data-accion="fotos" class="relative size-[4.5rem] shrink-0 overflow-hidden rounded-md bg-gray-100 ring-1 ring-gray-200 focus-visible:outline-2 focus-visible:outline-blue-500 dark:bg-gray-900 dark:ring-gray-800" aria-label="Ver ${fotos.length === 1 ? 'la foto' : `las ${fotos.length} fotos`} de ${equipo}">
@@ -139,9 +143,11 @@ export function tarjetaHallazgoHtml(f, ctx) {
   const pie = [
     det ? `<span class="inline-flex items-center gap-1"><i class="fa-regular fa-calendar" aria-hidden="true"></i>Detectado ${det}</span>` : '',
     !abierto && cierre ? `<span class="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-400"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Cerrado ${cierre}</span>` : '',
-    abierto && prox ? (vencido
-      ? `<span class="inline-flex items-center gap-1 font-medium text-red-700 dark:text-red-400"><i class="fa-solid fa-bell" aria-hidden="true"></i>Control vencido ${fecha(prox)}</span>`
-      : `<span class="inline-flex items-center gap-1"><i class="fa-solid fa-bell" aria-hidden="true"></i>Próx. control ${fecha(prox)}</span>`) : '',
+    abierto && prox ? (control === 'vencido'
+      ? `<span data-control="vencido" class="inline-flex items-center gap-1 font-medium text-red-700 dark:text-red-400"><i class="fa-solid fa-bell" aria-hidden="true"></i>Control vencido ${fecha(prox)}</span>`
+      : control === 'hoy'
+        ? `<span data-control="hoy" class="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-400"><i class="fa-solid fa-bell" aria-hidden="true"></i>Control hoy ${fecha(prox)}</span>`
+        : `<span data-control="al-dia" class="inline-flex items-center gap-1"><i class="fa-solid fa-bell" aria-hidden="true"></i>Próx. control ${fecha(prox)}</span>`) : '',
     aviso ? `<span class="mono">Aviso ${esc(aviso)}</span>` : '',
     om ? `<span class="mono">OM ${esc(om)}</span>` : '',
     responsable ? `<span class="inline-flex items-center gap-1"><i class="fa-solid fa-user" aria-hidden="true"></i>${esc(responsable)}</span>` : '',
@@ -162,6 +168,7 @@ export function tarjetaHallazgoHtml(f, ctx) {
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
             ${badgeCriticidad(f)}
             ${badgeEstado(f)}
+            ${seg.activo ? `<span class="${BADGE.base} ${BADGE.default}" data-frecuencia="${seg.frecuencia}" title="Seguimiento cada ${seg.frecuencia} día${seg.frecuencia === 1 ? '' : 's'}"><i class="fa-solid fa-repeat" aria-hidden="true"></i><span class="sr-only">Seguimiento cada ${seg.frecuencia} día${seg.frecuencia === 1 ? '' : 's'}</span><span aria-hidden="true">${esc(seg.frecuenciaTexto)}</span></span>` : ''}
             ${abierto && ctx.prioridad ? `<span class="${BADGE.base} ${BADGE.neutral} font-semibold" title="Prioridad de riesgo: ${esc(ctx.prioridad.etiqueta)}" data-prioridad="${esc(ctx.prioridad.codigo)}"><span class="sr-only">Prioridad de riesgo </span>${esc(ctx.prioridad.codigo)}</span>` : ''}
             ${edad.corto ? `<span class="${BADGE.base} ${BADGE.neutral}" title="${esc(edad.largo)}"><i class="fa-regular fa-clock" aria-hidden="true"></i><span class="sr-only">${esc(edad.largo)}</span><span aria-hidden="true">${esc(edad.corto)}</span></span>` : ''}
           </div>
