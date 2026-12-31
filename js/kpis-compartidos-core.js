@@ -19,7 +19,7 @@ import {
   calcularEstadoCiclos,
   resumirKpisCiclos
 } from './ciclos-indice.js?v=2026-12-30v5';
-import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-30v1';
+import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-31v1';
 import { normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 
 /** Fecha de hoy (YYYY-MM-DD) en America/Santiago, la misma que ve el usuario en Ciclos. */

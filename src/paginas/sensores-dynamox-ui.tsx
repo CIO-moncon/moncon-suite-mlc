@@ -28,6 +28,11 @@ function SensoresDynamox() {
         insignias={<>
           <span id="plantaBadge" className={insigniaNeutra}>Mina Los Colorados</span>
           <span className={insigniaNeutra}>DynaLogger · gateway + Terreno</span>
+          <span
+            id="ultimaActualizacionExcelBadge"
+            className={cx(insigniaNeutra, 'hidden mono')}
+            title="Última actualización mediante Excel importado"
+          ></span>
         </>}
         acciones={<>
           <label data-roles="administrador,analista" className={archivo} title="Subir 1 reporte Excel o varios CSV exportados desde Dynamox (.xlsx, .xls, .csv)">

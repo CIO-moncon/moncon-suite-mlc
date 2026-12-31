@@ -8,12 +8,12 @@
 // idSensor preservando área/observaciones previas, y exporta Hoja de Ruta PDF.
 // ============================================================================
 
-import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo } from './firebase-config.js';
+import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
-import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
+import { fechaCL, fechaHoraCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { debounce } from './utils.js?v=2026-12-22f';
@@ -45,12 +45,14 @@ import {
   construirFilasDynamoxDesdeExcel,
   construirLecturaDynamox,
   fechaHoraDescargaIso,
-  esDeOtraPlanta
-} from './dynamox-core.js?v=2026-12-30v1';
+  esDeOtraPlanta,
+  resolverUltimaActualizacionExcel
+} from './dynamox-core.js?v=2026-12-31v1';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';
 const NODE_DYNAMOX_HUELLAS_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxHuellasV2 || 'dynamox_huellas_v2';
+const NODE_IMPORTACIONES = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.importaciones) || 'importaciones';
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
@@ -159,6 +161,8 @@ let sensorsMap = {};
 let sensorsList = [];
 let gatewaysList = [];
 let metaPack = null;
+let historialImportacionesDynamox = [];
+let importacionesConsultadas = false;
 let activeFindingsByMh = {};
 let chartAreaInst = null;
 let chartBatInst = null;
@@ -1114,9 +1118,12 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     // Inventario (batería, gateway, conexión, última descarga): solo lo que cambió.
     // Se compara contra la base recién leída, no contra la copia local.
     const invSnap = await get(ref(db, COLLECTION_PATH));
+    const usuarioImport = (window.MonconAuth && (window.MonconAuth.email || (window.MonconAuth.profile && window.MonconAuth.profile.nombre))) || '';
     const inv = parcheInventarioDynamox(rows, invSnap.val() || {}, {
       gateways: Array.isArray(gateways) ? gateways : [],
       packStats,
+      fileName,
+      usuario: usuarioImport,
       llaveGateway: sanitizeKey
     });
     if (Object.keys(inv.parche).length) {
@@ -1168,6 +1175,7 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
       `${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })} (${res.lotes || 0} lotes, ${skipped} filas inválidas)`
     );
     cargarSensoresDynamox(true);
+    cargarUltimaImportacionDynamox().catch(() => {});
     const prefix = isAutomatic ? 'Carga automática completada' : 'Reporte Dynamox importado';
     toast(`${prefix}: ${textoResumenImportacion({ nuevas: res.escritas || 0, modificadas: res.actualizadas || 0, yaExistian: diff.yaExistian.length + (res.yaExistian || 0) })}. ${textoInv}.`, 'success');
   } catch (err) {
@@ -2108,24 +2116,76 @@ function renderCharts() {
 
 function updateLastPackBadge() {
   const el = document.getElementById('lastPackBadge');
-  if (!el) return;
-  const iso = metaPack && metaPack.updatedAt;
-  if (!iso) {
-    el.classList.add('hidden');
+  const headerEl = document.getElementById('ultimaActualizacionExcelBadge');
+  const info = resolverUltimaActualizacionExcel({
+    metaPack,
+    importaciones: historialImportacionesDynamox,
+    sensores: sensorsList
+  });
+
+  const tooltipPartes = [];
+  if (info && info.archivoNombre) tooltipPartes.push(`Archivo: ${info.archivoNombre}`);
+  if (info && info.usuario) tooltipPartes.push(`Por: ${info.usuario}`);
+  if (info && info.ultimaDescargaIso) tooltipPartes.push(`Última descarga en datos: ${fechaCL(info.ultimaDescargaIso)}`);
+  const tooltip = tooltipPartes.length
+    ? `Última actualización mediante Excel importado · ${tooltipPartes.join(' · ')}`
+    : 'Última actualización mediante Excel importado';
+
+  if (info && info.timestamp) {
+    const texto = fechaHoraCL(info.timestamp);
+    if (headerEl) {
+      headerEl.innerHTML = `<i class="fa-regular fa-clock text-blue-700 dark:text-blue-400" aria-hidden="true"></i><span>Últ. act. Excel: ${escapeHtml(texto)}</span>`;
+      headerEl.title = tooltip;
+      headerEl.classList.remove('hidden');
+    }
+    if (el) {
+      el.innerHTML = `<i class="fa-regular fa-clock text-blue-600 dark:text-blue-400 mr-1" aria-hidden="true"></i>Últ. Excel: ${escapeHtml(texto)}`;
+      el.title = tooltip;
+      el.classList.remove('hidden');
+    }
     return;
   }
-  const dt = new Date(iso);
-  if (isNaN(dt.getTime())) {
-    el.classList.add('hidden');
+
+  if (info && info.ultimaDescargaIso) {
+    const texto = fechaCL(info.ultimaDescargaIso);
+    if (headerEl) {
+      headerEl.innerHTML = `<i class="fa-regular fa-clock text-blue-700 dark:text-blue-400" aria-hidden="true"></i><span>Últ. dato Excel: ${escapeHtml(texto)}</span>`;
+      headerEl.title = tooltip;
+      headerEl.classList.remove('hidden');
+    }
+    if (el) {
+      el.innerHTML = `<i class="fa-regular fa-clock text-blue-600 dark:text-blue-400 mr-1" aria-hidden="true"></i>Últ. dato: ${escapeHtml(texto)}`;
+      el.title = tooltip;
+      el.classList.remove('hidden');
+    }
     return;
   }
-  const dd = String(dt.getDate()).padStart(2, '0');
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  const yy = String(dt.getFullYear()).slice(-2);
-  const hh = String(dt.getHours()).padStart(2, '0');
-  const mi = String(dt.getMinutes()).padStart(2, '0');
-  el.innerHTML = `<i class="fa-regular fa-clock text-blue-600 mr-1"></i>Último pack: ${dd}-${mm}-${yy} ${hh}:${mi}`;
-  el.classList.remove('hidden');
+
+  if (headerEl) {
+    if (importacionesConsultadas) {
+      headerEl.innerHTML = `<i class="fa-regular fa-clock text-blue-700 dark:text-blue-400" aria-hidden="true"></i><span>Últ. act. Excel: Sin registro</span>`;
+      headerEl.title = 'No se encontraron importaciones de Excel registradas para Dynamox';
+      headerEl.classList.remove('hidden');
+    } else {
+      headerEl.classList.add('hidden');
+    }
+  }
+  if (el) {
+    el.classList.add('hidden');
+  }
+}
+
+async function cargarUltimaImportacionDynamox() {
+  try {
+    const q = query(ref(db, NODE_IMPORTACIONES), orderByChild('modulo'), equalTo('dynamox'), limitToLast(15));
+    const snap = await get(q);
+    historialImportacionesDynamox = snap.exists() ? Object.values(snap.val() || {}) : [];
+  } catch (err) {
+    console.warn('No se pudo leer el historial de importaciones Dynamox:', err);
+  } finally {
+    importacionesConsultadas = true;
+    updateLastPackBadge();
+  }
 }
 
 function renderGapModalList() {
@@ -2273,6 +2333,7 @@ function subscribeToFirebase() {
   // Inventario con copia local de 15 min compartida con Ciclos (antes: onValue al nodo
   // completo en cada visita). Tras cada escritura de esta página se vuelve a leer.
   cargarSensoresDynamox(false);
+  cargarUltimaImportacionDynamox().catch(() => {});
 
   // Suscripción de solo lectura a hallazgos activos para cruce por MH.
   // #12: solo estado == ACTIVO (índice "estado" ya publicado), no el nodo completo.
@@ -2655,6 +2716,16 @@ async function exportInformeTecnicoPdf() {
       meta: [
         { label: 'Fecha de emisión', value: stamp },
         { label: 'Equipos MH monitoreados', value: String(uniqueTags) },
+        ...(() => {
+          const infoAct = resolverUltimaActualizacionExcel({
+            metaPack,
+            importaciones: historialImportacionesDynamox,
+            sensores: sensorsList
+          });
+          return infoAct && infoAct.timestamp
+            ? [{ label: 'Últ. actualización Excel', value: fechaHoraCL(infoAct.timestamp) }]
+            : [];
+        })(),
         { label: 'Avance planta (vs. ciclos)', value: ciclosTotal ? `${avancePct}% aprox. (${ciclosConDynamox} de ${ciclosTotal} equipos MH en ciclos con Dynamox)` : `${uniqueTags} equipos MH`, wide: true }
       ],
       kpis: [

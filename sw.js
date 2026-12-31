@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-31r141';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r142';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -41,7 +41,7 @@ const APP_SHELL_URLS = [
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
-  './js/tremor/sensores-dynamox-ui.js?v=2026-12-27t1',
+  './js/tremor/sensores-dynamox-ui.js?v=2026-12-31t1',
   './js/tremor/tremor-DG91-JHP.js',
   './js/tremor/usuarios-ui.js?v=2026-12-27t1',
   './js/aceite-cambios-sap-core.js?v=2026-12-31m1',
@@ -76,7 +76,7 @@ const APP_SHELL_URLS = [
   './js/dynamox-prueba-ejemplo.js?v=2026-12-22a',
   './js/dynamox-prueba.js?v=2026-12-30v4',
   './js/dynamox-tendencias-core.js?v=2026-12-30v1',
-  './js/dynamox.js?v=2026-12-31v2',
+  './js/dynamox.js?v=2026-12-31v3',
   './js/emergente-registro-core.js?v=2026-12-30v1',
   './js/emergente-registro.js?v=2026-12-30v2',
   './js/espectros-frecuencias.js?v=2026-12-18a',
@@ -222,7 +222,7 @@ const APP_SHELL_URLS = [
   './js/import-incremental-core.js?v=2026-12-28c',
   './js/ciclos-indice.js?v=2026-12-30v5',
   './js/faenas/mlc-equipos.js?v=2026-12-22g',
-  './js/dynamox-core.js?v=2026-12-30v1',
+  './js/dynamox-core.js?v=2026-12-31v1',
   './js/fechas-excel.js?v=2026-12-26by',
   // Helpers de reportes (WhatsApp y PDF), puros y compartidos por varios módulos
   './js/wa-texto.js?v=2026-12-26c',

@@ -32,7 +32,7 @@ import {
   sensoresDynamoxDeEquipo,
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
-} from './dynamox-core.js?v=2026-12-30v1';
+} from './dynamox-core.js?v=2026-12-31v1';
 
 // Texto de gráficos según el tema: gris oscuro en claro, casi blanco en oscuro.
 function coTextoGrafico() {

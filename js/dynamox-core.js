@@ -793,6 +793,8 @@ function valorComparable(v) {
  * @param {object} [o]
  * @param {Array}  [o.gateways]  gateways del pack
  * @param {object} [o.packStats]
+ * @param {string} [o.fileName]  nombre del Excel o pack importado
+ * @param {string} [o.usuario]   usuario que realiza la importación
  * @param {number} [o.ahora]
  * @param {(raw:string)=>string} [o.llaveGateway]
  * @returns {{ parche: object, nuevos: number, conCambios: number, sinCambios: number, gatewaysCambiados: number }}
@@ -866,9 +868,166 @@ export function parcheInventarioDynamox(filas = [], actual = {}, o = {}) {
   });
 
   const st = o.packStats;
-  const metaActual = (actual && actual._meta_pack) || {};
-  if (st && typeof st.skippedUnsensorized === 'number' && st.skippedUnsensorized !== metaActual.unsensorizedCount) {
+  const metaActual = (actual && actual._meta_pack && typeof actual._meta_pack === 'object') ? actual._meta_pack : {};
+  if (valorConDato(o.fileName)) {
+    const nextMeta = {
+      ...metaActual,
+      updatedAt: new Date(ahora).toISOString(),
+      archivoNombre: String(o.fileName).trim()
+    };
+    if (valorConDato(o.usuario)) nextMeta.usuario = String(o.usuario).trim();
+    if (st && typeof st.skippedUnsensorized === 'number') {
+      nextMeta.unsensorizedCount = st.skippedUnsensorized;
+    }
+    parche._meta_pack = nextMeta;
+  } else if (st && typeof st.skippedUnsensorized === 'number' && st.skippedUnsensorized !== metaActual.unsensorizedCount) {
     parche._meta_pack = { unsensorizedCount: st.skippedUnsensorized, updatedAt: new Date(ahora).toISOString() };
   }
   return { parche, nuevos, conCambios, sinCambios, gatewaysCambiados };
+}
+
+const MIN_TIMESTAMP_MS = 946684800000; // 2000-01-01T00:00:00.000Z
+const VENTANA_MISMA_CARGA_MS = 60 * 1000;
+
+/**
+ * Convierte número/string numérico/ISO a timestamp en ms (>= año 2000), o null.
+ * @param {unknown} valor
+ * @returns {number | null}
+ */
+function parsearTimestampMs(valor) {
+  if (typeof valor === 'number') {
+    return Number.isFinite(valor) && valor >= MIN_TIMESTAMP_MS ? valor : null;
+  }
+  if (typeof valor !== 'string') return null;
+  const s = valor.trim();
+  if (!s) return null;
+  if (/^\d{10,15}$/.test(s)) {
+    const n = Number(s);
+    return Number.isFinite(n) && n >= MIN_TIMESTAMP_MS ? n : null;
+  }
+  const ms = Date.parse(s);
+  return Number.isFinite(ms) && ms >= MIN_TIMESTAMP_MS ? ms : null;
+}
+
+/**
+ * Convierte un array u objeto mapa en arreglo de objetos (opcionalmente ignorando claves internas `_`).
+ * @param {unknown} coleccion
+ * @param {boolean} [ignorarInternas]
+ * @returns {Array<Record<string, any>>}
+ */
+function listaRegistros(coleccion, ignorarInternas = false) {
+  if (Array.isArray(coleccion)) {
+    return coleccion.filter((x) => x && typeof x === 'object');
+  }
+  if (coleccion && typeof coleccion === 'object') {
+    return Object.entries(coleccion)
+      .filter(([k, v]) => (!ignorarInternas || !k.startsWith('_')) && v && typeof v === 'object')
+      .map(([, v]) => v);
+  }
+  return [];
+}
+
+/**
+ * Resuelve la última fecha de actualización mediante Excel importado para `sensores-dynamox.html`.
+ * @param {object} [o]
+ * @param {Record<string, any> | null} [o.metaPack]
+ * @param {Array<Record<string, any>> | Record<string, any> | null} [o.importaciones]
+ * @param {Array<Record<string, any>> | Record<string, any> | null} [o.sensores]
+ * @returns {{ timestamp: number | null, archivoNombre: string, usuario: string, ultimaDescargaIso: string, fuente: 'meta_pack' | 'importaciones' | 'sensores' | 'descarga' } | null}
+ */
+export function resolverUltimaActualizacionExcel(o = {}) {
+  const sensoresArr = listaRegistros(o.sensores, true);
+  let ultimaDescargaIso = '';
+  for (const s of sensoresArr) {
+    const f = String(s.fechaUltimaDescarga || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f) && f > ultimaDescargaIso) {
+      ultimaDescargaIso = f;
+    }
+  }
+
+  /** @type {{ timestamp: number, archivoNombre: string, usuario: string, fuente: 'meta_pack' | 'importaciones' } | null} */
+  let candMeta = null;
+  if (o.metaPack && typeof o.metaPack === 'object') {
+    const ts = parsearTimestampMs(o.metaPack.updatedAt);
+    if (ts !== null) {
+      candMeta = {
+        timestamp: ts,
+        archivoNombre: String(o.metaPack.archivoNombre || '').trim(),
+        usuario: String(o.metaPack.usuario || '').trim(),
+        fuente: 'meta_pack'
+      };
+    }
+  }
+
+  /** @type {{ timestamp: number, archivoNombre: string, usuario: string, fuente: 'meta_pack' | 'importaciones' } | null} */
+  let candImp = null;
+  const impArr = listaRegistros(o.importaciones, false);
+  for (const item of impArr) {
+    if (item.deshecha) continue;
+    if (String(item.modulo || 'dynamox') !== 'dynamox') continue;
+    const nombre = String(item.archivoNombre || item.fileName || '').trim();
+    if (/tendencias\s+dynamox/i.test(nombre) || /^chart(?:\s*\(\d+\))?\.csv$/i.test(nombre)) continue;
+    const ts = parsearTimestampMs(item.cuando);
+    if (ts === null) continue;
+    if (!candImp || ts > candImp.timestamp) {
+      candImp = {
+        timestamp: ts,
+        archivoNombre: nombre,
+        usuario: String(item.usuario || '').trim(),
+        fuente: 'importaciones'
+      };
+    }
+  }
+
+  /** @type {{ timestamp: number, archivoNombre: string, usuario: string, fuente: 'meta_pack' | 'importaciones' | 'sensores' } | null} */
+  let elegido = null;
+  if (candMeta && candImp) {
+    const ganador = candMeta.timestamp >= candImp.timestamp ? candMeta : candImp;
+    const otro = ganador === candMeta ? candImp : candMeta;
+    const mismaCarga = Math.abs(candMeta.timestamp - candImp.timestamp) <= VENTANA_MISMA_CARGA_MS;
+    elegido = {
+      timestamp: ganador.timestamp,
+      archivoNombre: ganador.archivoNombre || (mismaCarga ? otro.archivoNombre : ''),
+      usuario: ganador.usuario || (mismaCarga ? otro.usuario : ''),
+      fuente: ganador.fuente
+    };
+  } else {
+    elegido = candMeta || candImp;
+  }
+
+  if (!elegido) {
+    let maxTs = null;
+    let maxUsuario = '';
+    for (const s of sensoresArr) {
+      const ts = parsearTimestampMs(s.updatedAt ?? s.actualizadoEn);
+      if (ts !== null && (maxTs === null || ts > maxTs)) {
+        maxTs = ts;
+        maxUsuario = String(s.updatedBy || s.actualizadoPor || '').trim();
+      }
+    }
+    if (maxTs !== null) {
+      elegido = {
+        timestamp: maxTs,
+        archivoNombre: '',
+        usuario: maxUsuario,
+        fuente: 'sensores'
+      };
+    }
+  }
+
+  if (!elegido) {
+    if (!ultimaDescargaIso) return null;
+    return {
+      timestamp: null,
+      archivoNombre: '',
+      usuario: '',
+      ultimaDescargaIso,
+      fuente: 'descarga'
+    };
+  }
+
+  return {
+    ...elegido,
+    ultimaDescargaIso
+  };
 }

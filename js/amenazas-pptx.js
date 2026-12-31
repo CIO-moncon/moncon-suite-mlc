@@ -45,7 +45,7 @@ import {
 } from './intervenciones-core.js?v=2026-12-30v3';
 import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v3';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
-import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-30v1';
+import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-31v1';
 
 const FUENTE = 'Arial';
 const CPF = {
