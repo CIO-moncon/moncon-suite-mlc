@@ -54,6 +54,10 @@
     "js/umbrales-norma.js",
     "js/formato-cl.js",
     "js/wa-texto.js",
-    "js/pancha-herramientas-chat.js"
+    "js/pancha-herramientas-chat.js",
+    "js/estadistica-robusta-core.js",
+    "js/rul-robusto-core.js",
+    "js/aceite-tendencias-core.js",
+    "js/vibracion-global-core.js"
   ]
 }
