@@ -7,6 +7,7 @@
 /* eslint-disable */
 import { cx } from '../components/tremor/utils/cx';
 import { campo, campoSelect } from '../ui/comunes';
+import { Button } from '../components/tremor/Button';
 
 const w = window as any;
 
@@ -31,6 +32,83 @@ function Kpi({ id, filtro, etiqueta, icono, valorClase = 'text-gray-900 dark:tex
       </span>
       <span className={cx('mp-tabular text-xl font-semibold', valorClase)}><span id={id}>—</span>{sufijo ? <span className="text-sm font-medium">{sufijo}</span> : null}</span>
     </button>
+  );
+}
+
+// Estado del hallazgo y plan de control (formulario). «En seguimiento» se marca a mano
+// y pide el plan: cada N días (botones rápidos o valor libre), primer control y fechas
+// puntuales opcionales; js/hallazgos.js calcula los próximos controles
+// (js/hallazgos-seguimiento.js) y llena #fPlanResumen y #fSegFechasLista.
+const FREQ_RAPIDA = [1, 3, 7, 14, 28];
+const BTN_FREQ = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-900 sm:min-h-9 aria-pressed:border-blue-500 aria-pressed:bg-blue-50 aria-pressed:text-blue-800 dark:aria-pressed:border-blue-500 dark:aria-pressed:bg-blue-400/10 dark:aria-pressed:text-blue-300';
+const ETQ = 'block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1';
+const AYUDA = 'mt-1 text-xs text-gray-600 dark:text-gray-400';
+const CAMPO_F = cx(campo, 'min-h-11 text-xs sm:min-h-9 sm:text-xs mono');
+
+function PlanControl() {
+  return (
+    <fieldset id="fPlanControl" data-estado="abierto" className="sm:col-span-3 min-w-0 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900/50">
+      <legend className="px-1 text-xs font-semibold text-gray-900 dark:text-gray-50">Estado y plan de control</legend>
+      <input type="hidden" id="fEstadoHallazgo" defaultValue="abierto" />
+      <div role="group" aria-label="Estado del hallazgo" className="flex w-full gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900">
+        <button type="button" data-estado-hallazgo="abierto" aria-pressed="true" onClick={() => w.setEstadoHallazgo('abierto')} className={SEG}>Abierto</button>
+        <button type="button" data-estado-hallazgo="seguimiento" aria-pressed="false" onClick={() => w.setEstadoHallazgo('seguimiento')} className={SEG}><i className="fa-solid fa-repeat mr-1" aria-hidden="true"></i>En seguimiento</button>
+        <button type="button" data-estado-hallazgo="cerrado" aria-pressed="false" onClick={() => w.setEstadoHallazgo('cerrado')} className={SEG}>Cerrado</button>
+      </div>
+      <p id="fEstadoAyuda" className="text-xs text-gray-600 dark:text-gray-400">Abierto: se controla con la frecuencia de Ciclos. Marca «En seguimiento» para fijar los días de control.</p>
+
+      <div id="fPlanFrecuencia" className="space-y-1">
+        <span id="fFreqEtiqueta" className={ETQ}>Frecuencia de control (días)</span>
+        <div role="group" aria-labelledby="fFreqEtiqueta" className="flex flex-wrap items-center gap-1.5">
+          {FREQ_RAPIDA.map((d) => (
+            <button key={d} type="button" data-freq-rapida={d} aria-pressed="false" onClick={() => w.setFollowFreq(d)} className={BTN_FREQ} aria-label={`Cada ${d} día${d === 1 ? '' : 's'}`}>{d} d</button>
+          ))}
+          <label htmlFor="fFreqDias" className="ml-1 text-xs text-gray-600 dark:text-gray-400">Otro</label>
+          <input type="number" id="fFreqDias" inputMode="numeric" defaultValue="7" min="1" max="365" ref={(el: any) => { if (el) { el.onchange = function () { w.recalcNextFollowup(); }; el.oninput = function () { w.recalcNextFollowup(); }; } }} className={cx(CAMPO_F, 'w-20')} />
+          <span className="text-xs text-gray-600 dark:text-gray-400">días</span>
+        </div>
+        <p className={AYUDA}>{' '}
+          Sugerido: crítica <span id="freqHintCritica">3</span> d · alta <span id="freqHintAlta">7</span> d · media <span id="freqHintMedia">15</span> d. La misma frecuencia va a Control de Ciclos.
+          {' '}<button type="button" onClick={() => w.openFreqConfigModal()} className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline dark:text-blue-400 sm:min-h-0">Configurar</button>
+        </p>
+      </div>
+
+      <div id="fPlanSeguimiento" className="hidden grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="fSegInicio" className={ETQ}>Primer control (opcional)</label>
+          <input type="date" id="fSegInicio" ref={(el: any) => { if (el) el.onchange = function () { w.recalcNextFollowup(); }; }} className={CAMPO_F} />
+          <p className={AYUDA}>Sin fecha: hoy + la frecuencia.</p>
+        </div>
+        <div>
+          <label htmlFor="fSegFechaNueva" className={ETQ}>Fechas puntuales (opcional)</label>
+          <div className="flex gap-1.5">
+            <input type="date" id="fSegFechaNueva" className={CAMPO_F} />
+            <Button type="button" variant="secondary" onClick={() => w.agregarFechaPlan()} className="min-h-11 shrink-0 text-xs sm:min-h-9">Agregar</Button>
+          </div>
+          <ul id="fSegFechasLista" aria-label="Fechas puntuales de control" className="mt-1.5 flex flex-wrap gap-1.5"></ul>
+          <p className={AYUDA}>Se controlan esas fechas; después sigue la frecuencia.</p>
+        </div>
+      </div>
+
+      <div id="fPlanProximo" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="fProximoSeg" className={ETQ}>Próximo control *</label>
+          <input type="date" id="fProximoSeg" ref={(el: any) => { if (el) el.onchange = function () { w.renderPlanResumen(); }; }} className={cx(CAMPO_F, 'font-semibold')} />
+        </div>
+        <div id="fPlanResumen" aria-live="polite" className="text-xs text-gray-700 dark:text-gray-300"></div>
+      </div>
+
+      <div id="fPlanCierre" className="hidden grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <label htmlFor="fFechaCierre" className={ETQ}>Fecha de cierre *</label>
+          <input type="date" id="fFechaCierre" className={CAMPO_F} />
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="fNotaCierre" className={ETQ}>Nota de cierre</label>
+          <input type="text" id="fNotaCierre" placeholder="Ej: Rodamiento cambiado, vibración normalizada" className={cx(campo, 'min-h-11 text-xs sm:min-h-9 sm:text-xs')} />
+        </div>
+      </div>
+    </fieldset>
   );
 }
 
@@ -465,25 +543,7 @@ export function Modales() {
           <input type="date" id="fFechaDeteccion" aria-label="Fecha de detección" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 mono focus:outline-hidden focus:border-blue-500" />
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Frecuencia seguimiento (días)</label>
-          <div className="flex flex-wrap gap-1.5">
-            <input type="number" id="fFreqDias" aria-label="Frecuencia de seguimiento en días" defaultValue="7" min="1" max="180" ref={(el: any) => { if (el) el.onchange = function (this: any) { w.recalcNextFollowup(); }; }} className="w-16 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2 py-2 text-xs text-gray-900 dark:text-gray-50 mono focus:outline-hidden focus:border-blue-500" />
-            <button type="button" onClick={() => w.setFollowFreq(3)} className="px-1.5 py-1 rounded-sm bg-gray-100 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs text-gray-600 dark:text-gray-400">3D</button>
-            <button type="button" onClick={() => w.setFollowFreq(7)} className="px-1.5 py-1 rounded-sm bg-gray-100 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs text-gray-600 dark:text-gray-400">7D</button>
-            <button type="button" onClick={() => w.setFollowFreq(15)} className="px-1.5 py-1 rounded-sm bg-gray-100 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs text-gray-600 dark:text-gray-400">15D</button>
-            <button type="button" onClick={() => w.setFollowFreq(30)} className="px-1.5 py-1 rounded-sm bg-gray-100 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs text-gray-600 dark:text-gray-400">30D</button>
-          </div>
-          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{' '}
-            Sugerido: crítica <span id="freqHintCritica">3</span>D · Alta <span id="freqHintAlta">7</span>D · Media <span id="freqHintMedia">15</span>D.
-            {' '}<button type="button" onClick={() => w.openFreqConfigModal()} className="text-sky-700 dark:text-sky-400 font-semibold hover:underline">Configurar</button>
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Próximo seguimiento *</label>
-          <input type="date" id="fProximoSeg" aria-label="Próximo seguimiento" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-amber-700 dark:text-amber-400 font-semibold mono focus:outline-hidden focus:border-blue-500" />
-        </div>
+        <PlanControl />
 
         <div>
           <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Modo de falla (ISO 14224)</label>

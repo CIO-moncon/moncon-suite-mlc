@@ -131,6 +131,8 @@ jobs:
         run: node tests/e2e/tema-antiguo.mjs
       - name: Hallazgos ordena por prioridad y recuerda orden y agrupación (URL y localStorage)
         run: node tests/e2e/hallazgos-orden.mjs
+      - name: Hallazgos «En seguimiento» se marca a mano con su plan de control (formulario, tarjeta, KPI)
+        run: node tests/e2e/hallazgos-seguimiento.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

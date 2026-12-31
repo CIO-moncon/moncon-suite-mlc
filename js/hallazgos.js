@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-31v1';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v2';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-31v2';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-31v3';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
@@ -26,8 +26,9 @@ import { hashCortoDeterminista, textoResumenImportacion } from './import-increme
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
-import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h3';
-import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h2';
+import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h4';
+import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
+import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN } from './hallazgos-seguimiento.js?v=2026-12-31s2';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -604,7 +605,9 @@ function auditFindingEvents(events) {
     const r = ev.nuevo || ev.previo;
     const entidad = `${r.id} · ${r.equipo || ''}`;
     let detalle = String(r.descripcion || '');
-    if (ev.tipo === 'modificar' && ev.previo.estado !== ev.nuevo.estado) {
+    if (ev.tipo === 'modificar' && estadoVisible(ev.previo) !== estadoVisible(ev.nuevo)) {
+      detalle = `Estado ${ESTADO_META[estadoVisible(ev.previo)].etiqueta} → ${ESTADO_META[estadoVisible(ev.nuevo)].etiqueta}`;
+    } else if (ev.tipo === 'modificar' && ev.previo.estado !== ev.nuevo.estado) {
       detalle = `Estado ${ev.previo.estado || '—'} → ${ev.nuevo.estado || '—'}`;
     }
     window.MonconAudit.log('hallazgos', ev.tipo, entidad, detalle);
@@ -875,9 +878,16 @@ function openFindingDetail(id) {
     : (f.severidad === 'ALTA'
       ? '<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 border border-amber-300 text-[10px] font-bold">🟠 ALTA</span>'
       : '<span class="mp-chip mp-chip--caution text-[10px]">MEDIA</span>');
-  const estadoBadge = f.estado === 'ACTIVO'
-    ? '<span class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ACTIVO</span>'
-    : '<span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">RESUELTO</span>';
+  // Estado visible: Abierto / En seguimiento (marcado a mano) / Cerrado
+  const hoyDet = document.getElementById('todayRefInput').value || todayISO();
+  const abiertoDet = esHallazgoAbierto(f);
+  const seg = resumenSeguimiento(f, hoyDet);
+  const ctrlDet = abiertoDet ? estadoControl(f.proximoSeg, hoyDet) : '';
+  const estadoBadge = !abiertoDet
+    ? '<span class="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">CERRADO</span>'
+    : (seg.activo
+      ? `<span data-estado="seguimiento" class="px-2 py-0.5 rounded-sm bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">EN SEGUIMIENTO · ${escapeHtml(seg.frecuenciaTexto)}</span>`
+      : '<span data-estado="abierto" class="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ABIERTO</span>');
 
   const seguimientos = getSeguimientos(f).slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   const seguimientosHtml = seguimientos.length
@@ -913,7 +923,7 @@ function openFindingDetail(id) {
     photoHtml = `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin fotos ni videos adjuntos</div>`;
   }
 
-  const actions = f.estado === 'ACTIVO'
+  const actions = abiertoDet
     ? `
       <button onclick="postponeFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold"><i class="fa-solid fa-forward-step mr-1"></i>+${freq}d</button>
       <button onclick="followupFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold"><i class="fa-solid fa-notes-medical mr-1"></i>Seguimiento</button>
@@ -943,12 +953,12 @@ function openFindingDetail(id) {
         <div class="text-sm font-extrabold text-sky-700 mono">${escapeHtml(fechaDetCL)}</div>
         <div class="text-[9px] uppercase font-semibold text-sky-700/80">Detección</div>
       </div>
-      <div class="rounded-lg bg-purple-50 border border-purple-200 py-2">
-        <div class="text-sm font-extrabold text-purple-700 mono">${escapeHtml(proxSegCL)}</div>
-        <div class="text-[9px] uppercase font-semibold text-purple-700/80">Próximo control</div>
+      <div data-control="${ctrlDet}" class="rounded-lg ${ctrlDet === 'vencido' ? 'bg-red-50 border-red-200' : 'bg-purple-50 border-purple-200'} border py-2">
+        <div class="text-sm font-extrabold ${ctrlDet === 'vencido' ? 'text-red-700' : 'text-purple-700'} mono">${escapeHtml(proxSegCL)}</div>
+        <div class="text-[9px] uppercase font-semibold ${ctrlDet === 'vencido' ? 'text-red-700' : 'text-purple-700/80'}">${ctrlDet === 'vencido' ? 'Control vencido' : 'Próximo control'}</div>
       </div>
       <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
-        <div class="text-sm font-extrabold text-slate-700 mono">${freq} días</div>
+        <div class="text-sm font-extrabold text-slate-700 mono">cada ${freq} d</div>
         <div class="text-[9px] uppercase font-semibold text-slate-500">Frecuencia</div>
       </div>
       <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
@@ -982,6 +992,11 @@ function openFindingDetail(id) {
         </div>
       </div>
     ` : ''}
+
+    ${seg.activo && seg.proximos.length ? `<div data-plan-seguimiento>
+      <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Plan de seguimiento · ${escapeHtml(seg.frecuenciaTexto)}</h4>
+      <p class="text-xs text-slate-700 dark:text-slate-300">Próximos controles: <span class="mono font-semibold">${seg.proximos.map((d) => escapeHtml(fechaCL(d, d))).join(' · ')}</span>${seg.fechas.length ? ` <span class="text-slate-500">(${seg.fechas.length} fecha${seg.fechas.length === 1 ? '' : 's'} puntual${seg.fechas.length === 1 ? '' : 'es'})</span>` : ''}</p>
+    </div>` : ''}
 
     <div>
       <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Memoria de seguimiento (${seguimientos.length})</h4>
@@ -1568,6 +1583,7 @@ function openNewFindingModal() {
   document.getElementById('fAviso').value = '';
   document.getElementById('fFechaDeteccion').value = todayStr;
   document.getElementById('fFreqDias').value = freqSugerida('ALTA');
+  cargarPlanEnFormulario(null, todayStr);
   recalcNextFollowup();
   document.getElementById('fDescripcion').value = '';
   document.getElementById('fAccion').value = '';
@@ -1624,6 +1640,7 @@ function openEditFindingModal(id) {
   document.getElementById('fFechaDeteccion').value = item.fechaDeteccion;
   document.getElementById('fFreqDias').value = item.freqDias || 7;
   document.getElementById('fProximoSeg').value = item.proximoSeg || '';
+  cargarPlanEnFormulario(item, document.getElementById('todayRefInput').value || todayISO());
   document.getElementById('fDescripcion').value = item.descripcion;
   document.getElementById('fAccion').value = item.accion || '';
   if (document.getElementById('fModoFalla')) document.getElementById('fModoFalla').value = item.modoFalla || '';
@@ -1647,10 +1664,126 @@ function applySeveritySuggestion() {
   document.getElementById('fFreqDias').value = freqSugerida(sev);
   recalcNextFollowup();
 }
+
+// ---------------------------------------------------------------------------
+// Estado del hallazgo y plan de control (formulario, src/paginas/hallazgos-secciones.tsx
+// › PlanControl). «En seguimiento» se marca a mano; el cálculo vive en
+// js/hallazgos-seguimiento.js.
+// ---------------------------------------------------------------------------
+let planFechasForm = [];
+
+function estadoHallazgoForm() {
+  const v = (document.getElementById('fEstadoHallazgo') || {}).value;
+  return v === 'seguimiento' || v === 'cerrado' ? v : 'abierto';
+}
+
+function frecuenciaForm() {
+  return normalizarFrecuencia(document.getElementById('fFreqDias').value);
+}
+
+function planForm() {
+  return {
+    frecuencia: frecuenciaForm(),
+    inicio: isoValido((document.getElementById('fSegInicio') || {}).value),
+    fechas: normalizarFechasPlan(planFechasForm)
+  };
+}
+
+function cargarPlanEnFormulario(item, hoy) {
+  const plan = item ? planDeHallazgo(item) : { inicio: '', fechas: [] };
+  planFechasForm = plan.fechas.slice();
+  const ini = document.getElementById('fSegInicio');
+  if (ini) ini.value = plan.inicio || '';
+  const nueva = document.getElementById('fSegFechaNueva');
+  if (nueva) nueva.value = '';
+  const fc = document.getElementById('fFechaCierre');
+  if (fc) fc.value = (item && isoValido(item.fechaResuelto)) || hoy;
+  const nc = document.getElementById('fNotaCierre');
+  if (nc) nc.value = (item && item.notaCierre) || '';
+  setEstadoHallazgo(estadoFormulario(item), { sinRecalcular: true });
+}
+
+function setEstadoHallazgo(estado, op = {}) {
+  const e = estado === 'seguimiento' || estado === 'cerrado' ? estado : 'abierto';
+  const input = document.getElementById('fEstadoHallazgo');
+  if (!input) return;
+  const previo = input.value;
+  input.value = e;
+  const caja = document.getElementById('fPlanControl');
+  if (caja) caja.setAttribute('data-estado', e);
+  document.querySelectorAll('[data-estado-hallazgo]').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-estado-hallazgo') === e)));
+  const mostrar = (id, si) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !si); };
+  mostrar('fPlanSeguimiento', e === 'seguimiento');
+  mostrar('fPlanCierre', e === 'cerrado');
+  mostrar('fPlanProximo', e !== 'cerrado');
+  mostrar('fPlanFrecuencia', e !== 'cerrado');
+  const ayuda = document.getElementById('fEstadoAyuda');
+  if (ayuda) {
+    ayuda.textContent = e === 'seguimiento'
+      ? 'En seguimiento: elige cada cuántos días se controla y, si quieres, el primer control o fechas puntuales.'
+      : (e === 'cerrado'
+        ? 'Cerrado: el hallazgo pasa al histórico de resueltos con la fecha y nota de cierre.'
+        : 'Abierto: se controla con la frecuencia de Ciclos. Marca «En seguimiento» para fijar los días de control.');
+  }
+  // Al marcar o desmarcar «En seguimiento» el próximo control se recalcula con el plan
+  if (!op.sinRecalcular && previo !== e) recalcNextFollowup();
+  else renderPlanResumen();
+}
+
+function agregarFechaPlan() {
+  const el = document.getElementById('fSegFechaNueva');
+  const d = isoValido(el && el.value);
+  if (!d) { notifyUser('Elige una fecha para agregar al plan.'); return; }
+  if (planFechasForm.length >= MAX_FECHAS_PLAN) { notifyUser(`Máximo ${MAX_FECHAS_PLAN} fechas puntuales por hallazgo.`); return; }
+  planFechasForm = normalizarFechasPlan([...planFechasForm, d]);
+  el.value = '';
+  recalcNextFollowup();
+}
+
+function quitarFechaPlan(d) {
+  planFechasForm = planFechasForm.filter((x) => x !== d);
+  recalcNextFollowup();
+}
+
 function recalcNextFollowup() {
-  const baseStr = document.getElementById('fFechaDeteccion').value || todayISO();
-  const days = Math.max(1, Math.min(365, parseInt(document.getElementById('fFreqDias').value, 10) || 7));
-  document.getElementById('fProximoSeg').value = addDaysISO(baseStr, days);
+  const hoy = document.getElementById('todayRefInput').value || todayISO();
+  const days = frecuenciaForm();
+  const prox = document.getElementById('fProximoSeg');
+  if (estadoHallazgoForm() === 'seguimiento') {
+    prox.value = proximoAlMarcar(planForm(), hoy);
+  } else {
+    const baseStr = document.getElementById('fFechaDeteccion').value || hoy;
+    prox.value = addDaysISO(baseStr, days);
+  }
+  renderPlanResumen();
+}
+
+function renderPlanResumen() {
+  const caja = document.getElementById('fPlanResumen');
+  if (!caja) return;
+  const hoy = document.getElementById('todayRefInput').value || todayISO();
+  const freq = frecuenciaForm();
+  const estado = estadoHallazgoForm();
+  document.querySelectorAll('[data-freq-rapida]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-freq-rapida')) === freq)));
+  const lista = document.getElementById('fSegFechasLista');
+  if (lista) {
+    lista.innerHTML = planFechasForm.map((d) => `<li><button type="button" data-quitar-fecha="${escapeHtml(d)}" aria-label="Quitar ${escapeHtml(fechaCL(d, d))}" class="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-white px-2.5 text-xs font-medium text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-100 dark:bg-gray-950 dark:text-gray-50 dark:ring-gray-700 dark:hover:bg-gray-900 sm:min-h-8"><span class="mono">${escapeHtml(fechaCL(d, d))}</span><i class="fa-solid fa-xmark text-gray-500 dark:text-gray-400" aria-hidden="true"></i></button></li>`).join('');
+    lista.querySelectorAll('[data-quitar-fecha]').forEach((b) => { b.onclick = () => quitarFechaPlan(b.getAttribute('data-quitar-fecha')); });
+  }
+  const proximo = isoValido(document.getElementById('fProximoSeg').value);
+  if (estado === 'cerrado' || !proximo) { caja.innerHTML = ''; return; }
+  const ctrl = estadoControl(proximo, hoy);
+  const tono = ctrl === 'vencido' ? 'text-red-700 dark:text-red-400' : (ctrl === 'hoy' ? 'text-amber-800 dark:text-amber-400' : 'text-gray-900 dark:text-gray-50');
+  const etq = ctrl === 'vencido' ? 'Control vencido' : (ctrl === 'hoy' ? 'Control hoy' : 'Próximo control');
+  if (estado !== 'seguimiento') {
+    caja.innerHTML = `<p class="pt-1 sm:pt-6"><span class="font-medium ${tono}" data-control="${ctrl}">${etq}: <span class="mono">${escapeHtml(fechaCL(proximo, proximo))}</span></span> · cada ${freq} d</p>`;
+    return;
+  }
+  const proximos = proximosControles(planForm(), proximo, 3);
+  caja.innerHTML = `
+    <p class="font-medium ${tono}" data-control="${ctrl}">${etq}: <span class="mono">${escapeHtml(fechaCL(proximo, proximo))}</span></p>
+    <p class="mt-1 text-gray-600 dark:text-gray-400">Próximos 3 controles (cada ${freq} d):</p>
+    <ol id="fPlanProximos" class="mt-0.5 flex flex-wrap gap-1.5">${proximos.map((d) => `<li class="mono rounded-md bg-white px-2 py-1 font-medium text-gray-900 ring-1 ring-inset ring-gray-200 dark:bg-gray-950 dark:text-gray-50 dark:ring-gray-800">${escapeHtml(fechaCL(d, d))}</li>`).join('')}</ol>`;
 }
 
 function formatMediaBytes(bytes) {
@@ -1969,6 +2102,15 @@ async function saveFinding() {
   const fechaDeteccion = document.getElementById('fFechaDeteccion').value || todayISO();
   const freqDias = Math.max(1, Math.min(365, parseInt(document.getElementById('fFreqDias').value, 10) || 7));
   const proximoSeg = document.getElementById('fProximoSeg').value || addDaysISO(fechaDeteccion, freqDias);
+  // Estado elegido a mano (Abierto / En seguimiento / Cerrado) y su plan
+  const hoyForm = document.getElementById('todayRefInput').value || todayISO();
+  const selEstado = {
+    estado: estadoHallazgoForm(),
+    ...planForm(),
+    proximo: proximoSeg,
+    fechaCierre: (document.getElementById('fFechaCierre') || {}).value || '',
+    notaCierre: (document.getElementById('fNotaCierre') || {}).value || ''
+  };
   const descripcion = document.getElementById('fDescripcion').value.trim();
   const accion = document.getElementById('fAccion').value.trim();
   const modoFalla = document.getElementById('fModoFalla')?.value || '';
@@ -1983,6 +2125,10 @@ async function saveFinding() {
   }
   if (!descripcion) {
     notifyUser('Por favor ingresa la descripción del hallazgo.');
+    return;
+  }
+  if (selEstado.estado === 'cerrado' && !isoValido(selEstado.fechaCierre)) {
+    notifyUser('Indica la fecha de cierre del hallazgo.');
     return;
   }
 
@@ -2000,18 +2146,18 @@ async function saveFinding() {
     const idx = findings.findIndex(f => f.id === editingId);
     if (idx !== -1) {
       const oldEquipo = findings[idx].equipo;
-      findings[idx] = {
+      findings[idx] = aplicarEstadoFormulario({
         ...findings[idx],
         equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
         fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
         modoFalla, criticidadProceso, ventanaParada, condicionOp, valorAntes,
         foto: coverPhoto,
         adjuntos
-      };
+      }, selEstado, hoyForm);
       equiposAfectados = [oldEquipo, equipo];
     }
   } else {
-    findings.unshift({
+    findings.unshift(aplicarEstadoFormulario({
       id: targetId,
       equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
       fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
@@ -2022,7 +2168,7 @@ async function saveFinding() {
       fechaResuelto: '',
       notaCierre: '',
       seguimientos: []
-    });
+    }, selEstado, hoyForm));
   }
 
   saveFindings();
@@ -2030,9 +2176,13 @@ async function saveFinding() {
   closeModal('findingModal');
   renderAll();
   await syncEquiposToCiclos(equiposAfectados);
+  const guardado = findings.find(f => f.id === targetId);
+  const prefijo = guardado && estadoVisible(guardado) === 'seguimiento'
+    ? `Hallazgo en seguimiento cada ${guardado.freqDias} d (próximo control ${fechaCL(guardado.proximoSeg, guardado.proximoSeg)}).`
+    : (guardado && estadoVisible(guardado) === 'cerrado' ? 'Hallazgo cerrado.' : 'Hallazgo guardado.');
   showToast(syncCiclos
-    ? `Hallazgo guardado. ${equipo} sincronizado con Control de Ciclos cada ${freqDias} días.`
-    : 'Hallazgo guardado sin seguimiento automático en Ciclos.');
+    ? `${prefijo} ${equipo} sincronizado con Control de Ciclos cada ${freqDias} días.`
+    : `${prefijo} Sin seguimiento automático en Ciclos.`);
 }
 
 function openFollowupModal(id) {
@@ -2041,9 +2191,10 @@ function openFollowupModal(id) {
   followupId = id;
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
   const freq = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
-  document.getElementById('followupSubtitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · frecuencia ${freq}D · ${getSeguimientos(item).length} seguimiento(s) previos`;
+  document.getElementById('followupSubtitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · ${estadoVisible(item) === 'seguimiento' ? 'en seguimiento ' : ''}cada ${freq} d · ${getSeguimientos(item).length} seguimiento(s) previos`;
   document.getElementById('fuFecha').value = todayStr;
-  document.getElementById('fuProxima').value = addDaysISO(todayStr, freq);
+  // El próximo control avanza según el plan: fecha puntual pendiente o fecha + frecuencia
+  document.getElementById('fuProxima').value = siguienteControl(planDeHallazgo(item), todayStr);
   document.getElementById('fuNota').value = '';
   document.getElementById('followupModal').classList.remove('hidden');
 }
@@ -2051,8 +2202,7 @@ function openFollowupModal(id) {
 function recalcFollowupNext() {
   const item = findings.find(f => f.id === followupId);
   const base = document.getElementById('fuFecha').value || todayISO();
-  const freq = Math.max(1, Math.min(365, Number(item && item.freqDias) || 7));
-  document.getElementById('fuProxima').value = addDaysISO(base, freq);
+  document.getElementById('fuProxima').value = siguienteControl(planDeHallazgo(item), base);
 }
 
 async function saveFollowup() {
@@ -2065,8 +2215,7 @@ async function saveFollowup() {
     notifyUser('Ingresa la observación del seguimiento para guardarla en la memoria del hallazgo.');
     return;
   }
-  const freq = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
-  const proximo = document.getElementById('fuProxima').value || addDaysISO(fecha, freq);
+  const proximo = document.getElementById('fuProxima').value || siguienteControl(planDeHallazgo(item), fecha);
 
   item.seguimientos = [...getSeguimientos(item), { fecha, nota, proximo }];
   item.proximoSeg = proximo;
@@ -2075,7 +2224,7 @@ async function saveFollowup() {
   closeModal('followupModal');
   renderAll();
   await syncEquiposToCiclos([item.equipo]);
-  showToast(`Seguimiento guardado para ${item.equipo}. Próximo control: ${proximo}.`);
+  showToast(`Seguimiento guardado para ${item.equipo}. Próximo control: ${fechaCL(proximo, proximo)}.`);
 }
 
 async function postponeFollowup(id) {
@@ -2083,8 +2232,7 @@ async function postponeFollowup(id) {
   if (idx === -1) return;
   const item = findings[idx];
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
-  const days = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
-  const proximo = addDaysISO(todayStr, days);
+  const proximo = siguienteControl(planDeHallazgo(item), todayStr);
   item.proximoSeg = proximo;
   item.seguimientos = [...getSeguimientos(item), {
     fecha: todayStr,
@@ -2095,7 +2243,7 @@ async function postponeFollowup(id) {
   saveFindings();
   renderAll();
   await syncEquiposToCiclos([item.equipo]);
-  showToast(`Seguimiento reprogramado: ${item.equipo} → ${proximo}.`);
+  showToast(`Seguimiento reprogramado: ${item.equipo} → ${fechaCL(proximo, proximo)}.`);
 }
 
 async function syncEquiposToCiclos(equipos) {
@@ -2192,6 +2340,10 @@ async function confirmResolveFinding() {
   const equipo = idx !== -1 ? findings[idx].equipo : '';
   if (idx !== -1) {
     findings[idx].estado = 'RESUELTO';
+    // Cerrar termina el seguimiento marcado a mano (al reabrir vuelve como Abierto)
+    delete findings[idx].enSeguimiento;
+    delete findings[idx].seguimientoInicio;
+    delete findings[idx].seguimientoFechas;
     findings[idx].fechaResuelto = fechaSol;
     findings[idx].notaCierre = nota;
     if (valorAntes) findings[idx].valorAntes = valorAntes;
@@ -2367,6 +2519,10 @@ function normalizeFinding(raw) {
 
   const estadoRaw = String(pick('estado', 'Estado') || 'ACTIVO').trim().toUpperCase();
   const estado = estadoRaw === 'RESUELTO' ? 'RESUELTO' : 'ACTIVO';
+  // «En seguimiento» marcado a mano (Excel: Estado EN_SEGUIMIENTO / En seguimiento)
+  const enSeguimiento = estado === 'ACTIVO' && (raw.enSeguimiento === true || /^EN[_ ]?SEGUIMIENTO$|^SEGUIMIENTO$/.test(estadoRaw.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+  const seguimientoFechas = normalizarFechasPlan(raw.seguimientoFechas);
+  const seguimientoInicio = isoValido(raw.seguimientoInicio);
 
   const fotoRaw = String(pick('foto', 'Foto') || '').trim();
   const foto = (/^data:image\/(jpeg|png|webp);base64,/i.test(fotoRaw) || /^https?:\/\//i.test(fotoRaw)) ? fotoRaw : '';
@@ -2409,6 +2565,9 @@ function normalizeFinding(raw) {
     accion: String(pick('accion', 'Accion_Recomendada', 'accion_recomendada') || '').trim(),
     foto,
     estado,
+    ...(enSeguimiento ? { enSeguimiento: true } : {}),
+    ...(enSeguimiento && seguimientoInicio ? { seguimientoInicio } : {}),
+    ...(enSeguimiento && seguimientoFechas.length ? { seguimientoFechas } : {}),
     fechaResuelto: fmtDateVal(pick('fechaResuelto', 'Fecha_Resuelto', 'fecha_resuelto')),
     notaCierre: String(pick('notaCierre', 'Nota_Cierre', 'nota_cierre') || '').trim()
   };
@@ -2931,7 +3090,7 @@ async function exportHistoryExcel() {
       Proximo_Seguimiento: f.proximoSeg,
       Descripcion: f.descripcion,
       Accion_Recomendada: f.accion,
-      Estado: f.estado,
+      Estado: estadoVisible(f) === 'seguimiento' ? 'EN_SEGUIMIENTO' : f.estado,
       Fecha_Resuelto: f.fechaResuelto,
       Nota_Cierre: f.notaCierre,
       N_Seguimientos: getSeguimientos(f).length,
@@ -3397,6 +3556,9 @@ Object.assign(window, {
   autoFillArea,
   setFollowFreq,
   recalcNextFollowup,
+  setEstadoHallazgo,
+  agregarFechaPlan,
+  renderPlanResumen,
   applySeveritySuggestion,
   setAnalysisPeriod,
   openFreqConfigModal,
