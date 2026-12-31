@@ -17,6 +17,7 @@ import { evaluarPuntoVibracion } from '../js/vibracion-global-core.js';
 import { evaluarComponenteAceite, normalizarComponente, detectarCambiosAceite, cambiosRegistrados, viscosidadNominal } from '../js/aceite-tendencias-core.js';
 import { rulRobusto } from '../js/rul-robusto-core.js';
 import { aleatorioConSemilla } from '../js/estadistica-robusta-core.js';
+import { cambiosAceiteDesdeSap } from '../js/aceite-cambios-sap-core.js';
 
 const LIM = { ab: 2.3, bc: 4.5, cd: 7.1 };
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -167,6 +168,51 @@ export function backtestAceite({ semilla = 47 } = {}) {
   };
 }
 
+/**
+ * Control SAP: los mismos 40 componentes sin eventos registrados, con una OM
+ * «cambio de aceite» (texto variado: CAMB., CBIO, renovación, drenado y relleno…)
+ * cerrada 0–10 días después de cada cambio real, y OM de ruido del mismo equipo
+ * (relleno, completar nivel, toma de muestra, análisis, fuga, cambio de filtro de
+ * aceite, OM de otro compartimento y cambios PENDIENTES sin ejecutar).
+ */
+export function backtestSap({ semilla = 53 } = {}) {
+  const rnd = aleatorioConSemilla(semilla);
+  const POS = ['CAMBIO DE ACEITE REDUCTOR', 'CAMB. ACEITE RED.', 'CBIO ACEITE REDUCTOR CV', 'Renovación de aceite reductor', 'DRENADO Y RELLENO ACEITE REDUCTOR', 'Reemplazo de aceite motorreductor', 'cambio lubricante reductor', 'PM02 CAMBIO DE ACEITE Y FILTRO REDUCTOR'];
+  const RUIDO = ['RELLENO ACEITE REDUCTOR', 'Completar nivel aceite reductor', 'TOMA DE MUESTRA ACEITE REDUCTOR', 'ANALISIS DE ACEITE REDUCTOR', 'REPARAR FUGA DE ACEITE REDUCTOR', 'CAMBIO DE FILTRO DE ACEITE REDUCTOR', 'CAMBIO DE ACEITE MOTOR'];
+  let reales = 0; let conOm = 0; let confirmados = 0; let confirmadosQuimica = 0; let falsos = 0; let ruido = 0; let pendientes = 0;
+  for (let i = 0; i < 40; i++) {
+    const falla = i % 2 === 1;
+    const g = componenteAceite({ semilla: 500 + i, falla, ciclos: 3 + (i % 2), pRegistro: 0, pHoras: i % 4 === 0 ? 0 : 0.6, nombre: 'RE2704', ...(falla ? { cadenciaDias: 15, muestrasPorCiclo: 12, factorFalla: 2.5, pRelleno: 0 } : {}) });
+    const cad = falla ? 15 : 30;
+    const ordenes = [];
+    g.cambiosReales.forEach((k, j) => {
+      reales++; conOm++;
+      const fCambio = Date.parse(`${g.comp.samples[k].fecha}T00:00:00Z`) - (cad / 2) * DIA;
+      ordenes.push({ numeroOrden: `3${i}${j}`, tagEquipo: 'MH2704', estadoSAP: rnd() < 0.5 ? 'CTEC' : 'NOTI', descripcionTrabajo: POS[(i + j) % POS.length], fechaCierre: iso(fCambio + Math.floor(rnd() * 11) * DIA) });
+    });
+    // Ruido: 3 OM por componente en fechas al azar dentro de la historia, y un cambio PENDIENTE.
+    const ini = Date.parse(`${g.comp.samples[0].fecha}T00:00:00Z`); const fin = Date.parse(`${g.comp.samples.at(-1).fecha}T00:00:00Z`);
+    for (let q = 0; q < 3; q++) { ruido++; ordenes.push({ numeroOrden: `9${i}${q}`, tagEquipo: 'MH2704', estadoSAP: 'CTEC', descripcionTrabajo: RUIDO[(i + q) % RUIDO.length], fechaCierre: iso(ini + rnd() * (fin - ini)) }); }
+    pendientes++; ordenes.push({ numeroOrden: `8${i}`, tagEquipo: 'MH2704', estadoSAP: 'PENDIENTE', descripcionTrabajo: 'CAMBIO DE ACEITE REDUCTOR', fechaProgramada: iso(ini + rnd() * (fin - ini)) });
+    const cambiosSap = cambiosAceiteDesdeSap(ordenes, { mh: 'MH2704' });
+    const ev = evaluarComponenteAceite(g.comp, { cambiosSap, nComponentes: 1 });
+    const sapIdx = new Map(ev.cambios.filter((c) => c.tipo === 'cambio' && c.fuente === 'sap').map((c) => [c.idx, c]));
+    const { muestras } = normalizarComponente(g.comp);
+    g.cambiosReales.forEach((k) => { const c = sapIdx.get(muestras.findIndex((x) => x.idx === k)); if (c) { confirmados++; if (c.quimica) confirmadosQuimica++; } });
+    sapIdx.forEach((c, idx) => { if (!g.cambiosReales.includes(muestras[idx].idx)) falsos++; });
+  }
+  return {
+    componentes: 40,
+    cambiosReales: reales,
+    omDeCambio: conOm,
+    omDeRuido: ruido,
+    omPendientes: pendientes,
+    confirmadosPorOm: pct(confirmados, conOm),
+    confirmadosTambienPorQuimica: pct(confirmadosQuimica, confirmados),
+    cambiosFalsosPorOm: falsos
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log(JSON.stringify({ vibracion: backtestVibracion(), aceite: backtestAceite() }, null, 2));
+  console.log(JSON.stringify({ vibracion: backtestVibracion(), aceite: backtestAceite(), sap: backtestSap() }, null, 2));
 }

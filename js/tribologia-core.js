@@ -95,6 +95,8 @@
  */
 
 /** @type {Readonly<Record<string, { warn: number, crit: number, unit: string }>>} */
+import { gradoLubricante } from './lubricante-grado-core.js?v=2026-12-31m1';
+
 export const DEFAULT_REF_LIMITS = Object.freeze({
   fe: { warn: 70, crit: 100, unit: 'ppm' },
   cr: { warn: 5, crit: 15, unit: 'ppm' },
@@ -130,22 +132,6 @@ const DEFAULT_ISO_TRIPLE_TARGET = Object.freeze([22, 19, 16]);
 const DEFAULT_ISO_TRIPLE_WARN = Object.freeze([23, 20, 17]);
 /** @type {readonly [number, number, number]} */
 const DEFAULT_ISO_TRIPLE_CRIT = Object.freeze([24, 21, 18]);
-
-const ISO_VG_VALIDOS = new Set([22, 32, 46, 68, 100, 150, 220, 320, 460, 680, 1000, 1500]);
-
-/** @type {Readonly<Record<string, number>>} */
-const MAPA_SHC_VG = Object.freeze({
-  '624': 32,
-  '625': 46,
-  '626': 68,
-  '627': 100,
-  '629': 150,
-  '630': 220,
-  '632': 320,
-  '634': 460,
-  '636': 680,
-  '639': 1000
-});
 
 const RE_SIN_DATO = /^(?:\?|-|—|sinreg|no\s*se\s*analiza|no\s*se\s*pasa|sin\s*insumos|q\d+|n\/a|n\/d|nd|s\/m|s\/d|trazas?)$/i;
 
@@ -290,28 +276,12 @@ export function parsearCodigoIso4406(raw) {
 
 /**
  * Extrae el grado de viscosidad ISO VG nominal a 40 °C (ISO 3448) desde el nombre del lubricante.
+ * Delegado en lubricante-grado-core.js (VG explícito > serie del producto); SAE, ATF y grasa → null.
  * @param {unknown} textoLubricante
  * @returns {number | null}
  */
 export function parsearGradoIsoVg(textoLubricante) {
-  const s = String(textoLubricante ?? '').trim();
-  if (!s) return null;
-
-  const vgMatch = s.match(/(?:ISO\s*)?VG\s*[-:]?\s*(\d{2,4})\b/i);
-  if (vgMatch) {
-    const g = Number(vgMatch[1]);
-    if (ISO_VG_VALIDOS.has(g)) return g;
-  }
-
-  const shcMatch = s.match(/\bSHC\s*(624|625|626|627|629|630|632|634|636|639)\b/i);
-  if (shcMatch && MAPA_SHC_VG[shcMatch[1]]) return MAPA_SHC_VG[shcMatch[1]];
-
-  const matches = s.match(/\b(\d{2,4})\b/g) || [];
-  for (let i = matches.length - 1; i >= 0; i--) {
-    const g = Number(matches[i]);
-    if (ISO_VG_VALIDOS.has(g)) return g;
-  }
-  return null;
+  return gradoLubricante(textoLubricante).vg;
 }
 
 /**

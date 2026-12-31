@@ -6,10 +6,11 @@
 // ============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backtestVibracion, backtestAceite } from './motores-backtest.mjs';
+import { backtestVibracion, backtestAceite, backtestSap } from './motores-backtest.mjs';
 
 const vib = backtestVibracion();
 const oil = backtestAceite();
+const sap = backtestSap();
 
 test('vibración: el RUL nuevo se equivoca menos que calcularRul (MAE en días)', () => {
   assert.ok(vib.rulMaeDespues < vib.rulMaeAntes * 0.5, JSON.stringify(vib));
@@ -49,4 +50,10 @@ test('aceite: menos falsas alarmas en componentes sanos y aviso antes del críti
 test('aceite: el RUL por ciclo vigente se equivoca mucho menos que la regresión sobre toda la historia', () => {
   assert.ok(oil.rulMaeDespues < oil.rulMaeAntes * 0.3, JSON.stringify(oil));
   assert.ok(oil.rulConNumeroDespues >= oil.rulConNumeroAntes);
+});
+
+test('Control SAP: las OM de cambio de aceite (cierre 0–10 días tarde) confirman ≥ 95 % de los cambios; el ruido (relleno, muestra, fuga, filtro, otro compartimento, pendientes) no inventa ninguno', () => {
+  assert.ok(sap.confirmadosPorOm >= 95, JSON.stringify(sap));
+  assert.equal(sap.cambiosFalsosPorOm, 0);
+  assert.ok(sap.omDeRuido >= 100 && sap.omPendientes > 0);
 });

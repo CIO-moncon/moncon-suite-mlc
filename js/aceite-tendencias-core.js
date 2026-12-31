@@ -6,7 +6,8 @@
 // Complementa a tribologia-core.js (que evalúa UNA muestra) mirando la
 // historia del componente:
 //   1. Detecta CAMBIOS DE ACEITE y rellenos: registro (eventos del componente,
-//      intervenciones, muestra marcada como línea base), horas de aceite que
+//      intervenciones, muestra marcada como línea base, órdenes de Control SAP
+//      con «cambio de aceite» — aceite-cambios-sap-core.js), horas de aceite que
 //      vuelven a cero, caída conjunta de metales de desgaste, recuperación de
 //      aditivos, viscosidad que vuelve al nominal y TAN/oxidación que bajan.
 //      Cada criterio suma evidencia; la confianza es la suma acotada a 1.
@@ -26,7 +27,9 @@
 // (criterios de cambio de aceite), ISO 4406 (limpieza). Ver docs/motores-analisis.md.
 // ============================================================================
 
-import { identificarVariable, parseLectura, parsearGradoIsoVg, resolverLimiteVariable } from './tribologia-core.js?v=2026-12-30v3';
+import { identificarVariable, parseLectura, resolverLimiteVariable } from './tribologia-core.js?v=2026-12-31v1';
+import { gradoLubricante, textoLubricanteComponente } from './lubricante-grado-core.js?v=2026-12-31m1';
+import { cambioSapAplicaAComponente, TOLERANCIA_OM_DIAS } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 import { mediana, hampel, mediaSd, regresionLineal } from './estadistica-robusta-core.js?v=2026-12-31m1';
 import { rulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
 
@@ -69,6 +72,9 @@ const NOMBRES = {
  * @property {number} confianza     0–1
  * @property {'registro'|'detectado'} origen
  * @property {string[]} evidencias
+ * @property {'sap'|'manual'} [fuente]   de dónde viene el registro (solo origen registro)
+ * @property {string} [om]                N° de OM de Control SAP que lo confirma
+ * @property {boolean} [quimica]          la química también muestra el cambio
  */
 
 /**
@@ -134,18 +140,63 @@ export function normalizarComponente(comp) {
 }
 
 /**
- * Viscosidad nominal: grado ISO VG del lubricante (meta.lubricante) o la mediana
- * de las primeras muestras de cada ciclo como respaldo.
+ * @typedef {Object} NominalViscosidad
+ * @property {number|null} valor     cSt
+ * @property {40|100} temp           temperatura a la que vale el nominal
+ * @property {'informe'|'historial'|''} fuente
+ * @property {string} origen         texto para mostrar: «VG 320 (del informe)» o «nominal estimado por historial (…)»
+ * @property {import('./lubricante-grado-core.js').GradoLubricante} grado
+ */
+
+/**
+ * Viscosidad nominal del componente. Preferencia: grado ISO VG explícito del
+ * lubricante del informe > número de la serie del producto > mediana histórica.
+ * SAE: no se inventa un VG; si las muestras traen viscosidad a 100 °C se usa el
+ * centro de la banda SAE J300/J306 a 100 °C, si no la mediana histórica.
+ * ATF y grasa: mediana histórica.
  * @param {Moncon.ComponenteAceite} comp
  * @param {MuestraNormalizada[]} muestras
- * @returns {{valor:number|null, origen:string}}
+ * @returns {NominalViscosidad}
  */
 export function viscosidadNominal(comp, muestras) {
-  const vg = parsearGradoIsoVg(comp && comp.meta && comp.meta.lubricante);
-  if (vg !== null) return { valor: vg, origen: `ISO VG ${vg}` };
-  const vals = muestras.map((m) => m.v.visc40 ?? m.v.visc ?? null).filter((x) => x !== null);
-  const med = mediana(/** @type {number[]} */ (vals));
-  return { valor: med, origen: med === null ? '' : 'mediana histórica (sin grado ISO VG en la ficha)' };
+  const grado = gradoLubricante(textoLubricanteComponente(comp));
+  if (grado.vg !== null) return { valor: grado.vg, temp: 40, fuente: 'informe', origen: `VG ${grado.vg} (del informe)`, grado };
+  const v40 = /** @type {number[]} */ (muestras.map((m) => m.v.visc40 ?? m.v.visc ?? null).filter((x) => x !== null));
+  const v100 = /** @type {number[]} */ (muestras.map((m) => m.v.visc100 ?? null).filter((x) => x !== null));
+  if (grado.tipo === 'sae' && grado.banda100 && grado.banda100[1] !== null && v100.length && !v40.length) {
+    const [lo, hi] = grado.banda100;
+    const c = round((lo + /** @type {number} */ (hi)) / 2, 1);
+    return { valor: c, temp: 100, fuente: 'informe', origen: `${grado.etiqueta}: ${nc(lo)}–${nc(/** @type {number} */ (hi))} cSt a 100 °C (del informe)`, grado };
+  }
+  const usa100 = !v40.length && v100.length > 0;
+  const med = mediana(usa100 ? v100 : v40);
+  const por = grado.tipo === 'sae' ? `, ${grado.etiqueta} sin grado VG` : (grado.tipo === 'atf' ? ', ATF sin grado VG' : (grado.tipo === 'grasa' ? ', grasa' : ''));
+  return {
+    valor: med,
+    temp: usa100 ? 100 : 40,
+    fuente: med === null ? '' : 'historial',
+    origen: med === null ? '' : `nominal estimado por historial (mediana ${nc(round(med, 1))} cSt${usa100 ? ' a 100 °C' : ''}${por})`,
+    grado
+  };
+}
+
+/**
+ * Cambios de aceite de Control SAP (aceite-cambios-sap-core) que aplican al componente,
+ * como registros para detectarCambiosAceite.
+ * @param {Moncon.ComponenteAceite} comp
+ * @param {Array<import('./aceite-cambios-sap-core.js').CambioSap>} [cambiosSap]
+ * @param {number} [nComponentes]
+ * @returns {Array<{fecha:string, tipo:'cambio', fuente:'sap', om:string, requiereQuimica:boolean, confianzaSap:'alta'|'media', fechaOrigen:string}>}
+ */
+export function registrosSapDelComponente(comp, cambiosSap = [], nComponentes = 1) {
+  const out = [];
+  (cambiosSap || []).forEach((c) => {
+    if (!c || !c.fecha) return;
+    const r = cambioSapAplicaAComponente(c, comp || {}, nComponentes);
+    if (!r.aplica) return;
+    out.push({ fecha: c.fecha, tipo: /** @type {'cambio'} */ ('cambio'), fuente: /** @type {'sap'} */ ('sap'), om: c.om, requiereQuimica: r.requiereQuimica, confianzaSap: c.confianza, fechaOrigen: c.fechaOrigen });
+  });
+  return out;
 }
 
 /**
@@ -178,22 +229,31 @@ export function cambiosRegistrados(comp, intervenciones = []) {
 
 /**
  * Detecta cambios de aceite, rellenos y filtraciones entre muestras consecutivas.
+ * Registros de Control SAP (fuente 'sap'): la OM entre la muestra anterior y esta
+ * es un cambio registrado; una OM cerrada hasta TOLERANCIA_OM_DIAS después de esta
+ * muestra también cuenta si la química de esta muestra ya muestra el cambio (cierre
+ * tardío). Con `requiereQuimica` (OM sin compartimento en un equipo con varios),
+ * solo reinicia el ciclo si la química muestra algo.
  * @param {MuestraNormalizada[]} muestras
- * @param {{nominalVisc?:number|null, registrados?:Array<{fecha:string, tipo:'cambio'|'filtracion'}>}} [o]
+ * @param {{nominalVisc?:number|null|{valor:number|null, temp?:number}, registrados?:Array<{fecha:string, tipo:'cambio'|'filtracion', fuente?:string, om?:string, requiereQuimica?:boolean}>}} [o]
  * @returns {CambioAceite[]}
  */
 export function detectarCambiosAceite(muestras, { nominalVisc = null, registrados = [] } = {}) {
   /** @type {CambioAceite[]} */
   const out = [];
   const regUsados = new Set();
+  /** @type {number|null} */
+  const nomV = nominalVisc && typeof nominalVisc === 'object' ? nominalVisc.valor : (typeof nominalVisc === 'number' ? nominalVisc : null);
+  const nomT = nominalVisc && typeof nominalVisc === 'object' && nominalVisc.temp === 100 ? 100 : 40;
+  const viscDe = (/** @type {MuestraNormalizada} */ x) => (nomT === 100 ? (x.v.visc100 ?? null) : (x.v.visc40 ?? x.v.visc ?? null));
+  const masDias = (/** @type {string} */ f, /** @type {number} */ d) => new Date(msDe(f) + d * DIA).toISOString().slice(0, 10);
   for (let i = 1; i < muestras.length; i++) {
     const a = muestras[i - 1];
     const b = muestras[i];
     const evid = [];
     let score = 0;
     // 0. Registro: evento entre la muestra anterior (excl.) y esta (incl.), o línea base manual.
-    const reg = registrados.find((r, k) => !regUsados.has(k) && r.fecha > a.fecha && r.fecha <= b.fecha);
-    if (reg) { regUsados.add(registrados.indexOf(reg)); }
+    let reg = registrados.find((r, k) => !regUsados.has(k) && r.fecha > a.fecha && r.fecha <= b.fecha);
     if (b.esLineaBase) evid.push('muestra marcada como línea base');
     // 1. Horas de aceite vuelven a empezar.
     let horasReset = false;
@@ -211,9 +271,9 @@ export function detectarCambiosAceite(muestras, { nominalVisc = null, registrado
     const suben = adit.filter((c) => /** @type {number} */ (b.v[c]) >= /** @type {number} */ (a.v[c]) * 1.15);
     if (suben.length && suben.length >= Math.ceil(adit.length / 2)) { score += 0.2; evid.push(`aditivos se recuperan (${suben.map((c) => NOMBRES[c] || c).join(', ')})`); }
     // 4. Viscosidad vuelve al nominal.
-    const va = a.v.visc40 ?? a.v.visc ?? null; const vb = b.v.visc40 ?? b.v.visc ?? null;
-    if (nominalVisc && va !== null && vb !== null) {
-      const da = Math.abs(va - nominalVisc) / nominalVisc; const db = Math.abs(vb - nominalVisc) / nominalVisc;
+    const va = viscDe(a); const vb = viscDe(b);
+    if (nomV && va !== null && vb !== null) {
+      const da = Math.abs(va - nomV) / nomV; const db = Math.abs(vb - nomV) / nomV;
       if (da >= 0.07 && db <= 0.05) { score += 0.15; evid.push(`viscosidad vuelve al nominal (${nc(round(va))} → ${nc(round(vb))} cSt)`); }
     }
     // 5. TAN / oxidación bajan.
@@ -224,11 +284,24 @@ export function detectarCambiosAceite(muestras, { nominalVisc = null, registrado
     const pqBaja = (a.v.pq ?? 0) > 0 && b.v.pq !== null && b.v.pq !== undefined && /** @type {number} */ (b.v.pq) <= /** @type {number} */ (a.v.pq) * 0.5;
 
     const evidenciaQuimica = caen.length >= 2 || horasReset || (caen.length === 1 && metales.length === 1);
-    if (reg) {
-      out.push({ idx: i, fecha: b.fecha, tipo: reg.tipo === 'filtracion' ? 'filtracion' : 'cambio', confianza: 1, origen: 'registro', evidencias: [`registrado el ${reg.fecha}`, ...evid] });
+    const quimicaCambio = score >= CONFIANZA_CAMBIO && evidenciaQuimica;
+    // OM de Control SAP cerrada poco después de esta muestra (cierre tardío): cuenta si la química ya cambió aquí.
+    if (!reg && quimicaCambio) {
+      const lim = masDias(b.fecha, TOLERANCIA_OM_DIAS);
+      reg = registrados.find((r, k) => !regUsados.has(k) && r.fuente === 'sap' && r.tipo === 'cambio' && r.fecha > b.fecha && r.fecha <= lim);
+    }
+    // OM sin compartimento en un equipo con varios: solo si la química muestra algo en este componente.
+    const algoQuimico = quimicaCambio || horasReset || caen.length >= 1 || (caenParcial.length >= 2 && suben.length > 0) || score >= 0.2;
+    if (reg && reg.requiereQuimica && !algoQuimico) { regUsados.add(registrados.indexOf(reg)); reg = undefined; }
+    if (reg) regUsados.add(registrados.indexOf(reg));
+    if (reg && reg.fuente === 'sap') {
+      const txtOm = `OM ${reg.om || 's/n'} de Control SAP (${reg.fecha})`;
+      out.push({ idx: i, fecha: b.fecha, tipo: 'cambio', confianza: reg.requiereQuimica ? 0.8 : 1, origen: 'registro', fuente: 'sap', om: reg.om || '', quimica: quimicaCambio, evidencias: [txtOm, ...evid] });
+    } else if (reg) {
+      out.push({ idx: i, fecha: b.fecha, tipo: reg.tipo === 'filtracion' ? 'filtracion' : 'cambio', confianza: 1, origen: 'registro', fuente: 'manual', quimica: quimicaCambio, evidencias: [`registrado el ${reg.fecha}`, ...evid] });
     } else if (b.esLineaBase) {
       out.push({ idx: i, fecha: b.fecha, tipo: 'cambio', confianza: 1, origen: 'registro', evidencias: evid });
-    } else if (score >= CONFIANZA_CAMBIO && evidenciaQuimica) {
+    } else if (quimicaCambio) {
       out.push({ idx: i, fecha: b.fecha, tipo: 'cambio', confianza: round(Math.min(1, score), 2), origen: 'detectado', evidencias: evid });
     } else if (!caen.length && (isoBaja.length >= 2 || pqBaja) && suben.length === 0) {
       out.push({ idx: i, fecha: b.fecha, tipo: 'filtracion', confianza: round(Math.min(1, 0.3 + 0.2 * isoBaja.length + (pqBaja ? 0.2 : 0)), 2), origen: 'detectado', evidencias: [`limpieza mejora sin caída de metales (${isoBaja.length ? `ISO −${isoBaja.length} canales` : 'PQ −50 %'})`] });
@@ -261,6 +334,24 @@ export function ciclosDeAceite(muestras, cambios) {
 }
 
 /** Dirección mala de cada canon: 'alto' (sube = malo), 'bajo' (baja = malo), 'banda'. */
+/**
+ * ¿El nominal es de la misma temperatura que este canon de viscosidad?
+ * @param {string} canon @param {{temp:number}} nominal
+ */
+function mismaTemp(canon, nominal) {
+  return nominal.temp === 100 ? canon === 'visc100' : canon !== 'visc100';
+}
+
+/**
+ * Nominal con que se compara un canon de viscosidad (null si no hay).
+ * @param {string} canon @param {NominalViscosidad} nominal @param {number[]} hist
+ * @returns {number|null}
+ */
+function nominalDeCanon(canon, nominal, hist) {
+  if (mismaTemp(canon, nominal) && nominal.valor) return nominal.valor;
+  return hist.length >= 3 ? mediana(hist) : null;
+}
+
 function direccion(canon) {
   if (canon.startsWith('visc')) return 'banda';
   if (ADITIVOS.includes(canon) || canon === 'tbn') return 'bajo';
@@ -380,14 +471,16 @@ export function compartimentosMezclados(muestras) {
 /**
  * Evaluación completa de un componente de aceite.
  * @param {Moncon.ComponenteAceite} comp
- * @param {{intervenciones?:Array<any>, ahora?:number}} [o]
+ * @param {{intervenciones?:Array<any>, cambiosSap?:Array<import('./aceite-cambios-sap-core.js').CambioSap>, nComponentes?:number, ahora?:number}} [o]
+ *   cambiosSap: cambiosAceiteDesdeSap(...) del equipo; nComponentes: componentes de aceite del equipo.
  */
-export function evaluarComponenteAceite(comp, { intervenciones = [], ahora = Date.now() } = {}) {
+export function evaluarComponenteAceite(comp, { intervenciones = [], cambiosSap = [], nComponentes = 1, ahora = Date.now() } = {}) {
   const { muestras, canones } = normalizarComponente(comp);
   const nombreComp = String((comp && (comp.sheetName || comp.id)) || 'Componente');
   const nominal = viscosidadNominal(comp, muestras);
-  const registrados = cambiosRegistrados(comp, intervenciones);
-  const cambios = detectarCambiosAceite(muestras, { nominalVisc: nominal.valor, registrados });
+  const registrados = [...cambiosRegistrados(comp, intervenciones), ...registrosSapDelComponente(comp, cambiosSap, nComponentes)]
+    .sort((x, y) => x.fecha.localeCompare(y.fecha));
+  const cambios = detectarCambiosAceite(muestras, { nominalVisc: nominal, registrados });
   const ciclos = ciclosDeAceite(muestras, cambios);
   const vigente = ciclos[ciclos.length - 1] || null;
   const mCiclo = vigente ? muestras.slice(vigente.ini, vigente.fin) : [];
@@ -455,10 +548,14 @@ export function evaluarComponenteAceite(comp, { intervenciones = [], ahora = Dat
         if (sobreC && persistente) subir('ALERTA', `${nombre} sube ${nc(round(ult.valor))} ppm ${ult.unidad} y ya van 2 muestras sobre lo normal del componente (límite D7720 de velocidad ${nc(round(/** @type {number} */ (limTasa.critico)))})`);
         else if (sobreP) subir('PRECAUCION', `${nombre} sube ${nc(round(ult.valor))} ppm ${ult.unidad}, más rápido que lo habitual (media + 2σ = ${nc(round(/** @type {number} */ (limTasa.precaucion)))})`);
       }
-    } else if (valor !== null && dir === 'banda' && nominal.valor) {
-      const dev = (valor - nominal.valor) / nominal.valor;
-      if (Math.abs(dev) > 0.15) subir('CRITICO', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
-      else if (Math.abs(dev) > 0.1) subir('ALERTA', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
+    } else if (valor !== null && dir === 'banda' && nominalDeCanon(canon, nominal, hist) !== null) {
+      // El nominal (VG a 40 °C, banda SAE a 100 °C o mediana) solo vale a su temperatura;
+      // la otra viscosidad se compara con su propia mediana histórica.
+      const nom = /** @type {number} */ (nominalDeCanon(canon, nominal, hist));
+      const dev = (valor - nom) / nom;
+      const ref = mismaTemp(canon, nominal) ? nominal.origen : `mediana histórica ${nc(round(nom))} cSt`;
+      if (Math.abs(dev) > 0.15) subir('CRITICO', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nc(round(nom))}; ${ref})`);
+      else if (Math.abs(dev) > 0.1) subir('ALERTA', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nc(round(nom))}; ${ref})`);
     } else if (valor !== null && dir === 'bajo') {
       // Aditivos: contra la primera muestra del ciclo vigente (aceite nuevo).
       const ref = mCiclo.length ? mCiclo[0].v[canon] : null;
@@ -557,11 +654,12 @@ export function pistasCausa(ev) {
 /**
  * Evalúa todos los componentes de un equipo y entrega el peor estado.
  * @param {Record<string, Moncon.ComponenteAceite>} oilComponents
- * @param {{intervenciones?:Array<any>, ahora?:number}} [o]
+ * @param {{intervenciones?:Array<any>, cambiosSap?:Array<import('./aceite-cambios-sap-core.js').CambioSap>, ahora?:number}} [o]
  */
 export function evaluarAceiteEquipo(oilComponents = {}, o = {}) {
   const peso = { SIN_DATO: 0, NORMAL: 1, PRECAUCION: 2, ALERTA: 3, CRITICO: 4 };
-  const comps = Object.values(oilComponents || {}).filter((c) => c && typeof c === 'object').map((c) => evaluarComponenteAceite(c, o));
+  const lista = Object.values(oilComponents || {}).filter((c) => c && typeof c === 'object');
+  const comps = lista.map((c) => evaluarComponenteAceite(c, { ...o, nComponentes: lista.length }));
   const peor = [...comps].sort((a, b) => (peso[b.nivel] || 0) - (peso[a.nivel] || 0))[0] || null;
   const conRul = comps.filter((c) => c.rul && (c.rul.rul.estado === 'ok' || c.rul.rul.estado === 'superado'));
   conRul.sort((a, b) => (/** @type {any} */ (a.rul).rul.dias ?? Infinity) - (/** @type {any} */ (b.rul).rul.dias ?? Infinity));

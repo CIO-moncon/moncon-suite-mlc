@@ -216,3 +216,103 @@ test('componente vacío no rompe', () => {
   assert.equal(ev.nivel, 'SIN_DATO');
   assert.equal(ev.rul, null);
 });
+
+// ---------------------------------------------------------------------------
+// Control SAP (OM con «cambio de aceite») y grado VG del informe (2026-12-31)
+// ---------------------------------------------------------------------------
+const SERIE_CAMBIO = [
+  m('2026-01-01', { fe: '20', cu: '4', cr: '1', zn: '400', p: '350', visc: '322' }),
+  m('2026-02-01', { fe: '45', cu: '8', cr: '2', zn: '330', p: '300', visc: '345' }),
+  m('2026-03-01', { fe: '70', cu: '12', cr: '3', zn: '290', p: '270', visc: '352' }),
+  m('2026-04-01', { fe: '6', cu: '1.5', cr: '0.5', zn: '405', p: '352', visc: '321' }),
+  m('2026-05-01', { fe: '20', cu: '3', cr: '1', zn: '380', p: '340', visc: '326' })
+];
+const sapRed = (fecha, extra = {}) => ({ om: '31710101', fecha, fechaOrigen: 'cierre', estado: 'CTEC', compartimentos: ['reductor'], confianza: 'alta', patron: 'cambio de aceite', texto: 'CAMBIO DE ACEITE REDUCTOR', mh: 'MH2704', aviso: '', ...extra });
+
+test('OM de Control SAP entre dos muestras = cambio confirmado por OM (y la química lo corrobora)', () => {
+  const ev = evaluarComponenteAceite(comp(SERIE_CAMBIO), { cambiosSap: [sapRed('2026-03-20')], ahora: Date.parse('2026-05-10') });
+  const c = ev.cambios.find((x) => x.tipo === 'cambio');
+  assert.equal(c.fecha, '2026-04-01');
+  assert.equal(c.origen, 'registro');
+  assert.equal(c.fuente, 'sap');
+  assert.equal(c.om, '31710101');
+  assert.equal(c.quimica, true);
+  assert.equal(c.confianza, 1);
+  assert.match(c.evidencias[0], /OM 31710101 de Control SAP \(2026-03-20\)/);
+  assert.equal(ev.ultimoCambio.fuente, 'sap');
+  assert.equal(ev.cicloVigente.desde, '2026-04-01');
+});
+
+test('OM cerrada hasta 7 días después de la muestra que ya muestra el cambio también lo confirma; a 8 días no', () => {
+  const ok = evaluarComponenteAceite(comp(SERIE_CAMBIO), { cambiosSap: [sapRed('2026-04-08')] });
+  const c = ok.cambios.find((x) => x.tipo === 'cambio');
+  assert.equal(c.fecha, '2026-04-01');
+  assert.equal(c.fuente, 'sap');
+  const lejos = evaluarComponenteAceite(comp(SERIE_CAMBIO), { cambiosSap: [sapRed('2026-04-09')] });
+  const c1 = lejos.cambios.filter((x) => x.tipo === 'cambio');
+  assert.equal(c1[0].origen, 'detectado');
+  // la OM tardía queda registrada en el intervalo siguiente
+  assert.equal(c1[1].fuente, 'sap');
+  assert.equal(c1[1].fecha, '2026-05-01');
+});
+
+test('OM sin química clara: igual es cambio registrado (registro SAP), marcado sin corroboración química', () => {
+  const c = comp([m('2026-01-01', { fe: '30', cu: '5' }), m('2026-02-10', { fe: '31', cu: '5' })]);
+  const ev = evaluarComponenteAceite(c, { cambiosSap: [sapRed('2026-02-01')] });
+  assert.equal(ev.cambios[0].fuente, 'sap');
+  assert.equal(ev.cambios[0].quimica, false);
+});
+
+test('OM de otro compartimento no aplica; sin compartimento y varios componentes exige química', () => {
+  const ev = evaluarComponenteAceite(comp(SERIE_CAMBIO), { cambiosSap: [sapRed('2026-03-20', { compartimentos: ['motor'] })], nComponentes: 2 });
+  assert.equal(ev.cambios.find((x) => x.tipo === 'cambio').origen, 'detectado');
+  const sinComp = sapRed('2026-02-15', { compartimentos: [], confianza: 'media' });
+  const plano = comp([m('2026-01-01', { fe: '30', cu: '5' }), m('2026-02-10', { fe: '31', cu: '5' }), m('2026-03-10', { fe: '33', cu: '5' })]);
+  assert.equal(evaluarComponenteAceite(plano, { cambiosSap: [sinComp], nComponentes: 2 }).cambios.length, 0);
+  assert.equal(evaluarComponenteAceite(plano, { cambiosSap: [sinComp], nComponentes: 1 }).cambios[0].fuente, 'sap');
+  const conQuimica = evaluarComponenteAceite(comp(SERIE_CAMBIO), { cambiosSap: [sapRed('2026-03-20', { compartimentos: [], confianza: 'media' })], nComponentes: 2 });
+  const c = conQuimica.cambios.find((x) => x.tipo === 'cambio');
+  assert.equal(c.fuente, 'sap');
+  assert.equal(c.confianza, 0.8);
+});
+
+test('evaluarAceiteEquipo reparte las OM por componente', () => {
+  const red = comp(SERIE_CAMBIO);
+  const mot = { ...comp(SERIE_CAMBIO), id: 'MOT', sheetName: 'MOTOR' };
+  const r = evaluarAceiteEquipo({ RED: red, MOT: mot }, { cambiosSap: [sapRed('2026-03-20')] });
+  const porNombre = Object.fromEntries(r.componentes.map((c) => [c.componente, c.ultimoCambio]));
+  assert.equal(porNombre.REDUCTOR.fuente, 'sap');
+  assert.equal(porNombre.MOTOR.origen, 'detectado');
+});
+
+test('nominal: VG del informe, serie, SAE a 100 °C, ATF/grasa → historial; textos', () => {
+  const muestras40 = normalizarComponente(comp([m('2026-01-01', { visc: '210' }), m('2026-02-01', { visc: '230' })])).muestras;
+  const n1 = viscosidadNominal({ meta: { lubricante: 'ISO VG 220' } }, muestras40);
+  assert.deepEqual([n1.valor, n1.temp, n1.fuente, n1.origen], [220, 40, 'informe', 'VG 220 (del informe)']);
+  assert.equal(viscosidadNominal({ meta: { lubricante: 'Omala S2 GX 220' } }, muestras40).origen, 'VG 220 (del informe)');
+  const n2 = viscosidadNominal({ meta: { lubricante: 'SAE 15W-40' } }, muestras40);
+  assert.equal(n2.fuente, 'historial');
+  assert.equal(n2.valor, 220);
+  assert.match(n2.origen, /nominal estimado por historial \(mediana 220 cSt, SAE 15W-40 sin grado VG\)/);
+  const V100 = [{ key: 'v100', group: 'Viscosidad', name: 'Viscosidad 100 °C (cSt)' }];
+  const c100 = { meta: { lubricante: 'SAE 40' }, variables: V100, samples: [m('2026-01-01', { v100: '14.1' }), m('2026-02-01', { v100: '14.9' })] };
+  const n3 = viscosidadNominal(c100, normalizarComponente(c100).muestras);
+  assert.deepEqual([n3.valor, n3.temp, n3.fuente], [14.4, 100, 'informe']);
+  assert.match(n3.origen, /SAE 40: 12,5–16,3 cSt a 100 °C \(del informe\)/);
+  assert.equal(viscosidadNominal({ meta: { lubricante: 'ATF Dexron III' } }, muestras40).fuente, 'historial');
+  assert.equal(viscosidadNominal({ meta: { lubricante: 'Grasa EP2' } }, muestras40).fuente, 'historial');
+  assert.equal(viscosidadNominal({ meta: {} }, []).valor, null);
+});
+
+test('banda de viscosidad con el VG del informe (±10/15 %) y la de 100 °C contra su propia mediana', () => {
+  const V = [...VARS, { key: 'v100', group: 'Viscosidad', name: 'Viscosidad 100 °C (cSt)' }];
+  const s = (fecha, v40, v100) => m(fecha, { fe: '10', visc: v40, v100 });
+  const c = { id: 'RED', sheetName: 'REDUCTOR', meta: { lubricante: 'Omala S2 GX 220' }, variables: V, samples: [s('2026-01-01', '221', '19'), s('2026-02-01', '224', '19.2'), s('2026-03-01', '226', '19.1'), s('2026-04-01', '258', '19.3')] };
+  const ev = evaluarComponenteAceite(c);
+  const e40 = ev.canones.find((x) => x.canon !== 'visc100' && /visc/.test(x.canon));
+  const e100 = ev.canones.find((x) => x.canon === 'visc100');
+  assert.equal(e40.nivel, 'CRITICO'); // 258 = +17 % de 220
+  assert.match(e40.razon, /VG 220 \(del informe\)/);
+  assert.equal(e100.nivel, 'NORMAL'); // antes: 19,3 cSt contra el nominal 220 → crítico
+  assert.equal(ev.nominalViscosidad.origen, 'VG 220 (del informe)');
+});
