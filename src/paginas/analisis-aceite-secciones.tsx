@@ -39,7 +39,7 @@ export function Contenido() {
           <span id="oilHistCountLabel" className="text-xs font-semibold text-gray-600 dark:text-gray-400">—</span>{' '}
         </div>
 
-        <div className="overflow-x-auto max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-800">
+        <div tabIndex={0} role="region" aria-label="Histórico de análisis subidos (desliza para ver más)" className="tr-desplazable overflow-x-auto max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-800">
           <table className="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
             <thead className="sticky top-0 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-300">
               <tr>

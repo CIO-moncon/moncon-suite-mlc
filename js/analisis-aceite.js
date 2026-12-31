@@ -929,7 +929,7 @@ function renderVariableTables() {
           <i class="fa-solid fa-chevron-down oil-chevron ml-0.5"></i>
         </span>
       </summary>
-      <div class="oil-grupo__cuerpo overflow-x-auto">
+      <div class="oil-grupo__cuerpo overflow-x-auto tr-desplazable" tabindex="0" role="region" aria-label="Datos de las muestras (desliza para ver todas las columnas)">
         <table class="oil-tabla w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
             <tr class="border-b border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-600 dark:text-gray-300 bg-slate-50 dark:bg-gray-900/50">
@@ -1060,7 +1060,7 @@ function renderVariableTables() {
           <i class="fa-solid fa-chevron-down oil-chevron ml-0.5"></i>
         </span>
       </summary>
-      <div class="oil-grupo__cuerpo overflow-x-auto">
+      <div class="oil-grupo__cuerpo overflow-x-auto tr-desplazable" tabindex="0" role="region" aria-label="${escapeHtml(grp.name)} (desliza para ver todas las columnas)">
         <table class="oil-tabla w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
           <thead>
             <tr class="border-b border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-600 dark:text-gray-300 bg-slate-50 dark:bg-gray-900/50">

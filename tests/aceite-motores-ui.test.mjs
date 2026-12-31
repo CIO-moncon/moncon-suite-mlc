@@ -42,3 +42,11 @@ test('Análisis de aceite lee las OM de Control SAP (solo lectura) y muestra con
   assert.match(ui, /Nominal estimado por historial/);
   assert.match(src, /\[CAMBIO OM\]/);
 });
+
+test('tablas desplazables de Análisis de aceite enfocables con teclado (axe scrollable-region-focusable)', () => {
+  assert.equal((src.match(/oil-grupo__cuerpo overflow-x-auto tr-desplazable" tabindex="0" role="region" aria-label=/g) || []).length, 2);
+  assert.match(tsx, /tabIndex=\{0\} role="region" aria-label="Histórico de análisis subidos/);
+  const css = fs.readFileSync('css/tremor-paginas.css', 'utf8');
+  assert.match(css, /\.tr-aceite div:has\(> #oilChartVar\) \{ flex: 1 1 100%; min-width: 0; max-width: 100%; \}/);
+  assert.match(css, /\.text-cyan-700, \.text-cyan-800, \.text-cyan-900/);
+});

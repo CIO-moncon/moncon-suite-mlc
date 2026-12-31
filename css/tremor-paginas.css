@@ -269,6 +269,12 @@ html[data-ui="tremor"] .tr-centro [data-range-preset].bg-cyan-600 { background-c
 html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-width: 0; }
 /* Motores de análisis: los chips llevan textos largos (componente, punto, fecha); en el celular hacen salto de línea. */
 html[data-ui="tremor"] :is(#coMotoresChips, #oilMotoresChips) .mp-chip { white-space: normal; max-width: 100%; align-items: flex-start; }
+/* Gráfico de tendencia de Análisis de aceite: con un componente elegido, el selector de variable (nombres largos) y el rango
+   Desde/Hasta no caben en una fila de 390 px y empujaban la página a 422 px: el bloque de controles y el selector toman el ancho de la tarjeta (el rango ya pasa a grilla en css/tremor-adaptadores.css). */
+@media (max-width: 639px) {
+  html[data-ui="tremor"] .tr-aceite div:has(> #oilChartVar) { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+  html[data-ui="tremor"] .tr-aceite #oilChartVar { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; }
+}
 
 /* ---------------------------------------------------------------- Control SAP */
 /* Estilos propios de control-sap.html en main: altura de los gráficos y zona de arrastre del Excel SAP (is-dragover la pone js/control-sap.js). */
@@ -410,7 +416,7 @@ html[data-ui="tremor"].dark .tr-legado :is(.bg-rose-50, .bg-rose-100, .bg-red-50
 html[data-ui="tremor"].dark .tr-legado :is(.bg-purple-50, .bg-purple-100, .bg-violet-50, .bg-violet-100, .bg-indigo-50, .bg-indigo-100, [class*="bg-purple-50/"], [class*="bg-violet-50/"], [class*="bg-indigo-50/"]) { background-color: rgba(167, 139, 250, 0.14) !important; border-color: rgba(167, 139, 250, 0.38) !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-purple-600, .text-purple-700, .text-violet-600, .text-violet-700) { color: #c4b5fd !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-indigo-700, .text-indigo-800, .text-indigo-900) { color: #c7d2fe !important; }
-html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-blue-800, .text-blue-900, .text-sky-800, .text-sky-900) { color: #bfdbfe !important; }
+html[data-ui="tremor"].dark .tr-legado :is(.text-cyan-700, .text-cyan-800, .text-cyan-900, .text-blue-800, .text-blue-900, .text-sky-800, .text-sky-900) { color: #bfdbfe !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-amber-900, .text-orange-800, .text-orange-900) { color: #fde68a !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-emerald-800, .text-emerald-900) { color: #a7f3d0 !important; }
 html[data-ui="tremor"].dark .tr-legado :is(.text-rose-800, .text-rose-900, .text-red-800) { color: #fecaca !important; }
