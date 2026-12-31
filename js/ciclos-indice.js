@@ -22,6 +22,7 @@ import {
 } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-30v1';
+import { coberturaDynamoxEquipo, etiquetaCoberturaDynamox } from './puntos-equipo-core.js?v=2026-12-30v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const STAND_BY_WORDS = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.palabrasStandBy) || [
@@ -182,9 +183,19 @@ export function construirIndiceCiclosPorEquipo({
   activosRaw = {},
   extraEquipments = [],
   refDateStr = hoyLocalISO(),
-  ultimosDatosPorMh = {}
+  ultimosDatosPorMh = {},
+  dynamoxSensoresRaw = {}
 } = {}) {
   const refIso = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateStr || '')) ? refDateStr : hoyLocalISO();
+  // Sensores Dynamox por MH (para la cobertura 100 %: ver puntos-equipo-core.js)
+  const sensoresPorMh = new Map();
+  Object.values((dynamoxSensoresRaw && typeof dynamoxSensoresRaw === 'object') ? dynamoxSensoresRaw : {}).forEach((sx) => {
+    if (!sx || typeof sx !== 'object') return;
+    const mhSx = tagEquipoDeRegistro(sx);
+    if (!esCodigoMhValido(mhSx)) return;
+    if (!sensoresPorMh.has(mhSx)) sensoresPorMh.set(mhSx, []);
+    sensoresPorMh.get(mhSx).push(sx);
+  });
   const refDate = new Date(`${refIso}T00:00:00`);
   const records = normalizarListaRecords(recordsRaw);
   const activos = (activosRaw && typeof activosRaw === 'object') ? activosRaw : {};
@@ -347,7 +358,28 @@ export function construirIndiceCiclosPorEquipo({
     const defaultCycle = Number(reglasArea.cicloObjetivoDias) || Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 30;
     const cycleDays = cfg.cycleDays ? Number(cfg.cycleDays) : defaultCycle;
 
-    const effectiveLastDate = cfg.overrideLastDate || item.lastEjecDate || '';
+    // Fecha que cierra el ciclo: OM programada SAP (o la fecha fijada a mano por un
+    // administrador, la más reciente de las dos). Dynamox 100 % solo cuenta cuando
+    // SAP no cerró dentro del ciclo: la OM programada SAP siempre prevalece.
+    const overrideIso = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.overrideLastDate || '')) ? String(cfg.overrideLastDate) : '';
+    let effectiveLastDate = item.lastEjecDate || '';
+    let fuenteCierre = effectiveLastDate ? (item.fuenteCierre || 'SAP_PROGRAMADA') : '';
+    if (overrideIso && overrideIso >= effectiveLastDate) {
+      effectiveLastDate = overrideIso;
+      fuenteCierre = 'MANUAL_ADMIN';
+    }
+    const coberturaDynamox = coberturaDynamoxEquipo({
+      activo: activos[eq] || null,
+      sensores: sensoresPorMh.get(eq) || [],
+      refIso,
+      cycleDays
+    });
+    const diasSap = effectiveLastDate ? diffDaysLocal(refIso, effectiveLastDate) : null;
+    const sapDentroDeCiclo = diasSap !== null && diasSap <= cycleDays;
+    if (coberturaDynamox.completo && coberturaDynamox.fecha && !sapDentroDeCiclo && coberturaDynamox.fecha > effectiveLastDate) {
+      effectiveLastDate = coberturaDynamox.fecha;
+      fuenteCierre = 'DYNAMOX_100';
+    }
     const isCritico = cfg.critico !== undefined ? Boolean(cfg.critico) : Boolean(item.critico);
     // Stand By por antigüedad: el último dato conocido (ciclo, aceite, vibración) tiene más
     // de DIAS_STANDBY_SIN_DATOS. Lo marcado a mano en la configuración siempre manda.
@@ -448,6 +480,9 @@ export function construirIndiceCiclosPorEquipo({
       defaultCycleDays: defaultCycle,
       isSeguimiento,
       effectiveLastDate,
+      fuenteCierre,
+      coberturaDynamox,
+      etiquetaDynamox: etiquetaCoberturaDynamox(coberturaDynamox),
       diasTranscurridos,
       diasRestantes,
       nextDateStr,
@@ -885,7 +920,8 @@ export function calcularEstadoCiclos({
     activosRaw: activos,
     extraEquipments,
     refDateStr,
-    ultimosDatosPorMh
+    ultimosDatosPorMh,
+    dynamoxSensoresRaw: dynamoxRaw
   });
 }
 

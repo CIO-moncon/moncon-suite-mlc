@@ -9,7 +9,7 @@ import {
   construirIndiceCiclosPorEquipo,
   obtenerInfoSemanaPms,
   esCodigoMhValido
-} from './ciclos-sync.js?v=2026-12-30v3';
+} from './ciclos-sync.js?v=2026-12-30v4';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -19,9 +19,9 @@ import {
   resumirKpisCiclos,
   aplicarVentanaRegistrosV2,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v4';
+} from './ciclos-indice.js?v=2026-12-30v5';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v3';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
 import { contarEquipos } from './equipos-maestro.js?v=2026-12-26r31';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-22j';
 import {

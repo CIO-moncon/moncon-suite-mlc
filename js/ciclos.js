@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-30v3';
+} from './ciclos-sync.js?v=2026-12-30v4';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,9 +44,9 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v4';
+} from './ciclos-indice.js?v=2026-12-30v5';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v3';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-30v2';
@@ -734,7 +734,8 @@ function getConsolidatedState() {
     activosRaw: activosCriticosMap,
     extraEquipments,
     refDateStr: refStr,
-    ultimosDatosPorMh
+    ultimosDatosPorMh,
+    dynamoxSensoresRaw: dynamoxSensorsMap
   });
 }
 
@@ -1177,6 +1178,14 @@ function renderConsolidadoTable(allEquipments) {
       ? `<span class="block text-[10px] font-semibold text-sky-700 mt-0.5"><i class="fa-solid fa-bolt mr-1 text-[9px]"></i>${escapeHtml(srcLabel)}</span>`
       : '';
 
+    // Cobertura Dynamox visible: 100 % (cuenta como medido si SAP no cerró en el ciclo) o parcial x/y.
+    const cobDx = item.coberturaDynamox;
+    const dynamoxChip = item.etiquetaDynamox
+      ? `<span class="${cobDx && cobDx.completo ? 'mp-chip mp-chip--ok' : 'mp-chip mp-chip--neutral'} mt-0.5" data-cobertura-dynamox="${cobDx && cobDx.completo ? '100' : 'parcial'}" title="${escapeHtml(cobDx && cobDx.completo
+        ? (item.fuenteCierre === 'DYNAMOX_100' ? 'Todos los puntos de vibración del equipo tienen sensor Dynamox reportando dentro del ciclo: cuenta como medido.' : 'Todos los puntos tienen sensor Dynamox reportando; la OM programada SAP prevalece.')
+        : `Sin sensor reportando en: ${(cobDx && cobDx.puntosSinSensor && cobDx.puntosSinSensor.length) ? cobDx.puntosSinSensor.join(', ') : 'lista de puntos no registrada en activos críticos'}. No reinicia el ciclo.`)}"><i class="fa-solid fa-tower-broadcast text-[9px]"></i><span>${escapeHtml(item.etiquetaDynamox)}</span></span>`
+      : '';
+
     const effectiveReason = item.motivoCiclo || item.note || item.lastMotivo;
     const noteText = item.estadoCicloActual === 'NO_MEDIDO' && item.motivoCiclo
       ? `<span class="text-amber-800 font-semibold"><i class="fa-solid fa-ban mr-1 text-[10px]"></i>No Medido: ${escapeHtml(item.motivoCiclo)}</span>`
@@ -1252,6 +1261,7 @@ function renderConsolidadoTable(allEquipments) {
           ${item.lastHistDate && (!item.effectiveLastDate || item.lastHistDate > item.effectiveLastDate)
             ? `<span class="block text-[10px] text-[var(--mp-text-muted)] font-sans" data-historial-ciclo="${escapeHtml(item.lastHistTipo)}" title="${escapeHtml(`${item.lastHistTipo}: ${item.lastHistAct || ''} · historial, no reinicia el ciclo`)}">Historial ${escapeHtml(formatDateDisplay(item.lastHistDate))} · ${escapeHtml(item.lastHistTipo)}</span>`
             : ''}
+          ${dynamoxChip ? `<div class="font-sans">${dynamoxChip}</div>` : ''}
         </td>
         <td class="py-2 px-2 text-center whitespace-nowrap mono text-slate-500">
           ${item.diasTranscurridos !== null ? `${item.diasTranscurridos} d` : '—'}

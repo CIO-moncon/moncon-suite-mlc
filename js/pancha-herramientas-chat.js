@@ -17,8 +17,8 @@
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2026-12-30v4';
-import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v3';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v3';
+import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v4';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
 import { resumirDetenciones } from './paradas-core.js?v=2026-12-30v1';
 import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-28c';

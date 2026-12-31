@@ -14,6 +14,7 @@ on:
       - 'worker-pancha/**'
       - 'js/kpis-compartidos-core.js'
       - 'js/ciclos-indice.js'
+      - 'js/puntos-equipo-core.js'
       - 'js/dynamox-core.js'
       - 'js/config-planta.js'
       # Resto de módulos que el Worker empaqueta (kpis-compartidos-core y equipos-maestro)
