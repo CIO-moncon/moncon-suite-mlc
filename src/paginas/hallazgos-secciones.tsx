@@ -131,11 +131,20 @@ export function Contenido() {
         </div>
 
         <div>
-          <select defaultValue="RECIENTES" id="sortFilter" aria-label="Ordenar hallazgos" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs font-semibold text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
-            <option value="RECIENTES">Orden: Más recientes primero</option>
-            <option value="CRITICIDAD">Orden: Más críticos primero</option>
-            <option value="SEGUIMIENTO">Orden: Próximo seguimiento</option>
+          <label htmlFor="sortFilter" className="sr-only">Ordenar hallazgos</label>
+          <select defaultValue="prioridad" id="sortFilter" aria-label="Ordenar hallazgos" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs font-semibold text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
+            <option value="prioridad">Orden: Prioridad</option>
+            <option value="recientes">Orden: Más recientes</option>
+            <option value="antiguos">Orden: Más antiguos</option>
+            <option value="equipo">Orden: Equipo</option>
+            <option value="area">Orden: Área</option>
           </select>
+        </div>
+        <div role="group" aria-label="Agrupar hallazgos" className="lg:col-span-2 inline-flex items-center gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900">
+          <span className="px-1.5 text-xs text-gray-600 dark:text-gray-400">Agrupar</span>
+          <button type="button" data-agrupar="ninguno" aria-pressed="true" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Sin agrupar</button>
+          <button type="button" data-agrupar="area" aria-pressed="false" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Área</button>
+          <button type="button" data-agrupar="equipo" aria-pressed="false" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Equipo</button>
         </div>
       </div>
     </section>

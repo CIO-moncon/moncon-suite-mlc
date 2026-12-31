@@ -129,6 +129,8 @@ jobs:
         run: node tests/e2e/contraste-claro.mjs
       - name: Las 21 páginas abren en Tremor con la apariencia anterior guardada y la borran
         run: node tests/e2e/tema-antiguo.mjs
+      - name: Hallazgos ordena por prioridad y recuerda orden y agrupación (URL y localStorage)
+        run: node tests/e2e/hallazgos-orden.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

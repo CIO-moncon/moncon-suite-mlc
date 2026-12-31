@@ -30,6 +30,7 @@
     "js/fichas-equipo-core.js",
     "js/fichas-fotos-core.js",
     "js/hallazgos-pdf-core.js",
+    "js/hallazgos-orden.js",
     "js/historial-contador-core.js",
     "js/limites-equipo-core.js",
     "js/import-actualizacion-core.js",

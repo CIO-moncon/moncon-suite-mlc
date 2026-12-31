@@ -26,6 +26,7 @@ import { hashCortoDeterminista, textoResumenImportacion } from './import-increme
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
+import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h1';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -271,6 +272,47 @@ function requireEditMode(actionLabel = 'modificar hallazgos') {
 let currentTab = 'activos';
 let quickFilterMode = 'ALL';
 
+// Orden y agrupación de las tarjetas (js/hallazgos-orden.js): la URL manda
+// (?orden=, ?agrupar=), si no lo guardado en este navegador, si no «Prioridad».
+let vistaHallazgos = (() => {
+  try { return leerVistaGuardada(window.location.search, window.localStorage); } catch { return { orden: 'prioridad', agrupar: 'ninguno' }; }
+})();
+
+function guardarVistaHallazgos() {
+  try {
+    localStorage.setItem(CLAVE_ORDEN, vistaHallazgos.orden);
+    localStorage.setItem(CLAVE_AGRUPAR, vistaHallazgos.agrupar);
+  } catch { /* sin almacenamiento */ }
+  try {
+    const q = escribirVistaEnUrl(window.location.search, vistaHallazgos);
+    if (q !== window.location.search) history.replaceState(history.state, '', window.location.pathname + q + window.location.hash);
+  } catch { /* sin history */ }
+}
+
+function pintarControlesVista() {
+  const sel = document.getElementById('sortFilter');
+  if (sel && sel.value !== vistaHallazgos.orden) sel.value = vistaHallazgos.orden;
+  document.querySelectorAll('[data-agrupar]').forEach((b) => {
+    const activo = b.getAttribute('data-agrupar') === vistaHallazgos.agrupar;
+    b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    b.setAttribute('data-activo', activo ? '1' : '0');
+  });
+}
+
+function cambiarOrdenHallazgos(valor) {
+  vistaHallazgos = { ...vistaHallazgos, orden: normalizarModoOrden(valor) };
+  guardarVistaHallazgos();
+  pintarControlesVista();
+  renderAll();
+}
+
+function cambiarAgrupacionHallazgos(valor) {
+  vistaHallazgos = { ...vistaHallazgos, agrupar: normalizarAgrupacion(valor) };
+  guardarVistaHallazgos();
+  pintarControlesVista();
+  renderAll();
+}
+
 const ANALYSIS_PERIOD_KEY = 'moncon_hallazgos_period_v1';
 let analysisPeriod = 'ALL';
 
@@ -360,7 +402,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('sevFilter').addEventListener('change', renderAll);
   document.getElementById('techFilter').addEventListener('change', renderAll);
   const sortEl = document.getElementById('sortFilter');
-  if (sortEl) sortEl.addEventListener('change', renderAll);
+  if (sortEl) sortEl.addEventListener('change', () => cambiarOrdenHallazgos(sortEl.value));
+  document.querySelectorAll('[data-agrupar]').forEach((b) => b.addEventListener('click', () => cambiarAgrupacionHallazgos(b.getAttribute('data-agrupar'))));
+  pintarControlesVista();
+  if (vistaHallazgos.orden !== 'prioridad' || vistaHallazgos.agrupar !== 'ninguno') guardarVistaHallazgos();
   document.getElementById('importFileInput').addEventListener('change', handleImportFile);
 });
 
@@ -611,7 +656,7 @@ function renderAll() {
   document.getElementById('badgeActivosCount').textContent = activos.length;
   document.getElementById('badgeResueltosCount').textContent = resueltos.length;
 
-  renderActivosCards(activos, todayStr);
+  renderActivosCards(findings, todayStr);
   renderHistoricoTable(resueltos);
   renderRankingTable();
 }
@@ -630,8 +675,6 @@ function applyCommonFilters(list) {
     if (sev !== 'ALL' && f.severidad !== sev) return false;
     if (tech !== 'ALL' && f.tecnica !== tech) return false;
 
-    if (quickFilterMode === 'CRITICOS' && f.severidad !== 'CRITICA') return false;
-    if (quickFilterMode === 'SEGUIMIENTO_HOY' && !(f.proximoSeg && f.proximoSeg <= todayStr)) return false;
 
     if (q) {
       const segs = getSeguimientos(f).map(s => s.nota).join(' ');
@@ -667,25 +710,11 @@ function getProcessCritRank(f) {
   return 0;
 }
 
-function renderActivosCards(activos, todayStr) {
-  const filtered = applyCommonFilters(activos);
-  const sortMode = (document.getElementById('sortFilter')?.value || 'RECIENTES').toUpperCase();
-
-  if (sortMode === 'CRITICIDAD') {
-    filtered.sort((a, b) =>
-      (getSeverityRank(b) - getSeverityRank(a)) ||
-      (getProcessCritRank(b) - getProcessCritRank(a)) ||
-      (getFindingTimestamp(b) - getFindingTimestamp(a))
-    );
-  } else if (sortMode === 'SEGUIMIENTO') {
-    filtered.sort((a, b) => (a.proximoSeg || '9999').localeCompare(b.proximoSeg || '9999'));
-  } else {
-    // Por defecto: orden de subida / creación (más recientes primero)
-    filtered.sort((a, b) =>
-      (getFindingTimestamp(b) - getFindingTimestamp(a)) ||
-      String(b.fechaDeteccion || '').localeCompare(String(a.fechaDeteccion || ''))
-    );
-  }
+function renderActivosCards(todos, todayStr) {
+  // La vista de tarjetas muestra los abiertos; el filtro rápido (KPI) puede
+  // pedir otro conjunto (p. ej. cerrados este mes). Orden y grupos: hallazgos-orden.js
+  const filtered = applyCommonFilters(todos.filter((f) => pasaFiltroKpi(f, quickFilterMode, todayStr)));
+  const grupos = agruparHallazgos(filtered, vistaHallazgos.agrupar, vistaHallazgos.orden);
 
   const grid = document.getElementById('activosGrid');
   if (filtered.length === 0) {
@@ -698,7 +727,23 @@ function renderActivosCards(activos, todayStr) {
     return;
   }
 
-  grid.innerHTML = filtered.map(f => {
+  const tarjetasHtml = (lista) => lista.map((f) => tarjetaHallazgoHtml(f, todayStr)).join('');
+  if (vistaHallazgos.agrupar === 'ninguno') {
+    grid.innerHTML = tarjetasHtml(grupos[0].items);
+    return;
+  }
+  grid.innerHTML = grupos.map((g) => `
+    <section class="col-span-full space-y-2" aria-label="${escapeHtml(g.titulo)}">
+      <h3 class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-gray-200 pb-1.5 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-gray-50">
+        <span class="mono">${escapeHtml(g.titulo)}</span>
+        <span class="text-xs font-normal text-gray-600 dark:text-gray-400">${g.total} hallazgo${g.total === 1 ? '' : 's'}${g.abiertos !== g.total ? ` · ${g.abiertos} abierto${g.abiertos === 1 ? '' : 's'}` : ''}${g.criticos ? ` · <span class="font-semibold text-red-700 dark:text-red-400">${g.criticos} crítico${g.criticos === 1 ? '' : 's'}</span>` : ''}</span>
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">${tarjetasHtml(g.items)}</div>
+    </section>`).join('');
+}
+
+function tarjetaHallazgoHtml(f, todayStr) {
+  return [f].map(f => {
     let sevBadge = '';
     let borderClass = 'border-slate-200';
     if (f.severidad === 'CRITICA') {
@@ -733,7 +778,7 @@ function renderActivosCards(activos, todayStr) {
     const tituloComp = [f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · ');
 
     return `
-      <article onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-3 py-2.5 border ${borderClass} flex items-start gap-2.5 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
+      <article data-hallazgo-id="${escapeHtml(f.id)}" onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-3 py-2.5 border ${borderClass} flex items-start gap-2.5 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
         <div class="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center mt-0.5">
           ${thumbHtml}
         </div>
