@@ -145,9 +145,9 @@ export function evaluarPuntoVibracion(serie, { limites, cortesMs = [], ahora = D
     // Una alarma confirmada exige que la ÚLTIMA lectura siga sobre el límite
     // (además de k de n): si acaba de bajar, puede ser una intervención.
     const ultSobre = (lim) => ult.val > lim;
-    if ((sobreCd >= C.persistenciaK && ultSobre(limites.cd)) || ult.val >= 1.5 * limites.cd) { nivel = 'CRITICO'; confirmada = true; razones.push(`Zona D ISO (${r2(ult.val)} mm/s > ${limites.cd}) en ${sobreCd} de las últimas ${recientes.length} lecturas.`); } else if (sobreP >= C.persistenciaK && ultSobre(limP)) { nivel = 'ALERTA'; confirmada = true; razones.push(`${sobreP} de ${recientes.length} lecturas sobre el límite de peligro de su línea base (${limP} mm/s).`); } else if (sobreA >= C.persistenciaK && ultSobre(limA)) { nivel = 'ALERTA'; confirmada = true; razones.push(`${sobreA} de ${recientes.length} lecturas sobre el límite de alerta de su línea base (${limA} mm/s, base ${base ? base.media : '—'}).`); } else if (ult.val > limA) { nivel = 'PRECAUCION'; razones.push(`Última lectura ${r2(ult.val)} mm/s sobre ${limA} pero sin repetir: confirmar con otra medición.`); } else if (sobreA >= C.persistenciaK) { nivel = 'PRECAUCION'; razones.push(`La última lectura bajó a ${r2(ult.val)} mm/s tras ${sobreA} lecturas altas: posible intervención, confirmar con la próxima medición.`); }
-    if (ultReal && ultReal !== ult && ultReal.val >= 1.5 * limites.cd) { nivel = 'CRITICO'; razones.unshift(`Última lectura ${r2(ultReal.val)} mm/s, 1,5 veces o más sobre C/D (${limites.cd}): verificar de inmediato aunque esté aislada.`); }
-    if (iso && iso.nivel === 'ALERTA' && nivel === 'NORMAL') { nivel = 'PRECAUCION'; razones.push(`Zona C ISO (${r2(ult.val)} > ${limites.bc} mm/s) con su línea base ya alta.`); }
+    if ((sobreCd >= C.persistenciaK && ultSobre(limites.cd)) || ult.val >= 1.5 * limites.cd) { nivel = 'CRITICO'; confirmada = true; razones.push(`Zona D ISO (${nc(ult.val)} mm/s > ${nc(limites.cd)}) en ${sobreCd} de las últimas ${recientes.length} lecturas.`); } else if (sobreP >= C.persistenciaK && ultSobre(limP)) { nivel = 'ALERTA'; confirmada = true; razones.push(`${sobreP} de ${recientes.length} lecturas sobre el límite de peligro de su línea base (${nc(limP)} mm/s).`); } else if (sobreA >= C.persistenciaK && ultSobre(limA)) { nivel = 'ALERTA'; confirmada = true; razones.push(`${sobreA} de ${recientes.length} lecturas sobre el límite de alerta de su línea base (${nc(limA)} mm/s, base ${base ? nc(base.media) : '—'}).`); } else if (ult.val > limA) { nivel = 'PRECAUCION'; razones.push(`Última lectura ${nc(ult.val)} mm/s sobre ${nc(limA)} pero sin repetir: confirmar con otra medición.`); } else if (sobreA >= C.persistenciaK) { nivel = 'PRECAUCION'; razones.push(`La última lectura bajó a ${nc(ult.val)} mm/s tras ${sobreA} lecturas altas: posible intervención, confirmar con la próxima medición.`); }
+    if (ultReal && ultReal !== ult && ultReal.val >= 1.5 * limites.cd) { nivel = 'CRITICO'; razones.unshift(`Última lectura ${nc(ultReal.val)} mm/s, 1,5 veces o más sobre C/D (${nc(limites.cd)}): verificar de inmediato aunque esté aislada.`); }
+    if (iso && iso.nivel === 'ALERTA' && nivel === 'NORMAL') { nivel = 'PRECAUCION'; razones.push(`Zona C ISO (${nc(ult.val)} > ${nc(limites.bc)} mm/s) con su línea base ya alta.`); }
   }
   // CUSUM contra la línea base (desplazamiento sostenido aunque no cruce límites).
   let cusumDesde = '';
@@ -156,11 +156,11 @@ export function evaluarPuntoVibracion(serie, { limites, cortesMs = [], ahora = D
     if (cs.alto !== null) {
       cusumDesde = seg[base.n + cs.alto].fecha;
       if (nivel === 'NORMAL') { nivel = 'PRECAUCION'; }
-      razones.push(`CUSUM: el nivel se desplazó sobre su línea base desde ${cusumDesde}.`);
+      razones.push(`CUSUM: el nivel se desplazó sobre su línea base desde ${fc(cusumDesde)}.`);
     }
   }
   const esc = cambios.filter((c) => c.tipo === 'escalon').pop();
-  if (esc) razones.push(`Salto de nivel ×${String(esc.razon).replace('.', ',')} el ${esc.fecha}.`);
+  if (esc) razones.push(`Salto de nivel ×${String(esc.razon).replace('.', ',')} el ${fc(esc.fecha)}.`);
   const vel = seg.length >= 4 ? pendienteTheilSen(seg.map((p) => p.ms / DIA), seg.map((p) => p.val)) : null;
   const rul = rulRobusto({
     pts: operando.map((p) => ({ ms: p.ms, val: p.val })),
@@ -171,7 +171,7 @@ export function evaluarPuntoVibracion(serie, { limites, cortesMs = [], ahora = D
   });
   return {
     id: serie.id,
-    etiqueta: String(serie.label || serie.id).replace(/^\[VIB\]\s*/, ''),
+    etiqueta: String(serie.label || serie.id).replace(/^\[VIB\]\s*/, '').replace(/\s*\(mm\/s\)\s*$/, ''),
     lecturas: todos.length,
     detenidas: todos.length - operando.length,
     atipicas: operando.length - limpios.length,
@@ -224,6 +224,16 @@ export function evaluarVibracionGlobal(series, o) {
     lecturasDetenidas: puntos.reduce((a, p) => a + p.detenidas, 0),
     razones: peor && peor.nivel !== 'NORMAL' ? peor.razones.map((t) => `${peor.etiqueta}: ${t}`) : []
   };
+}
+
+/** Número con coma decimal (informes en es-CL). @param {number} n */
+function nc(n) {
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+/** aaaa-mm-dd → dd-mm-aaaa. @param {string} f */
+function fc(f) {
+  return /^\d{4}-\d{2}-\d{2}/.test(f) ? `${f.slice(8, 10)}-${f.slice(5, 7)}-${f.slice(0, 4)}` : f;
 }
 
 /** @param {number} n @param {number} [d] */

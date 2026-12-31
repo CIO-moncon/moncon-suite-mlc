@@ -107,7 +107,7 @@ test('equipo: ignora el máximo global y series no mm/s; peor punto y RUL que ma
   const r = evaluarVibracionGlobal([sano, malo, global, temp], { limites: LIM, ahora: ahoraDe(malo.points) });
   assert.equal(r.puntos.length, 2);
   assert.equal(r.nivel, 'CRITICO');
-  assert.equal(r.peor.etiqueta, 'Reductor R1V (mm/s)');
+  assert.equal(r.peor.etiqueta, 'Reductor R1V');
   assert.equal(r.rul.estado, 'superado');
   assert.ok(r.razones[0].startsWith('Reductor'));
   assert.equal(evaluarVibracionGlobal([], { limites: LIM }).nivel, 'SIN_DATO');

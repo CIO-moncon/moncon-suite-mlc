@@ -22,6 +22,7 @@ import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, tex
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro } from './centro-360-core.js?v=2026-12-30v5';
 import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervenciones-core.js?v=2026-12-30v3';
+import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2026-12-31m1';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -77,6 +78,8 @@ let radarChart = null;
 let varsBarChart = null;
 let activeVarsFilter = 'all';
 let latestRulSummary = null;
+/** Último resultado de los motores de análisis (motores-centro-core). */
+let latestMotores = null;
 let latestDecision = null;
 let lastAllVarRows = [];
 let sensoresDynamoxRaw = null; // moncon_sensores_dynamox_v1 (se lee una vez por página)
@@ -151,7 +154,11 @@ function seriesFiltradasEnVentana(list = availableSeries) {
 }
 
 function enrichAndSortSeries(list, minPoints = 1) {
-  return enrichAndSortSeriesCore(seriesFiltradasEnVentana(list), minPoints, getDefaultLimitForSeries);
+  // La viscosidad es una banda (motores-centro-core): no compite por «más cerca del
+  // límite» ni entra al RUL; queda al final junto a aditivos y metadatos.
+  const ranked = enrichAndSortSeriesCore(seriesFiltradasEnVentana(list), minPoints, getDefaultLimitForSeries)
+    .map((x) => (esSerieBanda(x.series) ? { ...x, isMetaOrAdd: true, ratio: 0 } : x));
+  return ranked.map((x, i) => [x, i]).sort((a, b) => (a[0].isMetaOrAdd === b[0].isMetaOrAdd ? a[1] - b[1] : (a[0].isMetaOrAdd ? 1 : -1))).map(([x]) => x);
 }
 
 function mensajeSinDatosVentana(corte = null) {
@@ -646,7 +653,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   availableSeries.forEach((ser) => {
     const pts = filterSeriesPointsByGlobalRange(ser.points, ser);
     if (!pts.length) return;
-    const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(ser.label || '');
+    const isMetaOrAdd = /\b(horas|muestra|aditiv|calcio|magnesio|fosforo|fósforo|zinc|molibdeno|boro)\b/i.test(ser.label || '') || esSerieBanda(ser);
     const lim = getDefaultLimitForSeries(ser);
     const last = pts[pts.length - 1];
     const prev = pts.length >= 2 ? pts[pts.length - 2] : null;
@@ -930,7 +937,8 @@ function evaluateAndRender360(data) {
 
   // 5. Análisis de Aceite (revisar TODAS las variables de cada componente contra su límite real o catálogo)
   const oilComps = Object.values(oilComponents || {});
-  const { oilCrit, oilWarn, oilFeHigh, oilSiHigh, oilWaterHigh, oilSummaryParts, lastOilDate } = evaluarAceite360(oilComponents, getDefaultLimitForSeries);
+  // Viscosidad como banda (motores-centro-core); el resto igual que evaluarAceite360.
+  const { oilCrit, oilWarn, oilFeHigh, oilSiHigh, oilWaterHigh, oilSummaryParts, lastOilDate } = evaluarAceiteCentro(oilComponents, getDefaultLimitForSeries);
   $('kpiOilVal').textContent = oilComps.length ? (oilSummaryParts.length ? oilSummaryParts.slice(0, 2).join(' · ') : `${oilComps.length} comp. OK`) : 'Sin datos';
   $('kpiOilSub').textContent = oilComps.length
     ? `Última muestra: ${lastOilDate || '—'}`
@@ -1284,6 +1292,55 @@ function evaluateAndRender360(data) {
         setBadge('kpiRulBadge', winnerDays <= 15 ? 'ACOTADO' : 'ESTIMADO', winnerDays <= 15 ? 'bg-amber-100 text-amber-800' : 'bg-cyan-100 text-cyan-800');
       }
     }
+
+    // Motores de análisis (2026-12-31): RUL del segmento vigente con rango, por
+    // punto de vibración y por ciclo de aceite. Reemplazan a la proyección lineal
+    // en las tarjetas y la ventana crítica; sin base dicen «Datos insuficientes».
+    // El rango del análisis nocturno, si existe, sigue mandando en vibración.
+    try {
+      const motores = evaluarMotoresEquipo({
+        series: availableSeries,
+        oilComponents,
+        intervenciones: (currentData && currentData.intervenciones) || [],
+        cortesReinicio: (currentData && currentData.cortesReinicio) || {},
+        limites: lim,
+        ahora: ahoraRul
+      });
+      latestMotores = motores;
+      if (!rangoVib && $('coRulVibVal') && $('coRulVibSub') && motores.vibracion.puntos.length) {
+        $('coRulVibVal').textContent = motores.tarjetaVib.valor;
+        $('coRulVibSub').textContent = `${motores.tarjetaVib.sub} (C/D ISO ${lim.cd} mm/s)`;
+      }
+      if ($('coRulOilVal') && $('coRulOilSub') && motores.aceite.componentes.length) {
+        $('coRulOilVal').textContent = motores.tarjetaOil.valor;
+        $('coRulOilSub').textContent = motores.tarjetaOil.sub;
+      }
+      if (hasVib || hasOil) {
+        const vc = ventanaCriticaMotores(motores, rangoVib);
+        if ($('coRulMinVal') && $('coRulMinSub')) {
+          $('coRulMinVal').textContent = vc.valor;
+          $('coRulMinSub').textContent = `${vc.sub}${notaRangoFiltro}`;
+        }
+        if ($('kpiRulVal') && $('kpiRulSub')) {
+          $('kpiRulVal').textContent = vc.valor;
+          $('kpiRulSub').textContent = vc.insuficiente ? 'Sin base para un plazo · ver motivo ↓' : vc.sub;
+          if (vc.insuficiente) setBadge('kpiRulBadge', 'S/D', 'bg-slate-100 text-slate-600');
+          else if (vc.dias === 0) setBadge('kpiRulBadge', 'CRÍTICO', 'bg-rose-100 text-rose-800');
+          else if (!Number.isFinite(vc.dias)) setBadge('kpiRulBadge', 'OK', 'bg-emerald-100 text-emerald-800');
+          else setBadge('kpiRulBadge', vc.dias <= 15 ? 'ACOTADO' : 'ESTIMADO', vc.dias <= 15 ? 'bg-amber-100 text-amber-800' : 'bg-cyan-100 text-cyan-800');
+        }
+      }
+      renderMotores(motores);
+      latestRulSummary = {
+        ...latestRulSummary,
+        vibVal: ($('coRulVibVal') && $('coRulVibVal').textContent) || latestRulSummary.vibVal,
+        vibSub: ($('coRulVibSub') && $('coRulVibSub').textContent) || latestRulSummary.vibSub,
+        oilVal: ($('coRulOilVal') && $('coRulOilVal').textContent) || latestRulSummary.oilVal,
+        oilSub: ($('coRulOilSub') && $('coRulOilSub').textContent) || latestRulSummary.oilSub,
+        minVal: ($('coRulMinVal') && $('coRulMinVal').textContent) || latestRulSummary.minVal,
+        minSub: ($('coRulMinSub') && $('coRulMinSub').textContent) || latestRulSummary.minSub
+      };
+    } catch (e) { console.warn('Motores de análisis:', e); }
 
     // Gráfico de proyección RUL (Modo Cruzado % del Límite si hay 2 variables, o unidad real si hay 1)
     const ctxRul = $('coRulChart');
@@ -1903,6 +1960,44 @@ function evaluateAndRender360(data) {
 }
 
 // «Por qué» del índice de salud: cada factor que lo bajó, del que más pesa al que menos.
+/** Sección «Motores de análisis»: estado combinado, chips y razones (textos con textContent). */
+function renderMotores(m) {
+  const box = $('coMotoresBox');
+  if (!box) return;
+  const hay = Boolean(m && (m.vibracion.puntos.length || m.aceite.componentes.length));
+  box.classList.toggle('hidden', !hay);
+  if (!hay) return;
+  const est = $('coMotoresEstado');
+  if (est) {
+    const nivel = m.combinado.nivel || 'SIN_DATO';
+    const cls = { CRITICO: 'mp-chip--crit', ALERTA: 'mp-chip--warn', PRECAUCION: 'mp-chip--caution', NORMAL: 'mp-chip--ok' }[nivel] || 'mp-chip--nodata';
+    const txt = { CRITICO: 'Crítico', ALERTA: 'Alerta', PRECAUCION: 'Precaución', NORMAL: 'Normal' }[nivel] || 'Sin dato';
+    est.className = `mp-chip ${cls} text-xs`;
+    est.textContent = m.combinado.convergencia ? `${txt} · vibración y aceite` : (m.combinado.fuente === 'ambas' || !m.combinado.fuente ? txt : `${txt} · ${m.combinado.fuente === 'vibracion' ? 'vibración' : 'aceite'}`);
+  }
+  const chips = $('coMotoresChips');
+  if (chips) {
+    chips.replaceChildren();
+    const tonos = { ok: 'mp-chip--ok', info: 'mp-chip--info', warn: 'mp-chip--warn', crit: 'mp-chip--crit', caution: 'mp-chip--caution', neutral: 'mp-chip--neutral' };
+    m.chips.forEach((c) => {
+      const el = document.createElement('span');
+      el.className = `mp-chip ${tonos[c.tono] || 'mp-chip--neutral'} text-xs`; // salto de línea en el celular: css/tremor-paginas.css (#coMotoresChips)
+      el.textContent = c.texto;
+      if (c.titulo) el.title = c.titulo;
+      chips.appendChild(el);
+    });
+  }
+  const ul = $('coMotoresRazones');
+  if (ul) {
+    ul.replaceChildren();
+    [...m.combinado.razones, ...m.pistas.slice(0, 2)].slice(0, 5).forEach((t) => {
+      const li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
+    });
+  }
+}
+
 function renderSaludPorQue(salud) {
   const box = $('coSaludPorQue');
   if (!box) return;

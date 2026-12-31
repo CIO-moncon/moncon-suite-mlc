@@ -1377,6 +1377,8 @@ html[data-ui="tremor"] .score-ring { font-variant-numeric: tabular-nums; }
 html[data-ui="tremor"] .tr-centro [data-range-preset].bg-cyan-600 { background-color: #0e7490; border-color: #0e7490; }
 /* Selectores de variable RUL (flex-1): con min-width automático tomaban el ancho de la opción más larga y salían del celular de 390 px. */
 html[data-ui="tremor"] .tr-centro :is(#coRulSeries, #coRulCrossSeries) { min-width: 0; }
+/* Motores de análisis: los chips llevan textos largos (componente, punto, fecha); en el celular hacen salto de línea. */
+html[data-ui="tremor"] :is(#coMotoresChips, #oilMotoresChips) .mp-chip { white-space: normal; max-width: 100%; align-items: flex-start; }
 
 /* ---------------------------------------------------------------- Control SAP */
 /* Estilos propios de control-sap.html en main: altura de los gráficos y zona de arrastre del Excel SAP (is-dragover la pone js/control-sap.js). */

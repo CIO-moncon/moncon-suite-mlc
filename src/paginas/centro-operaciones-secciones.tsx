@@ -426,6 +426,16 @@ export function Contenido() {
         <strong className="text-gray-900 dark:text-gray-50">Dictamen RUF (modo de falla probable):</strong> <span id="coRufText">Consulta un equipo MH para evaluar tendencia y modo de falla.</span>{' '}
       </div>
 
+      <div id="coMotoresBox" className="hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 px-3.5 py-3 text-xs text-gray-700 dark:text-gray-300" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-gray-900 dark:text-gray-50">Motores de análisis</strong>
+          <span id="coMotoresEstado" className="mp-chip mp-chip--nodata text-xs">Sin dato</span>
+        </div>
+        <p className="mt-1 text-gray-600 dark:text-gray-400">Línea base por punto, cambios de aceite e intervenciones detectadas; el RUL usa solo el tramo vigente.</p>
+        <div id="coMotoresChips" className="mt-2 flex flex-wrap gap-1.5"></div>
+        <ul id="coMotoresRazones" className="mt-2 list-disc pl-4 space-y-0.5"></ul>
+      </div>
+
       <div id="coAnomaliaBox" className="hidden rounded-lg border border-amber-300 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-300" role="status">
         <strong>Dynamox:</strong> <span id="coAnomaliaText"></span>{' '}
       </div>

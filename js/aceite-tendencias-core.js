@@ -214,7 +214,7 @@ export function detectarCambiosAceite(muestras, { nominalVisc = null, registrado
     const va = a.v.visc40 ?? a.v.visc ?? null; const vb = b.v.visc40 ?? b.v.visc ?? null;
     if (nominalVisc && va !== null && vb !== null) {
       const da = Math.abs(va - nominalVisc) / nominalVisc; const db = Math.abs(vb - nominalVisc) / nominalVisc;
-      if (da >= 0.07 && db <= 0.05) { score += 0.15; evid.push(`viscosidad vuelve al nominal (${round(va)} → ${round(vb)} cSt)`); }
+      if (da >= 0.07 && db <= 0.05) { score += 0.15; evid.push(`viscosidad vuelve al nominal (${nc(round(va))} → ${nc(round(vb))} cSt)`); }
     }
     // 5. TAN / oxidación bajan.
     const degr = DEGRADACION_ALTA.filter((c) => (a.v[c] ?? 0) > 0 && b.v[c] !== null && b.v[c] !== undefined && /** @type {number} */ (b.v[c]) <= /** @type {number} */ (a.v[c]) * 0.7);
@@ -434,15 +434,15 @@ export function evaluarComponenteAceite(comp, { intervenciones = [], ahora = Dat
     if (valor !== null && dir === 'alto' && !ultima.ld[canon]) {
       const absC = abs && abs.crit !== null ? abs.crit : null;
       const absW = abs && abs.warn !== null ? abs.warn : null;
-      if (absC !== null && valor > absC) subir('CRITICO', `${nombre} ${round(valor)} > ${round(absC)} (límite absoluto)`);
-      else if (absW !== null && valor > absW) subir('ALERTA', `${nombre} ${round(valor)} > ${round(absW)} (alerta absoluta)`);
+      if (absC !== null && valor > absC) subir('CRITICO', `${nombre} ${nc(round(valor))} > ${nc(round(absC))} (límite absoluto)`);
+      else if (absW !== null && valor > absW) subir('ALERTA', `${nombre} ${nc(round(valor))} > ${nc(round(absW))} (alerta absoluta)`);
       if (limites.origen === 'estadistico' || limites.origen === 'estadistico+absoluto') {
         const prev = mCiclo.length >= 2 ? mCiclo[mCiclo.length - 2].v[canon] : null;
         const sobreC = limites.critico !== null && valor > limites.critico;
         const sobreP = limites.precaucion !== null && valor > limites.precaucion;
         const persistente = sobreP && prev !== null && prev !== undefined && limites.precaucion !== null && prev > limites.precaucion;
-        if (sobreC || persistente) subir('ALERTA', `${nombre} ${round(valor)} sobre su límite estadístico D7720 (${round(/** @type {number} */ (sobreC ? limites.critico : limites.precaucion))}${persistente && !sobreC ? ', 2 muestras seguidas' : ''})`);
-        else if (sobreP) subir('PRECAUCION', `${nombre} ${round(valor)} sobre media + 2σ del componente (${round(/** @type {number} */ (limites.precaucion))})`);
+        if (sobreC || persistente) subir('ALERTA', `${nombre} ${nc(round(valor))} sobre su límite estadístico D7720 (${nc(round(/** @type {number} */ (sobreC ? limites.critico : limites.precaucion)))}${persistente && !sobreC ? ', 2 muestras seguidas' : ''})`);
+        else if (sobreP) subir('PRECAUCION', `${nombre} ${nc(round(valor))} sobre media + 2σ del componente (${nc(round(/** @type {number} */ (limites.precaucion)))})`);
       }
       // Desgaste: incremento entre las dos últimas muestras del ciclo frente a la
       // estadística de incrementos de toda la historia (sin los dos últimos).
@@ -452,13 +452,13 @@ export function evaluarComponenteAceite(comp, { intervenciones = [], ahora = Dat
         const sobreC = limTasa.critico !== null && ult.valor > limTasa.critico;
         const sobreP = limTasa.precaucion !== null && ult.valor > limTasa.precaucion;
         const persistente = sobreP && ant && limTasa.precaucion !== null && ant.valor > limTasa.precaucion && ant.ciclo === ult.ciclo;
-        if (sobreC && persistente) subir('ALERTA', `${nombre} sube ${round(ult.valor)} ppm ${ult.unidad} y ya van 2 muestras sobre lo normal del componente (límite D7720 de velocidad ${round(/** @type {number} */ (limTasa.critico))})`);
-        else if (sobreP) subir('PRECAUCION', `${nombre} sube ${round(ult.valor)} ppm ${ult.unidad}, más rápido que lo habitual (media + 2σ = ${round(/** @type {number} */ (limTasa.precaucion))})`);
+        if (sobreC && persistente) subir('ALERTA', `${nombre} sube ${nc(round(ult.valor))} ppm ${ult.unidad} y ya van 2 muestras sobre lo normal del componente (límite D7720 de velocidad ${nc(round(/** @type {number} */ (limTasa.critico)))})`);
+        else if (sobreP) subir('PRECAUCION', `${nombre} sube ${nc(round(ult.valor))} ppm ${ult.unidad}, más rápido que lo habitual (media + 2σ = ${nc(round(/** @type {number} */ (limTasa.precaucion)))})`);
       }
     } else if (valor !== null && dir === 'banda' && nominal.valor) {
       const dev = (valor - nominal.valor) / nominal.valor;
-      if (Math.abs(dev) > 0.15) subir('CRITICO', `${nombre} ${round(valor)} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
-      else if (Math.abs(dev) > 0.1) subir('ALERTA', `${nombre} ${round(valor)} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
+      if (Math.abs(dev) > 0.15) subir('CRITICO', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
+      else if (Math.abs(dev) > 0.1) subir('ALERTA', `${nombre} ${nc(round(valor))} cSt (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} % del nominal ${nominal.valor})`);
     } else if (valor !== null && dir === 'bajo') {
       // Aditivos: contra la primera muestra del ciclo vigente (aceite nuevo).
       const ref = mCiclo.length ? mCiclo[0].v[canon] : null;
@@ -485,7 +485,7 @@ export function evaluarComponenteAceite(comp, { intervenciones = [], ahora = Dat
   evaluaciones.filter((e) => (e.categoria === 'desgaste' || e.categoria === 'contaminacion' || e.categoria === 'ferro') && e.limites.critico)
     .forEach((e) => {
       const pts = muestras.filter((m) => m.v[e.canon] !== null && m.v[e.canon] !== undefined).map((m) => ({ ms: m.ms, val: /** @type {number} */ (m.v[e.canon]) }));
-      const r = rulRobusto({ pts, umbral: /** @type {number} */ (e.limites.critico), ahora, cortesMs, detectarBajadas: false, criterios: { minPuntos: 4 } });
+      const r = rulRobusto({ pts, umbral: /** @type {number} */ (e.limites.critico), ahora, cortesMs, detectarBajadas: false, criterios: { minPuntos: 4 }, origenCortes: 'el cambio de aceite' });
       const orden = (x) => (x.estado === 'superado' ? 0 : (x.estado === 'ok' ? 1 + (x.dias ?? 0) / 1e5 : (x.estado === 'insuficiente' ? 3 : 4)));
       if (!rul || orden(r) < orden(rul.rul)) rul = { canon: e.canon, nombre: e.nombre, rul: r };
     });
@@ -575,6 +575,11 @@ export function evaluarAceiteEquipo(oilComponents = {}, o = {}) {
     cambiosDetectados: cambiosRecientes,
     razones: comps.flatMap((c) => c.razones.map((r) => `${c.componente}: ${r}`))
   };
+}
+
+/** Número con coma decimal (es-CL). @param {number} n */
+function nc(n) {
+  return String(n).replace('.', ',');
 }
 
 /** @param {number} n @param {number} [d] */

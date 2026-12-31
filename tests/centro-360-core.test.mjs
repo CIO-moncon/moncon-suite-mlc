@@ -87,7 +87,10 @@ test('el Centro 360° usa centro-360-core (sin copias locales de las series ni d
   assert.doesNotMatch(src, /function buildCrossSeries\(/);
   assert.doesNotMatch(src, /function parseNum\(/);
   assert.match(src, /maximosUltimaMedicion\(vibRecords\)/);
-  assert.match(src, /evaluarAceite360\(oilComponents, getDefaultLimitForSeries\)/);
+  // Desde 2026-12-31 el Centro pasa por evaluarAceiteCentro (motores-centro-core), que llama a
+  // evaluarAceite360 sin la viscosidad y evalúa la viscosidad como banda.
+  assert.match(src, /evaluarAceiteCentro\(oilComponents, getDefaultLimitForSeries\)/);
+  assert.match(fs.readFileSync('js/motores-centro-core.js', 'utf8'), /evaluarAceite360\(sinVisc/);
   assert.match(src, /ensamblarDatosEquipo360\(mh,/);
   assert.match(src, /rulDeSerie\(seriesObj, threshold, \{ ahora: ahoraRul, filtrar: filterPointsByRulRange \}\)/);
 });

@@ -58,6 +58,7 @@
     "js/estadistica-robusta-core.js",
     "js/rul-robusto-core.js",
     "js/aceite-tendencias-core.js",
-    "js/vibracion-global-core.js"
+    "js/vibracion-global-core.js",
+    "js/motores-centro-core.js"
   ]
 }

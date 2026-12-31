@@ -51,7 +51,7 @@ export const CRITERIOS_RUL = Object.freeze({
  * @property {number} n              puntos del segmento vigente usados
  * @property {number} descartados    detenido + atípicos
  * @property {number|null} desdeMs   inicio del segmento vigente
- * @property {string} motivoCorte    '' | 'registro' | 'bajada detectada'
+ * @property {string} motivoCorte    '' | 'registro' | 'bajada detectada' | origenCortes
  * @property {number|null} pendienteDia  unidad/día (lineal) en el último tramo
  * @property {number|null} ultimo
  * @property {number} umbral
@@ -89,9 +89,9 @@ export function bajadasDetectadas(pts, { razon = CRITERIOS_RUL.razonBajada, minT
  * Prepara la serie: ordena, descarta detenidos y atípicos, y corta en el
  * último reinicio (registrado o detectado).
  * @param {Array<{ms:number, val:number}>} ptsRaw
- * @param {{cortesMs?:number[], umbralDetenido?:number|null, detectarBajadas?:boolean}} [o]
+ * @param {{cortesMs?:number[], umbralDetenido?:number|null, detectarBajadas?:boolean, origenCortes?:string}} [o]
  */
-export function segmentoVigente(ptsRaw, { cortesMs = [], umbralDetenido = null, detectarBajadas = true } = {}) {
+export function segmentoVigente(ptsRaw, { cortesMs = [], umbralDetenido = null, detectarBajadas = true, origenCortes = 'registro' } = {}) {
   const ord = (Array.isArray(ptsRaw) ? ptsRaw : [])
     .filter((p) => p && Number.isFinite(p.ms) && Number.isFinite(p.val))
     .sort((a, b) => a.ms - b.ms);
@@ -111,7 +111,7 @@ export function segmentoVigente(ptsRaw, { cortesMs = [], umbralDetenido = null, 
   descartados += pts.length - limpios.length;
   let desdeMs = null; let motivoCorte = '';
   const corteReg = (cortesMs || []).filter((c) => Number.isFinite(c)).sort((a, b) => a - b).pop();
-  if (Number.isFinite(corteReg)) { desdeMs = corteReg; motivoCorte = 'registro'; }
+  if (Number.isFinite(corteReg)) { desdeMs = corteReg; motivoCorte = origenCortes; }
   if (detectarBajadas) {
     const baj = bajadasDetectadas(limpios);
     const ult = baj[baj.length - 1];
@@ -151,13 +151,14 @@ function primerCruce(f, x0, umbral, horizonte) {
  * @param {number[]} [o.cortesMs]       reinicios registrados (intervención, cambio de aceite)
  * @param {number|null} [o.umbralDetenido]  lecturas bajo este valor = equipo detenido
  * @param {boolean} [o.detectarBajadas]
+ * @param {string} [o.origenCortes]   cómo se nombra el corte en los textos ('registro', 'el cambio de aceite')
  * @param {Partial<Record<keyof typeof CRITERIOS_RUL, number>>} [o.criterios]
  * @returns {ResultadoRulRobusto}
  */
-export function rulRobusto({ pts, umbral, ahora = Date.now(), cortesMs = [], umbralDetenido = null, detectarBajadas = true, criterios = {} }) {
+export function rulRobusto({ pts, umbral, ahora = Date.now(), cortesMs = [], umbralDetenido = null, detectarBajadas = true, criterios = {}, origenCortes = 'registro' }) {
   const C = { ...CRITERIOS_RUL, ...criterios };
   const u = Number(umbral);
-  const prep = segmentoVigente(pts, { cortesMs, umbralDetenido, detectarBajadas });
+  const prep = segmentoVigente(pts, { cortesMs, umbralDetenido, detectarBajadas, origenCortes });
   const seg = prep.seg;
   const n = seg.length;
   const ultimo = n ? seg[n - 1] : null;
@@ -176,10 +177,10 @@ export function rulRobusto({ pts, umbral, ahora = Date.now(), cortesMs = [], umb
   // Una lectura muy sobre el límite (≥ 1,25×) cuenta aunque Hampel la vea aislada.
   const uo = prep.ultimoOperando;
   if (uo && uo.ms > ultimo.ms && uo.val >= 1.25 * u) {
-    return { ...base, estado: 'superado', dias: 0, p10: 0, p90: 0, ultimo: uo.val, confianza: 'media', motivo: `Última medición ${redondear(uo.val)} muy sobre el límite ${redondear(u)} (confirmar con otra medición).` };
+    return { ...base, estado: 'superado', dias: 0, p10: 0, p90: 0, ultimo: uo.val, confianza: 'media', motivo: `Última medición ${coma(redondear(uo.val))} muy sobre el límite ${coma(redondear(u))} (confirmar con otra medición).` };
   }
   if (ultimo.val > u && ((penult && penult.val > u) || ultimo.val >= 1.25 * u || n === 1)) {
-    return { ...base, estado: 'superado', dias: 0, p10: 0, p90: 0, confianza: 'alta', motivo: `Última medición ${redondear(ultimo.val)} sobre el límite ${redondear(u)}.` };
+    return { ...base, estado: 'superado', dias: 0, p10: 0, p90: 0, confianza: 'alta', motivo: `Última medición ${coma(redondear(ultimo.val))} sobre el límite ${coma(redondear(u))}.` };
   }
   if (n < C.minPuntos) {
     return { ...base, motivo: `Datos insuficientes: ${n} de ${C.minPuntos} mediciones mínimas en el segmento vigente${prep.motivoCorte ? ` (desde ${prep.motivoCorte})` : ''}.` };
@@ -378,6 +379,11 @@ export function estadoCombinado({ vibracion = null, aceite = null } = {}) {
   ((vibracion && vibracion.razones) || []).slice(0, 2).forEach((t) => razones.push(`Vibración: ${t}`));
   ((aceite && aceite.razones) || []).slice(0, 2).forEach((t) => razones.push(`Aceite: ${t}`));
   return { nivel, fuente, rul, fuenteRul, razones, convergencia };
+}
+
+/** @param {number} n */
+function coma(n) {
+  return String(n).replace('.', ',');
 }
 
 /** @param {number} n @param {number} [d] */

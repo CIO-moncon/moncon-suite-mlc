@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-31r136';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r138';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -18,12 +18,12 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-31v1',
+  './css/tremor.css?v=2026-12-31m1',
   './js/tema-tremor.js?v=2026-12-28b',
   './js/tremor/analisis-aceite-ui.js?v=2026-12-30v2',
   './js/tremor/arbol.js?v=2026-12-27t1',
   './js/tremor/biblioteca-ui.js?v=2026-12-27t1',
-  './js/tremor/centro-operaciones-ui.js?v=2026-12-30t1',
+  './js/tremor/centro-operaciones-ui.js?v=2026-12-31t1',
   './js/tremor/ciclos-ui.js?v=2026-12-30v2',
   './js/tremor/comunes-D-6FOPeU.js',
   './js/tremor/confiabilidad-ui.js?v=2026-12-31v1',
@@ -46,6 +46,7 @@ const APP_SHELL_URLS = [
   './js/tremor/usuarios-ui.js?v=2026-12-27t1',
   './js/aceite-ocr.js?v=2026-12-18a',
   './js/aceite-pdf.js?v=2026-12-30v1',
+  './js/aceite-tendencias-core.js?v=2026-12-31m1',
   './js/alarmas-isa18.js?v=2026-12-28c',
   './js/amenazas-semanal-core.js?v=2026-12-30v6',
   './js/analisis-aceite.js?v=2026-12-31v1',
@@ -58,7 +59,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-rodamientos-dimensiones.js?v=2026-12-20a',
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
-  './js/centro-operaciones.js?v=2026-12-31v1',
+  './js/centro-operaciones.js?v=2026-12-31v2',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2026-12-30v1',
@@ -79,6 +80,7 @@ const APP_SHELL_URLS = [
   './js/emergente-registro.js?v=2026-12-30v2',
   './js/espectros-frecuencias.js?v=2026-12-18a',
   './js/espectros-ia.js?v=2026-12-31v1',
+  './js/estadistica-robusta-core.js?v=2026-12-31m1',
   './js/fichas-equipo.js?v=2026-12-31v1',
   './js/filas-por-tandas.js?v=2026-12-22a',
   './js/firma-inspector.js?v=2026-12-30v1',
@@ -115,6 +117,7 @@ const APP_SHELL_URLS = [
   './js/mapa-planta.js?v=2026-12-31v1',
   './js/mediciones-tag.js?v=2026-12-31v1',
   './js/moncon-cbm-kit.js',
+  './js/motores-centro-core.js?v=2026-12-31m1',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-31v1',
   './js/pancha-admin.js?v=2026-12-30v2',
@@ -134,11 +137,13 @@ const APP_SHELL_URLS = [
   './js/puntos-equipo-core.js?v=2026-12-30v1',
   './js/rango-url.js?v=2026-12-20a',
   './js/rtdb-lectura.js?v=2026-12-30v2',
+  './js/rul-robusto-core.js?v=2026-12-31m1',
   './js/sap-upsert-core.js?v=2026-12-26ay',
   './js/tribologia-core.js?v=2026-12-30v3',
   './js/tv.js?v=2026-12-28c',
   './js/usuarios-admin.js?v=2026-12-30v2',
   './js/vendor/reliability.js?v=2026-12-25i',
+  './js/vibracion-global-core.js?v=2026-12-31m1',
   './js/visor-fotos.js?v=2026-12-30v1',
   './js/workers/excel-import.worker.js?v=2026-12-28a',
   './js/workers/forma-onda-core.js?v=2026-12-28c',
