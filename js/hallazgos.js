@@ -26,8 +26,8 @@ import { hashCortoDeterminista, textoResumenImportacion } from './import-increme
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
-import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h1';
-import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h1';
+import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h2';
+import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h1';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -409,6 +409,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (vistaHallazgos.orden !== 'prioridad' || vistaHallazgos.agrupar !== 'ninguno') guardarVistaHallazgos();
   document.getElementById('importFileInput').addEventListener('change', handleImportFile);
   enlazarTarjetasHallazgo();
+  const chips = document.getElementById('filtrosActivos');
+  if (chips) chips.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('[data-quitar-filtro]') : null;
+    if (b) quitarFiltro(b.getAttribute('data-quitar-filtro'));
+  });
 });
 
 function loadCiclosConfig() {
@@ -645,15 +650,14 @@ function renderAll() {
   const activos = findings.filter((f) => esHallazgoAbierto(f));
   const resueltos = findings.filter((f) => esHallazgoResuelto(f));
 
-  const criticos = activos.filter(f => f.severidad === 'CRITICA').length;
-  const segVenc = activos.filter(f => f.proximoSeg && f.proximoSeg <= todayStr).length;
-  const uniqueEqs = new Set(findings.map(f => f.equipo)).size;
-
-  document.getElementById('kpiActivos').textContent = activos.length;
-  document.getElementById('kpiCriticos').textContent = criticos;
-  document.getElementById('kpiSegVencido').textContent = segVenc;
-  document.getElementById('kpiResueltos').textContent = resueltos.length;
-  document.getElementById('kpiEquiposHist').textContent = uniqueEqs;
+  // KPI compactos (hallazgos-orden.js → resumenKpis); cada uno es un filtro rápido.
+  const k = resumenKpis(findings, todayStr);
+  const fijar = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  fijar('kpiActivos', k.abiertos);
+  fijar('kpiCriticos', k.criticosAbiertos);
+  fijar('kpiSeguimiento', k.enSeguimiento);
+  fijar('kpiCerradosMes', k.cerradosMes);
+  fijar('kpiEdadProm', k.edadPromedio == null ? '—' : `${k.edadPromedio} d`);
 
   document.getElementById('badgeActivosCount').textContent = activos.length;
   document.getElementById('badgeResueltosCount').textContent = resueltos.length;
@@ -687,19 +691,71 @@ function applyCommonFilters(list) {
   });
 }
 
+// Chips de filtros activos (búsqueda, selects y KPI) con «Limpiar», más el conteo.
+const CHIP_FILTRO = 'inline-flex min-h-11 items-center gap-1.5 rounded-md bg-gray-50 px-2.5 text-xs font-medium text-gray-900 ring-1 ring-inset ring-gray-500/30 hover:bg-gray-100 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20 dark:hover:bg-gray-400/20 sm:min-h-8';
+function filtrosActivosLista() {
+  const lista = [];
+  const q = (document.getElementById('searchInput') || {}).value || '';
+  if (q.trim()) lista.push({ clave: 'searchInput', texto: `Búsqueda: «${q.trim()}»` });
+  for (const [id, nombre] of [['areaFilter', 'Área'], ['origenFilter', 'Origen'], ['sevFilter', 'Criticidad'], ['techFilter', 'Técnica']]) {
+    const el = document.getElementById(id);
+    if (el && el.value && el.value !== 'ALL') {
+      const opt = el.options[el.selectedIndex];
+      lista.push({ clave: id, texto: `${nombre}: ${opt ? opt.textContent.trim() : el.value}` });
+    }
+  }
+  if (quickFilterMode !== 'ALL' && quickFilterMode !== 'ABIERTOS' && FILTROS_KPI[quickFilterMode]) lista.push({ clave: 'kpi', texto: FILTROS_KPI[quickFilterMode] });
+  return lista;
+}
+
+function pintarFiltrosActivos(visibles, total) {
+  const cont = document.getElementById('filtrosActivos');
+  const conteo = document.getElementById('conteoHallazgos');
+  if (conteo) conteo.textContent = visibles === total ? `${total} hallazgo${total === 1 ? '' : 's'}` : `${visibles} de ${total}`;
+  document.querySelectorAll('[data-kpi]').forEach((b) => {
+    const f = b.getAttribute('data-kpi');
+    const activo = f === 'ANTIGUOS'
+      ? vistaHallazgos.orden === 'antiguos' && (quickFilterMode === 'ALL' || quickFilterMode === 'ABIERTOS')
+      : f === quickFilterMode;
+    b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+  });
+  if (!cont) return;
+  const lista = filtrosActivosLista();
+  cont.classList.toggle('hidden', !lista.length);
+  cont.classList.toggle('flex', lista.length > 0);
+  cont.innerHTML = lista.map((c) => `<button type="button" class="${CHIP_FILTRO}" data-quitar-filtro="${escapeHtml(c.clave)}" aria-label="Quitar filtro ${escapeHtml(c.texto)}">${escapeHtml(c.texto)}<i class="fa-solid fa-xmark text-gray-500 dark:text-gray-400" aria-hidden="true"></i></button>`).join('')
+    + (lista.length ? `<button type="button" data-quitar-filtro="todos" class="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-400/10 sm:min-h-8"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Limpiar</button>` : '');
+}
+
+function quitarFiltro(clave) {
+  const limpiar = (id) => { const el = document.getElementById(id); if (el) el.value = id === 'searchInput' ? '' : 'ALL'; };
+  if (clave === 'todos') {
+    ['searchInput', 'areaFilter', 'origenFilter', 'sevFilter', 'techFilter'].forEach(limpiar);
+    quickFilterMode = 'ALL';
+  } else if (clave === 'kpi') {
+    quickFilterMode = 'ALL';
+  } else {
+    limpiar(clave);
+  }
+  renderAll();
+}
+
 function renderActivosCards(todos, todayStr) {
   // La vista de tarjetas muestra los abiertos; el filtro rápido (KPI) puede
   // pedir otro conjunto (p. ej. cerrados este mes). Orden y grupos: hallazgos-orden.js
-  const filtered = applyCommonFilters(todos.filter((f) => pasaFiltroKpi(f, quickFilterMode, todayStr)));
+  const base = todos.filter((f) => pasaFiltroKpi(f, quickFilterMode, todayStr));
+  const filtered = applyCommonFilters(base);
   const grupos = agruparHallazgos(filtered, vistaHallazgos.agrupar, vistaHallazgos.orden);
+  pintarFiltrosActivos(filtered.length, base.length);
 
   const grid = document.getElementById('activosGrid');
   if (filtered.length === 0) {
+    const cerrados = quickFilterMode === 'CERRADOS_MES';
     grid.innerHTML = `
-      <div class="col-span-full glass-card rounded-2xl p-10 text-center space-y-2">
-        <i class="fa-solid fa-circle-check text-emerald-700 text-3xl"></i>
-        <p class="text-sm font-bold text-slate-900">No hay condiciones activas con los filtros seleccionados</p>
-        <p class="text-xs text-slate-500">Haz clic en "+ Nuevo Hallazgo" para registrar un dato de terreno o revisa el Histórico de Resueltos.</p>
+      <div class="col-span-full rounded-lg border border-gray-200 bg-white p-8 text-center shadow-xs dark:border-gray-800 dark:bg-[#090E1A] space-y-2">
+        <i class="fa-solid fa-circle-check text-3xl text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+        <p class="text-sm font-semibold text-gray-900 dark:text-gray-50">${cerrados ? 'No hay hallazgos cerrados este mes con estos filtros' : 'No hay condiciones activas con los filtros seleccionados'}</p>
+        <p class="text-xs text-gray-600 dark:text-gray-400">Usa «Limpiar» para ver todo, «Nuevo hallazgo» para registrar uno o revisa el Histórico de resueltos.</p>
       </div>`;
     return;
   }
@@ -711,10 +767,10 @@ function renderActivosCards(todos, todayStr) {
   }
   grid.innerHTML = grupos.map((g) => `
     <section class="col-span-full space-y-2" aria-label="${escapeHtml(g.titulo)}">
-      <h3 class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-gray-200 pb-1.5 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-gray-50">
+      <div role="heading" aria-level="3" class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-gray-200 pb-1.5 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-gray-50">
         <span class="mono">${escapeHtml(g.titulo)}</span>
         <span class="text-xs font-normal text-gray-600 dark:text-gray-400">${g.total} hallazgo${g.total === 1 ? '' : 's'}${g.abiertos !== g.total ? ` · ${g.abiertos} abierto${g.abiertos === 1 ? '' : 's'}` : ''}${g.criticos ? ` · <span class="font-semibold text-red-700 dark:text-red-400">${g.criticos} crítico${g.criticos === 1 ? '' : 's'}</span>` : ''}</span>
-      </h3>
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${tarjetasHtml(g.items)}</div>
     </section>`).join('');
 }
@@ -3070,21 +3126,27 @@ function switchMainTab(tab) {
   const viewSeg = document.getElementById('viewSeguridad');
   if (viewSeg) viewSeg.classList.toggle('hidden', tab !== 'seguridad');
   document.getElementById('filtersBar').classList.toggle('hidden', tab === 'ranking' || tab === 'seguridad');
+  // Orden, agrupación y conteo solo aplican a las tarjetas
+  const vistaCtl = document.getElementById('vistaControles');
+  if (vistaCtl) vistaCtl.classList.toggle('hidden', tab !== 'activos');
 
-  const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
-  const activeSegCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white transition flex items-center gap-2';
-  const normalCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
-  const normalSegCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition flex items-center gap-2';
-
-  document.getElementById('tabActivosBtn').className = tab === 'activos' ? activeCls : normalCls;
-  document.getElementById('tabHistoricoBtn').className = tab === 'historico' ? activeCls : normalCls;
-  document.getElementById('tabRankingBtn').className = tab === 'ranking' ? activeCls : normalCls;
-  const tabSeg = document.getElementById('tabSeguridadBtn');
-  if (tabSeg) tabSeg.className = tab === 'seguridad' ? activeSegCls : normalSegCls;
+  // Pestañas estilo Tremor (src/paginas/hallazgos-secciones.tsx): la activa va con aria-pressed
+  [['tabActivosBtn', 'activos'], ['tabHistoricoBtn', 'historico'], ['tabRankingBtn', 'ranking'], ['tabSeguridadBtn', 'seguridad']].forEach(([id, t]) => {
+    const b = document.getElementById(id);
+    if (b) b.setAttribute('aria-pressed', tab === t ? 'true' : 'false');
+  });
 }
 
 function filterByQuick(mode) {
   switchMainTab('activos');
+  if (mode === 'ANTIGUOS') {
+    // «Edad promedio»: abiertos, del más antiguo al más nuevo (otra vez = Prioridad)
+    const yaEsta = vistaHallazgos.orden === 'antiguos' && (quickFilterMode === 'ALL' || quickFilterMode === 'ABIERTOS');
+    quickFilterMode = 'ALL';
+    cambiarOrdenHallazgos(yaEsta ? 'prioridad' : 'antiguos');
+    return;
+  }
+  if (mode === 'ACTIVOS') mode = 'ABIERTOS';
   quickFilterMode = (quickFilterMode === mode) ? 'ALL' : mode;
   renderAll();
 }

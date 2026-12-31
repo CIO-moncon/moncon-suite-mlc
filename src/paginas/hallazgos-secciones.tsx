@@ -5,122 +5,98 @@
 // funciones globales (onclick de main → onClick que llama la misma función de window).
 // ============================================================================
 /* eslint-disable */
+import { cx } from '../components/tremor/utils/cx';
+import { campo, campoSelect } from '../ui/comunes';
+
 const w = window as any;
+
+// Barra de filtros y vistas con los tokens Tremor de la suite (campo/campoSelect de
+// src/ui/comunes.tsx). En celular cada control mide al menos 44 px de alto.
+const CAMPO = cx(campo, 'min-h-11 text-xs sm:min-h-9 sm:text-xs');
+const SELECT = cx(campoSelect, 'min-h-11 text-xs sm:min-h-9 sm:text-xs');
+const SEG = 'min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800';
+// Pestañas estilo Tabs «solid» de Tremor: la activa en blanco sobre el riel gris.
+const TAB = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 sm:min-h-9 sm:flex-none aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800';
+const TAB_SEG = cx(TAB, 'text-rose-800 dark:text-rose-300 aria-pressed:text-rose-800 dark:aria-pressed:text-rose-300');
+
+/** KPI compacto (Card de Tremor) que filtra las tarjetas al tocarlo (aria-pressed). */
+function Kpi({ id, filtro, etiqueta, icono, valorClase = 'text-gray-900 dark:text-gray-50', sufijo = '', clase = '' }: {
+  id: string; filtro: string; etiqueta: string; icono: string; valorClase?: string; sufijo?: string; clase?: string;
+}) {
+  return (
+    <button type="button" data-kpi={filtro} aria-pressed="false" onClick={() => w.filterByQuick(filtro)}
+      className={cx('flex min-h-11 flex-col gap-0.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-left shadow-xs transition hover:border-gray-300 dark:border-gray-800 dark:bg-[#090E1A] dark:hover:border-gray-700 aria-pressed:border-blue-500 aria-pressed:ring-2 aria-pressed:ring-blue-500/30 dark:aria-pressed:border-blue-500', clase)}>
+      <span className="flex items-center justify-between gap-2 text-xs font-medium text-gray-600 dark:text-gray-400">
+        <span>{etiqueta}</span><i className={cx('fa-solid', icono, 'text-gray-400 dark:text-gray-500')} aria-hidden="true"></i>
+      </span>
+      <span className={cx('mp-tabular text-xl font-semibold', valorClase)}><span id={id}>—</span>{sufijo ? <span className="text-sm font-medium">{sufijo}</span> : null}</span>
+    </button>
+  );
+}
 
 export function Contenido() {
   return (
     <>
 
     
-    <section className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-      <div onClick={() => w.filterByQuick('ACTIVOS')} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-blue-400 transition border-l-4 border-l-blue-600">
-        <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 text-xs font-semibold">
-          <span>Condiciones activas</span>{' '}
-          <i className="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>{' '}
-        </div>
-        <div id="kpiActivos" className="mp-tabular text-2xl font-semibold text-gray-900 dark:text-gray-50 mt-1.5 mono">—</div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Pendientes de solución</div>
-      </div>
-
-      <div onClick={() => w.filterByQuick('CRITICOS')} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
-        <div className="flex items-center justify-between text-rose-700 dark:text-rose-400 text-xs font-semibold">
-          <span>Severidad alta / crítica</span>{' '}
-          <i className="fa-solid fa-fire" aria-hidden="true"></i>{' '}
-        </div>
-        <div id="kpiCriticos" className="mp-tabular text-2xl font-semibold text-rose-700 dark:text-rose-400 mt-1.5 mono">—</div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Prioridad de intervención</div>
-      </div>
-
-      <div onClick={() => w.filterByQuick('SEGUIMIENTO_HOY')} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
-        <div className="flex items-center justify-between text-purple-700 dark:text-purple-400 text-xs font-semibold">
-          <span>Seguimiento vencido / hoy</span>{' '}
-          <i className="fa-solid fa-clock" aria-hidden="true"></i>{' '}
-        </div>
-        <div id="kpiSegVencido" className="mp-tabular text-2xl font-semibold text-purple-700 dark:text-purple-400 mt-1.5 mono">—</div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Toca revisar en terreno</div>
-      </div>
-
-      <div onClick={() => w.switchMainTab('historico')} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
-        <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
-          <span>Problemas resueltos</span>{' '}
-          <i className="fa-solid fa-circle-check" aria-hidden="true"></i>{' '}
-        </div>
-        <div id="kpiResueltos" className="mp-tabular text-2xl font-semibold text-emerald-700 dark:text-emerald-400 mt-1.5 mono">—</div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Cerrados y archivados</div>
-      </div>
-
-      <div onClick={() => w.switchMainTab('ranking')} className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 cursor-pointer hover:border-sky-500/60 transition border-l-4 border-l-sky-500">
-        <div className="flex items-center justify-between text-sky-700 dark:text-sky-400 text-xs font-semibold">
-          <span>Activos con historial</span>{' '}
-          <i className="fa-solid fa-ranking-star" aria-hidden="true"></i>{' '}
-        </div>
-        <div id="kpiEquiposHist" className="mp-tabular text-2xl font-semibold text-sky-700 dark:text-sky-400 mt-1.5 mono">—</div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">Ver ranking de fallas</div>
-      </div>
+    <section aria-label="Indicadores de hallazgos (toca uno para filtrar)" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <Kpi id="kpiActivos" filtro="ABIERTOS" etiqueta="Abiertos" icono="fa-triangle-exclamation" />
+      <Kpi id="kpiCriticos" filtro="CRITICOS" etiqueta="Críticos abiertos" icono="fa-fire" valorClase="text-red-700 dark:text-red-400" />
+      <Kpi id="kpiSeguimiento" filtro="SEGUIMIENTO" etiqueta="En seguimiento" icono="fa-notes-medical" />
+      <Kpi id="kpiCerradosMes" filtro="CERRADOS_MES" etiqueta="Cerrados este mes" icono="fa-circle-check" valorClase="text-emerald-700 dark:text-emerald-400" />
+      <Kpi id="kpiEdadProm" filtro="ANTIGUOS" etiqueta="Edad promedio abiertos" icono="fa-clock" clase="col-span-2 sm:col-span-1" />
     </section>
 
-    
-    <section className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <button id="tabActivosBtn" onClick={() => w.switchMainTab('activos')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition flex items-center gap-2">
-            <i className="fa-solid fa-clipboard-list" aria-hidden="true"></i>{' '}
-            <span>Condiciones activas en Terreno (<span id="badgeActivosCount">0</span>)</span>{' '}
+    <section className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] p-3 sm:p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Vistas de hallazgos" className="flex w-full flex-wrap gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900 sm:w-auto">
+          <button id="tabActivosBtn" type="button" onClick={() => w.switchMainTab('activos')} aria-pressed="true" className={TAB}>
+            <i className="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+            <span><span className="sm:hidden">Activas</span><span className="hidden sm:inline">Condiciones activas</span> (<span id="badgeActivosCount">0</span>)</span>
           </button>
-          <button id="tabHistoricoBtn" onClick={() => w.switchMainTab('historico')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center gap-2">
-            <i className="fa-solid fa-box-archive" aria-hidden="true"></i>{' '}
-            <span>Histórico de resueltos (<span id="badgeResueltosCount">0</span>)</span>{' '}
+          <button id="tabHistoricoBtn" type="button" onClick={() => w.switchMainTab('historico')} aria-pressed="false" className={TAB}>
+            <i className="fa-solid fa-box-archive" aria-hidden="true"></i>
+            <span><span className="sm:hidden">Histórico</span><span className="hidden sm:inline">Histórico de resueltos</span> (<span id="badgeResueltosCount">0</span>)</span>
           </button>
-          <button id="tabRankingBtn" onClick={() => w.switchMainTab('ranking')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center gap-2">
-            <i className="fa-solid fa-chart-bar" aria-hidden="true"></i>{' '}
-            <span>Análisis por área y equipo (dónde falla más)</span>{' '}
+          <button id="tabRankingBtn" type="button" onClick={() => w.switchMainTab('ranking')} aria-pressed="false" className={TAB}>
+            <i className="fa-solid fa-chart-bar" aria-hidden="true"></i>
+            <span><span className="sm:hidden">Análisis</span><span className="hidden sm:inline">Análisis por área y equipo</span></span>
           </button>
-          <button id="tabSeguridadBtn" onClick={() => w.switchMainTab('seguridad')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition flex items-center gap-2">
-            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>{' '}
-            <span>Seguridad · Condiciones inseguras (<span id="badgeSeguridadCount">0</span>)</span>{' '}
+          <button id="tabSeguridadBtn" type="button" onClick={() => w.switchMainTab('seguridad')} aria-pressed="false" className={TAB_SEG}>
+            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <span>Seguridad (<span id="badgeSeguridadCount">0</span>)</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-          <span>Fecha referencia:</span>{' '}
-          <input type="date" id="todayRefInput" aria-label="Fecha de referencia" className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1 text-xs text-gray-900 dark:text-gray-50 mono" />
-        </div>
+        <label htmlFor="todayRefInput" className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+          <span>Fecha referencia</span>
+          <input type="date" id="todayRefInput" className="min-h-11 rounded-md border border-gray-300 bg-white px-2.5 text-xs text-gray-900 shadow-xs dark:border-gray-800 dark:bg-gray-950 dark:text-gray-50 sm:min-h-9 mono" />
+        </label>
       </div>
 
-      
-      <div id="filtersBar" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-        <div className="lg:col-span-2 relative">
-          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 text-xs" aria-hidden="true"></i>{' '}
-          <input type="text" id="searchInput" placeholder="Buscar equipo, componente, aviso, falla o seguimiento..." className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-gray-50 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950" />
-        </div>
-
-        <div>
-          <select id="areaFilter" aria-label="Filtrar por área" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
+      <div id="filtersBar" className="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-800">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
+          <div className="relative col-span-2">
+            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-xs" aria-hidden="true"></i>
+            <input type="search" id="searchInput" aria-label="Buscar hallazgos" placeholder="Buscar equipo, componente, aviso o falla…" className={cx(CAMPO, 'pl-8')} />
+          </div>
+          <select id="areaFilter" aria-label="Filtrar por área" className={SELECT}>
             <option value="ALL">Todas las áreas</option>
           </select>
-        </div>
-
-        <div>
-          <select id="origenFilter" aria-label="Filtrar por origen" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
+          <select id="origenFilter" aria-label="Filtrar por origen" className={SELECT}>
             <option value="ALL">Todos los orígenes</option>
             <option value="TERRENO">Terreno / inspección</option>
             <option value="PLATAFORMA">Plataforma de análisis</option>
             <option value="SAP">Aviso SAP / OM</option>
             <option value="EXTERNO">Reporte externo</option>
           </select>
-        </div>
-
-        <div>
-          <select id="sevFilter" aria-label="Filtrar por severidad" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
-            <option value="ALL">Todas las severidades</option>
-            <option value="CRITICA">🔴 Crítica / Emergencia</option>
-            <option value="ALTA">🟠 Alta (Alarma)</option>
-            <option value="MEDIA">🟡 Media (Observación)</option>
+          <select id="sevFilter" aria-label="Filtrar por criticidad" className={SELECT}>
+            <option value="ALL">Toda criticidad</option>
+            <option value="CRITICA">Crítica</option>
+            <option value="ALTA">Alta</option>
+            <option value="MEDIA">Media</option>
           </select>
-        </div>
-
-        <div>
-          <select id="techFilter" aria-label="Filtrar por técnica" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
+          <select id="techFilter" aria-label="Filtrar por técnica" className={SELECT}>
             <option value="ALL">Todas las técnicas</option>
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
@@ -130,26 +106,28 @@ export function Contenido() {
           </select>
         </div>
 
-        <div>
+        <div id="vistaControles" className="flex flex-wrap items-center gap-2">
           <label htmlFor="sortFilter" className="sr-only">Ordenar hallazgos</label>
-          <select defaultValue="prioridad" id="sortFilter" aria-label="Ordenar hallazgos" className="w-full bg-white/90 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs font-semibold text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-blue-500 dark:bg-gray-950">
+          <select defaultValue="prioridad" id="sortFilter" className={cx(SELECT, 'w-auto flex-1 font-medium sm:flex-none')}>
             <option value="prioridad">Orden: Prioridad</option>
             <option value="recientes">Orden: Más recientes</option>
             <option value="antiguos">Orden: Más antiguos</option>
             <option value="equipo">Orden: Equipo</option>
             <option value="area">Orden: Área</option>
           </select>
+          <div role="group" aria-label="Agrupar hallazgos" className="flex flex-1 items-center gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900 sm:flex-none">
+            <span className="px-1.5 text-xs text-gray-600 dark:text-gray-400" aria-hidden="true">Agrupar</span>
+            <button type="button" data-agrupar="ninguno" aria-pressed="true" aria-label="Sin agrupar" className={SEG}>No</button>
+            <button type="button" data-agrupar="area" aria-pressed="false" aria-label="Agrupar por área" className={SEG}>Área</button>
+            <button type="button" data-agrupar="equipo" aria-pressed="false" aria-label="Agrupar por equipo" className={SEG}>Equipo</button>
+          </div>
+          <span id="conteoHallazgos" className="ml-auto text-xs text-gray-600 dark:text-gray-400" aria-live="polite"></span>
         </div>
-        <div role="group" aria-label="Agrupar hallazgos" className="lg:col-span-2 inline-flex items-center gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900">
-          <span className="px-1.5 text-xs text-gray-600 dark:text-gray-400">Agrupar</span>
-          <button type="button" data-agrupar="ninguno" aria-pressed="true" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Sin agrupar</button>
-          <button type="button" data-agrupar="area" aria-pressed="false" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Área</button>
-          <button type="button" data-agrupar="equipo" aria-pressed="false" className="min-h-11 sm:min-h-8 flex-1 sm:flex-none rounded-md px-3 text-xs font-medium text-gray-600 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-50 aria-pressed:bg-white aria-pressed:text-gray-900 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-gray-200 dark:aria-pressed:bg-gray-950 dark:aria-pressed:text-gray-50 dark:aria-pressed:ring-gray-800">Equipo</button>
-        </div>
+
+        <div id="filtrosActivos" className="hidden flex-wrap items-center gap-1.5" aria-label="Filtros activos"></div>
       </div>
     </section>
 
-    
     <section id="viewActivos" className="space-y-4">
       <div id="activosGrid" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
     </section>

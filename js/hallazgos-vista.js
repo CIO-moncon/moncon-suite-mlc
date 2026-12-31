@@ -14,6 +14,8 @@
 //   4. Pie: detección, próximo control, aviso SAP / OM, responsable, técnica.
 //   5. Miniatura Cloudinary w_400 con cantidad de fotos.
 //   6. Acciones secundarias en un menú (⋮), no repartidas por la tarjeta.
+// El título es role="heading" y no <h3>: PanchItA ofrece analizar el MH que vea en
+// h1–h3 (vista de detalle), y en la lista no debe saltar con el primer equipo.
 // Puro: no toca el DOM ni la base. Prueba: tests/hallazgos-vista.test.mjs.
 // ============================================================================
 
@@ -152,10 +154,10 @@ export function tarjetaHallazgoHtml(f, ctx) {
       <div class="flex items-start gap-3">
         ${foto}
         <div class="min-w-0 flex-1">
-          <h3 class="flex flex-wrap items-baseline gap-x-2 leading-tight">
+          <div role="heading" aria-level="3" class="flex flex-wrap items-baseline gap-x-2 leading-tight">
             <button type="button" data-accion="detalle" class="mono text-base font-semibold text-gray-900 hover:underline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-gray-50" aria-label="Ver detalle de ${equipo}, ${componente}">${equipo}</button>
             <span class="text-xs font-medium text-gray-600 dark:text-gray-400">${area}</span>
-          </h3>
+          </div>
           <p class="mt-0.5 line-clamp-2 break-words text-sm font-medium text-gray-800 dark:text-gray-200">${componente}${modo ? `<span class="font-normal text-gray-600 dark:text-gray-400"> · ${esc(modo)}</span>` : ''}</p>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
             ${badgeCriticidad(f)}

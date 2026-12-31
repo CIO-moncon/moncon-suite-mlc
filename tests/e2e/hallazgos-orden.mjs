@@ -76,7 +76,7 @@ igual(new URL(page.url()).searchParams.get('orden'), 'recientes', 'orden recorda
 // la URL manda; agrupar por área con conteos
 await abrir('?orden=antiguos&agrupar=area');
 igual(await page.inputValue('#sortFilter'), 'antiguos', 'URL manda sobre lo guardado');
-const grupos = await page.evaluate(() => [...document.querySelectorAll('#activosGrid > section > h3')].map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
+const grupos = await page.evaluate(() => [...document.querySelectorAll('#activosGrid > section > [role="heading"]')].map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
 igual(grupos.length, 3, 'tres grupos por área');
 if (!/AREA 55/.test(grupos[0] || '')) fallas.push(`con «Más antiguos» el primer grupo es el del más antiguo (AREA 55): ${grupos[0]}`);
 if (!grupos.some((g) => /AREA 52 2 hallazgos.*1 crítico/.test(g))) fallas.push(`conteos del grupo AREA 52: ${grupos.join(' | ')}`);
@@ -102,6 +102,20 @@ const medidas = await page.evaluate(() => {
 });
 if (medidas.ancho > 390 || medidas.derecha > 390) fallas.push(`la tarjeta desborda 390 px: ${JSON.stringify(medidas)}`);
 igual(medidas.chicos, 0, 'botones de la tarjeta de al menos 44 px');
+// KPI como filtro: «Críticos abiertos» deja solo críticos, muestra el chip y «Limpiar» vuelve a todo
+await page.click('[data-kpi="CRITICOS"]');
+await page.waitForTimeout(150);
+igual((await orden()).sort(), ['CRIT_NUEVO', 'CRIT_VIEJO'], 'KPI críticos filtra');
+igual(await page.getAttribute('[data-kpi="CRITICOS"]', 'aria-pressed'), 'true', 'KPI marcado');
+if (!(await page.textContent('#filtrosActivos')).includes('Críticos abiertos')) fallas.push('falta el chip «Críticos abiertos»');
+await page.selectOption('#areaFilter', 'AREA 51').catch(() => {});
+await page.waitForTimeout(150);
+igual(await orden(), ['CRIT_NUEVO'], 'KPI + filtro de área');
+await page.click('#filtrosActivos [data-quitar-filtro="todos"]');
+await page.waitForTimeout(150);
+igual((await orden()).length, 5, 'Limpiar quita KPI y filtros');
+igual(await page.isHidden('#filtrosActivos'), true, 'sin filtros no hay barra de chips');
+igual(await page.evaluate(() => { const p = document.getElementById('panchaAutoPrompt'); return !p || p.classList.contains('hidden'); }), true, 'PanchItA no salta con el primer MH de la lista');
 // orden antiguo de main en la URL (?orden=CRITICIDAD) se traduce a Prioridad
 await abrir('?orden=CRITICIDAD');
 igual(await page.inputValue('#sortFilter'), 'prioridad', 'valor antiguo traducido');
