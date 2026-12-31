@@ -23,7 +23,7 @@ import {
 import { listaDetenciones } from './detenciones-equipo.js?v=2026-12-26d';
 import { confiabilidadDetenciones } from './confiabilidad-detenciones.js?v=2026-12-26a';
 import { numCL, usdCL, fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v1';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_ROI_CFG = COL.roiConfig || 'moncon_roi_config_v1';
