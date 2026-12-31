@@ -39,6 +39,8 @@ import {
   fusionarComponenteAceite
 } from './import-actualizacion-core.js?v=2026-12-30v1';
 import { extraerFechasMedicionesAceite, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
+import { evaluarComponenteAceite, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m1';
+import { textoRulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import {
   parseLectura,
@@ -1129,7 +1131,73 @@ const EVENT_TYPES = {
   filtracion: { label: 'Filtración / Diálisis', tag: 'FILTRACIÓN', cls: 'bg-sky-50 border-sky-300 text-sky-900', icon: 'fa-filter text-sky-600' }
 };
 
+// Motores de análisis (2026-12-31): cambios de aceite detectados, ciclo vigente,
+// modo y RUL del ciclo (aceite-tendencias-core.js). Solo muestra: no guarda nada.
+let motoresAceiteCache = { comp: null, firma: '', res: null };
+function evaluarMotoresAceite(comp) {
+  if (!comp) return null;
+  const listaInt = intervencionesCtrl && currentMh
+    ? (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion)
+    : [];
+  const firma = `${(comp.samples || []).length}|${(comp.eventos || []).length}|${listaInt.length}|${(comp.samples || []).map((x) => (x && x.esLineaBase ? 1 : 0)).join('')}`;
+  if (motoresAceiteCache.comp === comp && motoresAceiteCache.firma === firma) return motoresAceiteCache.res;
+  let res = null;
+  try { res = evaluarComponenteAceite(comp, { intervenciones: listaInt }); } catch (e) { console.warn('Motor de aceite:', e); }
+  motoresAceiteCache = { comp, firma, res };
+  return res;
+}
+
+function renderMotoresAceite(comp) {
+  const box = $('oilMotoresBox');
+  if (!box) return;
+  const ev = evaluarMotoresAceite(comp);
+  const hay = Boolean(ev && ev.muestras >= 2);
+  box.classList.toggle('hidden', !hay);
+  if (!hay) return;
+  const fcl = (iso) => formatDisplayDate(iso) || iso;
+  const est = $('oilMotoresEstado');
+  if (est) {
+    const cls = { CRITICO: 'mp-chip--crit', ALERTA: 'mp-chip--warn', PRECAUCION: 'mp-chip--caution', NORMAL: 'mp-chip--ok' }[ev.nivel] || 'mp-chip--nodata';
+    const modo = { desgaste: 'desgaste', contaminacion: 'contaminación', degradacion: 'degradación', mixto: 'mixto' }[ev.modo] || '';
+    est.className = `mp-chip ${cls} text-xs`;
+    est.textContent = `${{ CRITICO: 'Crítico', ALERTA: 'Alerta', PRECAUCION: 'Precaución', NORMAL: 'Normal' }[ev.nivel] || 'Sin dato'}${modo ? ` · ${modo}` : ''}`;
+  }
+  const chips = $('oilMotoresChips');
+  if (chips) {
+    chips.replaceChildren();
+    const chip = (tono, texto, titulo = '') => {
+      const el = document.createElement('span');
+      el.className = `mp-chip mp-chip--${tono} text-xs`;
+      el.textContent = texto;
+      if (titulo) el.title = titulo;
+      chips.appendChild(el);
+    };
+    const ult = ev.ultimoCambio;
+    if (ult && ult.origen === 'detectado') chip('info', `Cambio de aceite detectado · ${fcl(ult.fecha)} · confianza ${Math.round(ult.confianza * 100)} %`, `${ult.evidencias.join('; ')}. Si es correcto, regístralo arriba para dejarlo confirmado.`);
+    if (ev.cicloVigente) chip('neutral', `Ciclo de aceite ${ev.cicloVigente.n} desde ${fcl(ev.cicloVigente.desde)} · ${ev.cicloVigente.muestras} muestra${ev.cicloVigente.muestras === 1 ? '' : 's'}`);
+    ev.cambios.filter((c) => c.tipo === 'relleno' && (!ult || c.fecha > ult.fecha)).slice(-1).forEach((c) => chip('caution', `Relleno probable · ${fcl(c.fecha)}`, c.evidencias.join('; ')));
+    ev.cambios.filter((c) => c.tipo === 'filtracion').slice(-1).forEach((c) => chip('neutral', `Filtración ${c.origen === 'registro' ? 'registrada' : 'probable'} · ${fcl(c.fecha)}`, c.evidencias.join('; ')));
+    if (ev.rul) {
+      const r = ev.rul.rul;
+      const lim = String(r.umbral).replace('.', ',');
+      const tono = r.estado === 'superado' ? 'crit' : (r.estado === 'ok' ? (r.p10 !== null && r.p10 <= 15 ? 'warn' : 'info') : 'neutral');
+      chip(tono, `${ev.rul.nombre} → ${lim}: ${textoRulRobusto(r)}`, r.motivo);
+    }
+    ev.avisos.forEach((a) => chip('caution', 'Revisar compartimentos mezclados', a));
+  }
+  const ul = $('oilMotoresRazones');
+  if (ul) {
+    ul.replaceChildren();
+    [...ev.razones.slice(0, 4), ...pistasCausa(ev).slice(0, 2)].forEach((t) => {
+      const li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
+    });
+  }
+}
+
 function renderComponentEvents(comp) {
+  renderMotoresAceite(comp);
   const list = $('oilEventsList');
   const countEl = $('oilEventsCount');
   if (!list) return;
@@ -1233,6 +1301,9 @@ function renderChart() {
   }
 
   const eventos = Array.isArray(comp.eventos) ? comp.eventos : [];
+  // Cambios de aceite detectados (sin registrar) también se marcan en el eje: [CAMBIO*].
+  const evMot = evaluarMotoresAceite(comp);
+  const fechasCambioDet = new Set(evMot ? evMot.cambios.filter((c) => c.tipo === 'cambio' && c.origen === 'detectado').map((c) => c.fecha) : []);
   const labels = slice.map((s, idx) => {
     const prevDate = idx > 0 ? (slice[idx - 1].fecha || '') : '';
     const curDate = s.fecha || '';
@@ -1240,7 +1311,7 @@ function renderChart() {
     const evPrefix = hitEvents.length
       ? `[${hitEvents.map((e) => (EVENT_TYPES[e.tipo] ? EVENT_TYPES[e.tipo].tag : 'EVENTO')).join('+')}] `
       : '';
-    return `${evPrefix}${s.esLineaBase ? '[BASE] ' : ''}${formatDisplayDate(s.fecha) || s.muestraNro || '—'}`;
+    return `${evPrefix}${fechasCambioDet.has(s.fecha) ? '[CAMBIO*] ' : ''}${s.esLineaBase ? '[BASE] ' : ''}${formatDisplayDate(s.fecha) || s.muestraNro || '—'}`;
   });
 
   const cs = getComputedStyle(document.documentElement);

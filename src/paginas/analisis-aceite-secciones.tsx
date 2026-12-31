@@ -309,6 +309,16 @@ export function Contenido() {
       <div id="oilEventsList" className="flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-400">
         <span>Sin eventos registrados para este componente.</span>{' '}
       </div>
+
+      <div id="oilMotoresBox" className="hidden rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 px-3.5 py-3 text-xs text-gray-700 dark:text-gray-300" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-gray-900 dark:text-gray-50">Tendencia del componente</strong>
+          <span id="oilMotoresEstado" className="mp-chip mp-chip--nodata text-xs">Sin dato</span>
+        </div>
+        <p className="mt-1 text-gray-600 dark:text-gray-400">Cambios de aceite detectados por la química (aunque no estén registrados), ciclo vigente y límites estadísticos del componente. La historia anterior se conserva.</p>
+        <div id="oilMotoresChips" className="mt-2 flex flex-wrap gap-1.5"></div>
+        <ul id="oilMotoresRazones" className="mt-2 list-disc pl-4 space-y-0.5"></ul>
+      </div>
     </section>
 
     

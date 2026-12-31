@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-31r138';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r139';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -20,7 +20,7 @@ const APP_SHELL_URLS = [
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
   './css/tremor.css?v=2026-12-31m1',
   './js/tema-tremor.js?v=2026-12-28b',
-  './js/tremor/analisis-aceite-ui.js?v=2026-12-30v2',
+  './js/tremor/analisis-aceite-ui.js?v=2026-12-31t1',
   './js/tremor/arbol.js?v=2026-12-27t1',
   './js/tremor/biblioteca-ui.js?v=2026-12-27t1',
   './js/tremor/centro-operaciones-ui.js?v=2026-12-31t1',
@@ -49,7 +49,7 @@ const APP_SHELL_URLS = [
   './js/aceite-tendencias-core.js?v=2026-12-31m1',
   './js/alarmas-isa18.js?v=2026-12-28c',
   './js/amenazas-semanal-core.js?v=2026-12-30v6',
-  './js/analisis-aceite.js?v=2026-12-31v1',
+  './js/analisis-aceite.js?v=2026-12-31v2',
   './js/arbol-activos-core.js?v=2026-12-30v2',
   './js/arbol-activos.js?v=2026-12-30v3',
   './js/archivos-subidos.js?v=2026-12-30v1',
