@@ -31,6 +31,7 @@
     "js/fichas-fotos-core.js",
     "js/hallazgos-pdf-core.js",
     "js/hallazgos-orden.js",
+    "js/hallazgos-vista.js",
     "js/historial-contador-core.js",
     "js/limites-equipo-core.js",
     "js/import-actualizacion-core.js",

@@ -23,9 +23,10 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
-import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
+import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
+import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h1';
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h1';
 
 // ============================================================================
@@ -407,6 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
   pintarControlesVista();
   if (vistaHallazgos.orden !== 'prioridad' || vistaHallazgos.agrupar !== 'ninguno') guardarVistaHallazgos();
   document.getElementById('importFileInput').addEventListener('change', handleImportFile);
+  enlazarTarjetasHallazgo();
 });
 
 function loadCiclosConfig() {
@@ -685,31 +687,6 @@ function applyCommonFilters(list) {
   });
 }
 
-function getFindingTimestamp(f) {
-  const num = Number(f.creadoEn || f.sincronizadoEn || f.createdAt || f.timestamp || 0);
-  if (Number.isFinite(num) && num > 0) return num;
-  const idMatch = String(f.id || '').match(/(\d{13})/);
-  if (idMatch) return Number(idMatch[1]);
-  const parsed = Date.parse(String(f.fechaDeteccion || f.fecha || ''));
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function getSeverityRank(f) {
-  const sev = String(f.severidad || f.criticidad || '').toUpperCase();
-  if (sev === 'CRITICA' || sev === 'CRITICO') return 3;
-  if (sev === 'ALTA' || sev === 'ALERTA') return 2;
-  if (sev === 'MEDIA') return 1;
-  return 0;
-}
-
-function getProcessCritRank(f) {
-  const cp = String(f.criticidadProceso || '').toUpperCase();
-  if (cp === 'A') return 3;
-  if (cp === 'B') return 2;
-  if (cp === 'C') return 1;
-  return 0;
-}
-
 function renderActivosCards(todos, todayStr) {
   // La vista de tarjetas muestra los abiertos; el filtro rápido (KPI) puede
   // pedir otro conjunto (p. ej. cerrados este mes). Orden y grupos: hallazgos-orden.js
@@ -738,80 +715,97 @@ function renderActivosCards(todos, todayStr) {
         <span class="mono">${escapeHtml(g.titulo)}</span>
         <span class="text-xs font-normal text-gray-600 dark:text-gray-400">${g.total} hallazgo${g.total === 1 ? '' : 's'}${g.abiertos !== g.total ? ` · ${g.abiertos} abierto${g.abiertos === 1 ? '' : 's'}` : ''}${g.criticos ? ` · <span class="font-semibold text-red-700 dark:text-red-400">${g.criticos} crítico${g.criticos === 1 ? '' : 's'}</span>` : ''}</span>
       </h3>
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">${tarjetasHtml(g.items)}</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${tarjetasHtml(g.items)}</div>
     </section>`).join('');
 }
 
 function tarjetaHallazgoHtml(f, todayStr) {
-  return [f].map(f => {
-    let sevBadge = '';
-    let borderClass = 'border-slate-200';
-    if (f.severidad === 'CRITICA') {
-      sevBadge = '<span class="px-1 py-0 rounded-sm bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold">CRÍTICA</span>';
-      borderClass = 'border-rose-200';
-    } else if (f.severidad === 'ALTA') {
-      sevBadge = '<span class="px-1 py-0 rounded-sm bg-amber-100 text-amber-700 border border-amber-300 text-[9px] font-bold">ALTA</span>';
-      borderClass = 'border-amber-200';
-    } else {
-      sevBadge = '<span class="mp-chip mp-chip--caution text-[9px]">MEDIA</span>';
+  return tarjetaHallazgoVista(f, {
+    hoy: todayStr,
+    fotos: fotosDeHallazgo(f),
+    miniatura: miniaturaCloudinary,
+    totalEquipo: findings.filter((x) => x.equipo === f.equipo).length,
+    // P1–P3: severidad × criticidad de proceso (paradas-core), como antes en la tarjeta
+    prioridad: calcularPrioridadRiesgo(f.severidad, f.criticidadProceso || 'B')
+  });
+}
+
+// Tarjetas: un solo manejador para toda la grilla (clic en la tarjeta = detalle;
+// menú ⋮ con las acciones secundarias; Escape o clic afuera cierra el menú).
+function cerrarMenusHallazgo(excepto = null) {
+  document.querySelectorAll('#activosGrid [data-menu-toggle][aria-expanded="true"]').forEach((b) => {
+    if (b === excepto) return;
+    b.setAttribute('aria-expanded', 'false');
+    const m = b.nextElementSibling;
+    if (m) m.hidden = true;
+  });
+}
+
+function accionTarjetaHallazgo(accion, f) {
+  const id = f.id;
+  switch (accion) {
+    case 'detalle': return openFindingDetail(id);
+    case 'fotos': return openPhotoViewer(id);
+    case 'historial': return openEquipmentHistory(f.equipo);
+    case 'mandante': return copiarResumenMandanteHallazgo(id);
+    case 'seguimiento': return openFollowupModal(id);
+    case 'posponer': return postponeFollowup(id);
+    case 'editar': return openEditFindingModal(id);
+    case 'resolver': return openResolveModal(id);
+    case 'reabrir': return reopenFinding(id);
+    default: return undefined;
+  }
+}
+
+function enlazarTarjetasHallazgo() {
+  const grid = document.getElementById('activosGrid');
+  if (!grid || grid.dataset.enlazado === '1') return;
+  grid.dataset.enlazado = '1';
+  grid.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    const art = t.closest('article[data-hallazgo-id]');
+    if (!art) return;
+    const f = findings.find((x) => String(x.id) === art.getAttribute('data-hallazgo-id'));
+    if (!f) return;
+    const toggle = t.closest('[data-menu-toggle]');
+    if (toggle) {
+      e.stopPropagation();
+      const abrir = toggle.getAttribute('aria-expanded') !== 'true';
+      cerrarMenusHallazgo(toggle);
+      toggle.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      const menu = toggle.nextElementSibling;
+      if (menu) {
+        menu.hidden = !abrir;
+        if (abrir) { const primero = menu.querySelector('[role="menuitem"]'); if (primero) primero.focus(); }
+      }
+      return;
     }
-
-    const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
-    const fechaCard = fechaCL(f.fechaDeteccion, f.fechaDeteccion || '—');
-    const proxCard = f.proximoSeg ? fechaCL(f.proximoSeg, f.proximoSeg) : '—';
-    const isDue = f.proximoSeg && f.proximoSeg <= todayStr;
-    const segBadge = isDue
-      ? `<span class="text-purple-700 dark:text-purple-300 font-bold mono"><i class="fa-solid fa-bell mr-0.5"></i>${escapeHtml(proxCard)}</span>`
-      : `<span class="font-bold text-slate-600 dark:text-slate-300 mono">Próx. ${escapeHtml(proxCard)}</span>`;
-
-    const thumbHtml = f.foto
-      ? `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover" />`
-      : `<i class="fa-solid fa-camera text-slate-400"></i>`;
-
-    // Contar cuántas veces ha fallado este equipo en total
-    const totalHistEq = findings.filter(x => x.equipo === f.equipo).length;
-    const riesgo = calcularPrioridadRiesgo(f.severidad, f.criticidadProceso || 'B');
-    const prioBadge = `<span class="mp-chip mp-chip--${riesgo.tono === 'crit' ? 'crit' : (riesgo.tono === 'warn' ? 'warn' : 'neutral')} text-[9px]" title="${escapeHtml(riesgo.etiqueta)}">${riesgo.codigo}</span>`;
-    const lastSeg = lastFollowup(f);
-    const lastSegText = lastSeg && lastSeg.nota.length > 160 ? lastSeg.nota.slice(0, 160) + '…' : (lastSeg ? lastSeg.nota : '');
-
-    const tituloComp = [f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · ');
-
-    return `
-      <article data-hallazgo-id="${escapeHtml(f.id)}" onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-3 py-2.5 border ${borderClass} flex items-start gap-2.5 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
-        <div class="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center mt-0.5">
-          ${thumbHtml}
-        </div>
-        <div class="flex-1 min-w-0 space-y-1">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="px-1.5 py-0 rounded-sm bg-slate-100 text-slate-600 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
-            <span class="text-xs font-extrabold text-slate-900 dark:text-slate-50 mono">${escapeHtml(f.equipo)}</span>
-            ${sevBadge}
-            ${prioBadge}
-            ${f.aviso ? `<span class="px-1.5 py-0 rounded-sm bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold mono">${escapeHtml(f.aviso)}</span>` : ''}
-            <span class="ml-auto inline-flex items-center gap-1 text-[9px] text-slate-400 whitespace-nowrap">
-              <i class="fa-solid fa-clock-rotate-left"></i>${totalHistEq}
-              <i class="fa-solid fa-chevron-right text-[8px] text-sky-600"></i>
-            </span>
-          </div>
-          <div class="text-xs font-bold text-slate-900 dark:text-slate-50 leading-snug break-words">
-            <i class="fa-solid fa-cog mr-1 text-[10px] text-amber-700 dark:text-amber-400"></i><span class="text-slate-500 dark:text-slate-400 font-semibold">Título:</span> ${escapeHtml(tituloComp)}
-          </div>
-          <p class="text-[11px] text-slate-700 dark:text-slate-300 leading-snug break-words"><span class="font-bold text-sky-800 dark:text-sky-300">Análisis:</span> ${escapeHtml(f.descripcion)}</p>
-          ${f.accion ? `
-            <div class="text-[11px] text-slate-700 dark:text-slate-300 leading-snug break-words">
-              <span class="font-bold text-slate-900 dark:text-slate-100">Recomendación:</span> ${escapeHtml(f.accion)}
-            </div>` : ''}
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-slate-500 leading-tight pt-0.5">
-            <span class="font-bold text-slate-700 dark:text-slate-200 mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(fechaCard)}</span>
-            ${f.ventanaParada ? `<span class="text-sky-700 dark:text-sky-300 font-semibold"><i class="fa-solid fa-calendar-check mr-0.5"></i>${escapeHtml(f.ventanaParada)}</span>` : ''}
-            ${f.syncCiclos !== false ? `<span class="text-purple-600 dark:text-purple-300 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
-            ${segBadge}
-          </div>
-        </div>
-      </article>
-    `;
-  }).join('');
+    if (t.closest('a[href]')) return;
+    if (t.closest('[role="menu"]') && !t.closest('[data-accion]')) return;
+    const btn = t.closest('[data-accion]');
+    cerrarMenusHallazgo();
+    if (btn && btn.getAttribute('data-moncon-write') === '1' && !requireEditMode()) return;
+    accionTarjetaHallazgo(btn ? btn.getAttribute('data-accion') : 'detalle', f);
+  });
+  grid.addEventListener('keydown', (e) => {
+    const menu = e.target instanceof Element ? e.target.closest('[role="menu"]') : null;
+    if (e.key === 'Escape') {
+      const abierto = grid.querySelector('[data-menu-toggle][aria-expanded="true"]');
+      cerrarMenusHallazgo();
+      if (abierto) abierto.focus();
+      return;
+    }
+    if (!menu || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    e.preventDefault();
+    const items = [...menu.querySelectorAll('[role="menuitem"]')].filter((el) => el.offsetParent !== null);
+    const i = items.indexOf(document.activeElement);
+    const sig = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+    if (sig) sig.focus();
+  });
+  document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element) || !e.target.closest('#activosGrid [role="menu"], #activosGrid [data-menu-toggle]')) cerrarMenusHallazgo();
+  });
 }
 
 function openFindingDetail(id) {

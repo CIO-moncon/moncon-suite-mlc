@@ -116,7 +116,10 @@ test('terreno-sync usa el módulo compartido, sin public_id y con portada de vid
 test('panel liviano: listas con miniatura w_400 y visor w_1600 en Hallazgos, Seguridad y detalle de Terreno', () => {
   const leer = (f) => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
   const h = leer('hallazgos.js');
-  assert.equal((h.match(/src="\$\{escapeHtml\(miniaturaCloudinary\(/g) || []).length, 5, 'las 5 miniaturas de hallazgos.js');
+  assert.equal((h.match(/src="\$\{escapeHtml\(miniaturaCloudinary\(/g) || []).length, 4, 'las 4 miniaturas de hallazgos.js');
+  // la tarjeta (js/hallazgos-vista.js) recibe miniaturaCloudinary y la aplica a su <img>
+  assert.match(h, /miniatura: miniaturaCloudinary/);
+  assert.match(leer('hallazgos-vista.js'), /<img src="\$\{esc\(mini\(fotos\[0\]\.src\)\)\}"/);
   assert.match(h, /for \(const f of fotos\) f\.src = visorCloudinary\(f\.src\);/);
   assert.doesNotMatch(h, /<img src="\$\{escapeHtml\(f\.foto\)\}"/);
   const s = leer('hallazgos-seguridad.js');

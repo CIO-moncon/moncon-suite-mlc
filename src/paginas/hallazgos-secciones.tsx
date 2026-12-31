@@ -151,7 +151,7 @@ export function Contenido() {
 
     
     <section id="viewActivos" className="space-y-4">
-      <div id="activosGrid" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3"></div>
+      <div id="activosGrid" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
     </section>
 
     

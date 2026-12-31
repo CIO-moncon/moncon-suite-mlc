@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-31r132';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r134';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -30,7 +30,7 @@ const APP_SHELL_URLS = [
   './js/tremor/control-sap-ui.js?v=2026-12-29t1',
   './js/tremor/espectros.js?v=2026-12-27t3',
   './js/tremor/fichas.js?v=2026-12-31v1',
-  './js/tremor/hallazgos-ui.js?v=2026-12-31v2',
+  './js/tremor/hallazgos-ui.js?v=2026-12-31v3',
   './js/tremor/harneros.js?v=2026-12-27t1',
   './js/tremor/importar-ui.js?v=2026-12-28t1',
   './js/tremor/informes-om-ui.js?v=2026-12-27t1',
@@ -90,7 +90,8 @@ const APP_SHELL_URLS = [
   './js/hallazgos-pdf-core.js?v=2026-12-30v6',
   './js/hallazgos-seguridad.js?v=2026-12-30v8',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v4',
-  './js/hallazgos.js?v=2026-12-31v2',
+  './js/hallazgos-vista.js?v=2026-12-31h1',
+  './js/hallazgos.js?v=2026-12-31v6',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-30v1',
@@ -183,7 +184,7 @@ const APP_SHELL_URLS = [
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2026-12-31v1',
+  './css/tailwind.min.css?v=2026-12-31v3',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-30v6',
   './js/utils.js?v=2026-12-22f',

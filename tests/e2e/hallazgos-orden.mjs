@@ -76,7 +76,7 @@ igual(new URL(page.url()).searchParams.get('orden'), 'recientes', 'orden recorda
 // la URL manda; agrupar por área con conteos
 await abrir('?orden=antiguos&agrupar=area');
 igual(await page.inputValue('#sortFilter'), 'antiguos', 'URL manda sobre lo guardado');
-const grupos = await page.evaluate(() => [...document.querySelectorAll('#activosGrid section h3')].map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
+const grupos = await page.evaluate(() => [...document.querySelectorAll('#activosGrid > section > h3')].map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
 igual(grupos.length, 3, 'tres grupos por área');
 if (!/AREA 55/.test(grupos[0] || '')) fallas.push(`con «Más antiguos» el primer grupo es el del más antiguo (AREA 55): ${grupos[0]}`);
 if (!grupos.some((g) => /AREA 52 2 hallazgos.*1 crítico/.test(g))) fallas.push(`conteos del grupo AREA 52: ${grupos.join(' | ')}`);
@@ -85,6 +85,23 @@ await page.click('[data-agrupar="ninguno"]');
 await page.waitForTimeout(200);
 igual(new URL(page.url()).searchParams.get('agrupar'), null, 'sin agrupar no escribe ?agrupar');
 igual(await page.evaluate(() => localStorage.getItem('moncon_hallazgos_agrupar')), 'ninguno', 'agrupación recordada');
+// menú ⋮ de la tarjeta: se abre, Escape lo cierra, «Ver detalle» abre la ficha; tarjeta legible a 390 px
+await page.click('#activosGrid article[data-hallazgo-id="CRIT_VIEJO"] [data-menu-toggle]');
+igual(await page.getAttribute('#activosGrid article[data-hallazgo-id="CRIT_VIEJO"] [data-menu-toggle]', 'aria-expanded'), 'true', 'menú abierto');
+await page.keyboard.press('Escape');
+igual(await page.isHidden('#activosGrid article[data-hallazgo-id="CRIT_VIEJO"] [role="menu"]'), true, 'Escape cierra el menú');
+await page.click('#activosGrid article[data-hallazgo-id="CRIT_VIEJO"] [data-menu-toggle]');
+await page.click('#activosGrid article[data-hallazgo-id="CRIT_VIEJO"] [role="menu"] [data-accion="detalle"]');
+igual(await page.isVisible('#findingDetailModal'), true, 'Ver detalle abre la ficha');
+await page.evaluate(() => window.closeModal('findingDetailModal'));
+const medidas = await page.evaluate(() => {
+  const art = document.querySelector('#activosGrid article');
+  const r = art.getBoundingClientRect();
+  const chicos = [...art.querySelectorAll('button')].filter((b) => b.offsetParent && b.closest('[role="menu"]') === null && !b.matches('[data-accion="detalle"]')).map((b) => b.getBoundingClientRect()).filter((x) => x.width < 44 || x.height < 44).length;
+  return { derecha: r.right, ancho: document.documentElement.scrollWidth, chicos };
+});
+if (medidas.ancho > 390 || medidas.derecha > 390) fallas.push(`la tarjeta desborda 390 px: ${JSON.stringify(medidas)}`);
+igual(medidas.chicos, 0, 'botones de la tarjeta de al menos 44 px');
 // orden antiguo de main en la URL (?orden=CRITICIDAD) se traduce a Prioridad
 await abrir('?orden=CRITICIDAD');
 igual(await page.inputValue('#sortFilter'), 'prioridad', 'valor antiguo traducido');
@@ -94,4 +111,4 @@ await nav.close(); srv.close();
 if (errores.length) fallas.push('errores de página: ' + errores.join(' | '));
 for (const f of fallas) console.log('✗', f);
 if (fallas.length) process.exit(1);
-console.log('✓ orden por defecto, selector, URL, localStorage y agrupación con conteos');
+console.log('✓ orden por defecto, selector, URL, localStorage, agrupación con conteos y menú de la tarjeta');

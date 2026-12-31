@@ -271,9 +271,11 @@ test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, 
   assert.match(hallUi, /Recomendación \/ acción técnica/);
   const hallJs = fs.readFileSync('js/hallazgos.js', 'utf8');
   assert.doesNotMatch(hallJs, /analizarHallazgoConPancha|analizarHallazgoDesdeDetalle|fAnalisisTecnico|PanchItA/);
-  assert.match(hallJs, /Título:/);
-  assert.match(hallJs, /Análisis:/);
-  assert.match(hallJs, /Recomendación:/);
+  // Tarjeta en pantalla (js/hallazgos-vista.js): el equipo MH y el componente son el título;
+  // Análisis y Recomendación se rotulan igual que en el formulario y el PDF.
+  const vistaJs = fs.readFileSync('js/hallazgos-vista.js', 'utf8');
+  assert.match(vistaJs, /Análisis: /);
+  assert.match(vistaJs, /Recomendación: /);
   assert.doesNotMatch(hallJs, /text-amber-700 truncate/);
   const pptxSrc = fs.readFileSync('js/amenazas-pptx.js', 'utf8');
   assert.doesNotMatch(pptxSrc, /PanchItA|analisisTecnico/);
