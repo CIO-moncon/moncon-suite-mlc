@@ -404,16 +404,17 @@ export function Modales() {
 
   
   
-  <div id="gerenciaModal" className="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-3xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-solid fa-wand-magic-sparkles text-sky-700 dark:text-sky-400" aria-hidden="true"></i>{' '}
+  <div id="gerenciaModal" className="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-wand-magic-sparkles text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true"></i>{' '}
           <span>Generar minuta ejecutiva para jefatura (desde pantallazo WhatsApp)</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('gerenciaModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('gerenciaModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
       <p className="text-xs text-gray-600 dark:text-gray-400">Sube o arrastra un pantallazo de WhatsApp. La app leerá el texto mediante OCR, detectará los equipos y redactará un informe formal ordenado para enviar a la jefatura.</p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -460,30 +461,32 @@ export function Modales() {
           </div>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
   
-  <div id="findingModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 id="findingModalTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-solid fa-camera text-blue-700 dark:text-blue-400" aria-hidden="true"></i>{' '}
-          <span>Registrar hallazgo de Terreno</span>{' '}
+  <div id="findingModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="findingModalTitle" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 id="findingModalTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-camera text-blue-700 dark:text-blue-400 shrink-0" aria-hidden="true"></i>{' '}
+          <span className="truncate">Registrar hallazgo de Terreno</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('findingModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('findingModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         
-        <div className="sm:col-span-3 bg-sky-50 dark:bg-sky-400/10 border border-sky-200 dark:border-sky-400/30 rounded-lg p-3.5 space-y-2">
-          <label className="block text-xs font-semibold text-sky-700 dark:text-sky-400 flex items-center justify-between">
+        <div className="sm:col-span-3 min-w-0 bg-sky-50 dark:bg-sky-400/10 border border-sky-200 dark:border-sky-400/30 rounded-lg p-3.5 space-y-2">
+          <label className="text-xs font-semibold text-sky-700 dark:text-sky-400 flex flex-wrap items-center justify-between gap-1">
             <span><i className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400 mr-1.5 text-sm" aria-hidden="true"></i>Pegar mensaje o texto de WhatsApp de los muchachos:</span>{' '}
             <span className="text-xs text-gray-600 dark:text-gray-400">Autocompleta equipo, componente y severidad</span>{' '}
           </label>
-          <div className="flex gap-2">
-            <textarea id="waQuickParse" rows={2} placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." className="w-full bg-gray-50 border border-gray-200 dark:border-gray-800 rounded-lg p-2 text-xs text-gray-700 dark:text-gray-300 mono focus:outline-hidden focus:border-sky-500 dark:bg-gray-900"></textarea>
-            <button type="button" onClick={() => w.parseWhatsappMessage()} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition whitespace-nowrap self-end">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <textarea id="waQuickParse" rows={2} placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." className="w-full min-w-0 bg-gray-50 border border-gray-200 dark:border-gray-800 rounded-lg p-2 text-xs text-gray-700 dark:text-gray-300 mono focus:outline-hidden focus:border-sky-500 dark:bg-gray-900"></textarea>
+            <button type="button" onClick={() => w.parseWhatsappMessage()} className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition whitespace-nowrap self-end">
               <i className="fa-solid fa-wand-magic-sparkles mr-1" aria-hidden="true"></i>Analizar
             {' '}</button>
           </div>
@@ -632,8 +635,9 @@ export function Modales() {
           </div>
         </div>
       </div>
+      </div>
 
-      <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
+      <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 sm:px-6">
         <button onClick={() => w.closeModal('findingModal')} className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">Cancelar</button>
         <button onClick={() => w.saveFinding()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Guardar hallazgo</button>
       </div>
@@ -641,29 +645,30 @@ export function Modales() {
   </div>
 
   
-  <div id="findingDetailModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div className="flex items-start justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
-        <div>
+  <div id="findingDetailModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-start justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <div className="min-w-0">
           <h3 id="findingDetailTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50"></h3>
           <p id="findingDetailSub" className="text-xs text-gray-600 dark:text-gray-400 mt-0.5"></p>
         </div>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('findingDetailModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('findingDetailModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
       </div>
-      <div id="findingDetailBody" className="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
+      <div id="findingDetailBody" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4"></div>
     </div>
   </div>
 
   
-  <div id="resolveModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-md w-full p-6 space-y-4 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>{' '}
+  <div id="resolveModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true"></i>{' '}
           <span>Cerrar hallazgo (problema resuelto)</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('resolveModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('resolveModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
       <p id="resolveSubtitle" className="text-xs text-gray-600 dark:text-gray-400"></p>
       <div>
         <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Fecha de solución *</label>
@@ -700,7 +705,8 @@ export function Modales() {
           <span>Contabilizar como <strong>falla evitada</strong> en el módulo Confiabilidad y ROI</span>{' '}
         </label>
       </div>
-      <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
+      </div>
+      <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 sm:px-6">
         <button onClick={() => w.closeModal('resolveModal')} className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">Cancelar</button>
         <button onClick={() => w.confirmResolveFinding()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white">Confirmar problema resuelto</button>
       </div>
@@ -708,16 +714,16 @@ export function Modales() {
   </div>
 
   
-  <div id="areaDetailModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-4xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div className="flex items-start justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-3">
-        <div>
+  <div id="areaDetailModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-start justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <div className="min-w-0">
           <h3 id="areaDetailTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50"></h3>
           <p id="areaDetailSub" className="text-xs text-gray-600 dark:text-gray-400 mt-0.5"></p>
         </div>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('areaDetailModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('areaDetailModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
       </div>
-      <div id="areaDetailBody" className="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
+      <div id="areaDetailBody" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4"></div>
     </div>
   </div>
 
@@ -764,15 +770,16 @@ export function Modales() {
   </div>
 
   
-  <div id="pdfSelModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="pdfSelTitulo">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-2xl w-full p-6 space-y-4 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 id="pdfSelTitulo" className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-regular fa-file-pdf text-sky-700 dark:text-sky-400" aria-hidden="true"></i>{' '}
+  <div id="pdfSelModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="pdfSelTitulo">
+    <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 id="pdfSelTitulo" className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-regular fa-file-pdf text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true"></i>{' '}
           <span>PDF de hallazgos</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('pdfSelModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('pdfSelModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
       <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">Elige el formato, el período (por fecha de detección), el estado y la severidad. Después marca o desmarca los hallazgos que quieres en el informe.</p>
       <fieldset className="space-y-2">
         <legend className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Formato del PDF</legend>
@@ -854,7 +861,8 @@ export function Modales() {
         <input type="checkbox" id="pdfSelFotos" defaultChecked /> Incluir fotos de evidencia
         {' '}<span id="pdfSelFotosTxt" className="text-xs text-gray-600 dark:text-gray-400"></span>{' '}
       </label>
-      <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
+      </div>
+      <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 sm:px-6">
         <button type="button" onClick={() => w.closeModal('pdfSelModal')} className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">Cancelar</button>
         <button type="button" id="pdfSelGenerar" className="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">Generar PDF</button>
       </div>
@@ -862,17 +870,18 @@ export function Modales() {
   </div>
 
   
-  <div id="followupModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-lg w-full p-6 space-y-4 shadow-2xl my-8">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-solid fa-notes-medical text-sky-700 dark:text-sky-400" aria-hidden="true"></i>{' '}
+  <div id="followupModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-notes-medical text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true"></i>{' '}
           <span>Registrar seguimiento</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('followupModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('followupModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
       <p id="followupSubtitle" className="text-xs text-gray-600 dark:text-gray-400"></p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Fecha de control *</label>
           <input type="date" id="fuFecha" aria-label="Fecha de control" ref={(el: any) => { if (el) el.onchange = function (this: any) { w.recalcFollowupNext(); }; }} className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-gray-50 mono focus:outline-hidden focus:border-sky-500" />
@@ -887,7 +896,8 @@ export function Modales() {
         <textarea id="fuNota" rows={3} placeholder="Ej: Se controla temperatura, se mantiene en 96 °C sin aumento. Se solicita inspección de lubricación..." className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-2.5 text-xs text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-sky-500"></textarea>
         <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Quedará guardado en la memoria del hallazgo y se reflejará en la nota de Control de Ciclos.</p>
       </div>
-      <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
+      </div>
+      <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 sm:px-6">
         <button onClick={() => w.closeModal('followupModal')} className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">Cancelar</button>
         <button onClick={() => w.saveFollowup()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Guardar seguimiento</button>
       </div>
@@ -907,31 +917,33 @@ export function Modales() {
   </div>
 
   
-  <div id="eqHistModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-3xl w-full p-6 space-y-4 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <div>
+  <div id="eqHistModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <div className="min-w-0">
           <h3 id="eqHistTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50"></h3>
           <p id="eqHistSub" className="text-xs text-gray-600 dark:text-gray-400 mt-0.5"></p>
         </div>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('eqHistModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('eqHistModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
       </div>
-      <div id="eqHistList" className="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
+      <div id="eqHistList" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-3"></div>
     </div>
   </div>
 
   
-  <div id="waModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] dark:border-gray-800 max-w-2xl w-full p-6 space-y-4 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400 text-lg" aria-hidden="true"></i>{' '}
+  <div id="waModal" className="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6 sm:py-3">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400 text-lg shrink-0" aria-hidden="true"></i>{' '}
           <span id="waModalTitle">Reporte de Hallazgos Activos para WhatsApp</span>{' '}
         </h3>
-        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('waModal')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <button type="button" aria-label="Cerrar" onClick={() => w.closeModal('waModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      <textarea id="waText" aria-label="Texto del reporte para WhatsApp" rows={14} className="w-full bg-gray-50 border border-gray-200 dark:border-gray-800 rounded-lg p-3.5 text-xs text-gray-700 dark:text-gray-300 mono leading-relaxed focus:outline-hidden dark:bg-gray-900"></textarea>
-      <div className="flex justify-end gap-2">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
+        <textarea id="waText" aria-label="Texto del reporte para WhatsApp" rows={14} className="w-full bg-gray-50 border border-gray-200 dark:border-gray-800 rounded-lg p-3.5 text-xs text-gray-700 dark:text-gray-300 mono leading-relaxed focus:outline-hidden dark:bg-gray-900"></textarea>
+      </div>
+      <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 sm:px-6">
         <button onClick={() => w.closeModal('waModal')} className="px-4 py-2 rounded-lg text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">Cerrar</button>
         <button onClick={() => w.copyWaText()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-2">
           <i className="fa-regular fa-copy" aria-hidden="true"></i>{' '}
@@ -941,18 +953,18 @@ export function Modales() {
     </div>
   </div>
 
-  <div id="segModal" className="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="segModalTitle">
-    <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl w-full max-w-lg shadow-2xl overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-200 dark:border-gray-800">
-        <h3 id="segModalTitle" className="text-sm font-bold text-gray-900 dark:text-gray-50 flex items-center gap-2">
-          <i className="fa-solid fa-shield-halved text-rose-700 dark:text-rose-400" aria-hidden="true"></i>
+  <div id="segModal" className="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="segModalTitle">
+    <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-3 border-b border-gray-200 dark:border-gray-800">
+        <h3 id="segModalTitle" className="text-sm font-bold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-shield-halved text-rose-700 dark:text-rose-400 shrink-0" aria-hidden="true"></i>
           <span>Registrar condición insegura</span>
         </h3>
-        <button id="segCloseBtn" type="button" aria-label="Cerrar" className="w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400">
+        <button id="segCloseBtn" type="button" aria-label="Cerrar" className="shrink-0 w-8 h-8 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400">
           <i className="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
       </div>
-      <form id="segForm" className="p-5 space-y-3">
+      <form id="segForm" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="segRiesgo" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Nivel de riesgo</label>
