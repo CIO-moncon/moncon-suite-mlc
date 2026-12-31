@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-31r140';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r141';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -37,7 +37,7 @@ const APP_SHELL_URLS = [
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-30v1',
   './js/tremor/paradas-ui.js?v=2026-12-31v1',
-  './js/tremor/portal.js?v=2026-12-31v1',
+  './js/tremor/portal.js?v=2026-12-31v2',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -60,7 +60,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-rodamientos-dimensiones.js?v=2026-12-20a',
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
-  './js/centro-operaciones.js?v=2026-12-31v4',
+  './js/centro-operaciones.js?v=2026-12-31v5',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2026-12-30v1',
@@ -95,7 +95,7 @@ const APP_SHELL_URLS = [
   './js/hallazgos-seguridad.js?v=2026-12-31v3',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v4',
   './js/hallazgos-vista.js?v=2026-12-31h4',
-  './js/hallazgos.js?v=2026-12-31v14',
+  './js/hallazgos.js?v=2026-12-31v15',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-30v1',
@@ -120,7 +120,7 @@ const APP_SHELL_URLS = [
   './js/mapa-planta.js?v=2026-12-31v2',
   './js/mediciones-tag.js?v=2026-12-31v2',
   './js/moncon-cbm-kit.js',
-  './js/motores-centro-core.js?v=2026-12-31m2',
+  './js/motores-centro-core.js?v=2026-12-31m3',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-31v2',
   './js/pancha-admin.js?v=2026-12-30v2',
@@ -188,7 +188,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-30v2',
   './js/auth.js?v=2026-12-30v1',
-  './js/ui.js?v=2026-12-31v1',
+  './js/ui.js?v=2026-12-31v2',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
@@ -197,7 +197,7 @@ const APP_SHELL_URLS = [
   './js/terreno.js?v=2026-12-30v6',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
-  './js/pancha-widget.js?v=2026-12-30v6',
+  './js/pancha-widget.js?v=2026-12-31v1',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-30v1',
   './js/terreno-media.js?v=2026-12-30v2',
@@ -235,9 +235,9 @@ const APP_SHELL_URLS = [
   './js/pancha-acciones.js?v=2026-12-26a',
   './js/pancha-agente-chat.js?v=2026-12-26a',
   './js/pancha-rtdb-chat.js?v=2026-12-30v1',
-  './js/pancha-herramientas-chat.js?v=2026-12-30v7',
+  './js/pancha-herramientas-chat.js?v=2026-12-31v1',
   './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
-  './js/centro-360-core.js?v=2026-12-30v5',
+  './js/centro-360-core.js?v=2026-12-31v1',
   './js/kpis-compartidos-core.js?v=2026-12-30v4',
   './js/cruce-ciclos-sap.js?v=2026-12-30v4',
   './js/paradas-core.js?v=2026-12-30v1',
@@ -250,7 +250,7 @@ const APP_SHELL_URLS = [
   './js/buscador-equipos.js?v=2026-12-30v1',
   // Bajo demanda (velocidad 2): el portal importa el generador PPTX al pedirlo; se
   // precarga igual para que el PowerPoint funcione sin red.
-  './js/amenazas-pptx.js?v=2026-12-30v10',
+  './js/amenazas-pptx.js?v=2026-12-31v1',
   './js/indice-salud.js?v=2026-12-26r34',
   './js/equipos-maestro.js?v=2026-12-26r31',
   './js/vendor/minisearch.js?v=7.2.0'

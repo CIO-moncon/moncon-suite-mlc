@@ -3056,7 +3056,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-30v10');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2026-12-31v1');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);
