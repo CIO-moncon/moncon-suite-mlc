@@ -13,7 +13,7 @@ import {
 } from './firebase-config.js';
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-30v2';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2026-12-30v3';
 import { guardarPlacasTerreno, comprimirImagen } from './fichas-fotos.js?v=2026-12-30v2';
 import { avisoPlacasTerreno } from './fichas-fotos-core.js?v=2026-12-28c';
 import { miniaturaBajoLimite, adjuntoMiniaturaLocal, parcheOriginalSubido } from './terreno-media-core.js?v=2026-12-30v2';

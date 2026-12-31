@@ -74,7 +74,14 @@ const dynamoxRaw = {
   S3: { tagEquipo: 'BOMBA-X', idSensor: 'S3', estadoConexion: 'En línea', fechaUltimaDescarga: '2026-12-18' } // sin tag MH: no cuenta
 };
 
-const sapRaw = {};
+// sap_ordenes_v2: regla 2026-12-30, solo la OM PROGRAMADA en NOTI/CTEC cierra el ciclo.
+// La emergente de MH9004 queda en el historial (igual que su planilla y su Informe OM).
+const sapRaw = {
+  o1: { numeroOrden: '30001', tagEquipo: 'MH9001', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'CTEC', fechaProgramada: '2026-12-10' },
+  o2: { numeroOrden: '30002', tagEquipo: 'MH9002', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'NOTI', fechaProgramada: '2026-10-30' },
+  o3: { numeroOrden: '30003', tagEquipo: 'MH9003', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'CTEC', fechaProgramada: '2026-10-15' },
+  o4: { numeroOrden: '20004', tagEquipo: 'MH9004', tipoOrden: 'EMERGENTE', estadoSAP: 'NOTI', fechaProgramada: '2026-12-15' }
+};
 
 // ----------------------------------------------------------------------------
 // Réplica del flujo de ciclos.html (initFirebaseSync + getConsolidatedState + renderAll)
@@ -121,10 +128,12 @@ test('KPI Ciclos: el portal y Control de Ciclos dan el mismo total y el mismo "f
   assert.deepEqual(portal, modulo);
   // Números esperados con los datos de ejemplo
   assert.equal(portal.total, 8); // MH9001-9004, 9006-9009
-  assert.equal(portal.fueraDeCiclo, 1); // solo MH9002 (vencido); MH9004 lo rescata el Informe OM
-  assert.equal(portal.sinMedicion, 2); // MH9006 (solo en activos) y MH9007 (programado sin medir)
+  assert.equal(portal.fueraDeCiclo, 1); // solo MH9002 (OM programada NOTI hace 50 d)
+  // MH9006 (solo en activos), MH9007 (programado sin medir), MH9004 (planilla, Informe OM
+  // y OM emergente: historial, no cierran) y MH9009 (Dynamox parcial: historial)
+  assert.equal(portal.sinMedicion, 4);
   assert.equal(portal.fueraLinea, 1); // MH9008 en Stand By
-  assert.equal(portal.enCiclo, 4); // MH9001, MH9003 (regla 90 d), MH9004, MH9009 (Dynamox)
+  assert.equal(portal.enCiclo, 2); // MH9001 y MH9003 (regla 90 d), ambos con OM programada SAP
 });
 
 test('KPI Ciclos: causa raíz de la diferencia con el cálculo anterior del portal (cruzarCiclosSap)', () => {

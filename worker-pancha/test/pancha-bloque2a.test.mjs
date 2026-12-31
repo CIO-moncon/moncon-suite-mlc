@@ -34,7 +34,9 @@ function createMockStore() {
       s1: { equipo: 'MH2712', idSensor: 'DX-2712', estadoConexion: 'EN_LINEA' }
     },
     'sap_ordenes_v2': {
-      o1: { tagEquipo: 'MH2712', numeroOrden: '40001234', semanaPlanificada: 'PMS40-2026', estado: 'NOTI' }
+      // Regla 2026-12-30: el ciclo lo cierra la OM programada SAP en NOTI/CTEC
+      o1: { tagEquipo: 'MH2712', numeroOrden: '40001234', semanaPlanificada: 'PMS40-2026', estado: 'NOTI', estadoSAP: 'NOTI', tipoOrden: 'PMS_PROGRAMADO', fechaProgramada: '2026-10-01' },
+      o2: { tagEquipo: 'MH2701', numeroOrden: '30005678', semanaPlanificada: 'PMS50-2026', estadoSAP: 'CTEC', tipoOrden: 'PMS_PROGRAMADO', fechaProgramada: '2026-12-15' }
     }
   };
 

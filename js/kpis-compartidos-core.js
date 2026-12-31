@@ -18,7 +18,7 @@ import {
   ventanaHistorialOm,
   calcularEstadoCiclos,
   resumirKpisCiclos
-} from './ciclos-indice.js?v=2026-12-30v3';
+} from './ciclos-indice.js?v=2026-12-30v4';
 import { calcularKpisDynamox } from './dynamox-core.js?v=2026-12-30v1';
 import { normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 

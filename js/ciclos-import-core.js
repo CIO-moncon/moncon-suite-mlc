@@ -253,13 +253,15 @@ export function filasCiclosDesdeLibro(parsed, deps = {}) {
           ...(llaveProgramada && llaveProgramada !== llave ? { llavesAlternativas: [llaveProgramada] } : {})
         });
 
+        // La planilla registra el último dato (ultimaMedicion, usado para el Stand By
+        // por antigüedad) pero no cierra el ciclo: DENTRO_CICLO solo lo da la OM
+        // programada SAP NOTI/CTEC (js/ciclos-indice.js, registroCierraCiclo).
         if (realizado === 1 && fechaIso) {
           const prev = resumenPorEquipo[eq];
           if (!prev || fechaIso > (prev.ultimaMedicion || '')) {
             resumenPorEquipo[eq] = construirResumenEquipoPatch(eq, {
               ultimaMedicion: fechaIso,
-              ultimaOm: om || undefined,
-              estadoCiclo: 'DENTRO_CICLO'
+              ultimaOm: om || undefined
             }, prev || {});
           }
         }

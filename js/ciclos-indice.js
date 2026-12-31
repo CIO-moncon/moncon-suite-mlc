@@ -88,6 +88,69 @@ function diffDaysLocal(refIso, targetIso) {
   return Math.round((refDt - tgtDt) / 86400000);
 }
 
+// ============================================================================
+// REGLA DE CIERRE DEL CICLO (usuario, 2026-12-30)
+// ----------------------------------------------------------------------------
+// Lo único que cierra (reinicia) el ciclo de un equipo es SAP con una OM
+// PROGRAMADA en NOTI/CTEC: en la ruta de ciclo se mide el equipo completo
+// (conjunto motriz y poleas, todos sus puntos). Una OM emergente (aunque esté en
+// NOTI/CTEC), una medición puntual, la planilla de Ciclos, terreno, un Informe OM
+// suelto o una lectura Dynamox parcial pueden ser un solo punto en duda: quedan
+// en el historial y NO reinician el ciclo. La planilla aporta el motivo de no
+// medición (y el Stand By). La única excepción es Dynamox con el 100 % de los
+// puntos del equipo sensorizados y reportando (ver coberturaDynamoxEquipo).
+// ============================================================================
+
+/** Origen de los registros derivados de Control SAP (únicos que cierran ciclo). */
+export const ORIGEN_CIERRE_SAP = 'control-sap';
+
+/**
+ * Tipo de OM SAP con la misma regla que Control SAP (normalizeTipoOrden de
+ * control-sap.js): vacío = PMS_PROGRAMADO.
+ * @param {unknown} raw
+ * @returns {'PMS_PROGRAMADO'|'EMERGENTE'|'CORRECTIVO'}
+ */
+export function tipoOrdenSapCiclo(raw) {
+  const s = String(raw == null ? '' : raw)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  if (!s) return 'PMS_PROGRAMADO';
+  if (s === 'EMERGENTE' || /EMERG|URG|PM03|ZEM|IMPREV|NO\s*PROG/.test(s)) return 'EMERGENTE';
+  if (s === 'CORRECTIVO' || /CORR|PM04|ZCO|FALLA/.test(s)) return 'CORRECTIVO';
+  return 'PMS_PROGRAMADO';
+}
+
+/**
+ * ¿Este registro cierra el ciclo del equipo? Solo una OM PROGRAMADA de SAP en
+ * NOTI/CTEC (registro derivado de Control SAP, o fila de historial a la que se
+ * le cruzó esa misma OM con `cierreSap`). Todo lo demás es historial.
+ * @param {any} r
+ * @returns {boolean}
+ */
+export function registroCierraCiclo(r) {
+  if (!r || typeof r !== 'object' || r.r !== 1 || !r.fe) return false;
+  if (r.cierreSap === true) return true;
+  return String(r.origen || '') === ORIGEN_CIERRE_SAP && String(r.tp || '') === 'Programada';
+}
+
+/**
+ * Etiqueta corta del tipo de evento de historial (no cierra ciclo).
+ * @param {any} r
+ * @returns {string}
+ */
+export function tipoEventoHistorial(r) {
+  const origen = String((r && r.origen) || '');
+  const tp = String((r && r.tp) || '');
+  if (origen === ORIGEN_CIERRE_SAP) return tp === 'Emergente' ? 'OM emergente' : (tp === 'Correctiva' ? 'OM correctiva' : 'OM SAP');
+  if (origen === 'dynamox') return 'Dynamox parcial';
+  if (origen === 'informes-om') return 'Informe OM';
+  if (origen === 'emergente-puntos') return 'Emergente / puntual';
+  if (origen === 'terreno' || origen === 'ciclos-manual') return 'Registro manual';
+  return 'Planilla Ciclos';
+}
+
 /**
  * Consolida el estado de ciclo por equipo MH cruzando:
  *   - activos_criticos/{MH} (fuente maestra de `area` real)
@@ -143,6 +206,11 @@ export function construirIndiceCiclosPorEquipo({
         lastEjecAct: '',
         lastEjecSem: '',
         lastEjecOm: '',
+        fuenteCierre: '',
+        lastHistDate: '',
+        lastHistTipo: '',
+        lastHistAct: '',
+        totalHistorial: 0,
         lastProgDate: '',
         lastPendingProgDate: '',
         lastNoMedidoDate: '',
@@ -191,13 +259,24 @@ export function construirIndiceCiclosPorEquipo({
       item.autoStandBy = (r.r !== 1 && esMotivoDetencion(r.m));
     }
 
-    if (r.r === 1 && r.fe) {
+    if (r.r === 1 && r.fe && registroCierraCiclo(r)) {
+      // Cierre de ciclo: OM programada SAP NOTI/CTEC (equipo completo).
       item.totalMediciones += 1;
       if (!item.lastEjecDate || r.fe >= item.lastEjecDate) {
         item.lastEjecDate = r.fe;
         item.lastEjecAct = r.ac || '';
         item.lastEjecSem = r.s || '';
         item.lastEjecOm = r.om || '';
+        item.fuenteCierre = 'SAP_PROGRAMADA';
+      }
+    } else if (r.r === 1 && r.fe) {
+      // Emergente, puntual, planilla, terreno, Informe OM o Dynamox parcial:
+      // queda en el historial, no reinicia el ciclo.
+      item.totalHistorial += 1;
+      if (!item.lastHistDate || r.fe >= item.lastHistDate) {
+        item.lastHistDate = r.fe;
+        item.lastHistTipo = tipoEventoHistorial(r);
+        item.lastHistAct = r.ac || '';
       }
     } else if (r.r === 0) {
       item.totalPendientes += 1;
@@ -232,11 +311,14 @@ export function construirIndiceCiclosPorEquipo({
       if (!activos[item.equipo] && uc.area) {
         item.area = resolverAreaRealEquipo(item.equipo, uc.area, activos);
       }
-      if (uc.estado === 'MEDIDO' && (!item.lastEjecDate || uc.fecha >= item.lastEjecDate)) {
-        item.lastEjecDate = uc.fecha;
-        item.lastEjecAct = uc.actividad || item.lastEjecAct;
-        item.lastEjecSem = uc.semana || item.lastEjecSem;
-        item.lastEjecOm = uc.om || item.lastEjecOm;
+      // ultimoCiclo MEDIDO lo escriben terreno, Informes OM, el botón manual y
+      // Dynamox (nunca SAP): es historial, no cierra el ciclo.
+      if (uc.estado === 'MEDIDO') {
+        if (!item.lastHistDate || uc.fecha >= item.lastHistDate) {
+          item.lastHistDate = uc.fecha;
+          item.lastHistTipo = tipoEventoHistorial({ origen: uc.fuente });
+          item.lastHistAct = uc.actividad || item.lastHistAct;
+        }
       } else if (uc.estado === 'NO_MEDIDO' && (!item.lastNoMedidoDate || uc.fecha >= item.lastNoMedidoDate)) {
         item.lastNoMedidoDate = uc.fecha;
         item.lastNoMedidoMotivo = String(uc.motivo || 'No medido en terreno').trim();
@@ -626,6 +708,9 @@ export function construirRegistrosDerivadosEnVivo({
     }
 
     const omCode = String(rep.numeroOrden || 'INFORME-OM').trim().toUpperCase();
+    // Un Informe OM no cierra el ciclo por sí solo (puede ser parcial o de una OM
+    // emergente). Si es completo y de una OM programada, esa OM en NOTI/CTEC en
+    // SAP es la que cierra; el informe queda como respaldo en el historial.
     derived.push({
       s: sem,
       fp: fecha,
@@ -634,7 +719,10 @@ export function construirRegistrosDerivadosEnVivo({
       om: omCode,
       ac: `INFORME TÉCNICO OM ${omCode}`,
       t: 'D',
-      tp: 'Programada',
+      tp: 'Informe OM',
+      puntosTotales: totalPts,
+      puntosMedidos: medidosPts,
+      completo: totalPts > 0 && medidosPts >= totalPts,
       r: esRealizado ? 1 : 0,
       fe: esRealizado ? fecha : '',
       m: esRealizado ? '' : motivoNoMed,
@@ -712,7 +800,7 @@ export function construirRegistrosDerivadosEnVivo({
         om: omCode || 'SAP',
         ac: String(o.descripcionTrabajo || `ORDEN SAP ${estadoSap}`).trim(),
         t: 'D',
-        tp: String(o.tipoOrden || '').toUpperCase() === 'EMERGENTE' ? 'Emergente' : 'Programada',
+        tp: ({ EMERGENTE: 'Emergente', CORRECTIVO: 'Correctiva' })[tipoOrdenSapCiclo(o.tipoOrden)] || 'Programada',
         r: 1,
         fe: fecha,
         m: '',
@@ -748,13 +836,19 @@ export function construirRegistrosDerivadosEnVivo({
 export function combinarRegistrosCiclos(base = [], derived = []) {
   if (!derived.length) return base;
   const keyOf = (r) => `${String(r.s || '').padStart(2, '0')}|${String(r.e || '').toUpperCase()}|${String(r.om || '').trim().toUpperCase()}|${r.r === 1 ? (r.fe || r.fp || '') : (r.fp || '')}`;
-  const seenKeys = new Set(base.map(keyOf));
+  const posPorLlave = new Map();
+  base.forEach((r, i) => { const k = keyOf(r); if (!posPorLlave.has(k)) posPorLlave.set(k, i); });
   const combined = base.slice();
   derived.forEach((d) => {
     const k = keyOf(d);
-    if (!seenKeys.has(k)) {
-      seenKeys.add(k);
+    if (!posPorLlave.has(k)) {
+      posPorLlave.set(k, combined.length);
       combined.push(d);
+    } else if (registroCierraCiclo(d)) {
+      // La misma OM ya está en el historial (p. ej. la planilla): no se duplica la
+      // fila, pero se le cruza que SAP la tiene PROGRAMADA en NOTI/CTEC.
+      const i = posPorLlave.get(k);
+      if (!registroCierraCiclo(combined[i])) combined[i] = { ...combined[i], cierreSap: true };
     }
   });
   return combined;

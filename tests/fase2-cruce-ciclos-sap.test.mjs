@@ -8,7 +8,7 @@ test('cruce: medido y notificado con CTEC + adjunto -> OK y dentro de 28 dias', 
     { s: '51', fp: '2026-12-14', fe: '2026-12-15', a: 'AR52', e: 'MH2709', om: '90001001', r: 1, m: '' }
   ];
   const sap = [
-    { numeroOrden: '90001001', tagEquipo: 'MH2709', area: 'AREA 52', semanaPlanificada: 'PMS51-2026', estadoSAP: 'CTEC', tieneAdjunto: true }
+    { numeroOrden: '90001001', tagEquipo: 'MH2709', area: 'AREA 52', semanaPlanificada: 'PMS51-2026', fechaProgramada: '2026-12-15', estadoSAP: 'CTEC', tieneAdjunto: true }
   ];
 
   const res = cruzarCiclosSap(ciclos, sap, 'PMS51-2026', { fechaReferencia: '2026-12-17' });
@@ -50,21 +50,22 @@ test('cruce: NOTI sin CTEC o sin adjunto -> FALTA_CTEC_ANEXO', () => {
   assert.equal(res.porEquipo.MH2726.estadoCruce, 'FALTA_CTEC_ANEXO');
 });
 
-test('cruce: NOTI en SAP sin medicion en planilla -> REVISAR_RESPALDO y SAP no altera ciclo 28d', () => {
-  // Ultima medicion real hace 35 dias (> 28 dias)
+test('cruce: NOTI en SAP sin medicion en planilla -> REVISAR_RESPALDO y la OM programada CTEC cierra el ciclo', () => {
+  // Planilla: ultima medicion hace 35 dias (historial). SAP: OM programada CTEC hace 2 dias (regla 2026-12-30).
   const ciclos = [
     { s: '46', fp: '2026-11-12', fe: '2026-11-12', a: 'AR61', e: 'MH3121', om: '90000900', r: 1, m: '' }
   ];
   const sap = [
-    { numeroOrden: '90001005', tagEquipo: 'MH3121', semanaPlanificada: 'PMS51-2026', estadoSAP: 'CTEC', tieneAdjunto: true }
+    { numeroOrden: '90001005', tagEquipo: 'MH3121', semanaPlanificada: 'PMS51-2026', fechaProgramada: '2026-12-15', estadoSAP: 'CTEC', tieneAdjunto: true }
   ];
 
   const res = cruzarCiclosSap(ciclos, sap, 'PMS51-2026', { fechaReferencia: '2026-12-17' });
   const row = res.porEquipo.MH3121;
   assert.equal(row.estadoCruce, 'REVISAR_RESPALDO');
-  assert.equal(row.diasDesdeUltimaMedicion, 35);
-  assert.equal(row.dentroCiclo28d, false);
-  assert.equal(row.estadoCiclo, 'FUERA_28D');
+  assert.equal(row.ultimaMedicionPlanillaISO, '2026-11-12');
+  assert.equal(row.diasDesdeUltimaMedicion, 2);
+  assert.equal(row.dentroCiclo28d, true);
+  assert.equal(row.estadoCiclo, 'DENTRO_28D');
 });
 
 test('cruce: no medido con observacion de planilla y REPROG en SAP', () => {
@@ -103,7 +104,7 @@ test('cruce: la semana 53 fusionada cuenta como PMS52-2026', () => {
     { s: '53', fp: '2026-12-28', fe: '2026-12-30', a: 'AR82', e: 'MH3471', om: '90001053', r: 1, m: '' }
   ];
   const sap = [
-    { numeroOrden: '90001053', tagEquipo: 'MH3471', area: 'AR82', semanaPlanificada: 'PMS53-2026', estadoSAP: 'CTEC', tieneAdjunto: true }
+    { numeroOrden: '90001053', tagEquipo: 'MH3471', area: 'AR82', semanaPlanificada: 'PMS53-2026', fechaProgramada: '2026-12-30', estadoSAP: 'CTEC', tieneAdjunto: true }
   ];
 
   const res = cruzarCiclosSap(ciclos, sap, 'PMS53-2026', { fechaReferencia: '2026-12-31' });
@@ -136,6 +137,7 @@ test('cruce: funciona con mapas por llave de ciclos_registros_v2 y sap_ordenes_v
       tagEquipo: 'MH2712',
       area: 'AREA 52',
       semanaPlanificada: 'PMS50-2026',
+      fechaProgramada: '2026-12-15',
       estadoSAP: 'CTEC',
       tieneAdjunto: true,
       huella: 'def456'

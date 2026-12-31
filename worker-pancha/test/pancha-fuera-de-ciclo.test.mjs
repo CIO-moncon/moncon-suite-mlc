@@ -52,7 +52,14 @@ function datosEjemplo() {
       S1: { tagEquipo: 'MH9009', idSensor: 'S1', estadoConexion: 'En línea', gatewayAsociado: 'GW', fechaUltimaDescarga: haceDias(1) },
       S2: { tagEquipo: 'MH9001', idSensor: 'S2', estadoConexion: 'Sin gateway', fechaUltimaDescarga: haceDias(79) }
     },
-    sap_ordenes_v2: {}
+    // Regla 2026-12-30: solo la OM PROGRAMADA SAP en NOTI/CTEC cierra el ciclo; la
+    // planilla, el Informe OM, la emergente de MH9004 y Dynamox parcial son historial.
+    sap_ordenes_v2: {
+      o1: { numeroOrden: '30001', tagEquipo: 'MH9001', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'CTEC', fechaProgramada: haceDias(9) },
+      o2: { numeroOrden: '30002', tagEquipo: 'MH9002', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'NOTI', fechaProgramada: haceDias(50) },
+      o3: { numeroOrden: '30003', tagEquipo: 'MH9003', tipoOrden: 'PMS_PROGRAMADO', estadoSAP: 'CTEC', fechaProgramada: haceDias(65) },
+      o4: { numeroOrden: '20004', tagEquipo: 'MH9004', tipoOrden: 'EMERGENTE', estadoSAP: 'NOTI', fechaProgramada: haceDias(4) }
+    }
   };
 }
 
@@ -116,7 +123,7 @@ test('Pregunta "¿Cuántos equipos están fuera de ciclo?" responde la cifra de 
   const r = await responderPreguntaCifraDirecta('¿Cuántos equipos están fuera de ciclo?', storeSinConsultas(db), ejecutarHerramientaMcp);
   assert.equal(r.directo, true);
   assert.match(r.respuesta, /1 de 8 equipos en ruta de ciclo/);
-  assert.match(r.respuesta, /2 sin medición/);
+  assert.match(r.respuesta, /4 sin medición/);
 });
 
 test('estadoDynamox global cuenta sensores por tagEquipo como el módulo Dynamox', async () => {

@@ -51,8 +51,12 @@ test('la ventana por fechaInspeccion lo incluye y "MH-2712" se normaliza a MH271
   assert.equal(Object.keys(ventana).length, VENTANA_CICLOS.limiteHistorialOm);
   assert.ok(ventana['MH-2712_123_2026-12-12_ab']);
   const e = estadoMh2712(ventana);
-  assert.equal(e.status, 'ALDIA');
-  assert.equal(e.lastEjecDate, '2026-12-12');
+  // Regla 2026-12-30: el Informe OM entra al historial pero no cierra el ciclo
+  // (solo la OM programada SAP NOTI/CTEC lo hace).
+  assert.equal(e.lastHistDate, '2026-12-12');
+  assert.equal(e.lastHistTipo, 'Informe OM');
+  assert.equal(e.lastEjecDate, '');
+  assert.equal(e.status, 'SIN_MEDICION');
 });
 
 test('ultimosPorCampo replica el orden de RTDB (sin campo primero, empate por clave)', () => {

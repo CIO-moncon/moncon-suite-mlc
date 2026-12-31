@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-30v2';
+} from './ciclos-sync.js?v=2026-12-30v3';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,9 +44,9 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v3';
+} from './ciclos-indice.js?v=2026-12-30v4';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v2';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v3';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2026-12-30v2';
@@ -67,7 +67,7 @@ import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v2';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
-import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-28b';
+import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-30v1';
 import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-30v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
@@ -1249,6 +1249,9 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2 px-2 whitespace-nowrap mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'}">
           ${item.effectiveLastDate ? formatDateDisplay(item.effectiveLastDate) : '<span class="text-slate-500">Sin registro</span>'}
           ${item.lastEjecSem ? `<span class="text-[10px] text-slate-500 ml-1">(S${escapeHtml(item.lastEjecSem)})</span>` : ''}
+          ${item.lastHistDate && (!item.effectiveLastDate || item.lastHistDate > item.effectiveLastDate)
+            ? `<span class="block text-[10px] text-[var(--mp-text-muted)] font-sans" data-historial-ciclo="${escapeHtml(item.lastHistTipo)}" title="${escapeHtml(`${item.lastHistTipo}: ${item.lastHistAct || ''} · historial, no reinicia el ciclo`)}">Historial ${escapeHtml(formatDateDisplay(item.lastHistDate))} · ${escapeHtml(item.lastHistTipo)}</span>`
+            : ''}
         </td>
         <td class="py-2 px-2 text-center whitespace-nowrap mono text-slate-500">
           ${item.diasTranscurridos !== null ? `${item.diasTranscurridos} d` : '—'}
@@ -1510,7 +1513,7 @@ async function markMeasuredToday(equipo, area) {
       activosMap: activosCriticosMap
     });
     window.MonconAudit?.log('ciclos', 'medicion', mh, `Medición registrada para ${refStr} en ${areaReal}`);
-    notifyUser(`Medición de ${mh} (${areaReal}) registrada y ciclo actualizado.`);
+    notifyUser(`Medición de ${mh} (${areaReal}) registrada en el historial. El ciclo se cierra con la OM programada en NOTI/CTEC de SAP.`);
   } catch (err) {
     notifyUser('No se pudo sincronizar la medición: ' + err.message, 'error');
   }
@@ -1641,7 +1644,9 @@ async function saveNewMeasurement() {
     });
     window.MonconAudit?.log('ciclos', esMedido ? 'medicion_manual' : 'no_medido_manual', eq, `${esMedido ? 'Medido' : 'No medido'} el ${fecha} (${area})`);
     closeModal('newMedModal');
-    notifyUser(`${eq} actualizado como ${esMedido ? 'Medido en ciclo' : 'No Medido'} (${area}).`);
+    notifyUser(esMedido
+      ? `${eq}: medición registrada en el historial (${area}). El ciclo se cierra con la OM programada en NOTI/CTEC de SAP.`
+      : `${eq} actualizado como No Medido (${area}).`);
   } catch (err) {
     notifyUser('Error registrando en ciclos: ' + err.message, 'error');
   }

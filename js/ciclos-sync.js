@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2026-12-30v3';
+} from './ciclos-indice.js?v=2026-12-30v4';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {
@@ -213,8 +213,10 @@ export async function sincronizarEventoCicloPorArea({
   }
 
   if (realizado) {
+    // Un registro de terreno, Informe OM o manual no cierra el ciclo (solo la OM
+    // programada SAP NOTI/CTEC lo hace, js/ciclos-indice.js): queda en el historial
+    // y no borra la fecha de última ejecución fijada a mano (overrideLastDate).
     nextCfg.standby = false;
-    delete nextCfg.overrideLastDate;
   } else {
     nextCfg.standby = esMotivoDetencion(motivoClean);
     if (motivoClean) nextCfg.note = motivoClean;
@@ -248,7 +250,8 @@ export async function sincronizarEventoCicloPorArea({
     area: areaReal,
     ultimaMedicion: realizado ? fechaIso : (prevCfg.ultimoCiclo && prevCfg.ultimoCiclo.fecha) || '',
     ultimaOm: omClean,
-    estadoCiclo: realizado ? 'DENTRO_CICLO' : 'NO_MEDIDO',
+    // DENTRO_CICLO solo lo da SAP (OM programada NOTI/CTEC); aquí no se marca.
+    ...(realizado ? {} : { estadoCiclo: 'NO_MEDIDO' }),
     critico: Boolean(nextCfg.critico),
     actualizadoEn: nowTs
   });
@@ -281,7 +284,7 @@ export async function sincronizarEventoCicloPorArea({
     mh: eq,
     llave,
     area: areaReal,
-    estadoCiclo: realizado ? 'MEDIDO_EN_CICLO' : 'NO_MEDIDO',
+    estadoCiclo: realizado ? 'REGISTRADO_EN_HISTORIAL' : 'NO_MEDIDO',
     semana: pmsInfo.week,
     pms: pmsInfo.code
   };
@@ -369,7 +372,7 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
           updatedAt: nowTs
         }
       };
-      delete nextEqCfg.overrideLastDate;
+      // Lectura Dynamox: historial. No borra overrideLastDate ni marca DENTRO_CICLO.
 
       const nuevoRec = {
         s: pmsInfo.week,
@@ -399,7 +402,6 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
         area: areaReal,
         ultimaMedicion: latestDate,
         ultimaOm: 'DYNAMOX',
-        estadoCiclo: 'DENTRO_CICLO',
         critico: Boolean(nextEqCfg.critico),
         actualizadoEn: nowTs
       });

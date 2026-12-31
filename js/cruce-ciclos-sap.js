@@ -4,11 +4,14 @@
 // - Sin dependencias de DOM ni Firebase (100 % puro y testeable).
 // - Llave de cruce: (MH normalizado, semana PMS) + N° OM cuando exista en ambos.
 // - Normaliza MH (mayúsculas, sin espacios) y áreas usando CONFIG_PLANTA.
-// - La regla de los 28 días y la observación de no medición vienen SOLO de la
-//   planilla interna (moncon_ciclos_records_v3). SAP no altera el estado de ciclo.
+// - Regla de los 28 días (usuario, 2026-12-30): el ciclo lo cierra SOLO una OM
+//   PROGRAMADA de SAP en NOTI/CTEC. La planilla interna aporta el motivo de no
+//   medición y su "medido" queda como historial (ultimaMedicionPlanillaISO).
+//   Una OM emergente en NOTI/CTEC tampoco cierra ciclo ni cuenta como NOTI del cruce.
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
+import { tipoOrdenSapCiclo } from './ciclos-indice.js?v=2026-12-30v4';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import {
   calcularSemanaPms,
@@ -244,12 +247,21 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
     }
   }
 
-  // 2. Indexar órdenes SAP de la semana objetivo por MH
+  // 2. Indexar órdenes SAP de la semana objetivo por MH. De paso, la última OM
+  //    PROGRAMADA en NOTI/CTEC de cada MH (cualquier semana) es la que cierra el ciclo.
   const semanaSapPorMh = new Map();
+  const ultimoCierreSapPorMh = new Map();
   for (const ord of listaSap) {
     if (!ord || typeof ord !== 'object') continue;
     const mh = normalizarCodigoMh(ord.tagEquipo || ord.equipo || ord.mh || ord.e);
     if (!mh) continue;
+    const estadoCierre = normalizarEstadoSap(ord.estadoSAP || ord.estado || '');
+    const fechaCierre = normalizarFechaIso(ord.fechaProgramada || '');
+    if ((estadoCierre === 'NOTI' || estadoCierre === 'CTEC') && fechaCierre
+      && tipoOrdenSapCiclo(ord.tipoOrden) === 'PMS_PROGRAMADO'
+      && (!ultimoCierreSapPorMh.has(mh) || fechaCierre > ultimoCierreSapPorMh.get(mh))) {
+      ultimoCierreSapPorMh.set(mh, fechaCierre);
+    }
     const semOrd = extraerSemanaOrdenSap(ord, targetYear);
     if (semOrd !== semanaNorm) continue;
 
@@ -276,7 +288,7 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
       estadoSAP: estadoSap,
       tieneAdjunto,
       reprogramado,
-      tipoOrden: String(ord.tipoOrden || '').toUpperCase(),
+      tipoOrden: tipoOrdenSapCiclo(ord.tipoOrden),
       descripcion: String(ord.descripcionTrabajo || '').trim()
     });
   }
@@ -324,8 +336,11 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
       ? ordenes.filter((o) => o.om === omCoincidente)
       : ordenes;
 
-    const tieneNoti = ordenesClave.some((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
-    const tieneCtec = ordenesClave.some((o) => o.estadoSAP === 'CTEC');
+    // Solo la OM programada cuenta como NOTI del cruce; una emergente no cierra ciclo.
+    const ordenesProgClave = ordenesClave.filter((o) => o.tipoOrden === 'PMS_PROGRAMADO');
+    const tieneNoti = ordenesProgClave.some((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+    const tieneCtec = ordenesProgClave.some((o) => o.estadoSAP === 'CTEC');
+    const soloEmergenteNoti = !tieneNoti && ordenesClave.some((o) => o.tipoOrden !== 'PMS_PROGRAMADO' && (o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC'));
     const tieneAdjunto = ordenesClave.some((o) => o.tieneAdjunto);
     const tieneReprog = ordenes.some((o) => o.reprogramado);
 
@@ -342,21 +357,27 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
       detalleEstado = `NOTI en SAP · falta ${faltantes.join(' y ')}`;
     } else if (medidoEnSemana && !tieneNoti) {
       estadoCruce = 'FALTA_NOTI';
-      detalleEstado = ordenes.length
-        ? 'Medido en planilla · orden SAP aún PENDIENTE'
-        : 'Medido en planilla · sin orden NOTI en SAP';
+      detalleEstado = soloEmergenteNoti
+        ? 'Medido en planilla · solo OM emergente en SAP (no cierra ciclo)'
+        : (ordenes.length
+          ? 'Medido en planilla · orden SAP aún PENDIENTE'
+          : 'Medido en planilla · sin orden NOTI en SAP');
     } else if (!medidoEnSemana && tieneNoti) {
       estadoCruce = 'REVISAR_RESPALDO';
       detalleEstado = 'NOTI en SAP sin medición en planilla interna';
     } else {
       estadoCruce = 'NO_MEDIDO';
-      detalleEstado = observacionPlanilla
+      detalleEstado = soloEmergenteNoti && !observacionPlanilla
+        ? 'Solo OM emergente en SAP (historial, no cierra ciclo)'
+        : observacionPlanilla
         ? `${observacionPlanilla}${tieneReprog ? ' · REPROG en SAP' : ''}`
         : (tieneReprog ? 'No medido · REPROG en SAP' : 'No medido en la semana');
     }
 
-    // Regla de los 28 días: estrictamente desde la planilla interna
-    const ultimaMedicionISO = hist ? hist.ultimaMedicionISO : '';
+    // Regla de los 28 días: desde la última OM programada SAP NOTI/CTEC. Lo
+    // "medido" de la planilla queda como historial (ultimaMedicionPlanillaISO).
+    const ultimaMedicionISO = ultimoCierreSapPorMh.get(mh) || '';
+    const ultimaMedicionPlanillaISO = hist ? hist.ultimaMedicionISO : '';
     const diasDesdeUltimaMedicion = ultimaMedicionISO
       ? diffDaysIso(fechaReferencia, ultimaMedicionISO)
       : null;
@@ -385,8 +406,10 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
       tieneCtec,
       tieneAdjunto,
       tieneReprog,
+      soloEmergenteNoti,
       estadoSapDominante: tieneCtec ? 'CTEC' : (tieneNoti ? 'NOTI' : (ordenes.length ? 'PENDIENTE' : 'SIN_OM')),
       ultimaMedicionISO,
+      ultimaMedicionPlanillaISO,
       diasDesdeUltimaMedicion,
       cicloDias,
       dentroCiclo28d,
@@ -412,13 +435,13 @@ export function cruzarCiclosSap(registrosCiclos, ordenesSap, semana, opciones = 
   });
 
   // 4. Resumen de cumplimiento unificado sobre el universo completo de la planilla interna
-  const mhsCicloUniverso = new Set(historialPorMh.keys());
+  const mhsCicloUniverso = new Set([...historialPorMh.keys(), ...ultimoCierreSapPorMh.keys()]);
   let dentroTotal = 0;
   let fueraTotal = 0;
   let sinMedTotal = 0;
   for (const mh of mhsCicloUniverso) {
-    const hist = historialPorMh.get(mh);
-    const d = hist && hist.ultimaMedicionISO ? diffDaysIso(fechaReferencia, hist.ultimaMedicionISO) : null;
+    const fCierre = ultimoCierreSapPorMh.get(mh) || '';
+    const d = fCierre ? diffDaysIso(fechaReferencia, fCierre) : null;
     const cfgEq = configCiclos[mh];
     const cicloDias = (cfgEq && Number(cfgEq.cycleDays) > 0) ? Number(cfgEq.cycleDays) : cicloDiasDefecto;
     if (d === null) {
