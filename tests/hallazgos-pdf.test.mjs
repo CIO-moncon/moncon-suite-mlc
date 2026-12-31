@@ -24,7 +24,8 @@ test('rango: todos, día, semana y entre fechas (invertidas se ordenan)', () => 
 });
 
 test('filtra por día, semana, estado y severidad; nunca descartados', () => {
-  assert.deepEqual(filtrarParaPdf(H, { periodo: 'todos' }).map((f) => f.id), ['a', 'b', 'c', 'e']);
+  // mismo orden que la pantalla (Prioridad): abiertos por criticidad, cerrados al final
+  assert.deepEqual(filtrarParaPdf(H, { periodo: 'todos' }).map((f) => f.id), ['a', 'b', 'e', 'c']);
   assert.deepEqual(filtrarParaPdf(H, { periodo: 'dia', fecha: '2026-12-21' }).map((f) => f.id), ['a']);
   assert.deepEqual(filtrarParaPdf(H, { periodo: 'semana', fecha: '2026-12-17' }).map((f) => f.id), ['b', 'c']);
   assert.deepEqual(filtrarParaPdf(H, { estado: 'resueltos' }).map((f) => f.id), ['c']);
@@ -261,7 +262,10 @@ test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, 
   const pdfSrc = fs.readFileSync('js/pdf-report.js', 'utf8');
   assert.doesNotMatch(pdfSrc, /Próx\. control|Próx: |Seg\. vencido \/ hoy|críticos y vencidos/);
   assert.doesNotMatch(pdfSrc, /PANCHITA|PanchItA/);
-  assert.match(pdfSrc, /Título:/);
+  // El título de cada ficha es el equipo MH + componente / punto (como en pantalla); sin rótulo «Título:»
+  assert.doesNotMatch(pdfSrc, /`Título: /);
+  assert.match(pdfSrc, /f\.componenteTitulo/);
+  assert.match(pdfSrc, /t\.componenteTitulo/);
   assert.match(pdfSrc, /Análisis:/);
   assert.match(pdfSrc, /Recomendación:/);
   const hallUi = fs.readFileSync('src/paginas/hallazgos-secciones.tsx', 'utf8');
@@ -294,4 +298,51 @@ test('boletín Tremor A4 y deck 2×2 enriquecidos (KPIs, áreas, días abierto, 
   assert.equal(deck2x2.laminas.length, 2); // ÁREA 52 y ÁREA 61
   assert.equal(deck2x2.laminas[0].tituloGrupo, 'ÁREA 52');
   assert.equal(deck2x2.prioritarios[0].equipo, 'MH-2709');
+});
+
+test('el PDF sigue el mismo orden y agrupación que la pantalla (js/hallazgos-orden.js)', async () => {
+  const { ordenarHallazgos, agruparHallazgos } = await import('../js/hallazgos-orden.js');
+  const { prepararBoletinTremorHallazgos, prepararLaminasHallazgosVisual } = await import('../js/hallazgos-pdf-core.js');
+  const L = [
+    { id: 'm-nuevo', equipo: 'MH2502', area: 'AREA 51', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '2026-12-29' },
+    { id: 'cerr-viejo', equipo: 'MH2501', area: 'AREA 51', severidad: 'CRITICA', estado: 'RESUELTO', fechaDeteccion: '2026-10-01', fechaResuelto: '2026-11-01' },
+    { id: 'c-nuevo', equipo: 'MH2501', area: 'AREA 51', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-27' },
+    { id: 'a-viejo', equipo: 'MH5501', area: 'AREA 55', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-10-02' },
+    { id: 'c-viejo', equipo: 'MH2704', area: 'AREA 52', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-10', seguimientos: [{ fecha: '2026-12-20', nota: 'sigue' }] },
+    { id: 'cerr-reciente', equipo: 'MH5410', area: 'AREA 54', severidad: 'ALTA', estado: 'RESUELTO', fechaDeteccion: '2026-11-21', fechaResuelto: '2026-12-28' }
+  ];
+  const pantalla = ordenarHallazgos(L, 'prioridad').map((f) => f.id);
+  assert.deepEqual(pantalla, ['c-viejo', 'c-nuevo', 'a-viejo', 'm-nuevo', 'cerr-reciente', 'cerr-viejo']);
+  const ctx = { hoy: '2026-12-31', sel: { periodo: 'todos' } };
+  // Boletín sin agrupar y por criticidad: leído de corrido es el orden de la pantalla
+  assert.deepEqual(prepararBoletinTremorHallazgos(L, { ...ctx, agruparPor: 'prioridad' }).fichas.map((f) => f.id), pantalla);
+  const porCrit = prepararBoletinTremorHallazgos(L, { ...ctx, agruparPor: 'severidad' });
+  assert.deepEqual(porCrit.fichas.map((f) => f.id), pantalla);
+  assert.deepEqual(porCrit.grupos.map((g) => g.clave), ['CRITICA', 'ALTA', 'MEDIA', 'RESUELTO']);
+  // Por área y por equipo: mismos grupos y orden que «Agrupar» en pantalla
+  for (const por of ['area', 'equipo']) {
+    const enPantalla = agruparHallazgos(L, por, 'prioridad').map((g) => g.items.map((f) => f.id));
+    const bol = prepararBoletinTremorHallazgos(L, { ...ctx, agruparPor: por });
+    assert.deepEqual(bol.grupos.map((g) => g.fichas.map((f) => f.id)), enPantalla, por);
+  }
+  // Otro orden elegido en pantalla (Más antiguos) también manda en el PDF
+  const antiguos = ordenarHallazgos(L, 'antiguos').map((f) => f.id);
+  assert.deepEqual(prepararBoletinTremorHallazgos(L, { ...ctx, agruparPor: 'prioridad', orden: 'antiguos' }).fichas.map((f) => f.id), antiguos);
+  assert.deepEqual(filtrarParaPdf(L, { periodo: 'todos', orden: 'antiguos' }).map((f) => f.id), antiguos);
+  // Presentación: láminas en el mismo orden
+  const deck = prepararLaminasHallazgosVisual(L, { ...ctx, agruparPor: 'prioridad', porLamina: 4 });
+  assert.deepEqual(deck.laminas.flatMap((l) => l.tarjetas.map((t) => t.id)), pantalla);
+  // Corporativo: la tabla de hallazgos va en el orden de la pantalla
+  const corp = opcionesPdfHallazgos(L, ctx);
+  assert.deepEqual(corp.sections[1].table.rows.map((r) => r[0]), ['MH2704', 'MH2501', 'MH5501', 'MH2502', 'MH5410', 'MH2501']);
+  // Jerarquía de la ficha: MH + componente en el título, criticidad con color, estado y edad
+  const f0 = porCrit.fichas[0];
+  assert.equal(f0.titulo, 'MH-2704 · General');
+  assert.equal(f0.criticidadToneActual, 'critical');
+  assert.equal(f0.estadoEtiqueta, 'En seguimiento');
+  assert.equal(f0.edadTexto, '21 d abierto');
+  const cerrada = porCrit.fichas.find((f) => f.id === 'cerr-reciente');
+  assert.equal(cerrada.estadoEtiqueta, 'Cerrado');
+  assert.equal(cerrada.criticidadToneActual, 'neutral', 'un cerrado no se pinta como riesgo activo');
+  assert.equal(cerrada.edadTexto, 'duró 37 d');
 });

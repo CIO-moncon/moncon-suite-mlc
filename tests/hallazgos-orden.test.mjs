@@ -22,6 +22,16 @@ test('rango de criticidad: crítico > alto > medio > bajo > sin dato (severidad,
   assert.equal(rangoCriticidad({ tipoReporte: 'SEGURIDAD', riesgo: 'BAJO' }), 1);
 });
 
+test('Seguridad: abiertas por riesgo y la más antigua primero; controladas al final por cierre (dd/mm/aa)', () => {
+  const S = (id, o) => ({ id, tipoReporte: 'SEGURIDAD', estado: 'ABIERTO', riesgo: 'MEDIO', ...o });
+  const l = [
+    S('medio-nuevo', { fecha: '29/12/26' }), S('alto-nuevo', { riesgo: 'ALTO', fecha: '28/12/26' }),
+    S('cerrada-vieja', { estado: 'CERRADO', fechaCierre: '01/12/26', fecha: '01/11/26' }), S('alto-viejo', { riesgo: 'ALTO', fecha: '01/12/26' }),
+    S('bajo', { riesgo: 'BAJO', fecha: '01/10/26' }), S('cerrada-reciente', { estado: 'CERRADO', fechaCierre: '30/12/26', fecha: '20/12/26' })
+  ];
+  assert.deepEqual(ids(ordenarHallazgos(l)), ['alto-viejo', 'alto-nuevo', 'medio-nuevo', 'bajo', 'cerrada-reciente', 'cerrada-vieja']);
+});
+
 test('prioridad: abiertos por criticidad, luego el más antiguo; cerrados al final por cierre más reciente', () => {
   const lista = [
     H('medio-nuevo', { severidad: 'MEDIA', fechaDeteccion: '2026-12-29' }),
@@ -109,6 +119,10 @@ test('estado visible y edad en días', () => {
   assert.equal(edadDias(H('a', { fechaDeteccion: '2026-12-10' }), HOY), 21);
   assert.equal(edadDias(H('a', { estado: 'RESUELTO', fechaDeteccion: '2026-12-01', fechaResuelto: '2026-12-11' }), HOY), 10);
   assert.equal(edadDias(H('a', { fechaDeteccion: '' }), HOY), null);
+  // Seguridad: fechas dd/mm/aa
+  const seg = { tipoReporte: 'SEGURIDAD', estado: 'ABIERTO', fecha: '25/12/26' };
+  assert.equal(edadDias(seg, HOY), 6);
+  assert.equal(edadDias({ ...seg, estado: 'CERRADO', fechaCierre: '28/12/26' }, HOY), 3);
 });
 
 test('KPI y filtros rápidos', () => {

@@ -62,6 +62,14 @@ igual(await orden(), ['CRIT_VIEJO', 'CRIT_NUEVO', 'ALTO_VIEJO', 'MEDIO_VIEJO', '
 igual(await page.inputValue('#sortFilter'), 'prioridad', 'selector por defecto');
 igual(new URL(page.url()).search, '', 'URL limpia con Prioridad');
 
+// el diálogo del PDF lista los hallazgos en el mismo orden que las tarjetas
+await page.evaluate(() => window.exportPdfReport());
+await page.waitForSelector('#pdfSelModal:not(.hidden)');
+await page.selectOption('#pdfSelEstado', 'activos');
+await page.waitForTimeout(150);
+igual(await page.evaluate(() => [...document.querySelectorAll('#pdfSelLista [data-pdf-id]')].map((i) => i.getAttribute('data-pdf-id'))), await orden(), 'PDF en el orden de la pantalla');
+igual(await page.inputValue('#pdfSelAgrupar'), 'severidad', 'sin agrupar en pantalla → PDF por criticidad (mismo orden)');
+await page.evaluate(() => window.closeModal('pdfSelModal'));
 await page.selectOption('#sortFilter', 'recientes');
 await page.waitForTimeout(200);
 igual(await orden(), ['MEDIO_NUEVO', 'CRIT_NUEVO', 'CRIT_VIEJO', 'MEDIO_VIEJO', 'ALTO_VIEJO'], 'Más recientes');

@@ -729,8 +729,10 @@ export function Modales() {
           <div>
             <label htmlFor="pdfSelAgrupar" className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Orden / agrupación</label>
             <select id="pdfSelAgrupar" defaultValue="severidad" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs text-gray-900 dark:text-gray-50">
-              <option value="severidad">Por severidad (urgentes primero)</option>
+              <option value="severidad">Por criticidad (abiertos primero, cerrados al final)</option>
+              <option value="prioridad">Sin agrupar (orden de la pantalla)</option>
               <option value="area">Por área operativa</option>
+              <option value="equipo">Por equipo</option>
               <option value="fecha">Por fecha de detección</option>
             </select>
           </div>

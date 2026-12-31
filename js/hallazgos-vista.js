@@ -19,7 +19,7 @@
 // Puro: no toca el DOM ni la base. Prueba: tests/hallazgos-vista.test.mjs.
 // ============================================================================
 
-import { metaCriticidad, estadoVisible, ESTADO_META, edadDias, fechaCierreIso, fechaDeteccionIso, estaAbierto } from './hallazgos-orden.js?v=2026-12-31h1';
+import { metaCriticidad, estadoVisible, ESTADO_META, edadDias, fechaCierreIso, fechaDeteccionIso, estaAbierto } from './hallazgos-orden.js?v=2026-12-31h2';
 
 /** Clases del Badge de Tremor Raw (Badge.tsx) + «alto» en naranja con el mismo patrón. */
 export const BADGE = Object.freeze({

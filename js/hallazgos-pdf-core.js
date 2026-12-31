@@ -5,7 +5,8 @@
 // - rangoPeriodo(): convierte "todos / un día / una semana / entre fechas" en
 //   un rango de fechas ISO (la semana va de lunes a domingo).
 // - filtrarParaPdf(): aplica período (por fecha de detección), estado y
-//   severidades a la lista de hallazgos.
+//   severidades a la lista de hallazgos, en el MISMO orden que la pantalla
+//   (js/hallazgos-orden.js; «Prioridad» por defecto o sel.orden).
 // - opcionesPdfHallazgos(): arma las opciones de generateCorporatePdf con la
 //   misma estructura de los demás informes (portada, datos, 4 KPI, secciones).
 // Puro: no lee ni escribe la base; se prueba en tests/hallazgos-pdf.test.mjs.
@@ -14,6 +15,7 @@
 import { fechaCL, numCL, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
+import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h2';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
@@ -99,7 +101,7 @@ export function filtrarParaPdf(lista, sel = {}) {
   const rango = rangoPeriodo(sel);
   const estado = sel.estado || 'todos';
   const sevs = Array.isArray(sel.severidades) && sel.severidades.length ? sel.severidades : null;
-  return (Array.isArray(lista) ? lista : [])
+  const filtrados = (Array.isArray(lista) ? lista : [])
     .filter((f) => f && f.equipo)
     .filter((f) => String(f.estado || '').toUpperCase() !== 'DESCARTADO')
     .filter((f) => {
@@ -112,12 +114,8 @@ export function filtrarParaPdf(lista, sel = {}) {
       if (!rango) return true;
       const d = String(f.fechaDeteccion || '').slice(0, 10);
       return !!d && d >= rango.desde && d <= rango.hasta;
-    })
-    .sort((a, b) =>
-      (ORDEN_SEV[a.severidad] ?? 9) - (ORDEN_SEV[b.severidad] ?? 9) ||
-      String(b.fechaDeteccion || '').localeCompare(String(a.fechaDeteccion || '')) ||
-      String(a.equipo).localeCompare(String(b.equipo))
-    );
+    });
+  return ordenarHallazgos(filtrados, sel.orden || 'prioridad');
 }
 
 function ultimoSeguimiento(f) {
@@ -127,8 +125,15 @@ function ultimoSeguimiento(f) {
 }
 
 function estadoTexto(f) {
-  if (esCerrado(f)) return f.fechaResuelto ? `Resuelto ${fechaCorta(f.fechaResuelto)}` : 'Resuelto';
-  return 'Activo';
+  if (esCerrado(f)) return f.fechaResuelto ? `Cerrado ${fechaCorta(f.fechaResuelto)}` : 'Cerrado';
+  return ESTADO_META[estadoVisible(f)].etiqueta;
+}
+
+/** «21 d» abierto / «duró 10 d» cerrado; '—' sin fecha. */
+function edadTexto(f, hoy) {
+  const d = edadDias(f, hoy);
+  if (d == null) return '—';
+  return estaAbierto(f) ? `${d} d` : `duró ${d} d`;
 }
 
 /**
@@ -141,6 +146,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
   const rango = rangoPeriodo(sel);
   const origen = typeof ctx.etiquetaOrigen === 'function' ? ctx.etiquetaOrigen : () => '';
 
+  lista = ordenarHallazgos(lista, sel.orden || 'prioridad');
   const activos = lista.filter((f) => !esCerrado(f));
   const criticos = activos.filter((f) => f.severidad === 'CRITICA').length;
   const altos = activos.filter((f) => f.severidad === 'ALTA').length;
@@ -174,12 +180,12 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     if (!esCerrado(f) && TONO_SEV[f.severidad] && f.severidad !== 'MEDIA') highlightLista[i] = TONO_SEV[f.severidad];
     return [
       f.equipo,
-      f.area || '—',
       f.componente || '—',
-      f.tecnica || '—',
-      ETIQUETA_SEV[f.severidad] || f.severidad || '—',
+      f.area || '—',
+      metaCriticidad(f).etiqueta,
+      estadoTexto(f),
       fechaCorta(f.fechaDeteccion),
-      estadoTexto(f)
+      edadTexto(f, hoy)
     ];
   });
 
@@ -195,7 +201,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     const tipoAv = f.pancha && f.pancha.tipoAvisoSugerido ? String(f.pancha.tipoAvisoSugerido) : '';
     const extra = [f.aviso ? `Aviso ${f.aviso}` : (tipoAv || ''), origen(f)].filter(Boolean).join(' · ');
     return [
-      `${f.equipo}${extra ? `\n${extra}` : ''}`,
+      `${f.equipo} · ${f.componente || 'General'}${extra ? `\n${extra}` : ''}`,
       f.descripcion || '—',
       colAnalisis,
       rec
@@ -216,9 +222,9 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     });
     sections.push({
       heading: 'Hallazgos seleccionados',
-      note: 'Ordenados por severidad y fecha de detección. Rojo: crítico activo · ámbar: alto activo.',
+      note: 'Mismo orden que la pantalla: abiertos por criticidad y antigüedad, cerrados al final por fecha de cierre. Rojo: crítico abierto · ámbar: alto abierto.',
       table: {
-        headers: ['Equipo', 'Área', 'Componente', 'Técnica', 'Severidad', 'Detectado', 'Estado'],
+        headers: ['Equipo', 'Componente / punto', 'Área', 'Criticidad', 'Estado', 'Detectado', 'Edad'],
         rows: filasLista,
         highlight: highlightLista
       }
@@ -226,7 +232,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     sections.push({
       heading: 'Detalle y seguimiento',
       table: {
-        headers: ['Equipo / Aviso', 'Condición detectada', 'Análisis técnico', 'Recomendación'],
+        headers: ['Equipo · componente / Aviso', 'Análisis', 'Seguimiento / cierre', 'Recomendación'],
         rows: filasDetalle,
         highlight: highlightLista
       }
@@ -447,16 +453,8 @@ export function construirKpisHallazgos(lista, hoy) {
 
   const porArea = construirResumenAreas(validos);
 
-  const prioritarios = activos
-    .slice()
-    .sort((a, b) => {
-      const aVenc = /^\d{4}-\d{2}-\d{2}$/.test(String(a.proximoSeg || '').slice(0, 10)) && String(a.proximoSeg || '').slice(0, 10) <= hoy ? 0 : 1;
-      const bVenc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.proximoSeg || '').slice(0, 10)) && String(b.proximoSeg || '').slice(0, 10) <= hoy ? 0 : 1;
-      return (ORDEN_SEV[a.severidad] ?? 9) - (ORDEN_SEV[b.severidad] ?? 9) ||
-        aVenc - bVenc ||
-        String(a.proximoSeg || '9999').localeCompare(String(b.proximoSeg || '9999')) ||
-        String(a.equipo || '').localeCompare(String(b.equipo || ''));
-    })
+  // Foco inmediato: los 5 primeros del orden «Prioridad» (el mismo de la pantalla)
+  const prioritarios = ordenarHallazgos(activos, 'prioridad')
     .slice(0, 5)
     .map((f) => construirTarjetaEnriquecida(f, hoy));
 
@@ -569,6 +567,13 @@ export function construirTarjetaEnriquecida(f, hoy) {
     pieAccion = 'En seguimiento por monitoreo de condiciones';
   }
   const eqFmt = String(f.equipo || '').trim().toUpperCase().replace(/^MH(\d)/, 'MH-$1');
+  // Jerarquía de la tarjeta en pantalla (js/hallazgos-vista.js): MH + componente /
+  // punto en el título, criticidad con color (gris si ya está cerrado), estado y edad.
+  const punto = String(f.punto || f.puntoMedicion || '').trim();
+  const componenteTitulo = [componente || 'General', punto].filter(Boolean).join(' · ');
+  const metaCrit = metaCriticidad(f);
+  const estadoClave = estadoVisible(f);
+  const edad = edadDias(f, hoy);
   const descClean = textoCL(String(f.descripcion || 'Sin descripción registrada.').trim().replace(/\s+/g, ' '));
 
   return {
@@ -579,6 +584,16 @@ export function construirTarjetaEnriquecida(f, hoy) {
     tecnica,
     modoFalla,
     severidad: sev || 'MEDIA',
+    titulo: `${eqFmt} · ${componenteTitulo}`,
+    componenteTitulo,
+    criticidadTexto: metaCrit.etiqueta,
+    criticidadToneActual: cerrado ? 'neutral' : (metaCrit.tono === 'low' ? 'neutral' : (metaCrit.tono === 'neutral' ? 'neutral' : metaCrit.tono)),
+    rangoCriticidad: rangoCriticidad(f),
+    estadoClave,
+    estadoEtiqueta: ESTADO_META[estadoClave].etiqueta,
+    estadoTone: estadoClave === 'cerrado' ? 'resolved' : (estadoClave === 'seguimiento' ? 'info' : 'neutral'),
+    edadDias: edad,
+    edadTexto: edad == null ? '' : (cerrado ? `duró ${edad} d` : `${edad} d abierto`),
     criticidadLabel,
     criticidadCorto,
     criticidadTone,
@@ -610,70 +625,54 @@ export function construirTarjetaEnriquecida(f, hoy) {
 }
 
 /**
- * Ordena hallazgos según severidad (urgentes primero), área o fecha de detección.
+ * Grupos del informe con el MISMO orden de la pantalla (js/hallazgos-orden.js):
+ *  · 'prioridad': un solo bloque, en el orden elegido;
+ *  · 'severidad': Críticos / Altos / Medios (y bajos) abiertos, y Cerrados al final;
+ *    cada bloque en el orden elegido (con «Prioridad», el más antiguo primero y los
+ *    cerrados por fecha de cierre más reciente). Leído de corrido = orden de pantalla;
+ *  · 'area' / 'equipo': como «Agrupar» en pantalla (grupos en el orden de su abierto
+ *    más urgente);
+ *  · 'fecha': por día de detección (cronológico), cada día en el orden elegido.
  * @param {Moncon.Hallazgo[]} lista
- * @param {'fecha'|'severidad'|'area'} agruparPor
+ * @param {'fecha'|'severidad'|'area'|'equipo'|'prioridad'} agruparPor
+ * @param {string} [orden]
  * @returns {Array<{ clave: string, titulo: string, fechaIso: string, tono: 'critical'|'high'|'medium'|'resolved'|'info', items: Moncon.Hallazgo[] }>}
  */
-function agruparHallazgosReporte(lista, agruparPor) {
-  const validos = (Array.isArray(lista) ? lista : []).filter((f) => f && f.equipo);
-  const ordenSevFn = (/** @type {Moncon.Hallazgo} */ a, /** @type {Moncon.Hallazgo} */ b) =>
-    (ORDEN_SEV[a.severidad] ?? 9) - (ORDEN_SEV[b.severidad] ?? 9) ||
-    String(a.equipo || '').localeCompare(String(b.equipo || ''));
+function agruparHallazgosReporte(lista, agruparPor, orden = 'prioridad') {
+  const validos = ordenarHallazgos((Array.isArray(lista) ? lista : []).filter((f) => f && f.equipo), orden);
+  /** @param {Moncon.Hallazgo[]} items @returns {'critical'|'high'|'medium'|'resolved'} */
+  const tonoDe = (items) => {
+    const abiertos = items.filter((x) => !esCerrado(x));
+    if (abiertos.some((x) => rangoCriticidad(x) === 4)) return 'critical';
+    if (abiertos.some((x) => rangoCriticidad(x) === 3)) return 'high';
+    return abiertos.length ? 'medium' : 'resolved';
+  };
+
+  if (agruparPor === 'prioridad') {
+    return validos.length ? [{ clave: 'prioridad', titulo: 'Hallazgos por prioridad', fechaIso: '', tono: tonoDe(validos), items: validos }] : [];
+  }
 
   if (agruparPor === 'severidad') {
     const defs = [
-      { clave: 'CRITICA', titulo: 'Críticos activos', tono: /** @type {'critical'} */ ('critical'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && String(f.severidad || '').toUpperCase() === 'CRITICA' },
-      { clave: 'ALTA', titulo: 'Severidad alta', tono: /** @type {'high'} */ ('high'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && String(f.severidad || '').toUpperCase() === 'ALTA' },
-      { clave: 'MEDIA', titulo: 'Severidad media', tono: /** @type {'medium'} */ ('medium'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && String(f.severidad || '').toUpperCase() !== 'CRITICA' && String(f.severidad || '').toUpperCase() !== 'ALTA' },
-      { clave: 'RESUELTO', titulo: 'Resueltos y cerrados', tono: /** @type {'resolved'} */ ('resolved'), match: (/** @type {Moncon.Hallazgo} */ f) => esCerrado(f) }
+      { clave: 'CRITICA', titulo: 'Críticos abiertos', tono: /** @type {'critical'} */ ('critical'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && rangoCriticidad(f) === 4 },
+      { clave: 'ALTA', titulo: 'Criticidad alta', tono: /** @type {'high'} */ ('high'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && rangoCriticidad(f) === 3 },
+      { clave: 'MEDIA', titulo: 'Criticidad media y baja', tono: /** @type {'medium'} */ ('medium'), match: (/** @type {Moncon.Hallazgo} */ f) => !esCerrado(f) && rangoCriticidad(f) < 3 },
+      { clave: 'RESUELTO', titulo: 'Cerrados', tono: /** @type {'resolved'} */ ('resolved'), match: (/** @type {Moncon.Hallazgo} */ f) => esCerrado(f) }
     ];
     return defs
-      .map((d) => ({
-        clave: d.clave,
-        titulo: d.titulo,
-        fechaIso: '',
-        tono: d.tono,
-        items: validos.filter(d.match).sort((a, b) =>
-          String(b.fechaDeteccion || '').localeCompare(String(a.fechaDeteccion || '')) ||
-          String(a.equipo || '').localeCompare(String(b.equipo || ''))
-        )
-      }))
+      .map((d) => ({ clave: d.clave, titulo: d.titulo, fechaIso: '', tono: d.tono, items: validos.filter(d.match) }))
       .filter((g) => g.items.length > 0);
   }
 
-  if (agruparPor === 'area') {
-    /** @type {Map<string, Moncon.Hallazgo[]>} */
-    const porArea = new Map();
-    validos.forEach((f) => {
-      const k = normalizarEtiquetaAreaPdf(f.area);
-      if (!porArea.has(k)) porArea.set(k, []);
-      /** @type {Moncon.Hallazgo[]} */ (porArea.get(k)).push(f);
+  if (agruparPor === 'area' || agruparPor === 'equipo') {
+    // agruparHallazgos usa el área en mayúsculas; el título lleva la etiqueta del PDF (ÁREA 52)
+    return agruparHallazgos(validos, agruparPor, orden).map((g) => {
+      const titulo = agruparPor === 'area' ? normalizarEtiquetaAreaPdf(g.items[0] && g.items[0].area) : g.titulo;
+      return { clave: g.clave, titulo, fechaIso: '', tono: tonoDe(g.items), items: g.items };
     });
-    return Array.from(porArea.entries())
-      .map(([area, items]) => {
-        const ordenados = items.slice().sort((a, b) => {
-          const ac = esCerrado(a) ? 1 : 0;
-          const bc = esCerrado(b) ? 1 : 0;
-          return ac - bc || ordenSevFn(a, b);
-        });
-        const tieneCrit = ordenados.some((f) => !esCerrado(f) && f.severidad === 'CRITICA');
-        const tieneAlta = ordenados.some((f) => !esCerrado(f) && f.severidad === 'ALTA');
-        const tieneAct = ordenados.some((f) => !esCerrado(f));
-        /** @type {'critical'|'high'|'medium'|'resolved'} */
-        const tono = tieneCrit ? 'critical' : (tieneAlta ? 'high' : (tieneAct ? 'medium' : 'resolved'));
-        return { clave: area, titulo: area, fechaIso: '', tono, items: ordenados };
-      })
-      .sort((a, b) => {
-        const ca = a.items.filter((x) => !esCerrado(x) && x.severidad === 'CRITICA').length;
-        const cb = b.items.filter((x) => !esCerrado(x) && x.severidad === 'CRITICA').length;
-        const aa = a.items.filter((x) => !esCerrado(x)).length;
-        const ab = b.items.filter((x) => !esCerrado(x)).length;
-        return cb - ca || ab - aa || a.titulo.localeCompare(b.titulo, 'es');
-      });
   }
 
-  // Agrupación por fecha (por defecto para compatibilidad histórica)
+  // Agrupación por fecha (cronológica, compatibilidad histórica)
   /** @type {Map<string, Moncon.Hallazgo[]>} */
   const porFecha = new Map();
   validos.forEach((f) => {
@@ -687,14 +686,13 @@ function agruparHallazgosReporte(lista, agruparPor) {
     .map((key) => {
       const fechaIso = key === '9999-99-99' ? '' : key;
       const titulo = fechaIso ? fechaCorta(fechaIso) : 'Sin fecha';
-      return {
-        clave: key,
-        titulo,
-        fechaIso,
-        tono: /** @type {'info'} */ ('info'),
-        items: (porFecha.get(key) || []).slice().sort(ordenSevFn)
-      };
+      return { clave: key, titulo, fechaIso, tono: /** @type {'info'} */ ('info'), items: porFecha.get(key) || [] };
     });
+}
+
+/** @param {unknown} v @param {'fecha'|'severidad'|'area'|'equipo'|'prioridad'} porDefecto */
+function agrupacionPdf(v, porDefecto) {
+  return v === 'fecha' || v === 'severidad' || v === 'area' || v === 'equipo' || v === 'prioridad' ? v : porDefecto;
 }
 
 /**
@@ -702,7 +700,7 @@ function agruparHallazgosReporte(lista, agruparPor) {
  * láminas (máximo 6 tarjetas 2×3 por defecto, o 4 tarjetas 2×2 si porLamina = 4)
  * y contraportada para generateHallazgosDeckPdf().
  * @param {Moncon.Hallazgo[]} lista
- * @param {{ hoy?: string, sel?: Record<string, any>, responsable?: string, organizacion?: string, planta?: string, ubicacion?: string, porLamina?: number, agruparPor?: 'fecha'|'severidad'|'area' }} [ctx]
+ * @param {{ hoy?: string, sel?: Record<string, any>, responsable?: string, organizacion?: string, planta?: string, ubicacion?: string, porLamina?: number, agruparPor?: 'fecha'|'severidad'|'area'|'equipo'|'prioridad', orden?: string }} [ctx]
  */
 export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
   const hoy = ctx.hoy || isoDe(new Date());
@@ -714,12 +712,11 @@ export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
   const ubicacion = String(ctx.ubicacion || 'Valle de Huasco | CMP').trim();
   const responsable = String(ctx.responsable || 'Equipo Monitoreo de Condiciones').trim();
   const porLamina = Number(ctx.porLamina) === 4 ? 4 : 6;
-  /** @type {'fecha'|'severidad'|'area'} */
-  const agruparPor = ctx.agruparPor === 'severidad' || ctx.agruparPor === 'area' ? ctx.agruparPor : 'fecha';
+  const agruparPor = agrupacionPdf(ctx.agruparPor, 'fecha');
 
   const validos = (Array.isArray(lista) ? lista : []).filter((f) => f && f.equipo);
   const resumen = construirKpisHallazgos(validos, hoy);
-  const grupos = agruparHallazgosReporte(validos, agruparPor);
+  const grupos = agruparHallazgosReporte(validos, agruparPor, ctx.orden || sel.orden || 'prioridad');
 
   /** @type {Array<{ fechaIso: string, fechaTexto: string, tituloGrupo: string, tonoGrupo: string, paginaDia: number, totalPaginasDia: number, tarjetas: any[] }>} */
   const laminas = [];
@@ -786,7 +783,7 @@ export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
 /**
  * Construye los datos del Boletín Ejecutivo Tremor (A4 vertical).
  * @param {Moncon.Hallazgo[]} lista
- * @param {{ hoy?: string, sel?: Record<string, any>, responsable?: string, organizacion?: string, planta?: string, ubicacion?: string, agruparPor?: 'fecha'|'severidad'|'area' }} [ctx]
+ * @param {{ hoy?: string, sel?: Record<string, any>, responsable?: string, organizacion?: string, planta?: string, ubicacion?: string, agruparPor?: 'fecha'|'severidad'|'area'|'equipo'|'prioridad', orden?: string }} [ctx]
  */
 export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
   const hoy = ctx.hoy || isoDe(new Date());
@@ -797,12 +794,11 @@ export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
   const plantaLabel = /^planta\b/i.test(plantaCruda) ? plantaCruda : `Planta ${plantaCruda}`;
   const ubicacion = String(ctx.ubicacion || 'Valle de Huasco | CMP').trim();
   const responsable = String(ctx.responsable || 'Equipo Monitoreo de Condiciones').trim();
-  /** @type {'fecha'|'severidad'|'area'} */
-  const agruparPor = ctx.agruparPor === 'area' || ctx.agruparPor === 'fecha' ? ctx.agruparPor : 'severidad';
+  const agruparPor = agrupacionPdf(ctx.agruparPor, 'severidad');
 
   const validos = (Array.isArray(lista) ? lista : []).filter((f) => f && f.equipo);
   const resumen = construirKpisHallazgos(validos, hoy);
-  const gruposRaw = agruparHallazgosReporte(validos, agruparPor);
+  const gruposRaw = agruparHallazgosReporte(validos, agruparPor, ctx.orden || sel.orden || 'prioridad');
   const grupos = gruposRaw.map((g) => ({
     clave: g.clave,
     titulo: g.titulo,

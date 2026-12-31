@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-30v9';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-31v1';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2026-12-26c';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2026-12-30v2';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-30v6';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-31v2';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
@@ -26,8 +26,8 @@ import { hashCortoDeterminista, textoResumenImportacion } from './import-increme
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2026-12-30v1';
-import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h2';
-import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h1';
+import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h3';
+import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR } from './hallazgos-orden.js?v=2026-12-31h2';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -2660,6 +2660,8 @@ function leerSeleccionPdf() {
   return {
     formato,
     agruparPor: agruparEl ? agruparEl.value : 'severidad',
+    // el PDF sale en el mismo orden que las tarjetas (selector «Orden»)
+    orden: vistaHallazgos.orden,
     responsable: respEl ? respEl.value.trim() : '',
     periodo,
     fecha: document.getElementById('pdfSelFecha').value,
@@ -2727,6 +2729,7 @@ function enlazarSeleccionPdf() {
   const modal = document.getElementById('pdfSelModal');
   modal.addEventListener('change', (e) => {
     const el = e.target;
+    if (el && el.id === 'pdfSelAgrupar') pdfSel.agruparElegido = true;
     if (el && el.dataset && el.dataset.pdfId !== undefined) {
       if (el.checked) pdfSel.excluidos.delete(el.dataset.pdfId);
       else pdfSel.excluidos.add(el.dataset.pdfId);
@@ -2748,6 +2751,10 @@ function enlazarSeleccionPdf() {
 
 function exportPdfReport() {
   enlazarSeleccionPdf();
+  // Agrupación del PDF = la de la pantalla (Área / Equipo); sin agrupar → por criticidad,
+  // que leída de corrido es el mismo orden «Prioridad».
+  const agruparEl = document.getElementById('pdfSelAgrupar');
+  if (agruparEl && !pdfSel.agruparElegido) agruparEl.value = vistaHallazgos.agrupar === 'ninguno' ? 'severidad' : vistaHallazgos.agrupar;
   const hoy = document.getElementById('todayRefInput').value || todayISO();
   const fecha = document.getElementById('pdfSelFecha');
   if (!fecha.value) fecha.value = hoy;

@@ -67,7 +67,12 @@ const ISO_RE = /^\d{4}-\d{2}-\d{2}/;
 function iso(v) {
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) return new Date(v).toISOString().slice(0, 10);
   const s = String(v || '').trim();
-  return ISO_RE.test(s) ? s.slice(0, 10) : '';
+  if (ISO_RE.test(s)) return s.slice(0, 10);
+  // Seguridad guarda dd/mm/aa (formatHoyDDMMYY); también dd-mm-aaaa
+  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
+  if (!m) return '';
+  const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+  return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
 /**

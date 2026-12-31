@@ -12,10 +12,11 @@ import { miniaturaCloudinary, visorCloudinary } from './cloudinary-core.js?v=202
 import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
-import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-30v6';
+import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v1';
+import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2026-12-31v2';
 import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { textoSeguridadWa } from './reportes-wa.js?v=2026-12-30v2';
+import { ordenarHallazgos, edadDias } from './hallazgos-orden.js?v=2026-12-31h2';
 
 const NODE_SEGURIDAD = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.seguridadTerreno) || 'moncon_seguridad_v1';
 const SANITIZE_RE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.saneamientoId) || /[.#$[\]/]/g;
@@ -125,8 +126,7 @@ function filtrarReportes() {
   const ries = $('segRiesgoFilter')?.value || 'ALL';
   const area = $('segAreaFilter')?.value || 'ALL';
 
-  const pesoRiesgo = { ALTO: 0, MEDIO: 1, BAJO: 2 };
-  return reportes
+  const visibles = reportes
     .filter((r) => {
       const estadoNorm = String(r.estado || 'ABIERTO').toUpperCase() === 'CERRADO' ? 'CERRADO' : 'ABIERTO';
       if (est !== 'ALL' && estadoNorm !== est) return false;
@@ -137,11 +137,10 @@ function filtrarReportes() {
         if (!hay.includes(q)) return false;
       }
       return true;
-    })
-    .sort((a, b) =>
-      (pesoRiesgo[String(a.riesgo || 'MEDIO').toUpperCase()] ?? 9) - (pesoRiesgo[String(b.riesgo || 'MEDIO').toUpperCase()] ?? 9) ||
-      Number(b.creadoEn || 0) - Number(a.creadoEn || 0)
-    );
+    });
+  // Mismo orden que Hallazgos y su PDF (js/hallazgos-orden.js): abiertas por riesgo
+  // (alto > medio > bajo) y la más antigua primero; controladas al final por cierre.
+  return ordenarHallazgos(visibles.map((r) => ({ ...r, tipoReporte: 'SEGURIDAD', riesgo: r.riesgo || 'MEDIO', __ref: r })), 'prioridad').map((x) => x.__ref);
 }
 
 function abrirWhatsapp(rep) {
@@ -368,17 +367,20 @@ async function exportarPdfSeguridad() {
   const galleryItems = plan.items.length ? await cargarFotosPdf(plan.items, 820, 0.75) : [];
   const fallidas = galleryItems.filter((it) => !it.dataUrl).length;
 
+  const ahora = new Date();
+  const hoyLocal = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
   const sections = [
     {
       heading: `Condiciones inseguras (${visibles.length})`,
-      note: 'Registro exclusivo de Seguridad (moncon_seguridad_v1), separado de fallas y hallazgos operativos.',
+      note: 'Registro exclusivo de Seguridad (moncon_seguridad_v1), separado de fallas y hallazgos operativos. Mismo orden que la pantalla: abiertas por riesgo y antigüedad, controladas al final por fecha de cierre.',
       table: {
-        headers: ['Fecha', 'Riesgo', 'Estado', 'Área / Sector', 'Tipo', 'Descripción', 'Acción inmediata'],
-        widths: [0.9, 0.75, 0.85, 1.45, 1.25, 2.1, 1.5],
+        headers: ['Fecha', 'Riesgo', 'Estado', 'Edad', 'Área / Sector', 'Tipo', 'Descripción', 'Acción inmediata'],
+        widths: [0.9, 0.75, 0.85, 0.6, 1.4, 1.2, 2.0, 1.4],
         rows: visibles.map((r) => [
           r.fecha || '—',
           String(r.riesgo || 'MEDIO').toUpperCase(),
           String(r.estado || 'ABIERTO').toUpperCase() === 'CERRADO' ? 'Controlada' : 'Abierta',
+          (() => { const d = edadDias({ ...r, tipoReporte: 'SEGURIDAD' }, hoyLocal); return d == null ? '—' : `${d} d`; })(),
           `${r.area || '—'}${r.lugar ? ` · ${r.lugar}` : ''}`,
           r.tipoCondicion || '—',
           r.descripcion || '—',

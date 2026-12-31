@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-30v9';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-31v1';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,7 +27,7 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
-import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-30v9';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v1';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -2242,35 +2242,35 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
       fText(recortarTextoLineas(doc, f.tecnica, FOTO_W, 1)[0], fx, fy + FOTO_H + 7.6);
     }
 
-    // Columna central: badge + MH + componente + descripción + último seguimiento/cierre
+    // Columna central, misma jerarquía que la tarjeta en pantalla (js/hallazgos-vista.js):
+    // 1) MH + componente / punto como título; 2) criticidad (color), estado y edad;
+    // 3) análisis; 4) último seguimiento o cierre.
     const midX = fx + FOTO_W + 3.5;
-    let cy = yTop + 3.2;
-    const bw = dibujarBadgePildora(doc, f.criticidadCorto || f.criticidadLabel, midX, cy, f.criticidadTone, 6.2, 26);
+    let cy = yTop + 3.4;
     doc.setFont('courier', 'bold');
-    doc.setFontSize(9.5);
+    doc.setFontSize(10);
     setInk(TREMOR_PDF.ink);
-    fText(f.equipo || '', midX + bw + 2.5, cy + 3.6);
+    fText(f.equipo || '', midX, cy + 3.4);
     const eqW = doc.getTextWidth(sanitizePdfText(f.equipo || ''));
-    if (f.diasAbierto != null) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.2);
-      setInk(TREMOR_PDF.muted);
-      fText(sanitizePdfText(`· ${f.diasAbierto} d abierto`), midX + bw + eqW + 4, cy + 3.5);
-    }
-    cy += 7.2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    const compTit = f.componenteTitulo || [f.componente || 'General'].join('');
+    const compLines = recortarTextoLineas(doc, `·  ${compTit}`, MID_W - eqW - 2, 1);
+    fText(compLines[0] || '', midX + eqW + 2, cy + 3.4);
+    cy += 6.4;
 
-    if (f.componente || f.modoFalla || f.tecnica) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      setInk(TREMOR_PDF.ink);
-      const compTxt = `Título: ${[f.componente || 'General', f.modoFalla || f.tecnica].filter(Boolean).join(' · ')}`;
-      const compLines = recortarTextoLineas(doc, compTxt, MID_W, 2);
-      compLines.forEach((ln) => {
-        doc.text(ln, midX, cy + 1);
-        cy += 3.5;
-      });
-      cy += 0.9;
+    // Mismo rótulo que el Badge de la pantalla (Crítico / Alto / Medio / Bajo); gris si ya se cerró
+    const critTxt = f.criticidadTexto || f.criticidadCorto || f.criticidadLabel;
+    const bw = dibujarBadgePildora(doc, critTxt, midX, cy, f.criticidadToneActual || f.criticidadTone, 6.2, 26);
+    const bw2 = dibujarBadgePildora(doc, f.estadoEtiqueta || (f.cerrado ? 'Cerrado' : 'Abierto'), midX + bw + 1.6, cy, f.estadoTone || (f.cerrado ? 'resolved' : 'neutral'), 6.2, 30);
+    const metaLinea = [f.edadTexto || (f.diasAbierto != null ? `${f.diasAbierto} d abierto` : ''), f.tecnica, f.modoFalla].filter(Boolean).join('  ·  ');
+    if (metaLinea) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.4);
+      setInk(TREMOR_PDF.muted);
+      fText(recortarTextoLineas(doc, metaLinea, MID_W - bw - bw2 - 5, 1)[0] || '', midX + bw + bw2 + 4.2, cy + 3.2);
     }
+    cy += 7.4;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
@@ -2335,7 +2335,7 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
     };
 
     pintarDato('Detectado', f.fechaDeteccionCL || '—');
-    pintarDato('Estado', f.cerrado ? (f.fechaResueltoCL ? `Cerrado ${f.fechaResueltoCL}` : 'Resuelto') : 'Activo', f.cerrado ? TREMOR_ISA.resolved.text : TREMOR_PDF.ink);
+    pintarDato('Estado', f.cerrado ? (f.fechaResueltoCL ? `Cerrado ${f.fechaResueltoCL}` : 'Cerrado') : (f.estadoEtiqueta || 'Abierto'), f.cerrado ? TREMOR_ISA.resolved.text : (f.estadoTone === 'info' ? TREMOR_ISA.info.text : TREMOR_PDF.ink));
     const avisoTxt = f.aviso || f.tipoAvisoSugerido || 'Por emitir';
     pintarDato('Aviso SAP', avisoTxt, f.aviso ? TREMOR_PDF.accentText : TREMOR_PDF.muted);
     if (f.ventanaParada) {
@@ -2350,7 +2350,7 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.7);
     setInk(TREMOR_PDF.muted);
-    fText('RECOMENDACIÓN', rpx, accY + 1);
+    fText('RECOMENDACIÓN:', rpx, accY + 1);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.1);
     setInk(TREMOR_PDF.inkSoft);
@@ -2724,12 +2724,13 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
 
       // Cabecera interna: badge suave + MH + área + fecha/días
       const headY = yCard + 3.2;
-      const bw = dibujarBadgePildora(doc, t.criticidadCorto || t.criticidadLabel, x + 5, headY, t.criticidadTone, modo2x2 ? 6.5 : 5.8, 28);
+      const critTxtDeck = t.criticidadTexto || t.criticidadCorto || t.criticidadLabel;
+      const bw = dibujarBadgePildora(doc, critTxtDeck, x + 5, headY, t.criticidadToneActual || t.criticidadTone, modo2x2 ? 6.5 : 5.8, 28);
       doc.setFont('courier', 'bold');
       doc.setFontSize(modo2x2 ? 9.6 : 8.5);
       setInk(TREMOR_PDF.ink);
       fText(t.equipo || '', x + 5 + bw + 2.5, headY + (modo2x2 ? 3.8 : 3.4));
-      const areaMeta = [t.areaLabel, t.fechaDeteccionCL, t.diasAbierto != null ? `${t.diasAbierto} d` : ''].filter(Boolean).join(' · ');
+      const areaMeta = [t.areaLabel, t.estadoEtiqueta, t.edadTexto || (t.diasAbierto != null ? `${t.diasAbierto} d` : '')].filter(Boolean).join(' · ');
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(modo2x2 ? 6.5 : 5.8);
       setInk(TREMOR_PDF.muted);
@@ -2753,14 +2754,14 @@ export async function generateHallazgosDeckPdf(opciones = {}) {
         dibujarPlaceholderFoto(doc, fotoX, fotoY, fotoW, fotoH, t.tecnica);
       }
 
-      // Columna derecha: Título, Análisis y cierre/seguimiento
+      // Columna derecha: componente / punto (título junto al MH), Análisis y cierre/seguimiento
       const rx = fotoX + fotoW + 3.5;
       const rw = x + cardW - rx - 3.5;
       let ty = fotoY + 2.8;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(modo2x2 ? 7.6 : 6.8);
       setInk(TREMOR_PDF.ink);
-      const subComp = `Título: ${[t.componente || 'General', t.modoFalla || t.tecnica].filter(Boolean).join(' · ')}`;
+      const subComp = [t.componenteTitulo || t.componente || 'General', t.modoFalla || t.tecnica].filter(Boolean).join(' · ');
       const compLines = recortarTextoLineas(doc, subComp, rw, 2);
       compLines.forEach((ln) => {
         doc.text(ln, rx, ty);
