@@ -61,6 +61,9 @@ await abrir();
 igual(await orden(), ['CRIT_VIEJO', 'CRIT_NUEVO', 'ALTO_VIEJO', 'MEDIO_VIEJO', 'MEDIO_NUEVO'], 'orden por defecto (Prioridad)');
 igual(await page.inputValue('#sortFilter'), 'prioridad', 'selector por defecto');
 igual(new URL(page.url()).search, '', 'URL limpia con Prioridad');
+// PanchItA ofrece analizar el MH de un encabezado (vista de detalle); en la lista no debe saltar
+await page.waitForTimeout(2000);
+igual(await page.evaluate(() => { const p = document.getElementById('panchaAutoPrompt'); return !p || p.classList.contains('hidden'); }), true, 'PanchItA no salta con el primer MH de la lista');
 
 // el diálogo del PDF lista los hallazgos en el mismo orden que las tarjetas
 await page.evaluate(() => window.exportPdfReport());
@@ -123,7 +126,6 @@ await page.click('#filtrosActivos [data-quitar-filtro="todos"]');
 await page.waitForTimeout(150);
 igual((await orden()).length, 5, 'Limpiar quita KPI y filtros');
 igual(await page.isHidden('#filtrosActivos'), true, 'sin filtros no hay barra de chips');
-igual(await page.evaluate(() => { const p = document.getElementById('panchaAutoPrompt'); return !p || p.classList.contains('hidden'); }), true, 'PanchItA no salta con el primer MH de la lista');
 // orden antiguo de main en la URL (?orden=CRITICIDAD) se traduce a Prioridad
 await abrir('?orden=CRITICIDAD');
 igual(await page.inputValue('#sortFilter'), 'prioridad', 'valor antiguo traducido');
