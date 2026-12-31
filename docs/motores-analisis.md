@@ -10,6 +10,8 @@ calcular y mostrar: **no escriben en la RTDB**.
 | `js/aceite-tendencias-core.js` | Cambios de aceite, rellenos y filtraciones; ciclos de aceite; límites ASTM D7720; velocidad por 100 h o 30 d; modo de falla; RUL del ciclo vigente. |
 | `js/vibracion-global-core.js` | Por punto (MH + punto + dirección + unidad): equipo detenido, atípicos, intervenciones, línea base, persistencia 2 de 3, ISO 20816, CUSUM, RUL. |
 | `js/rul-robusto-core.js` | RUL del segmento vigente con lineal / exponencial / dos tramos (por AICc y promedio de modelos), P10–P50–P90 y «datos insuficientes»; estado combinado. |
+| `js/aceite-cambios-sap-core.js` | Cambios de aceite registrados en Control SAP (texto de la OM, NOTI/CTEC), compartimento, fecha y emparejado con los detectados a ±7 días. |
+| `js/lubricante-grado-core.js` | Grado ISO VG (o SAE con su banda a 100 °C, ATF, grasa) desde el nombre del lubricante del informe del laboratorio. |
 
 `calcularRul` (`js/decision-rul.js`) y su copia en Python (`scripts/rul_compartido.py`)
 **no cambian**: el nocturno y su backtest siguen igual. Los motores nuevos se
@@ -67,6 +69,59 @@ cuando tienen base (ver Integración).
 - **Aviso**: viscosidad en dos grupos que se alternan → posibles compartimentos
   mezclados en la misma hoja.
 
+## Cambios de aceite desde Control SAP (`aceite-cambios-sap-core.js`)
+
+Sin que nadie registre nada: una orden de Control SAP del equipo (`sap_ordenes_v2`
+por `tagEquipo`, o la lista que ya arma el Centro 360°) **NOTI o CTEC** cuyo texto
+dice cambio de aceite es un cambio **registrado** (confirmado). Solo lectura.
+
+- **Campos**: `numeroOrden` (OM), `numeroAviso`, `tagEquipo` (MH),
+  `descripcionTrabajo` (texto breve) + `textoLargo` / `textoBreve` / `descripcion`
+  si vienen, `estadoSAP` (también «LIB NOTI CTEC»), fecha `fechaCierre` >
+  `fechaNotificacion` > `fechaEjecucion` / `fechaFinReal` > `fechaProgramada`
+  (que en la importación también recibe «fecha fin real» o «fecha ejecución»).
+  Una PENDIENTE no cuenta. Filas repetidas de la misma OM (una por operación) cuentan una vez.
+- **Positivos** (sin tildes, mayúsculas, puntos como espacio): cambio / camb. / cbio /
+  cmb / recambio / renovación / reemplazo / sustitución + (de, del) + aceite / lubricante /
+  lub.; drenado / drenaje / drenar y flush / flushing / lavado interno (estos dos solo si
+  el texto dice aceite o lubricante).
+- **Exclusiones** (anulan): relleno / rellenar / reponer / agregar, completar nivel,
+  toma de muestra / muestreo, análisis de aceite, fuga / derrame. Excepciones:
+  «drenado y relleno / llenado» y «cambio de aceite y toma de muestra / análisis» sí son cambios.
+  «Cambio de filtro / sello / retén / bomba de aceite» no son cambios (la pieza va entre medio).
+- **Compartimento**: reductor (también motorreductor, caja reductora, RED., hoja «RE2704»),
+  mando final, diferencial, caja / transmisión, hidráulico, compresor, descanso, acoplamiento,
+  motor. Si la OM nombra el compartimento, aplica al componente de ese compartimento (si el
+  componente no dice cuál es, solo cuando es el único del equipo). Si no lo nombra, aplica al
+  equipo con **confianza media**: con un solo componente reinicia el ciclo; con varios, solo
+  en el componente cuya química muestra algo.
+- **En el motor de aceite**: la OM entre la muestra anterior y una muestra = cambio
+  «registro SAP» en esa muestra (confianza 1, o 0,8 con confianza media), aunque la química
+  no sea clara (queda marcado). Una OM cerrada **hasta 7 días después** de una muestra que ya
+  muestra el cambio químico la confirma (cierre tardío). Un cambio detectado sin OM a ±7 días
+  sigue «detectado».
+- **Pantalla**: chip verde «Cambio de aceite confirmado (OM 31745501)» en «Tendencia del
+  componente» (Análisis de aceite) y en «Motores de análisis» (Centro 360°); azul «Cambio de
+  aceite detectado» si no hay OM. En el gráfico de aceite, `[CAMBIO OM]` junto a `[CAMBIO*]`.
+
+## Viscosidad nominal desde el informe (`lubricante-grado-core.js`)
+
+El nombre del lubricante viene de la ficha del Excel del laboratorio («ID DEL LUBRICANTE»
+→ `meta.lubricante`; también `meta.producto` / `meta.aceite` o el campo de la muestra).
+
+- Preferencia: **VG explícito** («VG 320», «ISO VG320», «ISO 220») > **número de la serie**
+  (tablas Mobil SHC 6xx y 5xx, Mobilgear 6xx, DTE 2x / 7xx / Light–Heavy; si no, el número
+  final que sea grado ISO 3448 ≥ 22: «Mobilgear 600 XP 320», «Omala S2 GX 220», «Tellus S2 MX 46»)
+  > **mediana histórica**.
+- **SAE** («SAE 15W-40», «SAE 50», «80W-90»): no se inventa un VG. Si las muestras traen
+  viscosidad a 100 °C (y no a 40 °C), el nominal es el centro de la banda SAE J300 / J306 a
+  100 °C; si no, la mediana histórica. **ATF** y **grasa**: no aplica (mediana histórica).
+- Banda: alerta ±10 %, crítico ±15 % del nominal, solo a la temperatura del nominal; la otra
+  viscosidad (p. ej. 100 °C con un VG a 40 °C) se compara con su propia mediana (antes se
+  comparaba con el VG y quedaba crítica).
+- Pantalla: chip «VG 320 (del informe)» o «Nominal estimado por historial» (con la mediana en el
+  detalle). `parsearGradoIsoVg` de `tribologia-core.js` usa este mismo lector.
+
 ## Vibración por valores globales (`vibracion-global-core.js`)
 
 - Equipo detenido: lectura < máx(0,1 mm/s; 25 % de la mediana del punto).
@@ -119,6 +174,8 @@ de cambios registrados, horas de aceite en ~45 % de las muestras, rellenos).
 | Aceite · falsas alarmas en componentes sanos | 100 % (2,2 % sin la viscosidad) | 1,4 % |
 | Aceite · error medio del RUL a Fe = 100 ppm (días) | 64,1 | 7 |
 | Aceite · casos con plazo | 65,8 % | 82,9 % |
+| Control SAP · cambios confirmados por OM (cierre 0–10 d tarde) | — | 100 % (99 % también por la química) |
+| Control SAP · cambios inventados por OM de ruido (120: relleno, muestra, fuga, filtro, otro compartimento) y 40 pendientes | — | 0 |
 
 El P50 nuevo todavía tiende a ser algo optimista en degradaciones que
 aceleran: para programar conviene mirar el **P10**.
@@ -131,14 +188,16 @@ aceleran: para programar conviene mirar el **P10**.
   aceite detectado, intervención detectada, alarmas por punto y estado
   combinado. El rango del análisis nocturno, cuando existe, sigue mandando en
   la tarjeta de vibración.
-- Análisis de aceite: chip «Cambio de aceite detectado», ciclo vigente y modo,
-  sin ocultar la historia anterior.
+- Análisis de aceite: chip «Cambio de aceite confirmado (OM …)» o «detectado», grado
+  VG del informe o nominal por historial, ciclo vigente y modo, sin ocultar la historia
+  anterior. Las OM se leen una vez por equipo (`sap_ordenes_v2` por `tagEquipo`).
 
 ## Preguntas abiertas
 
-- Compartimento y viscosidad nominal (grado ISO VG) por componente: sin grado
-  en la ficha se usa la mediana histórica.
+- Grado de viscosidad: resuelto desde el nombre del lubricante del informe; sin nombre
+  reconocible se usa la mediana histórica.
 - Clase de máquina ISO 20816 (grupo, soporte rígido/flexible) por equipo: hoy
   se infiere del tipo si la ficha no la trae.
-- ¿Existe un registro de cambios de aceite (SAP, planilla)? Con él la
-  detección pasa de inferida a confirmada.
+- Cambios de aceite: resueltos desde Control SAP (OM con «cambio de aceite»). Análisis de
+  aceite lee solo `sap_ordenes_v2` (no el nodo antiguo `moncon_control_sap_v1`); el Centro 360°
+  usa la misma lista que ya muestra (v2, o el nodo antiguo si v2 está vacío).
