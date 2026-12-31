@@ -469,3 +469,86 @@ test('12. extraerFechaYEtiquetaRegistro recupera fechas de sec.title, id y forma
     { fechaIso: '', etiquetaSinFecha: 'Hoja B' }
   );
 });
+
+test('13. Date.toString() y "April 27, 2025" nunca se leen como 2027/2029/2030', () => {
+  assert.equal(extraerFechaDeTexto('Tue Apr 30 2024 00:00:00 GMT-0400 (Chile Standard Time)'), '2024-04-30');
+  assert.equal(extraerFechaDeTexto('Thu Aug 29 2024 00:00:00 GMT-0400'), '2024-08-29');
+  assert.equal(extraerFechaDeTexto('Mon Jan 26 2026 00:00:00 GMT-0300'), '2026-01-26');
+  assert.equal(extraerFechaDeTexto('April 27, 2025'), '2025-04-27');
+  assert.equal(extraerFechaDeTexto('Wednesday, December 29, 2025'), '2025-12-29');
+  assert.equal(extraerFechaDeTexto('Abr 29 2025'), '2025-04-29');
+
+  // Días sin año nunca se convierten en años 2027/2029/2030
+  assert.equal(extraerFechaDeTexto('Abr 27'), '');
+  assert.equal(extraerFechaDeTexto('Ago 29'), '');
+  assert.equal(extraerFechaDeTexto('Abr 30'), '');
+  assert.equal(extraerFechaDeTexto('Ene 05'), '');
+});
+
+test('14. Deduplicación canónica unifica L/B ↔ L/I y Reductor G4V entre hojas con distinto nombre', () => {
+  const r1 = {
+    id: 'a1',
+    fecha: '2026-10-01',
+    sections: [
+      {
+        title: 'Descansos',
+        columns: [
+          { key: 'n', group: '', label: 'N°', type: 'text' },
+          { key: 'el', group: '', label: 'Elemento', type: 'text' },
+          { key: 'lb', group: 'L/B', label: 'mm/s (RMS)', type: 'vib' }
+        ],
+        rows: [{ n: '4', el: 'Tensora', lb: '1.5' }]
+      },
+      {
+        title: 'Motor y Reductor (Oct)',
+        columns: [
+          { key: 'c', group: '', label: 'Componente', type: 'text' },
+          { key: 'p', group: '', label: 'Punto', type: 'text' },
+          { key: 'v', group: '', label: 'Valor Global mm/s', type: 'vib' }
+        ],
+        rows: [{ c: 'Reductor', p: 'G4V', v: '0.8' }]
+      }
+    ]
+  };
+  const r2 = {
+    id: 'a2',
+    fecha: '2026-11-01',
+    sections: [
+      {
+        title: 'Pulleys',
+        columns: [
+          { key: 'n', group: '', label: 'N°', type: 'text' },
+          { key: 'el', group: '', label: 'Elemento', type: 'text' },
+          { key: 'li', group: 'L/I', label: 'mm/s (RMS)', type: 'vib' }
+        ],
+        rows: [{ n: '4', el: 'Tensora', li: '4.17' }]
+      },
+      {
+        title: 'Registro por Puntos',
+        columns: [
+          { key: 'c', group: '', label: 'Componente', type: 'text' },
+          { key: 'p', group: '', label: 'Punto', type: 'text' },
+          { key: 'v', group: '', label: 'mm/s', type: 'vib' }
+        ],
+        rows: [{ c: 'Reductor', p: 'G4V', v: '0.3' }]
+      }
+    ]
+  };
+
+  const g = construirDatosGraficoTag({ historyList: [r2, r1], activeRecord: r2, selectedKey: '__changed__', metric: 'vib' });
+  assert.equal(g.tieneDatos, true);
+  assert.equal(g.series.length, 2);
+  assert.deepEqual(g.series.find((s) => s.label.includes('Tensora')).data, [1.5, 4.17]);
+  assert.deepEqual(g.series.find((s) => s.label.includes('G4V')).data, [0.8, 0.3]);
+});
+
+test('15. rec.id con OM de 5 dígitos (IMP_MH2714_SIN-FECHA_48500_abc) no se confunde con serial Excel', () => {
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'IMP_MH2714_SIN-FECHA_48500_abc', fecha: '', om: '48500' }),
+    { fechaIso: '', etiquetaSinFecha: 'OM 48500' }
+  );
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'MED_MH2714_OM48500', fecha: '', om: '48500' }),
+    { fechaIso: '', etiquetaSinFecha: 'OM 48500' }
+  );
+});

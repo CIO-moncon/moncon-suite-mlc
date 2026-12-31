@@ -51,68 +51,108 @@ const MESES_FECHA = {
 
 /**
  * Extrae una fecha ISO `YYYY-MM-DD` desde un valor directo o embebido en texto libre
- * (`15_08_2025`, `2025.08.15`, `15 ago 25`, `ago 2025`, `IMP_MH2714_45884_...`, etc.).
+ * (`Date.toString()`, `April 27, 2025`, `15_08_2025`, `2025.08.15`, `15 ago 25`, `ago 2025`, etc.).
+ * Evita confundir días (`Abr 27`, `Ago 29`, `Abr 30`) con años 2027–2030 y evita confundir
+ * números de OM de 5 dígitos con seriales Excel cuando `permitirSerial` es `false`.
  * @param {unknown} raw
+ * @param {{ permitirSerial?: boolean }} [opciones]
  * @returns {string}
  */
-export function extraerFechaDeTexto(raw) {
+export function extraerFechaDeTexto(raw, { permitirSerial = true } = {}) {
   if (raw === null || raw === undefined) return '';
+  const anioActual = new Date().getFullYear();
+  const anioMax = anioActual + 1;
+  const esAnioValido = (/** @type {string} */ iso) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+    const y = Number(iso.slice(0, 4));
+    return y >= 2010 && y <= anioMax;
+  };
+
   const directo = fechaOrdenIso(raw);
-  if (directo) return directo;
+  if (directo && esAnioValido(directo)) return directo;
 
   const s = String(raw).replace(/[\u00a0\u200b\ufeff]/g, ' ').trim();
   if (!s) return '';
 
-  // 1) Fecha ISO embebida con -, /, . o _ (ej. 2025-08-15, 2025_08_15, 2025.08.15)
-  const mIso = s.match(/(?:^|[^0-9])(\d{4})[-/._\s](\d{1,2})[-/._\s](\d{1,2})(?=$|[^0-9])/);
-  if (mIso) {
-    const iso = fechaOrdenIso(`${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`);
-    if (iso) return iso;
-  }
+  const normMes = (/** @type {string} */ tok) => MESES_FECHA[tok.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
 
-  // 2) DD-MM-YYYY / DD_MM_YY / DD.MM.YY / DD MM YYYY
-  const mDmy = s.match(/(?:^|[^0-9])(\d{1,2})[-/._\s](\d{1,2})[-/._\s](\d{2}|\d{4})(?=$|[^0-9])/);
-  if (mDmy) {
-    const yStr = mDmy[3].length === 2 ? `20${mDmy[3]}` : mDmy[3];
-    const y = Number(yStr);
-    if (y >= 2000 && y <= 2100) {
-      const iso = fechaOrdenIso(`${mDmy[1].padStart(2, '0')}-${mDmy[2].padStart(2, '0')}-${yStr}`);
-      if (iso) return iso;
+  // 1) MES DD YYYY (ANTES que MES AA para que "Tue Apr 30 2024" no se lea como "Apr 30" → 2030!)
+  const mMesDiaAnio = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[.,]?[-/._\s]+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:de\s+)?(\d{4})(?=$|[^0-9])/i);
+  if (mMesDiaAnio) {
+    const mm = normMes(mMesDiaAnio[1]);
+    const y = Number(mMesDiaAnio[3]);
+    if (mm && y >= 2010 && y <= anioMax) {
+      const iso = fechaOrdenIso(`${mMesDiaAnio[3]}-${String(mm).padStart(2, '0')}-${mMesDiaAnio[2].padStart(2, '0')}`);
+      if (iso && esAnioValido(iso)) return iso;
     }
   }
 
-  // 3) DD mes YY(YY) (ej. "15 ago 2025", "03-dic-25")
-  const mDiaMes = s.match(/(?:^|[^a-zA-Z0-9])(\d{1,2})[-/._\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2}|\d{4})(?=$|[^0-9])/i);
+  // 2) DD MES YY(YY) (ej. "30 Apr 2024", "15 ago 2025", "29 de diciembre de 2025", "03-dic-25")
+  const mDiaMes = s.match(/(?:^|[^a-zA-Z0-9])(\d{1,2})[-/._\s]+(?:de\s+)?([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[.,]?[-/._\s]+(?:de(?:l)?\s+)?(\d{2}|\d{4})(?=$|[^0-9])/i);
   if (mDiaMes) {
-    const mm = MESES_FECHA[mDiaMes[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    const mm = normMes(mDiaMes[2]);
     if (mm) {
       const yStr = mDiaMes[3].length === 2 ? `20${mDiaMes[3]}` : mDiaMes[3];
-      const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-${mDiaMes[1].padStart(2, '0')}`);
-      if (iso) return iso;
-    }
-  }
-
-  // 4) Mes YY(YY) (ej. "ago 2025", "AGO_25", "dic-25")
-  const mMesAnio = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2}|\d{4})(?=$|[^0-9])/i);
-  if (mMesAnio) {
-    const mm = MESES_FECHA[mMesAnio[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
-    if (mm) {
-      const yStr = mMesAnio[2].length === 2 ? `20${mMesAnio[2]}` : mMesAnio[2];
       const y = Number(yStr);
-      if (y >= 2000 && y <= 2100) {
-        const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-01`);
-        if (iso) return iso;
+      if (y >= 2010 && y <= anioMax) {
+        const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-${mDiaMes[1].padStart(2, '0')}`);
+        if (iso && esAnioValido(iso)) return iso;
       }
     }
   }
 
-  // 5) Serial Excel de 5 dígitos entre separadores (40000..60000 ≈ 2009..2064)
-  const mSerial = s.match(/(?:^|[^0-9])([45]\d{4})(?:\.\d+)?(?=$|[^0-9])/);
-  if (mSerial) {
-    const n = Number(mSerial[1]);
-    if (Number.isFinite(n) && n >= 40000 && n <= 60000) {
-      const iso = serialExcelAIso(n);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  // 3) Fecha ISO embebida con -, /, . o _ (ej. 2025-08-15, 2025_08_15, 2025.08.15)
+  const mIso = s.match(/(?:^|[^0-9])(\d{4})[-/._\s](\d{1,2})[-/._\s](\d{1,2})(?=$|[^0-9])/);
+  if (mIso) {
+    const iso = fechaOrdenIso(`${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`);
+    if (iso && esAnioValido(iso)) return iso;
+  }
+
+  // 4) DD-MM-YYYY / DD_MM_YY / DD.MM.YY / DD MM YYYY
+  const mDmy = s.match(/(?:^|[^0-9])(\d{1,2})[-/._\s](\d{1,2})[-/._\s](\d{2}|\d{4})(?=$|[^0-9])/);
+  if (mDmy) {
+    const yStr = mDmy[3].length === 2 ? `20${mDmy[3]}` : mDmy[3];
+    const y = Number(yStr);
+    if (y >= 2010 && y <= anioMax) {
+      const iso = fechaOrdenIso(`${mDmy[1].padStart(2, '0')}-${mDmy[2].padStart(2, '0')}-${yStr}`);
+      if (iso && esAnioValido(iso)) return iso;
+    }
+  }
+
+  // 5) MES YYYY (4 dígitos) o MES YY (2 dígitos SOLO si no hay año de 4 dígitos y 18 <= yy <= año actual)
+  const tieneAnio4 = /\b20\d{2}\b/.test(s);
+  const mMesAnio4 = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(?:de\s+)?(20\d{2})(?=$|[^0-9])/i);
+  if (mMesAnio4) {
+    const mm = normMes(mMesAnio4[1]);
+    const y = Number(mMesAnio4[2]);
+    if (mm && y >= 2010 && y <= anioMax) {
+      const iso = fechaOrdenIso(`${mMesAnio4[2]}-${String(mm).padStart(2, '0')}-01`);
+      if (iso && esAnioValido(iso)) return iso;
+    }
+  }
+  if (!tieneAnio4) {
+    const anio2Max = anioActual % 100;
+    const mMesAnio2 = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2})(?=$|[^0-9])/i);
+    if (mMesAnio2) {
+      const mm = normMes(mMesAnio2[1]);
+      const yy = Number(mMesAnio2[2]);
+      if (mm && yy >= 18 && yy <= anio2Max) {
+        const yStr = `20${mMesAnio2[2]}`;
+        const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-01`);
+        if (iso && esAnioValido(iso)) return iso;
+      }
+    }
+  }
+
+  // 6) Serial Excel de 5 dígitos entre separadores (40000..60000)
+  if (permitirSerial) {
+    const mSerial = s.match(/(?:^|[^0-9])([45]\d{4})(?:\.\d+)?(?=$|[^0-9])/);
+    if (mSerial) {
+      const n = Number(mSerial[1]);
+      if (Number.isFinite(n) && n >= 40000 && n <= 60000) {
+        const iso = serialExcelAIso(n);
+        if (esAnioValido(iso)) return iso;
+      }
     }
   }
 
@@ -120,7 +160,7 @@ export function extraerFechaDeTexto(raw) {
   const sinPrefijo = s.replace(/^fecha(?:\s+medici[oó]n)?\s*[:=-]\s*/i, '').trim();
   if (sinPrefijo !== s) {
     const norm = normalizarFechaFlexible(sinPrefijo);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) return norm;
+    if (esAnioValido(norm)) return norm;
   }
 
   return '';
@@ -139,13 +179,21 @@ export function extraerFechaYEtiquetaRegistro(rec) {
 
   const camposFecha = [rec.fecha, rec.date, rec.fechaMedicion, rec.fechaIso];
   for (const val of camposFecha) {
-    const iso = extraerFechaDeTexto(val);
+    const iso = extraerFechaDeTexto(val, { permitirSerial: true });
     if (iso) return { fechaIso: iso, etiquetaSinFecha: '' };
   }
 
   if (rec.id) {
-    const isoId = extraerFechaDeTexto(rec.id);
-    if (isoId) return { fechaIso: isoId, etiquetaSinFecha: '' };
+    const idStr = String(rec.id);
+    // En llaves IMP_MHxxxx_<fecha>_..., revisar únicamente el segmento de fecha
+    const mImp = idStr.match(/^IMP_MH\d+[A-Z]?_([^_]+)_/i);
+    if (mImp) {
+      const isoSeg = extraerFechaDeTexto(mImp[1], { permitirSerial: true });
+      if (isoSeg) return { fechaIso: isoSeg, etiquetaSinFecha: '' };
+    } else {
+      const isoId = extraerFechaDeTexto(idStr, { permitirSerial: false });
+      if (isoId) return { fechaIso: isoId, etiquetaSinFecha: '' };
+    }
   }
 
   const secs = aListaSeguro(rec.sections).filter((s) => s && typeof s === 'object');
@@ -153,7 +201,7 @@ export function extraerFechaYEtiquetaRegistro(rec) {
   for (const sec of secs) {
     const t = String(sec.title || '').trim();
     if (!t) continue;
-    const isoSec = extraerFechaDeTexto(t);
+    const isoSec = extraerFechaDeTexto(t, { permitirSerial: false });
     if (isoSec) return { fechaIso: isoSec, etiquetaSinFecha: '' };
     if (!sufijoHoja) {
       const mPar = t.match(/\(([^)]+)\)\s*$/);
@@ -717,7 +765,9 @@ export function listarOpcionesPuntoGrafico({ historyList = [], activeRecord = nu
         metricCols.forEach((col) => {
           const gNorm = normTexto(col.group);
           const lNorm = normTexto(col.label);
-          const key = `PT::${secKey}::${id.claveSuelta}::${gNorm}::${lNorm}::${metric}`;
+          const tok = tokenLadoOEje(col.group, col.label);
+          const canonCol = tok || (metricCols.length === 1 ? 'SINGLE' : `${gNorm}|${lNorm}`);
+          const key = `PT::${id.claveSuelta}::${canonCol}::${metric}`;
           if (mapa.has(key)) return;
 
           const multiEnGrupo = (countPorGrupo[gNorm] || 0) > 1;
@@ -811,13 +861,14 @@ function buscarColumnaMetrica(sec, desc, metric) {
 
 /**
  * Extrae el valor numérico de un punto desde una sección específica.
- * Nunca mezcla filas de otra sección distinta.
+ * Cuando `permitirIndice` es `false`, exige coincidencia de identidad de fila.
  * @param {{ title: string, columns: Array<Record<string, any>>, rows: Array<Record<string, any>> }} sec
  * @param {{ rowExacta?: string, rowSuelta?: string, rowIdx?: number, colKey?: string, colGroup?: string, colLabel?: string }} desc
  * @param {'vib' | 'temp' | 'cf'} metric
+ * @param {boolean} [permitirIndice]
  * @returns {number | null}
  */
-function extraerDeSeccion(sec, desc, metric) {
+function extraerDeSeccion(sec, desc, metric, permitirIndice = true) {
   const col = buscarColumnaMetrica(sec, desc, metric);
   if (!col) return null;
   const rows = sec.rows || [];
@@ -828,7 +879,7 @@ function extraerDeSeccion(sec, desc, metric) {
   if (!row && desc.rowSuelta) {
     row = rows.find((r, i) => identidadFilaTagVisible(sec, r, i).claveSuelta === desc.rowSuelta) || null;
   }
-  if (!row && typeof desc.rowIdx === 'number' && rows[desc.rowIdx]) {
+  if (!row && permitirIndice && typeof desc.rowIdx === 'number' && rows[desc.rowIdx]) {
     const cand = rows[desc.rowIdx];
     const idCand = identidadFilaTagVisible(sec, cand, desc.rowIdx);
     // Fallback por índice solo si la fila no contradice claramente la identidad buscada
@@ -841,20 +892,30 @@ function extraerDeSeccion(sec, desc, metric) {
 
 /**
  * Extrae el valor numérico de un punto dentro de todos los registros de una misma fecha.
+ * Pasada 1: secciones con el mismo `secKey`.
+ * Pasada 2: otras secciones exigiendo coincidencia estricta de identidad de fila.
  * @param {Array<{ secs: ReturnType<typeof normalizarSeccionesRegistro> }>} recsDelDia
  * @param {OpcionPuntoGrafico} opt
  * @returns {number | null}
  */
 function extraerDeCubo(recsDelDia, opt) {
+  // Pasada 1: misma sección lógica
   for (const item of recsDelDia) {
     const secs = item.secs;
     if (!secs.length) continue;
     const candidatos = opt.secKey
       ? secs.filter((s) => claveTituloSeccion(s.title) === opt.secKey)
       : secs;
-    const pool = candidatos.length ? candidatos : (secs.length === 1 && !opt.secKey ? secs : []);
-    for (const sec of pool) {
-      const val = extraerDeSeccion(sec, opt, opt.metric);
+    for (const sec of candidatos) {
+      const val = extraerDeSeccion(sec, opt, opt.metric, true);
+      if (val !== null) return val;
+    }
+  }
+  // Pasada 2: otra sección (por título distinto entre hojas), exigiendo identidad estricta de fila
+  for (const item of recsDelDia) {
+    for (const sec of item.secs) {
+      if (opt.secKey && claveTituloSeccion(sec.title) === opt.secKey) continue;
+      const val = extraerDeSeccion(sec, opt, opt.metric, false);
       if (val !== null) return val;
     }
   }
@@ -1111,10 +1172,20 @@ export function construirDatosGraficoTag({
       candidatos.push({ opt, data, diff, score, maxVal, hasChange });
     }
 
-    const cambiaron = candidatos.filter((c) => c.hasChange).sort((a, b) => b.score - a.score);
+    const deduplicar = (/** @type {typeof candidatos} */ lista) => {
+      const vistos = new Set();
+      return lista.filter((c) => {
+        const firma = `${c.opt.rowSuelta}::${c.data.join(',')}`;
+        if (vistos.has(firma)) return false;
+        vistos.add(firma);
+        return true;
+      });
+    };
+
+    const cambiaron = deduplicar(candidatos.filter((c) => c.hasChange).sort((a, b) => b.score - a.score));
     const seleccionados = cambiaron.length
       ? cambiaron.slice(0, 6)
-      : candidatos.sort((a, b) => b.score - a.score).slice(0, 6);
+      : deduplicar(candidatos.sort((a, b) => b.score - a.score)).slice(0, 6);
 
     for (const item of seleccionados) {
       const diffTxt = item.diff > 0 ? ` (▲+${item.diff})` : item.diff < 0 ? ` (▼${item.diff})` : '';
