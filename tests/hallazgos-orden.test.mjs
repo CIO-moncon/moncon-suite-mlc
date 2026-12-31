@@ -112,7 +112,11 @@ test('agrupar por equipo y sin agrupar', () => {
 
 test('estado visible y edad en días', () => {
   assert.equal(estadoVisible(H('a')), 'abierto');
-  assert.equal(estadoVisible(H('a', { seguimientos: [{ fecha: '2026-12-20', nota: 'sigue igual' }] })), 'seguimiento');
+  // «En seguimiento» se marca a mano; tener seguimientos escritos ya no basta (migración al leer)
+  assert.equal(estadoVisible(H('a', { seguimientos: [{ fecha: '2026-12-20', nota: 'sigue igual' }] })), 'abierto');
+  assert.equal(estadoVisible(H('a', { enSeguimiento: true })), 'seguimiento');
+  assert.equal(estadoVisible(H('a', { enSeguimiento: true, estado: 'RESUELTO' })), 'cerrado');
+  assert.equal(estadoVisible(H('a', { estado: 'SEGUIMIENTO' })), 'seguimiento');
   assert.equal(estadoVisible(H('a', { seguimientos: [{ fecha: '2026-12-20', nota: 'auto', auto: true }] })), 'abierto');
   assert.equal(estadoVisible(H('a', { estado: 'EN_SEGUIMIENTO' })), 'seguimiento');
   assert.equal(estadoVisible(H('a', { estado: 'RESUELTO' })), 'cerrado');
@@ -128,7 +132,7 @@ test('estado visible y edad en días', () => {
 test('KPI y filtros rápidos', () => {
   const lista = [
     H('c', { severidad: 'CRITICA', fechaDeteccion: '2026-12-21' }),
-    H('s', { severidad: 'MEDIA', fechaDeteccion: '2026-12-01', seguimientos: [{ nota: 'ok', fecha: '2026-12-15' }], proximoSeg: '2026-12-30' }),
+    H('s', { severidad: 'MEDIA', fechaDeteccion: '2026-12-01', enSeguimiento: true, seguimientos: [{ nota: 'ok', fecha: '2026-12-15' }], proximoSeg: '2026-12-30' }),
     H('r1', { estado: 'RESUELTO', fechaResuelto: '2026-12-05' }),
     H('r2', { estado: 'RESUELTO', fechaResuelto: '2026-11-30' })
   ];

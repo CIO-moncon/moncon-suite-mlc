@@ -12,8 +12,8 @@
 //   3. A igual criticidad, el más antiguo primero (fecha de detección).
 //   4. Cerrados al final, el de cierre más reciente primero.
 //   5. Empates: equipo (MH) y luego id, para que el orden sea estable.
-// Solo presentación: no lee ni escribe la base. Los campos que faltan se
-// derivan (estado «en seguimiento», edad en días) o quedan vacíos.
+// Solo presentación: no lee ni escribe la base. «En seguimiento» se marca a
+// mano (enSeguimiento); la edad en días se calcula; lo que falta queda vacío.
 // Pruebas: tests/hallazgos-orden.test.mjs.
 // ============================================================================
 
@@ -116,18 +116,19 @@ export function estaAbierto(f) {
 
 /**
  * Estado visible: 'abierto' | 'seguimiento' | 'cerrado'.
- * «En seguimiento» no existe como campo en todos los registros: se deriva de
- * un estado EN_SEGUIMIENTO/SEGUIMIENTO o de un hallazgo abierto con al menos
- * un seguimiento escrito por una persona (los automáticos no cuentan).
+ * «En seguimiento» se marca a mano (campo `enSeguimiento: true` del formulario).
+ * Compatibilidad al leer (solo presentación, sin migrar la base): un registro
+ * antiguo con estado EN_SEGUIMIENTO/SEGUIMIENTO sigue «En seguimiento»; uno que
+ * antes salía «En seguimiento» solo por tener seguimientos escritos ahora es
+ * «Abierto» hasta que alguien lo marque.
  * @param {any} f
  * @returns {'abierto'|'seguimiento'|'cerrado'}
  */
 export function estadoVisible(f) {
   if (!estaAbierto(f)) return 'cerrado';
+  if (f && f.enSeguimiento === true) return 'seguimiento';
   const e = estadoHallazgoNorm(f);
-  if (e === 'EN_SEGUIMIENTO' || e === 'SEGUIMIENTO' || e === 'EN SEGUIMIENTO') return 'seguimiento';
-  const segs = Array.isArray(f && f.seguimientos) ? f.seguimientos : [];
-  return segs.some((s) => s && !s.auto && String(s.nota || '').trim()) ? 'seguimiento' : 'abierto';
+  return e === 'EN_SEGUIMIENTO' || e === 'SEGUIMIENTO' || e === 'EN SEGUIMIENTO' ? 'seguimiento' : 'abierto';
 }
 
 export const ESTADO_META = Object.freeze({

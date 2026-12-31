@@ -154,6 +154,14 @@ declare namespace Moncon {
     fechaDeteccion?: FechaIso;
     fechaResuelto?: FechaIso;
     proximoSeg?: FechaIso;
+    /** Frecuencia de control en días (1–365); también va a Control de Ciclos. */
+    freqDias?: number;
+    /** «En seguimiento» marcado a mano en el formulario (estado sigue ACTIVO). */
+    enSeguimiento?: boolean;
+    /** Primer control del plan de seguimiento (opcional). */
+    seguimientoInicio?: FechaIso;
+    /** Fechas puntuales de control del plan (opcional, ordenadas, máx. 24). */
+    seguimientoFechas?: FechaIso[];
     descripcion?: string;
     analisisTecnico?: string;
     pancha?: Record<string, any>;
