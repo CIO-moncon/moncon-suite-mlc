@@ -35,6 +35,7 @@
     "js/hallazgos-vista.js",
     "js/historial-contador-core.js",
     "js/limites-equipo-core.js",
+    "js/mediciones-tag-graficos-core.js",
     "js/import-actualizacion-core.js",
     "js/import-incremental-core.js",
     "js/informe-gestion-core.js",

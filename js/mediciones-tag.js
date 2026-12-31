@@ -24,6 +24,15 @@ import {
   fechaOrdenIso,
   fusionarMedicionTag
 } from './import-actualizacion-core.js?v=2026-12-30v1';
+import {
+  parseNumTag,
+  clasificarTipoColumnaTag,
+  normalizarSeccionesRegistro,
+  contarValoresNumericosRegistro,
+  elegirMetricaConDatos,
+  listarOpcionesPuntoGrafico,
+  construirDatosGraficoTag
+} from './mediciones-tag-graficos-core.js?v=2026-12-31v1';
 import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 
@@ -128,21 +137,7 @@ function formatDisplayDate(ymd) {
 }
 
 function parseNum(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 10000) / 10000 : null;
-  let s = String(v).trim();
-  if (!s || /^(s\/m|s\/d|-|n\/a|n\/d|nd|sinreg|\?)$/i.test(s)) return null;
-  s = s.replace(/\s*(mm\/s|°\s*c|c|ge|cf\+?)\s*$/i, '').trim();
-  s = s.replace(/(?<=\d)\s+(?=\d{3}\b)/g, '');
-  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) {
-    s = s.replace(/\./g, '').replace(',', '.');
-  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
-    s = s.replace(/,/g, '');
-  } else if (/^-?\d+,\d+$/.test(s)) {
-    s = s.replace(',', '.');
-  }
-  const n = Number(s);
-  return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null;
+  return parseNumTag(v);
 }
 
 function evalMetric(type, val, groupKey = 'G2') {
@@ -226,57 +221,8 @@ function buildDefaultSections() {
 
 function ensureSections(rec) {
   if (!rec) return;
-  if (Array.isArray(rec.sections) && rec.sections.length) return;
-
-  const sections = [];
-  if (Array.isArray(rec.pulleys) && rec.pulleys.length) {
-    sections.push({
-      id: 'sec-pulleys',
-      title: 'Registro vibraciones y temperaturas — pulleys / descansos',
-      columns: [
-        { key: 'item', group: '', label: 'N°', type: 'text', width: 'w-12' },
-        { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
-        { key: 'laVib', group: 'L/A (Der)', label: 'mm/s', type: 'vib' },
-        { key: 'laTemp', group: 'L/A (Der)', label: '°C', type: 'temp' },
-        { key: 'laCf', group: 'L/A (Der)', label: 'CF+', type: 'cf' },
-        { key: 'lbVib', group: 'L/B (Izq)', label: 'mm/s', type: 'vib' },
-        { key: 'lbTemp', group: 'L/B (Izq)', label: '°C', type: 'temp' },
-        { key: 'lbCf', group: 'L/B (Izq)', label: 'CF+', type: 'cf' },
-        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
-        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
-      ],
-      rows: rec.pulleys.map((p, idx) => ({
-        item: String(p.item ?? idx + 1),
-        elemento: p.elemento || '',
-        laVib: p.laVib ?? '', laTemp: p.laTemp ?? '', laCf: p.laCf ?? '',
-        lbVib: p.lbVib ?? '', lbTemp: p.lbTemp ?? '', lbCf: p.lbCf ?? '',
-        aviso: p.aviso || '', obs: p.obs || ''
-      }))
-    });
-  }
-  if (Array.isArray(rec.points) && rec.points.length) {
-    sections.push({
-      id: 'sec-points',
-      title: 'Registro por puntos — motor y reductor',
-      columns: [
-        { key: 'componente', group: '', label: 'Componente', type: 'text' },
-        { key: 'punto', group: '', label: 'Punto', type: 'text' },
-        { key: 'vib', group: '', label: 'Valor global (mm/s)', type: 'vib' },
-        { key: 'temp', group: '', label: 'Temperatura (°C)', type: 'temp' },
-        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
-        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
-      ],
-      rows: rec.points.map((pt) => ({
-        componente: pt.componente || '',
-        punto: pt.punto || '',
-        vib: pt.vib ?? '',
-        temp: pt.temp ?? '',
-        aviso: pt.aviso || '',
-        obs: pt.obs || ''
-      }))
-    });
-  }
-  rec.sections = sections.length ? sections : buildDefaultSections();
+  const normalizadas = normalizarSeccionesRegistro(rec);
+  rec.sections = normalizadas.length ? normalizadas : buildDefaultSections();
 }
 
 function getRowIdentity(sec, row, idx) {
@@ -776,7 +722,7 @@ const CHART_PALETTE = [
 function populateChartPointSelector() {
   const sel = $('mtChartPoint');
   if (!sel || !activeRecord) return;
-  ensureSections(activeRecord);
+  const metric = $('mtChartMetric').value || 'vib';
   const prevChoice = sel.value;
   sel.innerHTML = '';
 
@@ -785,30 +731,12 @@ function populateChartPointSelector() {
   autoOpt.textContent = '★ Puntos con variaciones vs. medición anterior (multi-línea)';
   sel.appendChild(autoOpt);
 
-  (activeRecord.sections || []).forEach((sec, sIdx) => {
-    const groups = new Set();
-    (sec.columns || []).forEach((c) => {
-      if (c.type === 'vib' || c.type === 'temp' || c.type === 'cf') {
-        groups.add(c.group || '');
-      }
-    });
-    const groupList = Array.from(groups);
-    (sec.rows || []).forEach((row, rIdx) => {
-      const label = getRowIdentity(sec, row, rIdx);
-      if (groupList.length <= 1) {
-        const opt = document.createElement('option');
-        opt.value = `SEC::${sIdx}::${rIdx}::${groupList[0] || ''}`;
-        opt.textContent = `${label}`;
-        sel.appendChild(opt);
-      } else {
-        groupList.forEach((grp) => {
-          const opt = document.createElement('option');
-          opt.value = `SEC::${sIdx}::${rIdx}::${grp}`;
-          opt.textContent = grp ? `${label} — ${grp}` : label;
-          sel.appendChild(opt);
-        });
-      }
-    });
+  const opciones = listarOpcionesPuntoGrafico({ historyList, activeRecord, metric });
+  opciones.forEach((op) => {
+    const opt = document.createElement('option');
+    opt.value = op.key;
+    opt.textContent = op.label;
+    sel.appendChild(opt);
   });
 
   if (prevChoice && Array.from(sel.options).some((o) => o.value === prevChoice)) {
@@ -816,16 +744,6 @@ function populateChartPointSelector() {
   } else {
     sel.value = '__changed__';
   }
-}
-
-function extractMetricFromRecord(rec, secTitle, sIdx, targetIdentity, rIdx, metric, grpName) {
-  ensureSections(rec);
-  const sec = (rec.sections || []).find((s) => s.title === secTitle) || (rec.sections || [])[sIdx];
-  if (!sec) return null;
-  const row = (sec.rows || []).find((r, i) => getRowIdentity(sec, r, i).toLowerCase() === targetIdentity) || (sec.rows || [])[rIdx];
-  if (!row) return null;
-  const col = (sec.columns || []).find((c) => c.type === metric && (!grpName || c.group === grpName));
-  return col ? parseNum(row[col.key]) : null;
 }
 
 function renderChart() {
@@ -838,43 +756,32 @@ function renderChart() {
   const g = $('mtGrupoIso').value || 'G2';
   const rules = (SEVERITY_RULES[g] || SEVERITY_RULES.G2)[metric];
 
-  const ordered = [...historyList];
-  if (!ordered.some((r) => r.id === activeRecord.id)) ordered.push(activeRecord);
-  ordered.sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
-
   const chartFrom = ($('mtChartFrom') && $('mtChartFrom').value) || '';
   const chartTo = ($('mtChartTo') && $('mtChartTo').value) || '';
   const rangeLimit = Number(($('mtChartRange') && $('mtChartRange').value) || 0);
 
-  let slice = ordered;
-  if (chartFrom || chartTo) {
-    slice = ordered.filter((r) => {
-      const f = r && r.fecha ? r.fecha : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
-      if (chartFrom && f < chartFrom) return false;
-      if (chartTo && f > chartTo) return false;
-      return true;
-    });
-    if (rangeLimit > 0) slice = slice.slice(-rangeLimit);
-  } else {
-    if (intervencionesCtrl && currentMh) {
-      const listaInt = (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion);
-      const corteVib = cortesReinicioIntervenciones(listaInt, { componente: key !== '__changed__' ? key : '' }).vibraciones;
-      if (corteVib && corteVib.fecha) {
-        const post = slice.filter((r) => r && r.fecha && r.fecha >= corteVib.fecha);
-        if (post.length) slice = post;
-      }
-    }
-    if (rangeLimit > 0) {
-      const activePos = slice.findIndex((r) => r.id === activeRecord.id);
-      const endIdx = activePos >= 0 ? activePos + 1 : slice.length;
-      slice = slice.slice(Math.max(0, endIdx - rangeLimit), endIdx);
-    }
+  let corteFecha = '';
+  if (!chartFrom && !chartTo && intervencionesCtrl && currentMh) {
+    const listaInt = (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion);
+    const puntoEtiqueta = key !== '__changed__'
+      ? ($('mtChartPoint').selectedOptions[0]?.textContent || '')
+      : '';
+    const corteVib = cortesReinicioIntervenciones(listaInt, { componente: puntoEtiqueta }).vibraciones;
+    if (corteVib && corteVib.fecha) corteFecha = corteVib.fecha;
   }
 
-  const labels = slice.map((rec) => {
-    const fTxt = formatDisplayDate(rec.fecha);
-    return `${rec.esLineaBase ? '[BASE] ' : ''}${rec.evento ? `${fTxt} (${rec.evento.slice(0, 14)})` : fTxt}`;
+  const res = construirDatosGraficoTag({
+    historyList,
+    activeRecord,
+    prevRecord,
+    selectedKey: key,
+    metric,
+    rules,
+    chartFrom,
+    chartTo,
+    rangeLimit,
+    corteFecha,
+    formatFecha: formatDisplayDate
   });
 
   const cs = getComputedStyle(document.documentElement);
@@ -886,71 +793,26 @@ function renderChart() {
   const cMuted = cssVar('--mp-text-muted', '#94a3b8');
   const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
 
-  const datasets = [];
-
-  if (key === '__changed__') {
-    ensureSections(activeRecord);
-    const changed = [];
-    const fallbackTop = [];
-
-    (activeRecord.sections || []).forEach((sec, sIdx) => {
-      const metricCols = (sec.columns || []).filter((c) => c.type === metric);
-      (sec.rows || []).forEach((row, rIdx) => {
-        const idLabel = getRowIdentity(sec, row, rIdx);
-        const targetId = idLabel.toLowerCase();
-        let tempActivaPorGrupo = {};
-      function getTempGroupKey(r) {
-        const pt = String(r.punto || r.point || '').trim().toUpperCase();
-        const m = pt.match(/^([A-Z]+\d+)/);
-        if (m) {
-          if (m[1].startsWith('G')) return 'G';
-          return m[1];
-        }
-        return String(r.componente || '').trim().toUpperCase() || '';
-      }
-
-      const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
-
-        metricCols.forEach((col) => {
-          const cur = parseNum(row[col.key]);
-          if (cur === null) return;
-          const fullLabel = col.group ? `${idLabel} — ${col.group}` : idLabel;
-          const ev = evalMetric(metric, cur, g);
-          fallbackTop.push({ secTitle: sec.title, sIdx, targetId, rIdx, grpName: col.group || '', label: fullLabel, cur, diff: 0, score: cur + ev.level * 10 });
-
-          const prev = prevRow ? parseNum(prevRow[col.key]) : null;
-          if (prev !== null && cur !== prev) {
-            const absDiff = Math.abs(cur - prev);
-            const pctDiff = prev !== 0 ? Math.abs((cur - prev) / prev) : absDiff;
-            const diff = Math.round((cur - prev) * 100) / 100;
-            changed.push({
-              secTitle: sec.title,
-              sIdx,
-              targetId,
-              rIdx,
-              grpName: col.group || '',
-              label: fullLabel,
-              diff,
-              score: (absDiff + pctDiff * 5) * (ev.level >= 3 ? 2 : 1)
-            });
-          }
-        });
-      });
-    });
-
-    changed.sort((a, b) => b.score - a.score);
-    let selected = changed.slice(0, 6);
-    if (!selected.length) {
-      fallbackTop.sort((a, b) => b.score - a.score);
-      selected = fallbackTop.slice(0, 4);
+  const emptyNote = $('mtChartEmptyNote');
+  if (emptyNote) {
+    if (res.tieneDatos) {
+      emptyNote.textContent = '';
+      emptyNote.classList.add('hidden');
+      emptyNote.classList.remove('flex');
+    } else {
+      emptyNote.textContent = res.mensajeVacio || 'Sin datos numéricos para graficar.';
+      emptyNote.classList.remove('hidden');
+      emptyNote.classList.add('flex');
     }
+  }
 
-    selected.forEach((item, idx) => {
+  const datasets = [];
+  if (key === '__changed__') {
+    res.series.forEach((s, idx) => {
       const color = CHART_PALETTE[idx % CHART_PALETTE.length];
-      const diffTxt = item.diff > 0 ? ` (▲+${item.diff})` : item.diff < 0 ? ` (▼${item.diff})` : '';
       datasets.push({
-        label: `${item.label}${diffTxt}`,
-        data: slice.map((rec) => extractMetricFromRecord(rec, item.secTitle, item.sIdx, item.targetId, item.rIdx, metric, item.grpName)),
+        label: s.label,
+        data: s.data,
         borderColor: color,
         backgroundColor: 'transparent',
         tension: 0.25,
@@ -960,20 +822,11 @@ function renderChart() {
         borderWidth: 2
       });
     });
-  } else {
-    const [, sIdxStr, rIdxStr, grpName] = key.split('::');
-    const sIdx = Number(sIdxStr);
-    const rIdx = Number(rIdxStr);
-    const activeSec = (activeRecord.sections || [])[sIdx];
-    const activeRow = activeSec && activeSec.rows && activeSec.rows[rIdx];
-    const targetIdentity = activeSec && activeRow ? getRowIdentity(activeSec, activeRow, rIdx).toLowerCase() : '';
-    const values = slice.map((rec) => activeSec
-      ? extractMetricFromRecord(rec, activeSec.title, sIdx, targetIdentity, rIdx, metric, grpName)
-      : null);
-
+  } else if (res.series.length) {
+    const s = res.series[0];
     datasets.push({
-      label: $('mtChartPoint').selectedOptions[0]?.textContent || 'Punto',
-      data: values,
+      label: s.label,
+      data: s.data,
       borderColor: cAccent,
       backgroundColor: cAccentBg,
       tension: 0.25,
@@ -983,11 +836,11 @@ function renderChart() {
     });
   }
 
-  if (rules) {
+  if (res.tieneDatos && rules) {
     datasets.push(
       {
         label: `Límite A1 (${rules.satisf})`,
-        data: labels.map(() => rules.satisf),
+        data: res.labels.map(() => rules.satisf),
         borderColor: cWarn,
         borderDash: [6, 4],
         pointRadius: 0,
@@ -995,7 +848,7 @@ function renderChart() {
       },
       {
         label: `Límite A2 (${rules.insat})`,
-        data: labels.map(() => rules.insat),
+        data: res.labels.map(() => rules.insat),
         borderColor: cCrit,
         borderDash: [6, 4],
         pointRadius: 0,
@@ -1004,10 +857,21 @@ function renderChart() {
     );
   }
 
-  if (trendChart) trendChart.destroy();
+  if (trendChart) {
+    trendChart.destroy();
+    trendChart = null;
+  }
+  const prevInst = window.Chart && typeof window.Chart.getChart === 'function' ? window.Chart.getChart(canvas) : null;
+  if (prevInst) prevInst.destroy();
+
+  if (!res.tieneDatos) {
+    renderCbmDiagBar(canvas, [], rules);
+    return;
+  }
+
   trendChart = new Chart(canvas, {
     type: 'line',
-    data: { labels, datasets },
+    data: { labels: res.labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -1034,7 +898,7 @@ function renderCbmDiagBar(canvas, datasets, rules) {
     host.appendChild(bar);
   }
   const primary = (datasets || []).find((d) => d && Array.isArray(d.data) && !String(d.label || '').startsWith('Límite'));
-  const vals = (primary?.data || []).map(Number).filter(Number.isFinite);
+  const vals = (primary?.data || []).filter((v) => v !== null && v !== undefined).map(Number).filter(Number.isFinite);
   if (vals.length < 4) {
     bar.innerHTML = '';
     return;
@@ -1071,12 +935,19 @@ function loadRecordIntoForm(rec, { editMode = false } = {}) {
   ensureSections(activeRecord);
 
   const idx = historyList.findIndex((r) => r.id === rec.id);
+  const activeFechaIso = fechaOrdenIso(activeRecord.fecha);
   if (activeRecord.esLineaBase) {
     prevRecord = null;
   } else if (idx >= 0) {
-    prevRecord = historyList.slice(idx + 1).find((r) => countNumericValues(r) > 0) || historyList[idx + 1] || null;
+    const posteriores = historyList.slice(idx + 1);
+    prevRecord = posteriores.find((r) => countNumericValues(r) > 0 && (!activeFechaIso || fechaOrdenIso(r.fecha) !== activeFechaIso))
+      || posteriores.find((r) => countNumericValues(r) > 0)
+      || posteriores[0]
+      || null;
   } else {
-    prevRecord = historyList.find((r) => r.id !== rec.id && countNumericValues(r) > 0) || (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null);
+    prevRecord = historyList.find((r) => r.id !== rec.id && countNumericValues(r) > 0 && (!activeFechaIso || fechaOrdenIso(r.fecha) !== activeFechaIso))
+      || historyList.find((r) => r.id !== rec.id && countNumericValues(r) > 0)
+      || (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null);
   }
   if (prevRecord) ensureSections(prevRecord);
 
@@ -1154,18 +1025,7 @@ function refreshHistorySelect() {
 }
 
 function countNumericValues(rec) {
-  if (!rec) return 0;
-  ensureSections(rec);
-  let count = 0;
-  (rec.sections || []).forEach((sec) => {
-    const metricCols = (sec.columns || []).filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
-    (sec.rows || []).forEach((row) => {
-      metricCols.forEach((col) => {
-        if (parseNum(row[col.key]) !== null) count++;
-      });
-    });
-  });
-  return count;
+  return contarValoresNumericosRegistro(rec);
 }
 
 async function selectEquipo(mh, preferredRecordId = '') {
@@ -1175,9 +1035,16 @@ async function selectEquipo(mh, preferredRecordId = '') {
     notify('Escribe el equipo como MH2703 o solo el número (2703).', 'warning');
     return;
   }
+  const cambioEquipo = clean !== currentMh;
   currentMh = clean;
   $('mtEquipoInput').value = clean;
   $('mtEquipoSuggest').classList.add('hidden');
+
+  if (cambioEquipo) {
+    if ($('mtChartFrom')) $('mtChartFrom').value = '';
+    if ($('mtChartTo')) $('mtChartTo').value = '';
+    if ($('mtChartPoint')) $('mtChartPoint').value = '__changed__';
+  }
 
   const act = activosMap[clean];
   if (act && act.area) $('mtArea').value = act.area;
@@ -1186,14 +1053,17 @@ async function selectEquipo(mh, preferredRecordId = '') {
     const snap = await get(ref(db, `${NODE_TAG}/${clean}`));
     if (currentMh !== clean) return; // el usuario ya cambió de equipo
     const raw = snap.val() || {};
-    historyList = Object.values(raw).filter((x) => x && x.id).sort((a, b) => {
-      const fa = fechaOrdenIso(a.fecha);
-      const fb = fechaOrdenIso(b.fecha);
-      if (fa && fb && fa !== fb) return fb.localeCompare(fa);
-      if (fb && !fa) return 1;
-      if (fa && !fb) return -1;
-      return String(b.fecha || '').localeCompare(String(a.fecha || ''));
-    });
+    historyList = Object.entries(raw)
+      .filter(([, x]) => x && typeof x === 'object')
+      .map(([k, x]) => (x.id ? x : { ...x, id: k }))
+      .sort((a, b) => {
+        const fa = fechaOrdenIso(a.fecha);
+        const fb = fechaOrdenIso(b.fecha);
+        if (fa && fb && fa !== fb) return fb.localeCompare(fa);
+        if (fb && !fa) return 1;
+        if (fa && !fb) return -1;
+        return String(b.fecha || '').localeCompare(String(a.fecha || ''));
+      });
   } catch (e) {
     historyList = [];
   }
@@ -1202,7 +1072,11 @@ async function selectEquipo(mh, preferredRecordId = '') {
   if (historyList.length) {
     const preferred = preferredRecordId ? historyList.find((r) => r.id === preferredRecordId) : null;
     const withData = historyList.find((r) => countNumericValues(r) > 0);
-    loadRecordIntoForm(preferred || withData || historyList[0], { editMode: false });
+    const chosen = preferred || withData || historyList[0];
+    if (cambioEquipo && $('mtChartMetric')) {
+      $('mtChartMetric').value = elegirMetricaConDatos(historyList, chosen, $('mtChartMetric').value || 'vib');
+    }
+    loadRecordIntoForm(chosen, { editMode: false });
   } else {
     loadRecordIntoForm(createBlankRecord(clean), { editMode: true });
   }
@@ -1308,13 +1182,7 @@ function sheetToUnmergedGrid(ws) {
 }
 
 function classifyColumnType(groupText, labelText) {
-  const combined = `${groupText} ${labelText}`.toLowerCase();
-  if (/(°\s*c|temp|temperatura)/i.test(combined)) return 'temp';
-  if (/(cf\+|cf\b|cojinete|rodamiento|ge\b|acel)/i.test(combined)) return 'cf';
-  if (/(mm\/s|vib|vibraci[oó]n|vel|valor\s*global|global|rms|\bh\b|\bv\b|\ba\b|horiz|vert|axial)/i.test(combined)) return 'vib';
-  if (/(aviso|sap|estado|severidad|condici[oó]n)/i.test(combined)) return 'aviso';
-  if (/(obs|observaci|comentario|nota)/i.test(combined)) return 'obs';
-  return 'text';
+  return clasificarTipoColumnaTag(groupText, labelText);
 }
 
 function isHeaderKeyword(cellText) {
@@ -2256,7 +2124,10 @@ function initModule() {
   $('mtBtnSave').addEventListener('click', saveCurrentRecord);
   $('mtImportCsv').addEventListener('change', handleCsvImport);
   $('mtChartPoint').addEventListener('change', renderChart);
-  $('mtChartMetric').addEventListener('change', renderChart);
+  $('mtChartMetric').addEventListener('change', () => {
+    populateChartPointSelector();
+    renderChart();
+  });
 async function exportTagPdf() {
   if (!activeRecord || !currentMh) {
     notify('Selecciona o carga un equipo MH antes de generar el PDF.', 'warning');

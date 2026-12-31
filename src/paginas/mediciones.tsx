@@ -161,7 +161,10 @@ function Mediciones() {
               </div>
             }
           />
-          <div className="h-72 w-full"><canvas id="mtTrendChart"></canvas></div>
+          <div className="relative h-72 w-full">
+            <canvas id="mtTrendChart"></canvas>
+            <div id="mtChartEmptyNote" className="pointer-events-none absolute inset-0 hidden items-center justify-center rounded-md bg-gray-50/80 px-4 text-center text-xs font-medium text-gray-600 dark:bg-gray-900/70 dark:text-gray-400"></div>
+          </div>
         </Card>
 
         <div id="mtIntervencionesWrap"></div>
