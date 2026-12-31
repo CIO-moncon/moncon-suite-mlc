@@ -31,8 +31,10 @@ import {
   contarValoresNumericosRegistro,
   elegirMetricaConDatos,
   listarOpcionesPuntoGrafico,
-  construirDatosGraficoTag
-} from './mediciones-tag-graficos-core.js?v=2026-12-31v1';
+  construirDatosGraficoTag,
+  extraerFechaDeTexto,
+  extraerFechaYEtiquetaRegistro
+} from './mediciones-tag-graficos-core.js?v=2026-12-31v2';
 import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 
@@ -975,16 +977,15 @@ function agruparHistorialMediciones(list) {
   const groups = new Map();
   (list || []).forEach((r) => {
     if (!r || !r.id) return;
-    const rawFecha = String(r.fecha || '').trim();
-    const mCl = rawFecha.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-    const fecha = mCl ? `${mCl[3]}-${mCl[2]}-${mCl[1]}` : rawFecha;
+    const { fechaIso: recFechaIso, etiquetaSinFecha } = extraerFechaYEtiquetaRegistro(r);
+    const fecha = recFechaIso || String(r.fecha || '').trim();
     const programa = String(r.programa || '').trim().toUpperCase();
     const om = String(r.om || '').trim();
     const numericCount = countNumericValues(r);
     // Filtrar filas completamente vacías (sin valores numéricos ni OM)
     if (numericCount === 0 && !om) return;
 
-    const key = `${fecha}|${programa}|${om}`;
+    const key = `${fecha || etiquetaSinFecha}|${programa}|${om}`;
     const existing = groups.get(key);
     if (!existing) {
       groups.set(key, {
@@ -1016,7 +1017,9 @@ function refreshHistorySelect() {
     const opt = document.createElement('option');
     opt.value = r.id;
     const suffix = totalItems > 1 ? ` (${totalItems} puntos)` : '';
-    opt.textContent = `${r.fecha || 'Sin fecha'} · PMS ${r.programa || '—'} · OM ${r.om || '—'}${r.evento ? ' · ' + r.evento : ''}${suffix}`;
+    const { fechaIso, etiquetaSinFecha } = extraerFechaYEtiquetaRegistro(r);
+    const fechaTxt = fechaIso ? formatDisplayDate(fechaIso) : (etiquetaSinFecha || 'Sin fecha');
+    opt.textContent = `${fechaTxt} · PMS ${r.programa || '—'} · OM ${r.om || '—'}${r.evento ? ' · ' + r.evento : ''}${suffix}`;
     sel.appendChild(opt);
   });
   if (activeRecord && Array.from(sel.options).some((o) => o.value === activeRecord.id)) {
@@ -1057,8 +1060,8 @@ async function selectEquipo(mh, preferredRecordId = '') {
       .filter(([, x]) => x && typeof x === 'object')
       .map(([k, x]) => (x.id ? x : { ...x, id: k }))
       .sort((a, b) => {
-        const fa = fechaOrdenIso(a.fecha);
-        const fb = fechaOrdenIso(b.fecha);
+        const fa = fechaOrdenIso(a.fecha) || extraerFechaYEtiquetaRegistro(a).fechaIso;
+        const fb = fechaOrdenIso(b.fecha) || extraerFechaYEtiquetaRegistro(b).fechaIso;
         if (fa && fb && fa !== fb) return fb.localeCompare(fa);
         if (fb && !fa) return 1;
         if (fa && !fb) return -1;
@@ -1233,7 +1236,8 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
   let detectedMh = fallbackMh || '';
   const fechaDeHoja = (() => {
     const cand = normalizarFechaFlexible(sheetName);
-    return /^\d{4}-\d{2}-\d{2}$/.test(cand) ? cand : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cand)) return cand;
+    return extraerFechaDeTexto(sheetName);
   })();
 
   const pushCur = () => {
@@ -1293,11 +1297,24 @@ function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
       if (!cur || cur.sections.length > 0) startNewBlock();
       const fIdx = strRow.findIndex((c) => /Fecha(\s+Medici[oó]n)?/i.test(c));
       if (fIdx >= 0) {
-        const rawF = nextNonEmpty(row, fIdx, 4);
-        if (rawF) {
-          cur.fecha = normalizeExcelDate(rawF);
+        const rawF = nextNonEmpty(row, fIdx, 8);
+        let parsedF = rawF ? normalizeExcelDate(rawF) : '';
+        let origF = rawF;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(parsedF)) {
+          const celdaF = String(strRow[fIdx] || '');
+          const mDespuesDosPuntos = celdaF.match(/:\s*(.+)$/);
+          if (mDespuesDosPuntos) {
+            const emb = extraerFechaDeTexto(mDespuesDosPuntos[1]);
+            if (emb) {
+              parsedF = emb;
+              origF = mDespuesDosPuntos[1].trim();
+            }
+          }
+        }
+        if (parsedF) {
+          cur.fecha = parsedF;
           // Antes el serial quedaba tal cual en la llave: se recuerda para no duplicar lo ya importado.
-          if (String(rawF).trim() !== cur.fecha) cur._fechaOriginal = String(rawF).trim();
+          if (origF && String(origF).trim() !== cur.fecha) cur._fechaOriginal = String(origF).trim();
         }
       }
       const pIdx = strRow.findIndex((c) => /Programa|PMS/i.test(c));

@@ -17,7 +17,9 @@ import {
   contarValoresNumericosRegistro,
   elegirMetricaConDatos,
   listarOpcionesPuntoGrafico,
-  construirDatosGraficoTag
+  construirDatosGraficoTag,
+  extraerFechaDeTexto,
+  extraerFechaYEtiquetaRegistro
 } from '../js/mediciones-tag-graficos-core.js';
 
 test('1. Cabecera 3 filas de pulleys: separa L/D y L/I y filtra solo la métrica activa', () => {
@@ -340,4 +342,130 @@ test('9. parseNumTag limpia ºC, mm/s RMS, mm/seg, comas chilenas y NBSP', () =>
   assert.equal(parseNumTag('S/M'), null);
   assert.equal(parseNumTag('—'), null);
   assert.equal(parseNumTag(''), null);
+});
+
+test('10. MH2714: 1 registro fechado (23-12-26) + 15 sin fecha muestra 10 puntos y deja 23-12-26 al final', () => {
+  const mk = (id, fecha, val) => ({
+    id,
+    fecha,
+    sections: [{
+      title: 'Registro por Puntos',
+      columns: [
+        { key: 'c', group: '', label: 'Componente', type: 'text' },
+        { key: 'p', group: '', label: 'Punto', type: 'text' },
+        { key: 'v', group: '', label: 'Valor Global mm/s', type: 'vib' }
+      ],
+      rows: [{ c: 'Reductor', p: 'G1V', v: val }]
+    }]
+  });
+
+  const recFechado = mk('r_reciente', '2026-12-23', '3.9');
+  const sinFecha = Array.from({ length: 15 }, (_, i) => mk(`sf_${i}`, '', String((1 + i * 0.1).toFixed(1))));
+  const hist = [recFechado, ...sinFecha];
+
+  const g10 = construirDatosGraficoTag({
+    historyList: hist,
+    activeRecord: recFechado,
+    selectedKey: '__changed__',
+    metric: 'vib',
+    rangeLimit: 10,
+    formatFecha: (f) => `${f.slice(8, 10)}-${f.slice(5, 7)}-${f.slice(2, 4)}`
+  });
+  assert.equal(g10.tieneDatos, true);
+  assert.equal(g10.totalFechas, 10);
+  assert.equal(g10.labels[9], '23-12-26');
+  assert.equal(g10.series[0].data[9], 3.9);
+
+  const gAll = construirDatosGraficoTag({
+    historyList: hist,
+    activeRecord: recFechado,
+    selectedKey: '__changed__',
+    metric: 'vib',
+    rangeLimit: 0,
+    formatFecha: (f) => `${f.slice(8, 10)}-${f.slice(5, 7)}-${f.slice(2, 4)}`
+  });
+  assert.equal(gAll.totalFechas, 16);
+  assert.equal(gAll.labels[15], '23-12-26');
+});
+
+test('11. Columna Punto/Componente bajo grupo "VIBRACIONES" sigue siendo text y se une entre fechas', () => {
+  assert.equal(clasificarTipoColumnaTag('VIBRACIONES', 'Punto'), 'text');
+  assert.equal(clasificarTipoColumnaTag('VIBRACIONES (mm/s)', 'Componente'), 'text');
+  assert.equal(clasificarTipoColumnaTag('Vibraciones', 'Elemento'), 'text');
+
+  // Incluso si en RTDB venía mal guardada como 'vib' con valores texto
+  const rows = [
+    { c: 'Reductor', p: 'G1V', v: '3.9' },
+    { c: 'Motor', p: 'M2V', v: '4.2' }
+  ];
+  assert.equal(inferirTipoColumnaEfectivo({ key: 'p', group: 'VIBRACIONES', label: 'Punto', type: 'vib' }, rows), 'text');
+  assert.equal(inferirTipoColumnaEfectivo({ key: 'c', group: 'VIBRACIONES', label: 'Componente', type: 'vib' }, rows), 'text');
+
+  const r1 = {
+    id: 'h1',
+    fecha: '2026-11-23',
+    sections: [{
+      title: 'Registro por Puntos',
+      columns: [
+        { key: 'c', group: '', label: 'Componente', type: 'text' },
+        { key: 'p', group: '', label: 'Punto', type: 'text' },
+        { key: 'v', group: '', label: 'Valor Global mm/s', type: 'vib' }
+      ],
+      rows: [
+        { c: 'Reductor', p: 'G1V', v: '1.2' },
+        { c: 'Motor', p: 'M2V', v: '1.8' }
+      ]
+    }]
+  };
+  const r2 = {
+    id: 'h2',
+    fecha: '2026-12-23',
+    sections: [{
+      title: 'Registro por Puntos',
+      columns: [
+        { key: 'c', group: 'VIBRACIONES', label: 'Componente', type: 'vib' },
+        { key: 'p', group: 'VIBRACIONES', label: 'Punto', type: 'vib' },
+        { key: 'v', group: 'VIBRACIONES', label: 'Valor Global mm/s', type: 'vib' }
+      ],
+      rows: [
+        { c: 'Reductor', p: 'G1V', v: '3.9' },
+        { c: 'Motor', p: 'M2V', v: '4.2' }
+      ]
+    }]
+  };
+
+  const g = construirDatosGraficoTag({ historyList: [r2, r1], activeRecord: r2, selectedKey: '__changed__', metric: 'vib' });
+  assert.equal(g.tieneDatos, true);
+  assert.equal(g.totalFechas, 2);
+  assert.deepEqual(g.series.find((s) => s.label.includes('G1V')).data, [1.2, 3.9]);
+  assert.deepEqual(g.series.find((s) => s.label.includes('M2V')).data, [1.8, 4.2]);
+});
+
+test('12. extraerFechaYEtiquetaRegistro recupera fechas de sec.title, id y formatos con _, y etiqueta eje X', () => {
+  assert.equal(extraerFechaDeTexto('Registro por Puntos (15-08-25)'), '2025-08-15');
+  assert.equal(extraerFechaDeTexto('Registro por Puntos (15_08_2025)'), '2025-08-15');
+  assert.equal(extraerFechaDeTexto('Registro por Puntos (AGO 25)'), '2025-08-01');
+  assert.equal(extraerFechaDeTexto('IMP_MH2714_2025-08-15_31730'), '2025-08-15');
+  assert.equal(extraerFechaDeTexto('IMP_MH2714_45884_abc'), '2025-08-15');
+
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'x1', fecha: '', sections: [{ title: 'Registro por Puntos (15-08-25)' }] }),
+    { fechaIso: '2025-08-15', etiquetaSinFecha: '' }
+  );
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'IMP_MH2714_2025-08-15_abc', fecha: '' }),
+    { fechaIso: '2025-08-15', etiquetaSinFecha: '' }
+  );
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'x2', fecha: '', programa: '42' }),
+    { fechaIso: '', etiquetaSinFecha: 'PMS 42' }
+  );
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'x3', fecha: '', om: '31737680' }),
+    { fechaIso: '', etiquetaSinFecha: 'OM 31737680' }
+  );
+  assert.deepEqual(
+    extraerFechaYEtiquetaRegistro({ id: 'x4', fecha: '', sections: [{ title: 'Registro (Hoja B)' }] }),
+    { fechaIso: '', etiquetaSinFecha: 'Hoja B' }
+  );
 });

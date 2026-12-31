@@ -14,7 +14,8 @@
 //   la última medición o en la métrica activa.
 // ============================================================================
 
-import { fechaOrdenIso } from './import-actualizacion-core.js?v=2026-12-30v1';
+import { fechaOrdenIso, normalizarFechaFlexible } from './import-actualizacion-core.js?v=2026-12-30v1';
+import { serialExcelAIso } from './fechas-excel.js?v=2026-12-26by';
 
 /** @typedef {'vib' | 'temp' | 'cf' | 'aviso' | 'obs' | 'text'} TipoColumnaTag */
 
@@ -27,10 +28,159 @@ const RE_COJINETE = /(?:cojinete|rodamiento)/i;
 const RE_AVISO = /(?:aviso|\bsap\b|severidad)/i;
 const RE_OBS = /(?:\bobs\b|observaci|comentario|\bnota)/i;
 const RE_EJE_LABEL = /^(?:(?:l\s*\/\s*[abdi]|lado\s*[abdi]|m\d*|g\d*|p\d*|d\d*)\s*[-_ ]?)?(?:\d+\s*)?(?:h|v|a|horiz(?:ontal)?|vert(?:ical)?|axial|radial)$/i;
-const RE_ID_TEXTO = /^(?:n°|nro|#|items?|id|c[oó]d(?:igo)?|[aá]rea|equipo|tag|mh|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|om|pms|rpm|rodamiento|cojinete|modelo|serie|marca|fecha|hora|observaci|nota|aviso|sap|estado|severidad|tipo|nombre)/i;
+const RE_ID_TEXTO = /^(?:n°|nro|#|items?|id|c[oó]d(?:igo)?|[aá]rea|equipo|tag|mh|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|om|pms|rpm|rodamiento|cojinete|modelo|serie|marca|fecha|hora|observaci|nota|aviso|sap|estado|severidad|tipo|nombre)\b/i;
 const RE_CAND_LECTURA = /^(?:l\s*\/\s*[abdi]\b|lado\b|lectura|medici[oó]n|valor\b|izq|der|libre|acopl|motriz|m[oó]vil|fijo|\d+\s*[hva]\b)/i;
 const RE_NOMBRE_TEXTO_RODAMIENTO = /^(?:rodamiento|cojinete|descanso|elemento|componente|modelo|serie|tipo)$/i;
 const RE_ESTADO_TEXTO = /(?:estado|condici[oó]n)/i;
+
+/** @type {Record<string, number>} */
+const MESES_FECHA = {
+  ene: 1, enero: 1, jan: 1, january: 1,
+  feb: 2, febrero: 2, february: 2,
+  mar: 3, marzo: 3, march: 3,
+  abr: 4, abril: 4, apr: 4, april: 4,
+  may: 5, mayo: 5,
+  jun: 6, junio: 6, june: 6,
+  jul: 7, julio: 7, july: 7,
+  ago: 8, agosto: 8, aug: 8, august: 8,
+  sep: 9, sept: 9, septiembre: 9, september: 9,
+  oct: 10, octubre: 10, october: 10,
+  nov: 11, noviembre: 11, november: 11,
+  dic: 12, diciembre: 12, dec: 12, december: 12
+};
+
+/**
+ * Extrae una fecha ISO `YYYY-MM-DD` desde un valor directo o embebido en texto libre
+ * (`15_08_2025`, `2025.08.15`, `15 ago 25`, `ago 2025`, `IMP_MH2714_45884_...`, etc.).
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function extraerFechaDeTexto(raw) {
+  if (raw === null || raw === undefined) return '';
+  const directo = fechaOrdenIso(raw);
+  if (directo) return directo;
+
+  const s = String(raw).replace(/[\u00a0\u200b\ufeff]/g, ' ').trim();
+  if (!s) return '';
+
+  // 1) Fecha ISO embebida con -, /, . o _ (ej. 2025-08-15, 2025_08_15, 2025.08.15)
+  const mIso = s.match(/(?:^|[^0-9])(\d{4})[-/._\s](\d{1,2})[-/._\s](\d{1,2})(?=$|[^0-9])/);
+  if (mIso) {
+    const iso = fechaOrdenIso(`${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`);
+    if (iso) return iso;
+  }
+
+  // 2) DD-MM-YYYY / DD_MM_YY / DD.MM.YY / DD MM YYYY
+  const mDmy = s.match(/(?:^|[^0-9])(\d{1,2})[-/._\s](\d{1,2})[-/._\s](\d{2}|\d{4})(?=$|[^0-9])/);
+  if (mDmy) {
+    const yStr = mDmy[3].length === 2 ? `20${mDmy[3]}` : mDmy[3];
+    const y = Number(yStr);
+    if (y >= 2000 && y <= 2100) {
+      const iso = fechaOrdenIso(`${mDmy[1].padStart(2, '0')}-${mDmy[2].padStart(2, '0')}-${yStr}`);
+      if (iso) return iso;
+    }
+  }
+
+  // 3) DD mes YY(YY) (ej. "15 ago 2025", "03-dic-25")
+  const mDiaMes = s.match(/(?:^|[^a-zA-Z0-9])(\d{1,2})[-/._\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2}|\d{4})(?=$|[^0-9])/i);
+  if (mDiaMes) {
+    const mm = MESES_FECHA[mDiaMes[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    if (mm) {
+      const yStr = mDiaMes[3].length === 2 ? `20${mDiaMes[3]}` : mDiaMes[3];
+      const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-${mDiaMes[1].padStart(2, '0')}`);
+      if (iso) return iso;
+    }
+  }
+
+  // 4) Mes YY(YY) (ej. "ago 2025", "AGO_25", "dic-25")
+  const mMesAnio = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2}|\d{4})(?=$|[^0-9])/i);
+  if (mMesAnio) {
+    const mm = MESES_FECHA[mMesAnio[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    if (mm) {
+      const yStr = mMesAnio[2].length === 2 ? `20${mMesAnio[2]}` : mMesAnio[2];
+      const y = Number(yStr);
+      if (y >= 2000 && y <= 2100) {
+        const iso = fechaOrdenIso(`${yStr}-${String(mm).padStart(2, '0')}-01`);
+        if (iso) return iso;
+      }
+    }
+  }
+
+  // 5) Serial Excel de 5 dígitos entre separadores (40000..60000 ≈ 2009..2064)
+  const mSerial = s.match(/(?:^|[^0-9])([45]\d{4})(?:\.\d+)?(?=$|[^0-9])/);
+  if (mSerial) {
+    const n = Number(mSerial[1]);
+    if (Number.isFinite(n) && n >= 40000 && n <= 60000) {
+      const iso = serialExcelAIso(n);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+    }
+  }
+
+  // Último intento con normalizarFechaFlexible sobre texto limpio sin prefijo "Fecha:"
+  const sinPrefijo = s.replace(/^fecha(?:\s+medici[oó]n)?\s*[:=-]\s*/i, '').trim();
+  if (sinPrefijo !== s) {
+    const norm = normalizarFechaFlexible(sinPrefijo);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) return norm;
+  }
+
+  return '';
+}
+
+/**
+ * Extrae `fechaIso` (recuperándola de `fecha`, `id` o títulos de sección) y una
+ * etiqueta legible para el eje X cuando no existe fecha calendario válida.
+ * @param {Record<string, any> | null | undefined} rec
+ * @returns {{ fechaIso: string, etiquetaSinFecha: string }}
+ */
+export function extraerFechaYEtiquetaRegistro(rec) {
+  if (!rec || typeof rec !== 'object') {
+    return { fechaIso: '', etiquetaSinFecha: 'Sin fecha' };
+  }
+
+  const camposFecha = [rec.fecha, rec.date, rec.fechaMedicion, rec.fechaIso];
+  for (const val of camposFecha) {
+    const iso = extraerFechaDeTexto(val);
+    if (iso) return { fechaIso: iso, etiquetaSinFecha: '' };
+  }
+
+  if (rec.id) {
+    const isoId = extraerFechaDeTexto(rec.id);
+    if (isoId) return { fechaIso: isoId, etiquetaSinFecha: '' };
+  }
+
+  const secs = aListaSeguro(rec.sections).filter((s) => s && typeof s === 'object');
+  let sufijoHoja = '';
+  for (const sec of secs) {
+    const t = String(sec.title || '').trim();
+    if (!t) continue;
+    const isoSec = extraerFechaDeTexto(t);
+    if (isoSec) return { fechaIso: isoSec, etiquetaSinFecha: '' };
+    if (!sufijoHoja) {
+      const mPar = t.match(/\(([^)]+)\)\s*$/);
+      if (mPar && mPar[1].trim() && !/^excel$/i.test(mPar[1].trim())) {
+        sufijoHoja = mPar[1].trim();
+      }
+    }
+  }
+
+  const rawFecha = String(rec.fecha || '').trim();
+  if (rawFecha) return { fechaIso: '', etiquetaSinFecha: rawFecha };
+
+  const prog = String(rec.programa || '').trim();
+  if (prog) {
+    return {
+      fechaIso: '',
+      etiquetaSinFecha: /^pms\b/i.test(prog) ? prog : `PMS ${prog}`
+    };
+  }
+
+  const om = String(rec.om || '').trim();
+  if (om) return { fechaIso: '', etiquetaSinFecha: `OM ${om}` };
+
+  if (sufijoHoja) return { fechaIso: '', etiquetaSinFecha: sufijoHoja };
+
+  return { fechaIso: '', etiquetaSinFecha: 'Sin fecha' };
+}
 
 /**
  * Normaliza un texto para comparación: sin tildes, minúsculas y espacios simples.
@@ -124,6 +274,14 @@ export function clasificarTipoColumnaTag(groupText, labelText) {
   const l = String(labelText ?? '').replace(/[\u00a0\u200b\ufeff]/g, ' ').trim();
   const combined = `${g} ${l}`.trim();
 
+  // 0) Columnas de texto identificador (ej. "Punto", "Componente", "Elemento")
+  // bajo un grupo como "VIBRACIONES" NUNCA deben clasificarse como métrica.
+  if (l && RE_ID_TEXTO.test(l) && !RE_UNIDAD_TEMP.test(l) && !RE_UNIDAD_VIB.test(l) && !RE_UNIDAD_CF.test(l)) {
+    if (RE_AVISO.test(l)) return 'aviso';
+    if (RE_OBS.test(l)) return 'obs';
+    return 'text';
+  }
+
   // 1) Unidad explícita en la etiqueta de la columna (siempre gana)
   if (l) {
     if (RE_UNIDAD_TEMP.test(l)) return 'temp';
@@ -206,6 +364,11 @@ export function inferirTipoColumnaEfectivo(col, rows = []) {
   const stats = key && Array.isArray(rows) && rows.length ? estadisticasColumna(rows, key) : null;
 
   if (orig === 'vib' || orig === 'temp' || orig === 'cf') {
+    // Si es columna identificadora (Punto/Componente/Elemento…) sin unidad explícita y con texto real → text
+    if (lbl && RE_ID_TEXTO.test(lbl) && !RE_UNIDAD_TEMP.test(lbl) && !RE_UNIDAD_VIB.test(lbl) && !RE_UNIDAD_CF.test(lbl)
+      && stats && stats.totalConDato > 0 && stats.ratio < 0.3) {
+      return 'text';
+    }
     // Corregir contradicciones explícitas de unidad en label (ej. guardado como cf por "Rodamiento", label = "mm/s")
     if (lbl && RE_UNIDAD_TEMP.test(lbl)) return 'temp';
     if (lbl && RE_UNIDAD_VIB.test(lbl)) return 'vib';
@@ -221,10 +384,9 @@ export function inferirTipoColumnaEfectivo(col, rows = []) {
 
   if (orig === 'aviso' || orig === 'obs') return orig;
 
-  // orig === 'text' o ausente: re-evaluar
+  // orig === 'text' o ausente: re-evaluar (nunca promover si tiene mayormente texto no numérico)
   if (clasif === 'vib' || clasif === 'temp' || clasif === 'cf') {
-    // Evitar confundir una columna de texto llamada "A" o "H" si los datos claramente son texto
-    if (stats && stats.totalConDato >= 2 && stats.ratio < 0.3 && /^[hva]$/i.test(lbl)) {
+    if (stats && stats.totalConDato > 0 && stats.ratio < 0.5) {
       return 'text';
     }
     return clasif;
@@ -800,19 +962,21 @@ export function construirDatosGraficoTag({
   incluir(activeRecord);
 
   // Agrupar por fecha ISO normalizada (excluyendo registros completamente vacíos)
-  /** @type {Map<string, { fechaIso: string, recs: Array<{ rec: Record<string, any>, secs: ReturnType<typeof normalizarSeccionesRegistro> }>, evento: string, esLineaBase: boolean, tieneMetrica: boolean }>} */
+  /** @type {Map<string, { fechaIso: string, etiquetaSinFecha: string, recs: Array<{ rec: Record<string, any>, secs: ReturnType<typeof normalizarSeccionesRegistro> }>, evento: string, esLineaBase: boolean, tieneMetrica: boolean }>} */
   const porFecha = new Map();
-  const activeFechaIso = activeRecord ? fechaOrdenIso(activeRecord.fecha) : '';
+  const activeId = activeRecord && activeRecord.id ? String(activeRecord.id) : '';
+  const activeFechaIso = activeRecord ? extraerFechaYEtiquetaRegistro(activeRecord).fechaIso : '';
 
   todosRaw.forEach((rec) => {
     const secs = normalizarSeccionesRegistro(rec);
     const tieneAlguno = contarValoresNumericosRegistro(rec) > 0;
     if (!tieneAlguno) return;
-    const fIso = fechaOrdenIso(rec.fecha);
+    const { fechaIso: fIso, etiquetaSinFecha } = extraerFechaYEtiquetaRegistro(rec);
     const bucketKey = fIso || `__sinfecha__${String(rec.id || porFecha.size)}`;
     if (!porFecha.has(bucketKey)) {
       porFecha.set(bucketKey, {
         fechaIso: fIso,
+        etiquetaSinFecha,
         recs: [],
         evento: '',
         esLineaBase: false,
@@ -821,16 +985,18 @@ export function construirDatosGraficoTag({
     }
     const b = /** @type {NonNullable<ReturnType<typeof porFecha.get>>} */ (porFecha.get(bucketKey));
     b.recs.push({ rec, secs });
+    if (!b.etiquetaSinFecha && etiquetaSinFecha) b.etiquetaSinFecha = etiquetaSinFecha;
     if (!b.evento && rec.evento) b.evento = String(rec.evento).trim();
     if (rec.esLineaBase) b.esLineaBase = true;
     if (contarValoresNumericosRegistro(rec, metric) > 0) b.tieneMetrica = true;
   });
 
-  // Ordenar cronológicamente ascendente (sin fecha al final)
+  // Ordenar cronológicamente ascendente (sin fecha ANTES de las fechas conocidas,
+  // para que la medición fechada más reciente quede en el extremo derecho).
   let buckets = Array.from(porFecha.values()).sort((a, b) => {
     if (a.fechaIso && b.fechaIso) return a.fechaIso.localeCompare(b.fechaIso);
-    if (a.fechaIso) return -1;
-    if (b.fechaIso) return 1;
+    if (!a.fechaIso && b.fechaIso) return -1;
+    if (a.fechaIso && !b.fechaIso) return 1;
     return 0;
   });
 
@@ -879,10 +1045,23 @@ export function construirDatosGraficoTag({
   }
 
   if (rangeLimit > 0 && buckets.length > rangeLimit) {
-    if (!fromNorm && !toNorm && activeFechaIso) {
-      const pos = buckets.findIndex((b) => b.fechaIso === activeFechaIso);
-      if (pos >= 0) {
-        buckets = buckets.slice(Math.max(0, pos + 1 - rangeLimit), pos + 1);
+    if (!fromNorm && !toNorm) {
+      let activeBucketIdx = -1;
+      if (activeId) {
+        activeBucketIdx = buckets.findIndex((b) => b.recs.some((item) => item.rec && String(item.rec.id || '') === activeId));
+      }
+      if (activeBucketIdx < 0 && activeFechaIso) {
+        activeBucketIdx = buckets.findIndex((b) => b.fechaIso === activeFechaIso);
+      }
+      if (activeBucketIdx >= 0) {
+        if (activeBucketIdx + 1 >= Math.min(rangeLimit, buckets.length)) {
+          buckets = buckets.slice(Math.max(0, activeBucketIdx + 1 - rangeLimit), activeBucketIdx + 1);
+        } else if (activeBucketIdx === 0 && buckets.length > 1) {
+          // Evitar colapsar a 1 solo punto aislado cuando hay más mediciones
+          buckets = buckets.slice(0, Math.min(buckets.length, rangeLimit));
+        } else {
+          buckets = buckets.slice(0, activeBucketIdx + 1);
+        }
       } else {
         buckets = buckets.slice(-rangeLimit);
       }
@@ -892,7 +1071,7 @@ export function construirDatosGraficoTag({
   }
 
   const labels = buckets.map((b) => {
-    const fTxt = formatFecha(b.fechaIso || '');
+    const fTxt = b.fechaIso ? formatFecha(b.fechaIso) : (b.etiquetaSinFecha || 'Sin fecha');
     return `${b.esLineaBase ? '[BASE] ' : ''}${b.evento ? `${fTxt} (${b.evento.slice(0, 14)})` : fTxt}`;
   });
 
