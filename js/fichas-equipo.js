@@ -122,7 +122,7 @@ function pintarFotos(fotos) {
       ${origen ? `<p class="px-2 pt-2 flex items-center gap-1.5 text-[11px] text-[var(--mp-text-muted)]" data-origen-foto="terreno"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i><span>${esc(origen.texto)}</span>${origen.enlace ? `<a href="${esc(origen.enlace)}" class="underline ml-auto">Ver reporte</a>` : ''}</p>` : ''}
       <figcaption class="p-2 flex items-center justify-between gap-2 text-[11px] text-[var(--mp-text-muted)]">
         <span>${f.subidoEn ? new Date(f.subidoEn).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : ''}${f.subidoPor ? ` · ${esc(f.subidoPor)}` : ''}</span>
-        <button type="button" data-ocr="${esc(id)}" data-mandante-hide="1" class="mp-btn py-1 px-2 text-[11px]">Leer placa</button>
+        <button type="button" data-ocr="${esc(id)}" class="mp-btn py-1 px-2 text-[11px]">Leer placa</button>
       </figcaption>
     </figure>`).join('') : '<p class="text-xs text-[var(--mp-text-muted)] col-span-full">Aún no hay fotos de placas.</p>';
 }

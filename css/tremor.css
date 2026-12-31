@@ -128,18 +128,18 @@ html[data-ui="tremor"] .moncon-nav-brand > span { font-size: 0.875rem; font-weig
 html[data-ui="tremor"] .moncon-nav-brand > small { font-size: 0.75rem; color: var(--mp-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="tremor"] .moncon-nav-brand > :is(span, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html[data-ui="tremor"] .moncon-nav-controls, html[data-ui="tremor"] .moncon-nav-actions, html[data-ui="tremor"] #themeToggleSlot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-/* Botones que monta ui.js (Menú, Solo lectura, Vista Mandante) y la sesión (auth.js) → botón secundario Tremor. */
-html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) {
+/* Botones que monta ui.js (Menú, Solo lectura) y la sesión (auth.js) → botón secundario Tremor. */
+html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.75rem;
   border: 1px solid #d1d5db; border-radius: 0.375rem; background: #fff; color: #111827;
   font-size: 0.875rem; font-weight: 500; line-height: 1; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); cursor: pointer; transition: background-color 0.1s;
 }
-html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: #f9fafb; }
-html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { border-color: #1f2937; background: #030712; color: #f9fafb; }
-html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: rgba(17, 24, 39, 0.6); }
-html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle).is-active,
-html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle)[aria-pressed="true"] { border-color: #3b82f6; color: #1d4ed8; background: #eff6ff; }
-html[data-ui="tremor"].dark header :is(#editModeToggle, #mandanteViewToggle)[aria-pressed="true"] { color: #93c5fd; background: rgba(59, 130, 246, 0.14); }
+html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: #f9fafb; }
+html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { border-color: #1f2937; background: #030712; color: #f9fafb; }
+html[data-ui="tremor"].dark header :is(#monconMobileNavBtn, #editModeToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a):hover { background: rgba(17, 24, 39, 0.6); }
+html[data-ui="tremor"] header #editModeToggle.is-active,
+html[data-ui="tremor"] header #editModeToggle[aria-pressed="true"] { border-color: #3b82f6; color: #1d4ed8; background: #eff6ff; }
+html[data-ui="tremor"].dark header #editModeToggle[aria-pressed="true"] { color: #93c5fd; background: rgba(59, 130, 246, 0.14); }
 html[data-ui="tremor"] #authAccessSlot { display: flex; align-items: center; gap: 0.5rem; color: var(--mp-text-muted); font-size: 0.8125rem; }
 html[data-ui="tremor"] #authAccessSlot :is(span, small, p) { color: var(--mp-text-muted); }
 html[data-ui="tremor"] header #authLogout, html[data-ui="tremor"].dark header #authLogout { color: var(--mp-text); }
@@ -290,8 +290,8 @@ html[data-ui="tremor"] :is(.mp-chip--ok, .mp-chip--caution, .mp-chip--warn, .mp-
   html[data-ui="tremor"] .moncon-topnav { flex-wrap: nowrap; }
   html[data-ui="tremor"] :is(.moncon-nav-controls, .moncon-nav-actions, #themeToggleSlot) { flex-wrap: nowrap; gap: 0.375rem; }
   html[data-ui="tremor"] .moncon-nav-brand { flex: 1 1 auto; }
-  html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, #mandanteViewToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { padding: 0 0.625rem; }
-  html[data-ui="tremor"] header :is(#editModeToggle, #mandanteViewToggle, #authAccessSlot > button, #authAccessSlot a, #authLogout) span {
+  html[data-ui="tremor"] header :is(#monconMobileNavBtn, #editModeToggle, .moncon-nav-actions > button, #authAccessSlot > button, #authAccessSlot a) { padding: 0 0.625rem; }
+  html[data-ui="tremor"] header :is(#editModeToggle, #authAccessSlot > button, #authAccessSlot a, #authLogout) span {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
   html[data-ui="tremor"] .tr-cabecera h1 { font-size: 1rem; }

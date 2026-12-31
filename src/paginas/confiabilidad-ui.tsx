@@ -65,7 +65,7 @@ function Confiabilidad() {
           <select id="confAreaSelect" aria-label="Filtrar por área" className={selectCabecera} defaultValue="TODAS">
             <option value="TODAS">Todas las áreas</option>
           </select>
-          <Button id="btnRoiTarifas" type="button" variant="secondary" data-roles="administrador,analista" data-write-action="1" data-mandante-hide="1"><Ico n="fa-wrench" className="mr-2" /><span>Tarifas USD/h</span></Button>
+          <Button id="btnRoiTarifas" type="button" variant="secondary" data-roles="administrador,analista" data-write-action="1"><Ico n="fa-wrench" className="mr-2" /><span>Tarifas USD/h</span></Button>
           <Button id="btnConfPdf" type="button" variant="primary"><Ico n="fa-file-pdf" className="mr-2" /><span>Informe ROI PDF</span></Button>
         </>}
       />

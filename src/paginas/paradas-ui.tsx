@@ -7,7 +7,7 @@
 // registro de detenciones (moncon_paradas_v1) con su confiabilidad por equipo;
 // escribe en los mismos id y abre/cierra los dos diálogos con la clase hidden.
 // Nueva ventana y las acciones de la tabla conservan data-roles / data-write-action
-// / data-mandante-hide (solo lectura y Vista Mandante).
+// (modo solo lectura).
 // ============================================================================
 import { montarPagina } from '../ui/montar';
 import { BotonCerrar, Cabecera, campo, campoSelect, desplazable, Ico, insigniaNeutra, Modal, Pie, thChica, TituloTarjeta, Volver } from '../ui/comunes';
@@ -45,7 +45,7 @@ function Paradas() {
         subtitulo="Lista maestra de alcance MONCON · Priorización P1/P2/P3 · Certificación As-Found → As-Left ISO 20816"
         insignias={<span className={insigniaNeutra}>Mina Los Colorados</span>}
         acciones={<>
-          <Button id="btnNuevaVentana" type="button" variant="secondary" data-roles="administrador,analista" data-write-action="1" data-mandante-hide="1"><Ico n="fa-plus" className="mr-2" /><span>Nueva ventana</span></Button>
+          <Button id="btnNuevaVentana" type="button" variant="secondary" data-roles="administrador,analista" data-write-action="1"><Ico n="fa-plus" className="mr-2" /><span>Nueva ventana</span></Button>
           <Button id="btnParadaPdf" type="button" variant="primary"><Ico n="fa-file-pdf" className="mr-2" /><span>Lista Maestra PDF</span></Button>
         </>}
       />
@@ -103,7 +103,7 @@ function Paradas() {
               <TableHead>
                 <TableRow>
                   {th('Prioridad')}{th('Equipo')}{th('Área')}{th('Modo de falla / Alcance')}{th('SAP / RUL')}{th('Ventana')}{th('Certificación (As-Found → As-Left)')}
-                  <TableHeaderCell scope="col" className={cx(thChica, 'text-right')} data-mandante-hide="1">Acciones</TableHeaderCell>
+                  <TableHeaderCell scope="col" className={cx(thChica, 'text-right')}>Acciones</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <tbody id="paradaTableBody"></tbody>
@@ -114,7 +114,7 @@ function Paradas() {
         <Card className="overflow-hidden p-0" aria-labelledby="detTitulo" role="region">
           <div className="border-b border-gray-200 px-5 py-4 dark:border-gray-800">
             <TituloTarjeta id="detTitulo" icono="fa-triangle-exclamation" titulo="Detenciones de planta · últimos 90 días"
-              derecha={<Button id="detNuevaBtn" type="button" variant="primary" data-mandante-hide="1" className={botonChico}><Ico n="fa-plus" className="mr-2" /><span>Registrar detención</span></Button>} />
+              derecha={<Button id="detNuevaBtn" type="button" variant="primary" className={botonChico}><Ico n="fa-plus" className="mr-2" /><span>Registrar detención</span></Button>} />
           </div>
           <div className="grid grid-cols-2 gap-3 p-5 lg:grid-cols-4">
             <div><div className="text-xs font-medium text-gray-600 dark:text-gray-400">Imprevistas</div><div id="kpiDetImprevistas" className="mono mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-50">—</div><div id="kpiDetImprevistasSub" className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">de las detenciones</div></div>

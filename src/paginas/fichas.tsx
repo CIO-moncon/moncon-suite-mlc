@@ -62,7 +62,7 @@ function Fichas() {
               titulo="Fotos de placas"
               descripcion={'La foto queda guardada en la ficha. Con "Leer placa" se llenan solos los datos que se reconozcan; revísalos antes de guardar.'}
               derecha={<>
-                <label htmlFor="fichaFotoInput" data-mandante-hide="1" className={cx(buttonVariants({ variant: 'secondary' }), botonChico, 'cursor-pointer')}><Ico n="fa-upload" className="mr-2" /><span>Subir foto de placa</span></label>
+                <label htmlFor="fichaFotoInput" className={cx(buttonVariants({ variant: 'secondary' }), botonChico, 'cursor-pointer')}><Ico n="fa-upload" className="mr-2" /><span>Subir foto de placa</span></label>
                 <input id="fichaFotoInput" type="file" accept="image/*" capture="environment" className="sr-only" />
               </>}
             />
@@ -109,7 +109,7 @@ function Fichas() {
                 id="rodTitulo"
                 icono="fa-circle-dot"
                 titulo="Rodamientos por punto"
-                derecha={<Button id="rodAgregarBtn" type="button" variant="secondary" data-mandante-hide="1" className={botonChico}><Ico n="fa-plus" className="mr-2" /><span>Agregar rodamiento</span></Button>}
+                derecha={<Button id="rodAgregarBtn" type="button" variant="secondary" className={botonChico}><Ico n="fa-plus" className="mr-2" /><span>Agregar rodamiento</span></Button>}
               />
             </div>
             {/* Filas: las escribe js/fichas-equipo.js (inputs por punto y frecuencias NTN) */}
@@ -140,8 +140,8 @@ function Fichas() {
               <div><label htmlFor="limCd" className={etq}>C/D (mm/s)</label><input id="limCd" type="number" step="0.01" min="0" inputMode="decimal" className={cx(chico, 'mono')} /></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button id="limGuardarBtn" type="button" variant="primary" data-mandante-hide="1" className={botonChico}><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar umbrales</span></Button>
-              <Button id="limQuitarBtn" type="button" variant="secondary" data-mandante-hide="1" className={botonChico}><Ico n="fa-rotate-left" className="mr-2" /><span>Volver a la norma</span></Button>
+              <Button id="limGuardarBtn" type="button" variant="primary" className={botonChico}><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar umbrales</span></Button>
+              <Button id="limQuitarBtn" type="button" variant="secondary" className={botonChico}><Ico n="fa-rotate-left" className="mr-2" /><span>Volver a la norma</span></Button>
             </div>
             <p className="text-xs leading-5 text-gray-600 dark:text-gray-400">Solo un Administrador puede cambiarlos; se pide confirmación y el cambio queda en la auditoría. Mandan sobre el grupo y el soporte ISO en el Centro 360°, el dictamen, el RUL y el análisis nocturno. Sin umbrales propios se usa la norma.</p>
           </Card>
@@ -152,7 +152,7 @@ function Fichas() {
               icono="fa-file-pdf"
               titulo="Documentos (data sheet, manual, plano)"
               derecha={<>
-                <label htmlFor="fichaDocInput" data-mandante-hide="1" className={cx(buttonVariants({ variant: 'secondary' }), botonChico, 'cursor-pointer')}><Ico n="fa-upload" className="mr-2" /><span>Subir PDF</span></label>
+                <label htmlFor="fichaDocInput" className={cx(buttonVariants({ variant: 'secondary' }), botonChico, 'cursor-pointer')}><Ico n="fa-upload" className="mr-2" /><span>Subir PDF</span></label>
                 <input id="fichaDocInput" type="file" accept="application/pdf" className="sr-only" />
               </>}
             />
@@ -166,7 +166,7 @@ function Fichas() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p id="fichaActualizado" className="text-xs text-gray-600 dark:text-gray-400"></p>
-              <Button id="fichaGuardarBtn" type="button" variant="primary" data-mandante-hide="1"><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar ficha</span></Button>
+              <Button id="fichaGuardarBtn" type="button" variant="primary"><Ico n="fa-floppy-disk" className="mr-2" /><span>Guardar ficha</span></Button>
             </div>
           </Card>
         </div>

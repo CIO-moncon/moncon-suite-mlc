@@ -59,7 +59,26 @@ test('el script corre antes de pintar y las páginas no traen la apariencia ante
   // ui.js ya no crea el selector de tema antiguo ni el de skins: queda solo #tremorTemaToggle.
   const ui = fs.readFileSync('js/ui.js', 'utf8');
   assert.doesNotMatch(ui, /moncon-modules-skin-toggle|mountThemeToggle|updateThemeToggle|MonconTemaDia|moncon_theme|moncon_skin|btn\.id = 'themeToggle'/);
-  assert.match(ui, /slot\.id = 'themeToggleSlot'/, 'el espacio de Solo lectura / Vista Mandante se conserva');
+  assert.match(ui, /slot\.id = 'themeToggleSlot'/, 'el espacio de Solo lectura se conserva');
+  // Vista Mandante retirada: ni botón ni API; la clave vieja de sessionStorage se borra al cargar.
+  assert.doesNotMatch(ui, /mandanteViewToggle|MandanteView|moncon-mandante-change|mp-mandante-btn/);
+  assert.match(ui, /sessionStorage\.removeItem\('moncon_mandante_view_v1'\)/);
   assert.match(ui, /MonconTemaTremor/, 'MonconUI.setTheme delega en tema-tremor.js');
   assert.match(fs.readFileSync('src/ui/comunes.tsx', 'utf8'), /id="tremorTemaToggle"[\s\S]*aria-pressed/);
+});
+
+test('Vista Mandante retirada: sin botón, sin estilos y sin data-mandante-hide en páginas ni en Tremor', () => {
+  const archivos = [
+    ...fs.readdirSync('.').filter((f) => f.endsWith('.html')),
+    ...fs.readdirSync('js').filter((f) => f.endsWith('.js')).map((f) => `js/${f}`),
+    ...fs.readdirSync('js/tremor').filter((f) => f.endsWith('.js')).map((f) => `js/tremor/${f}`),
+    ...fs.readdirSync('src/paginas').map((f) => `src/paginas/${f}`),
+    'css/tremor.css', 'css/tremor-base.css', 'css/tailwind.min.css'
+  ];
+  for (const f of archivos) {
+    const t = fs.readFileSync(f, 'utf8');
+    assert.doesNotMatch(t, /data-mandante-hide|mandanteViewToggle|mandante-view|MandanteView/, f);
+  }
+  // El resumen ejecutivo para el mandante (Hallazgos / Pancha) es otra función y se queda.
+  assert.match(fs.readFileSync('js/hallazgos.js', 'utf8'), /copiarResumenMandanteHallazgo/);
 });

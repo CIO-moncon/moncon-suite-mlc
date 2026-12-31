@@ -10,6 +10,10 @@
 // skins, #tremorTemaToggle presente, las 4 claves antiguas borradas y las demás
 // claves (portal, ajenas) intactas, MonconUI.toggleTheme() pasa por tema-tremor.js
 // y sin errores de página.
+// Vista Mandante (retirada 2026-12-31): la pestaña trae además
+// sessionStorage.moncon_mandante_view_v1='1'; al cargar no hay #mandanteViewToggle
+// ni clase mandante-view, la clave se borra, ningún elemento lleva
+// data-mandante-hide y en el portal la sección de módulos se ve.
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -54,6 +58,7 @@ for (const pasada of PASADAS) {
           localStorage.setItem('moncon_recorrido_portal_v1', '1');
           localStorage.setItem('moncon_prueba_ajena', 'queda');
           for (const [k, v] of Object.entries(semilla)) localStorage.setItem(k, v);
+          sessionStorage.setItem('moncon_mandante_view_v1', '1');
         }
       } catch (_) {}
     }, [DATOS_PRUEBA, pasada.semilla]);
@@ -84,7 +89,14 @@ for (const pasada of PASADAS) {
         restantes: antiguas.filter((k) => localStorage.getItem(k) !== null),
         portal: localStorage.getItem('moncon_recorrido_portal_v1'),
         ajena: localStorage.getItem('moncon_prueba_ajena'),
-        tremor: localStorage.getItem('moncon_tremor_tema')
+        tremor: localStorage.getItem('moncon_tremor_tema'),
+        mandante: {
+          boton: Boolean(document.getElementById('mandanteViewToggle')),
+          clase: html.classList.contains('mandante-view'),
+          clave: sessionStorage.getItem('moncon_mandante_view_v1'),
+          atributos: document.querySelectorAll('[data-mandante-hide]').length,
+          modulos: (() => { const m = document.querySelector('section[aria-labelledby="trModulosTitulo"]'); return m ? m.getClientRects().length > 0 && getComputedStyle(m).visibility !== 'hidden' : null; })()
+        }
       };
     }, ANTIGUAS);
     const mal = [];
@@ -98,6 +110,10 @@ for (const pasada of PASADAS) {
     if (r.restantes.length) mal.push(`claves antiguas sin borrar: ${r.restantes.join(', ')}`);
     if (r.portal !== '1' || r.ajena !== 'queda') mal.push('se borró una clave que no era de la apariencia anterior');
     if (pasada.esperado === 'dark' && r.tremor !== 'dark') mal.push('se perdió la elección Tremor');
+    if (r.mandante.boton || r.mandante.clase) mal.push('queda la Vista Mandante (botón o clase mandante-view)');
+    if (r.mandante.clave !== null) mal.push('no se borró moncon_mandante_view_v1');
+    if (r.mandante.atributos) mal.push(`${r.mandante.atributos} elemento(s) con data-mandante-hide`);
+    if (pagina === 'index.html' && r.mandante.modulos !== true) mal.push('la sección de módulos del portal no se ve');
     // MonconUI.toggleTheme() (ui.js) delega en tema-tremor.js: cambia .dark, guarda moncon_tremor_tema y no escribe moncon_theme.
     const t = await page.evaluate(() => {
       if (!window.MonconUI || typeof window.MonconUI.toggleTheme !== 'function') return null;

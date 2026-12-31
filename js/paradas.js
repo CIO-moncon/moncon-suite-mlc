@@ -241,7 +241,7 @@ function render() {
           ${certChip}
           ${(it.asFound || it.asLeft) ? `<div class="text-[10px] mono text-[var(--mp-text-muted)] mt-0.5">${esc(it.asFound || '—')} → ${esc(it.asLeft || '—')}</div>` : ''}
         </td>
-        <td class="px-3 py-2.5 text-right whitespace-nowrap" data-mandante-hide="1">
+        <td class="px-3 py-2.5 text-right whitespace-nowrap">
           ${editable ? `
             <div class="inline-flex items-center gap-1">
               <button type="button" data-parada-assign="${esc(it.id)}" class="mp-btn py-1 px-2 text-[10px]" title="Asignar ventana de parada"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>

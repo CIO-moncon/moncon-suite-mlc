@@ -9,7 +9,7 @@ export function Ico({ n, className, regular = false }: { n: string; className?: 
 
 /**
  * Cabecera común. js/ui.js inserta su barra (marca, Menú, Solo lectura, tema,
- * Vista Mandante, Salir) como primer hijo del <div> interior: por eso el
+ * Salir) como primer hijo del <div> interior: por eso el
  * <header class="glass-header"> y su <div> directo deben existir al montar.
  */
 export function Cabecera({ titulo, subtitulo, insignias, acciones, ancho = 'max-w-7xl' }: {

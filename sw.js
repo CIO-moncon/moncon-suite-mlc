@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2026-12-30r130';
+const CACHE_VERSION = 'moncon-suite-v2026-12-31r131';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -18,7 +18,7 @@ const APP_SHELL_URLS = [
   // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)
   './css/fa/fa-brands-400.woff2?v=2026-12-22a',
   './css/fa/fa-regular-400.woff2?v=2026-12-22a',
-  './css/tremor.css?v=2026-12-30t1',
+  './css/tremor.css?v=2026-12-31v1',
   './js/tema-tremor.js?v=2026-12-28b',
   './js/tremor/analisis-aceite-ui.js?v=2026-12-30v2',
   './js/tremor/arbol.js?v=2026-12-27t1',
@@ -26,18 +26,18 @@ const APP_SHELL_URLS = [
   './js/tremor/centro-operaciones-ui.js?v=2026-12-30t1',
   './js/tremor/ciclos-ui.js?v=2026-12-30v2',
   './js/tremor/comunes-D-6FOPeU.js',
-  './js/tremor/confiabilidad-ui.js?v=2026-12-27t1',
+  './js/tremor/confiabilidad-ui.js?v=2026-12-31v1',
   './js/tremor/control-sap-ui.js?v=2026-12-29t1',
   './js/tremor/espectros.js?v=2026-12-27t3',
-  './js/tremor/fichas.js?v=2026-12-27t1',
-  './js/tremor/hallazgos-ui.js?v=2026-12-30v3',
+  './js/tremor/fichas.js?v=2026-12-31v1',
+  './js/tremor/hallazgos-ui.js?v=2026-12-31v1',
   './js/tremor/harneros.js?v=2026-12-27t1',
   './js/tremor/importar-ui.js?v=2026-12-28t1',
   './js/tremor/informes-om-ui.js?v=2026-12-27t1',
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2026-12-30v1',
-  './js/tremor/paradas-ui.js?v=2026-12-27t1',
-  './js/tremor/portal.js?v=2026-12-30v11',
+  './js/tremor/paradas-ui.js?v=2026-12-31v1',
+  './js/tremor/portal.js?v=2026-12-31v1',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -79,7 +79,7 @@ const APP_SHELL_URLS = [
   './js/emergente-registro.js?v=2026-12-30v2',
   './js/espectros-frecuencias.js?v=2026-12-18a',
   './js/espectros-ia.js?v=2026-12-30v4',
-  './js/fichas-equipo.js?v=2026-12-30v4',
+  './js/fichas-equipo.js?v=2026-12-31v1',
   './js/filas-por-tandas.js?v=2026-12-22a',
   './js/firma-inspector.js?v=2026-12-30v1',
   './js/forma-onda-almacen.js?v=2026-12-26a',
@@ -117,7 +117,7 @@ const APP_SHELL_URLS = [
   './js/orbitas.js?v=2026-12-30v3',
   './js/pancha-admin.js?v=2026-12-30v2',
   './js/pancha-propuestas.js?v=2026-12-30v2',
-  './js/paradas.js?v=2026-12-30v5',
+  './js/paradas.js?v=2026-12-31v1',
   './js/pdf-diferido.js?v=2026-12-30v9',
   './js/pdf-fotos.js?v=2026-12-30v1',
   './js/pdf-report.js?v=2026-12-30v9',
@@ -178,7 +178,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-30v2',
   './js/auth.js?v=2026-12-30v1',
-  './js/ui.js?v=2026-12-30v6',
+  './js/ui.js?v=2026-12-31v1',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).

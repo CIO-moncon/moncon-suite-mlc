@@ -463,59 +463,14 @@ function toggleTheme() {
   return setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
 }
 
-const MANDANTE_KEY = 'moncon_mandante_view_v1';
+// La Vista Mandante se retiró (2026-12-31). Si una pestaña aún guarda la clave vieja
+// (sessionStorage moncon_mandante_view_v1 = '1'), se borra y no se oculta nada.
+try { sessionStorage.removeItem('moncon_mandante_view_v1'); } catch (_) {}
 
-function isMandanteView() {
-  try { return sessionStorage.getItem(MANDANTE_KEY) === '1'; } catch (_) { return false; }
-}
-
-function updateMandanteToggle() {
-  const active = isMandanteView();
-  document.documentElement.classList.toggle('mandante-view', active);
-  const btn = document.getElementById('mandanteViewToggle');
-  if (!btn) return;
-  btn.setAttribute('aria-pressed', String(active));
-  btn.title = active
-    ? 'Salir de Vista Mandante (mostrar herramientas de edición y módulos)'
-    : 'Activar Vista Mandante (pantalla ejecutiva limpia para reuniones con CMP)';
-  btn.innerHTML = active
-    ? '<i class="fa-solid fa-eye-slash" aria-hidden="true"></i><span>Salir Mandante</span>'
-    : '<i class="fa-solid fa-tv" aria-hidden="true"></i><span>Vista Mandante</span>';
-  btn.classList.toggle('is-active', active);
-}
-
-function setMandanteView(on) {
-  try { sessionStorage.setItem(MANDANTE_KEY, on ? '1' : '0'); } catch (_) {}
-  if (on && isEditMode()) setEditMode(false);
-  updateMandanteToggle();
-  document.dispatchEvent(new CustomEvent('moncon-mandante-change', { detail: { active: !!on } }));
-  toast(on ? 'Vista Mandante activada (solo lectura ejecutiva).' : 'Vista operativa restaurada.', { type: 'info' });
-  return !!on;
-}
-
-function toggleMandanteView() {
-  return setMandanteView(!isMandanteView());
-}
-
-function mountMandanteToggle() {
-  const slot = document.getElementById('themeToggleSlot');
-  if (!slot) return;
-  if (!document.getElementById('mandanteViewToggle')) {
-    const btn = document.createElement('button');
-    btn.id = 'mandanteViewToggle';
-    btn.type = 'button';
-    btn.className = 'mp-mandante-btn';
-    btn.addEventListener('click', () => toggleMandanteView());
-    slot.appendChild(btn);
-  }
-  updateMandanteToggle();
-}
-
-// #themeToggleSlot aloja Solo lectura / Modo edición y Vista Mandante.
+// #themeToggleSlot aloja Solo lectura / Modo edición.
 function mountSlotControls() {
   if (!sinNavGlobal()) {
     mountEditModeToggle();
-    mountMandanteToggle();
   }
 }
 
@@ -543,7 +498,7 @@ function tagWriteControls(root = document) {
     : root.querySelectorAll(selector);
   nodes.forEach((el) => {
     el.setAttribute('data-moncon-write-checked', '1');
-    if (el.id === 'editModeToggle' || el.id === 'mandanteViewToggle' || el.id === 'paletaComandosBtn' || el.id === 'tremorTemaToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
+    if (el.id === 'editModeToggle' || el.id === 'paletaComandosBtn' || el.id === 'tremorTemaToggle' || el.id === 'tvToggle' || el.id === 'mpFabDockToggle') return;
     if (el.closest('#authGate') || el.closest('#monconConfirmBackdrop')) return;
     if (el.getAttribute('data-write-action') === '1') {
       el.setAttribute('data-moncon-write', '1');
@@ -1178,9 +1133,6 @@ window.MonconUI = {
   isEditMode,
   setEditMode,
   toggleEditMode,
-  isMandanteView,
-  setMandanteView,
-  toggleMandanteView,
   renderShell,
   markActiveNav,
   marcarEdicion,

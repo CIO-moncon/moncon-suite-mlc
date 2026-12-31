@@ -406,7 +406,7 @@ function Portal() {
         <div id="portalSearchSlot"></div>
 
         {/* Módulos */}
-        <section className="space-y-3" data-mandante-hide="1" aria-labelledby="trModulosTitulo">
+        <section className="space-y-3" aria-labelledby="trModulosTitulo">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="trModulosTitulo" className="text-base font-semibold text-gray-900 dark:text-gray-50">Módulos de trabajo</h2>
