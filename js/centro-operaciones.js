@@ -22,7 +22,7 @@ import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, tex
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro } from './centro-360-core.js?v=2026-12-30v5';
 import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervenciones-core.js?v=2026-12-30v3';
-import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2026-12-31m1';
+import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2026-12-31m2';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -1304,6 +1304,9 @@ function evaluateAndRender360(data) {
         intervenciones: (currentData && currentData.intervenciones) || [],
         cortesReinicio: (currentData && currentData.cortesReinicio) || {},
         limites: lim,
+        // Órdenes de Control SAP del equipo: «cambio de aceite» NOTI/CTEC = cambio registrado (solo lectura).
+        sapOrders: (currentData && currentData.sapOrders) || [],
+        mh: (currentData && currentData.mh) || '',
         ahora: ahoraRul
       });
       latestMotores = motores;

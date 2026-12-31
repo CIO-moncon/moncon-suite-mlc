@@ -30,3 +30,15 @@ test('el gráfico marca los cambios detectados sin ocultar la historia', () => {
 test('el marcado Tremor trae la caja de motores', () => {
   for (const id of ['oilMotoresBox', 'oilMotoresEstado', 'oilMotoresChips', 'oilMotoresRazones']) assert.match(tsx, new RegExp(`id="${id}"`));
 });
+
+test('Análisis de aceite lee las OM de Control SAP (solo lectura) y muestra confirmado / detectado y el VG', () => {
+  assert.match(src, /from '\.\/aceite-cambios-sap-core\.js\?v=/);
+  const fn = src.slice(src.indexOf('async function cargarCambiosSap'), src.indexOf('function evaluarMotoresAceite'));
+  assert.match(fn, /get\(query\(ref\(db, NODE_SAP_V2\), orderByChild\('tagEquipo'\), equalTo\(mh\)\)\)/);
+  assert.doesNotMatch(fn, /\b(?:set|update|push|remove)\(ref\(/);
+  const ui = src.slice(src.indexOf('function renderMotoresAceite'), src.indexOf('function renderComponentEvents'));
+  assert.match(ui, /textoCambioAceite\(ult\)/);
+  assert.match(ui, /\(del informe\)/);
+  assert.match(ui, /Nominal estimado por historial/);
+  assert.match(src, /\[CAMBIO OM\]/);
+});

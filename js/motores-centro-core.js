@@ -9,15 +9,18 @@
 //   aceite ISO VG ≥ 100 sin un límite numérico en el Excel).
 // - esSerieBanda: series que no entran al RUL «más es peor» (viscosidad).
 // - evaluarMotoresEquipo: vibración por punto + aceite por componente +
-//   estado combinado, con los textos de las tarjetas y los chips.
+//   estado combinado, con los textos de las tarjetas y los chips. Las órdenes
+//   de Control SAP con «cambio de aceite» (NOTI/CTEC) entran como cambios
+//   registrados: chip «Cambio de aceite confirmado (OM …)» o «detectado».
 // Sin DOM ni Firebase; lo usa js/centro-operaciones.js.
 // ============================================================================
 
 import { evaluarAceite360 } from './centro-360-core.js?v=2026-12-30v5';
-import { evaluarVariableTribologia } from './tribologia-core.js?v=2026-12-30v3';
+import { evaluarVariableTribologia } from './tribologia-core.js?v=2026-12-31v1';
 import { evaluarVibracionGlobal } from './vibracion-global-core.js?v=2026-12-31m1';
-import { evaluarAceiteEquipo, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m1';
+import { evaluarAceiteEquipo, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m2';
 import { estadoCombinado, diasParaManda, textoRulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
+import { cambiosAceiteDesdeSap, textoCambioAceite } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 
 const RE_VISCOSIDAD = /\b(viscosidad|visc)\b|\bcst\b/i;
 const RE_INDICE = /[ií]ndice/i;
@@ -80,13 +83,16 @@ const coma = (n) => String(n).replace('.', ',');
  * @param {Array<any>|Record<string, any>} [o.intervenciones]
  * @param {{vibraciones?:{fecha?:string}|null, aceite?:{fecha?:string}|null}} [o.cortesReinicio]
  * @param {{ab:number, bc:number, cd:number}} o.limites
+ * @param {Array<any>|Record<string, any>} [o.sapOrders]  órdenes de Control SAP del equipo (solo lectura)
+ * @param {string} [o.mh]
  * @param {number} [o.ahora]
  */
-export function evaluarMotoresEquipo({ series, oilComponents = {}, intervenciones = [], cortesReinicio = {}, limites, ahora = Date.now() }) {
+export function evaluarMotoresEquipo({ series, oilComponents = {}, intervenciones = [], cortesReinicio = {}, limites, sapOrders = [], mh = '', ahora = Date.now() }) {
   const cortesVib = cortesReinicio && cortesReinicio.vibraciones && cortesReinicio.vibraciones.fecha ? [ms(cortesReinicio.vibraciones.fecha)] : [];
   const listaInt = Array.isArray(intervenciones) ? intervenciones : Object.values(intervenciones || {});
   const vib = evaluarVibracionGlobal(series || [], { limites, cortesMs: cortesVib.filter(Number.isFinite), ahora });
-  const oil = evaluarAceiteEquipo(oilComponents || {}, { intervenciones: listaInt, ahora });
+  const cambiosSap = cambiosAceiteDesdeSap(sapOrders || [], { mh });
+  const oil = evaluarAceiteEquipo(oilComponents || {}, { intervenciones: listaInt, cambiosSap, ahora });
   const combinado = estadoCombinado({
     vibracion: vib.puntos.length ? { nivel: vib.nivel, rul: vib.rul, razones: vib.razones } : null,
     aceite: oil.componentes.length ? { nivel: oil.nivel, rul: oil.rul, razones: oil.razones } : null
@@ -97,7 +103,9 @@ export function evaluarMotoresEquipo({ series, oilComponents = {}, intervencione
   oil.componentes.forEach((c) => {
     const ult = c.ultimoCambio;
     if (ult && ult.origen === 'detectado') {
-      chips.push({ tono: 'info', texto: `Cambio de aceite detectado · ${c.componente} · ${fechaCl(ult.fecha)}`, titulo: `Confianza ${Math.round(ult.confianza * 100)} %: ${ult.evidencias.join('; ')}. La tendencia y el RUL parten de este ciclo; la historia anterior se conserva.` });
+      chips.push({ tono: 'info', texto: `${textoCambioAceite(ult)} · ${c.componente} · ${fechaCl(ult.fecha)}`, titulo: `Confianza ${Math.round(ult.confianza * 100)} %: ${ult.evidencias.join('; ')}. Sin OM de cambio de aceite en Control SAP a ±7 días. La tendencia y el RUL parten de este ciclo; la historia anterior se conserva.` });
+    } else if (ult && ult.origen === 'registro' && ult.fuente === 'sap') {
+      chips.push({ tono: 'ok', texto: `${textoCambioAceite(ult)} · ${c.componente} · ${fechaCl(ult.fecha)}`, titulo: `${ult.evidencias.join('; ')}. ${ult.quimica ? 'La química también muestra el cambio.' : 'Registrado en Control SAP; la química no lo muestra con claridad.'} La tendencia y el RUL parten de este ciclo.` });
     } else if (ult && ult.origen === 'registro') {
       chips.push({ tono: 'neutral', texto: `Ciclo de aceite desde ${fechaCl(ult.fecha)} · ${c.componente}`, titulo: 'Cambio de aceite registrado.' });
     }
@@ -127,6 +135,7 @@ export function evaluarMotoresEquipo({ series, oilComponents = {}, intervencione
   return {
     vibracion: vib,
     aceite: oil,
+    cambiosSap,
     combinado,
     chips,
     pistas,

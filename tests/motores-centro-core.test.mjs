@@ -95,3 +95,24 @@ test('el Centro 360° usa los motores y muestra la sección con textContent (sin
   const tsx = fs.readFileSync('src/paginas/centro-operaciones-secciones.tsx', 'utf8');
   for (const id of ['coMotoresBox', 'coMotoresEstado', 'coMotoresChips', 'coMotoresRazones']) assert.match(tsx, new RegExp(`id="${id}"`));
 });
+
+test('OM de Control SAP «cambio de aceite» (cierre 3 días tarde): chip «confirmado (OM …)»; relleno no cuenta', () => {
+  const g = componenteAceite({ semilla: 12, falla: true, ciclos: 3, pRegistro: 0, cadenciaDias: 21, factorFalla: 2.2, pRelleno: 0, nombre: 'RE2704' });
+  while (Number(g.comp.samples.at(-1).values.fe) > 92) g.comp.samples.pop();
+  const ahora = Date.parse(`${g.comp.samples.at(-1).fecha}T00:00:00Z`) + 3 * DIA;
+  const fNuevo = g.comp.samples[g.cambiosReales.at(-1)].fecha;
+  const tarde = new Date(Date.parse(`${fNuevo}T00:00:00Z`) + 3 * DIA).toISOString().slice(0, 10);
+  const sapOrders = [
+    { numeroOrden: '31710101', tagEquipo: 'MH2704', estadoSAP: 'CTEC', descripcionTrabajo: 'CAMBIO DE ACEITE REDUCTOR', fechaCierre: tarde },
+    { numeroOrden: '31710102', tagEquipo: 'MH2704', estadoSAP: 'CTEC', descripcionTrabajo: 'RELLENO ACEITE REDUCTOR', fechaCierre: tarde }
+  ];
+  const m = evaluarMotoresEquipo({ series: [], oilComponents: { RE: g.comp }, limites: LIM, ahora, sapOrders, mh: 'MH2704' });
+  assert.equal(m.cambiosSap.length, 1);
+  const chip = m.chips.find((c) => /Cambio de aceite confirmado \(OM 31710101\)/.test(c.texto));
+  assert.ok(chip, JSON.stringify(m.chips));
+  assert.equal(chip.tono, 'ok');
+  assert.match(chip.titulo, /química también/);
+  assert.ok(!m.chips.some((c) => /Cambio de aceite detectado/.test(c.texto)));
+  const src = fs.readFileSync('js/centro-operaciones.js', 'utf8');
+  assert.match(src, /sapOrders: \(currentData && currentData\.sapOrders\) \|\| \[\]/);
+});

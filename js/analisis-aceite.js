@@ -39,7 +39,8 @@ import {
   fusionarComponenteAceite
 } from './import-actualizacion-core.js?v=2026-12-30v1';
 import { extraerFechasMedicionesAceite, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
-import { evaluarComponenteAceite, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m1';
+import { evaluarComponenteAceite, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m2';
+import { cambiosAceiteDesdeSap, textoCambioAceite } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 import { textoRulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import {
@@ -50,7 +51,7 @@ import {
   evaluarMuestraTribologia,
   formatearLimiteCorto,
   contextoLimiteParaVariable
-} from './tribologia-core.js?v=2026-12-30v3';
+} from './tribologia-core.js?v=2026-12-31v1';
 
 window.MonconAceiteOcr = {
   parsear: parsearTextoInformeAceite,
@@ -69,6 +70,7 @@ const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
 const NODE_OIL_V2 = COL.aceiteMuestrasV2 || 'aceite_muestras_v2';
 const NODE_OIL_HUELLAS_V2 = COL.aceiteHuellasV2 || 'aceite_huellas_v2';
+const NODE_SAP_V2 = COL.sapOrdenesV2 || 'sap_ordenes_v2';
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 
 // Los límites normativos (bandas de viscosidad ISO 3448, ISO 4406 log2, agua ppm/%,
@@ -1134,15 +1136,43 @@ const EVENT_TYPES = {
 // Motores de análisis (2026-12-31): cambios de aceite detectados, ciclo vigente,
 // modo y RUL del ciclo (aceite-tendencias-core.js). Solo muestra: no guarda nada.
 let motoresAceiteCache = { comp: null, firma: '', res: null };
+
+// Cambios de aceite registrados en Control SAP (OM NOTI/CTEC cuyo texto dice «cambio
+// de aceite»): se leen una vez por equipo, solo lectura (aceite-cambios-sap-core.js).
+/** @type {Map<string, Array<any>|'cargando'>} */
+const cambiosSapPorMh = new Map();
+function cambiosSapDelEquipo(mh) {
+  if (!mh) return [];
+  const v = cambiosSapPorMh.get(mh);
+  if (v === undefined) { cargarCambiosSap(mh); return []; }
+  return Array.isArray(v) ? v : [];
+}
+async function cargarCambiosSap(mh) {
+  if (!mh || cambiosSapPorMh.has(mh)) return;
+  cambiosSapPorMh.set(mh, 'cargando');
+  let lista = [];
+  try {
+    const snap = await get(query(ref(db, NODE_SAP_V2), orderByChild('tagEquipo'), equalTo(mh)));
+    lista = cambiosAceiteDesdeSap(snap.exists() ? snap.val() : {}, { mh });
+  } catch (_) { lista = []; }
+  cambiosSapPorMh.set(mh, lista);
+  if (lista.length && currentMh === mh && componentsMap[activeCompId]) {
+    motoresAceiteCache = { comp: null, firma: '', res: null };
+    renderComponentEvents(componentsMap[activeCompId]);
+  }
+}
+
 function evaluarMotoresAceite(comp) {
   if (!comp) return null;
   const listaInt = intervencionesCtrl && currentMh
     ? (intervencionesCtrl.obtenerIntervencionesEquipo(currentMh).items || []).map((x) => x.intervencion)
     : [];
-  const firma = `${(comp.samples || []).length}|${(comp.eventos || []).length}|${listaInt.length}|${(comp.samples || []).map((x) => (x && x.esLineaBase ? 1 : 0)).join('')}`;
+  const cambiosSap = cambiosSapDelEquipo(currentMh);
+  const nComponentes = Math.max(1, Object.keys(componentsMap || {}).length);
+  const firma = `${(comp.samples || []).length}|${(comp.eventos || []).length}|${listaInt.length}|${cambiosSap.length}|${nComponentes}|${(comp.meta && comp.meta.lubricante) || ''}|${(comp.samples || []).map((x) => (x && x.esLineaBase ? 1 : 0)).join('')}`;
   if (motoresAceiteCache.comp === comp && motoresAceiteCache.firma === firma) return motoresAceiteCache.res;
   let res = null;
-  try { res = evaluarComponenteAceite(comp, { intervenciones: listaInt }); } catch (e) { console.warn('Motor de aceite:', e); }
+  try { res = evaluarComponenteAceite(comp, { intervenciones: listaInt, cambiosSap, nComponentes }); } catch (e) { console.warn('Motor de aceite:', e); }
   motoresAceiteCache = { comp, firma, res };
   return res;
 }
@@ -1173,7 +1203,14 @@ function renderMotoresAceite(comp) {
       chips.appendChild(el);
     };
     const ult = ev.ultimoCambio;
-    if (ult && ult.origen === 'detectado') chip('info', `Cambio de aceite detectado · ${fcl(ult.fecha)} · confianza ${Math.round(ult.confianza * 100)} %`, `${ult.evidencias.join('; ')}. Si es correcto, regístralo arriba para dejarlo confirmado.`);
+    if (ult && ult.origen === 'detectado') chip('info', `${textoCambioAceite(ult)} · ${fcl(ult.fecha)} · confianza ${Math.round(ult.confianza * 100)} %`, `${ult.evidencias.join('; ')}. Sin OM de cambio de aceite en Control SAP a ±7 días; si es correcto, regístralo arriba para dejarlo confirmado.`);
+    else if (ult && ult.fuente === 'sap') chip('ok', `${textoCambioAceite(ult)} · ${fcl(ult.fecha)}`, `${ult.evidencias.join('; ')}. ${ult.quimica ? 'La química también muestra el cambio.' : 'La química no lo muestra con claridad.'}`);
+    const nom = ev.nominalViscosidad;
+    if (nom && nom.valor) {
+      const banda = nom.temp === 100 ? ' a 100 °C' : '';
+      if (nom.fuente === 'informe') chip('neutral', nom.grado && nom.grado.tipo === 'sae' ? `${nom.grado.etiqueta} (del informe) · banda${banda}` : `${nom.grado ? nom.grado.etiqueta : `VG ${nom.valor}`} (del informe)`, `Viscosidad nominal ${String(nom.valor).replace('.', ',')} cSt${banda} desde el lubricante «${(nom.grado && nom.grado.texto) || ''}»: alerta ±10 %, crítico ±15 %.`);
+      else chip('neutral', 'Nominal estimado por historial', `${nom.origen}. Sin grado ISO VG en el nombre del lubricante del informe; alerta ±10 %, crítico ±15 %.`);
+    }
     if (ev.cicloVigente) chip('neutral', `Ciclo de aceite ${ev.cicloVigente.n} desde ${fcl(ev.cicloVigente.desde)} · ${ev.cicloVigente.muestras} muestra${ev.cicloVigente.muestras === 1 ? '' : 's'}`);
     ev.cambios.filter((c) => c.tipo === 'relleno' && (!ult || c.fecha > ult.fecha)).slice(-1).forEach((c) => chip('caution', `Relleno probable · ${fcl(c.fecha)}`, c.evidencias.join('; ')));
     ev.cambios.filter((c) => c.tipo === 'filtracion').slice(-1).forEach((c) => chip('neutral', `Filtración ${c.origen === 'registro' ? 'registrada' : 'probable'} · ${fcl(c.fecha)}`, c.evidencias.join('; ')));
@@ -1304,6 +1341,8 @@ function renderChart() {
   // Cambios de aceite detectados (sin registrar) también se marcan en el eje: [CAMBIO*].
   const evMot = evaluarMotoresAceite(comp);
   const fechasCambioDet = new Set(evMot ? evMot.cambios.filter((c) => c.tipo === 'cambio' && c.origen === 'detectado').map((c) => c.fecha) : []);
+  // Cambios confirmados por una OM de Control SAP: [CAMBIO OM].
+  const fechasCambioSap = new Set(evMot ? evMot.cambios.filter((c) => c.tipo === 'cambio' && c.fuente === 'sap').map((c) => c.fecha) : []);
   const labels = slice.map((s, idx) => {
     const prevDate = idx > 0 ? (slice[idx - 1].fecha || '') : '';
     const curDate = s.fecha || '';
@@ -1311,7 +1350,7 @@ function renderChart() {
     const evPrefix = hitEvents.length
       ? `[${hitEvents.map((e) => (EVENT_TYPES[e.tipo] ? EVENT_TYPES[e.tipo].tag : 'EVENTO')).join('+')}] `
       : '';
-    return `${evPrefix}${fechasCambioDet.has(s.fecha) ? '[CAMBIO*] ' : ''}${s.esLineaBase ? '[BASE] ' : ''}${formatDisplayDate(s.fecha) || s.muestraNro || '—'}`;
+    return `${evPrefix}${fechasCambioDet.has(s.fecha) ? '[CAMBIO*] ' : ''}${fechasCambioSap.has(s.fecha) ? '[CAMBIO OM] ' : ''}${s.esLineaBase ? '[BASE] ' : ''}${formatDisplayDate(s.fecha) || s.muestraNro || '—'}`;
   });
 
   const cs = getComputedStyle(document.documentElement);
