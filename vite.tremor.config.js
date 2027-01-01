@@ -55,7 +55,8 @@ export default defineConfig({
         'hallazgos-ui': resolve(RAIZ, 'src/paginas/hallazgos-ui.tsx'),
         'control-sap-ui': resolve(RAIZ, 'src/paginas/control-sap-ui.tsx'),
         'informes-om-ui': resolve(RAIZ, 'src/paginas/informes-om-ui.tsx'),
-        'mapa-planta-ui': resolve(RAIZ, 'src/paginas/mapa-planta-ui.tsx')
+        'mapa-planta-ui': resolve(RAIZ, 'src/paginas/mapa-planta-ui.tsx'),
+        'seguimientos-ui': resolve(RAIZ, 'src/paginas/seguimientos-ui.tsx')
       },
       preserveEntrySignatures: 'strict',
       external: [/^@legado\//],

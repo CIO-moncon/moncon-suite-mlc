@@ -622,10 +622,27 @@ const ROLE_NAMES = {
   usuario: 'Usuario'
 };
 
+// Módulos nuevos que aún no figuran en CONFIG_PLANTA.navegacion (config-planta.js
+// lo importa auth.js y no se toca al agregar una página): se insertan aquí, después
+// del módulo indicado, y solo si la configuración no los trae ya.
+const NAV_EXTRA = [
+  { despuesDe: 'hallazgos', item: { id: 'seguimientos', href: './seguimientos.html', etiqueta: 'Seguimientos', icono: 'fa-list-check', roles: [] } }
+];
+const NAVEGACION = (() => {
+  const base = Array.isArray(CONFIG_PLANTA.navegacion) ? CONFIG_PLANTA.navegacion.slice() : [];
+  NAV_EXTRA.forEach(({ despuesDe, item }) => {
+    if (base.some((n) => n && n.id === item.id)) return;
+    const i = base.findIndex((n) => n && n.id === despuesDe);
+    base.splice(i < 0 ? base.length : i + 1, 0, item);
+  });
+  return base;
+})();
+
 const MODULE_FRIENDLY_NAMES = {
   'index.html': 'Portal principal',
   'ciclos.html': 'Control de Ciclos',
   'hallazgos.html': 'Hallazgos y seguimiento',
+  'seguimientos.html': 'Seguimientos de condición',
   'ruf-rul.html': 'RUF / RUL Predictivo',
   'sensores-dynamox.html': 'Sensores Dynamox',
   'control-sap.html': 'Control Gestión SAP',
@@ -669,7 +686,7 @@ function resolveCurrentModuleInfo() {
   if (MODULE_FRIENDLY_NAMES[archivo]) {
     return { archivo, nombre: MODULE_FRIENDLY_NAMES[archivo] };
   }
-  const navMatch = (CONFIG_PLANTA.navegacion || []).find((item) => linkFileName(item.href) === archivo);
+  const navMatch = NAVEGACION.find((item) => linkFileName(item.href) === archivo);
   if (navMatch && navMatch.etiqueta) {
     return { archivo, nombre: navMatch.etiqueta };
   }
@@ -1138,7 +1155,7 @@ window.MonconUI = {
   marcarEdicion,
   limpiarEdicion,
   obtenerConectados: () => aggregateUsersForHeader(getActiveSessions()),
-  navegacion: CONFIG_PLANTA.navegacion
+  navegacion: NAVEGACION
 };
 
 // ============================================================================
@@ -1483,7 +1500,7 @@ window.MonconUI = {
     panel.hidden = true;
 
     const currentPage = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    const items = (Array.isArray(CONFIG_PLANTA.navegacion) ? CONFIG_PLANTA.navegacion : [])
+    const items = NAVEGACION
       .filter((item) => item && esModuloActivo(item.id));
     items.forEach((item) => {
       const a = document.createElement('a');
@@ -1562,7 +1579,7 @@ window.MonconUI = {
   let paletaPromise = null;
   let widgetsIniciados = false;
   const itemsPaleta = () => [
-    ...(CONFIG_PLANTA.navegacion || []).filter((m) => m && m.href && esModuloActivo(m.id)),
+    ...NAVEGACION.filter((m) => m && m.href && esModuloActivo(m.id)),
     { id: 'novedades', href: '#novedades', etiqueta: 'Novedades del sistema', icono: 'fa-bullhorn' },
     { id: 'recorrido ayuda', href: '#recorrido', etiqueta: 'Ver recorrido guiado', icono: 'fa-route' }
   ];

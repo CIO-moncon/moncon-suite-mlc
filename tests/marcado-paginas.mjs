@@ -18,7 +18,8 @@ export const PAGINAS_TREMOR = Object.freeze({
   'fichas-equipo.html': 'fichas', 'confiabilidad.html': 'confiabilidad-ui',
   'usuarios.html': 'usuarios-ui', 'importar.html': 'importar-ui', 'paradas.html': 'paradas-ui', 'biblioteca.html': 'biblioteca-ui',
   'ciclos.html': 'ciclos-ui', 'sensores-dynamox.html': 'sensores-dynamox-ui', 'analisis-aceite.html': 'analisis-aceite-ui', 'centro-operaciones.html': 'centro-operaciones-ui',
-  'hallazgos.html': 'hallazgos-ui', 'control-sap.html': 'control-sap-ui', 'informes-om.html': 'informes-om-ui', 'mapa-planta.html': 'mapa-planta-ui'
+  'hallazgos.html': 'hallazgos-ui', 'control-sap.html': 'control-sap-ui', 'informes-om.html': 'informes-om-ui', 'mapa-planta.html': 'mapa-planta-ui',
+  'seguimientos.html': 'seguimientos-ui'
 });
 
 /** Páginas en Tremor con su marcado estático en el .html (sin bundle React): Terreno abre sin red aunque falle un trozo de JS. */

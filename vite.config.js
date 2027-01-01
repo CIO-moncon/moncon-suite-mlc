@@ -41,7 +41,7 @@ function copiarEstaticos() {
 const PAGINAS_DIST = ['index.html', 'ciclos.html', 'hallazgos.html', 'terreno.html', 'sensores-dynamox.html', 'control-sap.html',
   'informes-om.html', 'mediciones-tag.html', 'analisis-aceite.html', 'centro-operaciones.html', 'espectros-ia.html', 'mapa-planta.html',
   'biblioteca.html', 'fichas-equipo.html', 'usuarios.html', 'importar.html', 'activos.html', 'orbitas.html', 'dynamox-prueba.html',
-  'paradas.html', 'confiabilidad.html'];
+  'paradas.html', 'confiabilidad.html', 'seguimientos.html'];
 
 export default defineConfig({
   base: './',
@@ -73,7 +73,8 @@ export default defineConfig({
         orbitas: resolve(RAIZ, 'orbitas.html'),
         dynamoxPrueba: resolve(RAIZ, 'dynamox-prueba.html'),
         paradas: resolve(RAIZ, 'paradas.html'),
-        confiabilidad: resolve(RAIZ, 'confiabilidad.html')
+        confiabilidad: resolve(RAIZ, 'confiabilidad.html'),
+        seguimientos: resolve(RAIZ, 'seguimientos.html')
       }
     }
   },

@@ -295,6 +295,7 @@ const MODULOS: Modulo[] = [
   { href: './informes-om.html', icono: 'fa-file-shield', titulo: 'Informes técnicos OM', desc: 'Emisión de respaldos PDF por equipo MH, línea base de componentes y enlace automático SAP.', tags: ['Respaldo OM', 'PDF Oficial'] },
   { href: './espectros-ia.html', icono: 'fa-brain', titulo: 'Diagnóstico Espectral IA', desc: 'Análisis FFT y formas de onda (Dynamox, SKF, Fluke) con un modelo de visión abierto bajo norma ISO 20816.', tags: ['Ctrl + V FFT', 'Gemma 4 · abierto'] },
   { href: './mapa-planta.html', icono: 'fa-map-location-dot', titulo: 'Mapa Multi-Nivel', desc: 'Vista satelital y esquemática por niveles (-2 a +3) con concentración de criticidad por área.', tags: ['6 Niveles', 'Geolocalizado'] },
+  { href: './seguimientos.html', icono: 'fa-list-check', titulo: 'Seguimientos de condición', desc: 'Un registro por seguimiento: puntos, frecuencia, controles y cada cambio con su motivo; cruce con la semana PMS y las OM.', tags: ['Historial', 'PMS + OM'] },
   { href: './paradas.html', icono: 'fa-calendar-check', titulo: 'Paradas de Planta', desc: 'Lista maestra de alcance P1/P2/P3 y certificación post-partida (As-Found → As-Left ISO 20816).', tags: ['Shut-Down', 'Post-Partida'] },
   { href: './confiabilidad.html', icono: 'fa-ranking-star', titulo: 'Confiabilidad y ROI', desc: 'Pareto de Bad Actors, modos de falla ISO 14224, MTBF, fallas evitadas (USD) y salud tribológica.', tags: ['ISO 14224', 'Valor USD'] },
   {
@@ -412,7 +413,7 @@ function Portal() {
               <h2 id="trModulosTitulo" className="text-base font-semibold text-gray-900 dark:text-gray-50">Módulos de trabajo</h2>
               <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">Suite integral para el ciclo operativo de monitoreo de condición, telemetría y respaldos SAP.</p>
             </div>
-            <Badge variant="neutral"><Ico n="fa-layer-group" className="mr-0.5" /><span id="moduleCountBadge">9 módulos</span></Badge>
+            <Badge variant="neutral"><Ico n="fa-layer-group" className="mr-0.5" /><span id="moduleCountBadge">11 módulos</span></Badge>
           </div>
           <div className="mp-grid grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             {MODULOS.map((m) => <TarjetaModulo key={m.href} m={m} />)}

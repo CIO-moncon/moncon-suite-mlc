@@ -679,7 +679,7 @@ function renderWelcome(detail) {
   setText('welcomeName', prettyName);
   setText('welcomeDate', formatDateLong());
   setText('systemRole', labels[role] || '—');
-  setText('moduleCountBadge', role === 'administrador' ? '11 módulos' : '10 módulos');
+  setText('moduleCountBadge', role === 'administrador' ? '12 módulos' : '11 módulos');
 
   const weekBadge = document.getElementById('welcomeWeekBadge');
   if (weekBadge) {

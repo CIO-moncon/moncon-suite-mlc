@@ -25,7 +25,7 @@ export const PAGINAS_TREMOR = ['index.html', 'mediciones-tag.html', 'espectros-i
   'activos.html', 'orbitas.html', 'dynamox-prueba.html', 'fichas-equipo.html', 'confiabilidad.html',
   'usuarios.html', 'importar.html', 'paradas.html', 'biblioteca.html',
   'ciclos.html', 'sensores-dynamox.html', 'analisis-aceite.html', 'centro-operaciones.html',
-  'hallazgos.html', 'control-sap.html', 'informes-om.html', 'mapa-planta.html'];
+  'hallazgos.html', 'control-sap.html', 'informes-om.html', 'mapa-planta.html', 'seguimientos.html'];
 const INICIO = '  // tremor:precarga:inicio (generado por scripts/sw-tremor.mjs, no editar a mano)';
 const FIN = '  // tremor:precarga:fin';
 const MANIFIESTO = 'js/tremor/.vite/manifest.json';

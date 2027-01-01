@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r152';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r153';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -37,10 +37,11 @@ const APP_SHELL_URLS = [
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2027-01-01v1',
   './js/tremor/paradas-ui.js?v=2026-12-31v1',
-  './js/tremor/portal.js?v=2027-01-01v2',
+  './js/tremor/portal.js?v=2027-01-01v3',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
+  './js/tremor/seguimientos-ui.js?v=2027-01-01a',
   './js/tremor/sensores-dynamox-ui.js?v=2026-12-31t1',
   './js/tremor/tremor-DG91-JHP.js',
   './js/tremor/usuarios-ui.js?v=2026-12-27t1',
@@ -134,7 +135,7 @@ const APP_SHELL_URLS = [
   './js/pdf-fotos.js?v=2026-12-30v1',
   './js/pdf-report.js?v=2026-12-31v2',
   './js/portal-clima-reloj.js?v=2026-12-30v1',
-  './js/portal-controlador.js?v=2026-12-31v2',
+  './js/portal-controlador.js?v=2027-01-01v1',
   './js/portal-heatmap-core.js?v=2026-12-30v3',
   './js/portal-heatmap.js?v=2026-12-30v3',
   './js/portal-moncon-pro.js?v=2026-12-30v3',
@@ -146,6 +147,9 @@ const APP_SHELL_URLS = [
   './js/rtdb-lectura.js?v=2026-12-30v2',
   './js/rul-robusto-core.js?v=2026-12-31m1',
   './js/sap-upsert-core.js?v=2026-12-26ay',
+  './js/seguimientos-core.js?v=2027-01-01a',
+  './js/seguimientos-sugerencias-core.js?v=2027-01-01a',
+  './js/seguimientos.js?v=2027-01-01a',
   './js/severidad-tag-core.js?v=2027-01-01a',
   './js/tribologia-core.js?v=2026-12-31v1',
   './js/tv.js?v=2026-12-28c',
@@ -177,6 +181,7 @@ const APP_SHELL_URLS = [
   './activos.html',
   './orbitas.html',
   './paradas.html',
+  './seguimientos.html',
   './confiabilidad.html',
   './dynamox-prueba.html',
   './manifest.webmanifest',
@@ -193,11 +198,11 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-30v2',
   './js/auth.js?v=2026-12-30v1',
-  './js/ui.js?v=2027-01-01v2',
+  './js/ui.js?v=2027-01-01v3',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2026-12-31v5',
+  './css/tailwind.min.css?v=2027-01-01v1',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2026-12-30v6',
   './js/utils.js?v=2026-12-22f',

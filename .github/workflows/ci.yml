@@ -127,7 +127,7 @@ jobs:
         run: node tests/e2e/movil-390.mjs
       - name: Contraste AA de textos clave en tema claro (Tremor)
         run: node tests/e2e/contraste-claro.mjs
-      - name: Las 21 páginas abren en Tremor con la apariencia anterior guardada y la borran
+      - name: Las 22 páginas abren en Tremor con la apariencia anterior guardada y la borran
         run: node tests/e2e/tema-antiguo.mjs
       - name: Hallazgos ordena por prioridad y recuerda orden y agrupación (URL y localStorage)
         run: node tests/e2e/hallazgos-orden.mjs
@@ -137,6 +137,8 @@ jobs:
         run: node tests/e2e/fuera-grupo.mjs
       - name: Control SAP bitácora diaria WhatsApp con seguimientos, texto completo y en sus líneas (390 px, claro/oscuro, axe)
         run: node tests/e2e/bitacora-sap.mjs
+      - name: Seguimientos de condición (lista, detalle con línea de tiempo, ventana de control y ?nuevo=1; 390 px, claro/oscuro, axe, sin escrituras)
+        run: node tests/e2e/seguimientos.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

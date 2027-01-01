@@ -18,9 +18,9 @@ test('Sesión: auth.js espera authStateReady(), quita setPersistence() sin await
   assert.match(auth, /getIdToken\(true\)/);
 });
 
-test('Tema único: las 21 páginas cargan solo Tremor (claro/oscuro) y auth.js/ui.js vigentes', () => {
+test('Tema único: las 22 páginas cargan solo Tremor (claro/oscuro) y auth.js/ui.js vigentes', () => {
   const htmlFiles = fs.readdirSync('.').filter((f) => f.endsWith('.html'));
-  assert.equal(htmlFiles.length, 21);
+  assert.equal(htmlFiles.length, 22);
   const sw = fs.readFileSync('sw.js', 'utf8');
   const uiV = sw.match(/js\/ui\.js\?v=[0-9A-Za-z-]+/)[0];
   const authV = sw.match(/js\/auth\.js\?v=[0-9A-Za-z-]+/)[0];
