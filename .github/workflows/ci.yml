@@ -139,6 +139,8 @@ jobs:
         run: node tests/e2e/bitacora-sap.mjs
       - name: Seguimientos de condición (lista, detalle con línea de tiempo, ventana de control y ?nuevo=1; 390 px, claro/oscuro, axe, sin escrituras)
         run: node tests/e2e/seguimientos.mjs
+      - name: Seguimientos «Revisar migración» solo administrador, vista previa por origen, confirma y escribe solo llaves nuevas (Firebase falso, 390 px, claro/oscuro, axe)
+        run: node tests/e2e/seguimientos-migracion.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

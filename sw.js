@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r154';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r155';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -149,8 +149,9 @@ const APP_SHELL_URLS = [
   './js/sap-upsert-core.js?v=2026-12-26ay',
   './js/seguimientos-core.js?v=2027-01-01a',
   './js/seguimientos-integracion-core.js?v=2027-01-01a',
+  './js/seguimientos-migracion-core.js?v=2027-01-01a',
   './js/seguimientos-sugerencias-core.js?v=2027-01-01a',
-  './js/seguimientos.js?v=2027-01-01a',
+  './js/seguimientos.js?v=2027-01-01b',
   './js/severidad-tag-core.js?v=2027-01-01a',
   './js/tribologia-core.js?v=2026-12-31v1',
   './js/tv.js?v=2026-12-28c',

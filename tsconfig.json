@@ -61,6 +61,7 @@
     "js/seguimientos-core.js",
     "js/seguimientos-sugerencias-core.js",
     "js/seguimientos-integracion-core.js",
+    "js/seguimientos-migracion-core.js",
     "js/severidad-tag-core.js",
     "js/pancha-herramientas-chat.js",
     "js/estadistica-robusta-core.js",

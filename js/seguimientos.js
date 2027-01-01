@@ -9,9 +9,13 @@
 // Dynamox y la ventana SAP con las MISMAS copias locales que el resto de la
 // suite; TAG, aceite y predictivos solo al pedir sugerencias.
 // No escribe cycleDays ni toca hallazgos (D2/D3).
+// «Revisar migración» (solo administrador): lee hallazgos en seguimiento,
+// intervenciones/emergentes y la configuración de Ciclos UNA vez, muestra la
+// vista previa (js/seguimientos-migracion-core.js) y solo escribe llaves nuevas
+// HAL_/MIG_I_/MIG_C_ tras confirmar, pasando antes por parcheSoloNuevas.
 // ============================================================================
-import { db, ref, onValue, update, query, limitToLast } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
+import { db, ref, onValue, update, get, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
+import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc, debounce } from './utils.js?v=2026-12-22f';
 import * as S from './seguimientos-core.js?v=2027-01-01a';
@@ -22,6 +26,9 @@ import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { hoySantiagoISO, semanaPmsActiva, ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { listaPuntosEquipo } from './puntos-equipo-core.js?v=2026-12-30v1';
+import { planMigracion, parcheSoloNuevas, textoItemMigracion } from './seguimientos-migracion-core.js?v=2027-01-01a';
+import { cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
+import { rutaIntervencionesBase } from './intervenciones-core.js?v=2026-12-30v3';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const RUTA = S.rutaSeguimientos(COL);
@@ -46,6 +53,7 @@ const $ = (id) => document.getElementById(id);
 const hoy = () => hoySantiagoISO();
 const rol = () => String((window.MonconAuth && window.MonconAuth.role) || '').toLowerCase();
 const puedeEditar = () => rol() === 'administrador' || rol() === 'analista';
+const esAdmin = () => rol() === 'administrador';
 const quien = () => (window.MonconAuth && window.MonconAuth.profile && (window.MonconAuth.profile.nombre || window.MonconAuth.profile.email)) || '';
 const toast = (m, type = 'info') => window.MonconUI?.toast(m, { type });
 const auditar = (accion, mh, detalle) => { try { window.MonconAudit?.log('seguimientos', accion, mh, detalle); } catch { /* sin auditoría */ } };
@@ -663,6 +671,97 @@ function parametrosNuevo() {
   try { const u = new URL(location.href); ['nuevo', 'origen', 'detalle', 'om', 'titulo', 'motivo', 'puntos', 'hallazgoId', 'intervencionId', 'muestraId', 'frecuencia'].forEach((k) => u.searchParams.delete(k)); history.replaceState(null, '', u); } catch { /* sin URL */ }
 }
 
+// ----------------------------------------------------------------- migración
+// Solo administrador. Lecturas de una vez (get), nunca en vivo. «Aplicar» pide
+// confirmar y, justo antes de escribir, vuelve a leer el módulo y quita con
+// parcheSoloNuevas lo que haya aparecido desde la vista previa.
+const PREFIJOS_MIG = [['HAL_', 'Hallazgos en seguimiento'], ['MIG_I_', 'Intervenciones / emergentes'], ['MIG_C_', 'Ciclos acotados']];
+const mig = { plan: /** @type {any} */ (null), confirmar: false, ocupado: false };
+const valorDe = async (consulta) => { const s = await get(consulta); return (s && s.val && s.val()) || {}; };
+const cicloEstandarMig = (mh, areaCfg) => cicloEstandarDias(obtenerReglasArea(areaCfg || area(mh)), CONFIG_PLANTA.operativo);
+function conteoPorPrefijo(items) {
+  const c = Object.fromEntries(PREFIJOS_MIG.map(([p]) => [p, 0]));
+  (items || []).filter((x) => x.accion === 'nuevo').forEach((x) => { const p = PREFIJOS_MIG.find(([k]) => String(x.llave).startsWith(k)); if (p) c[p[0]] += 1; });
+  return c;
+}
+function botonAplicarMig() {
+  const b = $('segMigAplicar');
+  const n = mig.plan ? mig.plan.resumen.nuevos : 0;
+  b.textContent = mig.confirmar ? `Confirmar: crear ${n} seguimiento(s)` : 'Aplicar (solo llaves nuevas)';
+  if (!mig.plan || !n || mig.ocupado) b.setAttribute('disabled', ''); else b.removeAttribute('disabled');
+}
+function pintarMigracion() {
+  const p = mig.plan;
+  if (!p) return;
+  const c = conteoPorPrefijo(p.items);
+  const r = p.resumen;
+  $('segMigResumen').innerHTML = `${r.nuevos} nuevo(s) · ${r.existentes} ya en el módulo · ${r.omitidos} omitido(s)`
+    + `<span class="mt-1 block font-normal text-gray-700 dark:text-gray-300">${PREFIJOS_MIG.map(([k, t]) => `<span class="mono">${esc(k)}</span> ${esc(t)}: <b>${c[k]}</b>`).join(' · ')}</span>`
+    + (mig.confirmar ? `<span class="mt-2 block rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">Se crearán ${r.nuevos} seguimiento(s) en el módulo. No cambia hallazgos, intervenciones ni Ciclos. Presiona «Confirmar» para escribir o «Cancelar» para salir sin cambios.</span>` : '');
+  const tono = { nuevo: 'text-emerald-800 dark:text-emerald-300', existe: 'text-gray-600 dark:text-gray-400', omitido: 'text-amber-800 dark:text-amber-300' };
+  const etq = { nuevo: 'Nuevo', existe: 'Ya existe', omitido: 'Omitido' };
+  const orden = { nuevo: 0, omitido: 1, existe: 2 };
+  const items = [...p.items].sort((a, b) => (orden[a.accion] - orden[b.accion]) || String(a.mh).localeCompare(String(b.mh)));
+  $('segMigLista').innerHTML = items.length ? items.map((x) => `<li class="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800" data-mig-llave="${esc(x.llave)}" data-mig-accion="${esc(x.accion)}">
+      <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-medium text-gray-900 dark:text-gray-50">${esc(textoItemMigracion(x))}</span><span class="font-semibold ${tono[x.accion] || ''}">${esc(etq[x.accion] || x.accion)}</span></div>
+      <div class="mono text-gray-600 dark:text-gray-400">${esc(x.llave || '—')}${x.proximo ? ` · próximo ${esc(fechaCL(x.proximo, x.proximo))}` : ''}${x.razon ? ` · ${esc(x.razon)}` : ''}</div></li>`).join('')
+    : '<li class="text-gray-600 dark:text-gray-400">No hay seguimientos por migrar.</li>';
+  mostrarError('segMigError', p.problemas);
+  botonAplicarMig();
+}
+async function abrirMigracion() {
+  if (!esAdmin()) return;
+  mig.plan = null; mig.confirmar = false; mig.ocupado = true;
+  $('segMigResumen').textContent = 'Leyendo hallazgos, intervenciones y Ciclos…';
+  $('segMigLista').innerHTML = '';
+  mostrarError('segMigError', []);
+  botonAplicarMig();
+  abrirModal('segModalMigracion', 'segMigCancelar');
+  try {
+    const nodoHall = COL.hallazgos || 'moncon_hallazgos_v4';
+    const [activos, legado, intervenciones, ciclosConfig, existentes] = await Promise.all([
+      valorDe(query(ref(db, nodoHall), orderByChild('estado'), equalTo('ACTIVO'))),
+      valorDe(query(ref(db, nodoHall), orderByChild('estado'), equalTo('EN_SEGUIMIENTO'))),
+      valorDe(ref(db, rutaIntervencionesBase(COL))),
+      valorDe(ref(db, COL.ciclosConfig || 'moncon_ciclos_config_v3')),
+      valorDe(ref(db, RUTA))
+    ]);
+    const hallazgos = Object.entries({ ...activos, ...legado }).map(([k, h]) => (h && typeof h === 'object' ? { ...h, id: h.id || k } : h));
+    mig.plan = planMigracion({ hallazgos, intervenciones, ciclosConfig, existentes, hoy: hoy(), por: quien(), ahora: Date.now(), cicloEstandar: cicloEstandarMig });
+  } catch (err) {
+    $('segMigResumen').textContent = '';
+    mostrarError('segMigError', [`No se pudo preparar la vista previa: ${err && err.message ? err.message : err}`]);
+  }
+  mig.ocupado = false;
+  pintarMigracion();
+  botonAplicarMig();
+}
+async function aplicarMigracion() {
+  if (!esAdmin() || !mig.plan || mig.ocupado || !mig.plan.resumen.nuevos) return;
+  if (!mig.confirmar) { mig.confirmar = true; pintarMigracion(); $('segMigAplicar').focus(); return; }
+  mig.ocupado = true; botonAplicarMig();
+  try {
+    const ahora = await valorDe(ref(db, RUTA));
+    const parche = parcheSoloNuevas(mig.plan.parche, ahora);
+    const problemas = S.parcheSoloAgrega(ahora, parche);
+    if (problemas.length) throw new Error(problemas[0]);
+    const n = Object.keys(parche).length;
+    if (n) {
+      await update(ref(db, RUTA), parche);
+      const c = conteoPorPrefijo(mig.plan.items.filter((x) => parche[`${x.mh}/${x.llave}`]));
+      auditar('migracion', '', `${n} nuevos · ${PREFIJOS_MIG.map(([k]) => `${k}${c[k]}`).join(' ')}`);
+    }
+    const saltados = mig.plan.resumen.nuevos - n;
+    toast(`Migración aplicada: ${n} seguimiento(s) nuevo(s)${saltados ? ` · ${saltados} ya habían aparecido y se saltaron` : ''}.`, 'success');
+    mig.ocupado = false;
+    cerrarModal('segModalMigracion');
+  } catch (err) {
+    mig.ocupado = false;
+    mostrarError('segMigError', [`No se aplicó: ${err && err.message ? err.message : err}`]);
+    botonAplicarMig();
+  }
+}
+
 function enlazar() {
   const rerender = debounce(() => pintarLista(), 120);
   ['segFiltroArea', 'segFiltroOrigen', 'segFiltroEstado', 'segFiltroSemana', 'segFiltroSinOm'].forEach((id) => $(id).addEventListener('change', pintarLista));
@@ -714,7 +813,10 @@ function enlazar() {
     $(m).addEventListener('click', (ev) => { if (ev.target === $(m)) cerrarModal(m); });
   });
   document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') return; const abierto = Object.keys(modales).find((m) => !$(m).classList.contains('hidden')); if (abierto) cerrarModal(abierto); });
-  $('segBtnMigrar').remove(); // la migración llega en la etapa 3
+  if (esAdmin()) {
+    $('segBtnMigrar').addEventListener('click', () => { abrirMigracion().catch((e) => toast(`Migración: ${e.message}`, 'error')); });
+    $('segMigAplicar').addEventListener('click', () => { aplicarMigracion().catch((e) => toast(`Migración: ${e.message}`, 'error')); });
+  } else $('segBtnMigrar').remove(); // solo administrador
 }
 
 function iniciar() {
