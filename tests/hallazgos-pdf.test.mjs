@@ -12,9 +12,16 @@ const H = [
   { id: 'e', equipo: 'MH3307', area: 'AR52', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '' }
 ];
 
-test('la semana va de lunes a domingo', () => {
-  assert.deepEqual(semanaDe('2026-12-22'), { desde: '2026-12-21', hasta: '2026-12-27' });
-  assert.deepEqual(semanaDe('2026-12-27'), { desde: '2026-12-21', hasta: '2026-12-27' });
+test('la semana es la semana PMS (lunes a domingo, con la fusión PMS52-2026)', () => {
+  assert.deepEqual(semanaDe('2026-12-16'), { desde: '2026-12-14', hasta: '2026-12-20', codigo: 'PMS51-2026' });
+  // PMS52-2026 fusionada con la 53: del 21-12-2026 al 03-01-2027 (antes el PDF cortaba el 27-12).
+  for (const d of ['2026-12-21', '2026-12-27', '2026-12-28', '2027-01-01', '2027-01-03']) {
+    assert.deepEqual(semanaDe(d), { desde: '2026-12-21', hasta: '2027-01-03', codigo: 'PMS52-2026' }, d);
+  }
+  assert.deepEqual(semanaDe('2027-01-04'), { desde: '2027-01-04', hasta: '2027-01-10', codigo: 'PMS01-2027' });
+  assert.equal(semanaDe('sin fecha'), null);
+  assert.equal(rangoPeriodo({ periodo: 'semana', fecha: '2026-12-30' }).texto, 'Semana PMS52-2026 (21-12-2026 al 03-01-2027)');
+  assert.deepEqual(filtrarParaPdf([{ id: 'x', equipo: 'MH2704', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-29' }], { periodo: 'semana', fecha: '2026-12-22' }).map((f) => f.id), ['x']);
 });
 
 test('rango: todos, día, semana y entre fechas (invertidas se ordenan)', () => {

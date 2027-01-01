@@ -3,7 +3,8 @@
 // hallazgos-pdf-core.js — Selección y armado del PDF de hallazgos (sin DOM)
 // ----------------------------------------------------------------------------
 // - rangoPeriodo(): convierte "todos / un día / una semana / entre fechas" en
-//   un rango de fechas ISO (la semana va de lunes a domingo).
+//   un rango de fechas ISO (la semana es la semana PMS de semana-pms.js: lunes a
+//   domingo, con las semanas fusionadas, p. ej. PMS52-2026 = 21-12-2026 al 03-01-2027).
 // - filtrarParaPdf(): aplica período (por fecha de detección), estado y
 //   severidades a la lista de hallazgos, en el MISMO orden que la pantalla
 //   (js/hallazgos-orden.js; «Prioridad» por defecto o sel.orden).
@@ -13,7 +14,7 @@
 // ============================================================================
 
 import { fechaCL, numCL, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
+import { calcularSemanaPms, inicioSemanaPmsISO, finSemanaPmsISO } from './semana-pms.js?v=2026-12-26a';
 import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
 import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
 import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2027-01-01v1';
@@ -48,14 +49,17 @@ export function fechaCorta(iso) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : (iso || '—');
 }
 
-/** Lunes y domingo de la semana que contiene la fecha ISO. */
+/**
+ * Semana PMS que contiene la fecha ISO (calcularSemanaPms, la misma regla de toda
+ * la suite): primer y último día, con las semanas fusionadas (28-12-2026 cae en
+ * PMS52-2026, del 21-12-2026 al 03-01-2027).
+ * @param {string} iso
+ * @returns {{desde:string, hasta:string, codigo:string}|null}
+ */
 export function semanaDe(iso) {
-  const f = fechaDeIso(iso);
-  if (!f) return null;
-  const dia = (f.getDay() + 6) % 7; // lunes = 0
-  const lunes = new Date(f.getFullYear(), f.getMonth(), f.getDate() - dia);
-  const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
-  return { desde: isoDe(lunes), hasta: isoDe(domingo) };
+  if (!fechaDeIso(iso)) return null;
+  const codigo = calcularSemanaPms(String(iso).slice(0, 10)).code;
+  return { desde: inicioSemanaPmsISO(codigo), hasta: finSemanaPmsISO(codigo), codigo };
 }
 
 /**
@@ -71,7 +75,7 @@ export function rangoPeriodo(sel = {}) {
   }
   if (periodo === 'semana' && fechaDeIso(sel.fecha)) {
     const s = semanaDe(sel.fecha);
-    return { ...s, texto: `Semana ${fechaCorta(s.desde)} al ${fechaCorta(s.hasta)}` };
+    return { desde: s.desde, hasta: s.hasta, texto: `Semana ${s.codigo} (${fechaCorta(s.desde)} al ${fechaCorta(s.hasta)})` };
   }
   if (periodo === 'rango' && (fechaDeIso(sel.desde) || fechaDeIso(sel.hasta))) {
     let desde = fechaDeIso(sel.desde) ? String(sel.desde).slice(0, 10) : '0000-01-01';
