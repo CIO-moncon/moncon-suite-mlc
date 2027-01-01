@@ -9,7 +9,8 @@
 // y 390 px, claro y oscuro: sin desborde horizontal y axe (WCAG 2 A/AA) sin
 // violaciones. La página NO escribe nada (solo se abren y cierran ventanas).
 // Integración: Ciclos lee el módulo (chip «Seg. 7D», acorta el ciclo sin escribir)
-// y su botón lleva a seguimientos.html; Centro 360° trae «Crear seguimiento».
+// y su botón lleva a seguimientos.html; Centro 360° trae «Crear seguimiento» y
+// dice «Ciclo acotado» solo bajo el ciclo estándar del área (28 d).
 // Capturas en $CAPTURAS (si se define).
 // ============================================================================
 import http from 'node:http';
@@ -240,6 +241,22 @@ for (const [ancho, tema] of [[1366, 'light'], [390, 'light'], [390, 'dark']]) {
   const enlace = await page.getAttribute('#coSeguimientoAcciones a[data-crear-seguimiento]', 'href').catch(() => '');
   ok((enlace || '').startsWith('./seguimientos.html?nuevo=1&mh=MH2704&origen=manual'), `Centro 360°: «Crear seguimiento» abre la ventana de alta (${enlace})`);
   ok(errores.length === 0, `integración: sin errores de página ${errores.join(' | ')}`);
+  await ctx.close();
+}
+
+// ---- Centro 360°: «Ciclo acotado» contra el ciclo estándar del área (28 d), no contra 30
+for (const [dias, acotado] of [[28, false], [21, true]]) {
+  const d = datos();
+  d.moncon_ciclos_config_v3 = { MH2704: { cycleDays: dias } };
+  const ctx = await contexto(d, { ancho: 1366, tema: 'light' });
+  const page = await ctx.newPage();
+  const errores = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  await page.goto(`${BASE}centro-operaciones.html?mh=MH2704`, { waitUntil: 'load' });
+  await page.waitForFunction((n) => (document.getElementById('kpiCicloVal')?.textContent || '').trim() === `${n} días`, dias, { timeout: 25000 }).catch(() => {});
+  const k = await page.evaluate(() => ['kpiCicloVal', 'kpiCicloSub', 'kpiCicloBadge'].map((id) => (document.getElementById(id)?.textContent || '').trim()));
+  ok(k[0] === `${dias} días` && k[1] === (acotado ? 'Ciclo acotado por seguimiento' : 'Ciclo estándar') && k[2] === (acotado ? 'ACOTADO' : 'NORMAL'), `Centro 360°: ciclo ${dias} d en área de 28 d → ${acotado ? '«Ciclo acotado»' : '«Ciclo estándar»'} (${k.join(' / ')})`);
+  ok(errores.length === 0, `Centro 360° ${dias} d: sin errores de página ${errores.join(' | ')}`);
   await ctx.close();
 }
 

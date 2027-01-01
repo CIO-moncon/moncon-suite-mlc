@@ -26,7 +26,7 @@ import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { hoySantiagoISO, semanaPmsActiva, ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { listaPuntosEquipo } from './puntos-equipo-core.js?v=2026-12-30v1';
-import { planMigracion, parcheSoloNuevas, textoItemMigracion } from './seguimientos-migracion-core.js?v=2027-01-01a';
+import { planMigracion, parcheSoloNuevas, textoItemMigracion } from './seguimientos-migracion-core.js?v=2027-01-01b';
 import { cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { rutaIntervencionesBase } from './intervenciones-core.js?v=2026-12-30v3';
 

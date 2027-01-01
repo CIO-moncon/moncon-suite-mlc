@@ -17,7 +17,7 @@ import { escapeHtml } from './utils.js?v=2026-12-22f';
 import { rutaIntervencionesBase } from './intervenciones-core.js?v=2026-12-30v3';
 import { listaPuntosEquipo } from './puntos-equipo-core.js?v=2026-12-30v1';
 import { construirRegistroEmergente } from './emergente-registro-core.js?v=2026-12-30v1';
-import { urlNuevoSeguimiento } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { urlNuevoSeguimiento } from './seguimientos-integracion-core.js?v=2027-01-01b';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const RUTA_INTERV = tenantPath(rutaIntervencionesBase(COL));

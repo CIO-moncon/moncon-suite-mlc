@@ -473,7 +473,7 @@ export function Contenido() {
           <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">
             <i className="fa-solid fa-ranking-star text-rose-700 dark:text-rose-400 mr-1.5" aria-hidden="true"></i>Top 10 bad actors de planta (PdM × SAP)
           {' '}</h2>
-          <p className="text-xs text-gray-600 dark:text-gray-400">Priorización automática según reincidencia de hallazgos, ciclos acotados (&lt;30d) y backlog/reprogramaciones SAP. Haz clic en un equipo para abrir su vista 360°.</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">Priorización automática según reincidencia de hallazgos, ciclos acotados (bajo el estándar del área, 28 d) y backlog/reprogramaciones SAP. Haz clic en un equipo para abrir su vista 360°.</p>
         </div>
         <span id="coBadActorsBadge" className="mp-chip mp-chip--crit text-xs">Calculando…</span>{' '}
       </div>

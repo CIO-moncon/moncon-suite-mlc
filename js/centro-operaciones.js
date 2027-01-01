@@ -7,7 +7,8 @@
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-30v2';
 import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v1';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
+import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
+import { cicloEstandarDias, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, fechaRef, textoCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
@@ -25,7 +26,7 @@ import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervencion
 import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2027-01-01v2';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
-import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01b';
 import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
   normalizarCodigoEquipo,
@@ -34,6 +35,10 @@ import {
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox
 } from './dynamox-core.js?v=2026-12-31v1';
+
+// Ciclo estándar del área (28 d en Planta MLC, igual que el cierre de Hallazgos):
+// un ciclo más corto se muestra como «Ciclo acotado»; sin configuración vale el estándar.
+const cicloEstandarEquipo = (asset) => cicloEstandarDias(obtenerReglasArea(String((asset && (asset.areaReal || asset.area)) || '')), CONFIG_PLANTA.operativo);
 
 // Texto de gráficos según el tema: gris oscuro en claro, casi blanco en oscuro.
 function coTextoGrafico() {
@@ -648,7 +653,7 @@ function renderAllVarsTableOnly() {
 }
 
 function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
-  const { vibRecords = [], oilComponents = {}, activeHall = [], critHall = [], pendingSap = [], cycleDays = 30 } = metricsCtx;
+  const { vibRecords = [], oilComponents = {}, activeHall = [], critHall = [], pendingSap = [], cycleDays = CICLO_ESTANDAR_DIAS, cicloEstandar = CICLO_ESTANDAR_DIAS } = metricsCtx;
   const rows = [];
 
   availableSeries.forEach((ser) => {
@@ -779,7 +784,7 @@ function renderAnalyticsChartsAndMatrix(metricsCtx = {}) {
   const dimHall = (critHall.length || assetCritRadar === 'CRITICO')
     ? 110
     : ((activeHall.length || assetCritRadar === 'ALERTA') ? 75 : 15);
-  const dimSap = pendingSap.length ? Math.min(115, 55 + pendingSap.length * 20) : (cycleDays < 30 ? 65 : 20);
+  const dimSap = pendingSap.length ? Math.min(115, 55 + pendingSap.length * 20) : (cycleDays < cicloEstandar ? 65 : 20);
 
   const dims = [dimVib, dimTempCf, dimWear, dimContam, dimHall, dimSap];
   const maxDim = Math.max(...dims);
@@ -891,10 +896,12 @@ function evaluateAndRender360(data) {
   $('coAssetDesc').textContent = (asset && (asset.descripcion || asset.nombre)) || 'Equipo registrado en MONCON suite';
 
   // 1. Ciclo
-  const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
+  const cicloEstandar = cicloEstandarEquipo(asset);
+  const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : cicloEstandar;
+  const cicloAcotado = cycleDays < cicloEstandar;
   $('kpiCicloVal').textContent = `${cycleDays} días`;
-  $('kpiCicloSub').textContent = (cicloCfg && cicloCfg.note) ? cicloCfg.note : (cycleDays < 30 ? 'Ciclo acotado por seguimiento' : 'Ciclo estándar');
-  setBadge('kpiCicloBadge', cycleDays < 30 ? 'ACOTADO' : 'NORMAL', cycleDays < 30 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+  $('kpiCicloSub').textContent = (cicloCfg && cicloCfg.note) ? cicloCfg.note : (cicloAcotado ? 'Ciclo acotado por seguimiento' : 'Ciclo estándar');
+  setBadge('kpiCicloBadge', cicloAcotado ? 'ACOTADO' : 'NORMAL', cicloAcotado ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
   // Módulo Seguimientos: abrir uno para este equipo (ventana de alta ya rellena) o ver su historial.
   const subCiclo = $('kpiCicloSub');
   if (subCiclo && subCiclo.parentElement) {
@@ -1941,7 +1948,7 @@ function evaluateAndRender360(data) {
     ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600"><th class="py-1.5 px-2">Semana</th><th class="py-1.5 px-2">N° Orden</th><th class="py-1.5 px-2">Estado</th><th class="py-1.5 px-2">Trabajo</th></tr></thead><tbody class="divide-y divide-slate-100">${sapOrders.slice(0, 8).map((o) => `<tr><td class="py-1.5 px-2 whitespace-nowrap">${escapeHtml(o.semanaPlanificada || '—')}</td><td class="py-1.5 px-2 font-bold text-blue-700">${escapeHtml(o.numeroOrden || '—')}</td><td class="py-1.5 px-2 font-bold">${escapeHtml(o.estadoSAP || '—')}</td><td class="py-1.5 px-2">${escapeHtml(o.descripcionTrabajo || '—')}</td></tr>`).join('')}</tbody></table>`
     : '<p class="text-xs text-slate-400 py-4 text-center">Sin órdenes SAP asociadas a este equipo.</p>';
 
-  currentData.latestMetrics = { vibRecords, oilComponents, activeHall, critHall, pendingSap, cycleDays };
+  currentData.latestMetrics = { vibRecords, oilComponents, activeHall, critHall, pendingSap, cycleDays, cicloEstandar };
   updateRangeDataSpanAndPills();
   try { renderAnalyticsChartsAndMatrix(currentData.latestMetrics); } catch (e) { console.warn('Analytics render:', e); }
 
@@ -2202,7 +2209,7 @@ function renderBadActorsRanking() {
         totalHall: 0,
         sapPend: 0,
         detImprev: 0,
-        cycleDays: 30,
+        cycleDays: cicloEstandarEquipo(asset),
         risk: 0
       });
     }
@@ -2248,9 +2255,10 @@ function renderBadActorsRanking() {
   Object.entries(allCiclosCfg || {}).forEach(([mh, cfg]) => {
     const item = ensure(mh);
     if (!item || !cfg) return;
-    const days = Number(cfg.cycleDays) || 30;
+    const estandar = cicloEstandarEquipo(activosMap[item.mh]);
+    const days = Number(cfg.cycleDays) || estandar;
     item.cycleDays = days;
-    if (days < 30) item.risk += 15;
+    if (days < estandar) item.risk += 15;
   });
 
   map.forEach((item) => {
@@ -2514,7 +2522,7 @@ async function exportCoPdf() {
     : /alerta|atenci|a1|acotado|insuficiente|sin datos/i.test(badgeText)
       ? 'warning'
       : 'normal';
-  const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
+  const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : cicloEstandarEquipo(asset);
 
   const rangePillTxt = ($('coRulActiveRangePill') && $('coRulActiveRangePill').textContent.replace('↑', '').trim()) || etiquetaDePreset(VENTANA_DEFECTO_CENTRO);
   const hitos = getEquipoHitos(mh);

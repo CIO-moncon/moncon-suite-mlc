@@ -98,6 +98,20 @@ test('cerrar el seguimiento de un hallazgo cerrado: RESUELTO con la nota de cier
   assert.ok(I.parcheCierreDesdeHallazgo({ ...seg, estado: 'CERRADO' }, H(), ctx()).errores.length);
 });
 
+test('hallazgo de «En seguimiento» a «Abierto» sin cerrar: el seguimiento se cierra RESUELTO con su motivo, solo si se pide', () => {
+  const seg = I.parcheDesdeHallazgo(H(), null, ctx()).parche['MH2704/HAL_H-1700000000000'];
+  const { parche, errores } = I.parcheFinSeguimientoDesdeHallazgo(seg, '  Queda para la próxima parada ', ctx());
+  assert.deepEqual(errores, []);
+  const c = parche['MH2704/HAL_H-1700000000000/cierre'];
+  assert.equal(c.resultado, 'RESUELTO');
+  assert.equal(c.fecha, HOY);
+  assert.equal(c.motivo, 'Hallazgo vuelve a «Abierto» en Hallazgos (sin seguimiento): Queda para la próxima parada');
+  assert.equal(parche['MH2704/HAL_H-1700000000000/estado'], 'CERRADO');
+  assert.deepEqual(S.parcheSoloAgrega({ MH2704: { 'HAL_H-1700000000000': seg } }, parche), []);
+  assert.equal(I.parcheFinSeguimientoDesdeHallazgo(seg, '', ctx()).parche['MH2704/HAL_H-1700000000000/cierre'].motivo, 'Hallazgo vuelve a «Abierto» en Hallazgos (sin seguimiento)');
+  assert.ok(I.parcheFinSeguimientoDesdeHallazgo({ ...seg, estado: 'CERRADO' }, 'x', ctx()).errores.length);
+});
+
 test('urlNuevoSeguimiento: ?nuevo=1 con MH, origen válido, detalle, puntos y frecuencia', () => {
   const u = I.urlNuevoSeguimiento({ mh: 'mh 2704', origen: 'aviso_tag', detalle: 'A1  7,8 mm/s\nH LA', puntos: ['M1H', { nombre: 'M2H' }, 'M1H', 'a,b'], frecuencia: 7, titulo: '' });
   const p = new URL(u, 'http://x/').searchParams;

@@ -132,6 +132,21 @@ export function parcheCierreDesdeHallazgo(seg, h, ctx) {
 }
 
 /**
+ * Cierre del seguimiento cuando el hallazgo deja «En seguimiento» y vuelve a
+ * «Abierto» sin cerrarse (se pregunta igual que al cerrar). El hallazgo sigue
+ * abierto: solo termina el control acotado del módulo.
+ * @param {any} seg @param {string} nota @param {{ hoy?: string, por?: string, ahora?: number }} ctx
+ */
+export function parcheFinSeguimientoDesdeHallazgo(seg, nota, ctx) {
+  const n = txt(nota);
+  return cerrarSeguimiento(seg, {
+    resultado: 'RESUELTO',
+    motivo: `Hallazgo vuelve a «Abierto» en Hallazgos (sin seguimiento)${n ? `: ${n}` : ''}`,
+    fecha: isoValido(ctx && ctx.hoy)
+  }, ctx);
+}
+
+/**
  * Enlace «Crear seguimiento»: abre la ventana de alta ya rellena. Solo lleva lo
  * que hay; el módulo valida todo de nuevo al guardar.
  * @param {{ mh?: string, origen?: string, detalle?: string, om?: string, titulo?: string, motivo?: string,

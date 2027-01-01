@@ -35,7 +35,7 @@ import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
 import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
-import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01b';
 import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
@@ -3742,7 +3742,7 @@ async function openWhatsappModal() {
       patchOrderField(key, { reprogramado: next }, 'reprogramacion', `Reprogramado: ${next ? 'SI' : 'NO'}`);
     } else if (action === 'registrar-puntos') {
       // Emergente: qué puntos se midieron y si necesitan seguimiento (historial, no cierra el ciclo)
-      import('./emergente-registro.js?v=2027-01-01v1')
+      import('./emergente-registro.js?v=2027-01-01v2')
         .then((m) => m.abrirRegistroEmergente({
           mh: order.tagEquipo,
           om: order.numeroOrden,

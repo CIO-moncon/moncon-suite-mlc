@@ -29,7 +29,7 @@ import { calcularPrioridadRiesgo } from './paradas-core.js?v=2027-01-01v2';
 import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2027-01-01v1';
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
 import { rutaSeguimientos, idHallazgo, parcheSoloAgrega, cerrarSeguimiento } from './seguimientos-core.js?v=2027-01-01a';
-import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo, parcheFinSeguimientoDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01b';
 import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN, cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 // ============================================================================
@@ -2186,6 +2186,8 @@ async function saveFinding() {
   // Módulo Seguimientos (D2): en seguimiento crea/actualiza HAL_<id>; al cerrar pregunta.
   if (guardado && estadoVisible(guardado) === 'seguimiento') await sincronizarSeguimientoModulo(guardado, equipoAnterior);
   else if (guardado && estadoVisible(guardado) === 'cerrado' && estadoAnterior !== 'cerrado') await preguntarCierreSeguimiento(guardado);
+  // De «En seguimiento» a «Abierto» sin cerrar: misma pregunta que al cerrar.
+  else if (guardado && estadoVisible(guardado) === 'abierto' && estadoAnterior === 'seguimiento') await preguntarCierreSeguimiento(guardado, 'abierto');
   const prefijo = guardado && estadoVisible(guardado) === 'seguimiento'
     ? `Hallazgo en seguimiento cada ${guardado.freqDias} d (próximo control ${fechaCL(guardado.proximoSeg, guardado.proximoSeg)}).`
     : (guardado && estadoVisible(guardado) === 'cerrado' ? 'Hallazgo cerrado.' : 'Hallazgo guardado.');
@@ -2298,23 +2300,27 @@ async function sincronizarSeguimientoModulo(item, equipoAnterior = '') {
     showToast(`Hallazgo guardado, pero no se pudo actualizar el módulo Seguimientos: ${err.message}`, true);
   }
 }
-async function preguntarCierreSeguimiento(item) {
+async function preguntarCierreSeguimiento(item, modo = 'cerrado') {
   if (!item || !isValidMhCode(item.equipo)) return;
   let seg = null;
   try { seg = await leerSeguimientoHallazgo(item.equipo, item.id); } catch (err) { console.warn('No se pudo leer el seguimiento del hallazgo:', err); return; }
   if (!seg || seg.estado === 'CERRADO') return;
   const texto = await window.MonconUI.prompt({
     title: '¿Cerrar también el seguimiento?',
-    message: `${item.equipo} tiene abierto el seguimiento «${seg.titulo || 'del hallazgo'}» en el módulo Seguimientos. Puede seguir abierto por otra razón.\nSi lo cierras queda como «Resuelto» con este motivo:`,
-    defaultValue: item.notaCierre || '',
+    message: modo === 'abierto'
+      ? `El hallazgo de ${item.equipo} dejó de estar «En seguimiento» (vuelve a «Abierto») y tiene abierto el seguimiento «${seg.titulo || 'del hallazgo'}» en el módulo Seguimientos. Puede seguir abierto por otra razón.\nSi lo cierras queda como «Resuelto» con este motivo:`
+      : `${item.equipo} tiene abierto el seguimiento «${seg.titulo || 'del hallazgo'}» en el módulo Seguimientos. Puede seguir abierto por otra razón.\nSi lo cierras queda como «Resuelto» con este motivo:`,
+    defaultValue: modo === 'abierto' ? '' : (item.notaCierre || ''),
     confirmText: 'Cerrar seguimiento',
     cancelText: 'Dejarlo abierto'
   });
   if (texto === null || texto === undefined) return;
-  const { parche, errores } = parcheCierreDesdeHallazgo(seg, { ...item, notaCierre: String(texto).trim() || item.notaCierre }, ctxSeguimientoModulo());
+  const { parche, errores } = modo === 'abierto'
+    ? parcheFinSeguimientoDesdeHallazgo(seg, String(texto).trim(), ctxSeguimientoModulo())
+    : parcheCierreDesdeHallazgo(seg, { ...item, notaCierre: String(texto).trim() || item.notaCierre }, ctxSeguimientoModulo());
   if (errores.length) { showToast(errores[0], true); return; }
   try {
-    await escribirSeguimientoModulo(seg, parche, 'hallazgo_cerrado', item.equipo, `Hallazgo ${item.id}`);
+    await escribirSeguimientoModulo(seg, parche, modo === 'abierto' ? 'hallazgo_sin_seguimiento' : 'hallazgo_cerrado', item.equipo, `Hallazgo ${item.id}`);
     showToast(`Seguimiento de ${item.equipo} cerrado como «Resuelto».`);
   } catch (err) {
     showToast(`No se pudo cerrar el seguimiento: ${err.message}`, true);

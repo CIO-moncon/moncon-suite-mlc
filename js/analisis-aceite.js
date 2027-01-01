@@ -43,7 +43,7 @@ import { evaluarComponenteAceite, pistasCausa } from './aceite-tendencias-core.j
 import { cambiosAceiteDesdeSap, textoCambioAceite } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 import { textoRulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
-import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01b';
 import {
   parseLectura,
   parseNum,

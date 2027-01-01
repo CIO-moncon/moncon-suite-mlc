@@ -469,7 +469,7 @@ function initFirebaseSync() {
     onVolverA28D: (eq) => quickUpdateCycle(eq, DEFAULT_CYCLE_FALLBACK),
     onAbrirDetalle: (eq) => openEqDetail(eq),
     // Emergente / medición puntual por puntos: historial + seguimiento opcional, no cierra ciclo
-    onRegistrarEmergente: () => import('./emergente-registro.js?v=2027-01-01v1').then((m) => m.abrirRegistroEmergente({
+    onRegistrarEmergente: () => import('./emergente-registro.js?v=2027-01-01v2').then((m) => m.abrirRegistroEmergente({
       activosMap: activosCriticosMap,
       sensoresMap: dynamoxSensorsMap,
       opcionesMh: Object.keys(activosCriticosMap || {}).sort()

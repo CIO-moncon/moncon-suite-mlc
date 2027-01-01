@@ -195,8 +195,16 @@ igual(await page.getAttribute('[data-estado-hallazgo="seguimiento"]', 'aria-pres
 igual(await page.inputValue('#fFreqDias'), '14', 'frecuencia cargada');
 igual(await page.inputValue('#fProximoSeg'), mas(16), 'próximo cargado sin recalcular');
 await page.click('[data-estado-hallazgo="abierto"]');
-await page.evaluate(() => window.saveFinding());
+await page.evaluate(() => { window.saveFinding(); });
 await esperarEscritura('DERIVADO', "!('enSeguimiento' in v)");
+// De «En seguimiento» a «Abierto» sin cerrar: misma pregunta que al cerrar (motivo editable, vacío de partida)
+await page.waitForSelector('[data-ui-dialog] [data-ui-input]', { timeout: 10000 }).catch(() => fallas.push('no aparece «¿Cerrar también el seguimiento?» al volver a Abierto'));
+igual(((await page.textContent('#uiPromptTitle').catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta al volver a Abierto');
+igual(/vuelve a «Abierto»/.test((await page.textContent('[data-ui-dialog]').catch(() => '')) || ''), true, 'el mensaje dice que vuelve a «Abierto»');
+igual(await page.inputValue('[data-ui-dialog] [data-ui-input]').catch(() => 'x'), '', 'motivo propuesto vacío');
+await page.fill('[data-ui-dialog] [data-ui-input]', 'Queda para la próxima parada');
+await page.click('[data-ui-dialog] [data-ui-confirm]');
+await esperarModulo('MH2501/HAL_DERIVADO/cierre', "v.resultado === 'RESUELTO' && v.motivo === 'Hallazgo vuelve a «Abierto» en Hallazgos (sin seguimiento): Queda para la próxima parada'", 'volver a Abierto cierra el seguimiento (Resuelto) con el motivo escrito');
 const g3 = await ultimaEscritura('DERIVADO');
 igual(g3 && [g3.estado, 'enSeguimiento' in g3, 'seguimientoFechas' in g3], ['ACTIVO', false, false], 'desmarcado');
 igual((await page.textContent('#kpiSeguimiento')).trim(), '2', 'KPI vuelve a 2');
@@ -227,4 +235,4 @@ await nav.close(); srv.close();
 if (errores.length) fallas.push('errores de página: ' + errores.join(' | '));
 for (const f of fallas) console.log('✗', f);
 if (fallas.length) process.exit(1);
-console.log('✓ «En seguimiento» a mano: lectura sin derivar, legado, KPI y filtro, plan (1/3/7/14/28, libre, puntuales), próximos 3, guardado, control que avanza, desmarcar, 390 px; módulo Seguimientos HAL_<id> (alta, próximo control, cierre preguntado)');
+console.log('✓ «En seguimiento» a mano: lectura sin derivar, legado, KPI y filtro, plan (1/3/7/14/28, libre, puntuales), próximos 3, guardado, control que avanza, desmarcar, 390 px; módulo Seguimientos HAL_<id> (alta, próximo control, cierre preguntado al cerrar y al volver a Abierto)');
