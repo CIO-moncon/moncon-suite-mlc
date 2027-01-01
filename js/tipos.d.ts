@@ -173,6 +173,64 @@ declare namespace Moncon {
   }
 
   // --------------------------------------------------------------------------
+  // Seguimiento — moncon_fichas_equipo_v1/seguimientos/{MH}/{segId} (js/seguimientos-core.js)
+  // --------------------------------------------------------------------------
+  type TipoOrigenSeguimiento = 'hallazgo' | 'aviso_tag' | 'aceite' | 'om_sap' | 'dynamox' | 'intervencion' | 'emergente' | 'manual';
+  interface PuntoSeguimiento { id: string; nombre: string; tecnica: 'vibracion' | 'temperatura' | 'cf' | 'aceite' | 'termografia' | string; direccion?: string; fuente: string }
+  interface EventoSeguimiento {
+    fecha: FechaIso;
+    ts?: number;
+    por?: string;
+    tipo: 'CREADO' | 'FRECUENCIA_ACORTADA' | 'FRECUENCIA_EXTENDIDA' | 'PUNTOS_CAMBIADOS' | 'CONTROL' | 'PAUSADO' | 'REANUDADO' | 'CERRADO' | 'REABIERTO' | 'VINCULADO_OM' | 'ACTUALIZADO';
+    de?: number | string;
+    a?: number | string;
+    motivoCodigo?: string;
+    motivoTexto?: string;
+    controlId?: string;
+  }
+  interface ResultadoControl { puntoId: string; punto: string; valor: number | null; unidad?: string; nivel: 'NORMAL' | 'A1' | 'A2' | 'SIN_DATO' }
+  interface ControlSeguimiento {
+    fecha: FechaIso;
+    ts?: number;
+    om?: string;
+    fuente: 'manual' | 'tag' | 'aceite' | 'dynamox' | 'hallazgo';
+    resultados: ResultadoControl[];
+    tendencia?: 'MEJORA' | 'ESTABLE' | 'EMPEORA';
+    decision: 'MANTENER' | 'ACORTAR' | 'EXTENDER' | 'CERRAR';
+    frecuenciaDe?: number;
+    frecuenciaA?: number;
+    motivoCodigo?: string;
+    motivoTexto?: string;
+    nota?: string;
+    por?: string;
+  }
+  interface Seguimiento {
+    id: string;
+    mh: CodigoMh;
+    area?: string;
+    titulo: string;
+    motivo?: string;
+    origen: { tipo: TipoOrigenSeguimiento; hallazgoId?: string; om?: string; aviso?: string; intervencionId?: string; muestraId?: string; fechaOrigen?: FechaIso; detalle?: string };
+    puntos?: PuntoSeguimiento[];
+    plan: { frecuenciaDias: number; inicio?: FechaIso; fechas?: FechaIso[] };
+    proximoControl?: FechaIso;
+    /** PMSss-aaaa del próximo control (para filtrar). */
+    semanaPmsProximo?: string;
+    estado: 'ACTIVO' | 'PAUSADO' | 'CERRADO';
+    severidad?: 'CRITICA' | 'ALTA' | 'MEDIA' | 'BAJA';
+    responsable?: string;
+    cierre?: { fecha: FechaIso; resultado: string; motivo: string; por?: string; om?: string };
+    creadoEn?: number;
+    creadoPor?: string;
+    actualizadoEn?: number;
+    actualizadoPor?: string;
+    /** Solo se agregan (historial). */
+    eventos?: Record<string, EventoSeguimiento>;
+    controles?: Record<string, ControlSeguimiento>;
+    migradoDe?: string;
+  }
+
+  // --------------------------------------------------------------------------
   // OM / SAP — sap_ordenes_v2/{llave} (y moncon_control_sap_v1 legado)
   // --------------------------------------------------------------------------
   interface OrdenSap {

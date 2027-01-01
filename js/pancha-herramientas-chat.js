@@ -16,15 +16,15 @@
 // ============================================================================
 
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
-import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2027-01-01v1';
+import { ensamblarDatosEquipo360, evaluarEquipo360, limiteDefectoSerie, parseNum } from './centro-360-core.js?v=2027-01-01v2';
 import { leerFuentesCiclos, calcularFueraDeCiclo, calcularDynamox, hoySantiagoIso } from './kpis-compartidos-core.js?v=2026-12-30v4';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
 import { semanaPmsActiva } from './semana-pms.js?v=2026-12-26a';
-import { resumirDetenciones } from './paradas-core.js?v=2027-01-01v1';
+import { resumirDetenciones } from './paradas-core.js?v=2027-01-01v2';
 import { calcularBadActors, calcularMtbfPorFamilia } from './confiabilidad-core.js?v=2026-12-28c';
 import { resumenFicha, frecuenciasRodamiento } from './fichas-equipo-core.js?v=2026-12-28c';
 import { esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
-import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2027-01-01v1';
+import { rulDePrediccion, textoRangoRul } from './decision-rul.js?v=2027-01-01v2';
 import { anomaliaDePrediccion, textoAnomalia, fechaClAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { listaDetenciones, restarDiasIso } from './detenciones-equipo.js?v=2026-12-26d';
 import { normalizarCodigoEquipo, variantesCodigoEquipo, sensoresDynamoxDeEquipo } from './dynamox-core.js?v=2026-12-31v1';

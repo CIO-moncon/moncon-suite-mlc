@@ -34,8 +34,8 @@ import {
   enrichAndSortSeries,
   limiteDefectoSerie,
   puntosOrdenados
-} from './centro-360-core.js?v=2027-01-01v1';
-import { textoRangoRulCorto } from './decision-rul.js?v=2027-01-01v1';
+} from './centro-360-core.js?v=2027-01-01v2';
+import { textoRangoRulCorto } from './decision-rul.js?v=2027-01-01v2';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
   evaluarIntervencionesEquipo,

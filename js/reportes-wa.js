@@ -291,6 +291,7 @@ export function textoControlSapWa(datos = {}) {
   });
 
   L.push('', `🟣 *Seguimientos realizados el ${fechaCL(datos.fecha)}: ${segs.length}*`);
+  if (datos.resumenSemanaSeg) L.push(`Seguimientos de la semana: ${Number(datos.resumenSemanaSeg.total) || 0} · sin OM: ${Number(datos.resumenSemanaSeg.sinOm) || 0}`);
   if (!segs.length) L.push('Sin seguimientos registrados en la jornada.');
   segs.forEach((s) => L.push('', ...bloqueSeguimiento(s)));
 
@@ -307,6 +308,57 @@ export function textoControlSapWa(datos = {}) {
     `• Emergentes: ${k.emergentesTotal || 0}`,
     `• Reprogramadas: ${k.reprogTotal || 0}`
   );
+  return cerrar(L);
+}
+
+// ---------------------------------------------------------------------------
+// Seguimientos (módulo) ligado a la semana PMS y a las OM SAP
+// ---------------------------------------------------------------------------
+/**
+ * datos: { planta, semana:{codigo,inicio,fin}, corte (ISO), kpis:{activos,vencidos,semana,conOm,sinOm},
+ *          vencidos:[{mh,area,titulo,frecuenciaDias,diasAtraso,ultimoControl,ultimoDetalle}],
+ *          semanaItems:[{mh,area,titulo,proximoControl,oms:[{numeroOrden,tipoOrden,estadoSAP}]}],
+ *          cambios:[{mh,de,a,motivo}], cerrados:[{mh,resultado,motivo,om}] }
+ * Todo el texto va completo; un bloque por equipo con línea en blanco entre bloques.
+ */
+export function textoSeguimientosWa(datos = {}) {
+  const sem = datos.semana || {};
+  const k = datos.kpis || {};
+  const L = [...encabezadoWa('Seguimientos', datos.planta, `Semana ${limpio(sem.codigo, 's/i')}${sem.inicio ? ` (${fechaCL(sem.inicio)} al ${fechaCL(sem.fin)})` : ''} · corte ${fechaCL(datos.corte)}`)];
+  L.push(`🟣 Activos: ${b(String(k.activos || 0))} · vencidos: ${b(String(k.vencidos || 0))} · esta semana: ${b(String(k.semana || 0))} (${k.conOm || 0} con OM · ${k.sinOm || 0} sin OM)`);
+  const cab = (x) => `• ${b(String(x.mh || '').toUpperCase(), '*Sin equipo*')} · ${[limpio(x.area, 'Sin área'), limpio(x.titulo, '')].filter(Boolean).map(sinFormatoWa).join(' · ')}`;
+
+  const venc = datos.vencidos || [];
+  L.push('', `🔴 *Vencidos: ${venc.length}*`);
+  if (!venc.length) L.push('Sin seguimientos vencidos.');
+  venc.forEach((x) => {
+    L.push('', cab(x), `${SANGRIA}Frecuencia: cada ${plural(Number(x.frecuenciaDias) || 0, 'día')}`, `${SANGRIA}Vencido hace ${dias(x.diasAtraso)}`);
+    if (fechaCL(x.ultimoControl, '')) L.push(`${SANGRIA}Último control: ${fechaCL(x.ultimoControl)}`);
+    L.push(...campoWa('Último resultado', x.ultimoDetalle, SANGRIA, textoCL));
+  });
+
+  const items = datos.semanaItems || [];
+  L.push('', `📆 *Controles de la semana: ${items.length}*`);
+  if (!items.length) L.push('Sin controles programados en la semana.');
+  items.forEach((x) => {
+    L.push('', cab(x), `${SANGRIA}Vence: ${fechaCL(x.proximoControl)}`);
+    const oms = x.oms || [];
+    if (oms.length) oms.forEach((o) => L.push(`${SANGRIA}OM ${limpio(o.numeroOrden, 'sin número')} (${[limpio(o.tipoOrden, ''), limpio(o.estadoSAP, '')].filter(Boolean).join(' · ') || 's/i'})`));
+    else L.push(`${SANGRIA}⚠ Sin OM en la semana: crear emergente o aviso`);
+  });
+
+  const cambios = datos.cambios || [];
+  L.push('', `↕️ *Cambios de frecuencia (7 días): ${cambios.length}*`);
+  if (!cambios.length) L.push('Sin cambios de frecuencia.');
+  cambios.forEach((x) => { L.push('', `• ${b(String(x.mh || '').toUpperCase())} · ${Number(x.de) || '—'} → ${plural(Number(x.a) || 0, 'día')}`); L.push(...campoWa('Motivo', x.motivo, SANGRIA, textoCL)); });
+
+  const cerr = datos.cerrados || [];
+  L.push('', `✅ *Cerrados (7 días): ${cerr.length}*`);
+  if (!cerr.length) L.push('Sin seguimientos cerrados.');
+  cerr.forEach((x) => {
+    L.push('', `• ${b(String(x.mh || '').toUpperCase())} · ${sinFormatoWa(limpio(x.resultado, 'Cerrado'))}${limpio(x.om, '') ? ` · OM ${limpio(x.om)}` : ''}`);
+    L.push(...campoWa('Motivo', x.motivo, SANGRIA, textoCL));
+  });
   return cerrar(L);
 }
 
