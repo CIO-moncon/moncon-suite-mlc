@@ -16,7 +16,7 @@ import { fechaCL, numCL, textoCL, nombreArchivoPdf, referenciaPdf } from './form
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
 import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
-import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2026-12-31s2';
+import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
 const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];

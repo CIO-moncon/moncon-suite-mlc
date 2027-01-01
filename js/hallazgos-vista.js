@@ -22,7 +22,7 @@
 // ============================================================================
 
 import { metaCriticidad, estadoVisible, ESTADO_META, edadDias, fechaCierreIso, fechaDeteccionIso, estaAbierto } from './hallazgos-orden.js?v=2026-12-31h3';
-import { resumenSeguimiento, estadoControl } from './hallazgos-seguimiento.js?v=2026-12-31s2';
+import { resumenSeguimiento, estadoControl } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 /** Clases del Badge de Tremor Raw (Badge.tsx) + «alto» en naranja con el mismo patrón. */
 export const BADGE = Object.freeze({

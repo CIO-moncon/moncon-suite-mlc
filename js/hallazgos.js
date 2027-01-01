@@ -14,21 +14,21 @@ import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoleti
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2027-01-01v1';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2026-12-31v3';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v1';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
 import { miniaturaBajoLimite } from './terreno-media-core.js?v=2026-12-30v2';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
+import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2027-01-01v1';
-import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2026-12-31h4';
+import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2027-01-01v1';
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
-import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN } from './hallazgos-seguimiento.js?v=2026-12-31s2';
+import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN, cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -2295,10 +2295,12 @@ async function syncEquipoToCiclos(equipo) {
     return;
   }
 
-  // Sin hallazgos activos: si el seguimiento fue creado por Hallazgos, vuelve al ciclo estándar.
+  // Sin hallazgos activos: si el seguimiento fue creado por Hallazgos, vuelve al
+  // ciclo estándar del área (28 d; antes quedaba en 30 y seguía «en seguimiento»).
   if (cfg.findingId) {
+    const areaEq = (findings.find(f => f.equipo === equipo) || {}).area || cfg.areaReal || '';
     const payload = {
-      cycleDays: 30,
+      cycleDays: cicloEstandarDias(obtenerReglasArea(areaEq), CONFIG_PLANTA.operativo),
       note: '',
       findingId: null,
       findingSince: null,

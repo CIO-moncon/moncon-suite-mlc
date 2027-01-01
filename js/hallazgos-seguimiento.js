@@ -38,6 +38,20 @@ export const MAX_FECHAS_PLAN = 24;
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Ciclo estándar de la planta (días) cuando el área no define el suyo. */
+export const CICLO_ESTANDAR_DIAS = 28;
+
+/**
+ * Ciclo al que vuelve un equipo en Control de Ciclos cuando se cierra su último
+ * hallazgo con seguimiento: el del área (reglas.cicloObjetivoDias), si no el de
+ * la planta (operativo.cicloEstandarDias), si no 28. El mismo cálculo de
+ * «defaultCycle» de Ciclos, así el equipo deja de figurar «en seguimiento».
+ */
+export function cicloEstandarDias(reglasArea, operativo) {
+  const n = Number(reglasArea && reglasArea.cicloObjetivoDias) || Number(operativo && operativo.cicloEstandarDias) || CICLO_ESTANDAR_DIAS;
+  return Math.max(1, Math.min(365, Math.round(n)));
+}
+
 /** @param {unknown} v @returns {string} aaaa-mm-dd válido o '' */
 export function isoValido(v) {
   const s = String(v == null ? '' : v).trim().slice(0, 10);
