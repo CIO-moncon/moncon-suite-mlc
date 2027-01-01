@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r163';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r164';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
   './js/bitacora-sap-core.js?v=2027-01-01av2',
-  './js/centro-operaciones.js?v=2027-01-01v9',
+  './js/centro-operaciones.js?v=2027-01-01v10',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
@@ -205,7 +205,7 @@ const APP_SHELL_URLS = [
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2027-01-01v2',
+  './css/tailwind.min.css?v=2027-01-01v3',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2027-01-01v2',
   './js/utils.js?v=2026-12-22f',

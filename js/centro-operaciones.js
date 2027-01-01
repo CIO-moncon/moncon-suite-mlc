@@ -16,7 +16,9 @@ import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2027-01-01v3
 import { chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v2';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-30v2';
-import { textoFactoresSalud } from './indice-salud.js?v=2027-01-01v1';
+import { textoPorQueSalud, fechaClSalud } from './salud-activo-core.js?v=2027-01-01v3';
+import { leerInstantanea } from './cache-local.js?v=2026-12-22j';
+import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoGrupo } from './grupo-mediana-core.js?v=2027-01-01v1';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-30v1';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
@@ -2021,17 +2023,77 @@ function renderMotores(m) {
   }
 }
 
+// «¿Por qué este puntaje?» del índice de salud v2: cada punto con su fuente, fecha y
+// enlace al módulo con ?mh=, luego los avisos sin puntos y la confianza. Informativo.
+const MODULO_ENLACE = {
+  'Mediciones TAG': 'Mediciones TAG', 'Sensores Dynamox': 'Sensores Dynamox', 'Informes OM': 'Informes OM',
+  'Análisis de aceite': 'Análisis de aceite', Hallazgos: 'Hallazgos', Paradas: 'Paradas', 'Control de Ciclos': 'Control de Ciclos',
+  Seguimientos: 'Seguimientos', 'Control SAP': 'Control SAP', 'RUL nocturno': 'RUL', 'Termografía': 'Informes OM'
+};
+function lineaFuenteSalud(x) {
+  const fecha = x.fecha ? fechaClSalud(x.fecha) : 'sin fecha';
+  const destino = MODULO_ENLACE[x.fuente] || x.fuente || 'el módulo';
+  const enlace = x.enlace
+    ? `<a href="${escapeHtml(x.enlace)}" class="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-400" aria-label="Ver ${escapeHtml(destino)} de ${escapeHtml(currentMh)}: ${escapeHtml(x.factor || x.motivo || '')}">Ver en ${escapeHtml(destino)}</a>`
+    : '';
+  return `<span class="text-[11px] text-slate-600">${escapeHtml(x.fuente || '—')} · ${escapeHtml(fecha)}</span>${enlace ? ` <span aria-hidden="true" class="text-slate-600">·</span> ${enlace}` : ''}`;
+}
+
 function renderSaludPorQue(salud) {
   const box = $('coSaludPorQue');
   if (!box) return;
   const f = (salud && salud.factores) || [];
   box.classList.toggle('hidden', !salud);
   if (!salud) return;
-  $('coSaludPorQueTitulo').textContent = `Índice de salud ${salud.score}/100 · por qué`;
-  $('coSaludFactores').innerHTML = f.length
-    ? f.map((x) => `<li class="flex flex-wrap items-baseline gap-2"><span class="mono font-extrabold ${x.puntos <= -20 ? 'text-rose-700' : 'text-amber-700'}">${escapeHtml(String(x.puntos).replace('-', '−'))}</span><strong class="text-slate-900">${escapeHtml(x.factor)}</strong><span class="text-slate-600">${escapeHtml(x.detalle)}</span></li>`).join('')
-    : '<li class="text-slate-600">Ningún factor bajó el índice: técnicas en normal, sin hallazgos abiertos ni detenciones recientes.</li>';
-  box.setAttribute('aria-label', `Índice de salud ${salud.score} de 100. ${textoFactoresSalud(salud)}`);
+  const bandaTxt = { CRITICO: 'Crítico', ALERTA: 'Alerta', PRECAUCION: 'Precaución', SALUDABLE: 'Saludable' }[salud.banda] || salud.banda;
+  $('coSaludPorQueTitulo').textContent = `¿Por qué este puntaje? · Índice de salud ${salud.score}/100 · ${bandaTxt}`;
+  const filas = f.map((x) => `<li class="flex flex-col gap-0.5 border-t border-gray-100 pt-1.5 first:border-t-0 first:pt-0 dark:border-gray-800" data-factor="${escapeHtml(x.clave)}">`
+    + `<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="mono font-extrabold ${x.puntos <= -20 ? 'text-rose-700' : 'text-amber-700'}">${escapeHtml(String(x.puntos).replace('-', '−'))}</span><strong class="text-slate-900">${escapeHtml(x.factor)}</strong><span class="text-slate-600 break-words">${escapeHtml(x.motivo || x.detalle)}</span></div>`
+    + `<div class="flex flex-wrap items-baseline gap-x-1.5">${lineaFuenteSalud(x)}</div></li>`);
+  const avisos = (salud.avisos || []).map((a) => `<li class="flex flex-col gap-0.5 border-t border-gray-100 pt-1.5 dark:border-gray-800" data-aviso="${escapeHtml(a.clave)}">`
+    + `<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="mono font-extrabold text-slate-600">0</span><span class="mp-chip mp-chip--neutral text-[10px]">Sin puntos</span><span class="text-slate-600 break-words">${escapeHtml(a.motivo)}</span></div>`
+    + `<div class="flex flex-wrap items-baseline gap-x-1.5">${lineaFuenteSalud({ ...a, factor: a.motivo })}</div></li>`);
+  $('coSaludFactores').innerHTML = (filas.length
+    ? filas.join('')
+    : '<li class="text-slate-600">Ningún factor bajó el índice: técnicas en normal, sin hallazgos abiertos, sin detenciones recientes, al día con el ciclo, los seguimientos y las OM.</li>')
+    + avisos.join('');
+  const c = salud.confianza || { nivel: '', fuentes: [] };
+  const vig = (c.fuentes || []).filter((x) => x.vigente).length;
+  let pie = $('coSaludConfianza');
+  if (!pie) {
+    pie = document.createElement('p');
+    pie.id = 'coSaludConfianza';
+    pie.className = 'text-[11px] text-slate-600';
+    $('coSaludFactores').insertAdjacentElement('afterend', pie);
+  }
+  pie.textContent = `Confianza ${c.nivel} (${vig} de ${(c.fuentes || []).length} fuentes al día: ${(c.fuentes || []).map((x) => `${x.fuente} ${x.detalle}`).join(', ')}). Informativo: no cambia estados, alarmas, A1/A2, ISO ni el ciclo.`;
+  box.setAttribute('aria-label', `Índice de salud ${salud.score} de 100, ${bandaTxt}. ${textoPorQueSalud(salud)}`);
+}
+
+// «Fuera de su grupo» (informativo, 0 puntos) solo desde la copia local que ya dejó
+// Mediciones TAG (misma clave): aquí no se descarga el nodo completo.
+async function avisoGrupoDesdeCopia(mh, vibRaw) {
+  try {
+    const copia = await leerInstantanea('rtdb_mediciones_tag_grupo');
+    const nodo = copia && copia.valor && typeof copia.valor === 'object' ? copia.valor : null;
+    if (!nodo) return null;
+    const registros = (raw) => Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([, x]) => x && typeof x === 'object').map(([k, x]) => (x.id ? x : { ...x, id: k }));
+    const historyList = registros(vibRaw || nodo[mh]);
+    const fecha = historyList.map((r) => normalizeFechaIso(r.fecha)).filter(Boolean).sort().pop() || '';
+    if (!fecha) return null;
+    const equipo = prepararEquipo({ mh, activo: activosMap[mh] || null, historyList });
+    if (!equipo.firma) return null;
+    const pares = [];
+    for (const [otro, raw] of Object.entries(nodo)) {
+      if (otro === mh || !puedeSerDelGrupo(equipo.familia, activosMap[otro])) continue;
+      const eq = prepararEquipo({ mh: otro, activo: activosMap[otro] || null, historyList: registros(raw) });
+      if (eq.firma === equipo.firma) pares.push(eq);
+    }
+    const r = evaluarEquipoContraGrupo({ equipo, pares, fecha });
+    return r.fuera.length ? { lineas: r.fuera.map((p) => lineaAvisoGrupo(p)), fecha, miembros: r.miembros } : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function renderDecision(r) {
@@ -2127,6 +2189,14 @@ async function loadEquipo360(mhRaw) {
   });
   currentData._prediccionRaw = currentData.prediccion;
   const { vibRecords, oilComponents } = currentData;
+  // «Fuera de su grupo» entra como aviso sin puntos cuando hay copia local de Mediciones TAG.
+  avisoGrupoDesdeCopia(mh, vibRaw).then((g) => {
+    if (!g || !currentData || currentData.mh !== mh) return;
+    currentData.grupoAviso = g;
+    const base = { ...currentData, prediccion: currentData._prediccionRaw !== undefined ? currentData._prediccionRaw : currentData.prediccion };
+    currentData.salud = saludActivoDe360(aplicarCortesIntervencionDatos360(base), { ahora: Date.now(), grupo: g });
+    renderSaludPorQue(currentData.salud);
+  });
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
   evaluateAndRender360(currentData);
