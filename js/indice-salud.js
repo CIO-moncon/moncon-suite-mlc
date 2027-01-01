@@ -13,6 +13,18 @@
 //     (máx -15). Tope: catastrófica → ALERTA (≤ 74), imprevista → PRECAUCION (≤ 89).
 //   Resultado acotado a [0, 100].
 //
+// Índice v2 (2027-01-01, etapa 1 de «todo en función de la salud del activo»;
+// lo arma js/salud-activo-core.js, que pone fuente, fecha y enlace a cada punto).
+// Entradas nuevas, todas opcionales (sin ellas el número es el de siempre):
+//   - cicloDias: los días sin medir se cuentan sobre el ciclo del equipo (área
+//     o seguimiento), no sobre 28 fijo; diasSinMedir null = «sin fecha» (0 pts).
+//   - Seguimiento activo con control vencido: -5 c/u (máx -10).
+//   - OM SAP vencidas (pendiente o reprogramada tras su semana PMS): -3 c/u (máx -9).
+//   - RUL P50 del nightly < 30 d: -10; < 90 d: -5. probZonaD30d >= 0,5 → ALERTA (≤ 74).
+//   - Anomalía Dynamox vigente: -5 (-10 si ya cruza la frontera B/C ISO).
+//   - Tendencia de aceite D7720 en alarma con el nivel absoluto normal: -5.
+//   Es INFORMATIVO: no cambia estados, alarmas, A1/A2, ISO ni el ciclo.
+//
 // "El peor estado manda" (2026-12-25): una técnica en CRITICO, o un hallazgo
 // crítico abierto, deja el índice en banda CRITICO (≤ 49) aunque el resto esté
 // bien; ALERTA lo deja en ≤ 74 y PRECAUCION en ≤ 89. Así una sola señal grave
@@ -45,7 +57,13 @@ export function calcularIndiceSaludEquipo({
   nivelTermografia = 'SIN_DATO',
   hallazgosAbiertos = [],
   diasSinMedir = 0,
-  detencionesRecientes = []
+  detencionesRecientes = [],
+  cicloDias = 28,
+  seguimientosVencidos = [],
+  omVencidas = [],
+  rul = null,
+  anomalia = null,
+  tendenciaAceite = null
 } = {}) {
   let score = 100;
   const desglose = {};
@@ -102,10 +120,43 @@ export function calcularIndiceSaludEquipo({
   score -= pDet;
   desglose.detenciones = -pDet;
 
-  const dias = Number(diasSinMedir);
-  const pCiclo = Number.isFinite(dias) && dias > 28 ? Math.min(15, Math.round(dias - 28)) : 0;
+  // Días sin medir sobre el ciclo del equipo (28 d si no se indica). null/'' = sin fecha: no resta.
+  const ciclo = Number.isFinite(Number(cicloDias)) && Number(cicloDias) > 0 ? Math.round(Number(cicloDias)) : 28;
+  const dias = diasSinMedir === null || diasSinMedir === undefined || diasSinMedir === '' ? NaN : Number(diasSinMedir);
+  const pCiclo = Number.isFinite(dias) && dias > ciclo ? Math.min(15, Math.round(dias - ciclo)) : 0;
   score -= pCiclo;
   desglose.ciclo = -pCiclo;
+
+  // Seguimientos del módulo con el control vencido (los al día no restan).
+  const nSegVenc = (seguimientosVencidos || []).filter(Boolean).length;
+  const pSeg = Math.min(10, nSegVenc * 5);
+  score -= pSeg;
+  desglose.seguimientos = -pSeg;
+
+  // OM SAP vencidas (pendientes o reprogramadas después de su semana PMS).
+  const nOm = (omVencidas || []).filter(Boolean).length;
+  const pOm = Math.min(9, nOm * 3);
+  score -= pOm;
+  desglose.omVencidas = -pOm;
+
+  // RUL del análisis nocturno (P50 hasta zona D) y probabilidad de zona D en 30 días.
+  const p50 = rul && Number.isFinite(Number(rul.p50)) ? Number(rul.p50) : null;
+  const pRul = p50 === null ? 0 : (p50 < 30 ? 10 : (p50 < 90 ? 5 : 0));
+  score -= pRul;
+  desglose.rul = -pRul;
+  const prob30 = rul && Number.isFinite(Number(rul.prob30)) ? Number(rul.prob30) : null;
+  if (prob30 !== null && prob30 >= 0.5) considerar('ALERTA', 'RUL (zona D en 30 días)');
+
+  // Anomalía Dynamox vigente del nightly.
+  const pAnom = anomalia ? (anomalia.cruzaIso ? 10 : 5) : 0;
+  score -= pAnom;
+  desglose.anomalia = -pAnom;
+
+  // Tendencia de aceite (límites estadísticos D7720) solo si el nivel absoluto está normal.
+  const nTend = tendenciaAceite ? normEstado(tendenciaAceite.nivel) : 'NORMAL';
+  const pTend = (nTend === 'PRECAUCION' || nTend === 'ALERTA' || nTend === 'CRITICO') && (nAce === 'NORMAL' || nAce === 'SIN_DATO') ? 5 : 0;
+  score -= pTend;
+  desglose.tendenciaAceite = -pTend;
 
   const tope = TOPE_POR_ESTADO[peor.estado];
   const aditivo = Math.round(score);
@@ -132,7 +183,12 @@ export function calcularIndiceSaludEquipo({
     const partes = [nCatas ? `${plural(nCatas, 'catastrófica', 'catastróficas')} (−10 c/u)` : '', nImprev ? `${plural(nImprev, 'imprevista', 'imprevistas')} (−5 c/u)` : ''].filter(Boolean);
     factores.push({ clave: 'detenciones', factor: 'Detenciones recientes', puntos: -pDet, detalle: `${partes.join(' y ')}${pDet === 15 && nCatas * 10 + nImprev * 5 > 15 ? ', tope −15' : ''}` });
   }
-  if (pCiclo) factores.push({ clave: 'ciclo', factor: 'Días sin medir', puntos: -pCiclo, detalle: `${Math.round(dias)} días (−1 por día sobre 28${pCiclo === 15 ? ', tope −15' : ''})` });
+  if (pCiclo) factores.push({ clave: 'ciclo', factor: 'Días sin medir', puntos: -pCiclo, detalle: `${Math.round(dias)} días (−1 por día sobre ${ciclo}${pCiclo === 15 ? ', tope −15' : ''})` });
+  if (pSeg) factores.push({ clave: 'seguimientos', factor: 'Seguimiento con control vencido', puntos: -pSeg, detalle: `${plural(nSegVenc, 'seguimiento vencido', 'seguimientos vencidos')} (−5 c/u${pSeg === 10 && nSegVenc * 5 > 10 ? ', tope −10' : ''})` });
+  if (pOm) factores.push({ clave: 'omVencidas', factor: 'OM vencidas', puntos: -pOm, detalle: `${plural(nOm, 'OM pendiente o reprogramada', 'OM pendientes o reprogramadas')} tras su semana PMS (−3 c/u${pOm === 9 && nOm * 3 > 9 ? ', tope −9' : ''})` });
+  if (pRul) factores.push({ clave: 'rul', factor: 'RUL', puntos: -pRul, detalle: `P50 ${p50} ${p50 === 1 ? 'día' : 'días'} hasta zona D (${pRul === 10 ? 'menos de 30 días' : 'menos de 90 días'})` });
+  if (pAnom) factores.push({ clave: 'anomalia', factor: 'Anomalía Dynamox', puntos: -pAnom, detalle: anomalia.cruzaIso ? 'comportamiento anómalo, ya sobre la frontera B/C ISO' : 'comportamiento anómalo vigente, sin cruzar ISO' });
+  if (pTend) factores.push({ clave: 'tendenciaAceite', factor: 'Tendencia de aceite', puntos: -pTend, detalle: `nivel normal, pero la tendencia D7720 está en ${nivelTxt(nTend)}` });
   if (desglose.peorEstadoManda) factores.push({ clave: 'peorEstado', factor: 'El peor estado manda', puntos: desglose.peorEstadoManda, detalle: `${peor.fuente} en ${nivelTxt(peor.estado)}: el índice queda en ${tope} o menos` });
   factores.sort((a, b) => a.puntos - b.puntos);
 

@@ -46,7 +46,7 @@ import {
   ultimosDatosDesdeResumen
 } from './ciclos-indice.js?v=2027-01-01v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v2';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v3';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2027-01-01v3';

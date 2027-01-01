@@ -94,7 +94,7 @@ declare module '@legado/amenazas-semanal-core.js?v=2027-01-01v1' {
     opciones?: { corteActualIso?: string; corteAnteriorIso?: string; maxMeses?: number }
   ): ResumenAmenazasSemanales;
 }
-declare module '@legado/amenazas-pptx.js?v=2027-01-01v4' {
+declare module '@legado/amenazas-pptx.js?v=2027-01-01v5' {
   export function descargarPptxAmenazas(opciones?: {
     hallazgos?: unknown;
     activos?: Record<string, any>;

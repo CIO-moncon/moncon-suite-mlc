@@ -106,7 +106,8 @@ function extraerSemanaRegistroCiclo(rec, fallbackYear) {
   return '';
 }
 
-function extraerSemanaOrdenSap(ord, fallbackYear) {
+/** Semana PMS de una orden SAP (semanaPlanificada o fechaProgramada; la usa también salud-activo-core). */
+export function extraerSemanaOrdenSap(ord, fallbackYear) {
   if (!ord || typeof ord !== 'object') return '';
   const rawSem = ord.semanaPlanificada || ord.semana || ord.pms || '';
   const txt = String(rawSem).trim().toUpperCase();

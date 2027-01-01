@@ -21,7 +21,7 @@ import {
   ultimosDatosDesdeResumen
 } from './ciclos-indice.js?v=2027-01-01v2';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v2';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v3';
 import { contarEquipos } from './equipos-maestro.js?v=2027-01-01v1';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-22j';
 import {
@@ -66,7 +66,7 @@ if (btnMensual) {
   btnMensual.addEventListener('click', async () => {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-        import('./informe-mensual.js?v=2027-01-01v1'),
+        import('./informe-mensual.js?v=2027-01-01v2'),
         import('./pdf-report.js?v=2026-12-31v2')
       ]);
       const resumen = construirResumenMensual({

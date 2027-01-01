@@ -15,7 +15,7 @@
 // Sin DOM ni Firebase; lo usa js/centro-operaciones.js.
 // ============================================================================
 
-import { evaluarAceite360 } from './centro-360-core.js?v=2027-01-01v4';
+import { evaluarAceite360 } from './centro-360-core.js?v=2027-01-01v5';
 import { evaluarVariableTribologia } from './tribologia-core.js?v=2026-12-31v1';
 import { evaluarVibracionGlobal } from './vibracion-global-core.js?v=2026-12-31m1';
 import { evaluarAceiteEquipo, pistasCausa } from './aceite-tendencias-core.js?v=2026-12-31m2';
