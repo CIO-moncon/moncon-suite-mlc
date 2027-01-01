@@ -17,13 +17,14 @@
 //   dentro de ±ventanaDias (21 d, una ruta).
 // - Se necesitan ≥ minPuntos (5) puntos en la ventana, contando el evaluado.
 // - Grupo descartado si su dispersión robusta MAD/mediana > maxDispersion (±15 %).
-// - Marca solo si valor > minValor (1,0 mm/s) Y valor > minRazon (1,5) × mediana.
+// - Marca solo si valor > minValor (1,0 mm/s) Y valor > minRazon (1,75) × mediana
+//   (1,75× validado con datos reales: ~0,55 % de marcas falsas; 1,5× daba 1,20 %).
 //   Los valores bajos nunca se marcan.
 // Los puntos se leen con mediciones-tag-graficos-core.js (secciones, columnas,
 // lados L/A–L/B y fechas); aquí no se vuelve a interpretar el Excel.
 // ============================================================================
 
-import { listarOpcionesPuntoGrafico, construirDatosGraficoTag } from './mediciones-tag-graficos-core.js?v=2026-12-31v3';
+import { listarOpcionesPuntoGrafico, construirDatosGraficoTag } from './mediciones-tag-graficos-core.js?v=2027-01-01v1';
 import { mediana, mad } from './estadistica-robusta-core.js?v=2026-12-31m1';
 import { clasificarFamiliaEquipo } from './confiabilidad-core.js?v=2026-12-28c';
 
@@ -32,7 +33,7 @@ export const PARAMETROS_GRUPO = Object.freeze({
   minPuntos: 5,
   maxDispersion: 0.15,
   minValor: 1.0,
-  minRazon: 1.5
+  minRazon: 1.75
 });
 
 const DIA_MS = 86400000;

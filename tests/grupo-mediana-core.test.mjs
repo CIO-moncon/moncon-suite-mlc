@@ -58,8 +58,8 @@ function equipos(valorM2A = {}, fecha = '2025-11-11') {
   }));
 }
 
-test('parámetros por defecto: 21 d, ≥5 puntos, ±15 %, >1,0 mm/s y >1,5×', () => {
-  assert.deepEqual({ ...PARAMETROS_GRUPO }, { ventanaDias: 21, minPuntos: 5, maxDispersion: 0.15, minValor: 1, minRazon: 1.5 });
+test('parámetros por defecto: 21 d, ≥5 puntos, ±15 %, >1,0 mm/s y >1,75×', () => {
+  assert.deepEqual({ ...PARAMETROS_GRUPO }, { ventanaDias: 21, minPuntos: 5, maxDispersion: 0.15, minValor: 1, minRazon: 1.75 });
   assert.ok(Object.isFrozen(PARAMETROS_GRUPO));
 });
 
@@ -116,7 +116,7 @@ test('valorCercano: el más próximo dentro de ±21 d; fuera de la ventana, nada
   assert.equal(valorCercano(serie, '2025-10-15', 21).valor, 1);
 });
 
-test('marca alto: > 1,0 mm/s y > 1,5× la mediana de los demás', () => {
+test('marca alto: > 1,0 mm/s y > 1,75× la mediana de los demás', () => {
   const r = evaluarValorContraGrupo({ valor: 3.1, pares: [1.4, 1.45, 1.5, 1.45, 1.4] });
   assert.equal(r.aplica, true);
   assert.equal(r.fuera, true);
@@ -133,8 +133,13 @@ test('nunca marca bajos ni valores ≤ 1,0 mm/s aunque la razón sea grande', ()
   const chico = evaluarValorContraGrupo({ valor: 0.9, pares: [0.3, 0.3, 0.3, 0.3, 0.3] });
   assert.equal(chico.fuera, false);
   assert.match(chico.motivo, /no supera 1 mm\/s/);
-  const justo = evaluarValorContraGrupo({ valor: 1.5, pares: [1, 1, 1, 1, 1] });
-  assert.equal(justo.fuera, false, '1,5× exacto no supera 1,5×');
+  const justo = evaluarValorContraGrupo({ valor: 1.75, pares: [1, 1, 1, 1, 1] });
+  assert.equal(justo.fuera, false, '1,75× exacto no supera 1,75×');
+  assert.match(justo.motivo, /no supera 1,75×/);
+  const antes = evaluarValorContraGrupo({ valor: 1.6, pares: [1, 1, 1, 1, 1] });
+  assert.equal(antes.fuera, false, '1,6× ya no marca (con 1,5× sí marcaba)');
+  const sobre = evaluarValorContraGrupo({ valor: 1.8, pares: [1, 1, 1, 1, 1] });
+  assert.equal(sobre.fuera, true, '1,8× > 1,75× marca');
 });
 
 test('menos de 5 puntos en la ventana: no aplica', () => {
