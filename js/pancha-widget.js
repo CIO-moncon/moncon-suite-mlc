@@ -81,7 +81,7 @@ export function herramientasDePagina(win = typeof window !== 'undefined' ? windo
 let herramientasLecturaPromesa = null;
 function herramientasLectura() {
   if (!herramientasLecturaPromesa) {
-    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2026-12-31v1').then((m) => m.crearHerramientasLectura(lectorRtdb, {
+    herramientasLecturaPromesa = import('./pancha-herramientas-chat.js?v=2027-01-01v1').then((m) => m.crearHerramientasLectura(lectorRtdb, {
       cargarRodamientos: () => import('./biblioteca-rodamientos-datos.js?v=2026-12-20a').then((r) => r.RODAMIENTOS || [])
     })).catch((e) => { herramientasLecturaPromesa = null; throw e; });
   }

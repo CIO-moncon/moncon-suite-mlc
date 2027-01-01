@@ -15,7 +15,9 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
-import { textoControlSapWa } from './reportes-wa.js?v=2026-12-30v2';
+import { textoControlSapWa } from './reportes-wa.js?v=2027-01-01v1';
+import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
+import { ymdDe, hallazgosCreadosElDia, seguimientosHallazgosDelDia } from './bitacora-sap-core.js?v=2027-01-01a';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import {
@@ -3465,6 +3467,11 @@ function compromisoWhatsapp() {
   return (txt && txt.value.trim()) || WA_COMPROMISO_DEFECTO;
 }
 
+// Seguimientos realizados el día (bitácora): controles de la memoria de los hallazgos.
+function seguimientosDelDiaBitacora(ymd) {
+  return seguimientosHallazgosDelDia(hallazgosRawList || [], ymd);
+}
+
 function buildWhatsappDailyMessage(dateYmd) {
   const ymd = dateYmd || formatDateLocal(new Date());
   const pms = currentPmsCode(new Date(ymd + 'T00:00:00'));
@@ -3492,59 +3499,45 @@ function buildWhatsappDailyMessage(dateYmd) {
   // Grupo 2: Pendientes de notificación y/o carga de anexo
   const pendientes = dayOrders.filter((o) => !((o.estadoSAP === 'CTEC' || o.estadoSAP === 'NOTI') && o.tieneAdjunto));
 
-  const normalizeAnyDateYMD = (val) => {
-    if (val == null || val === '') return '';
-    if (typeof val === 'number' && Number.isFinite(val)) {
-      const dt = new Date(val);
-      return Number.isNaN(dt.getTime()) ? '' : formatDateLocal(dt);
-    }
-    const raw = String(val).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
-    const mCl = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
-    if (mCl) {
-      const y = mCl[3].length === 2 ? `20${mCl[3]}` : mCl[3];
-      return `${y}-${mCl[2].padStart(2, '0')}-${mCl[1].padStart(2, '0')}`;
-    }
-    return '';
-  };
-
   const getHallazgoDates = (h) => {
     if (!h || typeof h !== 'object') return [];
     const dates = new Set();
     [h.fechaDeteccion, h.fecha, h.creadoEn, h.createdAt, h.updatedAt, h.timestamp].forEach((v) => {
-      const d = normalizeAnyDateYMD(v);
+      const d = ymdDe(v);
       if (d) dates.add(d);
     });
     const segs = Array.isArray(h.seguimientos) ? h.seguimientos : Object.values(h.seguimientos || {});
     segs.forEach((s) => {
       if (!s || typeof s !== 'object') return;
-      const d = normalizeAnyDateYMD(s.fecha || s.createdAt || s.creadoEn);
+      const d = ymdDe(s.fecha || s.createdAt || s.creadoEn);
       if (d) dates.add(d);
     });
     return Array.from(dates);
   };
 
   const hallScope = document.getElementById('waHallazgosScope')?.value || 'DAY';
+  const porAreaEquipo = (a, b) => String(a.area || '').localeCompare(String(b.area || ''), 'es') || String(a.equipo || '').localeCompare(String(b.equipo || ''));
 
-  // Cruce con Hallazgos (actividades fuera de ruta / inspecciones)
-  const dayHallazgos = (hallazgosRawList || [])
-    .filter((h) => {
+  // Hallazgos: del día = creados ese día (los que solo tuvieron un control ese
+  // día salen en «Seguimientos realizados», sin repetirse).
+  let dayHallazgos;
+  if (hallScope === 'DAY') {
+    dayHallazgos = hallazgosCreadosElDia(hallazgosRawList || [], ymd);
+  } else {
+    dayHallazgos = (hallazgosRawList || []).filter((h) => {
       if (!h || typeof h !== 'object') return false;
       const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
-      if (hallScope === 'ACTIVE') {
-        return st !== 'RESUELTO' && st !== 'CERRADO' && st !== 'DESCARTADO';
-      }
-      const dates = getHallazgoDates(h);
-      if (hallScope === 'WEEK') {
-        return dates.some((d) => currentPmsCode(new Date(`${d}T00:00:00`)) === pms);
-      }
-      // DAY: creados hoy o con seguimiento registrado hoy
-      return dates.includes(ymd);
-    })
-    .sort((a, b) => String(a.area || '').localeCompare(String(b.area || ''), 'es') || String(a.equipo || '').localeCompare(String(b.equipo || '')));
+      if (hallScope === 'ACTIVE') return st !== 'RESUELTO' && st !== 'CERRADO' && st !== 'DESCARTADO';
+      return getHallazgoDates(h).some((d) => currentPmsCode(new Date(`${d}T00:00:00`)) === pms);
+    });
+  }
+  dayHallazgos = dayHallazgos.slice().sort(porAreaEquipo);
 
-  // Texto armado en js/reportes-wa.js: un dato por línea, sin prosa de relleno,
-  // concordancia singular/plural y el compromiso de regularización es opcional.
+  // Bitácora: seguimientos realizados ese día (siempre el día del reporte).
+  const daySeguimientos = seguimientosDelDiaBitacora(ymd);
+
+  // Texto armado en js/reportes-wa.js: bitácora con todo el texto completo, un
+  // bloque por equipo y un campo por línea; el compromiso es opcional.
   const text = textoControlSapWa({
     planta: (CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || '',
     fecha: ymd,
@@ -3552,6 +3545,7 @@ function buildWhatsappDailyMessage(dateYmd) {
     ordenes: dayOrders,
     hallazgos: dayHallazgos,
     alcanceHallazgos: hallScope,
+    seguimientos: daySeguimientos,
     kpis: k,
     compromiso: compromisoWhatsapp()
   });
@@ -3561,6 +3555,7 @@ function buildWhatsappDailyMessage(dateYmd) {
     count: completas.length,
     pendientesCount: pendientes.length,
     hallazgosCount: dayHallazgos.length,
+    seguimientosCount: daySeguimientos.length,
     totalDay: dayOrders.length
   };
 }
@@ -3568,12 +3563,12 @@ function buildWhatsappDailyMessage(dateYmd) {
 function updateWhatsappPreview() {
   const input = document.getElementById('waDateInput');
   const ymd = (input && input.value) || formatDateLocal(new Date());
-  const { text, count, pendientesCount, hallazgosCount, totalDay } = buildWhatsappDailyMessage(ymd);
+  const { text, count, pendientesCount, hallazgosCount, seguimientosCount, totalDay } = buildWhatsappDailyMessage(ymd);
   const ta = document.getElementById('waPreviewText');
   if (ta) ta.value = text;
   const badge = document.getElementById('waCountBadge');
   if (badge) {
-    badge.textContent = `${totalDay} OM del día (${count} OK · ${pendientesCount} pend.) · ${hallazgosCount} ${hallazgosCount === 1 ? 'hallazgo' : 'hallazgos'}`;
+    badge.textContent = `${totalDay} OM del día (${count} OK · ${pendientesCount} pend.) · ${hallazgosCount} ${hallazgosCount === 1 ? 'hallazgo' : 'hallazgos'} · ${seguimientosCount} ${seguimientosCount === 1 ? 'seguimiento' : 'seguimientos'}`;
   }
 }
 
@@ -3652,18 +3647,25 @@ async function openWhatsappModal() {
       toast('No se pudo copiar automáticamente; selecciona el texto y presiona Ctrl+C.', 'warning');
     }
   });
-  document.getElementById('btnOpenWhatsappWeb')?.addEventListener('click', () => {
+  document.getElementById('btnOpenWhatsappWeb')?.addEventListener('click', async () => {
     const txt = document.getElementById('waPreviewText')?.value || '';
     if (!txt) return;
-    // En el teléfono se usa compartir del sistema; un enlace wa.me muy largo se corta en algunos navegadores.
-    if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent || '')) {
+    // El texto sale completo: en el teléfono, compartir del sistema (sin límite);
+    // en el computador, wa.me solo si el enlace cabe (WA_URL_MAX); si no, se copia
+    // todo al portapapeles y se abre WhatsApp vacío para pegarlo.
+    const plan = planEnvioWa(txt, { puedeCompartir: !!navigator.share, movil: /Android|iPhone|iPad/i.test(navigator.userAgent || '') });
+    if (plan.modo === 'compartir') {
       navigator.share({ text: txt }).catch(() => {});
       return;
     }
-    if (encodeURIComponent(txt).length > 3500) {
-      toast('El reporte es largo para abrirlo directo en WhatsApp: usa «Copiar» y pégalo en el chat.', 'warning');
+    if (plan.modo === 'copiar') {
+      let copiado = false;
+      try { await navigator.clipboard.writeText(txt); copiado = true; } catch { /* sin portapapeles */ }
+      toast(copiado
+        ? 'Bitácora larga: se copió completa. Pégala en el chat de WhatsApp que se abre (el enlace directo la cortaría).'
+        : 'Bitácora larga: usa «Copiar texto» y pégala en WhatsApp (el enlace directo la cortaría).', copiado ? 'success' : 'warning');
     }
-    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+    window.open(plan.url, '_blank', 'noopener');
   });
   document.getElementById('btnExportPdfConsolidado')?.addEventListener('click', exportExecutiveSapPdf);
   document.getElementById('btnExportCsv')?.addEventListener('click', exportFilteredCsv);

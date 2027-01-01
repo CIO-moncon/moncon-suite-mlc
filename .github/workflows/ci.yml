@@ -135,6 +135,8 @@ jobs:
         run: node tests/e2e/hallazgos-seguimiento.mjs
       - name: Mediciones TAG «Fuera de su grupo» es solo un aviso (no cambia el veredicto; 390 px, claro/oscuro, axe)
         run: node tests/e2e/fuera-grupo.mjs
+      - name: Control SAP bitácora diaria WhatsApp con seguimientos, texto completo y en sus líneas (390 px, claro/oscuro, axe)
+        run: node tests/e2e/bitacora-sap.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

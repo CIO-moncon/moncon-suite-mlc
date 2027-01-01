@@ -7,7 +7,7 @@ import { dictaminarEquipo, textoJefatura } from '../js/decision-rul.js';
 import { problemasReporte } from './validar-reporte.mjs';
 
 const P = 'Mina Los Colorados';
-const sinProblemas = (t) => assert.deepEqual(problemasReporte(t, { whatsapp: true }), [], t);
+const sinProblemas = (t) => assert.deepEqual(problemasReporte(t, { whatsapp: true, lineasLargas: true }), [], t);
 
 const kpis = { pmsTotal: 47, pmsExec: 41, adherenciaPct: 87.234, consolidadoPct: 91.333, emergentesExec: 6, notifiedTotal: 39, adjuntosPct: 76.05, withAttachment: 30, withoutAttachment: 9, ctecTotal: 22, emergentesTotal: 6, reprogTotal: 3 };
 
@@ -20,7 +20,7 @@ test('Control SAP: concordancia correcta, sin asterisco suelto ni compromiso fij
   sinProblemas(una);
   assert.match(una, /Queda 1 equipo pendiente de notificación en SAP\./);
   assert.match(una, /✅ \*Notificadas con anexo: 1\*/);
-  assert.match(una, /• \*MH-1450\* · Sin área · OM sin número/);
+  assert.match(una, /• \*MH-1450\* · Sin área\n   OM: sin número/);
   assert.match(una, /Adherencia programa: \*87,2%\* \(41 de 47\)/);
   assert.doesNotMatch(una, /sin falta|mañana se subirá/i);
   assert.doesNotMatch(una, /OM 3\*/);

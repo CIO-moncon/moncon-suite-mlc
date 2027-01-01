@@ -16,7 +16,7 @@ export function textosDe(valor, out = []) {
   return out;
 }
 
-export function problemasReporte(texto, { whatsapp = false } = {}) {
+export function problemasReporte(texto, { whatsapp = false, lineasLargas = false } = {}) {
   const p = [];
   const t = String(texto);
   if (/\bundefined\b|\bnull\b|\bNaN\b/.test(t)) p.push('undefined/null/NaN');
@@ -33,7 +33,7 @@ export function problemasReporte(texto, { whatsapp = false } = {}) {
         const negritas = l.match(/\*[^*]*\*/g) || [];
         if (negritas.some((n) => /^\*\s|\s\*$/.test(n))) p.push(`negrita con espacio interno en línea ${i + 1}: ${l}`);
       }
-      if (l.length > 120) p.push(`línea de ${l.length} caracteres: ${l.slice(0, 40)}…`);
+      if (!lineasLargas && l.length > 120) p.push(`línea de ${l.length} caracteres: ${l.slice(0, 40)}…`);
     });
     if (/\n\n\n/.test(t)) p.push('líneas en blanco dobles');
     if (/\r/.test(t)) p.push('CRLF');

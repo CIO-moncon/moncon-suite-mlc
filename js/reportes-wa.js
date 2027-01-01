@@ -10,7 +10,7 @@
 //     "undefined"), negritas que siempre se cierran y tope "… y N más".
 // ============================================================================
 
-import { limpio, b, cerrar, plural, cortarEnPalabra, encabezadoWa, conTope } from './wa-texto.js?v=2026-12-26c';
+import { limpio, b, cerrar, plural, cortarEnPalabra, encabezadoWa, conTope, campoWa, lineasLibres, sinFormatoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL, pctCL, numCL, textoCL } from './formato-cl.js?v=2026-12-28c';
 
 const SANGRIA = '   ';
@@ -152,42 +152,109 @@ export function textoSeguridadWa(rep = {}, planta = '') {
 }
 
 // ---------------------------------------------------------------------------
-// Resumen diario de Control SAP
+// Resumen diario de Control SAP — bitácora diaria
 // ---------------------------------------------------------------------------
+// Bitácora del día: OM SAP, hallazgos y seguimientos realizados. Todo lo escrito
+// va COMPLETO (sin recortes ni «…»), un bloque por equipo, un campo por línea y
+// una línea en blanco entre bloques; los textos de varias líneas conservan sus
+// saltos (campoWa). Sin formato de WhatsApp dentro del texto libre.
 const esCompleta = (o) => (o.estadoSAP === 'CTEC' || o.estadoSAP === 'NOTI') && !!o.tieneAdjunto;
 
 function detallePendiente(o) {
-  const mot = limpio(o.motivoDesviacion, '');
-  let base;
-  if (o.estadoSAP === 'PENDIENTE' && !o.tieneAdjunto) base = 'Falta notificación y anexo';
-  else if (o.estadoSAP === 'PENDIENTE') base = 'Falta notificación en SAP';
-  else base = `${limpio(o.estadoSAP, 'Sin estado')} · Falta anexo`;
-  return mot ? `${base} · ${mot}` : base;
+  if (o.estadoSAP === 'PENDIENTE' && !o.tieneAdjunto) return 'Falta notificación y anexo';
+  if (o.estadoSAP === 'PENDIENTE') return 'Falta notificación en SAP';
+  return `${limpio(o.estadoSAP, 'Sin estado')} · Falta anexo`;
+}
+
+const ETIQUETA_DECISION = {
+  MANTENER: 'Mantener frecuencia',
+  ACORTAR: 'Acortar frecuencia',
+  EXTENDER: 'Extender frecuencia',
+  CERRAR: 'Cerrar seguimiento'
+};
+const ETIQUETA_NIVEL = { NORMAL: 'Normal', A1: 'A1', A2: 'A2', SIN_DATO: 'sin dato' };
+
+/** Texto de la decisión de un control: «Acortar frecuencia: 14 → 7 días». */
+export function textoDecisionSeguimiento(s = {}) {
+  const d = String(s.decision || '').toUpperCase();
+  const de = Number(s.frecuenciaDe);
+  const a = Number(s.frecuenciaA);
+  if (!ETIQUETA_DECISION[d]) return '';
+  if ((d === 'ACORTAR' || d === 'EXTENDER') && de > 0 && a > 0) return `${ETIQUETA_DECISION[d]}: ${de} → ${plural(a, 'día')}`;
+  if (d === 'MANTENER' && (a > 0 || de > 0)) return `${ETIQUETA_DECISION[d]} (cada ${plural(a || de, 'día')})`;
+  return ETIQUETA_DECISION[d];
+}
+
+/** Bloque de un seguimiento realizado en el día (una línea por campo). */
+function bloqueSeguimiento(s) {
+  const mh = String(s.mh || s.equipo || '').toUpperCase();
+  const cab = [limpio(s.area, 'Sin área'), limpio(s.titulo || s.componente, '')].filter(Boolean).map(sinFormatoWa).join(' · ');
+  const L = [`• ${b(mh, '*Sin equipo*')} · ${cab}`];
+  L.push(...campoWa('Origen', s.origen, SANGRIA));
+  const puntos = (s.puntos || []).map((p) => limpio(typeof p === 'string' ? p : (p && (p.nombre || p.id)), '')).filter(Boolean);
+  if (puntos.length) L.push(`${SANGRIA}Puntos: ${sinFormatoWa(puntos.join(', '))}`);
+  const res = (s.resultados || []).filter((r) => r && (limpio(r.punto, '') || Number.isFinite(Number(r.valor))));
+  if (res.length) {
+    L.push(`${SANGRIA}Valores:`);
+    res.forEach((r) => {
+      const v = r.valor === null || r.valor === undefined || r.valor === '' || !Number.isFinite(Number(r.valor))
+        ? 'sin dato' : `${numCL(Number(r.valor), 2)}${limpio(r.unidad, '') ? ` ${limpio(r.unidad)}` : ''}`;
+      const nivel = ETIQUETA_NIVEL[String(r.nivel || '').toUpperCase()] || limpio(r.nivel, '');
+      L.push(`${SANGRIA}${SANGRIA}${sinFormatoWa(limpio(r.punto, 'Punto'))}: ${v}${nivel && v !== 'sin dato' ? ` (${nivel})` : ''}`);
+    });
+  }
+  if (limpio(s.tendencia, '')) L.push(`${SANGRIA}Tendencia: ${textoCL(limpio(s.tendencia)).toLowerCase().replace(/^./, (c) => c.toUpperCase())}`);
+  L.push(...campoWa('Observación', s.nota, SANGRIA, textoCL));
+  const dec = textoDecisionSeguimiento(s);
+  if (dec) L.push(`${SANGRIA}Decisión: ${dec}`);
+  else if (Number(s.frecuenciaA) > 0) L.push(`${SANGRIA}Frecuencia: cada ${plural(Number(s.frecuenciaA), 'día')}`);
+  L.push(...campoWa('Motivo', s.motivo, SANGRIA, textoCL));
+  if (limpio(s.om, '')) L.push(`${SANGRIA}OM: ${limpio(s.om)}`);
+  if (String(s.decision || '').toUpperCase() !== 'CERRAR' && fechaCL(s.proximo, '')) L.push(`${SANGRIA}Próximo control: ${fechaCL(s.proximo)}`);
+  if (limpio(s.por, '')) L.push(`${SANGRIA}Registró: ${sinFormatoWa(limpio(s.por))}`);
+  return L;
+}
+
+/** Orden de la bitácora: hora de registro (si la hay), luego área y equipo. */
+export function ordenarSeguimientosDia(lista = []) {
+  return lista.slice().sort((x, y) => (Number(x.hora) || Number.MAX_SAFE_INTEGER) - (Number(y.hora) || Number.MAX_SAFE_INTEGER)
+    || String(x.area || '').localeCompare(String(y.area || ''), 'es')
+    || String(x.mh || '').localeCompare(String(y.mh || '')));
 }
 
 /**
  * datos: { planta, fecha (ISO), semana, ordenes (del día), hallazgos (del alcance), alcanceHallazgos: 'DAY'|'WEEK'|'ACTIVE',
+ *          seguimientos (realizados el día): [{ mh, area, titulo, origen, puntos, resultados:[{punto,valor,unidad,nivel}],
+ *                         tendencia, nota, decision, frecuenciaDe, frecuenciaA, motivo, om, proximo, por, hora }],
  *          kpis: { pmsTotal, pmsExec, adherenciaPct, consolidadoPct, consolidadoExec, emergentesExec, notifiedTotal,
  *                  adjuntosPct, withAttachment, withoutAttachment, ctecTotal, emergentesTotal, reprogTotal },
- *          compromiso: texto opcional para los pendientes (antes fijo: "mañana se subirá… sin falta") }
+ *          compromiso: texto opcional para los pendientes }
  */
 export function textoControlSapWa(datos = {}) {
   const ordenes = datos.ordenes || [];
   const completas = ordenes.filter(esCompleta);
   const pendientes = ordenes.filter((o) => !esCompleta(o));
+  const segs = ordenarSeguimientosDia(datos.seguimientos || []);
   const k = datos.kpis || {};
   const semana = limpio(datos.semana, '');
-  const L = [...encabezadoWa('Resumen diario SAP', datos.planta, `${fechaCL(datos.fecha)}${semana ? ` · Semana ${semana}` : ''}`)];
+  const L = [...encabezadoWa('Bitácora diaria SAP', datos.planta, `${fechaCL(datos.fecha)}${semana ? ` · Semana ${semana}` : ''}`)];
 
-  const titulo = (o) => `• ${b(o.tagEquipo, '*Sin equipo*')} · ${limpio(o.area, 'Sin área')} · OM ${limpio(o.numeroOrden, 'sin número')}${o.tipoOrden === 'EMERGENTE' ? ' ⚡ Emergente' : ''}`;
+  const bloqueOm = (o, estado) => [
+    '',
+    `• ${b(o.tagEquipo, '*Sin equipo*')} · ${sinFormatoWa(limpio(o.area, 'Sin área'))}${o.tipoOrden === 'EMERGENTE' ? ' · ⚡ Emergente' : ''}`,
+    `${SANGRIA}OM: ${limpio(o.numeroOrden, 'sin número')}${limpio(o.numeroAviso, '') ? ` · Aviso ${limpio(o.numeroAviso)}` : ''}`,
+    ...campoWa('Trabajo', limpio(o.descripcionTrabajo, '') ? o.descripcionTrabajo : 'Actividad SAP', SANGRIA, textoCL),
+    `${SANGRIA}Estado: ${estado}`,
+    ...campoWa('Motivo', o.motivoDesviacion, SANGRIA, textoCL)
+  ];
 
   if (!ordenes.length) {
-    L.push('Sin actividades registradas en Control SAP para esta jornada.');
+    L.push('', 'Sin actividades registradas en Control SAP para esta jornada.');
   } else {
     L.push(`${plural(ordenes.length, 'actividad', 'actividades')} del día: ${completas.length} ${completas.length === 1 ? 'completa' : 'completas'} · ${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`);
     if (completas.length) {
       L.push('', `✅ *Notificadas con anexo: ${completas.length}*`);
-      completas.forEach((o) => L.push(titulo(o), `${SANGRIA}${cortarEnPalabra(limpio(o.descripcionTrabajo, 'Actividad SAP'), 90)} · ${limpio(o.estadoSAP)}`));
+      completas.forEach((o) => L.push(...bloqueOm(o, `${limpio(o.estadoSAP)} · con anexo`)));
     }
     if (pendientes.length) {
       const faltaNotif = pendientes.filter((o) => o.estadoSAP === 'PENDIENTE').length;
@@ -197,24 +264,35 @@ export function textoControlSapWa(datos = {}) {
       else if (!faltaNotif && faltaAnexo) motivo = 'anexo técnico en SAP';
       L.push('', `⏳ *Pendientes de regularizar: ${pendientes.length}*`);
       L.push(pendientes.length === 1 ? `Queda 1 equipo pendiente de ${motivo}.` : `Quedan ${pendientes.length} equipos pendientes de ${motivo}.`);
-      pendientes.forEach((o) => L.push(titulo(o), `${SANGRIA}${detallePendiente(o)}`));
-      if (limpio(datos.compromiso, '')) L.push(limpio(datos.compromiso));
+      pendientes.forEach((o) => L.push(...bloqueOm(o, detallePendiente(o))));
+      if (limpio(datos.compromiso, '')) L.push('', ...lineasLibres(datos.compromiso));
     }
   }
 
   const hall = datos.hallazgos || [];
   const tituloHall = datos.alcanceHallazgos === 'ACTIVE' ? 'Hallazgos activos' : (datos.alcanceHallazgos === 'WEEK' ? `Hallazgos de la semana${semana ? ` ${semana}` : ''}` : 'Hallazgos del día');
   L.push('', `🔎 *${tituloHall}: ${hall.length}*`);
-  if (!hall.length) L.push(`• Sin hallazgos registrados${datos.alcanceHallazgos === 'DAY' || !datos.alcanceHallazgos ? ` el ${fechaCL(datos.fecha)}` : ''}.`);
+  if (!hall.length) L.push(`Sin hallazgos registrados${datos.alcanceHallazgos === 'DAY' || !datos.alcanceHallazgos ? ` el ${fechaCL(datos.fecha)}` : ''}.`);
   ordenarHallazgosWa(hall).forEach((h) => {
     const sevRaw = h.severidad || h.criticidad;
     const sev = sevRaw ? ETIQUETA_SEV[normSev(sevRaw)] : '';
-    const comp = limpio(h.componente, '');
-    L.push(`• ${b(String(h.equipo || h.mh || '').toUpperCase(), '*Equipo*')} · ${limpio(h.area, 'Planta')}${comp ? ` · ${comp}` : ''}${sev ? ` · ${sev}` : ''}`);
-    L.push(`${SANGRIA}${cortarEnPalabra(textoCL(limpio(h.descripcion || h.hallazgo || h.detalle || h.titulo, 'Hallazgo registrado en terreno')), 110)}`);
+    const cab = [limpio(h.area, 'Planta'), limpio(h.componente, ''), sev].filter(Boolean).map(sinFormatoWa).join(' · ');
+    L.push('', `• ${b(String(h.equipo || h.mh || '').toUpperCase(), '*Equipo*')} · ${cab}`);
+    if (fechaCL(h.fechaDeteccion, '')) L.push(`${SANGRIA}Detectado: ${fechaCL(h.fechaDeteccion)}`);
+    const tec = [limpio(h.tecnica, ''), limpio(h.modoFalla, '')].filter(Boolean).map(sinFormatoWa).join(' · ');
+    if (tec) L.push(`${SANGRIA}Técnica / modo de falla: ${tec}`);
+    const desc = [h.descripcion, h.hallazgo, h.detalle, h.titulo].find((v) => limpio(v, ''));
+    L.push(...campoWa('Descripción', desc || 'Hallazgo registrado en terreno', SANGRIA, textoCL));
+    L.push(...campoWa('Análisis técnico', h.analisisTecnico, SANGRIA, textoCL));
+    L.push(...campoWa('Acción recomendada', h.accion || h.recomendacion, SANGRIA, textoCL));
     const aviso = limpio(h.aviso || h.numeroAviso || h.avisoSap, '');
-    if (aviso) L.push(`${SANGRIA}Aviso SAP: ${aviso}`);
+    if (aviso) L.push(`${SANGRIA}Aviso SAP: ${sinFormatoWa(aviso)}`);
+    if (h.enSeguimiento && Number(h.freqDias) > 0) L.push(`${SANGRIA}En seguimiento cada ${plural(Number(h.freqDias), 'día')}${fechaCL(h.proximoSeg, '') ? ` · próximo control ${fechaCL(h.proximoSeg)}` : ''}`);
   });
+
+  L.push('', `🟣 *Seguimientos realizados el ${fechaCL(datos.fecha)}: ${segs.length}*`);
+  if (!segs.length) L.push('Sin seguimientos registrados en la jornada.');
+  segs.forEach((s) => L.push('', ...bloqueSeguimiento(s)));
 
   const consolidado = k.consolidadoPct !== null && k.consolidadoPct !== undefined
     ? `${b(pctCL(k.consolidadoPct))} (${k.pmsExec || 0} prog. + ${k.emergentesExec || 0} emerg.)`

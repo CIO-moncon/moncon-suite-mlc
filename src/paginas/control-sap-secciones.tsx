@@ -766,7 +766,7 @@ export function Modales() {
       <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-gray-800">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">Informe diario a jefatura</p>
-          <h2 id="whatsappModalTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50 mt-0.5"><i className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400 mr-1.5" aria-hidden="true"></i>Reporte WhatsApp · actividades cerradas del día</h2>
+          <h2 id="whatsappModalTitle" className="text-base font-semibold text-gray-900 dark:text-gray-50 mt-0.5"><i className="fa-brands fa-whatsapp text-emerald-700 dark:text-emerald-400 mr-1.5" aria-hidden="true"></i>Bitácora diaria · OM, hallazgos y seguimientos</h2>
         </div>
         <button type="button" data-close-modal="whatsappModal" className="w-8 h-8 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center transition" aria-label="Cerrar">
           <i className="fa-solid fa-xmark" aria-hidden="true"></i>{' '}
@@ -781,7 +781,7 @@ export function Modales() {
         <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
           <span>Hallazgos:</span>{' '}
           <select id="waHallazgosScope" className="bg-white dark:bg-gray-950 border border-gray-300 dark:border-gray-800 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-900 dark:text-gray-50 focus:outline-hidden focus:border-emerald-500">
-            <option value="DAY">Del día (creados o con seguimiento hoy)</option>
+            <option value="DAY">Del día (creados ese día)</option>
             <option value="WEEK">De la semana PMS</option>
             <option value="ACTIVE">Todos los activos</option>
           </select>
@@ -794,7 +794,7 @@ export function Modales() {
         <span id="waCountBadge" className="text-xs font-semibold text-gray-600 dark:text-gray-400"></span>{' '}
       </div>
 
-      <textarea id="waPreviewText" aria-label="Texto del reporte para WhatsApp" rows={14} className="w-full bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800 rounded-lg p-3 text-xs text-gray-900 dark:text-gray-50 mono leading-relaxed focus:outline-hidden focus:border-emerald-500"></textarea>
+      <textarea id="waPreviewText" aria-label="Texto del reporte para WhatsApp" rows={18} className="w-full bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800 rounded-lg p-3 text-xs text-gray-900 dark:text-gray-50 mono leading-relaxed focus:outline-hidden focus:border-emerald-500"></textarea>
 
       <div className="pt-2 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-end gap-2">
         <button type="button" data-close-modal="whatsappModal" className="px-4 py-2 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition">Cerrar</button>

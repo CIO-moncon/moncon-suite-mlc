@@ -9,6 +9,12 @@
 //                          ni asteriscos internos; vacío → '—' (nunca '*undefined*').
 //   cerrar(lineas)       → une con \n, quita líneas null/false, espacios al final
 //                          y líneas en blanco dobles.
+//   lineasLibres(v)      → texto libre de varias líneas SIN CORTAR: conserva los
+//                          saltos que escribió el usuario, limpia HTML/entidades y
+//                          neutraliza los caracteres de formato de WhatsApp.
+//   campoWa(et, v, s)    → «Etiqueta: texto» en una línea, o la etiqueta y debajo
+//                          cada línea del texto con sangría si tiene varias.
+//   planEnvioWa(texto)   → cómo enviar sin que el enlace wa.me corte el texto.
 // ============================================================================
 
 const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
@@ -78,4 +84,60 @@ export function conTope(items, tope, aLineas) {
   lista.slice(0, tope).forEach((it, i) => { [].concat(aLineas(it, i)).forEach((l) => out.push(l)); });
   if (lista.length > tope) out.push(`… y ${lista.length - tope} más`);
   return out;
+}
+
+/**
+ * WhatsApp toma * ~ y ``` como formato: en texto libre (observaciones, notas) se
+ * cambian por signos que se ven igual y no activan negritas ni tachados.
+ */
+export function sinFormatoWa(valor) {
+  return String(valor ?? '').replace(/```/g, "'''").replace(/\*/g, '∗').replace(/~/g, '∼');
+}
+
+/**
+ * Texto libre de varias líneas, completo (nunca se corta): una entrada por línea
+ * escrita por el usuario, sin HTML ni entidades, sin líneas vacías (para que no se
+ * confundan con la separación entre bloques) y sin caracteres de formato.
+ */
+export function lineasLibres(valor) {
+  if (valor === null || valor === undefined) return [];
+  return String(valor)
+    .split(/<br\s*\/?>|<\/p>|<\/li>|<\/div>|\r\n?|\n/i)
+    .map((l) => limpio(l, ''))
+    .filter(Boolean)
+    .map(sinFormatoWa);
+}
+
+/**
+ * Campo de un bloque: «Etiqueta: texto» si cabe en una línea lógica; si el texto
+ * trae varias líneas, la etiqueta va sola y cada línea debajo con sangría extra.
+ * `transformar` se aplica al texto completo antes de partirlo (p. ej. textoCL).
+ */
+export function campoWa(etiqueta, valor, sangria = '   ', transformar = (s) => s) {
+  const lineas = lineasLibres(valor === null || valor === undefined ? valor : transformar(String(valor)));
+  if (!lineas.length) return [];
+  if (lineas.length === 1) return [`${sangria}${etiqueta}: ${lineas[0]}`];
+  return [`${sangria}${etiqueta}:`, ...lineas.map((l) => `${sangria}${sangria}${l}`)];
+}
+
+/**
+ * Largo máximo de un enlace wa.me que abre completo en los navegadores y en
+ * WhatsApp Web (más largo, algunos lo cortan sin avisar). Medido sobre
+ * encodeURIComponent(texto).
+ */
+export const WA_URL_MAX = 2000;
+
+/**
+ * Cómo enviar el texto sin perder nada:
+ *  - 'compartir': teléfono con navigator.share (sin límite de largo);
+ *  - 'enlace'   : wa.me con el texto (cabe en WA_URL_MAX);
+ *  - 'copiar'   : texto largo en computador → se copia completo al portapapeles y
+ *                 se abre WhatsApp sin texto para pegarlo (url sin ?text).
+ */
+export function planEnvioWa(texto, { puedeCompartir = false, movil = false } = {}) {
+  const t = String(texto ?? '');
+  if (puedeCompartir && movil) return { modo: 'compartir', url: '' };
+  const cod = encodeURIComponent(t);
+  if (cod.length <= WA_URL_MAX) return { modo: 'enlace', url: `https://wa.me/?text=${cod}` };
+  return { modo: 'copiar', url: 'https://wa.me/' };
 }
