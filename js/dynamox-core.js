@@ -13,6 +13,7 @@
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { hashCortoDeterminista, valorConDato } from './import-incremental-core.js?v=2026-12-28c';
 import { serialExcelAIso, serialExcelAIsoHora } from './fechas-excel.js?v=2026-12-26by';
+import { normalizarMh as normalizarCodigoEquipo } from './equipos-maestro.js?v=2027-01-01v1';
 
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 export const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
@@ -323,33 +324,9 @@ export function calcularKpisDynamox(rawMap, hoy = new Date()) {
 // Estas funciones los llevan al código oficial (MH + 3–6 dígitos + letra).
 // ============================================================================
 
-/**
- * Normaliza un código de equipo escrito de cualquier forma al formato oficial.
- *   normalizarCodigoEquipo('MH-2712')         → 'MH2712'
- *   normalizarCodigoEquipo('2712')            → 'MH2712'
- *   normalizarCodigoEquipo('MH2712 - Correa') → 'MH2712'
- * Devuelve '' cuando no hay un código MH reconocible.
- */
-export function normalizarCodigoEquipo(raw) {
-  const s = String(raw == null ? '' : raw)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
-  if (!s) return '';
-  // MH con separadores opcionales (espacio, guion, guion bajo, punto)
-  const conPrefijo = s.match(/(?:^|[^A-Z0-9])MH[\s\-_.]*(\d{3,6})([A-Z]?)(?![0-9])/);
-  if (conPrefijo) {
-    // La letra final solo cuenta si no sigue otra letra ("MH2712A" sí, "MH2712AB" no)
-    const fin = (conPrefijo.index || 0) + conPrefijo[0].length;
-    const letra = conPrefijo[2] && !/[A-Z]/.test(s.charAt(fin)) ? conPrefijo[2] : '';
-    return `MH${conPrefijo[1]}${letra}`;
-  }
-  // Solo número (con letra opcional): "2712", "2712A"
-  const soloNumero = s.match(/^(\d{3,6})([A-Z]?)$/);
-  if (soloNumero) return `MH${soloNumero[1]}${soloNumero[2]}`;
-  return '';
-}
+// normalizarCodigoEquipo: la función única de MH vive en equipos-maestro.js (normalizarMh);
+// se reexporta con su nombre de siempre para los módulos y las pruebas que la importan desde aquí.
+export { normalizarCodigoEquipo };
 
 /** Formas en que un mismo MH puede venir escrito en tagEquipo (para consultas equalTo). */
 export function variantesCodigoEquipo(mhRaw) {

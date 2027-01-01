@@ -5,6 +5,8 @@
 // (Apache 2.0) cruzando Dynamox + Ciclos + Control SAP solo en vista análisis.
 // ============================================================================
 
+import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
+
 export const ESQUEMA_PERSPECTIVE = {
   mh: 'string',
   area: 'string',
@@ -16,8 +18,9 @@ export const ESQUEMA_PERSPECTIVE = {
   riesgoScore: 'float'
 };
 
+// MH con la regla única (equipos-maestro.normalizarMh); un código que no es MH queda como venía.
 function normMh(raw) {
-  return String(raw || '').trim().toUpperCase();
+  return normalizarMh(raw) || String(raw || '').trim().toUpperCase();
 }
 
 /**

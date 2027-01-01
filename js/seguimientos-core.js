@@ -26,6 +26,7 @@
 
 import { proximoAlMarcar, siguienteControl, proximosControles, estadoControl, normalizarFrecuencia, normalizarFechasPlan, isoValido, sumarDias, FRECUENCIAS_RAPIDAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { calcularSemanaPms, inicioSemanaPmsISO, finSemanaPmsISO } from './semana-pms.js?v=2026-12-26a';
+import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 
 export { FRECUENCIAS_RAPIDAS, proximosControles };
 
@@ -93,7 +94,8 @@ export const ETIQUETA_EVENTO = Object.freeze({
 });
 
 const txt = (v) => String(v == null ? '' : v).trim();
-const mhDe = (v) => txt(v).toUpperCase().replace(/[\s_-]+/g, '');
+// MH con la regla única (equipos-maestro.normalizarMh); si no es MH, como antes.
+const mhDe = (v) => normalizarMh(v) || txt(v).toUpperCase().replace(/[\s_-]+/g, '');
 const lista = (v) => (Array.isArray(v) ? v : Object.values(v || {})).filter((x) => x && typeof x === 'object');
 
 /** Ruta del módulo a partir de CONFIG_PLANTA.firebase.colecciones. */

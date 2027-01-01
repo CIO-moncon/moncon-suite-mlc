@@ -17,8 +17,8 @@
 //     en el módulo (sería el mismo seguimiento dos veces).
 // ============================================================================
 
-import { crearSeguimiento, parcheAlta, idHallazgo, llaveSegura, mhValido, parcheSoloAgrega, TIPOS_ORIGEN } from './seguimientos-core.js?v=2027-01-01a';
-import { datosDeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01b';
+import { crearSeguimiento, parcheAlta, idHallazgo, llaveSegura, mhValido, parcheSoloAgrega, TIPOS_ORIGEN } from './seguimientos-core.js?v=2027-01-01av1';
+import { datosDeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 import { estaEnSeguimiento, isoValido, normalizarFrecuencia, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { normalizarIntervencion } from './intervenciones-core.js?v=2026-12-30v3';
 

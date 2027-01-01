@@ -25,11 +25,11 @@ import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { hashCortoDeterminista, textoResumenImportacion } from './import-incremental-core.js?v=2026-12-28c';
 import { generarResumenMandante } from './pancha-especialistas.js?v=2026-12-30v2';
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
-import { calcularPrioridadRiesgo } from './paradas-core.js?v=2027-01-01v3';
+import { calcularPrioridadRiesgo } from './paradas-core.js?v=2027-01-01v4';
 import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2027-01-01v1';
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
-import { rutaSeguimientos, idHallazgo, parcheSoloAgrega, cerrarSeguimiento } from './seguimientos-core.js?v=2027-01-01a';
-import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo, parcheFinSeguimientoDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01b';
+import { rutaSeguimientos, idHallazgo, parcheSoloAgrega, cerrarSeguimiento } from './seguimientos-core.js?v=2027-01-01av1';
+import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo, parcheFinSeguimientoDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN, cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 // ============================================================================
@@ -3147,7 +3147,7 @@ window.exportPdfReport = exportPdfReport;
 
 async function exportAmenazasPptx() {
   try {
-    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2027-01-01v3');
+    const { descargarPptxAmenazas } = await import('./amenazas-pptx.js?v=2027-01-01v4');
     const hoy = (document.getElementById('todayRefInput') && document.getElementById('todayRefInput').value) || todayISO();
     const { fileName } = await descargarPptxAmenazas({ hallazgos: findings, fechaCorte: hoy });
     notifyUser(`Presentación PowerPoint generada: ${fileName}`);

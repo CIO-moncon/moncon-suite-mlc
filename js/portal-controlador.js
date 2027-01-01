@@ -9,7 +9,7 @@ import {
   construirIndiceCiclosPorEquipo,
   obtenerInfoSemanaPms,
   esCodigoMhValido
-} from './ciclos-sync.js?v=2027-01-01v1';
+} from './ciclos-sync.js?v=2027-01-01v2';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -19,10 +19,10 @@ import {
   resumirKpisCiclos,
   aplicarVentanaRegistrosV2,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2027-01-01v1';
+} from './ciclos-indice.js?v=2027-01-01v2';
 import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
-import { contarEquipos } from './equipos-maestro.js?v=2026-12-26r31';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v2';
+import { contarEquipos } from './equipos-maestro.js?v=2027-01-01v1';
 import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion } from './cache-local.js?v=2026-12-22j';
 import {
   leerConCache,
@@ -66,7 +66,7 @@ if (btnMensual) {
   btnMensual.addEventListener('click', async () => {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-        import('./informe-mensual.js?v=2026-12-26r34'),
+        import('./informe-mensual.js?v=2027-01-01v1'),
         import('./pdf-report.js?v=2026-12-31v2')
       ]);
       const resumen = construirResumenMensual({

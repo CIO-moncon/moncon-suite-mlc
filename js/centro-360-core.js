@@ -13,7 +13,7 @@ import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r34';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
-import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
+import { detencionesDeEquipo, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2027-01-01v1';
 import { cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { evaluarVariableTribologia } from './tribologia-core.js?v=2026-12-31v1';
 import {
@@ -22,7 +22,7 @@ import {
   lecturasDynamoxDeEquipo,
   registrosVibracionDynamox,
   parseFlexibleDate
-} from './dynamox-core.js?v=2026-12-31v1';
+} from './dynamox-core.js?v=2027-01-01v1';
 
 /**
  * Número de una celda de medición ("3,2", "1,234.5", "4.5 mm/s"); null si no es un valor.

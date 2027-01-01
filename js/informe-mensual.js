@@ -8,6 +8,7 @@
 
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2026-12-26r34';
+import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 
 export function construirResumenMensual({
   activos = {},
@@ -29,7 +30,7 @@ export function construirResumenMensual({
 
   const hallByMh = new Map();
   activosHall.forEach((h) => {
-    const mh = String(h.equipo || '').trim().toUpperCase();
+    const mh = normalizarMh(h.equipo || h.mh);
     if (!mh) return;
     if (!hallByMh.has(mh)) hallByMh.set(mh, []);
     hallByMh.get(mh).push(h);

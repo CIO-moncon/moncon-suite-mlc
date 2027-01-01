@@ -12,6 +12,7 @@
 // ============================================================================
 
 import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
+import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 
 /** Fecha aaaa-mm-dd de un valor ISO, dd-mm-aaaa, dd/mm/aa o marca de tiempo (hora local). */
 export function ymdDe(val) {
@@ -32,7 +33,7 @@ export function ymdDe(val) {
 }
 
 const listaDe = (v) => (Array.isArray(v) ? v : Object.values(v || {})).filter((x) => x && typeof x === 'object');
-const mhDe = (h) => String(h.equipo || h.mh || '').trim().toUpperCase();
+const mhDe = (h) => normalizarMh(h.equipo || h.mh) || String(h.equipo || h.mh || '').trim().toUpperCase();
 
 /** Hallazgos creados (detectados) el día ymd. */
 export function hallazgosCreadosElDia(lista, ymd) {

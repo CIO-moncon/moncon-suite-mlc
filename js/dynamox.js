@@ -47,7 +47,7 @@ import {
   fechaHoraDescargaIso,
   esDeOtraPlanta,
   resolverUltimaActualizacionExcel
-} from './dynamox-core.js?v=2026-12-31v1';
+} from './dynamox-core.js?v=2027-01-01v1';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const NODE_DYNAMOX_V2 = CONFIG_PLANTA.firebase.colecciones.dynamoxLecturasV2 || 'dynamox_lecturas_v2';

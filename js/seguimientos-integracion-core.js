@@ -15,7 +15,7 @@
 // Todo parche pasa después por parcheSoloAgrega (historial solo para agregar).
 // ============================================================================
 
-import { crearSeguimiento, parcheAlta, idHallazgo, idLibre, cerrarSeguimiento, semanaPmsDe, mhValido, omDeSemana, TIPOS_ORIGEN } from './seguimientos-core.js?v=2027-01-01a';
+import { crearSeguimiento, parcheAlta, idHallazgo, idLibre, cerrarSeguimiento, semanaPmsDe, mhValido, omDeSemana, TIPOS_ORIGEN } from './seguimientos-core.js?v=2027-01-01av1';
 import { normalizarFrecuencia, normalizarFechasPlan, isoValido } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 const txt = (v) => String(v == null ? '' : v).trim();

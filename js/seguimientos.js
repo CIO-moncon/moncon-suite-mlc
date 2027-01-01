@@ -18,7 +18,7 @@ import { db, ref, onValue, update, get, query, limitToLast, orderByChild, equalT
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc, debounce } from './utils.js?v=2026-12-22f';
-import * as S from './seguimientos-core.js?v=2027-01-01a';
+import * as S from './seguimientos-core.js?v=2027-01-01av1';
 import { candidatosTag, candidatosAceite, candidatosDynamox } from './seguimientos-sugerencias-core.js?v=2027-01-01a';
 import { textoSeguimientosWa } from './reportes-wa.js?v=2027-01-01v3';
 import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
@@ -26,7 +26,7 @@ import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { hoySantiagoISO, semanaPmsActiva, ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { listaPuntosEquipo } from './puntos-equipo-core.js?v=2026-12-30v1';
-import { planMigracion, parcheSoloNuevas, textoItemMigracion } from './seguimientos-migracion-core.js?v=2027-01-01b';
+import { planMigracion, parcheSoloNuevas, textoItemMigracion } from './seguimientos-migracion-core.js?v=2027-01-01bv1';
 import { cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { rutaIntervencionesBase } from './intervenciones-core.js?v=2026-12-30v3';
 

@@ -4,10 +4,10 @@ declare module '@legado/umbrales-norma.js?v=2026-12-26r31' {
   export function esHallazgoAbierto(h: unknown): boolean;
   export function normalizarSeveridadHallazgo(raw: unknown): 'CRITICO' | 'ALERTA' | 'PRECAUCION' | 'NORMAL' | 'SIN_DATO';
 }
-declare module '@legado/portal-heatmap-core.js?v=2026-12-30v3' {
+declare module '@legado/portal-heatmap-core.js?v=2027-01-01v1' {
   export function resolverAreaEquipo(mh: string, activos?: Record<string, unknown>, ...candidatas: unknown[]): string;
 }
-declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v6' {
+declare module '@legado/amenazas-semanal-core.js?v=2027-01-01v1' {
   export interface AmenazaSeveridad {
     clave: 'CRITICO' | 'ALERTA' | 'PRECAUCION' | 'NORMAL' | 'SIN_DATO';
     etiqueta: string;
@@ -94,7 +94,7 @@ declare module '@legado/amenazas-semanal-core.js?v=2026-12-30v6' {
     opciones?: { corteActualIso?: string; corteAnteriorIso?: string; maxMeses?: number }
   ): ResumenAmenazasSemanales;
 }
-declare module '@legado/amenazas-pptx.js?v=2027-01-01v3' {
+declare module '@legado/amenazas-pptx.js?v=2027-01-01v4' {
   export function descargarPptxAmenazas(opciones?: {
     hallazgos?: unknown;
     activos?: Record<string, any>;

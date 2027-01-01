@@ -39,7 +39,7 @@ import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './inte
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import { crearAvisoGrupo } from './grupo-mediana-ui.js?v=2027-01-01v1';
 import { SEVERITY_RULES, evalMetric } from './severidad-tag-core.js?v=2027-01-01a';
-import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01b';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

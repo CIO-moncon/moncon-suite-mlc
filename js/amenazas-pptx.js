@@ -25,7 +25,7 @@ import {
   estaEnVentanaIso,
   filtrarPuntosVentana,
   filtrarDatos360Ventana
-} from './amenazas-semanal-core.js?v=2026-12-30v6';
+} from './amenazas-semanal-core.js?v=2027-01-01v1';
 import {
   ensamblarDatosEquipo360,
   evaluarEquipo360,
@@ -34,7 +34,7 @@ import {
   enrichAndSortSeries,
   limiteDefectoSerie,
   puntosOrdenados
-} from './centro-360-core.js?v=2027-01-01v3';
+} from './centro-360-core.js?v=2027-01-01v4';
 import { textoRangoRulCorto } from './decision-rul.js?v=2027-01-01v3';
 import { textoAnomaliaCorto } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import {
@@ -43,9 +43,9 @@ import {
   extraerFechasMedicionesAceite,
   textoCorteReinicio
 } from './intervenciones-core.js?v=2026-12-30v3';
-import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2026-12-30v3';
+import { resolverAreaEquipo } from './portal-heatmap-core.js?v=2027-01-01v1';
 import { evaluarVibracionConLimites, limitesVibracionEquipo } from './umbrales-norma.js?v=2026-12-26r31';
-import { variantesCodigoEquipo } from './dynamox-core.js?v=2026-12-31v1';
+import { variantesCodigoEquipo } from './dynamox-core.js?v=2027-01-01v1';
 
 const FUENTE = 'Arial';
 const CPF = {

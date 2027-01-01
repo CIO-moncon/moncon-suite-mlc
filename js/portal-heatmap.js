@@ -16,7 +16,7 @@ import { obtenerConfigPancha } from './pancha-router.js?v=2026-12-30v2';
 import { suscribirResumenEquipos, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r31';
-import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2026-12-30v3';
+import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2027-01-01v1';
 import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import {
   PATH_ALARMAS_ESTADO,

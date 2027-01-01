@@ -45,7 +45,7 @@ import {
   normalizarListaRecords,
   construirIndiceCiclosPorEquipo,
   calcularAvanceCiclosPorArea
-} from './ciclos-indice.js?v=2027-01-01v1';
+} from './ciclos-indice.js?v=2027-01-01v2';
 
 // Reexporta el cálculo puro para no romper a los módulos que ya importan desde aquí.
 export {

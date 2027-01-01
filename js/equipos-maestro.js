@@ -6,9 +6,38 @@ import { SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 
 export const MH_REGEX_OFICIAL = /^MH\d{3,6}[A-Z]?$/;
 
+/**
+ * Normalización ÚNICA del MH en la suite (2027-01-01; antes había una por módulo).
+ * Normaliza un código de equipo escrito de cualquier forma al formato oficial.
+ *   normalizarMh('MH-2712')         → 'MH2712'
+ *   normalizarMh('2712')            → 'MH2712'
+ *   normalizarMh('MH2712 - Correa') → 'MH2712'
+ * Devuelve '' cuando no hay un código MH reconocible.
+ */
+export function normalizarMh(raw) {
+  const s = String(raw == null ? '' : raw)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  if (!s) return '';
+  // MH con separadores opcionales (espacio, guion, guion bajo, punto)
+  const conPrefijo = s.match(/(?:^|[^A-Z0-9])MH[\s\-_.]*(\d{3,6})([A-Z]?)(?![0-9])/);
+  if (conPrefijo) {
+    // La letra final solo cuenta si no sigue otra letra ("MH2712A" sí, "MH2712AB" no)
+    const fin = (conPrefijo.index || 0) + conPrefijo[0].length;
+    const letra = conPrefijo[2] && !/[A-Z]/.test(s.charAt(fin)) ? conPrefijo[2] : '';
+    return `MH${conPrefijo[1]}${letra}`;
+  }
+  // Solo número (con letra opcional): "2712", "2712A"
+  const soloNumero = s.match(/^(\d{3,6})([A-Z]?)$/);
+  if (soloNumero) return `MH${soloNumero[1]}${soloNumero[2]}`;
+  return '';
+}
+
+/** MH oficial o '' (misma regla que normalizarMh: «MH-2704», «2704» y «MH2704 - Correa» → MH2704). */
 export function normalizarCodigoMh(raw) {
-  const clean = String(raw == null ? '' : raw).replace(/\s+/g, '').toUpperCase();
-  return MH_REGEX_OFICIAL.test(clean) ? clean : '';
+  return normalizarMh(raw);
 }
 
 export const ETIQUETAS_UNIVERSO = {

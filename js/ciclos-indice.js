@@ -21,7 +21,7 @@ import {
   obtenerCatalogoAreas
 } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2026-12-31v1';
+import { normalizarCodigoEquipo, tagEquipoDeRegistro, parseFlexibleDate } from './dynamox-core.js?v=2027-01-01v1';
 import { coberturaDynamoxEquipo, etiquetaCoberturaDynamox } from './puntos-equipo-core.js?v=2026-12-30v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;

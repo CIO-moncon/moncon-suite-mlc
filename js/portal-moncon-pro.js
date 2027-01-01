@@ -5,7 +5,7 @@
 // 3. Indicador de Fallas Evitadas (Valor del MONCON)
 // ============================================================================
 
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2027-01-01v1';
 import { calcularRoiFallasEvitadas } from './confiabilidad-core.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 // Buscador 360° (MiniSearch, ~19 KB gzip): se descarga al enfocar o tocar el buscador, no al abrir el portal.
@@ -13,7 +13,7 @@ let buscador = null;
 let cargaBuscador = null;
 function cargarBuscador() {
   if (!cargaBuscador) {
-    cargaBuscador = import('./buscador-equipos.js?v=2026-12-30v1')
+    cargaBuscador = import('./buscador-equipos.js?v=2027-01-01v1')
       .then((m) => { buscador = m; return m; })
       .catch((e) => { cargaBuscador = null; throw e; });
   }

@@ -10,14 +10,14 @@
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-30v2';
-import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v1';
+import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v2';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { textoControlSapWa } from './reportes-wa.js?v=2027-01-01v3';
 import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
-import { ymdDe, hallazgosCreadosElDia, seguimientosHallazgosDelDia } from './bitacora-sap-core.js?v=2027-01-01av1';
+import { ymdDe, hallazgosCreadosElDia, seguimientosHallazgosDelDia } from './bitacora-sap-core.js?v=2027-01-01av2';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import {
@@ -35,8 +35,8 @@ import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
 import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
-import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01b';
-import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01a';
+import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
+import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01av1';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -3742,7 +3742,7 @@ async function openWhatsappModal() {
       patchOrderField(key, { reprogramado: next }, 'reprogramacion', `Reprogramado: ${next ? 'SI' : 'NO'}`);
     } else if (action === 'registrar-puntos') {
       // Emergente: qué puntos se midieron y si necesitan seguimiento (historial, no cierra el ciclo)
-      import('./emergente-registro.js?v=2027-01-01v2')
+      import('./emergente-registro.js?v=2027-01-01v3')
         .then((m) => m.abrirRegistroEmergente({
           mh: order.tagEquipo,
           om: order.numeroOrden,

@@ -8,6 +8,7 @@
 
 import { rulDePrediccion } from './decision-rul.js?v=2027-01-01v3';
 import { esHallazgoAbierto, esHallazgoDescartado } from './umbrales-norma.js?v=2026-12-26r31';
+import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 
 export const CRITICIDAD_PROCESO = {
   A: { id: 'A', etiqueta: 'A · Crítico planta' },
@@ -266,8 +267,8 @@ export function normalizarHoraInicio(v) {
 }
 
 /** ¿Había un hallazgo abierto para ese equipo antes de la detención? */
-// "MH 2783", "mh2783" y "MH2783" son el mismo equipo.
-const normMh = (v) => normUpper(v).replace(/\s+/g, '');
+// "MH 2783", "mh2783", "MH-2783" y "MH2783" son el mismo equipo (regla única: equipos-maestro.normalizarMh).
+const normMh = (v) => normalizarMh(v) || normUpper(v).replace(/\s+/g, '');
 
 /**
  * ¿Había un hallazgo abierto para ese equipo antes de la detención?

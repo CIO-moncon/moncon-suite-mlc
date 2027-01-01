@@ -13,7 +13,7 @@
 
 import { CONFIG_PLANTA, esAreaOficialPlanta, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
+import { normalizarCodigoMh } from './equipos-maestro.js?v=2027-01-01v1';
 import {
   NIVELES_SEMAFORO,
   normalizarSeveridadHallazgo,

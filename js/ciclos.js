@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2027-01-01v1';
+} from './ciclos-sync.js?v=2027-01-01v2';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,9 +44,9 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2027-01-01v1';
+} from './ciclos-indice.js?v=2027-01-01v2';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2027-01-01v3';
@@ -69,7 +69,7 @@ import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
 import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-30v1';
 import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2027-01-01v1';
-import { listaSeguimientos, frecuenciaCicloPorEquipo, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01a';
+import { listaSeguimientos, frecuenciaCicloPorEquipo, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01av1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -469,7 +469,7 @@ function initFirebaseSync() {
     onVolverA28D: (eq) => quickUpdateCycle(eq, DEFAULT_CYCLE_FALLBACK),
     onAbrirDetalle: (eq) => openEqDetail(eq),
     // Emergente / medición puntual por puntos: historial + seguimiento opcional, no cierra ciclo
-    onRegistrarEmergente: () => import('./emergente-registro.js?v=2027-01-01v2').then((m) => m.abrirRegistroEmergente({
+    onRegistrarEmergente: () => import('./emergente-registro.js?v=2027-01-01v3').then((m) => m.abrirRegistroEmergente({
       activosMap: activosCriticosMap,
       sensoresMap: dynamoxSensorsMap,
       opcionesMh: Object.keys(activosCriticosMap || {}).sort()

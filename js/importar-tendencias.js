@@ -11,7 +11,7 @@
 import { db, ref, auth } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
-import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2026-12-31v1';
+import { normalizeSensorRecord, construirLecturaDynamox } from './dynamox-core.js?v=2027-01-01v1';
 import {
   prepararVistaPreviaIncremental,
   ejecutarImportacionIncremental,
