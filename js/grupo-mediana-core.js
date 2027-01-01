@@ -256,3 +256,51 @@ export function evaluarEquipoContraGrupo({ equipo, pares, fecha = '', parametros
   }
   return { firma: equipo.firma, fecha: f, miembros: iguales.length + 1, puntos, fuera: puntos.filter((p) => p.fuera) };
 }
+
+/**
+ * Familia que dice el catálogo (activos_criticos) o '' si no la dice (sin
+ * descripción u «Otros»). Sirve para no preparar equipos que no pueden ser del grupo.
+ * @param {{ descripcion?: string } | null | undefined} activo
+ * @returns {string}
+ */
+export function familiaCatalogo(activo) {
+  const desc = activo && activo.descripcion ? String(activo.descripcion) : '';
+  if (!desc) return '';
+  const f = clasificarFamiliaEquipo(desc, '', '');
+  return f === 'Otros' ? '' : f;
+}
+
+/**
+ * ¿Vale la pena preparar este equipo como par? Solo se descarta cuando el catálogo
+ * dice una familia distinta; sin familia en el catálogo, decide su configuración.
+ * @param {string} familia familia del equipo evaluado
+ * @param {{ descripcion?: string } | null | undefined} activoPar
+ * @returns {boolean}
+ */
+export function puedeSerDelGrupo(familia, activoPar) {
+  const f = familiaCatalogo(activoPar);
+  return !f || f === familia;
+}
+
+/**
+ * Línea del aviso (pantalla y PDF) para un punto marcado.
+ * @param {{ etiqueta: string, valor: number | null, mediana: number | null, n: number, razon: number | null }} p
+ * @returns {string}
+ */
+export function lineaAvisoGrupo(p) {
+  const v = p.valor === null ? '—' : coma(p.valor);
+  const med = p.mediana === null ? '—' : coma(p.mediana);
+  const raz = p.razon === null ? '—' : coma(p.razon);
+  return `${p.etiqueta}: ${v} mm/s, ${raz}× la mediana del grupo (${med} mm/s · n = ${p.n})`;
+}
+
+/**
+ * Nota al pie del aviso: con quiénes se comparó y que no cambia el estado.
+ * @param {{ firma: string, miembros: number }} r
+ * @param {Partial<typeof PARAMETROS_GRUPO>} [parametros]
+ * @returns {string}
+ */
+export function notaAvisoGrupo(r, parametros = {}) {
+  const P = { ...PARAMETROS_GRUPO, ...parametros };
+  return `Comparado con los equipos iguales (${r.firma}) medidos dentro de ±${P.ventanaDias} días. Marca solo sobre ${coma(P.minValor)} mm/s y sobre ${coma(P.minRazon)}× la mediana. Es informativo: no cambia el estado ISO ni los avisos A1/A2.`;
+}

@@ -98,6 +98,8 @@ function Mediciones() {
               </div>
               <span id="mtVerdictBadge" className="mp-chip mp-chip--neutral">SIN DATOS</span>
             </div>
+            {/* «Fuera de su grupo»: aviso informativo que arma js/grupo-mediana-ui.js (no cambia el veredicto) */}
+            <div id="mtGrupoAviso" role="status" aria-live="polite" className="hidden"></div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><label htmlFor="mtFecha" className={etiquetaChica}>Fecha medición</label><input id="mtFecha" type="date" className={cx(chico, 'mt-1.5')} /></div>
               <div><label htmlFor="mtPrograma" className={etiquetaChica}>N° programa (PMS)</label><input id="mtPrograma" type="text" placeholder="Ej: 50" className={cx(chico, 'mt-1.5')} /></div>

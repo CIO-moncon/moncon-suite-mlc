@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r147';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r148';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -35,7 +35,7 @@ const APP_SHELL_URLS = [
   './js/tremor/importar-ui.js?v=2026-12-28t1',
   './js/tremor/informes-om-ui.js?v=2026-12-27t1',
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
-  './js/tremor/mediciones.js?v=2026-12-31v1',
+  './js/tremor/mediciones.js?v=2027-01-01v1',
   './js/tremor/paradas-ui.js?v=2026-12-31v1',
   './js/tremor/portal.js?v=2026-12-31v2',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
@@ -89,6 +89,8 @@ const APP_SHELL_URLS = [
   './js/forma-onda-diagnostico.js?v=2026-12-28c',
   './js/forma-onda-lectores.js?v=2026-12-26a',
   './js/forma-onda-ui.js?v=2026-12-30v1',
+  './js/grupo-mediana-core.js?v=2027-01-01v1',
+  './js/grupo-mediana-ui.js?v=2027-01-01v1',
   './js/hallazgos-orden.js?v=2026-12-31h3',
   './js/hallazgos-pdf-core.js?v=2026-12-31v3',
   './js/hallazgos-seguimiento.js?v=2026-12-31s2',
@@ -119,7 +121,7 @@ const APP_SHELL_URLS = [
   './js/lubricante-grado-core.js?v=2026-12-31m1',
   './js/mapa-planta.js?v=2026-12-31v2',
   './js/mediciones-tag-graficos-core.js?v=2027-01-01v2',
-  './js/mediciones-tag.js?v=2027-01-01v2',
+  './js/mediciones-tag.js?v=2027-01-01v3',
   './js/moncon-cbm-kit.js',
   './js/motores-centro-core.js?v=2026-12-31m3',
   './js/orbitas-core.js?v=2026-12-26a',

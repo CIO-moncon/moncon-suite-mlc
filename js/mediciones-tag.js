@@ -37,6 +37,7 @@ import {
 } from './mediciones-tag-graficos-core.js?v=2027-01-01v2';
 import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
+import { crearAvisoGrupo } from './grupo-mediana-ui.js?v=2027-01-01v1';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -971,6 +972,18 @@ function loadRecordIntoForm(rec, { editMode = false } = {}) {
   evaluateVerdict();
   populateChartPointSelector();
   renderChart();
+  actualizarAvisoGrupo(idx >= 0);
+}
+
+// «Fuera de su grupo» (js/grupo-mediana-ui.js): aviso informativo, no cambia el veredicto.
+let avisoGrupo = null;
+function actualizarAvisoGrupo(guardado) {
+  if (!avisoGrupo) {
+    avisoGrupo = crearAvisoGrupo({ contenedor: $('mtGrupoAviso'), ruta: NODE_TAG, getActivos: () => activosMap });
+  }
+  const fecha = activeRecord ? (fechaOrdenIso(activeRecord.fecha) || extraerFechaYEtiquetaRegistro(activeRecord).fechaIso) : '';
+  if (!guardado || !currentMh || !fecha) { avisoGrupo.limpiar(); return; }
+  avisoGrupo.actualizar({ mh: currentMh, historyList, fecha }).catch((e) => console.warn('Fuera de su grupo:', e));
 }
 
 function agruparHistorialMediciones(list) {
@@ -2206,6 +2219,15 @@ async function exportTagPdf() {
       ($('mtVerdictSub') && $('mtVerdictSub').textContent.trim()) || ''
     ].filter(Boolean)
   });
+
+  const grupo = avisoGrupo && avisoGrupo.ultimo();
+  if (grupo && grupo.mh === currentMh) {
+    sections.splice(1, 0, {
+      heading: 'Fuera de su grupo (informativo)',
+      tone: 'info',
+      paragraphs: [...grupo.lineas, grupo.nota]
+    });
+  }
 
   if (trendChart && trendChart.canvas) {
     const ptLabel = $('mtChartPoint') && $('mtChartPoint').selectedOptions[0] ? $('mtChartPoint').selectedOptions[0].textContent : 'Punto';

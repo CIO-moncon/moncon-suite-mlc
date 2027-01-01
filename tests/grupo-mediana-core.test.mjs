@@ -9,7 +9,11 @@ import {
   valorCercano,
   evaluarValorContraGrupo,
   prepararEquipo,
-  evaluarEquipoContraGrupo
+  evaluarEquipoContraGrupo,
+  familiaCatalogo,
+  puedeSerDelGrupo,
+  lineaAvisoGrupo,
+  notaAvisoGrupo
 } from '../js/grupo-mediana-core.js';
 
 /** Registro con la forma que guarda Mediciones TAG (poleas L/A–L/B + puntos). */
@@ -221,4 +225,23 @@ test('sin pares o sin historial: lista vacía, sin errores', () => {
   const r = evaluarEquipoContraGrupo({ equipo: eqs[0], pares: [] });
   assert.ok(r.puntos.length > 0);
   assert.ok(r.puntos.every((p) => !p.aplica && !p.fuera));
+});
+
+test('aviso: familia del catálogo, pares posibles y textos con coma decimal', () => {
+  assert.equal(familiaCatalogo({ descripcion: 'Correa transportadora' }), familiaEquipo({ descripcion: 'Correa transportadora' }, ''));
+  assert.equal(familiaCatalogo({ descripcion: '' }), '');
+  assert.equal(familiaCatalogo(null), '');
+  const f = familiaCatalogo({ descripcion: 'Correa transportadora' });
+  assert.ok(f);
+  assert.equal(puedeSerDelGrupo(f, { descripcion: 'Correa transportadora 2' }), true);
+  assert.equal(puedeSerDelGrupo(f, null), true, 'sin catálogo decide la configuración');
+  assert.equal(puedeSerDelGrupo(f, { descripcion: 'Bomba centrífuga de pulpa' }), false, 'otra familia en el catálogo');
+  assert.equal(
+    lineaAvisoGrupo({ etiqueta: 'Reductor — G3V', valor: 1.9, mediana: 0.75, n: 7, razon: 2.53 }),
+    'Reductor — G3V: 1,9 mm/s, 2,53× la mediana del grupo (0,75 mm/s · n = 7)'
+  );
+  const nota = notaAvisoGrupo({ firma: 'Correas / Alimentadores · poleas: cabeza, cola', miembros: 7 });
+  assert.match(nota, /±21 días/);
+  assert.match(nota, /1,75× la mediana/);
+  assert.match(nota, /no cambia el estado ISO/);
 });

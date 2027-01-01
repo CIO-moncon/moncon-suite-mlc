@@ -115,7 +115,7 @@ jobs:
           npx vite build
       - name: Instalar Playwright y Chromium
         run: |
-          npm install --no-save playwright@1.49.1
+          npm install --no-save playwright@1.49.1 axe-core
           npx playwright install --with-deps chromium
       - name: Prueba de humo de los 16 módulos
         run: node tests/e2e/humo.mjs
@@ -133,6 +133,8 @@ jobs:
         run: node tests/e2e/hallazgos-orden.mjs
       - name: Hallazgos «En seguimiento» se marca a mano con su plan de control (formulario, tarjeta, KPI)
         run: node tests/e2e/hallazgos-seguimiento.mjs
+      - name: Mediciones TAG «Fuera de su grupo» es solo un aviso (no cambia el veredicto; 390 px, claro/oscuro, axe)
+        run: node tests/e2e/fuera-grupo.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.
