@@ -72,6 +72,13 @@ const esperarEscritura = (id, cond) => page.waitForFunction(([i, c]) => {
   const e = (globalThis.__monconEscrituras || []).filter((x) => x.op === 'update' && x.path === 'moncon_hallazgos_v4' && x.valor && x.valor[i]).pop();
   return !!e && new Function('v', `return ${c}`)(e.valor[i]);
 }, [id, cond], { timeout: 15000 }).catch(() => fallas.push(`no se escribió ${id} con ${cond}`));
+// MonconUI.prompt: el cuadro que se cierra queda ~160 ms en el DOM con .ui-fade-out (mismo #uiPromptTitle y
+// [data-ui-input]); si otro se abre antes, conviven dos. Se lee siempre el vigente, nunca el que sale.
+const DLG = '[data-ui-dialog]:not(.ui-fade-out)';
+const esperarPregunta = (re, msg) => page.waitForFunction(([sel, f]) => {
+  const d = [...document.querySelectorAll(sel)];
+  return d.length === 1 && !!d[0].querySelector('[data-ui-input]') && new RegExp(f).test(d[0].querySelector('[data-ui-message]')?.textContent || '');
+}, [DLG, re], { timeout: 10000 }).catch(() => fallas.push(msg));
 
 await page.goto(BASE + 'hallazgos.html', { waitUntil: 'load' });
 await page.waitForFunction(() => document.querySelectorAll('#activosGrid [data-hallazgo-id]').length >= 3, null, { timeout: 20000 });
@@ -198,12 +205,12 @@ await page.click('[data-estado-hallazgo="abierto"]');
 await page.evaluate(() => { window.saveFinding(); });
 await esperarEscritura('DERIVADO', "!('enSeguimiento' in v)");
 // De «En seguimiento» a «Abierto» sin cerrar: misma pregunta que al cerrar (motivo editable, vacío de partida)
-await page.waitForSelector('[data-ui-dialog] [data-ui-input]', { timeout: 10000 }).catch(() => fallas.push('no aparece «¿Cerrar también el seguimiento?» al volver a Abierto'));
-igual(((await page.textContent('#uiPromptTitle').catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta al volver a Abierto');
-igual(/vuelve a «Abierto»/.test((await page.textContent('[data-ui-dialog]').catch(() => '')) || ''), true, 'el mensaje dice que vuelve a «Abierto»');
-igual(await page.inputValue('[data-ui-dialog] [data-ui-input]').catch(() => 'x'), '', 'motivo propuesto vacío');
-await page.fill('[data-ui-dialog] [data-ui-input]', 'Queda para la próxima parada');
-await page.click('[data-ui-dialog] [data-ui-confirm]');
+await esperarPregunta('MH2501', 'no aparece «¿Cerrar también el seguimiento?» al volver a Abierto');
+igual(((await page.textContent(`${DLG} #uiPromptTitle`).catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta al volver a Abierto');
+igual(/vuelve a «Abierto»/.test((await page.textContent(DLG).catch(() => '')) || ''), true, 'el mensaje dice que vuelve a «Abierto»');
+igual(await page.inputValue(`${DLG} [data-ui-input]`).catch(() => 'x'), '', 'motivo propuesto vacío');
+await page.fill(`${DLG} [data-ui-input]`, 'Queda para la próxima parada');
+await page.click(`${DLG} [data-ui-confirm]`);
 await esperarModulo('MH2501/HAL_DERIVADO/cierre', "v.resultado === 'RESUELTO' && v.motivo === 'Hallazgo vuelve a «Abierto» en Hallazgos (sin seguimiento): Queda para la próxima parada'", 'volver a Abierto cierra el seguimiento (Resuelto) con el motivo escrito');
 const g3 = await ultimaEscritura('DERIVADO');
 igual(g3 && [g3.estado, 'enSeguimiento' in g3, 'seguimientoFechas' in g3], ['ACTIVO', false, false], 'desmarcado');
@@ -225,10 +232,11 @@ await esperarModulo('MH5501/HAL_LEGADO', "v.estado === 'ACTIVO' && v.proximoCont
 await page.evaluate(() => window.openResolveModal('LEGADO'));
 await page.fill('#rNotaCierre', 'Cambio de rodamiento, vibración normal');
 await page.evaluate(() => { window.confirmResolveFinding(); });
-await page.waitForSelector('[data-ui-dialog] [data-ui-input]', { timeout: 10000 }).catch(() => fallas.push('no aparece «¿Cerrar también el seguimiento?»'));
-igual(((await page.textContent('#uiPromptTitle').catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta');
-igual(await page.inputValue('[data-ui-dialog] [data-ui-input]').catch(() => ''), 'Cambio de rodamiento, vibración normal', 'motivo propuesto = nota de cierre');
-await page.click('[data-ui-dialog] [data-ui-confirm]');
+// el de la etapa 5 (MH2501) puede seguir saliendo: se espera el de MH5501
+await esperarPregunta('MH5501', 'no aparece «¿Cerrar también el seguimiento?»');
+igual(((await page.textContent(`${DLG} #uiPromptTitle`).catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta');
+igual(await page.inputValue(`${DLG} [data-ui-input]`).catch(() => ''), 'Cambio de rodamiento, vibración normal', 'motivo propuesto = nota de cierre');
+await page.click(`${DLG} [data-ui-confirm]`);
 await esperarModulo('MH5501/HAL_LEGADO/cierre', "v.resultado === 'RESUELTO' && /Cambio de rodamiento/.test(v.motivo)", 'cerrar el seguimiento queda como Resuelto con el motivo');
 
 await nav.close(); srv.close();
