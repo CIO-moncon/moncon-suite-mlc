@@ -12,12 +12,12 @@
 
 import { limpio, b, cerrar, plural, cortarEnPalabra, encabezadoWa, conTope, campoWa, lineasLibres, sinFormatoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL, pctCL, numCL, textoCL } from './formato-cl.js?v=2026-12-28c';
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 
 const SANGRIA = '   ';
 const ICONO_SEV = { CRITICA: '🔴', ALTA: '🟠', MEDIA: '🟡', BAJA: '🟢' };
 const ETIQUETA_SEV = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja' };
 const ORDEN_SEV = { CRITICA: 0, ALTA: 1, MEDIA: 2, BAJA: 3 };
-const CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
 
 const isoDe = (v) => {
   const f = fechaCL(v, '');
@@ -105,10 +105,10 @@ export function ordenarHallazgosWa(lista = []) {
     || String(a.equipo || '').localeCompare(String(b2.equipo || '')));
 }
 
-/** datos: { planta, hoy (ISO), hallazgos } — sólo los no cerrados (mismo criterio que el PDF y PPT). */
+/** datos: { planta, hoy (ISO), hallazgos } — sólo los abiertos (lista única de cerrados: umbrales-norma, igual que el índice y el PDF). */
 export function textoHallazgosWa(datos = {}) {
   const hoyIso = isoDe(datos.hoy) || isoDe(new Date());
-  const activos = ordenarHallazgosWa((datos.hallazgos || []).filter((f) => f && !CERRADOS.includes(String(f.estado || '').toUpperCase())));
+  const activos = ordenarHallazgosWa((datos.hallazgos || []).filter((f) => f && esHallazgoAbierto(f)));
   const criticos = activos.filter((f) => normSev(f.severidad) === 'CRITICA').length;
   const L = [
     ...encabezadoWa('Hallazgos activos', datos.planta, `${fechaCL(hoyIso)} · ${plural(activos.length, 'activo')}${criticos ? ` (${plural(criticos, 'crítico')})` : ''}`)

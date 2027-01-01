@@ -15,9 +15,9 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
 import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
-import { textoControlSapWa } from './reportes-wa.js?v=2027-01-01v2';
+import { textoControlSapWa } from './reportes-wa.js?v=2027-01-01v3';
 import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
-import { ymdDe, hallazgosCreadosElDia, seguimientosHallazgosDelDia } from './bitacora-sap-core.js?v=2027-01-01a';
+import { ymdDe, hallazgosCreadosElDia, seguimientosHallazgosDelDia } from './bitacora-sap-core.js?v=2027-01-01av1';
 import { fechaCL, fechaRef, pctCL, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX, chartDisponible, ensureChart, graficoVisible } from './vendor-loader.js?v=2026-12-30v1';
 import {

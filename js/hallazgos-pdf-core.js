@@ -17,9 +17,12 @@ import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
 import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinary-core.js?v=2026-12-30v1';
 import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
 import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2027-01-01v1';
+import { esHallazgoAbierto, esHallazgoResuelto, estadoHallazgoNorm, ESTADOS_HALLAZGO_CERRADOS } from './umbrales-norma.js?v=2026-12-26r31';
 
-export const ESTADOS_CERRADOS = ['RESUELTO', 'CERRADO', 'MITIGADO'];
-const ESTADOS_FUERA = ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'];
+// Lista única de estados cerrados de la suite (umbrales-norma). «Cerrado» en el PDF
+// es cerrado con intervención (sin DESCARTADO, que no entra al PDF); ATENDIDO,
+// EJECUTADO y NORMALIZADO cuentan como cerrados, igual que en el índice y el WhatsApp.
+export const ESTADOS_CERRADOS = ESTADOS_HALLAZGO_CERRADOS.filter((e) => e !== 'DESCARTADO');
 
 export const SEVERIDADES = ['CRITICA', 'ALTA', 'MEDIA'];
 const ETIQUETA_SEV = { CRITICA: 'Crítica', ALTA: 'Alta', MEDIA: 'Media' };
@@ -87,11 +90,11 @@ export function rangoPeriodo(sel = {}) {
  * @returns {boolean}
  */
 export function esCerrado(f) {
-  return ESTADOS_CERRADOS.includes(String((f && f.estado) || '').toUpperCase());
+  return Boolean(f) && esHallazgoResuelto(f);
 }
 
 function esActivo(f) {
-  return !ESTADOS_FUERA.includes(String((f && f.estado) || '').toUpperCase());
+  return Boolean(f) && esHallazgoAbierto(f);
 }
 
 /**
@@ -104,7 +107,7 @@ export function filtrarParaPdf(lista, sel = {}) {
   const sevs = Array.isArray(sel.severidades) && sel.severidades.length ? sel.severidades : null;
   const filtrados = (Array.isArray(lista) ? lista : [])
     .filter((f) => f && f.equipo)
-    .filter((f) => String(f.estado || '').toUpperCase() !== 'DESCARTADO')
+    .filter((f) => estadoHallazgoNorm(f) !== 'DESCARTADO')
     .filter((f) => {
       if (estado === 'activos') return esActivo(f);
       if (estado === 'resueltos') return esCerrado(f);

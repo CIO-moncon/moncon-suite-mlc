@@ -20,7 +20,7 @@ import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LE
 import { escapeHtml as esc, debounce } from './utils.js?v=2026-12-22f';
 import * as S from './seguimientos-core.js?v=2027-01-01a';
 import { candidatosTag, candidatosAceite, candidatosDynamox } from './seguimientos-sugerencias-core.js?v=2027-01-01a';
-import { textoSeguimientosWa } from './reportes-wa.js?v=2027-01-01v2';
+import { textoSeguimientosWa } from './reportes-wa.js?v=2027-01-01v3';
 import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';

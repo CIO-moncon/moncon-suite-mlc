@@ -11,6 +11,8 @@
 //     seguimiento, con el texto COMPLETO de la nota.
 // ============================================================================
 
+import { esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
+
 /** Fecha aaaa-mm-dd de un valor ISO, dd-mm-aaaa, dd/mm/aa o marca de tiempo (hora local). */
 export function ymdDe(val) {
   if (val === null || val === undefined || val === '') return '';
@@ -83,7 +85,8 @@ export function seguimientosHallazgosDelDia(lista, ymd) {
       });
     });
     const estado = String(h.estado || '').toUpperCase();
-    if (segs.length && ymdDe(h.fechaResuelto) === ymd && ['RESUELTO', 'CERRADO', 'MITIGADO', 'DESCARTADO'].includes(estado)) {
+    // Cierre con la lista única de estados cerrados (umbrales-norma): ATENDIDO, EJECUTADO y NORMALIZADO también.
+    if (segs.length && ymdDe(h.fechaResuelto) === ymd && !esHallazgoAbierto(h)) {
       out.push({
         mh,
         area: h.area || '',

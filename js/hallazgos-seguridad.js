@@ -13,9 +13,9 @@ import { escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
-import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2027-01-01v1';
+import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2027-01-01v2';
 import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
-import { textoSeguridadWa } from './reportes-wa.js?v=2027-01-01v2';
+import { textoSeguridadWa } from './reportes-wa.js?v=2027-01-01v3';
 import { ordenarHallazgos, edadDias } from './hallazgos-orden.js?v=2026-12-31h3';
 
 const NODE_SEGURIDAD = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.seguridadTerreno) || 'moncon_seguridad_v1';

@@ -40,3 +40,32 @@ test('ningún módulo vuelve a definir su propia lista de cerrados', () => {
   // El PDF de Centro 360° tampoco tiene su propia lista (antes un MITIGADO o DESCARTADO salía en amarillo).
   assert.doesNotMatch(centro, /cerrad\|normaliz\|resuelt/);
 });
+
+test('ATENDIDO es cerrado también en el WhatsApp de Hallazgos, la bitácora SAP y el PDF de Hallazgos (lista única)', async () => {
+  const { textoHallazgosWa } = await import('../js/reportes-wa.js');
+  const { seguimientosHallazgosDelDia } = await import('../js/bitacora-sap-core.js');
+  const { filtrarParaPdf, esCerrado, ESTADOS_CERRADOS } = await import('../js/hallazgos-pdf-core.js');
+  for (const estado of ['ATENDIDO', 'Atendida', 'EJECUTADO', 'NORMALIZADA', 'RESUELTO']) {
+    const h = { id: 'h1', equipo: 'MH2704', componente: 'Rodamiento LA', severidad: 'CRITICA', estado, fechaDeteccion: '2026-12-20', fechaResuelto: '2026-12-31', seguimientos: [{ fecha: '2026-12-31', nota: 'Control' }] };
+    const abierto = { ...h, id: 'h2', equipo: 'MH2705', estado: 'ACTIVO' };
+    const wa = textoHallazgosWa({ planta: 'MLC', hoy: '2026-12-31', hallazgos: [h, abierto] });
+    assert.doesNotMatch(wa, /MH2704/, `WA ${estado}`);
+    assert.match(wa, /MH2705/);
+    const bit = seguimientosHallazgosDelDia([h], '2026-12-31');
+    assert.ok(bit.some((x) => x.decision === 'CERRAR'), `bitácora ${estado}`);
+    assert.equal(esCerrado(h), true, `PDF ${estado}`);
+    assert.deepEqual(filtrarParaPdf([h, abierto], { estado: 'activos' }).map((x) => x.equipo), ['MH2705'], `PDF activos ${estado}`);
+    assert.deepEqual(filtrarParaPdf([h, abierto], { estado: 'resueltos' }).map((x) => x.equipo), ['MH2704'], `PDF resueltos ${estado}`);
+  }
+  // DESCARTADO sigue fuera del PDF y no es «cerrado con intervención».
+  assert.equal(esCerrado({ estado: 'DESCARTADO' }), false);
+  assert.deepEqual(filtrarParaPdf([{ equipo: 'MH2704', estado: 'Descartada', severidad: 'ALTA' }], {}), []);
+  assert.ok(!ESTADOS_CERRADOS.includes('DESCARTADO') && ESTADOS_CERRADOS.includes('ATENDIDO'));
+});
+
+test('reportes-wa, bitacora-sap-core y hallazgos-pdf-core no tienen su propia lista de cerrados', () => {
+  for (const a of ['reportes-wa', 'bitacora-sap-core', 'hallazgos-pdf-core']) {
+    const src = fs.readFileSync(new URL(`../js/${a}.js`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /\[\s*'RESUELTO',\s*'CERRADO'/, a);
+  }
+});
