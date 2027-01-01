@@ -126,12 +126,12 @@ export function cicloDelEquipo({ cicloCfg = null, cicloEstandar = CICLO_ESTANDAR
 
 /**
  * Última medición del equipo para «días sin medir»: la planilla de Ciclos
- * (ultimoCiclo.fecha) o la regla OM (última OM programada del MH en NOTI/CTEC),
- * la más reciente.
- * @param {{cicloCfg?: any, sapOrders?: Array<any>, mh?: string}} p
+ * (ultimoCiclo.fecha), la regla OM (última OM programada del MH en NOTI/CTEC) o
+ * el último control registrado en un seguimiento del módulo, la más reciente.
+ * @param {{cicloCfg?: any, sapOrders?: Array<any>, mh?: string, seguimientos?: Array<any>}} p
  * @returns {{fecha:string, fuente:string, om:string}}
  */
-export function ultimaMedicionEquipo({ cicloCfg = null, sapOrders = [], mh = '' } = {}) {
+export function ultimaMedicionEquipo({ cicloCfg = null, sapOrders = [], mh = '', seguimientos = [] } = {}) {
   const planilla = isoDe(cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha);
   let omFecha = '';
   let om = '';
@@ -142,9 +142,15 @@ export function ultimaMedicionEquipo({ cicloCfg = null, sapOrders = [], mh = '' 
     const f = isoDe(o.fechaNotificacion) || isoDe(o.fechaCierre) || isoDe(o.fechaEjecucion) || isoDe(o.fechaProgramada);
     if (f && f > omFecha) { omFecha = f; om = txt(o.numeroOrden); }
   });
-  if (omFecha && omFecha >= planilla) return { fecha: omFecha, fuente: 'OM programada NOTI/CTEC', om };
-  if (planilla) return { fecha: planilla, fuente: 'planilla de Ciclos', om: '' };
-  return { fecha: '', fuente: '', om: '' };
+  let control = '';
+  (seguimientos || []).forEach((s) => {
+    Object.values((s && s.controles) || {}).forEach((c) => { const f = isoDe(c && c.fecha); if (f && f > control) control = f; });
+  });
+  const mejor = maxIso(planilla, omFecha, control);
+  if (!mejor) return { fecha: '', fuente: '', om: '' };
+  if (mejor === omFecha) return { fecha: omFecha, fuente: 'OM programada NOTI/CTEC', om };
+  if (mejor === planilla) return { fecha: planilla, fuente: 'planilla de Ciclos', om: '' };
+  return { fecha: control, fuente: 'control de seguimiento', om: '' };
 }
 
 /**
@@ -236,9 +242,9 @@ export function construirSaludActivo(mhRaw, f = {}, { ahora = Date.now(), cicloE
 
   // Ciclo y días sin medir (sin fecha: «sin fecha», nunca 30 supuestos).
   const ciclo = cicloDelEquipo({ cicloCfg: f.cicloCfg, cicloEstandar, seguimientos: segActivos });
-  const ultima = ultimaMedicionEquipo({ cicloCfg: f.cicloCfg, sapOrders: f.sapOrders, mh });
+  const ultima = ultimaMedicionEquipo({ cicloCfg: f.cicloCfg, sapOrders: f.sapOrders, mh, seguimientos: segs });
   const diasSinMedir = ultima.fecha ? Math.max(0, diasEntre(ultima.fecha, hoy)) : null;
-  if (diasSinMedir === null) aviso('ciclo', 'Control de Ciclos', `Días sin medir: sin fecha (no hay medición en la planilla de Ciclos ni OM programada NOTI/CTEC); ciclo del equipo ${ciclo.dias} d`, '', enlaceModulo('ciclos', { mh }));
+  if (diasSinMedir === null) aviso('ciclo', 'Control de Ciclos', `Días sin medir: sin fecha (no hay medición en la planilla de Ciclos, OM programada NOTI/CTEC ni control de seguimiento); ciclo del equipo ${ciclo.dias} d`, '', enlaceModulo('ciclos', { mh }));
 
   // OM SAP.
   const oms = omsPendientesEquipo(f.sapOrders || [], hoy, mh);

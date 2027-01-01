@@ -130,6 +130,9 @@ test('regla OM: la última OM programada NOTI/CTEC cuenta como medición si es m
   const r = S({ ...BASE, cicloCfg: { ultimoCiclo: { fecha: '2026-11-01' } }, sapOrders: sap });
   assert.equal(factor(r, 'ciclo'), undefined, 'la correctiva no cierra ciclo, la PMS sí');
   assert.equal(r.ciclo.diasSinMedir, 4);
+  // Un control registrado en un seguimiento del módulo también es una medición.
+  const conControl = ultimaMedicionEquipo({ cicloCfg: { ultimoCiclo: { fecha: '2026-11-01' } }, sapOrders: [], mh: MH, seguimientos: [{ estado: 'ACTIVO', controles: { c1: { fecha: '2026-12-30' } } }] });
+  assert.deepEqual(conControl, { fecha: '2026-12-30', fuente: 'control de seguimiento', om: '' });
 });
 
 test('seguimiento con control vencido −5 (tope −10); al día es aviso sin puntos', () => {

@@ -11,7 +11,7 @@
 // del equipo; lo usan la página, evaluarEquipo360 y el resumen mensual.
 // ============================================================================
 
-import { construirSaludActivo } from './salud-activo-core.js?v=2027-01-01v2';
+import { construirSaludActivo } from './salud-activo-core.js?v=2027-01-01v3';
 import { evaluarAceiteEquipo } from './aceite-tendencias-core.js?v=2026-12-31m2';
 import { cambiosAceiteDesdeSap } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';

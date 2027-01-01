@@ -66,7 +66,7 @@ if (btnMensual) {
   btnMensual.addEventListener('click', async () => {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-        import('./informe-mensual.js?v=2027-01-01v3'),
+        import('./informe-mensual.js?v=2027-01-01v4'),
         import('./pdf-report.js?v=2026-12-31v2')
       ]);
       if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Preparando el informe mensual: leyendo las fuentes del índice de salud…', { type: 'info' });
