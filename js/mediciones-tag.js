@@ -38,26 +38,14 @@ import {
 import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import { crearAvisoGrupo } from './grupo-mediana-ui.js?v=2027-01-01v1';
+import { SEVERITY_RULES, evalMetric } from './severidad-tag-core.js?v=2027-01-01a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 
-// Rangos exactos Grupo II Rígido y Grupo I Rígido con avisos SAP A1 / A2
-const SEVERITY_RULES = {
-  G2: {
-    label: 'Grupo II Rígido',
-    vib: { bueno: 1.4, satisf: 2.8, insat: 4.5 },
-    cf: { bueno: 5, satisf: 10, insat: 15 },
-    temp: { bueno: 36, satisf: 46, insat: 66 }
-  },
-  G1: {
-    label: 'Grupo I Rígido',
-    vib: { bueno: 2.3, satisf: 4.5, insat: 7.1 },
-    cf: { bueno: 5, satisf: 10, insat: 15 },
-    temp: { bueno: 36, satisf: 46, insat: 66 }
-  }
-};
+// Rangos Grupo II / Grupo I con avisos SAP A1 / A2: js/severidad-tag-core.js (mismos valores;
+// también los usa el módulo Seguimientos para sus sugerencias).
 
 const DEFAULT_PULLEYS = [
   { item: '1', elemento: 'Motriz' },
@@ -141,18 +129,6 @@ function formatDisplayDate(ymd) {
 
 function parseNum(v) {
   return parseNumTag(v);
-}
-
-function evalMetric(type, val, groupKey = 'G2') {
-  const n = parseNum(val);
-  if (n === null) return { level: 0, state: 'S/M', sap: 'Sin aviso', cls: '' };
-  const rulesGroup = SEVERITY_RULES[groupKey] || SEVERITY_RULES.G2;
-  const r = rulesGroup[type];
-  if (!r) return { level: 0, state: '—', sap: 'Sin aviso', cls: '' };
-  if (n <= r.bueno) return { level: 1, state: 'Bueno', sap: 'Sin aviso', cls: 'sev-bueno' };
-  if (n <= r.satisf) return { level: 2, state: type === 'temp' ? 'Precaución' : 'Satisfactorio', sap: 'Monitoreo', cls: 'sev-satisfactorio' };
-  if (n <= r.insat) return { level: 3, state: type === 'temp' ? 'Alerta' : 'Insatisfactorio', sap: 'A1 (A1-3/4/5)', cls: 'sev-insatisfactorio' };
-  return { level: 4, state: type === 'temp' ? 'Detención' : 'Inaceptable', sap: 'A2 (A2-1/2)', cls: 'sev-inaceptable' };
 }
 
 function trendBadge(curVal, prevVal) {

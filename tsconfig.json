@@ -59,6 +59,8 @@
     "js/wa-texto.js",
     "js/bitacora-sap-core.js",
     "js/seguimientos-core.js",
+    "js/seguimientos-sugerencias-core.js",
+    "js/severidad-tag-core.js",
     "js/pancha-herramientas-chat.js",
     "js/estadistica-robusta-core.js",
     "js/rul-robusto-core.js",
