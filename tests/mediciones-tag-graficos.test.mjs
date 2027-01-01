@@ -20,6 +20,7 @@ import {
   construirDatosGraficoTag,
   extraerFechaDeTexto,
   ANIO_2D_MES_MAX,
+  seriesTodosLosPuntosTag,
   extraerFechaYEtiquetaRegistro
 } from '../js/mediciones-tag-graficos-core.js';
 
@@ -575,4 +576,56 @@ test('15. rec.id con OM de 5 dígitos (IMP_MH2714_SIN-FECHA_48500_abc) no se con
     extraerFechaYEtiquetaRegistro({ id: 'MED_MH2714_OM48500', fecha: '', om: '48500' }),
     { fechaIso: '', etiquetaSinFecha: 'OM 48500' }
   );
+});
+
+test('15. seriesTodosLosPuntosTag = construirDatosGraficoTag punto por punto (una sola pasada)', () => {
+  const vibSec = (fecha, la, m2a, extra = {}) => ({
+    id: `r-${fecha || 'x'}`,
+    fecha,
+    evento: extra.evento || '',
+    esLineaBase: Boolean(extra.base),
+    sections: [
+      {
+        id: 'sec-pulleys',
+        title: 'Registro vibraciones y temperaturas — pulleys / descansos',
+        columns: [
+          { key: 'item', group: '', label: 'N°', type: 'text' },
+          { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
+          { key: 'laVib', group: 'L/A (Der)', label: 'mm/s', type: 'vib' },
+          { key: 'lbVib', group: 'L/B (Izq)', label: 'mm/s', type: 'vib' }
+        ],
+        rows: [{ item: '1', elemento: 'Cabeza', laVib: la, lbVib: '' }, { item: '2', elemento: 'Cola', laVib: 0.5, lbVib: 0.4 }]
+      },
+      {
+        id: 'sec-points',
+        title: `Registro por puntos (${fecha || 'Hoja B'})`,
+        columns: [
+          { key: 'componente', group: '', label: 'Componente', type: 'text' },
+          { key: 'punto', group: '', label: 'Punto', type: 'text' },
+          { key: 'vib', group: '', label: 'Valor global (mm/s)', type: 'vib' },
+          { key: 'temp', group: '', label: 'Temp °C', type: 'temp' }
+        ],
+        rows: [{ componente: 'Motor', punto: 'M2A', vib: m2a, temp: 40 }, { componente: 'Reductor', punto: 'G3V', vib: '', temp: 38 }]
+      }
+    ]
+  });
+  const historyList = [
+    vibSec('2025-11-11', 1.2, '3,1', { evento: 'Post lubricación' }),
+    vibSec('2025-10-06', 0.9, 1.4, { base: true }),
+    vibSec('', 0.7, 1.1),
+    vibSec('2025-12-02', '', 1.7),
+    { id: 'vacio', fecha: '2025-12-20', sections: [] }
+  ];
+  const todas = seriesTodosLosPuntosTag({ historyList, metric: 'vib' });
+  assert.deepEqual(todas.fechas, ['2025-10-06', '2025-11-11', '2025-12-02'], 'solo fechas ISO, en orden');
+  const opciones = construirDatosGraficoTag({ historyList, metric: 'vib' }).opciones;
+  assert.ok(opciones.length >= 4);
+  for (const opt of opciones) {
+    const g = construirDatosGraficoTag({ historyList, selectedKey: opt.key, metric: 'vib', formatFecha: (f) => f });
+    const uno = todas.series.find((x) => x.opcion.key === opt.key);
+    if (!g.series.length) { assert.equal(uno, undefined, opt.key); continue; }
+    const esperado = g.labels.map((lab, i) => ({ lab, v: g.series[0].data[i] })).filter((x) => /\d{4}-\d{2}-\d{2}/.test(x.lab));
+    assert.deepEqual(uno.data, esperado.map((x) => x.v), opt.key);
+    assert.equal(uno.opcion.label, opt.label);
+  }
 });

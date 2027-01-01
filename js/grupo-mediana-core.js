@@ -24,7 +24,7 @@
 // lados L/A–L/B y fechas); aquí no se vuelve a interpretar el Excel.
 // ============================================================================
 
-import { listarOpcionesPuntoGrafico, construirDatosGraficoTag } from './mediciones-tag-graficos-core.js?v=2027-01-01v1';
+import { seriesTodosLosPuntosTag } from './mediciones-tag-graficos-core.js?v=2027-01-01v2';
 import { mediana, mad } from './estadistica-robusta-core.js?v=2026-12-31m1';
 import { clasificarFamiliaEquipo } from './confiabilidad-core.js?v=2026-12-28c';
 
@@ -37,7 +37,6 @@ export const PARAMETROS_GRUPO = Object.freeze({
 });
 
 const DIA_MS = 86400000;
-const RE_ISO = /\d{4}-\d{2}-\d{2}/;
 
 /** @param {string} iso */
 const msFecha = (iso) => Date.parse(`${iso}T00:00:00Z`);
@@ -68,22 +67,17 @@ const coma = (x) => String(redondear(x)).replace('.', ',');
 export function seriesVibracionEquipo(historyList) {
   const lista = (historyList || []).filter((r) => r && typeof r === 'object');
   if (!lista.length) return [];
-  const opciones = listarOpcionesPuntoGrafico({ historyList: lista, activeRecord: null, metric: 'vib' });
+  const { fechas, series } = seriesTodosLosPuntosTag({ historyList: lista, metric: 'vib' });
   /** @type {SeriePunto[]} */
   const out = [];
-  for (const opt of opciones) {
-    const g = construirDatosGraficoTag({ historyList: lista, activeRecord: null, selectedKey: opt.key, metric: 'vib', formatFecha: (f) => f });
-    const s = g.series[0];
-    if (!s) continue;
-    /** @type {Map<string, number>} */
-    const porFecha = new Map();
-    g.labels.forEach((lab, i) => {
-      const m = String(lab).match(RE_ISO);
-      const v = s.data[i];
-      if (!m || v === null || v === undefined || !Number.isFinite(v) || v <= 0) return;
-      porFecha.set(m[0], v);
+  for (const { opcion: opt, data } of series) {
+    /** @type {Array<{ fecha: string, valor: number }>} */
+    const serie = [];
+    data.forEach((v, i) => {
+      if (v === null || v === undefined || !Number.isFinite(v) || v <= 0) return;
+      serie.push({ fecha: fechas[i], valor: v });
     });
-    if (!porFecha.size) continue;
+    if (!serie.length) continue;
     const lado = String(opt.key.split('::')[2] || '');
     out.push({
       clave: opt.key,
@@ -91,7 +85,7 @@ export function seriesVibracionEquipo(historyList) {
       fila: opt.rowSuelta,
       lado,
       esPolea: /^L[AB]/.test(lado),
-      serie: [...porFecha].map(([fecha, valor]) => ({ fecha, valor })).sort((a, b) => a.fecha.localeCompare(b.fecha))
+      serie
     });
   }
   return out;

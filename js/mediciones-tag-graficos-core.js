@@ -977,6 +977,67 @@ function nivelSeveridadSimple(val, rules) {
 }
 
 /**
+ * Agrupa los registros por fecha ISO (fuera los que no tienen ningún valor numérico) y los
+ * ordena: sin fecha primero, luego cronológico ascendente. Base común de
+ * `construirDatosGraficoTag` y `seriesTodosLosPuntosTag`.
+ * @param {Array<Record<string, any>>} historyList
+ * @param {Record<string, any> | null} activeRecord
+ * @param {'vib' | 'temp' | 'cf'} metric
+ */
+function cubosPorFechaTag(historyList, activeRecord, metric) {
+  const todosRaw = [];
+  const idsVistos = new Set();
+  const incluir = (/** @type {any} */ r) => {
+    if (!r || typeof r !== 'object') return;
+    const rid = r.id ? String(r.id) : '';
+    if (rid) {
+      if (idsVistos.has(rid)) return;
+      idsVistos.add(rid);
+    }
+    todosRaw.push(r);
+  };
+  (historyList || []).forEach(incluir);
+  incluir(activeRecord);
+
+  // Agrupar por fecha ISO normalizada (excluyendo registros completamente vacíos)
+  /** @type {Map<string, { fechaIso: string, etiquetaSinFecha: string, recs: Array<{ rec: Record<string, any>, secs: ReturnType<typeof normalizarSeccionesRegistro> }>, evento: string, esLineaBase: boolean, tieneMetrica: boolean }>} */
+  const porFecha = new Map();
+
+  todosRaw.forEach((rec) => {
+    const secs = normalizarSeccionesRegistro(rec);
+    const tieneAlguno = contarValoresNumericosRegistro(rec) > 0;
+    if (!tieneAlguno) return;
+    const { fechaIso: fIso, etiquetaSinFecha } = extraerFechaYEtiquetaRegistro(rec);
+    const bucketKey = fIso || `__sinfecha__${String(rec.id || porFecha.size)}`;
+    if (!porFecha.has(bucketKey)) {
+      porFecha.set(bucketKey, {
+        fechaIso: fIso,
+        etiquetaSinFecha,
+        recs: [],
+        evento: '',
+        esLineaBase: false,
+        tieneMetrica: false
+      });
+    }
+    const b = /** @type {NonNullable<ReturnType<typeof porFecha.get>>} */ (porFecha.get(bucketKey));
+    b.recs.push({ rec, secs });
+    if (!b.etiquetaSinFecha && etiquetaSinFecha) b.etiquetaSinFecha = etiquetaSinFecha;
+    if (!b.evento && rec.evento) b.evento = String(rec.evento).trim();
+    if (rec.esLineaBase) b.esLineaBase = true;
+    if (contarValoresNumericosRegistro(rec, metric) > 0) b.tieneMetrica = true;
+  });
+
+  // Ordenar cronológicamente ascendente (sin fecha ANTES de las fechas conocidas,
+  // para que la medición fechada más reciente quede en el extremo derecho).
+  return Array.from(porFecha.values()).sort((a, b) => {
+    if (a.fechaIso && b.fechaIso) return a.fechaIso.localeCompare(b.fechaIso);
+    if (!a.fechaIso && b.fechaIso) return -1;
+    if (a.fechaIso && !b.fechaIso) return 1;
+    return 0;
+  });
+}
+
+/**
  * Construye los datos listos para graficar en Chart.js para cualquier equipo TAG.
  * @param {{
  *   historyList?: Array<Record<string, any>>,
@@ -1014,58 +1075,9 @@ export function construirDatosGraficoTag({
   formatFecha = (f) => f || 'Sin fecha'
 } = {}) {
   const opciones = listarOpcionesPuntoGrafico({ historyList, activeRecord, metric });
-  const todosRaw = [];
-  const idsVistos = new Set();
-  const incluir = (/** @type {any} */ r) => {
-    if (!r || typeof r !== 'object') return;
-    const rid = r.id ? String(r.id) : '';
-    if (rid) {
-      if (idsVistos.has(rid)) return;
-      idsVistos.add(rid);
-    }
-    todosRaw.push(r);
-  };
-  (historyList || []).forEach(incluir);
-  incluir(activeRecord);
-
-  // Agrupar por fecha ISO normalizada (excluyendo registros completamente vacíos)
-  /** @type {Map<string, { fechaIso: string, etiquetaSinFecha: string, recs: Array<{ rec: Record<string, any>, secs: ReturnType<typeof normalizarSeccionesRegistro> }>, evento: string, esLineaBase: boolean, tieneMetrica: boolean }>} */
-  const porFecha = new Map();
   const activeId = activeRecord && activeRecord.id ? String(activeRecord.id) : '';
   const activeFechaIso = activeRecord ? extraerFechaYEtiquetaRegistro(activeRecord).fechaIso : '';
-
-  todosRaw.forEach((rec) => {
-    const secs = normalizarSeccionesRegistro(rec);
-    const tieneAlguno = contarValoresNumericosRegistro(rec) > 0;
-    if (!tieneAlguno) return;
-    const { fechaIso: fIso, etiquetaSinFecha } = extraerFechaYEtiquetaRegistro(rec);
-    const bucketKey = fIso || `__sinfecha__${String(rec.id || porFecha.size)}`;
-    if (!porFecha.has(bucketKey)) {
-      porFecha.set(bucketKey, {
-        fechaIso: fIso,
-        etiquetaSinFecha,
-        recs: [],
-        evento: '',
-        esLineaBase: false,
-        tieneMetrica: false
-      });
-    }
-    const b = /** @type {NonNullable<ReturnType<typeof porFecha.get>>} */ (porFecha.get(bucketKey));
-    b.recs.push({ rec, secs });
-    if (!b.etiquetaSinFecha && etiquetaSinFecha) b.etiquetaSinFecha = etiquetaSinFecha;
-    if (!b.evento && rec.evento) b.evento = String(rec.evento).trim();
-    if (rec.esLineaBase) b.esLineaBase = true;
-    if (contarValoresNumericosRegistro(rec, metric) > 0) b.tieneMetrica = true;
-  });
-
-  // Ordenar cronológicamente ascendente (sin fecha ANTES de las fechas conocidas,
-  // para que la medición fechada más reciente quede en el extremo derecho).
-  let buckets = Array.from(porFecha.values()).sort((a, b) => {
-    if (a.fechaIso && b.fechaIso) return a.fechaIso.localeCompare(b.fechaIso);
-    if (!a.fechaIso && b.fechaIso) return -1;
-    if (a.fechaIso && !b.fechaIso) return 1;
-    return 0;
-  });
+  let buckets = cubosPorFechaTag(historyList, activeRecord, metric);
 
   if (!buckets.length) {
     return {
@@ -1226,4 +1238,25 @@ export function construirDatosGraficoTag({
     totalFechas: buckets.length,
     metricaUsada: metric
   };
+}
+
+/**
+ * Serie de TODOS los puntos de un equipo en una sola pasada: la misma lectura que
+ * `construirDatosGraficoTag` con `selectedKey` = cada opción (mismas secciones, lados y
+ * fechas), pero normalizando cada registro una vez. Solo fechas ISO conocidas; cada serie
+ * trae un valor por fecha (null si ese día no tiene el punto). Para análisis de muchos
+ * equipos a la vez (p. ej. «Fuera de su grupo»); no reemplaza al gráfico.
+ * @param {{ historyList?: Array<Record<string, any>>, metric?: 'vib' | 'temp' | 'cf' }} o
+ * @returns {{ fechas: string[], series: Array<{ opcion: OpcionPuntoGrafico, data: Array<number | null> }> }}
+ */
+export function seriesTodosLosPuntosTag({ historyList = [], metric = 'vib' } = {}) {
+  const opciones = listarOpcionesPuntoGrafico({ historyList, activeRecord: null, metric });
+  const buckets = cubosPorFechaTag(historyList, null, metric).filter((b) => b.fechaIso);
+  const fechas = buckets.map((b) => b.fechaIso);
+  const series = [];
+  for (const opcion of opciones) {
+    const data = buckets.map((b) => extraerDeCubo(b.recs, opcion));
+    if (data.some((v) => v !== null)) series.push({ opcion, data });
+  }
+  return { fechas, series };
 }
