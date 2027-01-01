@@ -66,29 +66,35 @@ if (btnMensual) {
   btnMensual.addEventListener('click', async () => {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
-        import('./informe-mensual.js?v=2027-01-01v2'),
+        import('./informe-mensual.js?v=2027-01-01v3'),
         import('./pdf-report.js?v=2026-12-31v2')
       ]);
+      if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Preparando el informe mensual: leyendo las fuentes del índice de salud…', { type: 'info' });
+      // Índice de salud v2: mismas fuentes que el Centro 360° (solo lectura, al pedir el informe).
+      const nodos = await leerNodosSaludMensual();
       const resumen = construirResumenMensual({
         activos: state.activosRaw || {},
         hallazgos: state.hallazgosRaw || {},
-        ciclos: state.ciclosRecordsRaw || [],
-        sap: state.sapRaw || {}
+        sapOrdenes: state.sapRaw || {},
+        nodos: { ...nodos, ciclosConfig: state.ciclosConfigRaw || {}, sensoresDynamox: state.dynamoxRaw || {} }
       });
+      const mes = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric', timeZone: 'America/Santiago' }).format(new Date());
+      const totalEquipos = Object.keys(state.activosRaw || {}).filter((k) => /^MH\d{3,6}[A-Z]?$/i.test(k)).length;
+      const banda = { CRITICO: 'Crítico', ALERTA: 'Alerta', PRECAUCION: 'Precaución', SALUDABLE: 'Saludable' };
       await generateCorporatePdf({
         title: 'Informe mensual ejecutivo de confiabilidad',
-        subtitle: subtituloPdf(resumen.mes),
+        subtitle: subtituloPdf(mes),
         kpis: [
-          { label: 'Equipos monitoreados', value: String(resumen.totalEquipos || 0) },
+          { label: 'Equipos monitoreados', value: String(totalEquipos) },
           { label: 'Fallas evitadas', value: String(resumen.fallasEvitadas || 0) },
           { label: 'Hallazgos activos', value: String(resumen.hallazgosActivos || 0) }
         ],
         sections: [
           {
-            heading: 'Top 10 equipos en riesgo',
+            heading: 'Top 10 equipos en riesgo (índice de salud v2, el mismo del Centro 360°)',
             table: {
-              headers: ['Equipo', 'Área', 'Índice de salud'],
-              rows: (resumen.topRiesgo || []).map((e) => [e.mh, e.area || '—', `${e.indiceSalud ?? '—'}/100`])
+              headers: ['Equipo', 'Área', 'Índice de salud', 'Banda', 'Factor principal'],
+              rows: (resumen.top10Riesgo || []).map((e) => [e.mh, e.area || '—', `${e.indiceSalud ?? '—'}/100`, banda[e.banda] || e.banda || '—', e.factorPrincipal || '—'])
             }
           }
         ]
@@ -100,6 +106,27 @@ if (btnMensual) {
 }
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
+
+// Nodos que necesita el índice de salud v2 del resumen mensual (solo lectura, solo al
+// pedir el informe). Las copias locales se comparten con Mediciones TAG, Aceite,
+// Paradas y Centro 360° (mismas claves), así casi siempre salen de la copia.
+async function leerNodosSaludMensual() {
+  const leer = (clave, consulta, ttlMs) => leerConCache({ clave, consulta, ttlMs, alRecibir: () => {}, alError: () => {} }).then((v) => v || {}).catch(() => ({}));
+  const fichas = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
+  const [medicionesTag, aceite, aceiteV2, detenciones, predictivos, seguimientos, intervenciones, dynamoxLecturas, informes] = await Promise.all([
+    leer('rtdb_mediciones_tag_grupo', consultaClavesMh(COL.medicionesTag || 'moncon_mediciones_tag_v1'), TTL_LECTURA.historialCompleto),
+    leer('rtdb_aceite_historico_v1', ref(db, COL.analisisAceite || 'moncon_analisis_aceite_v1'), 15 * 60 * 1000),
+    leer('rtdb_aceite_muestras_v2_salud', ref(db, COL.aceiteMuestrasV2 || 'aceite_muestras_v2'), 15 * 60 * 1000),
+    leer('rtdb_paradas_detenciones', ref(db, `${COL.paradasPlanta || 'moncon_paradas_v1'}/detenciones`), 10 * 60 * 1000),
+    leer('rtdb_predictivos_paradas', ref(db, 'resultados_predictivos_v1'), 15 * 60 * 1000),
+    leer('rtdb_seguimientos_salud', ref(db, `${fichas}/seguimientos`), 10 * 60 * 1000),
+    leer('rtdb_intervenciones_salud', ref(db, `${fichas}/intervenciones`), 15 * 60 * 1000),
+    leer('rtdb_dynamox_lecturas_salud', ref(db, COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2'), 15 * 60 * 1000),
+    leer('rtdb_historial_informes', ref(db, COL.historialInformes || 'historial_informes'), TTL_LECTURA.historialCompleto)
+  ]);
+  return { medicionesTag, aceite, aceiteV2, detenciones, predictivos, seguimientos, intervenciones, dynamoxLecturas, informes };
+}
+
 const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
 const META_SAP_STORAGE_KEY = 'moncon_sap_meta_kpi_v1';
 

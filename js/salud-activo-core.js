@@ -152,12 +152,15 @@ export function ultimaMedicionEquipo({ cicloCfg = null, sapOrders = [], mh = '' 
  * en vencidas (su semana PMS ya terminó) y pendientes dentro de plazo.
  * @param {Array<any>} sapOrders
  * @param {string} hoy aaaa-mm-dd
+ * @param {string} [mh]  si se indica, se ignoran las OM de otro equipo
  */
-export function omsPendientesEquipo(sapOrders, hoy) {
+export function omsPendientesEquipo(sapOrders, hoy, mh = '') {
   const anio = calcularSemanaPms(hoy).year;
   const vencidas = [];
   const enPlazo = [];
   lista(sapOrders).forEach((o) => {
+    const mhOm = normalizarMh(o.tagEquipo || o.equipo || o.mh);
+    if (mh && mhOm && mhOm !== mh) return;
     const est = txt(o.estadoSAP).toUpperCase();
     if (ESTADOS_EJECUTADA.includes(est)) return;
     if (est !== 'PENDIENTE' && !o.reprogramado) return;
@@ -175,8 +178,8 @@ export function omsPendientesEquipo(sapOrders, hoy) {
  * @property {string} clave
  * @property {string} fuente   módulo que respalda el punto (Mediciones TAG, Hallazgos…)
  * @property {string} factor   nombre corto
- * @property {string} motivo   por qué resta (igual a `detalle`)
- * @property {string} detalle
+ * @property {string} motivo   por qué resta, con el dato que lo respalda
+ * @property {string} detalle  versión corta (la de indice-salud)
  * @property {number} puntos   negativo; la suma de los puntos da el índice
  * @property {string} fecha    aaaa-mm-dd o '' («sin fecha»)
  * @property {string} enlace   módulo con ?mh=
@@ -238,14 +241,14 @@ export function construirSaludActivo(mhRaw, f = {}, { ahora = Date.now(), cicloE
   if (diasSinMedir === null) aviso('ciclo', 'Control de Ciclos', `Días sin medir: sin fecha (no hay medición en la planilla de Ciclos ni OM programada NOTI/CTEC); ciclo del equipo ${ciclo.dias} d`, '', enlaceModulo('ciclos', { mh }));
 
   // OM SAP.
-  const oms = omsPendientesEquipo(f.sapOrders || [], hoy);
+  const oms = omsPendientesEquipo(f.sapOrders || [], hoy, mh);
   if (oms.enPlazo.length) {
     aviso('om', 'Control SAP', `${plural(oms.enPlazo.length, 'OM pendiente', 'OM pendientes')} dentro de su semana PMS (${oms.enPlazo.slice(0, 3).map((o) => `${o.om || 's/n'}${o.semana ? ` ${o.semana}` : ''}`).join(', ')})`, oms.enPlazo[0].fin, enlaceModulo('sap', { mh, om: oms.enPlazo[0].om }));
   }
 
   // Vibración: la más reciente entre TAG/Dynamox (ISO con límites del equipo) e Informe OM.
   const informes = f.informesOm !== undefined && f.informesOm !== null
-    ? lista(f.informesOm).filter((r) => !r.mh || normalizarMh(r.mh) === mh || normalizarMh(r.equipo) === mh)
+    ? lista(f.informesOm).filter((r) => normalizarMh(r.mh || r.equipo) === mh)
     : null;
   const ultimoInforme = informes && informes.length
     ? [...informes].sort((a, b) => String(isoDe(b.fechaInspeccion) || '').localeCompare(String(isoDe(a.fechaInspeccion) || '')) || (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))[0]
@@ -315,13 +318,14 @@ export function construirSaludActivo(mhRaw, f = {}, { ahora = Date.now(), cicloE
   /** @type {FactorSalud[]} */
   const factores = (salud.factores || []).map((x) => {
     const m = x.clave === 'peorEstado' ? (limitanteClave && mapa[limitanteClave] ? mapa[limitanteClave]() : null) : (mapa[x.clave] ? mapa[x.clave]() : null);
-    const detalle = m && m.extra && x.clave !== 'peorEstado' ? `${x.detalle} · ${m.extra}` : x.detalle;
+    // motivo = detalle del índice + el dato que lo respalda; detalle queda corto (PanchItA tiene tope de caracteres).
+    const motivo = m && m.extra && x.clave !== 'peorEstado' ? `${x.detalle} · ${m.extra}` : x.detalle;
     return {
       clave: x.clave,
       fuente: m ? m.fuente : '',
       factor: x.factor,
-      motivo: detalle,
-      detalle,
+      motivo,
+      detalle: x.detalle,
       puntos: x.puntos,
       fecha: m ? (m.fecha || '') : '',
       enlace: m ? m.enlace : enlaceModulo('centro', { mh })

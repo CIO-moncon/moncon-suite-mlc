@@ -16,15 +16,15 @@ import { textoCentro360Wa, separarUnidad } from './reportes-wa.js?v=2027-01-01v3
 import { chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v2';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-30v2';
-import { calcularIndiceSaludEquipo, textoFactoresSalud } from './indice-salud.js?v=2027-01-01v1';
+import { textoFactoresSalud } from './indice-salud.js?v=2027-01-01v1';
 import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-30v1';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
-import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro } from './centro-360-core.js?v=2027-01-01v5';
+import { parseNum, normalizeFechaIso, buildCrossSeries, parseFechaRulMs, limiteDefectoSerie, enrichAndSortSeries as enrichAndSortSeriesCore, rulDeSerie, rulDiasEfectivos, maximosUltimaMedicion, nivelesVibracion360, evaluarAceite360, ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, saludActivoDe360, VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro } from './centro-360-core.js?v=2027-01-01v6';
 import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervenciones-core.js?v=2026-12-30v3';
-import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2027-01-01v5';
-import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2027-01-01v1';
+import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2027-01-01v6';
+import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE } from './detenciones-equipo.js?v=2027-01-01v1';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
 import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
@@ -972,15 +972,12 @@ function evaluateAndRender360(data) {
     !oilComps.length ? 'bg-slate-100 text-slate-600' : (oilCrit ? 'bg-rose-100 text-rose-800' : (oilWarn ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'))
   );
 
-  // Índice de salud con "el peor estado manda" (indice-salud.js).
-  data.salud = calcularIndiceSaludEquipo({
-    nivelVibracion: !lastVib ? 'SIN_DATO' : (vibCrit ? 'CRITICO' : (vibWarn ? 'ALERTA' : 'NORMAL')),
-    nivelAceite: !oilComps.length ? 'SIN_DATO' : (oilCrit ? 'CRITICO' : (oilWarn ? 'ALERTA' : 'NORMAL')),
-    hallazgosAbiertos: activeHall,
-    diasSinMedir: Number.isFinite(Number(data.diasSinMedir)) ? Number(data.diasSinMedir) : 0,
-    // Detenciones imprevistas de Paradas del último mes.
-    detencionesRecientes: detencionesDesde(data.detenciones, DIAS_DETENCION_SALUD)
-  });
+  // Índice de salud v2 (salud-activo-core): el MISMO cálculo que evaluarEquipo360
+  // (PanchItA) y el resumen mensual. Usa todos los datos del equipo recortados solo
+  // por las intervenciones registradas (no la ventana de fechas, los hitos locales
+  // ni el selector Grupo/Soporte, que cambian los gráficos y tarjetas pero no el
+  // índice). Informativo: no cambia estados, alarmas, A1/A2, ISO ni el ciclo.
+  data.salud = saludActivoDe360(aplicarCortesIntervencionDatos360(baseConRaw), { ahora: Date.now(), grupo: data.grupoAviso || null });
   renderSaludPorQue(data.salud);
 
   const hasVib = Boolean(lastVib);
@@ -1839,7 +1836,7 @@ function evaluateAndRender360(data) {
 
     if (!correlations.length) {
       correlations.push('Sin anomalías cruzadas detectadas entre las técnicas cargadas para este equipo.');
-      actions.push('Mantener monitoreo preventivo según ciclo normal de 30 días.');
+      actions.push(`Mantener monitoreo preventivo según el ciclo del equipo (${cycleDays} días).`);
     }
   }
 
@@ -1861,7 +1858,9 @@ function evaluateAndRender360(data) {
     badgeEl.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-600 text-white';
     badgeEl.textContent = 'SIN DATOS';
   } else if (!hasVib && !hasOil && hasPlantAlert) {
-    scoreEl.textContent = String(score);
+    // El número es el índice de salud v2 (el mismo del «por qué», PanchItA y el resumen
+    // mensual); el color y la etiqueta siguen saliendo del motor de correlación.
+    scoreEl.textContent = String(currentData.salud ? currentData.salud.score : score);
     if (hasPlantCrit) {
       banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-4';
       scoreEl.className = 'score-ring w-14 h-14 rounded-2xl bg-rose-600 text-white flex flex-col items-center justify-center font-extrabold text-xl shrink-0';
@@ -1882,7 +1881,7 @@ function evaluateAndRender360(data) {
       badgeEl.textContent = 'ALERTA · PLANTA';
     }
   } else {
-    scoreEl.textContent = String(score);
+    scoreEl.textContent = String(currentData.salud ? currentData.salud.score : score);
     const sufijoInsuf = faltantes.length ? ` (Datos insuficientes: falta ${faltantes[0]})` : '';
     if (score <= 55) {
       banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-4';
@@ -1962,7 +1961,7 @@ function evaluateAndRender360(data) {
     fecha: new Date(),
     mh,
     area: asset && asset.area,
-    salud: (!hasVib && !hasOil) ? null : score,
+    salud: (!hasVib && !hasOil) ? null : (currentData.salud ? currentData.salud.score : score),
     estado: badgeEl.textContent,
     cicloDias: cycleDays,
     hallazgosActivos: activeHall.length,
@@ -2100,7 +2099,7 @@ async function loadEquipo360(mhRaw) {
         }
       });
 
-  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw, intervRaw] = await Promise.all([
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw, intervRaw, seguimientosRaw, informesRaw] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
     Promise.all(dynQueries).then((parts) => Object.assign({}, ...parts)),
@@ -2112,14 +2111,19 @@ async function loadEquipo360(mhRaw) {
     // Rango P10/P50/P90 del análisis nocturno (solo lectura; sin él sigue calcularRul).
     safeGet(`resultados_predictivos_v1/${mh}`),
     // Historial permanente de intervenciones técnicas (cambios de rodamiento, aceite, preventivas).
-    safeGet(`${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/intervenciones/${mh}`)
+    safeGet(`${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/intervenciones/${mh}`),
+    // Índice de salud v2: seguimientos del módulo del MH e Informes OM del MH (solo lectura,
+    // ruta directa y consulta por «mh»; undefined si la lectura falla = «no consultados»).
+    get(ref(db, `${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/seguimientos/${mh}`)).then((s) => s.val() || {}).catch(() => undefined),
+    get(query(ref(db, COL.historialInformes || 'historial_informes'), orderByChild('mh'), equalTo(mh))).then((s) => s.val() || {}).catch(() => undefined)
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
   // Mismo armado que PanchItA (centro-360-core): hallazgos, SAP, TAG + Dynamox, aceite, intervenciones y días sin medir.
   currentData = ensamblarDatosEquipo360(mh, {
     activos: activosMap, cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw,
-    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw, intervRaw
+    hallazgosTodos: allHallazgos, sapTodas: allSapOrders, detencionesRaw: allDetenciones, predRaw, intervRaw,
+    seguimientosRaw, informesRaw
   });
   currentData._prediccionRaw = currentData.prediccion;
   const { vibRecords, oilComponents } = currentData;
@@ -2347,9 +2351,10 @@ function initModule() {
         ? currentData.sapOrders
         : allSapOrders.filter((o) => normalizarCodigoEquipo(o.tagEquipo) === mh);
       const cicloCfg = allCiclosCfg[mh] || currentData.cicloCfg;
+      // Sin fecha: null («sin fecha» en el índice), ya no 30 supuestos.
       const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
         ? Math.max(0, Math.floor((Date.now() - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
-        : 30;
+        : null;
       currentData.asset = activosMap[mh] || currentData.asset;
       currentData.cicloCfg = cicloCfg;
       currentData.hallazgos = hallazgos;

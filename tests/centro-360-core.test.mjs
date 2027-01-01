@@ -7,7 +7,7 @@ import {
   buildCrossSeries, evaluarEquipo360, ensamblarDatosEquipo360, maximosUltimaMedicion,
   evaluarAceite360, limiteDefectoSerie, rulDeSerie, puntosOrdenados,
   VENTANA_DEFECTO_CENTRO, fechaCortePresetVentana, filtrarPuntosSerieCentro,
-  aplicarCortesIntervencionDatos360
+  aplicarCortesIntervencionDatos360, saludActivoDe360
 } from '../js/centro-360-core.js';
 import { calcularRul, dictaminarEquipo } from '../js/decision-rul.js';
 import { calcularIndiceSaludEquipo } from '../js/indice-salud.js';
@@ -72,7 +72,12 @@ test('evaluarEquipo360: RUL, salud y dictamen iguales a las funciones compartida
     nivelVibracion: ev.vibracion.nivel, nivelAceite: 'ALERTA',
     hallazgosAbiertos: ev.hallazgos.activos, diasSinMedir: 2, detencionesRecientes: []
   });
-  assert.deepEqual(ev.salud, salud);
+  // Índice v2 (salud-activo-core): sin fuentes nuevas con señal, los mismos puntos que el índice de siempre.
+  assert.equal(ev.salud.score, salud.score);
+  assert.equal(ev.salud.banda, salud.banda);
+  assert.deepEqual(ev.salud.factores.map((f) => [f.clave, f.puntos]), salud.factores.map((f) => [f.clave, f.puntos]));
+  assert.ok(ev.salud.factores.every((f) => /\?mh=MH2709/.test(f.enlace)));
+  assert.deepEqual(ev.salud, saludActivoDe360(aplicarCortesIntervencionDatos360(d), { ahora }));
   const dic = dictaminarEquipo({
     vibPts: pts, limites: lim,
     aceite: { label: 'Fierro (Fe)', lastVal: 85, limite: 100, dias: ev.rul.aceite.dias === null ? Infinity : (ev.rul.aceite.superado ? 0 : ev.rul.aceite.dias), superado: false, degradando: !ev.rul.aceite.estable },

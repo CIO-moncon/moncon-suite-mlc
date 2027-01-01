@@ -35,7 +35,7 @@ test('ningún módulo del cruce del equipo vuelve a normalizar el MH a mano', ()
     'bitacora-sap-core': /const mhDe = \(h\) => normalizarMh\(/,
     'cruce-perspective': /return normalizarMh\(raw\)/,
     'fichas-equipo': /const normMh = \(v\) => normalizarMh\(v\)/,
-    'informe-mensual': /normalizarMh\(h\.equipo/
+    'informe-mensual': /normalizarMh\(/
   };
   for (const [a, re] of Object.entries(reglas)) assert.match(fs.readFileSync(new URL(`../js/${a}.js`, import.meta.url), 'utf8'), re, a);
   const dyn = fs.readFileSync(new URL('../js/dynamox-core.js', import.meta.url), 'utf8');

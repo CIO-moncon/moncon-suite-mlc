@@ -7,9 +7,15 @@
 // aceite, RUL (calcularRul), índice de salud y dictamen para jefatura.
 // Lo usan js/centro-operaciones.js (la página) y PanchItA (herramienta
 // resumenEquipo), así las cifras del chat son las mismas de la pantalla.
+// saludActivoDe360: el índice de salud v2 (salud-activo-core) desde los datos
+// del equipo; lo usan la página, evaluarEquipo360 y el resumen mensual.
 // ============================================================================
 
-import { calcularIndiceSaludEquipo } from './indice-salud.js?v=2027-01-01v1';
+import { construirSaludActivo } from './salud-activo-core.js?v=2027-01-01v2';
+import { evaluarAceiteEquipo } from './aceite-tendencias-core.js?v=2026-12-31m2';
+import { cambiosAceiteDesdeSap } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
+import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
+import { cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto, normalizarSeveridadHallazgo } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -557,7 +563,7 @@ export function seriesTriaxiales(lecturas = []) {
 export function ensamblarDatosEquipo360(mh, {
   activos = {}, cicloCfg = null, vibRaw = null, dynRaw = null, oilRaw = null, oilV2Raw = null, rulRaw = null,
   sapV2Raw = null, sensoresRaw = null, hallazgosTodos = [], sapTodas = [], detencionesRaw = {}, predRaw = null,
-  intervRaw = null
+  intervRaw = null, seguimientosRaw = undefined, informesRaw = undefined
 } = {}, { ahora = Date.now() } = {}) {
   const hallazgos = (hallazgosTodos || []).filter((h) => h && normalizarCodigoEquipo(h.equipo || h.tag) === mh);
   const sapV2List = Object.values(sapV2Raw || {});
@@ -574,9 +580,10 @@ export function ensamblarDatosEquipo360(mh, {
   if ((!oilComponents || Object.keys(oilComponents).length === 0) && oilV2List.length > 0) {
     oilComponents = { GENERAL: { id: 'GENERAL', sheetName: 'Aceite v2', variables: [], samples: oilV2List } };
   }
+  // Sin fecha de la planilla: null («sin fecha»), ya no 30 supuestos.
   const diasSinMedir = cicloCfg && cicloCfg.ultimoCiclo && cicloCfg.ultimoCiclo.fecha
     ? Math.max(0, Math.floor((ahora - Date.parse(`${cicloCfg.ultimoCiclo.fecha}T00:00:00Z`)) / 86400000))
-    : 30;
+    : null;
   return {
     mh,
     asset: (activos && activos[mh]) || null,
@@ -593,6 +600,10 @@ export function ensamblarDatosEquipo360(mh, {
     vibRecords,
     oilComponents,
     intervenciones: intervRaw && typeof intervRaw === 'object' ? intervRaw : {},
+    // Módulo Seguimientos (moncon_fichas_equipo_v1/seguimientos/{MH}) e Informes OM del MH
+    // (historial_informes); undefined = quien llama no los leyó (el índice lo dice en la confianza).
+    seguimientos: seguimientosRaw === undefined ? undefined : (seguimientosRaw || {}),
+    informesOm: informesRaw === undefined ? undefined : (informesRaw || {}),
     dynamox: { sensores: dynSensores, lecturas: dynLecturas.length, conValores: dynRecords.length, triaxial: seriesTriaxiales(dynLecturas) }
   };
 }
@@ -706,6 +717,60 @@ export function aplicarCortesIntervencionDatos360(data, {
   };
 }
 
+/** Ciclo estándar del área del equipo (28 d en Planta MLC). */
+export function cicloEstandarDeActivo(asset) {
+  return cicloEstandarDias(obtenerReglasArea(String((asset && (asset.areaReal || asset.area)) || '')), CONFIG_PLANTA.operativo);
+}
+
+/**
+ * Índice de salud v2 (salud-activo-core) desde los datos del equipo (forma de
+ * ensamblarDatosEquipo360, ya recortados por intervención): vibración ISO con los
+ * límites del equipo (ficha), aceite con la viscosidad como banda, tendencia
+ * D7720, hallazgos, detenciones de 30 d, ciclo, OM, seguimientos, Informes OM,
+ * RUL y anomalía del nightly. La página Centro 360°, evaluarEquipo360 (PanchItA)
+ * y el resumen mensual llaman a esta función: mismo número en los tres.
+ * No depende de la ventana de fechas ni del selector Grupo/Soporte de la página.
+ * @param {Record<string, any>} data
+ * @param {{ahora?: number, grupo?: {lineas?: string[], fecha?: string}|null}} [op]
+ */
+export function saludActivoDe360(data = {}, { ahora = Date.now(), grupo = null } = {}) {
+  const asset = data.asset || {};
+  const limIso = limitesVibracionEquipo(asset, { grupo: 'auto', soporte: 'auto' });
+  const limiteFn = (s) => limiteDefectoSerie(s, limIso.cd);
+  const vib = maximosUltimaMedicion(data.vibRecords || []);
+  const niv = nivelesVibracion360(vib, limIso);
+  const oil = evaluarAceite360(data.oilComponents || {}, limiteFn);
+  const nivelVibracion = !vib.lastVib ? 'SIN_DATO' : (niv.vibCrit ? 'CRITICO' : (niv.vibWarn ? 'ALERTA' : 'NORMAL'));
+  const nivelAceite = !oil.componentes ? 'SIN_DATO' : (oil.oilCrit ? 'CRITICO' : (oil.oilWarn ? 'ALERTA' : 'NORMAL'));
+  let tendencia = null;
+  if (oil.componentes) {
+    const intervenciones = Array.isArray(data.intervenciones) ? data.intervenciones : Object.values(data.intervenciones || {});
+    const ev = evaluarAceiteEquipo(data.oilComponents || {}, { intervenciones, cambiosSap: cambiosAceiteDesdeSap(data.sapOrders || [], { mh: data.mh }), ahora });
+    tendencia = { nivel: ev.nivel, fecha: oil.lastOilDate, razon: (ev.razones || [])[0] || '' };
+  }
+  return construirSaludActivo(data.mh, {
+    asset,
+    vibracion: {
+      nivel: nivelVibracion,
+      fecha: vib.lastVib ? normalizeFechaIso(vib.lastVib.fecha) : '',
+      valor: vib.maxVib,
+      zona: vib.maxVib !== null ? `${niv.evalVibIso.zona} ${limIso.norma}` : '',
+      fuente: vib.lastVib && vib.lastVib.origen === 'dynamox' ? 'Dynamox' : 'TAG'
+    },
+    aceite: { nivel: nivelAceite, fecha: oil.lastOilDate, resumen: oil.oilSummaryParts },
+    aceiteTendencia: tendencia,
+    hallazgos: data.hallazgos || [],
+    detenciones: detencionesDesdeDias(data.detenciones, DIAS_DETENCION_SALUD, new Date(ahora)),
+    cicloCfg: data.cicloCfg || null,
+    sapOrders: data.sapOrders || [],
+    seguimientos: data.seguimientos,
+    informesOm: data.informesOm,
+    prediccion: data.prediccion || null,
+    sensoresDynamox: (data.dynamox && data.dynamox.sensores) || [],
+    grupo
+  }, { ahora, cicloEstandar: cicloEstandarDeActivo(asset) });
+}
+
 /**
  * Evaluación 360° completa de un equipo con el rango "Todo" de la página:
  * los mismos pasos de evaluateAndRender360 (tarjetas, índice de salud, RUL
@@ -722,7 +787,8 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   const sapOrders = base.sapOrders || [];
   const pendingSap = sapOrders.filter((o) => o.estadoSAP === 'PENDIENTE' || o.reprogramado);
   const notiSinAdj = sapOrders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto);
-  const cycleDays = base.cicloCfg && base.cicloCfg.cycleDays ? Number(base.cicloCfg.cycleDays) : 30;
+  // Sin configuración vale el estándar del área (28 d), igual que la página (antes 30).
+  const cycleDays = base.cicloCfg && base.cicloCfg.cycleDays ? Number(base.cicloCfg.cycleDays) : cicloEstandarDeActivo(asset);
 
   const vib = maximosUltimaMedicion(base.vibRecords || []);
   const niv = nivelesVibracion360(vib, limIso);
@@ -730,13 +796,8 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   const nivelVibracion = !vib.lastVib ? 'SIN_DATO' : (niv.vibCrit ? 'CRITICO' : (niv.vibWarn ? 'ALERTA' : 'NORMAL'));
   const nivelAceite = !oil.componentes ? 'SIN_DATO' : (oil.oilCrit ? 'CRITICO' : (oil.oilWarn ? 'ALERTA' : 'NORMAL'));
   const ahoraDate = new Date(ahora);
-  const salud = calcularIndiceSaludEquipo({
-    nivelVibracion,
-    nivelAceite,
-    hallazgosAbiertos: activeHall,
-    diasSinMedir: Number.isFinite(Number(base.diasSinMedir)) ? Number(base.diasSinMedir) : 0,
-    detencionesRecientes: detencionesDesdeDias(base.detenciones, DIAS_DETENCION_SALUD, ahoraDate)
-  });
+  // Índice v2: el mismo cálculo que la página y el resumen mensual (salud-activo-core).
+  const salud = saludActivoDe360(base, { ahora });
 
   const series = buildCrossSeries(base.vibRecords || [], base.oilComponents || {});
   const rankedAll = enrichAndSortSeries(series, 2, limiteFn);
@@ -773,7 +834,7 @@ export function evaluarEquipo360(data = {}, { limites = null, ahora = Date.now()
   return {
     mh: base.mh,
     limites: limIso,
-    ciclo: { cycleDays, diasSinMedir: base.diasSinMedir },
+    ciclo: { cycleDays, diasSinMedir: salud.ciclo.diasSinMedir, cicloSalud: salud.ciclo.dias, ultimaMedicion: salud.ciclo.ultimaMedicion },
     hallazgos: { activos: activeHall, criticos: critHall, total: hallazgos.length },
     sap: { pendientes: pendingSap, notiSinAdjunto: notiSinAdj, total: sapOrders.length },
     vibracion: { ...vib, ...niv, nivel: nivelVibracion },
