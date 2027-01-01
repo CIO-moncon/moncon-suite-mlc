@@ -6,7 +6,7 @@
 
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-30v2';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v5';
+import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v1';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { getChartTheme } from './utils.js?v=2026-12-22f';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
@@ -25,6 +25,7 @@ import { cortesReinicioIntervenciones, textoCorteReinicio } from './intervencion
 import { evaluarAceiteCentro, esSerieBanda, evaluarMotoresEquipo, ventanaCriticaMotores } from './motores-centro-core.js?v=2027-01-01v2';
 import { detencionesDeEquipo, resumenImprevistasPorMh, restarDiasIso, DIAS_DETENCION_RECIENTE, DIAS_DETENCION_SALUD } from './detenciones-equipo.js?v=2026-12-26d';
 import { pluginCursorSincronizado } from './cursor-sync.js?v=2026-12-20a';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01a';
 import { leerRangoDeUrl, escribirRangoEnUrl, etiquetaDePreset } from './rango-url.js?v=2026-12-20a';
 import {
   normalizarCodigoEquipo,
@@ -894,6 +895,19 @@ function evaluateAndRender360(data) {
   $('kpiCicloVal').textContent = `${cycleDays} días`;
   $('kpiCicloSub').textContent = (cicloCfg && cicloCfg.note) ? cicloCfg.note : (cycleDays < 30 ? 'Ciclo acotado por seguimiento' : 'Ciclo estándar');
   setBadge('kpiCicloBadge', cycleDays < 30 ? 'ACOTADO' : 'NORMAL', cycleDays < 30 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+  // Módulo Seguimientos: abrir uno para este equipo (ventana de alta ya rellena) o ver su historial.
+  const subCiclo = $('kpiCicloSub');
+  if (subCiclo && subCiclo.parentElement) {
+    let seg = $('coSeguimientoAcciones');
+    if (!seg) {
+      seg = document.createElement('div');
+      seg.id = 'coSeguimientoAcciones';
+      seg.className = 'mt-2 flex flex-wrap items-center gap-2';
+      subCiclo.insertAdjacentElement('afterend', seg);
+    }
+    seg.innerHTML = `${enlaceCrearSeguimientoHtml({ mh, origen: 'manual', detalle: `Desde Centro 360° · ciclo ${cycleDays} días` })}`
+      + `<a href="./seguimientos.html?mh=${encodeURIComponent(mh)}" class="text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400">Ver seguimientos</a>`;
+  }
 
   // 2. Hallazgos activos
   const activeHall = hallazgos.filter((h) => esHallazgoAbierto(h));

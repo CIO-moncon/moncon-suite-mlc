@@ -8,6 +8,8 @@
 // ?nuevo=1&mh=…&origen=… (ventana con el equipo y el origen ya puestos). A 1366
 // y 390 px, claro y oscuro: sin desborde horizontal y axe (WCAG 2 A/AA) sin
 // violaciones. La página NO escribe nada (solo se abren y cierran ventanas).
+// Integración: Ciclos lee el módulo (chip «Seg. 7D», acorta el ciclo sin escribir)
+// y su botón lleva a seguimientos.html; Centro 360° trae «Crear seguimiento».
 // Capturas en $CAPTURAS (si se define).
 // ============================================================================
 import http from 'node:http';
@@ -213,6 +215,31 @@ for (const [ancho, tema] of [[1366, 'light'], [390, 'light'], [390, 'dark']]) {
   const esc = await escriturasDe(page);
   ok(!esc.some((w) => /seguimientos|moncon_fichas_equipo_v1/.test(w)), `?nuevo=1: cancelar no escribe (${esc.join(', ') || 'sin escrituras'})`);
   ok(errores.length === 0, `?nuevo=1: sin errores de página ${errores.join(' | ')}`);
+  await ctx.close();
+}
+
+// ---- integración: Ciclos lee el módulo (D3) y su botón lleva a la página; Centro 360° ofrece «Crear seguimiento»
+{
+  const ctx = await contexto(datos(), { ancho: 1366, tema: 'light' });
+  const page = await ctx.newPage();
+  const errores = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  await page.goto(`${BASE}ciclos.html`, { waitUntil: 'load' });
+  await page.waitForFunction(() => /MH2704/.test(document.getElementById('consolidadoBody')?.textContent || ''), null, { timeout: 25000 });
+  await page.waitForFunction(() => /Seg\. 7D/.test(document.getElementById('consolidadoBody')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  const href = await page.getAttribute('#btnVentanaSeguimientos', 'href');
+  ok(href === './seguimientos.html', `Ciclos: el botón «Seguimientos» lleva a la página nueva (${href})`);
+  const fila = await page.evaluate(() => [...document.querySelectorAll('#consolidadoBody tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ')).find((t) => /MH2704/.test(t)) || '');
+  ok(/Seg\. 7D/.test(fila), `Ciclos: MH2704 muestra el seguimiento activo del módulo (chip «Seg. 7D») (${fila.slice(0, 160)})`);
+  const chip = await page.getAttribute('#consolidadoBody a[href="./seguimientos.html?mh=MH2704"]', 'title').catch(() => '');
+  ok(/acorta el ciclo de 28 d/.test(chip || ''), `Ciclos: el chip explica que acorta el ciclo (${chip})`);
+  const escC = await escriturasDe(page);
+  ok(!escC.some((w) => /seguimientos|moncon_ciclos_config_v3/.test(w)), `Ciclos: leer el módulo no escribe (${escC.join(', ') || 'sin escrituras'})`);
+  await page.goto(`${BASE}centro-operaciones.html?mh=MH2704`, { waitUntil: 'load' });
+  await page.waitForSelector('#coSeguimientoAcciones a[data-crear-seguimiento]', { state: 'attached', timeout: 25000 }).catch(() => {});
+  const enlace = await page.getAttribute('#coSeguimientoAcciones a[data-crear-seguimiento]', 'href').catch(() => '');
+  ok((enlace || '').startsWith('./seguimientos.html?nuevo=1&mh=MH2704&origen=manual'), `Centro 360°: «Crear seguimiento» abre la ventana de alta (${enlace})`);
+  ok(errores.length === 0, `integración: sin errores de página ${errores.join(' | ')}`);
   await ctx.close();
 }
 

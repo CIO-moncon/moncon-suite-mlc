@@ -43,6 +43,7 @@ import { evaluarComponenteAceite, pistasCausa } from './aceite-tendencias-core.j
 import { cambiosAceiteDesdeSap, textoCambioAceite } from './aceite-cambios-sap-core.js?v=2026-12-31m1';
 import { textoRulRobusto } from './rul-robusto-core.js?v=2026-12-31m1';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01a';
 import {
   parseLectura,
   parseNum,
@@ -2905,12 +2906,22 @@ async function exportOilPdf() {
           <td class="py-2 px-2 text-center font-mono text-[11px] text-slate-700 whitespace-nowrap">Fe:${escapeHtml(item.fe)} · Si:${escapeHtml(item.si)} · ISO:${escapeHtml(item.iso)}</td>
           <td class="py-2 px-2 text-center whitespace-nowrap">${actionBadge}</td>
           <td class="py-2 px-2 text-center font-mono text-[11px] text-slate-600">${escapeHtml(item.sample.avisoSap || '—')}</td>
-          <td class="py-2 px-2 text-right">
+          <td class="py-2 px-2 text-right"><div class="inline-flex items-center justify-end gap-1.5">
+            ${item.state === 'critico' || item.state === 'alerta' ? enlaceCrearSeguimientoHtml({
+    mh: item.mh,
+    origen: 'aceite',
+    titulo: `Aceite ${etiquetaComponente(item.comp, item.mh) || item.compId}`,
+    detalle: `${item.state === 'critico' ? 'A2' : 'A1'} · Fe:${item.fe} · Si:${item.si} · ISO:${item.iso} · muestra ${formatDisplayDate(item.sample.fecha)}`,
+    puntos: [etiquetaComponente(item.comp, item.mh) || item.compId],
+    muestraId: item.sample.id || '',
+    om: item.sample.avisoSap || '',
+    frecuencia: item.state === 'critico' ? 3 : 7
+  }, { compacto: true }) : ''}
             <button type="button" data-open-mh="${escapeHtml(item.mh)}" data-open-comp="${escapeHtml(item.compId)}"
               class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
               Abrir
             </button>
-          </td>
+          </div></td>
         </tr>
       `;
     }).join('');

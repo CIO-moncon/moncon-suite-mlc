@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
-import { tipoOrdenSapCiclo } from './ciclos-indice.js?v=2026-12-30v5';
+import { tipoOrdenSapCiclo } from './ciclos-indice.js?v=2027-01-01v1';
 import { normalizarCodigoMh } from './equipos-maestro.js?v=2026-12-26r31';
 import {
   calcularSemanaPms,

@@ -28,6 +28,8 @@ import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=202
 import { calcularPrioridadRiesgo } from './paradas-core.js?v=2027-01-01v2';
 import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.js?v=2027-01-01v1';
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
+import { rutaSeguimientos, idHallazgo, parcheSoloAgrega, cerrarSeguimiento } from './seguimientos-core.js?v=2027-01-01a';
+import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01a';
 import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN, cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 // ============================================================================
@@ -2141,11 +2143,15 @@ async function saveFinding() {
   const coverPhoto = (/^https?:\/\//i.test(rawCover) || /^data:image\/(jpeg|png|webp);base64,/i.test(rawCover)) ? rawCover : '';
 
   let equiposAfectados = [equipo];
+  let equipoAnterior = '';
+  let estadoAnterior = '';
 
   if (editingId) {
     const idx = findings.findIndex(f => f.id === editingId);
     if (idx !== -1) {
       const oldEquipo = findings[idx].equipo;
+      equipoAnterior = oldEquipo;
+      estadoAnterior = estadoVisible(findings[idx]);
       findings[idx] = aplicarEstadoFormulario({
         ...findings[idx],
         equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
@@ -2177,6 +2183,9 @@ async function saveFinding() {
   renderAll();
   await syncEquiposToCiclos(equiposAfectados);
   const guardado = findings.find(f => f.id === targetId);
+  // Módulo Seguimientos (D2): en seguimiento crea/actualiza HAL_<id>; al cerrar pregunta.
+  if (guardado && estadoVisible(guardado) === 'seguimiento') await sincronizarSeguimientoModulo(guardado, equipoAnterior);
+  else if (guardado && estadoVisible(guardado) === 'cerrado' && estadoAnterior !== 'cerrado') await preguntarCierreSeguimiento(guardado);
   const prefijo = guardado && estadoVisible(guardado) === 'seguimiento'
     ? `Hallazgo en seguimiento cada ${guardado.freqDias} d (próximo control ${fechaCL(guardado.proximoSeg, guardado.proximoSeg)}).`
     : (guardado && estadoVisible(guardado) === 'cerrado' ? 'Hallazgo cerrado.' : 'Hallazgo guardado.');
@@ -2224,6 +2233,7 @@ async function saveFollowup() {
   closeModal('followupModal');
   renderAll();
   await syncEquiposToCiclos([item.equipo]);
+  await sincronizarSeguimientoModulo(item);
   showToast(`Seguimiento guardado para ${item.equipo}. Próximo control: ${fechaCL(proximo, proximo)}.`);
 }
 
@@ -2243,7 +2253,77 @@ async function postponeFollowup(id) {
   saveFindings();
   renderAll();
   await syncEquiposToCiclos([item.equipo]);
+  await sincronizarSeguimientoModulo(item);
   showToast(`Seguimiento reprogramado: ${item.equipo} → ${fechaCL(proximo, proximo)}.`);
+}
+
+// ---------------------------------------------------------------------------
+// Módulo «Seguimientos» (D2, un solo sentido): un hallazgo «En seguimiento» crea
+// o actualiza moncon_fichas_equipo_v1/seguimientos/{MH}/HAL_<id> (misma llave
+// que la migración). Al cerrar el hallazgo se PREGUNTA si cerrar también el
+// seguimiento, porque puede seguir por otra razón. El módulo nunca escribe aquí.
+// ---------------------------------------------------------------------------
+const RUTA_SEGUIMIENTOS = rutaSeguimientos(CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones);
+function ctxSeguimientoModulo() {
+  const perfil = window.MonconAuth && window.MonconAuth.profile;
+  return { hoy: todayISO(), por: (perfil && (perfil.nombre || perfil.email)) || '', ahora: Date.now() };
+}
+async function leerSeguimientoHallazgo(mh, hallazgoId) {
+  if (!isValidMhCode(mh) || !hallazgoId) return null;
+  const snap = await get(ref(db, `${RUTA_SEGUIMIENTOS}/${mh}/${idHallazgo(hallazgoId)}`));
+  return snap.exists() ? { ...snap.val(), mh, id: idHallazgo(hallazgoId) } : null;
+}
+async function escribirSeguimientoModulo(seg, parche, accion, mh, detalle) {
+  const problemas = parcheSoloAgrega(seg ? { [seg.mh]: { [seg.id]: seg } } : {}, parche);
+  if (problemas.length) throw new Error(problemas[0]);
+  await update(ref(db, RUTA_SEGUIMIENTOS), parche);
+  try { window.MonconAudit?.log('seguimientos', accion, mh, detalle); } catch (_) { /* sin auditoría */ }
+}
+async function sincronizarSeguimientoModulo(item, equipoAnterior = '') {
+  if (!item || estadoVisible(item) !== 'seguimiento' || !isValidMhCode(item.equipo)) return;
+  try {
+    const actual = await leerSeguimientoHallazgo(item.equipo, item.id);
+    const { parche, accion } = parcheDesdeHallazgo(item, actual, ctxSeguimientoModulo());
+    if (accion !== 'nada') await escribirSeguimientoModulo(actual, parche, `hallazgo_${accion}`, item.equipo, `Hallazgo ${item.id} · cada ${item.freqDias} d`);
+    const antes = String(equipoAnterior || '').trim().toUpperCase();
+    if (antes && antes !== item.equipo) {
+      const viejo = await leerSeguimientoHallazgo(antes, item.id);
+      if (viejo && viejo.estado !== 'CERRADO') {
+        const c = cerrarSeguimiento(viejo, { resultado: 'REEMPLAZADO', motivo: `El hallazgo pasó al equipo ${item.equipo}` }, ctxSeguimientoModulo());
+        if (!c.errores.length) await escribirSeguimientoModulo(viejo, c.parche, 'hallazgo_movido', antes, `Hallazgo ${item.id} → ${item.equipo}`);
+      }
+    }
+  } catch (err) {
+    console.warn('No se pudo actualizar el módulo Seguimientos:', err);
+    showToast(`Hallazgo guardado, pero no se pudo actualizar el módulo Seguimientos: ${err.message}`, true);
+  }
+}
+async function preguntarCierreSeguimiento(item) {
+  if (!item || !isValidMhCode(item.equipo)) return;
+  let seg = null;
+  try { seg = await leerSeguimientoHallazgo(item.equipo, item.id); } catch (err) { console.warn('No se pudo leer el seguimiento del hallazgo:', err); return; }
+  if (!seg || seg.estado === 'CERRADO') return;
+  const texto = await window.MonconUI.prompt({
+    title: '¿Cerrar también el seguimiento?',
+    message: `${item.equipo} tiene abierto el seguimiento «${seg.titulo || 'del hallazgo'}» en el módulo Seguimientos. Puede seguir abierto por otra razón.\nSi lo cierras queda como «Resuelto» con este motivo:`,
+    defaultValue: item.notaCierre || '',
+    confirmText: 'Cerrar seguimiento',
+    cancelText: 'Dejarlo abierto'
+  });
+  if (texto === null || texto === undefined) return;
+  const { parche, errores } = parcheCierreDesdeHallazgo(seg, { ...item, notaCierre: String(texto).trim() || item.notaCierre }, ctxSeguimientoModulo());
+  if (errores.length) { showToast(errores[0], true); return; }
+  try {
+    await escribirSeguimientoModulo(seg, parche, 'hallazgo_cerrado', item.equipo, `Hallazgo ${item.id}`);
+    showToast(`Seguimiento de ${item.equipo} cerrado como «Resuelto».`);
+  } catch (err) {
+    showToast(`No se pudo cerrar el seguimiento: ${err.message}`, true);
+  }
+}
+async function sincronizarSeguimientosImportados(items) {
+  for (const it of (items || [])) {
+    if (it && estadoVisible(it) === 'seguimiento') await sincronizarSeguimientoModulo(it);
+  }
 }
 
 async function syncEquiposToCiclos(equipos) {
@@ -2360,6 +2440,7 @@ async function confirmResolveFinding() {
   renderAll();
   await syncEquiposToCiclos([equipo]);
   showToast(`${equipo} resuelto y enviado al histórico. Seguimiento de Ciclos actualizado.`);
+  if (idx !== -1) await preguntarCierreSeguimiento(findings[idx]);
 }
 
 async function reopenFinding(id) {
@@ -2620,6 +2701,7 @@ function handleImportFile(event) {
         populateDatalistAndFilters();
         renderAll();
         await syncEquiposToCiclos([...affected]);
+        await sincronizarSeguimientosImportados(findings.filter(f => affected.has(f.equipo)));
         notifyUser(`Respaldo JSON importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
         avisarFaseHallazgos('guardado', {
           resumen: { leidos: arr.length, nuevos: added, actualizados: 0, yaEstaban: skipped, sinCambios: added === 0, equipos: [...affected] }
@@ -2756,6 +2838,7 @@ function handleImportFile(event) {
         populateDatalistAndFilters();
         renderAll();
         await syncEquiposToCiclos([...affected]);
+        await sincronizarSeguimientosImportados(findings.filter(f => affected.has(f.equipo)));
         notifyUser(`Excel importado: ${textoResumenImportacion({ nuevas: added, yaExistian })}${skipped ? `, ${skipped} filas inválidas (sin MH o sin descripción)` : ''}.`);
         avisarFaseHallazgos('guardado', {
           resumen: {

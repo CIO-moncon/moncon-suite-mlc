@@ -50,11 +50,11 @@ function Ciclos() {
             <Ico n="fa-file-excel" /><span>Cargar Excel (.xlsx)</span>
             <input type="file" id="excelFileInput" accept=".xlsx,.xls" className="hidden" />
           </label>
-          <Button id="btnVentanaSeguimientos" type="button" variant="secondary" onClick={() => w.abrirVentanaSeguimientos()} title="Abrir ventana especial de seguimientos (ciclos acotados y emergentes 4 mediciones)">
+          <a id="btnVentanaSeguimientos" href="./seguimientos.html" className={cx(buttonVariants({ variant: 'secondary' }))} title="Abrir el módulo Seguimientos (un registro por seguimiento, con su historial). Ciclos acotados y emergentes 4 mediciones siguen en la pestaña Seguimientos de esta página.">
             <Ico n="fa-crosshairs" className="mr-2 text-purple-700 dark:text-purple-400" />
             <span>Seguimientos</span>
             <span id="hdrSegBadge" className="ml-1.5 rounded-full bg-purple-100 px-1.5 py-0.5 text-[11px] font-bold text-purple-900 dark:bg-purple-950/70 dark:text-purple-200 mono">0</span>
-          </Button>
+          </a>
           <Button type="button" variant="secondary" onClick={() => w.openWhatsappModal()} title="Reporte WhatsApp"><i aria-hidden="true" className="fa-brands fa-whatsapp mr-2 text-emerald-700 dark:text-emerald-400" /><span className="hidden md:inline">Reporte WhatsApp</span></Button>
           <Button type="button" variant="secondary" onClick={() => w.abrirPresentacionSemanal()} title="Presentación semanal en PowerPoint: indicadores, cumplimiento por área, tendencia, no realizadas y hallazgos activos"><Ico n="fa-chart-column" className="mr-2" /><span className="hidden md:inline">Presentación semanal</span></Button>
           <Button type="button" variant="secondary" onClick={() => w.abrirInformeGestion()} title="Informe de gestión mensual: cumplimiento, emergentes y no realizadas"><Ico n="fa-file-invoice" className="mr-2" /><span className="hidden md:inline">Informe de gestión</span></Button>

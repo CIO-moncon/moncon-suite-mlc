@@ -65,6 +65,9 @@ const ultimaEscritura = (id) => page.evaluate((i) => {
   const e = (globalThis.__monconEscrituras || []).filter((x) => x.op === 'update' && x.path === 'moncon_hallazgos_v4' && x.valor && x.valor[i]).pop();
   return e ? e.valor[i] : null;
 }, id);
+// Módulo Seguimientos (D2): escrituras en moncon_fichas_equipo_v1/seguimientos con llave {MH}/HAL_<id>[/campo].
+const escriturasModulo = () => page.evaluate(() => (globalThis.__monconEscrituras || []).filter((x) => x.path === 'moncon_fichas_equipo_v1/seguimientos').map((x) => ({ op: x.op, valor: x.valor })));
+const esperarModulo = (clave, cond, msg) => page.waitForFunction(([k, c]) => (globalThis.__monconEscrituras || []).some((x) => x.path === 'moncon_fichas_equipo_v1/seguimientos' && x.valor && x.valor[k] !== undefined && new Function('v', `return ${c}`)(x.valor[k])), [clave, cond], { timeout: 15000 }).catch(() => fallas.push(`módulo: ${msg}`));
 const esperarEscritura = (id, cond) => page.waitForFunction(([i, c]) => {
   const e = (globalThis.__monconEscrituras || []).filter((x) => x.op === 'update' && x.path === 'moncon_hallazgos_v4' && x.valor && x.valor[i]).pop();
   return !!e && new Function('v', `return ${c}`)(e.valor[i]);
@@ -147,6 +150,8 @@ igual(g1 && [g1.estado, g1.enSeguimiento, g1.freqDias, g1.proximoSeg, g1.seguimi
 await page.waitForTimeout(200);
 igual(await page.getAttribute(tarjeta('DERIVADO'), 'data-estado'), 'seguimiento', 'tarjeta en seguimiento tras guardar');
 igual((await page.textContent('#kpiSeguimiento')).trim(), '3', 'KPI sube a 3');
+await esperarModulo('MH2501/HAL_DERIVADO', "v.id === 'HAL_DERIVADO' && v.origen.tipo === 'hallazgo' && v.origen.hallazgoId === 'DERIVADO' && v.plan.frecuenciaDias === 14 && v.estado === 'ACTIVO'", 'marcar «En seguimiento» crea HAL_DERIVADO con su plan');
+igual((await escriturasModulo()).every((w) => w.op === 'update'), true, 'el módulo se escribe solo con update');
 igual(await page.$eval(`${tarjeta('DERIVADO')} [data-frecuencia]`, (e) => e.getAttribute('data-frecuencia')).catch(() => ''), '14', 'chip cada 14 d');
 
 // 3. Registrar un control: el próximo avanza (primero la puntual pendiente, luego la frecuencia)
@@ -161,6 +166,7 @@ await page.evaluate(() => window.saveFollowup());
 await esperarEscritura('DERIVADO', `v.proximoSeg === '${mas(16)}'`);
 const g2 = await ultimaEscritura('DERIVADO');
 igual(g2 && [g2.enSeguimiento, (g2.seguimientos || []).length], [true, 2], 'control guardado sin perder la marca');
+await esperarModulo('MH2501/HAL_DERIVADO/proximoControl', `v === '${mas(16)}'`, 'el control del hallazgo mueve el próximo control del seguimiento');
 
 // 4. Detalle con plan y próximos controles
 await page.evaluate(() => window.openFindingDetail('DERIVADO'));
@@ -205,9 +211,20 @@ await esperarEscritura('LEGADO', "v.enSeguimiento === true");
 const g4 = await ultimaEscritura('LEGADO');
 igual(g4 && [g4.estado, g4.enSeguimiento, g4.proximoSeg], ['ACTIVO', true, dia(2)], 'legado guardado como ACTIVO + enSeguimiento');
 igual(await page.evaluate(() => (globalThis.__monconEscrituras || []).filter((e) => String(e.path).startsWith('moncon_hallazgos_v4') && e.op !== 'update').length), 0, 'solo update por registro');
+await esperarModulo('MH5501/HAL_LEGADO', "v.estado === 'ACTIVO' && v.proximoControl.length === 10", 'el legado en seguimiento también crea HAL_LEGADO');
+
+// 7. Cerrar el hallazgo: pregunta si cerrar también el seguimiento (Resuelto + motivo editable)
+await page.evaluate(() => window.openResolveModal('LEGADO'));
+await page.fill('#rNotaCierre', 'Cambio de rodamiento, vibración normal');
+await page.evaluate(() => { window.confirmResolveFinding(); });
+await page.waitForSelector('[data-ui-dialog] [data-ui-input]', { timeout: 10000 }).catch(() => fallas.push('no aparece «¿Cerrar también el seguimiento?»'));
+igual(((await page.textContent('#uiPromptTitle').catch(() => '')) || '').trim(), '¿Cerrar también el seguimiento?', 'título de la pregunta');
+igual(await page.inputValue('[data-ui-dialog] [data-ui-input]').catch(() => ''), 'Cambio de rodamiento, vibración normal', 'motivo propuesto = nota de cierre');
+await page.click('[data-ui-dialog] [data-ui-confirm]');
+await esperarModulo('MH5501/HAL_LEGADO/cierre', "v.resultado === 'RESUELTO' && /Cambio de rodamiento/.test(v.motivo)", 'cerrar el seguimiento queda como Resuelto con el motivo');
 
 await nav.close(); srv.close();
 if (errores.length) fallas.push('errores de página: ' + errores.join(' | '));
 for (const f of fallas) console.log('✗', f);
 if (fallas.length) process.exit(1);
-console.log('✓ «En seguimiento» a mano: lectura sin derivar, legado, KPI y filtro, plan (1/3/7/14/28, libre, puntuales), próximos 3, guardado, control que avanza, desmarcar, 390 px');
+console.log('✓ «En seguimiento» a mano: lectura sin derivar, legado, KPI y filtro, plan (1/3/7/14/28, libre, puntuales), próximos 3, guardado, control que avanza, desmarcar, 390 px; módulo Seguimientos HAL_<id> (alta, próximo control, cierre preguntado)');

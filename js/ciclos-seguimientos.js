@@ -23,7 +23,7 @@ import {
   construirPanelSeguimientos,
   formatearWhatsappSeguimientos,
   construirFilasCsvSeguimientos
-} from './ciclos-seguimientos-core.js?v=2026-12-30v1';
+} from './ciclos-seguimientos-core.js?v=2027-01-01v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';

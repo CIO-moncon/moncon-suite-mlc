@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2026-12-30v4';
+} from './ciclos-sync.js?v=2027-01-01v1';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,
@@ -44,9 +44,9 @@ import {
   aplicarVentanaRegistrosV2,
   ultimosPorClave,
   ultimosDatosDesdeResumen
-} from './ciclos-indice.js?v=2026-12-30v5';
+} from './ciclos-indice.js?v=2027-01-01v1';
 import { calcularSemanaPms } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, fechaRef, nombreArchivoPdf } from './formato-cl.js?v=2026-12-28c';
 import { textoCiclosWa } from './reportes-wa.js?v=2027-01-01v2';
@@ -68,7 +68,8 @@ import { guardarRegistrosCache, leerRegistrosCache, getUltimaActualizacion, leer
 import { construirTrackerCiclos, trackerHtml } from './ciclos-tracker.js?v=2026-12-20a';
 import { construirPatchRegistrosCiclos, huellasDesdeSnapshot } from './ciclos-guardado.js?v=2026-12-28c';
 import { filasCiclosDesdeLibro } from './ciclos-import-core.js?v=2026-12-30v1';
-import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2026-12-30v2';
+import { crearControladorSeguimientosCiclos } from './ciclos-seguimientos.js?v=2027-01-01v1';
+import { listaSeguimientos, frecuenciaCicloPorEquipo, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -233,6 +234,8 @@ let activosCriticosMap = {};
 let historialInformesMap = {};
 // Último dato por equipo (aceite, vibración, ciclo) desde equipos_resumen_v1: Stand By por antigüedad.
 let ultimosDatosPorMh = {};
+// D3: seguimientos ACTIVOS del módulo Seguimientos por MH ({ dias, n, titulo }); solo lectura.
+let seguimientosModuloPorMh = {};
 let dynamoxSensorsMap = {};
 let controlSapMap = {};
 
@@ -466,7 +469,7 @@ function initFirebaseSync() {
     onVolverA28D: (eq) => quickUpdateCycle(eq, DEFAULT_CYCLE_FALLBACK),
     onAbrirDetalle: (eq) => openEqDetail(eq),
     // Emergente / medición puntual por puntos: historial + seguimiento opcional, no cierra ciclo
-    onRegistrarEmergente: () => import('./emergente-registro.js?v=2026-12-30v2').then((m) => m.abrirRegistroEmergente({
+    onRegistrarEmergente: () => import('./emergente-registro.js?v=2027-01-01v1').then((m) => m.abrirRegistroEmergente({
       activosMap: activosCriticosMap,
       sensoresMap: dynamoxSensorsMap,
       opcionesMh: Object.keys(activosCriticosMap || {}).sort()
@@ -574,6 +577,15 @@ function initFirebaseSync() {
     ciclosLoadedSources.config = true;
     console.error('Error sincronizando configuración de ciclos:', error);
     scheduleRenderAll();
+  }));
+
+  // D3: el módulo Seguimientos acorta el ciclo mostrado (lectura en vivo del nodo
+  // liviano moncon_fichas_equipo_v1/seguimientos; Ciclos no escribe en él).
+  escuchar(() => onValue(ref(db, rutaSeguimientos(CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones)), (snapshot) => {
+    seguimientosModuloPorMh = frecuenciaCicloPorEquipo(listaSeguimientos(snapshot.val() || {}));
+    scheduleRenderAll();
+  }, (error) => {
+    console.warn('No se pudo leer el módulo Seguimientos:', error);
   }));
 
   // Escucha en vivo acotada de Informes OM para reflejar mediciones de terreno sin bajar el historial completo.
@@ -741,7 +753,8 @@ function getConsolidatedState() {
     extraEquipments,
     refDateStr: refStr,
     ultimosDatosPorMh,
-    dynamoxSensoresRaw: dynamoxSensorsMap
+    dynamoxSensoresRaw: dynamoxSensorsMap,
+    seguimientosModulo: seguimientosModuloPorMh
   });
 }
 
@@ -924,7 +937,7 @@ function renderCiclosAnalytics(allEquipments) {
   if (elBacklog) elBacklog.textContent = `${weeks} sem`;
   if (elBacklogSub) elBacklogSub.textContent = `${vencidos.length} vencidos activos ÷ ${cap} eq./sem`;
 
-  const segList = active.filter((e) => e.cycleDays < DEFAULT_CYCLE_FALLBACK || e.findingCount > 0 || Boolean(e.findingId));
+  const segList = active.filter((e) => e.cycleDays < DEFAULT_CYCLE_FALLBACK || e.findingCount > 0 || Boolean(e.findingId) || Boolean(e.seguimientoModulo));
   const segOk = segList.filter((e) => e.status !== 'VENCIDO').length;
   const elSeg = document.getElementById('kpiSegCompliance');
   const elSegSub = document.getElementById('kpiSegSub');
@@ -1212,11 +1225,15 @@ function renderConsolidadoTable(allEquipments) {
     </a>`;
 
     const cycleCellContent = editable
-      ? `<input type="number" min="${CYCLE_MIN}" max="${CYCLE_MAX}" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''}
+      ? `<input type="number" min="${CYCLE_MIN}" max="${CYCLE_MAX}" value="${item.cycleDaysConfig || item.cycleDays}" ${item.isStandBy ? 'disabled' : ''}
             onchange="quickUpdateCycle(${jsArg(item.equipo)}, this.value)"
             class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded-sm border ${item.isStandBy ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-50 border-purple-300 text-purple-700' : 'bg-white border-slate-200 text-slate-900')} focus:outline-hidden focus:border-blue-500"
             title="Modificar días de ciclo para este equipo" />`
       : `<span class="mono font-bold text-xs px-2 py-0.5 rounded-sm ${item.isSeguimiento ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'text-slate-800'}">${item.cycleDays}D</span>`;
+    // Chip «Seg.» si el módulo Seguimientos tiene uno activo (y acorta el ciclo si es más corto).
+    const chipSegModulo = item.seguimientoModulo
+      ? `<a href="./seguimientos.html?mh=${encodeURIComponent(item.equipo)}" class="mt-0.5 inline-flex items-center rounded-sm border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[11px] font-bold text-purple-700 mono" title="${escapeHtml(`Seguimiento activo: ${item.seguimientoModulo.titulo || ''} · cada ${item.seguimientoModulo.dias} d${item.cicloPorModulo ? ` (acorta el ciclo de ${item.cycleDaysConfig} d)` : ''}`)}">Seg. ${item.seguimientoModulo.dias}D</a>`
+      : '';
 
     const actionsCell = editable
       ? `<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
@@ -1275,7 +1292,7 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2 px-2 text-center whitespace-nowrap">
           <div class="inline-flex flex-col items-center">
             ${cycleCellContent}
-            ${segTag}
+            ${segTag}${chipSegModulo}
           </div>
         </td>
         <td class="py-2 px-2 text-center whitespace-nowrap">${restBadge}</td>

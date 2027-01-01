@@ -17,6 +17,7 @@ import { escapeHtml } from './utils.js?v=2026-12-22f';
 import { rutaIntervencionesBase } from './intervenciones-core.js?v=2026-12-30v3';
 import { listaPuntosEquipo } from './puntos-equipo-core.js?v=2026-12-30v1';
 import { construirRegistroEmergente } from './emergente-registro-core.js?v=2026-12-30v1';
+import { urlNuevoSeguimiento } from './seguimientos-integracion-core.js?v=2027-01-01a';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const RUTA_INTERV = tenantPath(rutaIntervencionesBase(COL));
@@ -37,6 +38,24 @@ function usuario() {
     || (auth && auth.user && (auth.user.displayName || auth.user.email)) || 'Analista';
   const rol = String((auth && (auth.role || (auth.profile && auth.profile.rol))) || 'usuario').toLowerCase();
   return { nombre: String(nombre).trim(), rol };
+}
+
+/**
+ * Después de guardar una emergente con seguimiento: ofrece abrir el mismo
+ * seguimiento en el módulo Seguimientos (ventana de alta ya rellena). No crea
+ * nada solo: la persona confirma y termina el alta en seguimientos.html.
+ */
+async function ofrecerSeguimientoModulo(mh, res) {
+  const reg = res.registro || {};
+  const puntos = (reg.puntos && reg.puntos.seguimiento) || [];
+  const ok = await window.MonconUI?.confirm({
+    title: '¿Abrir también en el módulo Seguimientos?',
+    message: `${mh}: se abrirá la ventana de alta del módulo con la emergente, la OM y ${puntos.length ? `los puntos ${puntos.join(', ')}` : 'sus puntos'} ya puestos.`,
+    confirmText: 'Crear seguimiento',
+    cancelText: 'Ahora no'
+  });
+  if (!ok) return;
+  location.assign(urlNuevoSeguimiento({ mh, origen: 'emergente', om: reg.otSap || '', detalle: `Emergente ${reg.fecha || ''}${reg.otSap ? ` · OM ${reg.otSap}` : ''}`.trim(), motivo: reg.nota || '', puntos, intervencionId: res.id || '' }));
 }
 
 /** Solo administrador y analista escriben (igual que las reglas de moncon_fichas_equipo_v1). */
@@ -272,6 +291,7 @@ export function abrirRegistroEmergente(opts = {}) {
             : `${mh}: emergente guardado en el historial (no cierra el ciclo).`, 'success');
           if (typeof opts.onGuardado === 'function') opts.onGuardado(res.registro);
           cerrar(res.registro);
+          if (res.registro.seguimiento && res.registro.seguimiento.activo) ofrecerSeguimientoModulo(mh, res);
         } catch (ex) {
           btn.disabled = false;
           err.textContent = `No se pudo guardar: ${ex && ex.message ? ex.message : ex}`;

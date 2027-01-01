@@ -184,7 +184,8 @@ export function construirIndiceCiclosPorEquipo({
   extraEquipments = [],
   refDateStr = hoyLocalISO(),
   ultimosDatosPorMh = {},
-  dynamoxSensoresRaw = {}
+  dynamoxSensoresRaw = {},
+  seguimientosModulo = {}
 } = {}) {
   const refIso = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateStr || '')) ? refDateStr : hoyLocalISO();
   // Sensores Dynamox por MH (para la cobertura 100 %: ver puntos-equipo-core.js)
@@ -356,7 +357,14 @@ export function construirIndiceCiclosPorEquipo({
     const areaReal = resolverAreaRealEquipo(eq, item.area || cfg.areaReal || '', activos);
     const reglasArea = obtenerReglasArea(areaReal);
     const defaultCycle = Number(reglasArea.cicloObjetivoDias) || Number(CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.cicloEstandarDias) || 30;
-    const cycleDays = cfg.cycleDays ? Number(cfg.cycleDays) : defaultCycle;
+    const cycleDaysConfig = cfg.cycleDays ? Number(cfg.cycleDays) : defaultCycle;
+    // D3: un seguimiento ACTIVO del módulo Seguimientos acorta el ciclo (solo se
+    // lee, no se escribe cycleDays). Lo que cierra el ciclo no cambia: la OM
+    // PROGRAMADA (o la fecha fijada por un administrador / Dynamox 100 %).
+    const segModulo = (seguimientosModulo && typeof seguimientosModulo === 'object' && seguimientosModulo[eq]) || null;
+    const diasModulo = segModulo && Number(segModulo.dias) > 0 ? Number(segModulo.dias) : 0;
+    const cicloPorModulo = diasModulo > 0 && diasModulo < cycleDaysConfig;
+    const cycleDays = cicloPorModulo ? diasModulo : cycleDaysConfig;
 
     // Fecha que cierra el ciclo: OM programada SAP (o la fecha fijada a mano por un
     // administrador, la más reciente de las dos). Dynamox 100 % solo cuenta cuando
@@ -388,7 +396,7 @@ export function construirIndiceCiclosPorEquipo({
     const diasSinDatos = ultimoDatoIso ? diffDaysLocal(refIso, ultimoDatoIso) : null;
     const standbyPorAntiguedad = diasSinDatos !== null && diasSinDatos > DIAS_STANDBY_SIN_DATOS;
     const isStandBy = cfg.standby !== undefined ? Boolean(cfg.standby) : (Boolean(item.autoStandBy) || standbyPorAntiguedad);
-    const isSeguimiento = !isStandBy && cycleDays !== defaultCycle;
+    const isSeguimiento = !isStandBy && (cycleDays !== defaultCycle || Boolean(segModulo));
 
     let diasTranscurridos = null;
     let diasRestantes = null;
@@ -477,6 +485,9 @@ export function construirIndiceCiclosPorEquipo({
       ultimoDatoIso,
       diasSinDatos,
       cycleDays,
+      cycleDaysConfig,
+      seguimientoModulo: segModulo,
+      cicloPorModulo,
       defaultCycleDays: defaultCycle,
       isSeguimiento,
       effectiveLastDate,

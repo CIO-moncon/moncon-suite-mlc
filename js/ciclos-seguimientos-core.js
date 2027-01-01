@@ -18,7 +18,7 @@ import {
 
 /**
  * Determina si un equipo del consolidado de ciclos está en seguimiento activo
- * (ciclo distinto de 28 días o hallazgo vinculado).
+ * (ciclo distinto de 28 días, hallazgo vinculado o seguimiento del módulo).
  * @param {any} eq
  * @param {number} [cicloBase]
  * @returns {boolean}
@@ -29,6 +29,7 @@ export function esEquipoEnSeguimientoCiclo(eq, cicloBase = 28) {
   if (Number.isFinite(days) && days > 0 && days !== cicloBase) return true;
   if (Number(eq.findingCount) > 0) return true;
   if (eq.findingId) return true;
+  if (eq.seguimientoModulo) return true; // seguimiento activo en el módulo Seguimientos (D3)
   return String(eq.status || '').toUpperCase() === 'SEGUIMIENTO';
 }
 

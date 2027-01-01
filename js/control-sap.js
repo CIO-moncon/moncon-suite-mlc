@@ -10,10 +10,10 @@
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, startAt, limitToLast } from './firebase-config.js';
 // #15: cada escucha se libera en pagehide (y se reabre si la página vuelve desde bfcache).
 import { escuchar, suscribirVentanaDelta, TTL_LECTURA, leerConCache } from './rtdb-lectura.js?v=2026-12-30v2';
-import { ultimosPorClave } from './ciclos-indice.js?v=2026-12-30v5';
+import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v1';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-30v2';
 import { calcularSemanaPms, semanaPmsActiva, inicioSemanaPmsISO, SEMANAS_PMS_FUSIONADAS } from './semana-pms.js?v=2026-12-26a';
-import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2026-12-30v4';
+import { cruzarCiclosSap } from './cruce-ciclos-sap.js?v=2027-01-01v1';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { textoControlSapWa } from './reportes-wa.js?v=2027-01-01v2';
 import { planEnvioWa } from './wa-texto.js?v=2027-01-01v1';
@@ -35,6 +35,8 @@ import { pintarFilasPorTandas } from './filas-por-tandas.js?v=2026-12-22a';
 import { debounce } from './utils.js?v=2026-12-22f';
 import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026-12-26ay';
 import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
+import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01a';
+import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01a';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -46,6 +48,9 @@ const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.fire
 let ciclosRecordsRaw = [];
 let activosCriticosRaw = {};
 let hallazgosRawList = [];
+// Módulo Seguimientos (moncon_fichas_equipo_v1/seguimientos): se lee una vez al abrir la bitácora.
+const RUTA_SEGUIMIENTOS = rutaSeguimientos(CONFIG_PLANTA.firebase.colecciones);
+let seguimientosModuloList = null;
 let activeSapMainTab = 'ordenes';
 let lastCruceResult = null;
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
@@ -2077,7 +2082,7 @@ function renderTable() {
         <div class="inline-flex items-center gap-1">
           ${o.tipoOrden === 'EMERGENTE' ? `<button type="button" data-action="registrar-puntos" data-key="${escapeHtml(o.key)}" class="p-1.5 rounded-lg text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40 transition" title="Registrar puntos medidos de esta emergente (historial y seguimiento; no cierra el ciclo)" aria-label="Registrar puntos medidos de la emergente ${escapeHtml(o.numeroOrden || '')}">
             <i class="fa-solid fa-bolt"></i>
-          </button>` : ''}
+          </button>${enlaceCrearSeguimientoHtml({ mh: o.tagEquipo, origen: 'emergente', om: o.numeroOrden, detalle: `OM emergente ${o.numeroOrden || ''}${o.descripcionTrabajo ? ` · ${o.descripcionTrabajo}` : ''}`, motivo: o.descripcionTrabajo || '' }, { compacto: true })}` : ''}
           <button type="button" data-action="edit" data-key="${escapeHtml(o.key)}" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition" title="Editar orden completa">
             <i class="fa-solid fa-pen-to-square"></i>
           </button>
@@ -3467,9 +3472,14 @@ function compromisoWhatsapp() {
   return (txt && txt.value.trim()) || WA_COMPROMISO_DEFECTO;
 }
 
-// Seguimientos realizados el día (bitácora): controles de la memoria de los hallazgos.
+// Seguimientos realizados el día (bitácora): controles de la memoria de los
+// hallazgos + controles y cambios del módulo Seguimientos, sin repetir el mismo
+// hallazgo (el eco de Hallazgos en el módulo no sale dos veces).
 function seguimientosDelDiaBitacora(ymd) {
-  return seguimientosHallazgosDelDia(hallazgosRawList || [], ymd);
+  const deHallazgos = seguimientosHallazgosDelDia(hallazgosRawList || [], ymd);
+  if (!seguimientosModuloList) return deHallazgos;
+  const creados = hallazgosCreadosElDia(hallazgosRawList || [], ymd).map((h) => h.id).filter(Boolean);
+  return unirSeguimientosBitacora(deHallazgos, seguimientosModuloDelDia(seguimientosModuloList, ymd), creados);
 }
 
 function buildWhatsappDailyMessage(dateYmd) {
@@ -3546,6 +3556,7 @@ function buildWhatsappDailyMessage(dateYmd) {
     hallazgos: dayHallazgos,
     alcanceHallazgos: hallScope,
     seguimientos: daySeguimientos,
+    resumenSemanaSeg: seguimientosModuloList ? resumenSemanaModulo(seguimientosModuloList, pms, ordersList) : null,
     kpis: k,
     compromiso: compromisoWhatsapp()
   });
@@ -3588,6 +3599,13 @@ async function openWhatsappModal() {
       hallazgosRawList = Object.values(mapa);
     } catch (err) {
       console.warn('No se pudo precargar hallazgos para WhatsApp:', err);
+    }
+  }
+  if (!seguimientosModuloList) {
+    try {
+      seguimientosModuloList = listaSeguimientos((await get(ref(db, RUTA_SEGUIMIENTOS))).val() || {});
+    } catch (err) {
+      console.warn('No se pudo leer el módulo Seguimientos para la bitácora:', err);
     }
   }
   updateWhatsappPreview();
@@ -3724,7 +3742,7 @@ async function openWhatsappModal() {
       patchOrderField(key, { reprogramado: next }, 'reprogramacion', `Reprogramado: ${next ? 'SI' : 'NO'}`);
     } else if (action === 'registrar-puntos') {
       // Emergente: qué puntos se midieron y si necesitan seguimiento (historial, no cierra el ciclo)
-      import('./emergente-registro.js?v=2026-12-30v2')
+      import('./emergente-registro.js?v=2027-01-01v1')
         .then((m) => m.abrirRegistroEmergente({
           mh: order.tagEquipo,
           om: order.numeroOrden,

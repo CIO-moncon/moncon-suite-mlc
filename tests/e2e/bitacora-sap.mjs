@@ -9,6 +9,9 @@
 // «Abrir WhatsApp» con un texto largo copia todo y abre wa.me sin ?text (no lo
 // corta); que a 390 px la ventana no desborda; axe en claro y oscuro. La página
 // no escribe nada. Capturas y el texto de muestra en $CAPTURAS (si se define).
+// Módulo Seguimientos: el control del día de MH2704 (con valores) entra con el
+// mismo formato; el eco HAL_h2 (sin valores, mismo hallazgo con control ese día)
+// no se repite; «Seguimientos de la semana: 2 · sin OM: 1».
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -33,6 +36,7 @@ function datos() {
   d.sap_ordenes_v2 = {
     o1: { numeroOrden: '300123456', tagEquipo: 'MH2704', area: 'AREA 52', descripcionTrabajo: `${LARGO} Orden completa.`, semanaPlanificada: 'PMS02-2027', fechaProgramada: DIA, estadoSAP: 'NOTI', tieneAdjunto: true, tipoOrden: 'PROGRAMADA' },
     o2: { numeroOrden: '200987654', tagEquipo: 'MH3101', area: 'AREA 31', descripcionTrabajo: 'Medición de vibraciones emergente', semanaPlanificada: 'PMS02-2027', fechaProgramada: DIA, estadoSAP: 'PENDIENTE', tieneAdjunto: false, tipoOrden: 'EMERGENTE', motivoDesviacion: 'Equipo detenido por operación.\nSe reprograma para el turno B.' },
+    o4: { numeroOrden: '300555777', tagEquipo: 'MH2704', area: 'AREA 52', descripcionTrabajo: 'Control de seguimiento', semanaPlanificada: 'PMS01-2027', fechaProgramada: '2027-01-07', estadoSAP: 'PENDIENTE', tieneAdjunto: false, tipoOrden: 'PROGRAMADA' },
     o3: { numeroOrden: '300000001', tagEquipo: 'MH0001', area: 'AREA 1', descripcionTrabajo: 'Otro día', semanaPlanificada: 'PMS02-2027', fechaProgramada: '2027-01-06', estadoSAP: 'PENDIENTE', tieneAdjunto: false }
   };
   d.moncon_hallazgos_v4 = {
@@ -43,6 +47,24 @@ function datos() {
     h3: { id: 'h3', equipo: 'MH1520', area: 'AREA 15', componente: 'Reductor', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '2026-11-01', freqDias: 14,
       seguimientos: [{ fecha: DIA, nota: 'Control realizado sin observaciones nuevas; se reprograma el seguimiento.', proximo: '2027-01-19', auto: true }] },
     h4: { id: 'h4', equipo: 'MH9999', area: 'AREA 1', componente: 'Bomba', estado: 'ACTIVO', fechaDeteccion: '2027-01-04', seguimientos: [{ fecha: '2027-01-04', nota: 'Control de otro día' }] }
+  };
+  const ts = Date.parse(`${DIA}T13:00:00Z`);
+  d.moncon_fichas_equipo_v1 = {
+    seguimientos: {
+      MH2704: {
+        SEG_M: { id: 'SEG_M', mh: 'MH2704', area: 'AREA 52', titulo: 'Rodamiento LA motor', estado: 'ACTIVO', origen: { tipo: 'aviso_tag', detalle: 'A1 7,8 mm/s H LA' },
+          puntos: [{ id: 'm1h', nombre: 'M1H' }, { id: 'm2h', nombre: 'M2H' }], plan: { frecuenciaDias: 7 }, proximoControl: '2027-01-07',
+          controles: { C1: { fecha: DIA, ts, fuente: 'manual', resultados: [{ punto: 'M1H', valor: 7.9, unidad: 'mm/s', nivel: 'A1' }, { punto: 'M2H', valor: 3.4, unidad: 'mm/s', nivel: 'NORMAL' }], tendencia: 'EMPEORA', decision: 'ACORTAR', frecuenciaDe: 14, frecuenciaA: 7, motivoCodigo: 'CRUZA_A1', nota: 'Sube en H LA.\nSe revisa lubricación.', por: 'F. Leiva' } },
+          eventos: { E1: { fecha: DIA, ts, tipo: 'CONTROL', controlId: 'C1' }, E2: { fecha: DIA, ts: ts + 1, tipo: 'FRECUENCIA_ACORTADA', de: 14, a: 7, motivoCodigo: 'CRUZA_A1', controlId: 'C1' } } }
+      },
+      MH3101: {
+        HAL_h2: { id: 'HAL_h2', mh: 'MH3101', area: 'AREA 31', titulo: 'Polea cola', estado: 'ACTIVO', origen: { tipo: 'hallazgo', hallazgoId: 'h2' }, plan: { frecuenciaDias: 7 }, proximoControl: '2027-01-12',
+          eventos: { E1: { fecha: DIA, ts, tipo: 'FRECUENCIA_ACORTADA', de: 14, a: 7, motivoCodigo: 'OTRO', motivoTexto: 'Cambio de frecuencia en Hallazgos' } }, controles: {} }
+      },
+      MH2501: {
+        SEG_W: { id: 'SEG_W', mh: 'MH2501', area: 'AREA 51', titulo: 'Chancador', estado: 'ACTIVO', origen: { tipo: 'manual' }, plan: { frecuenciaDias: 7 }, proximoControl: '2027-01-08', eventos: {}, controles: {} }
+      }
+    }
   };
   return d;
 }
@@ -101,11 +123,14 @@ for (const [ancho, tema] of [[1366, 'light'], [390, 'light'], [390, 'dark']]) {
   const txt = await page.inputValue('#waPreviewText');
   const badge = await page.textContent('#waCountBadge');
   if (ancho === 1366) {
-    ok(/1 hallazgo · 2 seguimientos/.test(badge || ''), `badge cuenta hallazgos y seguimientos: ${badge}`);
+    ok(/1 hallazgo · 3 seguimientos/.test(badge || ''), `badge cuenta hallazgos y seguimientos (hallazgos + módulo): ${badge}`);
     ok(txt.startsWith('*Bitácora diaria SAP'), 'título «Bitácora diaria SAP»');
     ok(!txt.includes('…'), 'sin elipsis');
     ok(txt.split(LARGO).length - 1 === 3, 'el texto largo sale completo en la OM, el hallazgo y el seguimiento');
-    ok(txt.includes('🟣 *Seguimientos realizados el 05-01-2027: 2*'), 'sección de seguimientos del día');
+    ok(txt.includes('🟣 *Seguimientos realizados el 05-01-2027: 3*'), 'sección de seguimientos del día');
+    ok(txt.includes('🟣 *Seguimientos realizados el 05-01-2027: 3*\nSeguimientos de la semana: 2 · sin OM: 1\n'), 'línea «Seguimientos de la semana» del módulo');
+    ok(/• \*MH2704\* · AREA 52 · Rodamiento LA motor\n   Origen: Aviso TAG · A1 7,8 mm\/s H LA\n   Puntos: M1H, M2H\n   Valores:\n      M1H: 7,9 mm\/s \(A1\)\n      M2H: 3,4 mm\/s \(Normal\)\n   Tendencia: Empeora\n   Observación:\n      Sube en H LA\.\n      Se revisa lubricación\.\n   Decisión: Acortar frecuencia: 14 → 7 días\n   Motivo: Cruza A1\n   Próximo control: 07-01-2027\n   Registró: F\. Leiva/.test(txt), 'control del módulo con el mismo formato (un campo por línea, valores por punto)');
+    ok(txt.split('• *MH3101*').length - 1 === 2, 'el eco del hallazgo en el módulo no se repite (MH3101 solo en la OM y en su seguimiento)');
     ok(/• \*MH3101\* · AREA 31 · Polea cola\n   Origen: Hallazgo · Polea cola · detectado 10-12-2026\n   Observación:\n      [^\n]+Nota de control\.\n      Se toma muestra de grasa\.\n   Frecuencia: cada 7 días\n   Próximo control: 12-01-2027/.test(txt), 'bloque del seguimiento con un campo por línea y los saltos de la nota');
     ok(/   Descripción:\n      [^\n]+\n      Temperatura de carcasa 78,5 °C\.\n      Sin ruido anormal\./.test(txt), 'descripción del hallazgo completa y en sus líneas');
     ok(/   Motivo:\n      Equipo detenido por operación\.\n      Se reprograma para el turno B\./.test(txt), 'motivo de la OM en sus líneas');

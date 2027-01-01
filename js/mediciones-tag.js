@@ -39,6 +39,7 @@ import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './inte
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 import { crearAvisoGrupo } from './grupo-mediana-ui.js?v=2027-01-01v1';
 import { SEVERITY_RULES, evalMetric } from './severidad-tag-core.js?v=2027-01-01a';
+import { enlaceCrearSeguimientoHtml } from './seguimientos-integracion-core.js?v=2027-01-01a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -340,6 +341,23 @@ function evaluateVerdict() {
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700';
     badge.textContent = 'SIN DATOS';
   }
+  // «Crear seguimiento» (módulo Seguimientos) cuando el veredicto es A1/A2: abre la
+  // ventana de alta con el equipo y el aviso ya puestos; no crea nada solo.
+  let crear = $('mtCrearSeguimiento');
+  if (!crear) {
+    crear = document.createElement('div');
+    crear.id = 'mtCrearSeguimiento';
+    banner.appendChild(crear);
+  }
+  const conAviso = Boolean(currentMh) && (a2Count > 0 || a1Count > 0 || sharpRiseCount > 0);
+  crear.innerHTML = conAviso ? enlaceCrearSeguimientoHtml({
+    mh: currentMh,
+    origen: 'aviso_tag',
+    titulo: a2Count > 0 ? 'Vibración A2' : 'Vibración A1',
+    detalle: `${badge.textContent} · ${sub.textContent}`,
+    motivo: title.textContent,
+    frecuencia: a2Count > 0 ? 3 : 7
+  }) : '';
 }
 
 // ============================================================================
