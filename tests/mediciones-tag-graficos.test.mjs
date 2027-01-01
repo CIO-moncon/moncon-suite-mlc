@@ -19,6 +19,7 @@ import {
   listarOpcionesPuntoGrafico,
   construirDatosGraficoTag,
   extraerFechaDeTexto,
+  ANIO_2D_MES_MAX,
   extraerFechaYEtiquetaRegistro
 } from '../js/mediciones-tag-graficos-core.js';
 
@@ -483,6 +484,29 @@ test('13. Date.toString() y "April 27, 2025" nunca se leen como 2027/2029/2030',
   assert.equal(extraerFechaDeTexto('Ago 29'), '');
   assert.equal(extraerFechaDeTexto('Abr 30'), '');
   assert.equal(extraerFechaDeTexto('Ene 05'), '');
+});
+
+test('13b. «MES YY» no depende del reloj: con el reloj fijo en 2026, 2027 y 2028 «Abr 27» nunca es 2027', (t) => {
+  for (const ahora of ['2026-12-31T12:00:00-03:00', '2027-01-01T03:00:00-03:00', '2027-06-15T12:00:00-04:00', '2028-03-01T12:00:00-03:00']) {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(ahora).getTime() });
+    try {
+      assert.equal(new Date().toISOString().slice(0, 4), ahora.slice(0, 4), `reloj simulado ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Abr 27'), '', `Abr 27 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Abr 28'), '', `Abr 28 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Ago 29'), '', `Ago 29 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Abr 30'), '', `Abr 30 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Ene 05'), '', `Ene 05 con reloj ${ahora}`);
+      // El formato histórico «MES YY» (2018–2026) se sigue leyendo igual
+      assert.equal(extraerFechaDeTexto('Registro por Puntos (AGO 25)'), '2025-08-01', `AGO 25 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('Registro por Puntos (DIC 26)'), '2026-12-01', `DIC 26 con reloj ${ahora}`);
+      // Con año de 4 dígitos o con día, las fechas ya vividas se leen
+      assert.equal(extraerFechaDeTexto('Abr 27 2026'), '2026-04-27', `Abr 27 2026 con reloj ${ahora}`);
+      assert.equal(extraerFechaDeTexto('April 27, 2025'), '2025-04-27', `April 27, 2025 con reloj ${ahora}`);
+    } finally {
+      t.mock.timers.reset();
+    }
+  }
+  assert.equal(ANIO_2D_MES_MAX, 26);
 });
 
 test('14. Deduplicación canónica unifica L/B ↔ L/I y Reductor G4V entre hojas con distinto nombre', () => {

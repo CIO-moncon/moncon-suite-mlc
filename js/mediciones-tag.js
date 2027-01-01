@@ -34,7 +34,7 @@ import {
   construirDatosGraficoTag,
   extraerFechaDeTexto,
   extraerFechaYEtiquetaRegistro
-} from './mediciones-tag-graficos-core.js?v=2026-12-31v3';
+} from './mediciones-tag-graficos-core.js?v=2027-01-01v1';
 import { extraerFechasMedicionesVib, cortesReinicioIntervenciones } from './intervenciones-core.js?v=2026-12-30v3';
 import { crearControladorIntervenciones } from './intervenciones-ui.js?v=2026-12-30v2';
 

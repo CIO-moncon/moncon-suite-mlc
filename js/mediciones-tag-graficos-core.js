@@ -49,6 +49,9 @@ const MESES_FECHA = {
   dic: 12, diciembre: 12, dec: 12, december: 12
 };
 
+/** Último año (2 dígitos) que se acepta en «MES YY» sin día; fijo, no depende del reloj. */
+export const ANIO_2D_MES_MAX = 26;
+
 /**
  * Extrae una fecha ISO `YYYY-MM-DD` desde un valor directo o embebido en texto libre
  * (`Date.toString()`, `April 27, 2025`, `15_08_2025`, `2025.08.15`, `15 ago 25`, `ago 2025`, etc.).
@@ -119,7 +122,7 @@ export function extraerFechaDeTexto(raw, { permitirSerial = true } = {}) {
     }
   }
 
-  // 5) MES YYYY (4 dígitos) o MES YY (2 dígitos SOLO si no hay año de 4 dígitos y 18 <= yy <= año actual)
+  // 5) MES YYYY (4 dígitos) o MES YY (2 dígitos SOLO si no hay año de 4 dígitos y 18 <= yy <= ANIO_2D_MES_MAX)
   const tieneAnio4 = /\b20\d{2}\b/.test(s);
   const mMesAnio4 = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(?:de\s+)?(20\d{2})(?=$|[^0-9])/i);
   if (mMesAnio4) {
@@ -131,7 +134,10 @@ export function extraerFechaDeTexto(raw, { permitirSerial = true } = {}) {
     }
   }
   if (!tieneAnio4) {
-    const anio2Max = anioActual % 100;
+    // «MES YY» es ambiguo con «MES DD» («Abr 27» = 27 de abril). Se acepta solo el rango fijo
+    // del formato histórico (2018–2026), sin mirar el reloj: así «Abr 27» sigue siendo '' en 2027,
+    // 2028 o 2031. Desde 2027 las etiquetas deben traer año de 4 dígitos o día.
+    const anio2Max = ANIO_2D_MES_MAX;
     const mMesAnio2 = s.match(/(?:^|[^a-zA-Z0-9])([a-zA-ZáéíóúñÁÉÍÓÚÑ]{3,10})[-/._\s]+(\d{2})(?=$|[^0-9])/i);
     if (mMesAnio2) {
       const mm = normMes(mMesAnio2[1]);
