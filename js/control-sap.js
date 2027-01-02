@@ -37,6 +37,14 @@ import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026
 import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
 import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01av1';
+import { leerMhDeUrl, leerParametro, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v1';
+
+// ?mh= (y ?om=): la tabla llega filtrada por ese equipo, con todas sus semanas
+// (una OM vencida es de una semana pasada), y la OM del enlace resaltada.
+let filtroMh = (() => { try { return leerMhDeUrl(location.search); } catch { return ''; } })();
+let filtroOm = (() => { try { return filtroMh ? leerParametro(location.search, 'om') : ''; } catch { return ''; } })();
+let omResaltadaVista = false;
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const NODE_SAP_V2 = CONFIG_PLANTA.firebase.colecciones.sapOrdenesV2 || 'sap_ordenes_v2';
@@ -1385,7 +1393,7 @@ function ordenarComoPantalla(orders) {
 }
 
 function getFilteredOrders() {
-  const period = getPeriodOrders();
+  const period = filtroMh ? ordersList.filter((o) => coincideMh(o.tagEquipo, filtroMh)) : getPeriodOrders();
   const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
   const tipo = document.getElementById('tipoFilter')?.value || 'ALL';
   const estado = document.getElementById('estadoFilter')?.value || 'ALL';
@@ -2008,6 +2016,7 @@ function renderTable() {
   const filtered = getFilteredOrders();
   setText('visibleCount', filtered.length);
   updateQuickPillsUI();
+  pintarFiltroEquipoSap();
 
   const editable = canEdit();
 
@@ -2123,7 +2132,7 @@ function renderTable() {
           : '';
 
     return `
-      <tr class="hover:bg-slate-50 transition" data-severity="${est.severity}">
+      <tr class="hover:bg-slate-50 transition${filtroOm && String(o.numeroOrden) === filtroOm ? ' bg-amber-50 dark:bg-amber-500/10' : ''}" data-severity="${est.severity}" data-om="${escapeHtml(o.numeroOrden)}"${filtroOm && String(o.numeroOrden) === filtroOm ? ' aria-current="true"' : ''}>
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-bold text-slate-800 mono">${escapeHtml(o.semanaPlanificada)}</div>
           <div class="text-[10px] text-slate-500 mono">${orderDayName ? `<span class="font-bold text-blue-700">${orderDayName}</span> · ` : ''}${escapeHtml(orderDateCl)}</div>
@@ -3296,8 +3305,27 @@ function exportFilteredCsv() {
 // CONTROLES, EVENTOS Y ARRANQUE
 // ============================================================================
 
+// Aviso «Filtrado por MHxxxx · todas las semanas» y menú «Ir a…» sobre los filtros de la tabla.
+function pintarFiltroEquipoSap() {
+  const buscador = document.getElementById('searchInput');
+  const host = buscador ? (buscador.closest('.grid') || buscador.parentElement) : null;
+  const aviso = montarFiltroMh(host, filtroMh, quitarFiltroEquipoSap, { id: 'sapFiltroMh', donde: 'antes', detalle: 'todas las semanas', clase: 'no-print mb-3 flex flex-wrap items-start gap-2' });
+  montarIrA(aviso, filtroMh, { id: 'sapIrA', donde: 'dentro', actual: 'sap', excluir: [], clase: 'no-print' });
+  if (filtroOm && !omResaltadaVista) {
+    const fila = document.querySelector(`#sapTableBody tr[data-om="${CSS.escape(filtroOm)}"]`);
+    if (fila) { omResaltadaVista = true; try { fila.scrollIntoView({ block: 'center' }); } catch { /* sin scroll */ } }
+  }
+}
+
+function quitarFiltroEquipoSap() {
+  filtroMh = '';
+  filtroOm = '';
+  renderTable();
+}
+
 function clearFilters() {
   activeQuickPill = null;
+  if (filtroMh) { filtroMh = ''; filtroOm = ''; limpiarMhDeLaUrl(); }
   ['searchInput'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
   ['tipoFilter', 'estadoFilter', 'adjuntoFilter'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = 'ALL'; });
   renderTable();
