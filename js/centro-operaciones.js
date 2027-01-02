@@ -21,7 +21,8 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { textoPorQueSalud, fechaClSalud } from './salud-activo-core.js?v=2027-01-01v5';
 import { leerInstantanea } from './cache-local.js?v=2026-12-22j';
 import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoGrupo } from './grupo-mediana-core.js?v=2027-01-01v1';
-import { construirLineaTiempo, sapSinFecha } from './linea-tiempo-equipo.js?v=2026-12-30v1';
+import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v1';
+import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -296,6 +297,7 @@ function saveEquipoHitos(mh, list) {
   const all = readAllHitos();
   all[mh] = list;
   try { localStorage.setItem(HITOS_STORAGE_KEY, JSON.stringify(all)); } catch (e) {}
+  if (currentData && currentData.mh === mh) reconstruirTimeline(false);
 }
 
 function getActiveDateFilter() {
@@ -2224,64 +2226,85 @@ async function loadEquipo360(mhRaw) {
   populateCrossSelectors();
   renderCrossChart();
   try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); }
-  try {
-    timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
-    timelineFiltro = 'Todo';
-    timelineLimite = 40;
-    renderTimeline();
-  } catch (e) { console.warn('Hoja de vida:', e); }
+  reconstruirTimeline(true);
 }
 
 // ============================================================================
 // Hoja de vida (línea de tiempo con lo ya cargado; no lee la base de nuevo)
 // ============================================================================
 let timelineEventos = [];
-let timelineFiltro = 'Todo';
-let timelineLimite = 40;
+/** @type {Set<string>} fuentes elegidas (vacío = todas) */
+let timelineFuentes = new Set();
+let timelineRango = 'todo';
+let timelineLimite = TANDA_LINEA;
 
-function renderTimeline() {
+/** Arma la línea de tiempo con lo ya cargado (mismas entradas que el índice; no lee la base). */
+function reconstruirTimeline(reiniciar) {
+  if (!currentData) return;
+  try {
+    timelineEventos = construirLineaTiempoEquipo(currentData, { hitos: getEquipoHitos(currentData.mh), ahora: Date.now() });
+    if (reiniciar) { timelineFuentes = new Set(); timelineRango = 'todo'; timelineLimite = TANDA_LINEA; }
+    renderTimeline();
+  } catch (e) { console.warn('Línea de tiempo:', e); }
+}
+
+const CHIP_TL = 'inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-2.5 rounded-full border text-[11px] font-semibold';
+const CHIP_TL_ON = 'bg-slate-800 text-white border-slate-800 dark:bg-gray-50 dark:text-gray-900 dark:border-gray-50';
+const CHIP_TL_OFF = 'bg-white text-slate-700 border-slate-200 hover:border-slate-400 dark:bg-gray-950 dark:text-gray-300 dark:border-gray-800';
+
+function renderTimeline(enfocarDesde = -1) {
   const box = $('coTimeline');
   const filtros = $('coTimelineFiltros');
   if (!box || !filtros) return;
-  const tipos = ['Todo', ...['Detención', 'Vibración', 'Aceite', 'Hallazgo', 'SAP', 'Ciclo', 'Intervención'].filter((t) => timelineEventos.some((e) => e.tipo === t))];
-  filtros.innerHTML = tipos.map((t) => {
-    const n = t === 'Todo' ? timelineEventos.length : timelineEventos.filter((e) => e.tipo === t).length;
-    const activo = t === timelineFiltro;
-    return `<button type="button" data-tl-filtro="${escapeHtml(t)}" aria-pressed="${activo}" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ${activo ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}">${escapeHtml(t)} ${n}</button>`;
-  }).join('');
-  filtros.querySelectorAll('[data-tl-filtro]').forEach((b) => b.addEventListener('click', () => {
-    timelineFiltro = b.getAttribute('data-tl-filtro');
-    timelineLimite = 40;
+  const cuenta = contarPorFuente(timelineEventos);
+  const chip = (clave, etiqueta, n, activo) => `<button type="button" data-tl-fuente="${escapeHtml(clave)}" aria-pressed="${activo}" class="${CHIP_TL} ${activo ? CHIP_TL_ON : CHIP_TL_OFF}">${escapeHtml(etiqueta)} <span class="mp-tabular">${n}</span></button>`;
+  const fuentesHtml = FUENTES_LINEA.filter((f) => cuenta[f.clave] || timelineFuentes.has(f.clave))
+    .map((f) => chip(f.clave, f.etiqueta, cuenta[f.clave] || 0, timelineFuentes.has(f.clave))).join('');
+  const lista = filtrarLineaTiempo(timelineEventos, { fuentes: [...timelineFuentes], rango: timelineRango, hoy: hoySantiagoISO() });
+  const visibles = lista.slice(0, timelineLimite);
+  filtros.innerHTML = `<div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por fuente">${chip('', 'Todas', timelineEventos.length, timelineFuentes.size === 0)}${fuentesHtml}</div>
+    <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-gray-400">
+      <label for="coTimelineRango" class="font-semibold">Rango</label>
+      <select id="coTimelineRango" class="min-h-11 sm:min-h-8 rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-800 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200">${RANGOS_LINEA.map((r) => `<option value="${r.clave}"${r.clave === timelineRango ? ' selected' : ''}>${escapeHtml(r.etiqueta)}</option>`).join('')}</select>
+      <span id="coTimelineCuenta" aria-live="polite">Mostrando ${visibles.length} de ${lista.length} eventos</span>
+    </div>`;
+  filtros.querySelectorAll('[data-tl-fuente]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.getAttribute('data-tl-fuente');
+    if (!k) timelineFuentes = new Set();
+    else if (timelineFuentes.has(k)) timelineFuentes.delete(k);
+    else timelineFuentes.add(k);
+    timelineLimite = TANDA_LINEA;
     renderTimeline();
+    const vuelta = filtros.querySelector(`[data-tl-fuente="${CSS.escape(k || '')}"]`);
+    if (vuelta) vuelta.focus();
   }));
+  const sel = $('coTimelineRango');
+  if (sel) sel.addEventListener('change', () => { timelineRango = sel.value; timelineLimite = TANDA_LINEA; renderTimeline(); const s2 = $('coTimelineRango'); if (s2) s2.focus(); });
 
-  const lista = timelineFiltro === 'Todo' ? timelineEventos : timelineEventos.filter((e) => e.tipo === timelineFiltro);
   if (!lista.length) {
-    box.innerHTML = '<li class="py-4 text-center text-slate-400">Sin registros con fecha para este equipo.</li>';
+    box.innerHTML = `<li class="py-4 text-center text-slate-500 dark:text-gray-400">${timelineEventos.length ? 'Sin eventos con estos filtros.' : 'Sin registros para este equipo.'}</li>`;
     return;
   }
-  let mesPrevio = '';
-  const filas = lista.slice(0, timelineLimite).map((e) => {
-    const mes = e.fecha.slice(0, 7);
+  let mesPrevio = null;
+  const filas = visibles.map((e, i) => {
+    const mes = e.fecha ? e.fecha.slice(0, 7) : '';
     const cab = mes !== mesPrevio
-      ? `<li class="pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(new Date(`${mes}-01T12:00:00`).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }))}</li>`
+      ? `<li class="pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400" aria-hidden="true">${escapeHtml(mes ? new Date(`${mes}-01T12:00:00`).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }) : 'Sin fecha')}</li>`
       : '';
     mesPrevio = mes;
-    const chip = e.nivel && e.nivel !== 'SIN_DATO' ? renderChipSemaforo(e.nivel) : '';
-    return `${cab}<li class="flex gap-3 py-1.5 border-b border-slate-100">
-      <span class="w-20 shrink-0 mp-tabular text-slate-500">${escapeHtml(e.fecha.split('-').reverse().join('-'))}</span>
-      <span class="w-20 shrink-0 font-semibold text-slate-700">${escapeHtml(e.tipo)}</span>
-      <span class="flex-1 min-w-0"><span class="text-slate-800">${escapeHtml(e.titulo)}</span>${e.detalle ? `<span class="block text-slate-500 truncate">${escapeHtml(e.detalle)}</span>` : ''}</span>
-      <span class="shrink-0">${chip}</span>
+    const chipNivel = e.nivel && e.nivel !== 'SIN_DATO' ? renderChipSemaforo(e.nivel) : '';
+    const local = e.local ? `<span class="mt-0.5 inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>${escapeHtml(TEXTO_LOCAL)}</span>` : '';
+    return `${cab}<li class="flex gap-2 py-1.5 border-b border-slate-100 dark:border-gray-800" data-fuente="${escapeHtml(e.fuente)}" data-fecha="${escapeHtml(e.fecha || 'sin-fecha')}"${e.local ? ' data-local="1"' : ''}>
+      <span class="w-[5.5rem] shrink-0"><span class="block mp-tabular text-slate-600 dark:text-gray-400">${escapeHtml(fechaClLinea(e.fecha))}</span><span class="block font-semibold text-slate-700 dark:text-gray-300 break-words">${escapeHtml(e.tipo)}</span></span>
+      <span class="flex-1 min-w-0"><a href="${escapeHtml(e.enlace)}" data-tl-i="${i}" class="text-slate-900 underline-offset-2 hover:underline dark:text-gray-100 break-words">${escapeHtml(e.titulo)}</a>${e.detalle && !e.local ? `<span class="block text-slate-600 dark:text-gray-400 break-words">${escapeHtml(e.detalle)}</span>` : ''}${local}${chipNivel ? `<span class="block mt-0.5">${chipNivel}</span>` : ''}</span>
     </li>`;
   }).join('');
-  const resto = lista.length - timelineLimite;
-  const sinFecha = (timelineFiltro === 'Todo' || timelineFiltro === 'SAP') ? sapSinFecha((currentData && currentData.sapOrders) || []) : 0;
+  const resto = lista.length - visibles.length;
   box.innerHTML = filas
-    + (resto > 0 ? `<li class="pt-2 text-center"><button type="button" id="coTimelineMas" class="text-[11px] font-semibold text-slate-700 hover:underline">Ver ${Math.min(resto, 40)} más</button></li>` : '')
-    + (sinFecha ? `<li class="pt-2 text-[11px] text-slate-500">${sinFecha} órdenes SAP sin fecha de notificación ni cierre no aparecen aquí.</li>` : '');
+    + (resto > 0 ? `<li class="pt-2 text-center"><button type="button" id="coTimelineMas" class="${CHIP_TL} ${CHIP_TL_OFF}">Ver ${Math.min(resto, TANDA_LINEA)} más (quedan ${resto})</button></li>` : '');
   const mas = $('coTimelineMas');
-  if (mas) mas.addEventListener('click', () => { timelineLimite += 40; renderTimeline(); });
+  if (mas) mas.addEventListener('click', () => { const desde = timelineLimite; timelineLimite += TANDA_LINEA; renderTimeline(desde); });
+  if (enfocarDesde >= 0) { const a = box.querySelector(`[data-tl-i="${enfocarDesde}"]`); if (a) a.focus(); }
 }
 
 function renderBadActorsRanking() {
@@ -2453,10 +2476,7 @@ function initModule() {
       currentData.diasSinMedir = diasSinMedir;
       currentData.detenciones = detencionesDeEquipo(allDetenciones, mh);
       evaluateAndRender360(currentData);
-      try {
-        timelineEventos = construirLineaTiempo({ ...currentData, series: availableSeries });
-        renderTimeline();
-      } catch (e) { console.warn('Hoja de vida:', e); }
+      reconstruirTimeline(false);
     }, 120);
   };
 

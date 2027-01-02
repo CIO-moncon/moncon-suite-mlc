@@ -107,7 +107,9 @@ test('cableado: Centro 360° y Confiabilidad leen moncon_paradas_v1/detenciones 
   assert.match(co, /detenciones: detencionesDesde\(currentData && currentData\.detenciones, DIAS_DETENCION_RECIENTE\)/);
   assert.match(co, /detenciones: detencionesDeEquipo\(detencionesRaw \|\| \{\}, mh\)[\s\S]*detencionesRaw: allDetenciones|detencionesRaw: allDetenciones[\s\S]*detenciones: detencionesDeEquipo\(detencionesRaw \|\| \{\}, mh\)/);
   assert.match(co, /resumenImprevistasPorMh\(allDetenciones/);
-  assert.match(co, /\['Detención', 'Vibración'/);
+  // Línea de tiempo (etapa 3): las detenciones son una de sus fuentes.
+  assert.match(co, /construirLineaTiempoEquipo\(currentData/);
+  assert.match(fs.readFileSync('js/linea-tiempo-core.js', 'utf8'), /clave: 'detencion', etiqueta: 'Paradas'/);
   const cf = fs.readFileSync('js/confiabilidad.js', 'utf8');
   assert.match(cf, /calcularBadActors\(filtrados, state\.activos, \{ detenciones \}\)/);
   assert.match(cf, /calcularMtbfPorFamilia\(.*detenciones, hoy: hoyChile\(\) \}\)/);

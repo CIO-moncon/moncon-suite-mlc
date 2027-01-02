@@ -320,13 +320,11 @@ export function Contenido() {
 
     
     <section id="coTimelineSection" className="rounded-lg border border-gray-200 bg-white shadow-xs dark:border-gray-900 dark:bg-[#090E1A] mp-card p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Hoja de vida</h2>
-          <p className="text-xs text-gray-600 dark:text-gray-400">Mediciones, muestras, hallazgos y órdenes del equipo, de lo más nuevo a lo más antiguo.</p>
-        </div>
-        <div id="coTimelineFiltros" className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar hoja de vida"></div>
+      <div>
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-50">Línea de tiempo del equipo</h2>
+        <p className="text-xs text-gray-600 dark:text-gray-400">Todo lo que afecta su salud, de lo más nuevo a lo más antiguo: mediciones TAG y Dynamox, aceite, hallazgos, seguimientos, OM SAP, Informes OM, paradas, RUL, anomalías e intervenciones. Cada evento abre su módulo.</p>
       </div>
+      <div id="coTimelineFiltros" className="space-y-2"></div>
       <ol id="coTimeline" className="text-xs text-gray-700 dark:text-gray-300 space-y-0"><li>Consulta un equipo MH para ver su hoja de vida.</li></ol>
     </section>
 

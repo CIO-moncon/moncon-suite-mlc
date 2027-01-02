@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r173';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r174';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -23,7 +23,7 @@ const APP_SHELL_URLS = [
   './js/tremor/analisis-aceite-ui.js?v=2026-12-31t3',
   './js/tremor/arbol.js?v=2026-12-27t1',
   './js/tremor/biblioteca-ui.js?v=2026-12-27t1',
-  './js/tremor/centro-operaciones-ui.js?v=2027-01-01v1',
+  './js/tremor/centro-operaciones-ui.js?v=2027-01-01v2',
   './js/tremor/ciclos-ui.js?v=2027-01-01v1',
   './js/tremor/comunes-D-6FOPeU.js',
   './js/tremor/confiabilidad-ui.js?v=2026-12-31v1',
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
   './js/bitacora-sap-core.js?v=2027-01-01av2',
-  './js/centro-operaciones.js?v=2027-01-01v14',
+  './js/centro-operaciones.js?v=2027-01-01v15',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
@@ -121,7 +121,7 @@ const APP_SHELL_URLS = [
   './js/kpi-tendencia-portal.js?v=2026-12-29a',
   './js/kpi-tendencia.js?v=2026-12-20a',
   './js/libro-excel.js?v=2026-12-28c',
-  './js/linea-tiempo-equipo.js?v=2026-12-30v1',
+  './js/linea-tiempo-core.js?v=2027-01-01v1',
   './js/lubricante-grado-core.js?v=2026-12-31m1',
   './js/mapa-planta.js?v=2027-01-01v1',
   './js/mediciones-tag-graficos-core.js?v=2027-01-01v2',
@@ -207,7 +207,7 @@ const APP_SHELL_URLS = [
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2027-01-01v4',
+  './css/tailwind.min.css?v=2027-01-01v5',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2027-01-01v2',
   './js/utils.js?v=2026-12-22f',
