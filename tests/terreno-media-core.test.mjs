@@ -71,12 +71,12 @@ test('vista completa: original local si está; si no, miniatura; registros antig
   assert.equal(esOriginalLocal(antiguo), false);
   assert.equal(srcVistaCompleta(antiguo, ''), antiguo.url);
   assert.equal(srcVistaCompleta({ thumbUrl: 'https://x/t.jpg' }, ''), 'https://x/t.jpg');
-  // el PDF lee igual registros antiguos (Base64 completo) y nuevos (solo miniatura)
-  const fotos = fotosPdfDeHallazgo({ adjuntos: [antiguo, nuevo] });
-  assert.equal(fotos.length, 2);
-  assert.equal(fotos[0].grande, antiguo.url);
-  assert.equal(fotos[1].grande, nuevo.url);
-  assert.equal(fotos[1].chica, nuevo.url);
+  // el PDF usa solo URLs remotas: Base64 antiguo y adjuntos pendientes no van (los migra «Revisar fotos»)
+  const remoto = { id: 'r1', url: 'https://res.cloudinary.com/b/image/upload/v1/c/r.jpg', originalLocal: true };
+  const fotos = fotosPdfDeHallazgo({ adjuntos: [antiguo, nuevo, remoto, { id: 'p', url: '', pendiente: true, originalLocal: true }] });
+  assert.equal(fotos.length, 1);
+  assert.match(fotos[0].grande, /^https:\/\/res\.cloudinary\.com\/b\/image\/upload\/w_1024/);
+  assert.equal(fotos[0].localId, 'r1');
 });
 
 test('parche al subir el original: cambia url en adjuntos y media por id, quita la marca local', () => {
@@ -113,8 +113,10 @@ test('parche al subir el original: la portada (foto) en Base64 pasa a la URL rem
 test('terreno-sync: Plan Spark ya no guarda la foto ni el video completos en la RTDB', () => {
   const sync = leer('js/terreno-sync.js');
   assert.doesNotMatch(sync, /LIMITE_FOTO_RTDB_BYTES|maxVideoRtdbMB|blobToDataUrl\(m\.blob\)|blobToDataUrl\(blobFinal\)/);
-  assert.match(sync, /miniaturaBajoLimite\(fuente, \{ comprimir: comprimirImagen, aDataUrl: blobToDataUrl \}\)/);
-  assert.match(sync, /adjuntoMiniaturaLocal\(m, miniatura\)/);
+  // sin nube ya no va ni la miniatura en Base64: adjunto pendiente (url vacía) y guardia antes del set
+  assert.doesNotMatch(sync, /miniaturaBajoLimite|readAsDataURL|toDataURL|adjuntoMiniaturaLocal/);
+  assert.match(sync, /return adjuntoPendiente\(m\)/);
+  assert.equal((sync.match(/registroSinBase64\((findingPayload|safetyPayload), cleanId\)/g) || []).length, 2);
   // los originales sin nube se conservan en IndexedDB (no se borran al enviar)
   assert.match(sync, /conservarMediaLocal\(report\.id, locales/);
   assert.equal((sync.match(/liberarMediaEnviada\(report, uploadedMedia, NODE_(HALLAZGOS|SEGURIDAD), cleanId\)/g) || []).length, 2);

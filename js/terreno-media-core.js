@@ -106,10 +106,13 @@ export function parcheOriginalSubido(registro, idAdjunto, urlRemota, thumbRemota
       parche[`${lista}/${i}/tipo`] = video ? 'video' : 'image';
       parche[`${lista}/${i}/mimeType`] = a.mimeOriginal || a.mimeType || '';
       parche[`${lista}/${i}/originalLocal`] = null;
+      if (a.pendiente) parche[`${lista}/${i}/pendiente`] = null;
       miniaturaVieja = miniaturaVieja || a.url || '';
       portadaNueva = portadaNueva || (video ? (thumbRemota || '') : (thumbRemota || urlRemota));
     }
   }
-  if (miniaturaVieja && portadaNueva && registro.foto === miniaturaVieja) parche.foto = portadaNueva;
+  // Portada: si era esa miniatura, si estaba vacía (adjunto pendiente, sin Base64) o si era Base64
+  const fotoVieja = registro.foto;
+  if (portadaNueva && ((miniaturaVieja && fotoVieja === miniaturaVieja) || !fotoVieja || /^data:/i.test(String(fotoVieja)))) parche.foto = portadaNueva;
   return Object.keys(parche).length ? parche : null;
 }

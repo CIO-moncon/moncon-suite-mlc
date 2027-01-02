@@ -77,21 +77,25 @@ test('el PDF toma los colores de la barra y el acento de la página', () => {
 import { planFotos, fotosDeHallazgo } from '../js/hallazgos-pdf-core.js';
 
 test('fotos: adjuntos sin videos, o la foto antigua', () => {
-  const f = { adjuntos: [{ url: 'u1', thumbUrl: 't1' }, { tipo: 'video', url: 'v' }, { mimeType: 'video/mp4', url: 'v2' }] };
-  assert.deepEqual(fotosDeHallazgo(f), [{ grande: 'u1', chica: 't1' }]);
-  assert.deepEqual(fotosDeHallazgo({ foto: 'data:x' }), [{ grande: 'data:x', chica: 'data:x' }]);
+  const f = { adjuntos: [{ url: 'https://x/u1', thumbUrl: 'https://x/t1' }, { tipo: 'video', url: 'v' }, { mimeType: 'video/mp4', url: 'v2' }] };
+  assert.deepEqual(fotosDeHallazgo(f), [{ grande: 'https://x/u1', chica: 'https://x/t1' }]);
+  assert.deepEqual(fotosDeHallazgo({ foto: 'https://x/f' }), [{ grande: 'https://x/f', chica: 'https://x/f' }]);
+  // nunca Base64 en el PDF: ni foto antigua ni adjunto en dataURL ni pendiente sin URL
+  assert.deepEqual(fotosDeHallazgo({ foto: 'data:image/jpeg;base64,AAAA' }), []);
+  assert.deepEqual(fotosDeHallazgo({ adjuntos: [{ url: 'data:image/jpeg;base64,AAAA', thumbUrl: 'data:image/jpeg;base64,BB' }, { id: 'p1', url: '', pendiente: true, originalLocal: true }] }), []);
+  assert.deepEqual(fotosDeHallazgo({ adjuntos: [{ url: 'https://x/u', thumbUrl: 'data:image/jpeg;base64,BB' }] }), [{ grande: 'https://x/u', chica: 'https://x/u' }]);
   assert.deepEqual(fotosDeHallazgo({}), []);
 });
 
 test('fotos según la cantidad: pocos grandes, muchos en miniatura', () => {
-  const hz = (n, fotos) => Array.from({ length: n }, (_, i) => ({ id: 'h' + i, equipo: 'MH' + i, severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-21', adjuntos: Array.from({ length: fotos }, (_, k) => ({ url: `u${i}-${k}`, thumbUrl: `t${i}-${k}` })) }));
+  const hz = (n, fotos) => Array.from({ length: n }, (_, i) => ({ id: 'h' + i, equipo: 'MH' + i, severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-21', adjuntos: Array.from({ length: fotos }, (_, k) => ({ url: `https://x/u${i}-${k}`, thumbUrl: `https://x/t${i}-${k}` })) }));
   const pocos = planFotos(hz(2, 5));
-  assert.equal(pocos.columnas, 2); assert.equal(pocos.items.length, 8); assert.equal(pocos.items[0].fuente, 'u0-0');
+  assert.equal(pocos.columnas, 2); assert.equal(pocos.items.length, 8); assert.equal(pocos.items[0].fuente, 'https://x/u0-0');
   const medios = planFotos(hz(6, 5));
   assert.equal(medios.columnas, 3); assert.equal(medios.items.length, 12);
   const muchos = planFotos(hz(60, 3));
   assert.equal(muchos.columnas, 4); assert.equal(muchos.items.length, 48); assert.equal(muchos.recortadas, true);
-  assert.equal(muchos.items[0].fuente, 't0-0');
+  assert.equal(muchos.items[0].fuente, 'https://x/t0-0');
   assert.equal(planFotos([{ id: 'x', equipo: 'MH1' }]).items.length, 0);
 });
 

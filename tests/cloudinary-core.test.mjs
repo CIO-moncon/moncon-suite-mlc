@@ -110,7 +110,9 @@ test('terreno-sync usa el módulo compartido, sin public_id y con portada de vid
   assert.match(src, /from '\.\/cloudinary-core\.js\?v=/);
   assert.doesNotMatch(src, /append\(['"]public_id/);
   assert.doesNotMatch(src, /new XMLHttpRequest/);
-  assert.match(src, /portadaVideoCloudinary\(url\)/);
+  // miniatura/portada por transformación de Cloudinary (fotos-rtdb-core.miniaturaDe → portadaVideoCloudinary)
+  assert.match(src, /miniaturaDe\(url, m\.tipo\)/);
+  assert.match(fs.readFileSync(new URL('../js/fotos-rtdb-core.js', import.meta.url), 'utf8'), /return portadaVideoCloudinary\(u\)/);
 });
 
 test('panel liviano: listas con miniatura w_400 y visor w_1600 en Hallazgos, Seguridad y detalle de Terreno', () => {

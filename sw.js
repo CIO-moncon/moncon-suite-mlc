@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r182';
+const CACHE_VERSION = 'moncon-suite-v2027-01-02r183';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -96,12 +96,12 @@ const APP_SHELL_URLS = [
   './js/grupo-mediana-core.js?v=2027-01-01v1',
   './js/grupo-mediana-ui.js?v=2027-01-01v3',
   './js/hallazgos-orden.js?v=2026-12-31h3',
-  './js/hallazgos-pdf-core.js?v=2027-01-01v6',
+  './js/hallazgos-pdf-core.js?v=2027-01-02v1',
   './js/hallazgos-seguimiento.js?v=2027-01-01v1',
-  './js/hallazgos-seguridad.js?v=2027-01-01v10',
-  './js/hallazgos-terreno-bridge.js?v=2027-01-01v2',
+  './js/hallazgos-seguridad.js?v=2027-01-02v1',
+  './js/hallazgos-terreno-bridge.js?v=2027-01-02v1',
   './js/hallazgos-vista.js?v=2027-01-01v1',
-  './js/hallazgos.js?v=2027-01-01v17',
+  './js/hallazgos.js?v=2027-01-02v1',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-30v1',
@@ -134,7 +134,7 @@ const APP_SHELL_URLS = [
   './js/pancha-propuestas.js?v=2027-01-01v2',
   './js/paradas.js?v=2027-01-01v9',
   './js/pdf-diferido.js?v=2027-01-01v1',
-  './js/pdf-fotos.js?v=2026-12-30v1',
+  './js/pdf-fotos.js?v=2027-01-02v1',
   './js/pdf-report.js?v=2027-01-01v1',
   './js/portal-clima-reloj.js?v=2026-12-30v1',
   './js/portal-controlador.js?v=2027-01-01v11',
@@ -212,17 +212,18 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/tailwind.min.css?v=2027-01-01v5',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2027-01-01v3',
+  './js/terreno.js?v=2027-01-02v2',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
   './js/pancha-widget.js?v=2027-01-01v11',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-30v1',
   './js/terreno-media.js?v=2026-12-30v2',
-  './js/terreno-sync.js?v=2027-01-01v3',
-  './js/terreno-media-core.js?v=2026-12-30v2',
+  './js/terreno-sync.js?v=2027-01-02v2',
+  './js/terreno-media-core.js?v=2027-01-02v1',
+  './js/fotos-rtdb-core.js?v=2027-01-02v2',
   './js/cloudinary-core.js?v=2026-12-30v1',
-  './js/terreno-originales.js?v=2026-12-30v3',
+  './js/terreno-originales.js?v=2027-01-02v1',
   './js/termografia-universal.js?v=2026-12-26r31',
   './js/faena-context.js?v=2026-12-22g',
   './js/paleta-comandos-core.js?v=2026-12-26a',

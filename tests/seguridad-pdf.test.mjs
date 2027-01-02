@@ -19,13 +19,14 @@ test('Cloudinary: 2 por fila → derivado w_1024 JPEG; 4 por fila → w_400', ()
   assert.equal(planFotosSeguridad([r], { columnas: 4 }).items[0].fuente, CHICA);
 });
 
-test('original solo en el teléfono → miniatura + localId; Storage y Base64 tal cual; sin videos', () => {
-  const mini = 'data:image/jpeg;base64,MINI';
+test('original solo en el teléfono → URL + localId; Storage tal cual; sin Base64 ni videos', () => {
+  const mini = 'https://firebasestorage.googleapis.com/v0/b/x/o/mini.jpg?alt=media';
   const st = 'https://firebasestorage.googleapis.com/v0/b/x/o/s.jpg?alt=media';
   const r = rep({ adjuntos: [
     { id: 'loc1', tipo: 'image', url: mini, thumbUrl: '', originalLocal: true },
     { id: 'v1', tipo: 'video', url: 'https://res.cloudinary.com/bdxmtmit/video/upload/v1/x.mp4' },
-    { id: 's1', tipo: 'image', url: st, thumbUrl: 'data:image/jpeg;base64,T' }
+    { id: 's1', tipo: 'image', url: st, thumbUrl: 'data:image/jpeg;base64,T' },
+    { id: 'b1', tipo: 'image', url: 'data:image/jpeg;base64,' + 'B'.repeat(2000) }
   ] });
   const it = planFotosSeguridad([r]).items;
   assert.deepEqual(it.map((x) => [x.fuente, x.localId]), [[mini, 'loc1'], [st, undefined]]);

@@ -299,16 +299,24 @@ export const MAX_FOTOS_PDF = 48;
  * `localId` para que quien arma el PDF use ese original si está en el equipo.
  */
 export function fotosDeHallazgo(f) {
-  const adj = Array.isArray(f && f.adjuntos) ? f.adjuntos : [];
+  // Solo URLs remotas (Cloudinary / Storage): el PDF nunca toma Base64 de la RTDB.
+  // Un adjunto «pendiente» (sin URL todavía) no va; la miniatura sale de la misma URL.
+  const remota = (u) => (/^https:\/\//i.test(String(u || '')) ? String(u) : '');
+  const adj = f && f.adjuntos ? (Array.isArray(f.adjuntos) ? f.adjuntos : Object.values(f.adjuntos)) : [];
   const fotos = adj
-    .filter((a) => a && a.tipo !== 'video' && (a.url || a.thumbUrl) && !/^video\//i.test(String(a.mimeType || '')))
-    .map((a) => ({
-      grande: transformarCloudinary(a.url || a.thumbUrl, TRANSF_PDF),
-      chica: transformarCloudinary(a.thumbUrl || a.url, TRANSF_PDF_CHICA),
-      ...(a.originalLocal === true && a.id ? { localId: String(a.id) } : {})
-    }));
+    .filter((a) => a && a.tipo !== 'video' && (remota(a.url) || remota(a.thumbUrl)) && !/^video\//i.test(String(a.mimeType || '')))
+    .map((a) => {
+      const grande = remota(a.url) || remota(a.thumbUrl);
+      const chica = remota(a.thumbUrl) || remota(a.url);
+      return {
+        grande: transformarCloudinary(grande, TRANSF_PDF),
+        chica: transformarCloudinary(chica, TRANSF_PDF_CHICA),
+        ...(a.originalLocal === true && a.id ? { localId: String(a.id) } : {})
+      };
+    });
   if (fotos.length) return fotos;
-  return f && f.foto ? [{ grande: transformarCloudinary(f.foto, TRANSF_PDF), chica: transformarCloudinary(f.foto, TRANSF_PDF_CHICA) }] : [];
+  const portada = remota(f && f.foto);
+  return portada ? [{ grande: transformarCloudinary(portada, TRANSF_PDF), chica: transformarCloudinary(portada, TRANSF_PDF_CHICA) }] : [];
 }
 
 /**
@@ -347,7 +355,7 @@ export const MAX_FOTOS_SEGURIDAD = 24;
 /**
  * Fotos de los reportes de Seguridad para el PDF, con la misma regla que Hallazgos
  * (fotosDeHallazgo): original de Cloudinary transformado; adjunto cuyo original quedó
- * solo en el teléfono → `localId` (srcCompleto); si no, la miniatura/Base64 guardada.
+ * solo en el teléfono → `localId` (srcCompleto); si no, la URL remota. Nunca Base64.
  * La RTDB puede traer `adjuntos` como objeto (claves push): se normaliza a lista.
  * @param {any[]} lista reportes visibles
  * @param {{columnas?:number, porReporte?:number}} [op]
@@ -361,7 +369,7 @@ export function planFotosSeguridad(lista, op = {}) {
     if (!r) return;
     const adj = r.adjuntos ? (Array.isArray(r.adjuntos) ? r.adjuntos : Object.values(r.adjuntos)) : [];
     const fotos = fotosDeHallazgo({ adjuntos: adj, foto: r.foto })
-      .filter((foto) => /^(https?:|data:image\/)/i.test(String(foto.grande || '')))
+      .filter((foto) => /^https:\/\//i.test(String(foto.grande || '')))
       .slice(0, porReporte);
     fotos.forEach((foto) => {
       if (items.length >= MAX_FOTOS_SEGURIDAD) return;

@@ -194,7 +194,7 @@ test('terreno-sync: Plan Spark no bloquea reportes con STORAGE_NO_DISPONIBLE y s
   const sync = leer('js/terreno-sync.js');
   assert.doesNotMatch(sync, /throw err;[\s\S]*STORAGE_NO_DISPONIBLE|code = 'STORAGE_NO_DISPONIBLE'/);
   assert.match(sync, /async function prepararAdjuntoRtdb/);
-  assert.match(sync, /comprimirImagen/);
+  assert.match(sync, /adjuntoPendiente\(m\)/);
   assert.match(sync, /adjuntos: uploadedMedia/);
   assert.match(sync, /fechaDeteccion: report\.fecha/);
   assert.match(sync, /severidad,/);

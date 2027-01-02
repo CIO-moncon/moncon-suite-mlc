@@ -368,8 +368,8 @@ export function openTerrenoMediaModal(finding) {
   }
 
   if (mediaList.length) {
-    const photos = mediaList.filter((m) => m.tipo === 'image');
-    const videos = mediaList.filter((m) => m.tipo === 'video');
+    const photos = mediaList.filter((m) => m && (m.tipo === 'image' || (m.pendiente === true && !m.url)));
+    const videos = mediaList.filter((m) => m && m.tipo === 'video' && m.url);
 
     if (videos.length) {
       html += `<div class="space-y-3"><h4 class="text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300"><i class="fa-solid fa-video mr-1.5"></i>Videos (${videos.length}) — carga bajo demanda</h4>`;
@@ -401,6 +401,17 @@ export function openTerrenoMediaModal(finding) {
         const local = p.originalLocal === true && p.id
           ? ` data-original-local="${escapeHtml(p.id)}"${p.tipoOriginal === 'video' ? ' data-tipo-original="video"' : ''}`
           : '';
+        if (!p.url) {
+          // Pendiente de subir (sin URL ni Base64): si este dispositivo la tomó, se muestra el original local
+          html += `
+          <div${local} class="block rounded-md overflow-hidden border border-dashed border-amber-300 bg-amber-50 dark:bg-amber-500/10">
+            ${tag}
+            <img src="" alt="${escapeHtml(p.etiqueta || 'Foto ' + (i + 1))}" class="hidden w-full max-h-80 object-contain bg-black" />
+            <p data-pendiente-txt="1" class="p-4 text-center text-xs text-amber-900 dark:text-amber-200"><i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Foto pendiente de subir: está en el teléfono que la tomó y se sube sola al volver la conexión.</p>
+          </div>
+        `;
+          return;
+        }
         html += `
           <a href="${escapeHtml(p.url)}"${local} target="_blank" rel="noopener" class="block rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 hover:border-blue-500 transition">
             ${tag}
@@ -419,7 +430,7 @@ export function openTerrenoMediaModal(finding) {
   body.innerHTML = html;
   // Adjuntos de Plan Spark: si el original está en este teléfono, se muestra ese
   if (body.querySelector('[data-original-local]')) {
-    import('./terreno-originales.js?v=2026-12-30v3').then((m) => m.mejorarVistaConOriginales(body)).catch(() => {});
+    import('./terreno-originales.js?v=2027-01-02v1').then((m) => m.mejorarVistaConOriginales(body)).catch(() => {});
   }
 
   const saveAvoidedBtn = document.getElementById('tmAvoidedSave');

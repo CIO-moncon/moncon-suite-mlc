@@ -169,6 +169,28 @@ declare namespace Moncon {
     tecnica?: string;
     modoFalla?: string;
     resultadoIntervencion?: string;
+    /** Portada: miniatura remota (Cloudinary w_400). Nunca Base64 (js/fotos-rtdb-core.js). */
+    foto?: string;
+    adjuntos?: AdjuntoHallazgo[];
+    /** Terreno: mismo contenido que adjuntos. */
+    media?: AdjuntoHallazgo[];
+    [k: string]: any;
+  }
+  /** Foto o video de un hallazgo: solo URLs https (Cloudinary/Storage), nunca dataURL. */
+  interface AdjuntoHallazgo {
+    id?: string;
+    tipo?: 'image' | 'video';
+    /** secure_url del original ('' mientras está pendiente de subir). */
+    url?: string;
+    /** Miniatura por transformación de Cloudinary (w_400 / portada so_0 del video). */
+    thumbUrl?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    etiqueta?: string;
+    /** El archivo sigue en IndexedDB del dispositivo que lo tomó (se sube al volver la conexión). */
+    originalLocal?: boolean;
+    /** Sin URL todavía: la subida falló (sin red / Cloudinary caído). */
+    pendiente?: boolean;
     [k: string]: any;
   }
 

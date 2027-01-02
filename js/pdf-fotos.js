@@ -51,7 +51,7 @@ export async function fotoAJpegPdf(src, anchoPx, ratio = 0.75) {
 export async function usarOriginalesLocalesPdf(items, campoFuente, campoId) {
   if (!items.some((it) => it[campoId])) return;
   try {
-    const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v3');
+    const { srcCompleto } = await import('./terreno-originales.js?v=2027-01-02v1');
     for (const it of items) {
       if (it[campoId]) it[campoFuente] = await srcCompleto({ id: it[campoId], originalLocal: true, url: it[campoFuente] });
     }

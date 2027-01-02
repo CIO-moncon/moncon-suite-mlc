@@ -1,11 +1,12 @@
 // ============================================================================
-// terreno-miniatura.mjs — En Plan Spark Terreno guarda en la RTDB solo una
-// miniatura ≤ 30 KB por adjunto y deja el original en IndexedDB
+// terreno-miniatura.mjs — Sin nube (Cloudinary inalcanzable) Terreno NO guarda
+// Base64 en la RTDB: cada adjunto va «pendiente» (sin URL) y el original queda
+// en IndexedDB hasta que vuelva la conexión (antes iba una miniatura ≤ 30 KB).
 // ----------------------------------------------------------------------------
 // Abre terreno.html con el Firebase falso, guarda en la cola un reporte con una
 // foto grande (ruido, ~1-2 MB) y un video con portada, lo sincroniza y revisa:
-// cada dataURL escrita ≤ 30 KB, el original sigue en el teléfono (conservado) y
-// la vista completa lo encuentra (blob:). Registros antiguos no se tocan.
+// ninguna escritura lleva data:image, el original sigue en el teléfono
+// (conservado) y la vista completa lo encuentra (blob:).
 // ============================================================================
 import http from 'node:http';
 import fs from 'node:fs';
@@ -64,7 +65,8 @@ const r = await page.evaluate(async ({ vDb, vSync }) => {
   return {
     ok, fotoBytes: foto.size,
     payloadBytes: esc ? new TextEncoder().encode(JSON.stringify(esc.valor)).length : -1,
-    adjuntos: esc ? esc.valor.adjuntos.map((a) => ({ id: a.id, tipo: a.tipo, tipoOriginal: a.tipoOriginal, largo: (a.url || '').length, thumb: (a.thumbUrl || '').length, local: a.originalLocal, mime: (a.url || '').slice(0, 23) })) : [],
+    adjuntos: esc ? esc.valor.adjuntos.map((a) => ({ id: a.id, tipo: a.tipo, tipoOriginal: a.tipoOriginal, largo: (a.url || '').length, thumb: (a.thumbUrl || '').length, local: a.originalLocal, pendiente: a.pendiente })) : [],
+    conBase64: (globalThis.__monconEscrituras || []).filter((e) => /data:image|;base64,/.test(JSON.stringify(e.valor || null))).map((e) => e.op + ' ' + e.path),
     foto: esc ? (esc.valor.foto || '').length : -1,
     status: rep && rep.status, originalesLocales: rep && rep.originalesLocales,
     locales: locales.map((m) => ({ id: m.id, conservado: m.conservado, nodo: m.nodo, bytes: m.blob && m.blob.size }))
@@ -87,16 +89,16 @@ const fallas = [];
 if (!r.ok || r.status !== 'sent') fallas.push('el reporte no quedó enviado');
 if (r.adjuntos.length !== 2) fallas.push(`se esperaban 2 adjuntos, hay ${r.adjuntos.length}`);
 for (const a of r.adjuntos) {
-  if (a.largo > 30 * 1024) fallas.push(`${a.id}: miniatura de ${a.largo} B (> 30 KB)`);
-  if (a.largo === 0 || a.mime !== 'data:image/jpeg;base64,') fallas.push(`${a.id}: sin miniatura JPEG`);
-  if (a.thumb) fallas.push(`${a.id}: thumbUrl duplicada`);
-  if (a.local !== true) fallas.push(`${a.id}: sin marca originalLocal`);
+  if (a.largo || a.thumb) fallas.push(`${a.id}: sin nube no debe llevar url/thumbUrl (lleva ${a.largo}/${a.thumb} B)`);
+  if (a.local !== true || a.pendiente !== true) fallas.push(`${a.id}: sin marca originalLocal/pendiente`);
 }
-if (r.foto > 30 * 1024) fallas.push(`portada de ${r.foto} B`);
+if (r.foto) fallas.push(`portada de ${r.foto} B (debe quedar vacía)`);
+for (const e of r.conBase64) fallas.push('escritura con Base64: ' + e);
+if (r.payloadBytes > 2500) fallas.push(`el registro pesa ${r.payloadBytes} B`);
 if (r.originalesLocales !== 2 || r.locales.length !== 2 || !r.locales.every((m) => m.conservado && m.nodo === 'moncon_hallazgos_v4' && m.bytes > 0)) fallas.push('los originales no quedaron en IndexedDB');
 if (!vista.urls.every((u) => u === 'blob:')) fallas.push('la vista completa no encontró el original local');
 if (vista.otro !== 'data:image/jpeg;base64,MINI') fallas.push('sin original local debe quedar la miniatura');
 if (errores.length) fallas.push('errores de página: ' + errores.join(' | '));
 for (const f of fallas) console.log('✗', f);
 if (fallas.length) process.exit(1);
-console.log(`OK: foto de ${Math.round(r.fotoBytes / 1024)} KB → registro RTDB de ${Math.round(r.payloadBytes / 1024)} KB; originales en el teléfono.`);
+console.log(`OK: foto de ${Math.round(r.fotoBytes / 1024)} KB → registro RTDB de ${r.payloadBytes} B sin Base64; originales en el teléfono hasta que vuelva la conexión.`);

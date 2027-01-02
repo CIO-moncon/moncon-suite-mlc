@@ -14,11 +14,11 @@ import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoleti
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2027-01-01v3';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v6';
-import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-02v1';
+import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2027-01-02v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
-import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
-import { miniaturaBajoLimite } from './terreno-media-core.js?v=2026-12-30v2';
+import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado } from './cloudinary-core.js?v=2026-12-30v1';
+import { esBase64, contieneBase64, sinBase64, miniaturaDe, adjuntoSubido, adjuntoPendiente, mimeDeDataUrl, fotosPendientes, parcheMigracion } from './fotos-rtdb-core.js?v=2027-01-02v2';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { abrirVisorFotos } from './visor-fotos.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
@@ -563,23 +563,39 @@ function saveFindings() {
   });
 
   const updates = {};
+  const escritos = {};
   const events = [];
   const nextIds = new Set();
 
-  findings.forEach(f => {
+  findings = findings.map(f => {
     nextIds.add(f.id);
-    const json = JSON.stringify(f);
     const prev = syncedById.get(f.id);
-    if (prev === json) return;
-    updates[f.id] = f;
-    events.push(prev === undefined
-      ? { tipo: 'crear', nuevo: f }
-      : { tipo: 'modificar', previo: JSON.parse(prev), nuevo: f });
+    if (prev === JSON.stringify(f)) return f;
+    const prevObj = prev === undefined ? null : JSON.parse(prev);
+    // Nunca Base64 en la RTDB: lo nuevo o cambiado pasa por la guardia (js/fotos-rtdb-core.js).
+    const limpio = limpiarCambiosBase64(f, prevObj);
+    if (prev === JSON.stringify(limpio)) return limpio;
+    if (prevObj && contieneBase64(prevObj)) {
+      // Registro antiguo que aún trae Base64 (antes de «Migrar»): solo los campos que
+      // cambiaron, para no volver a escribir las fotos en Base64 que ya estaban.
+      for (const k of new Set([...Object.keys(prevObj), ...Object.keys(limpio)])) {
+        if (JSON.stringify(prevObj[k]) === JSON.stringify(limpio[k])) continue;
+        updates[`${limpio.id}/${k}`] = limpio[k] === undefined ? null : limpio[k];
+      }
+    } else {
+      updates[limpio.id] = limpio;
+    }
+    escritos[limpio.id] = limpio;
+    events.push(prevObj === null
+      ? { tipo: 'crear', nuevo: limpio }
+      : { tipo: 'modificar', previo: prevObj, nuevo: limpio });
+    return limpio;
   });
 
   syncedById.forEach((prevJson, id) => {
     if (nextIds.has(id)) return;
     updates[id] = null;
+    escritos[id] = null;
     events.push({ tipo: 'eliminar', previo: JSON.parse(prevJson) });
   });
 
@@ -591,7 +607,7 @@ function saveFindings() {
       syncedById = nextMap;
       // La copia local del histórico queda al día con lo que esta página escribió.
       if (hallazgosHistorico) {
-        Object.entries(updates).forEach(([id, val]) => {
+        Object.entries(escritos).forEach(([id, val]) => {
           if (val === null) delete hallazgosHistorico[id];
           else hallazgosHistorico[id] = val;
         });
@@ -600,6 +616,23 @@ function saveFindings() {
       auditFindingEvents(events);
     })
     .catch(err => notifyUser('Error al sincronizar con Firebase: ' + err.message));
+}
+
+// Quita el Base64 de lo nuevo o cambiado (todo el registro si es nuevo). Lo que ya
+// estaba igual en la base no se toca: lo limpia «Revisar fotos» (solo administrador).
+function limpiarCambiosBase64(f, prevObj) {
+  let quitadas = [];
+  let out = f;
+  for (const k of Object.keys(f)) {
+    if (prevObj && JSON.stringify(prevObj[k]) === JSON.stringify(f[k])) continue;
+    const r = sinBase64(f[k]);
+    if (!r.quitadas.length) continue;
+    if (out === f) out = { ...f };
+    out[k] = r.valor;
+    quitadas = quitadas.concat(r.quitadas.map((q) => (q ? `${k}/${q}` : k)));
+  }
+  if (quitadas.length) console.warn(`[hallazgos] ${f.id}: se quitaron ${quitadas.length} campo(s) en Base64 antes de escribir:`, quitadas.join(', '));
+  return out;
 }
 
 function auditFindingEvents(events) {
@@ -937,8 +970,11 @@ function openFindingDetail(id) {
     `;
   } else if (f.foto) {
     photoHtml = `<img src="${escapeHtml(miniaturaCloudinary(f.foto))}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`;
-  } else {
+  } else if (!fotosPendientes(f)) {
     photoHtml = `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin fotos ni videos adjuntos</div>`;
+  }
+  if (fotosPendientes(f)) {
+    photoHtml += `<p class="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3 text-center text-xs text-amber-900" data-fotos-pendientes="${fotosPendientes(f)}"><i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>${fotosPendientes(f)} foto(s) pendiente(s) de subir: están en el teléfono o navegador que las tomó y se suben solas al volver la conexión.</p>`;
   }
 
   const actions = abiertoDet
@@ -1628,6 +1664,7 @@ function openEditFindingModal(id) {
     ? item.adjuntos.map((a, idx) => ({
         id: a.id || `existing_${idx}_${Date.now()}`,
         tipo: a.tipo === 'video' ? 'video' : 'image',
+        previo: a,
         existingUrl: a.url || '',
         thumbDataUrl: a.thumbUrl || (a.tipo !== 'video' ? a.url : ''),
         previewUrl: a.thumbUrl || a.url || '',
@@ -1988,32 +2025,11 @@ function clearCurrentPhoto() {
 
 // Hallazgo creado o editado en la web: el original va a Cloudinary si está configurado
 // (misma cuenta y preset que Terreno); si no o si falla, a Firebase Storage; si tampoco,
-// la RTDB guarda solo una miniatura ≤ 30 KB (como Terreno), nunca la foto completa en Base64.
+// el archivo queda en este navegador (IndexedDB) y se sube al volver la conexión: nunca Base64 en la RTDB.
 const TIEMPO_MAX_STORAGE_MS = 15000;
 
 function cloudinaryHallazgos() {
   return { carpeta: 'cpf_terreno_hallazgos', ...((CONFIG_PLANTA.terreno || {}).cloudinary) };
-}
-
-function comprimirJpeg(blob, max, calidad) {
-  return createImageBitmap(blob).then((bmp) => new Promise((resolve, reject) => {
-    const k = Math.min(1, max / Math.max(bmp.width || 1, bmp.height || 1));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(bmp.width * k));
-    c.height = Math.max(1, Math.round(bmp.height * k));
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    if (typeof bmp.close === 'function') bmp.close();
-    c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo comprimir la imagen'))), 'image/jpeg', calidad);
-  }));
-}
-
-function blobADataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result || ''));
-    r.onerror = () => reject(new Error('No se pudo leer la imagen'));
-    r.readAsDataURL(blob);
-  });
 }
 
 async function subirStorageHallazgo(m, equipo, findingId) {
@@ -2031,80 +2047,96 @@ async function subirStorageHallazgo(m, equipo, findingId) {
   return getDownloadURL(sRef);
 }
 
-async function adjuntoSoloMiniatura(m) {
-  const fuente = m.blob || (m.dataUrl ? await (await fetch(m.dataUrl)).blob() : null);
-  const mini = fuente ? await miniaturaBajoLimite(fuente, { comprimir: comprimirJpeg, aDataUrl: blobADataUrl }) : '';
-  if (!mini) return null;
-  return { id: m.id, tipo: 'image', url: mini, thumbUrl: '', mimeType: 'image/jpeg', sizeBytes: m.sizeBytes || 0, name: m.name || '', soloMiniatura: true };
+// Sube un archivo: Cloudinary (preset sin firma) y, si no, Storage. Devuelve la URL o lanza.
+async function subirArchivoHallazgo(m, equipo, findingId) {
+  const cld = cloudinaryHallazgos();
+  if (cloudinaryConfigurado(cld)) {
+    try {
+      const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
+      return await subirACloudinary(m.blob, `${m.id}.${ext}`, m.tipo === 'video' ? 'video' : 'image', { cfg: cld });
+    } catch (cldErr) {
+      console.warn('Cloudinary no disponible, se intenta Storage:', cldErr && cldErr.message);
+    }
+  }
+  return subirStorageHallazgo(m, equipo, findingId);
 }
 
 async function uploadPendingMediaToStorage(equipo, findingId) {
   const adjuntos = [];
-  for (const m of currentMediaItems) {
-    if (m.existingUrl) {
-      adjuntos.push({
-        id: m.id,
-        tipo: m.tipo,
-        url: m.existingUrl,
-        thumbUrl: m.thumbDataUrl || '',
-        mimeType: m.mimeType,
-        sizeBytes: m.sizeBytes || 0,
-        name: m.name || ''
-      });
+  const pendientes = [];
+  for (const m0 of currentMediaItems) {
+    let m = m0;
+    const previo = m.previo && typeof m.previo === 'object' ? m.previo : null;
+    // Adjunto que ya estaba guardado con URL remota: queda igual (miniatura por URL de Cloudinary)
+    if (previo && /^https:\/\//i.test(String(previo.url || ''))) {
+      adjuntos.push({ ...previo, thumbUrl: esBase64(previo.thumbUrl) || !previo.thumbUrl ? miniaturaDe(previo.url, previo.tipo) : previo.thumbUrl });
       continue;
     }
-    if (!m.blob) {
-      if (m.dataUrl) {
-        const mini = await adjuntoSoloMiniatura(m).catch(() => null);
-        if (mini) adjuntos.push(mini);
-      }
+    // Pendiente de subir desde el dispositivo que la tomó: se conserva tal cual (sin URL ni Base64)
+    if (previo && previo.pendiente === true && !previo.url) {
+      adjuntos.push(previo);
       continue;
     }
-    const cld = cloudinaryHallazgos();
-    if (cloudinaryConfigurado(cld)) {
-      try {
-        const ext = m.tipo === 'video' ? ((m.name && m.name.split('.').pop()) || 'mp4') : 'jpg';
-        const url = await subirACloudinary(m.blob, `${m.id}.${ext}`, m.tipo === 'video' ? 'video' : 'image', { cfg: cld });
-        adjuntos.push({
-          id: m.id,
-          tipo: m.tipo,
-          url,
-          // sin Base64: las listas piden w_400 a Cloudinary; el video usa la portada de Cloudinary
-          thumbUrl: m.tipo === 'image' ? url : portadaVideoCloudinary(url),
-          mimeType: m.mimeType,
-          sizeBytes: m.sizeBytes || 0,
-          name: m.name || ''
-        });
-        continue;
-      } catch (cldErr) {
-        console.warn('Cloudinary no disponible, se intenta Storage:', cldErr && cldErr.message);
-      }
+    // Foto antigua en Base64 (o foto nueva sin blob): se sube ahora, nunca vuelve como Base64
+    const base64 = esBase64(m.existingUrl) ? m.existingUrl : (!m.blob && esBase64(m.dataUrl) ? m.dataUrl : '');
+    if (!m.blob && base64) {
+      try { m = { ...m, blob: await (await fetch(base64)).blob(), mimeType: mimeDeDataUrl(base64) || m.mimeType || 'image/jpeg' }; } catch { m = { ...m, blob: null }; }
+    } else if (!m.blob && m.existingUrl) {
+      adjuntos.push({ id: m.id, tipo: m.tipo, url: m.existingUrl, thumbUrl: miniaturaDe(m.existingUrl, m.tipo), mimeType: m.mimeType, sizeBytes: m.sizeBytes || 0, name: m.name || '' });
+      continue;
     }
+    if (!m.blob) continue;
     try {
-      const url = await subirStorageHallazgo(m, equipo, findingId);
-      adjuntos.push({
-        id: m.id,
-        tipo: m.tipo,
-        url,
-        thumbUrl: m.thumbDataUrl || (m.tipo === 'image' ? url : ''),
-        mimeType: m.mimeType,
-        sizeBytes: m.sizeBytes || 0,
-        name: m.name || ''
-      });
+      const url = await subirArchivoHallazgo(m, equipo, findingId);
+      // miniatura por transformación de Cloudinary (w_400 / portada del video), no dataURL
+      adjuntos.push(adjuntoSubido(m, url));
     } catch (err) {
-      console.warn('Error subiendo archivo a storage:', err);
-      const mini = m.tipo === 'image' ? await adjuntoSoloMiniatura(m).catch(() => null) : null;
-      if (mini) {
-        adjuntos.push(mini);
-        notifyUser(`No se pudo subir "${m.name || 'la foto'}" a la nube: quedó guardada solo una miniatura (≤ 30 KB).`);
-      } else if (m.tipo === 'image') {
-        notifyUser(`No se pudo guardar la foto "${m.name || ''}".`);
-      } else {
-        notifyUser(`No se pudo subir el video "${m.name}" a Storage: ${err.message}`);
-      }
+      console.warn('Archivo sin subir; queda en este navegador hasta que vuelva la conexión:', err);
+      pendientes.push(m);
+      adjuntos.push(adjuntoPendiente(m));
     }
   }
+  if (pendientes.length) {
+    const guardadas = await guardarPendientesWeb(findingId, pendientes).catch((e) => { console.warn('No se pudo guardar la cola local de fotos:', e); return 0; });
+    notifyUser(guardadas
+      ? `${pendientes.length} archivo(s) no se pudieron subir a la nube: quedaron en este navegador y se suben solos al volver la conexión.`
+      : `No se pudo subir ni guardar ${pendientes.length} archivo(s); el hallazgo se guarda sin esas fotos.`, 'warning');
+  }
   return adjuntos;
+}
+
+// Cola local (IndexedDB moncon_terreno_v1, la misma de Terreno) para fotos de la web
+// que no se pudieron subir: subirOriginalesPendientes las sube y parcha solo la URL.
+const CLAVE_PENDIENTES_WEB = 'moncon_fotos_pendientes_web_v1';
+async function guardarPendientesWeb(findingId, items) {
+  const tdb = await import('./terreno-db.js?v=2026-12-30v1');
+  const repId = `WEB-${findingId}`;
+  const media = items.map((m) => ({ id: m.id, tipo: m.tipo, etiqueta: '', mimeType: m.mimeType || 'image/jpeg', fileName: `${m.id}.${m.tipo === 'video' ? 'mp4' : 'jpg'}`, sizeBytes: m.sizeBytes || (m.blob && m.blob.size) || 0, blob: m.blob }));
+  const previos = await tdb.getMediaByReport(repId).catch(() => []);
+  await tdb.saveReportWithMedia({ id: repId, status: 'sent', origen: 'web_hallazgos', createdAt: Date.now(), equipo: '', originalesLocales: 0 }, [...previos, ...media]);
+  const ids = [...(previos || []).map((x) => x.id), ...media.map((x) => x.id)];
+  const n = await tdb.conservarMediaLocal(repId, ids, { nodo: NODE_HALLAZGOS, registroId: findingId });
+  const rep = await tdb.getReport(repId);
+  await tdb.updateReport({ ...rep, originalesLocales: n });
+  try { localStorage.setItem(CLAVE_PENDIENTES_WEB, String(Date.now())); } catch { /* sin localStorage */ }
+  return n;
+}
+
+async function subirPendientesWeb() {
+  let hay = false;
+  try { hay = Boolean(localStorage.getItem(CLAVE_PENDIENTES_WEB)); } catch { hay = false; }
+  if (!hay || !navigator.onLine) return 0;
+  const sync = await import('./terreno-sync.js?v=2027-01-02v2');
+  const n = await sync.subirOriginalesPendientes();
+  const tdb = await import('./terreno-db.js?v=2026-12-30v1');
+  const quedan = (await tdb.listReports()).some((r) => r.status === 'sent' && Number(r.originalesLocales) > 0 && String(r.id).startsWith('WEB-'));
+  if (!quedan) { try { localStorage.removeItem(CLAVE_PENDIENTES_WEB); } catch { /* sin localStorage */ } }
+  if (n) notifyUser(`${n} foto(s) pendiente(s) subida(s) a la nube.`, 'success');
+  return n;
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { subirPendientesWeb().catch(() => {}); });
+  setTimeout(() => { subirPendientesWeb().catch(() => {}); }, 4000);
 }
 
 async function saveFinding() {
@@ -2154,9 +2186,10 @@ async function saveFinding() {
   const adjuntos = currentMediaItems.length
     ? await uploadPendingMediaToStorage(equipo, targetId)
     : [];
-  const rawCover = (adjuntos[0] && (adjuntos[0].thumbUrl || adjuntos[0].url)) || currentPhotoBase64 || '';
-  // Permite URLs https:// de Storage/Cloudinary y dataURL JPEG/PNG/WEBP comprimidos (Plan Spark)
-  const coverPhoto = (/^https?:\/\//i.test(rawCover) || /^data:image\/(jpeg|png|webp);base64,/i.test(rawCover)) ? rawCover : '';
+  // Portada = miniatura remota (Cloudinary w_400); nunca dataURL (Base64 fuera de la RTDB)
+  const conUrl = adjuntos.find((a) => a && /^https:\/\//i.test(String(a.thumbUrl || a.url || '')));
+  const rawCover = conUrl ? (conUrl.thumbUrl || conUrl.url) : (adjuntos.length ? '' : (currentPhotoBase64 || ''));
+  const coverPhoto = /^https:\/\//i.test(rawCover) ? rawCover : '';
 
   let equiposAfectados = [equipo];
   let equipoAnterior = '';
@@ -2522,7 +2555,7 @@ async function openPhotoViewer(id, srcInicial) {
   // Adjuntos de Terreno en Plan Spark: el original, si quedó en este teléfono; si no, la miniatura
   if (fotos.some((f) => f.localId)) {
     try {
-      const { srcCompleto } = await import('./terreno-originales.js?v=2026-12-30v3');
+      const { srcCompleto } = await import('./terreno-originales.js?v=2027-01-02v1');
       for (const f of fotos) if (f.localId) f.src = await srcCompleto({ id: f.localId, originalLocal: true, url: f.src });
     } catch {
       // sin IndexedDB: queda la miniatura
@@ -2678,6 +2711,33 @@ function normalizeFinding(raw) {
   };
 }
 
+// Respaldo JSON con fotos en Base64: se suben a Cloudinary antes de escribir y el
+// registro guarda la secure_url (miniatura w_400 en foto). Lo que no suba lo quita
+// la guardia de saveFindings: nunca Base64 en la RTDB.
+async function subirBase64Importados(items) {
+  const conB64 = items.filter((f) => contieneBase64(f));
+  if (!conB64.length) return 0;
+  const cld = cloudinaryHallazgos();
+  let fallidas = 0;
+  if (cloudinaryConfigurado(cld) && navigator.onLine) {
+    const cache = {};
+    const subir = async (dataUrl, nombre, tipo) => subirACloudinary(await (await fetch(dataUrl)).blob(), nombre, tipo, { cfg: cld });
+    for (const f of conB64) {
+      const r = await parcheMigracion(f, { subir, cache, id: f.id });
+      for (const [ruta, val] of Object.entries(r.parche)) {
+        const partes = ruta.split('/'); let o = f;
+        for (const k of partes.slice(0, -1)) o = o[k];
+        o[partes[partes.length - 1]] = val;
+      }
+      fallidas += r.errores.length;
+    }
+  } else {
+    fallidas = conB64.reduce((a, f) => a + (contieneBase64(f) ? 1 : 0), 0);
+  }
+  if (fallidas) notifyUser(`${fallidas} foto(s) en Base64 del respaldo no se pudieron subir a la nube y no se importaron (la base guarda solo URLs).`, 'warning');
+  return fallidas;
+}
+
 function avisarFaseHallazgos(fase, datos = {}) {
   try { window.dispatchEvent(new CustomEvent('moncon-import-fase', { detail: { fase, ...datos } })); } catch { /* nada */ }
 }
@@ -2704,6 +2764,7 @@ function handleImportFile(event) {
 
         const existingIds = new Set(findings.map(f => f.id));
         const affected = new Set();
+        const nuevosJson = [];
         let added = 0;
         let skipped = 0;
 
@@ -2715,10 +2776,12 @@ function handleImportFile(event) {
           if (existingIds.has(item.id)) { skipped++; return; }
           existingIds.add(item.id);
           findings.push(item);
+          nuevosJson.push(item);
           affected.add(item.equipo);
           added++;
         });
 
+        await subirBase64Importados(nuevosJson);
         saveFindings();
         populateDatalistAndFilters();
         renderAll();

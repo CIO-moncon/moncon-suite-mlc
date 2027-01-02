@@ -28,10 +28,11 @@ test('presentación 16:9: la tarjeta usa el derivado del PDF', () => {
   assert.equal(t.fotoLocalId, '');
 });
 
-test('original solo en el teléfono: miniatura + localId para usar el original si está aquí', () => {
-  const mini = 'data:image/jpeg;base64,MINI';
-  const f = hz({ adjuntos: [{ id: 'loc1', tipo: 'image', tipoOriginal: 'image', url: mini, thumbUrl: '', originalLocal: true }] });
+test('original solo en el teléfono: URL remota + localId para usar el original si está aquí; pendiente sin URL no va', () => {
+  const mini = 'https://firebasestorage.googleapis.com/v0/b/x/o/mini.jpg?alt=media';
+  const f = hz({ adjuntos: [{ id: 'loc1', tipo: 'image', tipoOriginal: 'image', url: mini, thumbUrl: '', originalLocal: true }, { id: 'p1', tipo: 'image', url: '', thumbUrl: '', originalLocal: true, pendiente: true }] });
   assert.deepEqual(fotosDeHallazgo(f), [{ grande: mini, chica: mini, localId: 'loc1' }]);
+  assert.deepEqual(fotosDeHallazgo(hz({ adjuntos: [{ id: 'b', tipo: 'image', url: 'data:image/jpeg;base64,MINI', originalLocal: true }] })), [], 'Base64 nunca va al PDF');
   const it = planFotos([f]).items[0];
   assert.equal(it.fuente, mini);
   assert.equal(it.localId, 'loc1');
@@ -39,9 +40,9 @@ test('original solo en el teléfono: miniatura + localId para usar el original s
   assert.equal(deck.laminas[0].tarjetas[0].fotoLocalId, 'loc1');
 });
 
-test('Storage y dataURL antiguos no cambian', () => {
+test('Storage queda igual; una miniatura en Base64 se reemplaza por la URL remota', () => {
   const st = 'https://firebasestorage.googleapis.com/v0/b/x/o/a.jpg?alt=media';
-  assert.deepEqual(fotosDeHallazgo(hz({ adjuntos: [{ id: 's', tipo: 'image', url: st, thumbUrl: 'data:t' }] })), [{ grande: st, chica: 'data:t' }]);
+  assert.deepEqual(fotosDeHallazgo(hz({ adjuntos: [{ id: 's', tipo: 'image', url: st, thumbUrl: 'data:image/jpeg;base64,T' }] })), [{ grande: st, chica: st }]);
 });
 
 test('hallazgos.js: el PDF busca el original local antes de descargar las fotos', () => {

@@ -13,8 +13,8 @@ import { escuchar } from './rtdb-lectura.js?v=2027-01-01v2';
 import { escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2027-01-01v1';
-import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2027-01-01v6';
-import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
+import { planFotosSeguridad } from './hallazgos-pdf-core.js?v=2027-01-02v1';
+import { cargarFotosPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2027-01-02v1';
 import { textoSeguridadWa } from './reportes-wa.js?v=2027-01-01v3';
 import { ordenarHallazgos, edadDias } from './hallazgos-orden.js?v=2026-12-31h3';
 
@@ -74,10 +74,12 @@ function extraerFotos(rep) {
   for (const a of adj) {
     if (!a || typeof a !== 'object') continue;
     if (String(a.tipo || '').toLowerCase() === 'video') continue;
-    const u = a.thumbUrl || a.url || '';
-    if (/^(https?:|data:image\/)/i.test(u)) urls.push({ thumb: u, full: a.url || u });
+    // Solo URLs remotas (Cloudinary/Storage); un Base64 antiguo o un adjunto pendiente no se usa
+    const full = /^https:\/\//i.test(String(a.url || '')) ? a.url : '';
+    const u = /^https:\/\//i.test(String(a.thumbUrl || '')) ? a.thumbUrl : full;
+    if (u) urls.push({ thumb: u, full: full || u });
   }
-  if (!urls.length && rep.foto && /^(https?:|data:image\/)/i.test(rep.foto)) {
+  if (!urls.length && rep.foto && /^https:\/\//i.test(rep.foto)) {
     urls.push({ thumb: rep.foto, full: rep.foto });
   }
   return urls;

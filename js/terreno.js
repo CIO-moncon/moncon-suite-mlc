@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2027-01-01v3';
+} from './terreno-sync.js?v=2027-01-02v2';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-30v1';
 
@@ -767,7 +767,8 @@ function statusBadgeHtml(rep) {
 }
 
 async function renderQueue() {
-  const reports = await listReports();
+  // La cola de fotos pendientes de la web (hallazgos.html) comparte IndexedDB; no es un reporte de Terreno
+  const reports = (await listReports()).filter((r) => r.origen !== 'web_hallazgos');
   updateStorageBar(reports);
   const pendingCount = reports.filter((r) => r.status === 'offline' || r.status === 'error' || r.status === 'syncing').length;
 

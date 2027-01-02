@@ -108,7 +108,8 @@ const r = await page.evaluate(async ({ vDb, vSync, vMedia }) => {
     bytes1: e1 ? new TextEncoder().encode(JSON.stringify(e1.valor)).length : -1, locales1: loc1.length,
     ok2, adj2: e2 ? resumen(e2.valor) : [], foto2: e2 ? (e2.valor.foto || '').slice(0, 23) : null, orig2: rep2 && rep2.originalesLocales,
     subidos, parche: parche ? parche.valor : null, orig2b: rep2b && rep2b.originalesLocales, locales2: loc2.length,
-    medida: { kb: Math.round(p.blob.size / 102.4) / 10, ancho: dim.width, alto: dim.height, original: Math.round(real.size / 1024) }
+    medida: { kb: Math.round(p.blob.size / 102.4) / 10, ancho: dim.width, alto: dim.height, original: Math.round(real.size / 1024) },
+    conBase64: escrituras().filter((e) => /data:image|;base64,/.test(JSON.stringify(e.valor || null))).map((e) => e.op + ' ' + e.path)
   };
 }, { vDb, vSync, vMedia });
 await nav.close(); srv.close();
@@ -119,17 +120,19 @@ const CLD = /^https:\/\/res\.cloudinary\.com\/bdxmtmit\//;
 if (!r.ok1 || r.status1 !== 'sent') fallas.push('1: el reporte no quedó enviado');
 if (r.adj1.length !== 2) fallas.push(`1: se esperaban 2 adjuntos, hay ${r.adj1.length}`);
 const [f1, v1] = r.adj1;
-if (!f1 || !CLD.test(f1.url) || f1.thumbUrl !== f1.url || f1.local) fallas.push('1: la foto no quedó con la secure_url de Cloudinary');
+const W400 = /^https:\/\/res\.cloudinary\.com\/bdxmtmit\/image\/upload\/w_400,c_limit,q_auto,f_auto\//;
+if (!f1 || !CLD.test(f1.url) || !W400.test(f1.thumbUrl || '') || f1.thumbUrl.replace('w_400,c_limit,q_auto,f_auto/', '') !== f1.url || f1.local) fallas.push('1: la foto no quedó con la secure_url de Cloudinary y su miniatura w_400 por URL');
 if (!v1 || !/\/video\/upload\/.+\.mp4$/.test(v1.url) || !/\/video\/upload\/so_0,w_400,c_limit,q_auto\/.+\.jpg$/.test(v1.thumbUrl || '')) fallas.push('1: el video no quedó con su URL y portada de Cloudinary');
-if (!CLD.test(r.foto1 || '')) fallas.push('1: la portada del hallazgo no es https de Cloudinary');
+if (!W400.test(r.foto1 || '')) fallas.push('1: la portada del hallazgo no es la miniatura w_400 de Cloudinary');
 if (r.bytes1 > 4096 || /data:/.test(JSON.stringify(r.adj1))) fallas.push(`1: el registro RTDB pesa ${r.bytes1} B o lleva Base64`);
 if (r.locales1 !== 0) fallas.push('1: la copia local no se liberó tras subir a la nube');
 const reales = subidas.filter((s) => !s.caido);
 if (!subidas.length || subidas.some((s) => s.preset !== 'moncon-terreno' || s.folder !== 'cpf_terreno_hallazgos' || s.publicId !== null || s.apiKey !== null)) fallas.push('campos de subida: preset/carpeta mal o se envió public_id/api_key');
 if (!reales.some((s) => s.url.endsWith('/video/upload')) || !reales.some((s) => s.url.endsWith('/image/upload'))) fallas.push('no se usaron los endpoints image y video');
-if (!r.ok2 || r.adj2.length !== 1 || !r.adj2[0].local || r.adj2[0].largo > 30 * 1024 || r.foto2 !== 'data:image/jpeg;base64,' || r.orig2 !== 1) fallas.push('2: con Cloudinary caído no quedó miniatura ≤ 30 KB + original local');
+if (!r.ok2 || r.adj2.length !== 1 || !r.adj2[0].local || r.adj2[0].largo !== 0 || r.foto2 !== '' || r.orig2 !== 1) fallas.push('2: con Cloudinary caído no quedó el adjunto pendiente (sin URL ni Base64) + original local');
 const pa = r.parche || {};
-if (r.subidos !== 1 || !CLD.test(pa['adjuntos/0/url'] || '') || pa['adjuntos/0/thumbUrl'] !== pa['adjuntos/0/url'] || pa.foto !== pa['adjuntos/0/url'] || pa['adjuntos/0/originalLocal'] !== null) fallas.push('2: el original pendiente no se subió ni se parchó url/thumbUrl/foto');
+if (r.subidos !== 1 || !CLD.test(pa['adjuntos/0/url'] || '') || !W400.test(pa['adjuntos/0/thumbUrl'] || '') || pa.foto !== pa['adjuntos/0/thumbUrl'] || pa['adjuntos/0/originalLocal'] !== null || pa['adjuntos/0/pendiente'] !== null) fallas.push('2: el original pendiente no se subió ni se parchó url/thumbUrl/foto');
+for (const e of r.conBase64 || []) fallas.push('escritura con Base64: ' + e);
 if (r.orig2b !== 0 || r.locales2 !== 0) fallas.push('2: la copia local del original no se borró tras subirla');
 if (Math.max(r.medida.ancho, r.medida.alto) !== 1024) fallas.push(`3: la foto comprimida mide ${r.medida.ancho}×${r.medida.alto} (esperado lado mayor 1024)`);
 if (errores.length) fallas.push('errores de página: ' + errores.join(' | '));

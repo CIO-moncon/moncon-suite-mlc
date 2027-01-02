@@ -5,7 +5,7 @@
 // video, el original sigue en IndexedDB (moncon_terreno_v1) y se muestra ese;
 // si no, se queda la miniatura. Se carga solo cuando hay adjuntos así.
 // ============================================================================
-import { esOriginalLocal, srcVistaCompleta } from './terreno-media-core.js?v=2026-12-30v2';
+import { esOriginalLocal, srcVistaCompleta } from './terreno-media-core.js?v=2027-01-02v1';
 
 const urls = new Map();
 
@@ -50,9 +50,11 @@ export async function mejorarVistaConOriginales(raiz) {
       if (img) v.poster = img.getAttribute('src') || '';
       el.replaceWith(v);
     } else {
-      el.setAttribute('href', url);
+      if (el.tagName === 'A') el.setAttribute('href', url);
       const img = el.querySelector('img');
-      if (img) img.src = url;
+      if (img) { img.src = url; img.classList.remove('hidden'); }
+      const txt = el.querySelector('[data-pendiente-txt]');
+      if (txt) txt.remove();
     }
   }
   return n;
