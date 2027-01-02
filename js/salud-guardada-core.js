@@ -153,6 +153,23 @@ export function planGuardadoSalud(mh, salud, previo, { ahora = Date.now(), habil
 }
 
 /**
+ * Historial leído de la copia local (puede tener horas) completado con «actual»:
+ * si «actual» se calculó hoy (día de Chile), hoy ya tiene punto en la base, porque
+ * los dos update() van juntos. Así una copia de ayer no provoca reescribir el día.
+ * @param {Record<string, any>|null|undefined} historial @param {any} actual @param {number} [ahora]
+ * @returns {Record<string, any>}
+ */
+export function historialConActual(historial, actual, ahora = Date.now()) {
+  const h = historial && typeof historial === 'object' ? { ...historial } : {};
+  if (!actual || typeof actual !== 'object' || !Number.isFinite(Number(actual.calculadoEn))) return h;
+  const dia = hoySantiagoISO(new Date(Number(actual.calculadoEn)));
+  if (dia !== hoySantiagoISO(new Date(ahora)) || puntoValido(h[dia])) return h;
+  if (!Number.isFinite(Number(actual.indice)) || typeof actual.banda !== 'string') return h;
+  h[dia] = { indice: Number(actual.indice), banda: actual.banda };
+  return h;
+}
+
+/**
  * Aplica un plan (lo mismo que se escribió) sobre lo que la página tiene en memoria.
  * @param {any} previo @param {{actual: any, historial: Record<string, any>}} plan
  */

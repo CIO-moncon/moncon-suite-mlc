@@ -38,7 +38,7 @@ import {
   unirHistorialOm,
   sincronizarPorEquipo,
   sincronizarPlano
-} from './rtdb-lectura.js?v=2027-01-01v2';
+} from './rtdb-lectura.js?v=2027-01-02v1';
 import {
   agregadoHistorialValido,
   ultimoInformeDeMh,

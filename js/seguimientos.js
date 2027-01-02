@@ -18,7 +18,7 @@ import { urlModulo } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, update, get, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
-import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LECTURA, sincronizarPorEquipo } from './rtdb-lectura.js?v=2027-01-01v2';
+import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LECTURA, sincronizarPorEquipo } from './rtdb-lectura.js?v=2027-01-02v1';
 import { escapeHtml as esc, debounce } from './utils.js?v=2026-12-22f';
 import * as S from './seguimientos-core.js?v=2027-01-01av1';
 import { candidatosTag, candidatosAceite, candidatosDynamox } from './seguimientos-sugerencias-core.js?v=2027-01-01a';

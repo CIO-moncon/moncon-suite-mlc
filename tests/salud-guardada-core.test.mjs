@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planGuardadoSalud, aplicarPlanSalud, resumenSaludActual, serieSalud, eventosCambioSalud,
-  rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, textoTendenciaSalud, DIAS_HISTORIAL_SALUD, MAX_DESCUENTOS_GUARDADOS
+  rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, textoTendenciaSalud, DIAS_HISTORIAL_SALUD, MAX_DESCUENTOS_GUARDADOS,
+  historialConActual
 } from '../js/salud-guardada-core.js';
 import { SALUD_GUARDADA } from '../js/salud-guardada-config.js';
 import { construirLineaTiempoEquipo, FUENTES_LINEA } from '../js/linea-tiempo-core.js';
@@ -131,4 +132,23 @@ test('línea de tiempo: cambio de banda o salto ≥ 10 puntos son eventos; cambi
 test('resumenSaludActual: null sin índice', () => {
   assert.equal(resumenSaludActual(null), null);
   assert.equal(resumenSaludActual({ score: 100, banda: 'SALUDABLE', factores: [] }).descuentos.length, 0);
+});
+
+test('historialConActual: copia local de ayer + «actual» de hoy = hoy ya guardado (no reescribe el día)', () => {
+  const ayer = { '2026-12-31': { indice: 80, banda: 'PRECAUCION' } };
+  const actual = { indice: 78, banda: 'PRECAUCION', descuentos: [], version: 2, calculadoEn: AHORA - 60 * 60 * 1000 };
+  const h = historialConActual(ayer, actual, AHORA);
+  assert.deepEqual(h['2027-01-01'], { indice: 78, banda: 'PRECAUCION' });
+  assert.deepEqual(ayer, { '2026-12-31': { indice: 80, banda: 'PRECAUCION' } }, 'no muta la copia');
+  // «actual» de otro día: no inventa punto de hoy; un punto de hoy ya presente no se pisa.
+  assert.equal(historialConActual(ayer, { ...actual, calculadoEn: AHORA - 2 * 86400000 }, AHORA)['2027-01-01'], undefined);
+  const conHoy = { '2027-01-01': { indice: 90, banda: 'SALUDABLE' } };
+  assert.deepEqual(historialConActual(conHoy, actual, AHORA), conHoy);
+  assert.deepEqual(historialConActual(null, null, AHORA), {});
+  // Con el día completado, el plan no vuelve a escribir lo mismo.
+  const salud = { score: 78, banda: 'PRECAUCION', factores: [] };
+  const act = resumenSaludActual(salud, { ahora: AHORA - 60 * 60 * 1000 });
+  const op = { ahora: AHORA, habilitado: true };
+  assert.equal(planGuardadoSalud('MH2704', salud, { actual: act, historial: historialConActual(ayer, act, AHORA) }, op), null);
+  assert.ok(planGuardadoSalud('MH2704', salud, { actual: act, historial: ayer }, op), 'sin completar, la copia vieja haría reescribir el día');
 });

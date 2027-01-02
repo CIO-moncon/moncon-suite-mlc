@@ -4,7 +4,7 @@
 // ============================================================================
 
     import { db, ref, onValue, set, remove, update, auth, get, query, limitToLast } from './firebase-config.js';
-    import { escuchar } from './rtdb-lectura.js?v=2027-01-01v2';
+    import { escuchar } from './rtdb-lectura.js?v=2027-01-02v1';
     import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
     let profiles = {};

@@ -31,7 +31,7 @@ import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { calcularSemanaPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 import { urlModulo } from './enlaces-equipo-core.js?v=2027-01-01v2';
-import { eventosCambioSalud } from './salud-guardada-core.js?v=2027-01-01v2';
+import { eventosCambioSalud } from './salud-guardada-core.js?v=2027-01-02v1';
 
 /** Fuentes en el orden de los filtros (y desempate dentro del mismo día). */
 export const FUENTES_LINEA = Object.freeze([

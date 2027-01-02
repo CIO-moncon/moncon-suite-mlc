@@ -25,7 +25,7 @@ import {
   marcaMaximaResumen,
   PAUSA_OCULTA_MS,
   crearLectorCompartido
-} from './rtdb-lectura-core.js?v=2027-01-01v1';
+} from './rtdb-lectura-core.js?v=2027-01-02v1';
 import {
   TTL_SYNC,
   ejecutarSincronizacion
@@ -36,7 +36,7 @@ export function consultaClavesMh(ruta) {
   return query(ref(db, ruta), orderByKey(), startAt(RANGO_CLAVES_MH.desde), endAt(RANGO_CLAVES_MH.hasta));
 }
 
-export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2027-01-01v1';
+export { TTL_LECTURA, RANGO_CLAVES_MH, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, unirHistorialOm } from './rtdb-lectura-core.js?v=2027-01-02v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 

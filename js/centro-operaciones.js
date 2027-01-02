@@ -7,7 +7,7 @@
 import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, get, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2027-01-01v2';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2027-01-02v1';
 import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v2';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { cicloEstandarDias, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
@@ -19,11 +19,11 @@ import { chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { analizarConPancha, getMensajeFalloTotal } from './pancha-router.js?v=2026-12-30v2';
 import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especialistas.js?v=2026-12-30v2';
 import { textoPorQueSalud, fechaClSalud } from './salud-activo-core.js?v=2027-01-01v5';
-import { leerInstantanea } from './cache-local.js?v=2026-12-22j';
+import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoGrupo } from './grupo-mediana-core.js?v=2027-01-01v1';
-import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v3';
+import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-02v1';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
-import { planGuardadoSalud, aplicarPlanSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA, DIAS_LECTURA_HISTORIAL, MAX_RECORTE_POR_ESCRITURA } from './salud-guardada-core.js?v=2027-01-01v2';
+import { planGuardadoSalud, aplicarPlanSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA, DIAS_LECTURA_HISTORIAL, MAX_RECORTE_POR_ESCRITURA, historialConActual } from './salud-guardada-core.js?v=2027-01-02v1';
 // Consultas por llave acotadas del historial (firebase-config no las reexporta; misma versión que rtdb-lectura).
 import { orderByKey, endBefore, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v3';
@@ -2112,6 +2112,12 @@ function renderSaludPorQue(salud) {
 const NODE_RESUMEN_SALUD = COL.equiposResumen || 'equipos_resumen_v1';
 const NODE_HISTORIAL_SALUD = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
 
+// Historial por equipo con la copia local de rtdb-lectura (leerConCache, TTL_LECTURA.saludHistorial):
+// la misma consulta acotada (orderByKey + limitToLast(90)), pero solo vuelve a la red cuando la
+// copia venció o se pidió «Actualizar ahora». «actual» (~150 B) se lee siempre de la red: sin ella
+// (p. ej. sin conexión) ok=false y no se escribe, igual que antes.
+const claveCopiaHistorialSalud = (mh) => `rtdb_salud_historial_${mh}`;
+
 /** @returns {Promise<{ok: boolean, valor: {actual: any, historial: Record<string, any>}|null}>} */
 async function leerSaludGuardada(mh) {
   const rA = rutaSaludEquipo(mh, NODE_RESUMEN_SALUD);
@@ -2120,9 +2126,16 @@ async function leerSaludGuardada(mh) {
   try {
     const [a, h] = await Promise.all([
       get(ref(db, `${rA}/actual`)),
-      get(query(ref(db, rH), orderByKey(), limitToLast(DIAS_LECTURA_HISTORIAL)))
+      leerConCache({
+        clave: claveCopiaHistorialSalud(mh),
+        consulta: query(ref(db, rH), orderByKey(), limitToLast(DIAS_LECTURA_HISTORIAL)),
+        ttlMs: TTL_LECTURA.saludHistorial,
+        alRecibir: () => {}
+      })
     ]);
-    return { ok: true, valor: { actual: a.val() || null, historial: h.val() || {} } };
+    if (h === null) return { ok: false, valor: null };
+    const actual = a.val() || null;
+    return { ok: true, valor: { actual, historial: historialConActual(h, actual) } };
   } catch (e) {
     return { ok: false, valor: null };
   }
@@ -2153,8 +2166,11 @@ async function guardarSaludDelDia(mh) {
     if (!plan) return;
     await update(ref(db, plan.rutaHistorial), plan.historial);
     await update(ref(db, plan.rutaActual), { actual: plan.actual });
+    const guardada = aplicarPlanSalud(d.saludGuardada, plan);
+    // La copia local del historial queda igual a lo escrito (sin esperar a que venza).
+    guardarInstantanea(claveCopiaHistorialSalud(mh), guardada.historial).catch(() => {});
     if (currentData !== d) return;
-    d.saludGuardada = aplicarPlanSalud(d.saludGuardada, plan);
+    d.saludGuardada = guardada;
     renderTendenciaSalud();
     reconstruirTimeline(false);
   } catch (e) {

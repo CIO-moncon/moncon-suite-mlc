@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2027-01-01v2';
+import { ESTADO_HALLAZGO_ACTIVO, leerConCache, TTL_LECTURA, escuchar } from './rtdb-lectura.js?v=2027-01-02v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2027-01-01v1';

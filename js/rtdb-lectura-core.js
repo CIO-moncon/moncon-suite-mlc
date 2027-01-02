@@ -16,7 +16,8 @@ export const TTL_LECTURA = Object.freeze({
   resumenCompleto: 24 * 60 * 60 * 1000,     // equipos_resumen_v1: relectura completa 1 vez al día
   portalVentanas: 10 * 60 * 1000,           // portal: ventanas de SAP e informes (antes en vivo en cada visita)
   ciclosVentanaCompleta: 6 * 60 * 60 * 1000, // ciclos_registros_v2: relectura completa de la ventana; entre medio sólo cambios
-  sapVentanaCompleta: 6 * 60 * 60 * 1000     // sap_ordenes_v2: igual que Ciclos (últimas 600 por clave)
+  sapVentanaCompleta: 6 * 60 * 60 * 1000,    // sap_ordenes_v2: igual que Ciclos (últimas 600 por clave)
+  saludHistorial: 6 * 60 * 60 * 1000         // saludHistorial/{MH} (últimos 90 días, ~4 KB): cambia a lo más 1 vez al día
 });
 
 /**
