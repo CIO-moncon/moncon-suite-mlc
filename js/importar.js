@@ -13,7 +13,7 @@ import { ensureXLSX } from './vendor-loader.js?v=2026-12-30v1';
 import { detectarTipoExcel, resumirContenidoLibro, MODULOS_IMPORTACION } from './importar-detector.js?v=2026-12-28c';
 import { leerCola, agregarACola, vaciarCola, quitarDeCola } from './importar-cola.js?v=2026-12-28f';
 import { ejecutarDeshacerConConfirmacion } from './import-ui.js?v=2026-12-30v2';
-import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2027-01-01v1';
+import { esCsvDynamox, agregarCsvTendencias } from './importar-tendencias.js?v=2027-01-01v2';
 import { extraerMhDeNombreArchivo } from './import-actualizacion-core.js?v=2026-12-30v1';
 import { db, ref, query, orderByChild, equalTo, limitToLast, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';

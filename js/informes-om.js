@@ -10,7 +10,7 @@
 import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
-import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
+import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2027-01-01v1';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2027-01-01v3';

@@ -10,11 +10,11 @@
 // Solo lectura: este módulo nunca escribe en la base.
 // ============================================================================
 
-import { db, ref, get, onValue, query, orderByChild, startAt, endAt } from './firebase-config.js';
+import { db, auth, ref, get, onValue, query, orderByChild, startAt, endAt } from './firebase-config.js';
 // orderByKey sale del mismo módulo del SDK que usa firebase-config.js (misma URL =
 // misma instancia). Se importa aquí para no tocar firebase-config.js, que no lleva ?v=
 // y podría quedar viejo en caché.
-import { orderByKey } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { orderByKey, startAfter } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { leerInstantanea, guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { CONFIG_PLANTA, tenantPath } from './config-planta.js?v=2026-12-30v2';
 import {
@@ -26,6 +26,10 @@ import {
   PAUSA_OCULTA_MS,
   crearLectorCompartido
 } from './rtdb-lectura-core.js?v=2026-12-30v1';
+import {
+  TTL_SYNC,
+  ejecutarSincronizacion
+} from './rtdb-sync-core.js?v=2027-01-01v1';
 
 /** query() con solo las claves de equipo MH de un nodo por equipo (sin _ruf_rul ni internas). */
 export function consultaClavesMh(ruta) {
@@ -367,5 +371,71 @@ export async function refrescarActivo(ruta, mh) {
     guardarInstantanea(`rtdb_${ruta}`, raw).catch(() => {});
   } catch (err) {
     console.warn('No se pudo refrescar el activo', mh, err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Copia local con sincronización incremental (ahorro de descargas RTDB)
+// ---------------------------------------------------------------------------
+// Historiales grandes que solo crecen: la primera vez (y 1 vez por semana) se leen
+// completos; entre medio solo se piden las claves o fechas nuevas. La copia lleva el
+// uid y la versión del formato (rtdb-sync-core.js): la de otro usuario no se usa.
+// Si IndexedDB falla (modo privado), cache-local.js guarda en memoria y todo sigue
+// igual que antes (lectura completa en cada carga).
+const syncEnVuelo = new Map();
+const uidActual = () => { try { return (auth && auth.currentUser && auth.currentUser.uid) || ''; } catch (_) { return ''; } };
+
+async function leerCopiaSync(clave) {
+  try { const c = await leerInstantanea(clave); return c ? c.valor : null; } catch (_) { return null; }
+}
+
+/**
+ * Nodo por equipo ({MH}/{clave de registro}), p. ej. moncon_mediciones_tag_v1.
+ * Incremental: por cada MH, solo las claves posteriores a la última que hay en la copia
+ * (las llaves IMP_{MH}_{fecha}_… ordenan por fecha). Ediciones y borrados de registros
+ * ya copiados llegan con la lectura completa semanal.
+ * @param {{ clave: string, ruta: string, ttlMs?: number, ttlCompletoMs?: number, mhsExtra?: () => Promise<string[]>|string[], alRecibir: (valor: object, info: object) => void, alError?: (err: any) => void }} o
+ */
+export function sincronizarPorEquipo(o) {
+  return sincronizarCopia({ ...o, modo: 'equipo' });
+}
+
+/**
+ * Nodo plano con un campo de fecha indexado (.indexOn), p. ej. dynamox_lecturas_v2 / fechaIso.
+ * Incremental: orderByChild(campo).startAt(marca): los registros del último día se vuelven
+ * a pedir (pueden haberse reimportado) y los nuevos se agregan.
+ */
+export function sincronizarPlano(o) {
+  return sincronizarCopia({ ...o, modo: 'plano' });
+}
+
+function sincronizarCopia(o) {
+  const previa = syncEnVuelo.get(o.clave);
+  if (previa) return previa.then((v) => { try { o.alRecibir(v || {}, { fuente: 'memoria' }); } catch (e) { console.warn(e); } return v; });
+  const p = ejecutarSync(o).finally(() => { setTimeout(() => syncEnVuelo.delete(o.clave), 0); });
+  syncEnVuelo.set(o.clave, p);
+  return p;
+}
+
+async function ejecutarSync({ modo, clave, ruta, campo = 'fechaIso', ttlMs = TTL_SYNC.incremental, ttlCompletoMs = TTL_SYNC.completo, mhsExtra, alRecibir, alError }) {
+  const avisar = (v, info) => { try { alRecibir(v, info); } catch (e) { console.warn(e); } };
+  try {
+    const r = await ejecutarSincronizacion({
+      leerCopia: () => leerCopiaSync(clave),
+      guardarCopia: (c) => guardarInstantanea(clave, c),
+      leerCompleto: async () => (await get(modo === 'equipo' ? consultaClavesMh(ruta) : ref(db, ruta))).val() || {},
+      leerDeltaEquipo: async (mh, desde) => {
+        const r0 = ref(db, `${ruta}/${mh}`);
+        return (await get(desde ? query(r0, orderByKey(), startAfter(desde)) : r0)).val();
+      },
+      leerDeltaPlano: async (marca) => (await get(marca ? query(ref(db, ruta), orderByChild(campo), startAt(marca)) : ref(db, ruta))).val() || {},
+      mhsExtra,
+      avisar
+    }, { modo, campo, uid: uidActual(), forzar: forzarRed, ttlMs, ttlCompletoMs });
+    if (r.error && typeof alError === 'function') alError(r.error);
+    return r.mapa;
+  } catch (err) {
+    if (typeof alError === 'function') alError(err);
+    return null;
   }
 }

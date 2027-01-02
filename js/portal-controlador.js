@@ -35,8 +35,10 @@ import {
   TTL_LECTURA,
   ESTADO_HALLAZGO_ACTIVO,
   fusionarHallazgos,
-  unirHistorialOm
-} from './rtdb-lectura.js?v=2026-12-30v2';
+  unirHistorialOm,
+  sincronizarPorEquipo,
+  sincronizarPlano
+} from './rtdb-lectura.js?v=2027-01-01v1';
 import {
   agregadoHistorialValido,
   ultimoInformeDeMh,
@@ -114,14 +116,15 @@ async function leerNodosSaludMensual() {
   const leer = (clave, consulta, ttlMs) => leerConCache({ clave, consulta, ttlMs, alRecibir: () => {}, alError: () => {} }).then((v) => v || {}).catch(() => ({}));
   const fichas = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
   const [medicionesTag, aceite, aceiteV2, detenciones, predictivos, seguimientos, intervenciones, dynamoxLecturas, informes] = await Promise.all([
-    leer('rtdb_mediciones_tag_grupo', consultaClavesMh(COL.medicionesTag || 'moncon_mediciones_tag_v1'), TTL_LECTURA.historialCompleto),
+    sincronizarPorEquipo({ clave: 'rtdb_tag_sync_v1', ruta: COL.medicionesTag || 'moncon_mediciones_tag_v1', alRecibir: () => {} }).then((v) => v || {}).catch(() => ({})),
     leer('rtdb_aceite_historico_v1', ref(db, COL.analisisAceite || 'moncon_analisis_aceite_v1'), 15 * 60 * 1000),
     leer('rtdb_aceite_muestras_v2_salud', ref(db, COL.aceiteMuestrasV2 || 'aceite_muestras_v2'), 15 * 60 * 1000),
     leer('rtdb_paradas_detenciones', ref(db, `${COL.paradasPlanta || 'moncon_paradas_v1'}/detenciones`), 10 * 60 * 1000),
     leer('rtdb_predictivos_paradas', ref(db, 'resultados_predictivos_v1'), 15 * 60 * 1000),
     leer('rtdb_seguimientos_salud', ref(db, `${fichas}/seguimientos`), 10 * 60 * 1000),
     leer('rtdb_intervenciones_salud', ref(db, `${fichas}/intervenciones`), 15 * 60 * 1000),
-    leer('rtdb_dynamox_lecturas_salud', ref(db, COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2'), 15 * 60 * 1000),
+    // Lecturas Dynamox: copia local incremental por fechaIso (índice publicado); completa 1 vez por semana.
+    sincronizarPlano({ clave: 'rtdb_dynamox_lecturas_sync_v1', ruta: COL.dynamoxLecturasV2 || 'dynamox_lecturas_v2', campo: 'fechaIso', alRecibir: () => {} }).then((v) => v || {}).catch(() => ({})),
     leer('rtdb_historial_informes', ref(db, COL.historialInformes || 'historial_informes'), TTL_LECTURA.historialCompleto)
   ]);
   return { medicionesTag, aceite, aceiteV2, detenciones, predictivos, seguimientos, intervenciones, dynamoxLecturas, informes };

@@ -55,6 +55,7 @@
     "js/portal-heatmap-core.js",
     "js/presentacion-semanal-core.js",
     "js/rtdb-lectura-core.js",
+    "js/rtdb-sync-core.js",
     "js/sap-upsert-core.js",
     "js/tribologia-core.js",
     "js/decision-rul.js",

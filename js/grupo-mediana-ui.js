@@ -8,7 +8,7 @@
 // el veredicto ni los avisos A1/A2 de la página. Sin grupo válido no muestra nada.
 // ============================================================================
 
-import { leerConCache, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
+import { sincronizarPorEquipo } from './rtdb-lectura.js?v=2027-01-01v1';
 import {
   prepararEquipo,
   evaluarEquipoContraGrupo,
@@ -41,10 +41,12 @@ export function crearAvisoGrupo({ contenedor, ruta, getActivos }) {
 
   function cargarNodo() {
     if (!carga) {
-      carga = leerConCache({
-        clave: 'rtdb_mediciones_tag_grupo',
-        consulta: consultaClavesMh(ruta),
-        ttlMs: TTL_LECTURA.historialCompleto,
+      // Copia local con sincronización incremental (solo registros nuevos por MH;
+      // lectura completa 1 vez por semana). Misma copia que el portal y Seguimientos.
+      carga = sincronizarPorEquipo({
+        clave: 'rtdb_tag_sync_v1',
+        ruta,
+        mhsExtra: () => Object.keys((getActivos && getActivos()) || {}),
         alRecibir: (val) => { nodo = val || {}; },
         alError: () => { carga = null; }
       });

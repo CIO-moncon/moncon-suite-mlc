@@ -24,7 +24,7 @@ import {
   textoResumenImportacion
 } from './import-incremental.js?v=2026-12-30v2';
 import { confirmarVistaPreviaIncremental } from './import-ui.js?v=2026-12-30v2';
-import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
+import { leerConCache, TTL_LECTURA } from './rtdb-lectura.js?v=2027-01-01v1';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
 import { parsearTextoInformeAceite } from './aceite-ocr.js?v=2026-12-18a';
 import { leerTextoPdf, extraerValoresDeTexto } from './aceite-pdf.js?v=2026-12-30v1';

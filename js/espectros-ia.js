@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { db, auth, ref, onValue, update } from './firebase-config.js';
-import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2026-12-30v2';
+import { escucharActivosCriticos, refrescarActivo } from './rtdb-lectura.js?v=2027-01-01v1';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2027-01-01v1';
