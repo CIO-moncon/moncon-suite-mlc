@@ -145,6 +145,8 @@ jobs:
         run: node tests/e2e/salud-activo.mjs
       - name: Navegación por equipo (Centro 360° → «¿Por qué este puntaje?» → cada módulo filtrado por ?mh= → «Quitar filtro» con URL limpia; menú «Ir a…»; 390 px, claro/oscuro, axe, sin escrituras)
         run: node tests/e2e/enlaces-equipo.mjs
+      - name: Línea de tiempo del equipo en el Centro 360° (todas las fuentes con enlace, orden, hito local, filtros por fuente y rango, «Ver 40 más», enlace que abre el módulo filtrado; 390 px, claro/oscuro, axe, sin escrituras)
+        run: node tests/e2e/linea-tiempo.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.
