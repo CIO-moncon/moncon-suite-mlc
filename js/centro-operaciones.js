@@ -2149,7 +2149,7 @@ async function guardarSaludDelDia(mh) {
   try {
     const rH = rutaHistorialSalud(mh, NODE_HISTORIAL_SALUD);
     const v = await get(query(ref(db, rH), orderByKey(), endBefore(corteHistorialSalud(op.ahora)), limitToFirst(MAX_RECORTE_POR_ESCRITURA)));
-    const plan = planGuardadoSalud(mh, d.salud, { ...(d.saludGuardada || {}), viejos: Object.keys(v.val() || {}) }, op);
+    const plan = planGuardadoSalud(mh, d.salud, { ...d.saludGuardada, viejos: Object.keys(v.val() || {}) }, op);
     if (!plan) return;
     await update(ref(db, plan.rutaHistorial), plan.historial);
     await update(ref(db, plan.rutaActual), { actual: plan.actual });

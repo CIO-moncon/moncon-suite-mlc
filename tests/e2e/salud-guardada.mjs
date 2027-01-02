@@ -41,7 +41,7 @@ const historial = { [VIEJO]: { indice: 95, banda: 'SALUDABLE' } };
 for (let n = 120; n >= 2; n--) historial[diaCl(n)] = n > 40 ? { indice: 95, banda: 'SALUDABLE' } : (n > 20 ? { indice: 88, banda: 'PRECAUCION' } : { indice: 70, banda: 'ALERTA' });
 const DATOS = datosSalud();
 DATOS.equipos_resumen_v1 = { MH2704: { mh: 'MH2704', area: 'AREA 52', salud: { actual: { indice: 70, banda: 'ALERTA', descuentos: [], version: 2, calculadoEn: Date.now() - 2 * DIA } } } };
-DATOS.moncon_fichas_equipo_v1 = { ...(DATOS.moncon_fichas_equipo_v1 || {}) };
+DATOS.moncon_fichas_equipo_v1 = { ...DATOS.moncon_fichas_equipo_v1 };
 DATOS.moncon_fichas_equipo_v1.saludHistorial = { MH2704: historial };
 
 const srv = http.createServer((req, res) => {
