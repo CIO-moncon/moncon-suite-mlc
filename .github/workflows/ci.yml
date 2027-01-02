@@ -149,6 +149,8 @@ jobs:
         run: node tests/e2e/linea-tiempo.mjs
       - name: Índice de salud guardado en el Centro 360° (tendencia 30/90 d, cambios de banda en la línea de tiempo, «Sin historial aún»; interruptor apagado = sin escrituras; encendido = un update() en equipos_resumen_v1/{MH}/salud con recorte a 400 días e idempotente; Firebase falso, 390 px claro/oscuro, axe)
         run: node tests/e2e/salud-guardada.mjs
+      - name: Presupuesto de descargas RTDB por página (fría, tibia, vencida y sin red; datos de volumen planta; ver AGENTS.md)
+        run: node tests/e2e/bytes-rtdb.mjs
 
   # Mide la velocidad de carga en celular (Lighthouse CI, Apache-2.0) en cada push.
   # Por ahora solo avisa: junta una línea base antes de bloquear el CI.

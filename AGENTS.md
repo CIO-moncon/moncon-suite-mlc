@@ -152,6 +152,25 @@ Reglas de uso:
 - Regla en `js/grupo-mediana-core.js` (pura, `PARAMETROS_GRUPO`): grupo = familia (`clasificarFamiliaEquipo`) + configuración de poleas de la última medición + mismo punto y dirección; pares = medición más cercana de cada otro equipo en ±21 d; ≥5 puntos contando el evaluado; MAD/mediana ≤ 0,15; marca solo si el valor es > 1,0 mm/s **y** > 1,75× la mediana de los demás (validado con datos reales: 0,55 % de marcas falsas). Los puntos se leen con `seriesTodosLosPuntosTag` de `mediciones-tag-graficos-core.js` (misma lectura que el gráfico, una pasada por equipo).
 - `js/grupo-mediana-ui.js` pinta `#mtGrupoAviso` (bajo el veredicto) y la sección «Fuera de su grupo (informativo)» del PDF de la página. Lee todo `moncon_mediciones_tag_v1` en **solo lectura** con `leerConCache` (copia de 6 h) y prepara los pares en pausas cortas. No es una alarma: no cambia el estado, el veredicto ni los avisos A1/A2. Sin grupo válido o sin punto marcado no muestra nada. Prueba: `tests/e2e/fuera-grupo.mjs`.
 
+## Presupuesto de bytes RTDB (cuota gratis: 360 MB/día de descarga)
+
+- La RTDB cobra cada byte descargado (páginas, nightly, ronda de Pancha y respaldo). Meta: uso normal (10-15 usuarios por turno) bajo ~250 MB/día.
+- Historiales que solo crecen se leen con copia local incremental (`js/rtdb-sync-core.js` + `sincronizarPorEquipo` / `sincronizarPlano` en `rtdb-lectura.js`): completa 1 vez por semana por navegador (`TTL_SYNC.completo`), y cada 6 h solo lo nuevo. Mediciones TAG por MH con `orderByKey().startAfter(última clave)` (llaves `IMP_{MH}_{fecha}_…`); `dynamox_lecturas_v2` con `orderByChild('fechaIso').startAt(marca)` (índice publicado). La copia lleva uid y versión (`VERSION_COPIA_SYNC`): otro usuario o formato nuevo = lectura completa. Sin red se usa la copia; si IndexedDB falla se lee completo como antes. Ediciones y borrados de registros viejos llegan con la completa semanal.
+- Copias compartidas: `rtdb_tag_sync_v1` (Fuera de su grupo, informe mensual, sugerencias de Seguimientos) y `rtdb_dynamox_lecturas_sync_v1` (informe mensual). No abrir otra lectura completa de esos nodos: usar la copia.
+- Reabrir una escucha vuelve a bajar todo su resultado; una escucha abierta solo recibe cambios. Por eso `PAUSA_OCULTA_MS` es 30 min y las escuchas de uso ocasional se abren recién al usarlas (hallazgos del Reporte WhatsApp en Control SAP).
+- `tests/e2e/bytes-rtdb.mjs` (en CI) falla si una página pasa su presupuesto, en KB de RTDB con datos de volumen planta (`datos-volumen.mjs`):
+
+| Página | Fría (1.ª visita) | Tibia (recarga) | Vencida (copias vencidas) |
+|---|---|---|---|
+| Mediciones TAG (`?mh=`) | 17 000 | 100 | 150 |
+| Control SAP | 500 | 80 | 480 |
+| Portal (`index.html`) | 1 800 | 300 | 1 800 |
+| Hallazgos | 1 250 | 280 | 1 200 |
+| Seguimientos | 320 | 20 | 320 |
+| Centro 360° (`?mh=`) | 1 750 | 400 | 1 700 |
+
+- Si una página nueva lee un nodo grande, agrégala a `PRESUPUESTO` en la prueba. Subir un presupuesto requiere decir por qué en el commit.
+
 ## Forma de onda (Espectros IA › Diagnóstico numérico)
 
 - Lectores escritos desde la especificación en `js/forma-onda-lectores.js`: UFF/UNV dataset 58 (ASCII y 58b binario), CSV/TXT de alta frecuencia y WAV PCM. No copies código de pyuff ni vibro-formats (sin licencia clara).
