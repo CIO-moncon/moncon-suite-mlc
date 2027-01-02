@@ -149,7 +149,8 @@ test('PDF de Hallazgos con la vista filtrada por equipo (?mh=): solo ese MH y lo
   assert.match(corp.subtitle, / · Equipo MH2704$/);
   assert.ok(corp.meta.some((m) => m.label === 'Equipo' && m.value === 'MH2704'));
   const bol = prepararBoletinTremorHallazgos(solo, { hoy: '2026-12-30', sel });
-  assert.match(bol.subtitulo, /Equipo MH2704/);
+  assert.equal(bol.equipoTexto, 'MH2704', 'boletín: va en la línea de filtros');
+  assert.equal(prepararBoletinTremorHallazgos(lista, { hoy: '2026-12-30', sel: {} }).equipoTexto, '');
   const vis = prepararLaminasHallazgosVisual(solo, { hoy: '2026-12-30', sel });
   assert.match(vis.periodoPortada, /MH2704$/);
   assert.ok(!opcionesPdfHallazgos(lista, { hoy: '2026-12-30', sel: {} }).meta.some((m) => m.label === 'Equipo'), 'sin filtro, sin fila Equipo');

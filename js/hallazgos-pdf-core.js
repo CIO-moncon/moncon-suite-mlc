@@ -841,7 +841,7 @@ export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
 
   return {
     titulo: 'Registro de hallazgos',
-    subtitulo: `${plantaLabel} · ${pms.code} · ${periodoTexto}${textoEquipoSel(sel)}`,
+    subtitulo: `${plantaLabel} · ${pms.code} · ${periodoTexto}`,
     plantaLabel,
     plantaNombre: plantaCruda,
     organizacion,
@@ -853,6 +853,8 @@ export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
     fechaEmisionCL: fechaCL(hoy),
     estadoTexto,
     severidadTexto: sevs,
+    // Vista filtrada por equipo (?mh=): va en la línea de filtros del boletín.
+    equipoTexto: sel.mh ? String(sel.mh) : '',
     kpis: resumen.kpis,
     distribucionSev: resumen.distribucionSev,
     porArea: resumen.porArea,

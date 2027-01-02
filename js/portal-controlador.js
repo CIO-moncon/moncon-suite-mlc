@@ -67,7 +67,7 @@ if (btnMensual) {
     try {
       const [{ construirResumenMensual }, { generateCorporatePdf, subtituloPdf }] = await Promise.all([
         import('./informe-mensual.js?v=2027-01-01v6'),
-        import('./pdf-report.js?v=2026-12-31v2')
+        import('./pdf-report.js?v=2027-01-01v1')
       ]);
       if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Preparando el informe mensual: leyendo las fuentes del índice de salud…', { type: 'info' });
       // Índice de salud v2: mismas fuentes que el Centro 360° (solo lectura, al pedir el informe).

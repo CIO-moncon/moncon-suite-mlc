@@ -10,11 +10,11 @@ import { db, ref, onValue, set, update, get, query, orderByChild, equalTo } from
 import { cargarStorage } from './storage-diferido.js?v=2026-12-22a';
 import { consultaClavesMh, leerConCache, escuchar, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos } from './rtdb-lectura.js?v=2026-12-30v2';
 import { guardarInstantanea } from './cache-local.js?v=2026-12-22j';
-import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2026-12-31v2';
+import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoletinPdf } from './pdf-diferido.js?v=2027-01-01v1';
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2027-01-01v3';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v5';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v6';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';

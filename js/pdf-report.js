@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Descarga jsPDF bajo demanda al exportar (vendor-loader.js → window.jspdf.jsPDF).
 // Uso:
-//   import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-31v2';
+//   import { generateCorporatePdf } from './js/pdf-report.js?v=2027-01-01v1';
 //   const saved = await generateCorporatePdf({
 //     title, subtitle, fileName, reference, status: { text, tone },
 //     meta:     [{ label, value }],
@@ -27,7 +27,7 @@
 import { fetchWithTimeout } from './utils.js?v=2026-12-22f';
 import { fechaCL, fechasCL, horaCL, fechaRef, numCL, nombreArchivoPdf, SIN_INFO } from './formato-cl.js?v=2026-12-28c';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
-import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
+import { identidadPdf, subtituloPdf } from './pdf-diferido.js?v=2027-01-01v1';
 
 // Medidas de la hoja (A4, mm): se definen en renderCorporatePdf según la escala.
 
@@ -2141,7 +2141,7 @@ export async function generateHallazgosBoletinPdf(opciones = {}) {
   doc.setFontSize(6.6);
   setInk(TREMOR_PDF.muted);
   fText('DISTRIBUCIÓN POR SEVERIDAD (ISA-101)', MX + 3.5, y + 4.8);
-  const metaFiltro = sanitizePdfText(`Estado: ${opciones.estadoTexto || 'Todos'}  ·  Severidad: ${opciones.severidadTexto || 'Todas'}  ·  Total: ${k.total}`);
+  const metaFiltro = sanitizePdfText(`${opciones.equipoTexto ? `Equipo: ${opciones.equipoTexto}  ·  ` : ''}Estado: ${opciones.estadoTexto || 'Todos'}  ·  Severidad: ${opciones.severidadTexto || 'Todas'}  ·  Total: ${k.total}`);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   fText(metaFiltro, W - MX - 3.5, y + 4.8, { align: 'right' });
