@@ -27,6 +27,7 @@
     "js/salud-guardada-core.js",
     "js/salud-guardada-config.js",
     "js/enlaces-equipo-core.js",
+    "js/movimiento-core.js",
     "js/ciclos-import-core.js",
     "js/ciclos-seguimientos-core.js",
     "js/confiabilidad-core.js",
