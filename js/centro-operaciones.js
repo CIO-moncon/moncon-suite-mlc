@@ -4,6 +4,8 @@
 // para generar diagnóstico correlacionado, recomendaciones y gráficos cruzados.
 // ============================================================================
 
+import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
 import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-30v2';
 import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v2';
@@ -896,6 +898,7 @@ function evaluateAndRender360(data) {
   $('coAssetMh').textContent = mh;
   $('coAssetArea').textContent = (asset && asset.area) || 'Área s/i';
   $('coAssetDesc').textContent = (asset && (asset.descripcion || asset.nombre)) || 'Equipo registrado en MONCON suite';
+  pintarEnlacesEquipo360(mh);
 
   // 1. Ciclo
   const cicloEstandar = cicloEstandarEquipo(asset);
@@ -915,7 +918,7 @@ function evaluateAndRender360(data) {
       subCiclo.insertAdjacentElement('afterend', seg);
     }
     seg.innerHTML = `${enlaceCrearSeguimientoHtml({ mh, origen: 'manual', detalle: `Desde Centro 360° · ciclo ${cycleDays} días` })}`
-      + `<a href="./seguimientos.html?mh=${encodeURIComponent(mh)}" class="text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400">Ver seguimientos</a>`;
+      + `<a href="${escapeHtml(urlModulo('seguimientos', { mh }))}" class="text-xs font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400">Ver seguimientos</a>`;
   }
 
   // 2. Hallazgos activos
@@ -2037,6 +2040,24 @@ function lineaFuenteSalud(x) {
     ? `<a href="${escapeHtml(x.enlace)}" class="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-400" aria-label="Ver ${escapeHtml(destino)} de ${escapeHtml(currentMh)}: ${escapeHtml(x.factor || x.motivo || '')}">Ver en ${escapeHtml(destino)}</a>`
     : '';
   return `<span class="text-[11px] text-slate-600">${escapeHtml(x.fuente || '—')} · ${escapeHtml(fecha)}</span>${enlace ? ` <span aria-hidden="true" class="text-slate-600">·</span> ${enlace}` : ''}`;
+}
+
+// Botones del equipo en la ficha (Ciclos, Hallazgos, SAP, Vibraciones, Aceite): ahora
+// abren el módulo filtrado por el MH (enlaces-equipo-core) y el menú «Ir a…» agrega
+// solo los módulos que no tenían botón, sin duplicarlos.
+function pintarEnlacesEquipo360(mh) {
+  const cont = $('coAssetLinks');
+  if (!cont) return;
+  const porPagina = new Map(Object.entries(MODULOS_EQUIPO).map(([k, m]) => [m.pagina, k]));
+  const conBoton = [];
+  cont.querySelectorAll('a[href]').forEach((a) => {
+    if (!a.dataset.pagina) a.dataset.pagina = String(a.getAttribute('href') || '').split('?')[0];
+    const k = porPagina.get(a.dataset.pagina);
+    if (!k) return;
+    a.setAttribute('href', urlModulo(k, { mh }));
+    conBoton.push(k);
+  });
+  montarIrA(cont, mh, { id: 'coIrA', donde: 'despues', actual: 'centro', excluir: conBoton, clase: 'no-print pt-2' });
 }
 
 function renderSaludPorQue(salud) {

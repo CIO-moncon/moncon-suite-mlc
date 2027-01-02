@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r169';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r170';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
   './js/bitacora-sap-core.js?v=2027-01-01av2',
-  './js/centro-operaciones.js?v=2027-01-01v11',
+  './js/centro-operaciones.js?v=2027-01-01v12',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
