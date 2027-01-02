@@ -2,11 +2,15 @@
 // ============================================================================
 // salud-guardada-core.js — Índice de salud v2 guardado por equipo (etapa 4)
 // ----------------------------------------------------------------------------
-// Puro: sin Firebase, sin DOM. Arma el parche de equipos_resumen_v1/{MH}/salud:
-//   actual: { indice, banda, descuentos[], version, calculadoEn }
-//   historial/{aaaa-mm-dd}: { indice, banda }   (día de Chile; el mismo día se pisa)
-// con historial acotado a DIAS_HISTORIAL_SALUD días (los más viejos se borran con
-// null en el mismo parche). Nunca set() del nodo: solo update() de «salud».
+// Puro: sin Firebase, sin DOM. Arma dos parches chicos:
+//   equipos_resumen_v1/{MH}/salud/actual = { indice, banda, descuentos[≤3], version, calculadoEn }
+//   moncon_fichas_equipo_v1/saludHistorial/{MH}/{aaaa-mm-dd} = { indice, banda }
+//   (día de Chile; el mismo día se pisa; más de DIAS_HISTORIAL_SALUD días → null).
+// El historial NO va dentro de equipos_resumen_v1: ese nodo lo baja entero el
+// portal (relectura diaria) y la ronda de Pancha, y con 400 días por equipo
+// crecería varios MB por lectura. Así el resumen solo suma «actual» (~150 B por
+// equipo) y el historial se lee por equipo con orderByKey + limitToLast.
+// Nunca set() de los nodos: solo update().
 // No cambia el cálculo del índice (lo recibe hecho de saludActivoDe360).
 // Si la escritura está apagada (salud-guardada-config.js), no hay parche.
 // También da la serie de la tendencia (30/90 d) y los eventos de la línea de
@@ -25,7 +29,11 @@ export const SALTO_SALUD = 10;
 /** Espera tras el último cálculo antes de guardar (debounce de la página). */
 export const ESPERA_GUARDADO_SALUD_MS = 4000;
 /** Descuentos que se guardan en «actual» (los de más puntos). */
-export const MAX_DESCUENTOS_GUARDADOS = 5;
+export const MAX_DESCUENTOS_GUARDADOS = 3;
+/** Días del historial que lee el Centro 360° (limitToLast): tendencia 30/90 d y línea de tiempo. */
+export const DIAS_LECTURA_HISTORIAL = 90;
+/** Llaves viejas que se borran por escritura como máximo (consulta limitToFirst). */
+export const MAX_RECORTE_POR_ESCRITURA = 50;
 /** Ancla de la tendencia en el Centro 360°. */
 export const ANCLA_TENDENCIA = 'coSaludTendencia';
 
@@ -44,12 +52,29 @@ function restarDias(iso, n) {
 }
 
 /**
- * Ruta del nodo salud de un equipo ('' si el MH no es válido).
+ * Ruta de «actual» en el resumen del equipo ('' si el MH no es válido).
  * @param {unknown} mh @param {string} [base]
  */
 export function rutaSaludEquipo(mh, base = 'equipos_resumen_v1') {
   const m = normalizarMhLlave(mh);
   return m ? `${base}/${m}/salud` : '';
+}
+
+/**
+ * Ruta del historial diario del equipo ('' si el MH no es válido).
+ * @param {unknown} mh @param {string} [base]
+ */
+export function rutaHistorialSalud(mh, base = 'moncon_fichas_equipo_v1') {
+  const m = normalizarMhLlave(mh);
+  return m ? `${base}/saludHistorial/${m}` : '';
+}
+
+/**
+ * Primer día que se conserva (las llaves anteriores se borran).
+ * @param {number} ahora @param {number} [dias]
+ */
+export function corteHistorialSalud(ahora, dias = DIAS_HISTORIAL_SALUD) {
+  return restarDias(hoySantiagoISO(new Date(ahora)), Math.max(1, dias) - 1);
 }
 
 /**
@@ -76,7 +101,7 @@ export function resumenSaludActual(salud, { ahora = Date.now() } = {}) {
     .filter((f) => f && Number(f.puntos) < 0)
     .sort((a, b) => Number(a.puntos) - Number(b.puntos))
     .slice(0, MAX_DESCUENTOS_GUARDADOS)
-    .map((f) => ({ clave: txt(f.clave) || txt(f.fuente), factor: txt(f.factor || f.fuente).slice(0, 60), puntos: Number(f.puntos) }));
+    .map((f) => ({ clave: (txt(f.clave) || txt(f.fuente)).slice(0, 30), puntos: Number(f.puntos) }));
   return { ...p, descuentos, version: Number(salud.version) || VERSION_SALUD, calculadoEn: ahora };
 }
 
@@ -87,19 +112,22 @@ function historialDe(previo) {
 }
 
 /**
- * Parche para update(ref(db, ruta), parche) o null si no hay nada que escribir:
- * escritura apagada, MH o índice inválido, o el mismo día ya guardó lo mismo.
+ * Escrituras del día o null si no hay nada que escribir: escritura apagada, MH o
+ * índice inválido, o el mismo día ya guardó lo mismo (y no hay llaves viejas).
+ * previo = { actual, historial (lo leído con limitToLast), viejos (llaves anteriores
+ * al corte, leídas con endBefore + limitToFirst) }.
  * @param {unknown} mh
  * @param {any} salud resultado de saludActivoDe360
- * @param {any} previo lo que hoy hay en equipos_resumen_v1/{MH}/salud (o null)
- * @param {{ahora?: number, habilitado?: boolean, base?: string, dias?: number}} [op]
- * @returns {{ruta: string, dia: string, parche: Record<string, any>}|null}
+ * @param {any} previo
+ * @param {{ahora?: number, habilitado?: boolean, base?: string, baseHistorial?: string, dias?: number}} [op]
+ * @returns {{dia: string, rutaActual: string, actual: Record<string, any>, rutaHistorial: string, historial: Record<string, any>}|null}
  */
-export function planGuardadoSalud(mh, salud, previo, { ahora = Date.now(), habilitado = false, base = 'equipos_resumen_v1', dias = DIAS_HISTORIAL_SALUD } = {}) {
+export function planGuardadoSalud(mh, salud, previo, { ahora = Date.now(), habilitado = false, base = 'equipos_resumen_v1', baseHistorial = 'moncon_fichas_equipo_v1', dias = DIAS_HISTORIAL_SALUD } = {}) {
   if (habilitado !== true) return null;
-  const ruta = rutaSaludEquipo(mh, base);
+  const rutaActual = rutaSaludEquipo(mh, base);
+  const rutaHistorial = rutaHistorialSalud(mh, baseHistorial);
   const actual = resumenSaludActual(salud, { ahora });
-  if (!ruta || !actual) return null;
+  if (!rutaActual || !rutaHistorial || !actual) return null;
   const dia = hoySantiagoISO(new Date(ahora));
   const hist = historialDe(previo);
   const prevActual = previo && typeof previo === 'object' ? previo.actual : null;
@@ -109,33 +137,29 @@ export function planGuardadoSalud(mh, salud, previo, { ahora = Date.now(), habil
     && JSON.stringify(prevActual.descuentos || []) === JSON.stringify(actual.descuentos)
     && Number.isFinite(Number(prevActual.calculadoEn)) && hoySantiagoISO(new Date(Number(prevActual.calculadoEn))) === dia;
   /** @type {Record<string, any>} */
-  const parche = {};
-  // Recorte: fuera de la ventana de «dias» días y, si aún sobran, los más viejos.
-  const corte = restarDias(dia, Math.max(1, dias) - 1);
-  const claves = Object.keys(hist).filter((k) => RE_DIA.test(k)).sort();
+  const historial = {};
+  // Recorte: fuera de la ventana de «dias» días y, si aún sobran (llaves futuras), las más viejas.
+  const corte = corteHistorialSalud(ahora, dias);
+  const viejos = Array.isArray(previo && previo.viejos) ? previo.viejos : [];
+  const claves = [...new Set([...Object.keys(hist), ...viejos])].filter((k) => RE_DIA.test(k)).sort();
   const quedan = [];
-  claves.forEach((k) => { if (k < corte) parche[`historial/${k}`] = null; else if (k !== dia) quedan.push(k); });
+  claves.forEach((k) => { if (k < corte) historial[k] = null; else if (k !== dia) quedan.push(k); });
   const sobra = quedan.length + 1 - Math.max(1, dias);
-  if (sobra > 0) quedan.slice(0, sobra).forEach((k) => { parche[`historial/${k}`] = null; });
-  const hayRecorte = Object.keys(parche).length > 0;
+  if (sobra > 0) quedan.slice(0, sobra).forEach((k) => { historial[k] = null; });
+  const hayRecorte = Object.keys(historial).length > 0;
   if (mismoActual && hoyPrev && hoyPrev.indice === actual.indice && hoyPrev.banda === actual.banda && !hayRecorte) return null;
-  parche.actual = actual;
-  parche[`historial/${dia}`] = { indice: actual.indice, banda: actual.banda };
-  return { ruta, dia, parche };
+  historial[dia] = { indice: actual.indice, banda: actual.banda };
+  return { dia, rutaActual, actual, rutaHistorial, historial };
 }
 
 /**
- * Aplica un parche (el mismo que recibe update) sobre el nodo salud en memoria.
- * @param {any} previo @param {Record<string, any>} parche
+ * Aplica un plan (lo mismo que se escribió) sobre lo que la página tiene en memoria.
+ * @param {any} previo @param {{actual: any, historial: Record<string, any>}} plan
  */
-export function aplicarParcheSalud(previo, parche) {
-  const out = { actual: previo && previo.actual ? { ...previo.actual } : null, historial: { ...historialDe(previo) } };
-  Object.entries(parche || {}).forEach(([k, v]) => {
-    if (k === 'actual') out.actual = v;
-    else if (k.startsWith('historial/')) {
-      const d = k.slice('historial/'.length);
-      if (v === null) delete out.historial[d]; else out.historial[d] = v;
-    }
+export function aplicarPlanSalud(previo, plan) {
+  const out = { actual: plan ? plan.actual : (previo && previo.actual) || null, historial: { ...historialDe(previo) }, viejos: [] };
+  Object.entries((plan && plan.historial) || {}).forEach(([d, v]) => {
+    if (v === null) delete out.historial[d]; else out.historial[d] = v;
   });
   return out;
 }

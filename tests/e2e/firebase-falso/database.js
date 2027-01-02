@@ -35,12 +35,29 @@ const pathDe = (r) => (r && (r._query ? r.ref.path : r.path)) || '';
 export function getDatabase() { return { falso: true }; }
 export function ref(_db, path = '') { const p = limpiar(path); return { path: p, key: p.split('/').at(-1) || null, toString: () => p }; }
 export function child(r, c) { return ref(null, `${pathDe(r)}/${c}`); }
-export function query(r) { return { _query: true, ref: { path: pathDe(r) }, path: pathDe(r) }; }
-export const limitToLast = () => ({}); export const limitToFirst = () => ({});
-export const orderByChild = () => ({}); export const orderByKey = () => ({}); export const orderByValue = () => ({});
+export function query(r, ...c) { return { _query: true, ref: { path: pathDe(r) }, path: pathDe(r), c: c.filter((x) => x && x.t) }; }
+export const limitToLast = (n) => ({ t: 'limitToLast', n }); export const limitToFirst = (n) => ({ t: 'limitToFirst', n });
+export const orderByChild = () => ({}); export const orderByKey = () => ({ t: 'orderByKey' }); export const orderByValue = () => ({});
 export const equalTo = () => ({}); export const startAt = () => ({}); export const endAt = () => ({});
-export const startAfter = () => ({}); export const endBefore = () => ({});
-export async function get(r) { const p = pathDe(r); return snap(p, leer(p)); }
+export const startAfter = () => ({}); export const endBefore = (v) => ({ t: 'endBefore', v });
+// Cada get() queda en globalThis.__monconLecturas ({ path, c }). Con orderByKey se
+// aplican endBefore / limitToFirst / limitToLast sobre las llaves (lo demás se ignora, como antes).
+function porLlave(valor, c) {
+  if (!c.some((x) => x.t === 'orderByKey') || !valor || typeof valor !== 'object') return valor;
+  let ks = Object.keys(valor).sort();
+  for (const x of c) {
+    if (x.t === 'endBefore') ks = ks.filter((k) => k < x.v);
+    if (x.t === 'limitToFirst') ks = ks.slice(0, x.n);
+    if (x.t === 'limitToLast') ks = ks.slice(-x.n);
+  }
+  return ks.length ? Object.fromEntries(ks.map((k) => [k, valor[k]])) : null;
+}
+export async function get(r) {
+  const p = pathDe(r);
+  const c = (r && r.c) || [];
+  (globalThis.__monconLecturas = globalThis.__monconLecturas || []).push({ path: p, c });
+  return snap(p, porLlave(leer(p), c));
+}
 export function onValue(r, cb, errCb) {
   const p = pathDe(r);
   const t = setTimeout(() => { try { cb(snap(p, leer(p))); } catch (e) { if (errCb) errCb(e); else throw e; } }, 5);

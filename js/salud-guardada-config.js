@@ -2,10 +2,11 @@
 // ============================================================================
 // salud-guardada-config.js — Interruptor de la escritura del índice guardado
 // ----------------------------------------------------------------------------
-// escribirSaludGuardada: false (por defecto): el Centro 360° SOLO LEE equipos_resumen_v1/{MH}/salud
-// (tendencia e historial); no escribe nada en la base.
+// escribirSaludGuardada: false (por defecto): el Centro 360° SOLO LEE salud/actual del equipo
+// y los últimos 90 días de su historial (consultas acotadas); no escribe nada en la base.
 // escribirSaludGuardada: true: al abrir un equipo, un analista o administrador guarda el índice del día
-// (update() del nodo «salud», 4 s después del último cálculo, sin repetir si no
+// (update() de moncon_fichas_equipo_v1/saludHistorial/{MH} y de salud/actual del resumen,
+// 4 s después del último cálculo, sin repetir si no
 // cambió). Para activarlo: poner true, subir ?v= de este archivo en cascada y
 // CACHE_VERSION en sw.js (bump.py), commit y push. Para apagarlo: volver a false.
 // ============================================================================

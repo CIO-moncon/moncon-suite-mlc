@@ -21,10 +21,12 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { textoPorQueSalud, fechaClSalud } from './salud-activo-core.js?v=2027-01-01v5';
 import { leerInstantanea } from './cache-local.js?v=2026-12-22j';
 import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoGrupo } from './grupo-mediana-core.js?v=2027-01-01v1';
-import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v2';
+import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v3';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
-import { planGuardadoSalud, aplicarParcheSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA } from './salud-guardada-core.js?v=2027-01-01v1';
-import { SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v2';
+import { planGuardadoSalud, aplicarPlanSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA, DIAS_LECTURA_HISTORIAL, MAX_RECORTE_POR_ESCRITURA } from './salud-guardada-core.js?v=2027-01-01v2';
+// Consultas por llave acotadas del historial (firebase-config no las reexporta; misma versión que rtdb-lectura).
+import { orderByKey, endBefore, limitToFirst } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v3';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -2099,12 +2101,32 @@ function renderSaludPorQue(salud) {
 // ============================================================================
 // Índice de salud guardado (etapa 4): tendencia 30/90 d y guardado del día
 // ----------------------------------------------------------------------------
-// Lee equipos_resumen_v1/{MH}/salud junto con el resto del equipo. Escribe solo si
-// SALUD_GUARDADA.escribirSaludGuardada (salud-guardada-config.js) es true: update() del nodo
-// «salud» (nunca set del resumen), 4 s después del último cálculo, sin repetir si
-// el día ya guardó lo mismo. Si la base lo rechaza (rol sin permiso), no reintenta.
+// Lecturas acotadas por equipo (nunca el nodo completo ni onValue): «actual» del
+// resumen (~150 B) y los últimos 90 días del historial (orderByKey + limitToLast,
+// ~4 KB). Escribe solo si SALUD_GUARDADA.escribirSaludGuardada es true: update()
+// del historial y de salud/actual (nunca set), 4 s después del último cálculo, sin
+// repetir si el día ya guardó lo mismo; solo antes de escribir busca llaves
+// anteriores al corte de 400 días (endBefore + limitToFirst, casi siempre vacía).
+// Si la base lo rechaza (rol sin permiso), no reintenta.
 // ============================================================================
 const NODE_RESUMEN_SALUD = COL.equiposResumen || 'equipos_resumen_v1';
+const NODE_HISTORIAL_SALUD = COL.fichasEquipo || 'moncon_fichas_equipo_v1';
+
+/** @returns {Promise<{ok: boolean, valor: {actual: any, historial: Record<string, any>}|null}>} */
+async function leerSaludGuardada(mh) {
+  const rA = rutaSaludEquipo(mh, NODE_RESUMEN_SALUD);
+  const rH = rutaHistorialSalud(mh, NODE_HISTORIAL_SALUD);
+  if (!rA || !rH) return { ok: false, valor: null };
+  try {
+    const [a, h] = await Promise.all([
+      get(ref(db, `${rA}/actual`)),
+      get(query(ref(db, rH), orderByKey(), limitToLast(DIAS_LECTURA_HISTORIAL)))
+    ]);
+    return { ok: true, valor: { actual: a.val() || null, historial: h.val() || {} } };
+  } catch (e) {
+    return { ok: false, valor: null };
+  }
+}
 let saludTendenciaDias = 30;
 let saludTendenciaChart = null;
 let saludGuardadoTimer = null;
@@ -2121,12 +2143,18 @@ async function guardarSaludDelDia(mh) {
   const d = currentData;
   // Sin la lectura previa no se recorta bien el historial: no se escribe.
   if (!d || d.mh !== mh || !d.salud || d.saludGuardadaLeida !== true) return;
-  const plan = planGuardadoSalud(mh, d.salud, d.saludGuardada, { ahora: Date.now(), habilitado: SALUD_GUARDADA.escribirSaludGuardada === true, base: NODE_RESUMEN_SALUD });
-  if (!plan) return;
+  const op = { ahora: Date.now(), habilitado: SALUD_GUARDADA.escribirSaludGuardada === true, base: NODE_RESUMEN_SALUD, baseHistorial: NODE_HISTORIAL_SALUD };
+  // Sin cambios en el día: ni siquiera se busca qué recortar.
+  if (!planGuardadoSalud(mh, d.salud, d.saludGuardada, op)) return;
   try {
-    await update(ref(db, plan.ruta), plan.parche);
+    const rH = rutaHistorialSalud(mh, NODE_HISTORIAL_SALUD);
+    const v = await get(query(ref(db, rH), orderByKey(), endBefore(corteHistorialSalud(op.ahora)), limitToFirst(MAX_RECORTE_POR_ESCRITURA)));
+    const plan = planGuardadoSalud(mh, d.salud, { ...(d.saludGuardada || {}), viejos: Object.keys(v.val() || {}) }, op);
+    if (!plan) return;
+    await update(ref(db, plan.rutaHistorial), plan.historial);
+    await update(ref(db, plan.rutaActual), { actual: plan.actual });
     if (currentData !== d) return;
-    d.saludGuardada = aplicarParcheSalud(d.saludGuardada, plan.parche);
+    d.saludGuardada = aplicarPlanSalud(d.saludGuardada, plan);
     renderTendenciaSalud();
     reconstruirTimeline(false);
   } catch (e) {
@@ -2306,7 +2334,7 @@ async function loadEquipo360(mhRaw) {
     get(ref(db, `${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/seguimientos/${mh}`)).then((s) => s.val() || {}).catch(() => undefined),
     get(query(ref(db, COL.historialInformes || 'historial_informes'), orderByChild('mh'), equalTo(mh))).then((s) => s.val() || {}).catch(() => undefined),
     // Etapa 4: índice guardado del equipo (solo su nodo «salud»; ok=false si la lectura falla).
-    get(ref(db, rutaSaludEquipo(mh, NODE_RESUMEN_SALUD) || `${NODE_RESUMEN_SALUD}/${mh}/salud`)).then((s) => ({ ok: true, valor: s.val() || null })).catch(() => ({ ok: false, valor: null }))
+    leerSaludGuardada(mh)
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 

@@ -2,14 +2,14 @@
 // salud-guardada.mjs — Centro 360°: índice de salud guardado (etapa 4) con el
 // Firebase falso (nada sale a la base real).
 // ----------------------------------------------------------------------------
-// - Interruptor apagado (como viene en el repo): lee equipos_resumen_v1/{MH}/salud,
-//   dibuja la tendencia 30/90 días, los cambios de banda o saltos ≥ 10 puntos
+// - Interruptor apagado (como viene en el repo): lee solo equipos_resumen_v1/{MH}/salud/actual
+//   y moncon_fichas_equipo_v1/saludHistorial/{MH} con orderByKey + limitToLast(90), dibuja la tendencia 30/90 días, los cambios de banda o saltos ≥ 10 puntos
 //   entran en la línea de tiempo y NO escribe nada en la base.
 // - Sin historial: «Sin historial aún», sin gráfico ni errores.
 // - Interruptor encendido (se sirve el módulo con escribirSaludGuardada: true): un solo
-//   update() en equipos_resumen_v1/MH2704/salud con «actual», el día de hoy (Chile)
-//   y el día viejo (> 400 días) en null; al volver a calcular el mismo día no
-//   repite la escritura. Ninguna otra ruta se toca.
+//   update() del historial (día de hoy de Chile y el día viejo > 400 días en null,
+//   encontrado con endBefore + limitToFirst) y otro de equipos_resumen_v1/MH2704/salud
+//   con «actual»; al volver a calcular el mismo día no repite. Ninguna otra ruta.
 // - 390 px claro y oscuro: no desborda, axe (wcag2a/aa) sin violaciones en la
 //   tendencia. Capturas en $CAPTURAS (si se define).
 // ============================================================================
@@ -32,13 +32,17 @@ const DIA = 86400000;
 const hoyCl = (ms = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date(ms));
 const diaCl = (n) => hoyCl(Date.now() - n * DIA);
 const RUTA = 'equipos_resumen_v1/MH2704/salud';
+const RUTA_H = 'moncon_fichas_equipo_v1/saludHistorial/MH2704';
 const VIEJO = diaCl(500);
 
-// Historial de MH2704: 95 saludable (80 a 41 días), 88 precaución (40 a 21), 70 alerta (20 a 2) y un día de hace 500 días.
+// Historial de MH2704: 95 saludable (120 a 41 días), 88 precaución (40 a 21), 70 alerta (20 a 2) y un día de hace
+// 500 días, que queda fuera del limitToLast(90) y solo lo encuentra la consulta de recorte.
 const historial = { [VIEJO]: { indice: 95, banda: 'SALUDABLE' } };
-for (let n = 80; n >= 2; n--) historial[diaCl(n)] = n > 40 ? { indice: 95, banda: 'SALUDABLE' } : (n > 20 ? { indice: 88, banda: 'PRECAUCION' } : { indice: 70, banda: 'ALERTA' });
+for (let n = 120; n >= 2; n--) historial[diaCl(n)] = n > 40 ? { indice: 95, banda: 'SALUDABLE' } : (n > 20 ? { indice: 88, banda: 'PRECAUCION' } : { indice: 70, banda: 'ALERTA' });
 const DATOS = datosSalud();
-DATOS.equipos_resumen_v1 = { MH2704: { mh: 'MH2704', area: 'AREA 52', salud: { actual: { indice: 70, banda: 'ALERTA', descuentos: [], version: 2, calculadoEn: Date.now() - 2 * DIA }, historial } } };
+DATOS.equipos_resumen_v1 = { MH2704: { mh: 'MH2704', area: 'AREA 52', salud: { actual: { indice: 70, banda: 'ALERTA', descuentos: [], version: 2, calculadoEn: Date.now() - 2 * DIA } } } };
+DATOS.moncon_fichas_equipo_v1 = { ...(DATOS.moncon_fichas_equipo_v1 || {}) };
+DATOS.moncon_fichas_equipo_v1.saludHistorial = { MH2704: historial };
 
 const srv = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -86,6 +90,7 @@ async function abrir(ctx, mh) {
   await page.waitForFunction(() => document.getElementById('coSaludTendencia')?.dataset.puntos !== undefined && !document.getElementById('coSaludPorQue')?.classList.contains('hidden'), null, { timeout: 30000 }).catch(() => {});
   return { page, errores };
 }
+const lecturas = (page) => page.evaluate(() => (globalThis.__monconLecturas || []).map((l) => ({ path: l.path, c: l.c.map((x) => `${x.t}${x.n !== undefined ? `:${x.n}` : ''}${x.v !== undefined ? `:${x.v}` : ''}`).join(',') })));
 const escrituras = (page) => page.evaluate(() => globalThis.__monconEscrituras.map((w) => ({ op: w.op, path: w.path, valor: w.valor })));
 const tendencia = (page) => page.evaluate(() => {
   const b = document.getElementById('coSaludTendencia');
@@ -105,7 +110,12 @@ const tendencia = (page) => page.evaluate(() => {
   ok(anim === false, `gráfico sin animación (${anim})`);
   await page.click('[data-salud-dias="90"]');
   const t90 = await tendencia(page);
-  ok(t90.puntos === 79 && t90.pulsado === '90' && t90.grafico, `90 días: 79 puntos (${t90.puntos}), botón pulsado ${t90.pulsado}`);
+  ok(t90.puntos === 88 && t90.pulsado === '90' && t90.grafico, `90 días: 88 puntos (${t90.puntos}), botón pulsado ${t90.pulsado}`);
+  // Lecturas acotadas: «actual» del equipo y los últimos 90 días del historial; nunca los nodos completos.
+  const lec = await lecturas(page);
+  const deSalud = lec.filter((l) => /salud/i.test(l.path));
+  ok(deSalud.length === 2 && deSalud.some((l) => l.path === `${RUTA}/actual` && !l.c) && deSalud.some((l) => l.path === RUTA_H && l.c === 'orderByKey,limitToLast:90'), `solo lee ${RUTA}/actual y ${RUTA_H} con orderByKey+limitToLast(90) (${JSON.stringify(deSalud)})`);
+  ok(!lec.some((l) => ['equipos_resumen_v1', 'moncon_fichas_equipo_v1', 'moncon_fichas_equipo_v1/saludHistorial'].includes(l.path)), 'no lee equipos_resumen_v1 ni moncon_fichas_equipo_v1 completos');
   const ev = await page.evaluate(() => [...document.querySelectorAll('#coTimeline li[data-fuente="salud"]')].map((li) => ({ texto: li.textContent.replace(/\s+/g, ' ').trim(), enlace: li.querySelector('a')?.getAttribute('href') || '' })));
   ok(ev.length === 2 && /95 → 88 · Saludable → Precaución/.test(ev[1].texto) && /88 → 70 · Precaución → Alerta/.test(ev[0].texto), `línea de tiempo: 2 cambios de banda (${ev.map((e) => e.texto.slice(0, 60)).join(' | ')})`);
   ok(ev.every((e) => e.enlace.endsWith('?mh=MH2704#coSaludTendencia')), 'cada cambio enlaza a la tendencia del equipo');
@@ -129,31 +139,35 @@ const tendencia = (page) => page.evaluate(() => {
   const ctx = await contexto({ escribir: true });
   const { page, errores } = await abrir(ctx, 'MH2704');
   const antes = (await tendencia(page)).puntos;
-  await page.waitForFunction(() => globalThis.__monconEscrituras.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => globalThis.__monconEscrituras.length > 1, null, { timeout: 20000 }).catch(() => {});
   let esc = await escrituras(page);
   const hoy = hoyCl();
-  const w = esc[0] || {};
-  const claves = Object.keys(w.valor || {}).sort();
   ok(encendidos >= 1, `interruptor encendido en el módulo servido (${encendidos})`);
-  ok(esc.length === 1 && w.op === 'update' && w.path === RUTA, `un solo update() en ${RUTA} (${esc.map((x) => `${x.op} ${x.path}`).join(', ')})`);
+  const wh = esc[0] || {};
+  const wa = esc[1] || {};
+  ok(esc.length === 2 && wh.op === 'update' && wh.path === RUTA_H && wa.op === 'update' && wa.path === RUTA, `dos update(): ${RUTA_H} y ${RUTA} (${esc.map((x) => `${x.op} ${x.path}`).join(', ')})`);
   const titulo = await page.textContent('#coSaludPorQueTitulo');
   const score = Number((titulo.match(/Índice de salud (\d+)\/100/) || [])[1]);
-  ok(w.valor && w.valor.actual && w.valor.actual.indice === score && w.valor.actual.version === 2 && Array.isArray(w.valor.actual.descuentos) && Number.isFinite(w.valor.actual.calculadoEn), `«actual» con el índice de la página (${score}) y versión 2`);
-  ok(w.valor && w.valor[`historial/${hoy}`] && w.valor[`historial/${hoy}`].indice === score, `punto del día de Chile historial/${hoy}`);
-  ok(w.valor && w.valor[`historial/${VIEJO}`] === null && claves.length === 3, `recorte: el día de hace 500 días va en null; claves ${claves.join(', ')}`);
+  const act = wa.valor && wa.valor.actual;
+  ok(act && Object.keys(wa.valor).join() === 'actual' && act.indice === score && act.version === 2 && Array.isArray(act.descuentos) && act.descuentos.length <= 3 && Number.isFinite(act.calculadoEn), `salud/actual con el índice de la página (${score}), versión 2, ${JSON.stringify(act || {}).length} B`);
+  const claves = Object.keys(wh.valor || {}).sort();
+  ok(wh.valor && wh.valor[hoy] && wh.valor[hoy].indice === score, `historial/${hoy} del día de Chile`);
+  ok(wh.valor && wh.valor[VIEJO] === null && claves.length === 2, `recorte: el día de hace 500 días (fuera del limitToLast) va en null; claves ${claves.join(', ')}`);
+  const recorte = (await lecturas(page)).filter((l) => l.path === RUTA_H && /endBefore/.test(l.c));
+  ok(recorte.length === 1 && /^orderByKey,endBefore:\d{4}-\d{2}-\d{2},limitToFirst:50$/.test(recorte[0].c), `una consulta de recorte acotada (${recorte.map((l) => l.c).join(' | ')})`);
   await page.waitForFunction((n) => Number(document.getElementById('coSaludTendencia').dataset.puntos) === n + 1, antes, { timeout: 5000 }).catch(() => {});
   ok((await tendencia(page)).puntos === antes + 1, `la tendencia suma el día guardado (${antes} → ${(await tendencia(page)).puntos})`);
   // Vuelve a calcular el mismo día (cambia la ventana): no repite la escritura.
   await page.click('[data-range-preset="12m"]');
   await espera(6000);
   esc = await escrituras(page);
-  ok(esc.length === 1, `idempotente: el mismo día y el mismo índice no vuelven a escribir (${esc.length} escrituras)`);
+  ok(esc.length === 2 && (await lecturas(page)).filter((l) => /endBefore/.test(l.c)).length === 1, `idempotente: el mismo día y el mismo índice no vuelven a escribir ni a consultar (${esc.length} escrituras)`);
   ok(errores.length === 0, `encendido: sin errores de página ${errores.join(' | ')}`);
   // Primer día de un equipo sin historial: actual + hoy, sin nulls.
   const s = await abrir(ctx, 'MH2501');
-  await s.page.waitForFunction(() => globalThis.__monconEscrituras.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await s.page.waitForFunction(() => globalThis.__monconEscrituras.length > 1, null, { timeout: 20000 }).catch(() => {});
   const e2 = await escrituras(s.page);
-  ok(e2.length === 1 && e2[0].path === 'equipos_resumen_v1/MH2501/salud' && Object.keys(e2[0].valor).sort().join(',') === `actual,historial/${hoy}`, `sin historial: primer día (${e2.map((x) => `${x.path} ${Object.keys(x.valor || {}).join('+')}`).join(', ')})`);
+  ok(e2.length === 2 && e2[0].path === 'moncon_fichas_equipo_v1/saludHistorial/MH2501' && Object.keys(e2[0].valor).join() === hoy && e2[1].path === 'equipos_resumen_v1/MH2501/salud' && Object.keys(e2[1].valor).join() === 'actual', `sin historial: primer día (${e2.map((x) => `${x.path} ${Object.keys(x.valor || {}).join('+')}`).join(', ')})`);
   await ctx.close();
 }
 

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  planGuardadoSalud, aplicarParcheSalud, resumenSaludActual, serieSalud, eventosCambioSalud,
-  rutaSaludEquipo, textoTendenciaSalud, DIAS_HISTORIAL_SALUD, MAX_DESCUENTOS_GUARDADOS
+  planGuardadoSalud, aplicarPlanSalud, resumenSaludActual, serieSalud, eventosCambioSalud,
+  rutaSaludEquipo, rutaHistorialSalud, corteHistorialSalud, textoTendenciaSalud, DIAS_HISTORIAL_SALUD, MAX_DESCUENTOS_GUARDADOS
 } from '../js/salud-guardada-core.js';
 import { SALUD_GUARDADA } from '../js/salud-guardada-config.js';
 import { construirLineaTiempoEquipo, FUENTES_LINEA } from '../js/linea-tiempo-core.js';
@@ -32,19 +32,21 @@ test('flag apagado (o ausente) = sin parche, aunque haya índice', () => {
   assert.equal(planGuardadoSalud('MH2704', SALUD, null, { ahora: AHORA, habilitado: 'true' }), null);
 });
 
-test('snapshot: ruta exacta, actual compacto y punto del día de Chile', () => {
+test('snapshot: rutas exactas (actual en el resumen, historial fuera), actual compacto y día de Chile', () => {
   const p = planGuardadoSalud('mh-02704', SALUD, null, op());
-  assert.equal(p.ruta, 'equipos_resumen_v1/MH2704/salud');
+  assert.equal(p.rutaActual, 'equipos_resumen_v1/MH2704/salud');
+  assert.equal(p.rutaHistorial, 'moncon_fichas_equipo_v1/saludHistorial/MH2704');
   assert.equal(p.dia, '2027-01-01');
-  assert.deepEqual(Object.keys(p.parche).sort(), ['actual', 'historial/2027-01-01']);
-  assert.deepEqual(p.parche['historial/2027-01-01'], { indice: 72, banda: 'ALERTA' });
-  const a = p.parche.actual;
+  assert.deepEqual(p.historial, { '2027-01-01': { indice: 72, banda: 'ALERTA' } });
+  const a = p.actual;
   assert.equal(a.indice, 72); assert.equal(a.banda, 'ALERTA'); assert.equal(a.version, 2); assert.equal(a.calculadoEn, AHORA);
   assert.equal(a.descuentos.length, MAX_DESCUENTOS_GUARDADOS);
-  assert.deepEqual(a.descuentos[0], { clave: 'vibracion', factor: 'Vibraciones', puntos: -20 });
+  assert.deepEqual(a.descuentos[0], { clave: 'vibracion', puntos: -20 });
+  assert.ok(JSON.stringify(a).length < 200, `actual chico (${JSON.stringify(a).length} B)`);
   // 01:00 UTC del 2 de enero sigue siendo 1 de enero en Chile.
   assert.equal(planGuardadoSalud('MH2704', SALUD, null, op({ ahora: Date.parse('2027-01-02T01:00:00Z') })).dia, '2027-01-01');
   assert.equal(rutaSaludEquipo('xx'), '');
+  assert.equal(rutaHistorialSalud('xx'), '');
   assert.equal(planGuardadoSalud('xx', SALUD, null, op()), null);
   assert.equal(planGuardadoSalud('MH2704', { score: NaN, banda: 'ALERTA' }, null, op()), null);
   assert.equal(planGuardadoSalud('MH2704', { score: 80, banda: 'RARA' }, null, op()), null);
@@ -52,37 +54,44 @@ test('snapshot: ruta exacta, actual compacto y punto del día de Chile', () => {
 
 test('idempotente: el mismo día con el mismo índice no escribe; con otro índice pisa el día', () => {
   const p1 = planGuardadoSalud('MH2704', SALUD, null, op());
-  const nodo = aplicarParcheSalud(null, p1.parche);
+  const nodo = aplicarPlanSalud(null, p1);
   assert.equal(planGuardadoSalud('MH2704', SALUD, nodo, op({ ahora: AHORA + 3600000 })), null);
   const p2 = planGuardadoSalud('MH2704', { ...SALUD, score: 60 }, nodo, op({ ahora: AHORA + 3600000 }));
-  assert.deepEqual(Object.keys(p2.parche).sort(), ['actual', 'historial/2027-01-01']);
-  const nodo2 = aplicarParcheSalud(nodo, p2.parche);
+  assert.deepEqual(Object.keys(p2.historial), ['2027-01-01']);
+  const nodo2 = aplicarPlanSalud(nodo, p2);
   assert.deepEqual(Object.keys(nodo2.historial), ['2027-01-01']);
   assert.equal(nodo2.historial['2027-01-01'].indice, 60);
+  assert.equal(nodo2.actual.indice, 60);
   // Otro día agrega una llave nueva.
   const p3 = planGuardadoSalud('MH2704', SALUD, nodo2, op({ ahora: AHORA + 86400000 }));
-  assert.ok(p3.parche['historial/2027-01-02']);
+  assert.ok(p3.historial['2027-01-02']);
 });
 
-test('recorte: fuera de 400 días se borra con null y nunca quedan más de 400', () => {
+test('recorte: llaves anteriores al corte de 400 días (leídas o «viejos» de la consulta) van en null', () => {
+  assert.equal(corteHistorialSalud(AHORA), '2025-11-28');
   const historial = {};
   for (let i = 1; i <= 420; i++) historial[new Date(AHORA - i * 86400000).toISOString().slice(0, 10)] = { indice: 90, banda: 'SALUDABLE' };
   historial['no-fecha'] = { indice: 1, banda: 'CRITICO' };
   const p = planGuardadoSalud('MH2704', SALUD, { historial }, op());
-  const borrados = Object.entries(p.parche).filter(([, v]) => v === null).map(([k]) => k.slice(10)).sort();
+  const borrados = Object.entries(p.historial).filter(([, v]) => v === null).map(([k]) => k).sort();
   assert.equal(borrados.length, 21);
   assert.equal(borrados[borrados.length - 1], '2025-11-27');
-  const nodo = aplicarParcheSalud({ historial }, p.parche);
-  const fechas = Object.keys(nodo.historial).filter((k) => /^\d{4}/.test(k));
-  assert.equal(fechas.length, DIAS_HISTORIAL_SALUD);
+  const nodo = aplicarPlanSalud({ historial }, p);
+  assert.equal(Object.keys(nodo.historial).filter((k) => /^\d{4}/.test(k)).length, DIAS_HISTORIAL_SALUD);
   assert.ok(nodo.historial['no-fecha'], 'no borra llaves que no son fechas');
+  // Con la lectura acotada (solo 90 días en memoria) el recorte sale de «viejos».
+  const sinCambios = aplicarPlanSalud(null, planGuardadoSalud('MH2704', SALUD, null, op()));
+  assert.equal(planGuardadoSalud('MH2704', SALUD, sinCambios, op()), null);
+  const pv = planGuardadoSalud('MH2704', SALUD, { ...sinCambios, viejos: ['2024-01-01', '2025-11-27'] }, op());
+  assert.equal(pv.historial['2024-01-01'], null);
+  assert.equal(pv.historial['2025-11-27'], null);
   // Con un límite chico: fuera de la ventana se borra y, si sobran (llave futura por reloj), la más vieja.
   const p2 = planGuardadoSalud('MH2704', SALUD, { historial: { '2026-12-30': { indice: 1, banda: 'CRITICO' }, '2026-12-31': { indice: 2, banda: 'CRITICO' }, '2027-01-02': { indice: 3, banda: 'CRITICO' } } }, op({ dias: 2 }));
-  assert.equal(p2.parche['historial/2026-12-30'], null);
-  assert.equal(p2.parche['historial/2026-12-31'], null);
-  assert.equal(p2.parche['historial/2027-01-02'], undefined);
+  assert.equal(p2.historial['2026-12-30'], null);
+  assert.equal(p2.historial['2026-12-31'], null);
+  assert.equal(p2.historial['2027-01-02'], undefined);
   const p3 = planGuardadoSalud('MH2704', SALUD, { historial: { '2026-12-31': { indice: 2, banda: 'CRITICO' } } }, op({ dias: 3 }));
-  assert.equal(p3.parche['historial/2026-12-31'], undefined);
+  assert.equal(p3.historial['2026-12-31'], undefined);
 });
 
 test('serie 30/90 días y texto de la tendencia; sin historial = «Sin historial aún»', () => {

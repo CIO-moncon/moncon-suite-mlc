@@ -29,3 +29,12 @@ test('firebase-rules: equipos_resumen_v1 permite escribir a analista/administrad
   assert.match(r['.write'], /analista/);
   assert.equal(JSON.stringify(r).includes('.validate'), false);
 });
+
+test('firebase-rules: moncon_fichas_equipo_v1/saludHistorial lo escribe analista/administrador (sin .validate propio)', () => {
+  const reglas = JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8').replace(/^\uFEFF/, ''));
+  const r = reglas.rules.moncon_fichas_equipo_v1;
+  assert.match(r['.write'], /administrador/);
+  assert.match(r['.write'], /analista/);
+  assert.equal(r.saludHistorial, undefined);
+  assert.equal(r.$mh, undefined, 'sin comodín que valide las llaves de primer nivel');
+});
