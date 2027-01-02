@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r174';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r175';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -68,7 +68,7 @@ const APP_SHELL_URLS = [
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
   './js/ciclos-seguimientos.js?v=2027-01-01v1',
   './js/ciclos-tracker.js?v=2026-12-20a',
-  './js/ciclos.js?v=2027-01-01v10',
+  './js/ciclos.js?v=2027-01-01v11',
   './js/confiabilidad-detenciones.js?v=2026-12-26a',
   './js/confiabilidad.js?v=2027-01-01v2',
   './js/control-sap.js?v=2027-01-01v10',
@@ -115,7 +115,7 @@ const APP_SHELL_URLS = [
   './js/informe-gestion.js?v=2027-01-01v1',
   './js/informe-mensual.js?v=2027-01-01v6',
   './js/informes-om-core.js?v=2027-01-01v1',
-  './js/informes-om.js?v=2027-01-01v5',
+  './js/informes-om.js?v=2027-01-01v6',
   './js/intervenciones-core.js?v=2026-12-30v3',
   './js/intervenciones-ui.js?v=2026-12-30v2',
   './js/kpi-tendencia-portal.js?v=2026-12-29a',
@@ -137,7 +137,7 @@ const APP_SHELL_URLS = [
   './js/pdf-fotos.js?v=2026-12-30v1',
   './js/pdf-report.js?v=2027-01-01v1',
   './js/portal-clima-reloj.js?v=2026-12-30v1',
-  './js/portal-controlador.js?v=2027-01-01v9',
+  './js/portal-controlador.js?v=2027-01-01v10',
   './js/portal-heatmap-core.js?v=2027-01-01v1',
   './js/portal-heatmap.js?v=2027-01-01v1',
   './js/portal-moncon-pro.js?v=2027-01-01v1',
@@ -146,6 +146,7 @@ const APP_SHELL_URLS = [
   './js/progreso-carga.js?v=2026-12-28c',
   './js/puntos-equipo-core.js?v=2026-12-30v1',
   './js/rango-url.js?v=2026-12-20a',
+  './js/resumen-equipo-core.js?v=2027-01-01v1',
   './js/rtdb-lectura.js?v=2026-12-30v2',
   './js/rul-robusto-core.js?v=2026-12-31m1',
   './js/salud-activo-core.js?v=2027-01-01v5',
@@ -209,14 +210,14 @@ const APP_SHELL_URLS = [
   // (tests/auditoria-general.test.mjs falla si falta uno).
   './css/tailwind.min.css?v=2027-01-01v5',
   './js/audit.js?v=2026-12-06l',
-  './js/terreno.js?v=2027-01-01v2',
+  './js/terreno.js?v=2027-01-01v3',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
   './js/pancha-widget.js?v=2027-01-01v10',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-30v1',
   './js/terreno-media.js?v=2026-12-30v2',
-  './js/terreno-sync.js?v=2027-01-01v2',
+  './js/terreno-sync.js?v=2027-01-01v3',
   './js/terreno-media-core.js?v=2026-12-30v2',
   './js/cloudinary-core.js?v=2026-12-30v1',
   './js/terreno-originales.js?v=2026-12-30v3',
@@ -228,7 +229,7 @@ const APP_SHELL_URLS = [
   './js/storage-diferido.js?v=2026-12-22a',
   './js/fichas-fotos.js?v=2026-12-30v2',
   './js/fichas-fotos-core.js?v=2026-12-28c',
-  './js/ciclos-sync.js?v=2027-01-01v2',
+  './js/ciclos-sync.js?v=2027-01-01v3',
   './js/umbrales-norma.js?v=2026-12-26r31',
   './js/faenas/mlc.js?v=2026-12-22g',
   './js/faenas/plantilla-nueva-faena.js?v=2026-12-22g',

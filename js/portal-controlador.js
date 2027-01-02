@@ -9,7 +9,7 @@ import {
   construirIndiceCiclosPorEquipo,
   obtenerInfoSemanaPms,
   esCodigoMhValido
-} from './ciclos-sync.js?v=2027-01-01v2';
+} from './ciclos-sync.js?v=2027-01-01v3';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,

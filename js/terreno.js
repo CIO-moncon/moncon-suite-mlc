@@ -20,7 +20,7 @@ import {
   onSyncChange,
   initAutoSync,
   registerBackgroundSync
-} from './terreno-sync.js?v=2027-01-01v2';
+} from './terreno-sync.js?v=2027-01-01v3';
 import { leerTermografiaUniversal } from './termografia-universal.js?v=2026-12-26r31';
 import { ensureLeaflet } from './vendor-loader.js?v=2026-12-30v1';
 

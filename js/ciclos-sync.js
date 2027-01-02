@@ -25,6 +25,7 @@ import {
   calcularHuellaRegistro,
   construirResumenEquipoPatch
 } from './import-incremental-core.js?v=2026-12-28c';
+import { entradasResumenEquipo } from './resumen-equipo-core.js?v=2027-01-01v1';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 export const PATH_ACTIVOS_CRITICOS = COL.activosCriticos || 'activos_criticos';
@@ -260,7 +261,8 @@ export async function sincronizarEventoCicloPorArea({
     [`${PATH_CICLOS_CONFIG}/${eq}`]: nextCfg,
     [`${PATH_CICLOS_REGISTROS_V2}/${llave}`]: { ...nuevoRec, llave, huella, actualizadoEn: nowTs },
     [`${PATH_CICLOS_HUELLAS_V2}/${llave}`]: huella,
-    [`${PATH_EQUIPOS_RESUMEN}/${eq}`]: resumenPatch,
+    // Campo por campo: no borra equipos_resumen_v1/{MH}/salud (índice guardado, etapa 4).
+    ...entradasResumenEquipo(PATH_EQUIPOS_RESUMEN, eq, resumenPatch),
     [`${PATH_KPIS_PORTAL}/ultimaActualizacionCiclo`]: {
       mh: eq,
       area: areaReal,
@@ -398,13 +400,13 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
       multiPatch[`${PATH_CICLOS_CONFIG}/${eq}`] = nextEqCfg;
       multiPatch[`${PATH_CICLOS_REGISTROS_V2}/${llave}`] = { ...nuevoRec, llave, huella, actualizadoEn: nowTs };
       multiPatch[`${PATH_CICLOS_HUELLAS_V2}/${llave}`] = huella;
-      multiPatch[`${PATH_EQUIPOS_RESUMEN}/${eq}`] = construirResumenEquipoPatch(eq, {
+      Object.assign(multiPatch, entradasResumenEquipo(PATH_EQUIPOS_RESUMEN, eq, construirResumenEquipoPatch(eq, {
         area: areaReal,
         ultimaMedicion: latestDate,
         ultimaOm: 'DYNAMOX',
         critico: Boolean(nextEqCfg.critico),
         actualizadoEn: nowTs
-      });
+      })));
       touchedAreas.add(areaReal);
       syncedCount += 1;
     } else if (activeSensors.length === 0 && sensors.length > 0) {
@@ -453,13 +455,13 @@ export async function sincronizarLoteDynamoxConCiclos(sensorPayloads = [], activ
       multiPatch[`${PATH_CICLOS_CONFIG}/${eq}`] = nextEqCfg;
       multiPatch[`${PATH_CICLOS_REGISTROS_V2}/${llave}`] = { ...nuevoRec, llave, huella, actualizadoEn: nowTs };
       multiPatch[`${PATH_CICLOS_HUELLAS_V2}/${llave}`] = huella;
-      multiPatch[`${PATH_EQUIPOS_RESUMEN}/${eq}`] = construirResumenEquipoPatch(eq, {
+      Object.assign(multiPatch, entradasResumenEquipo(PATH_EQUIPOS_RESUMEN, eq, construirResumenEquipoPatch(eq, {
         area: areaReal,
         ultimaOm: 'DYNAMOX',
         estadoCiclo: 'NO_MEDIDO',
         critico: Boolean(prevCfg.critico),
         actualizadoEn: nowTs
-      });
+      })));
       touchedAreas.add(areaReal);
       syncedCount += 1;
     }

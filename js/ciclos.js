@@ -33,7 +33,7 @@ import {
   PATH_CICLOS_RECORDS,
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
-} from './ciclos-sync.js?v=2027-01-01v2';
+} from './ciclos-sync.js?v=2027-01-01v3';
 import {
   VENTANA_CICLOS,
   fechaDesdeVentanaCiclos,

@@ -13,7 +13,7 @@ import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToL
 import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
-import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2027-01-01v2';
+import { sincronizarEventoCicloPorArea } from './ciclos-sync.js?v=2027-01-01v3';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2027-01-01v1';
 import { fechaCL, numCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-30v1';
