@@ -5,6 +5,7 @@
 
 import { escapeHtml, fetchWithTimeout, safeStorageGet, safeStorageSet } from './utils.js?v=2026-12-22f';
 import { CONFIG_PLANTA, tenantCacheKey, obtenerUbicacionFaena } from './config-planta.js?v=2026-12-30v2';
+import { bucleVisible } from './movimiento-core.js?v=2027-01-02v1';
 
 const UBI = obtenerUbicacionFaena();
 const CACHE_KEY = tenantCacheKey('moncon_weather_5d_v1');
@@ -118,12 +119,11 @@ async function loadPlantWeather() {
 
 let clockTimer = null;
 
+// Solo corre con la pestaña visible (js/movimiento-core.js); al volver, la hora se
+// pone al día al tiro en vez de esperar hasta 30 s.
 function startClockTimer() {
-  if (clockTimer) clearInterval(clockTimer);
-  clockTimer = setInterval(() => {
-    if (document.visibilityState === 'hidden') return;
-    updateClock();
-  }, 30000);
+  if (clockTimer) clockTimer();
+  clockTimer = bucleVisible(updateClock, 30000);
 }
 
 function initPortalClockAndWeather() {
@@ -132,7 +132,7 @@ function initPortalClockAndWeather() {
   startClockTimer();
   window.addEventListener('pagehide', () => {
     if (clockTimer) {
-      clearInterval(clockTimer);
+      clockTimer();
       clockTimer = null;
     }
   });

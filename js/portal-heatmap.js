@@ -18,6 +18,7 @@ import { ultimasSemanasPms } from './semana-pms.js?v=2026-12-26a';
 import { NIVELES_SEMAFORO, renderChipSemaforo } from './umbrales-norma.js?v=2026-12-26r31';
 import { construirMatrizHeatmap, diagnosticarVacio, resumenAFilasCiclo } from './portal-heatmap-core.js?v=2027-01-01v1';
 import { escapeHtml as esc, fetchWithTimeout } from './utils.js?v=2026-12-22f';
+import { bucleVisible } from './movimiento-core.js?v=2027-01-02v1';
 import {
   PATH_ALARMAS_ESTADO,
   PATH_ALARMAS_ESTADO_LEGACY,
@@ -279,20 +280,20 @@ function bindHeatmapControls() {
     });
   });
 
-  // Rotación automática por área en Modo TV (solo con pestaña visible y limpieza en pagehide)
+  // Rotación automática por área en Modo TV: el intervalo solo existe con la pestaña
+  // visible (js/movimiento-core.js; al volver no salta de área) y se limpia en pagehide.
   const iniciarRotacionTv = () => {
     if (tvRotationTimer) return;
-    tvRotationTimer = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
+    tvRotationTimer = bucleVisible(() => {
       if (document.documentElement.classList.contains('tv-mode')) {
         tvRotationIdx += 1;
         renderPortalHeatmapAndAlarms();
       }
-    }, 12000);
+    }, 12000, { ponerseAlDia: false });
   };
   iniciarRotacionTv();
   window.addEventListener('pagehide', () => {
-    if (tvRotationTimer) { clearInterval(tvRotationTimer); tvRotationTimer = null; }
+    if (tvRotationTimer) { tvRotationTimer(); tvRotationTimer = null; }
   });
   window.addEventListener('pageshow', (ev) => {
     if (ev.persisted) iniciarRotacionTv();
