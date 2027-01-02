@@ -2370,10 +2370,19 @@ function subscribeToFirebase() {
     }
   });
 
-  // Cruce de solo lectura contra registros de Ciclos (ventana acotada v2 incremental)
+  // Cruce de solo lectura contra registros de Ciclos (ventana acotada v2 incremental):
+  // copia local + solo filas con actualizadoEn nuevo (índice publicado), en vez de bajar
+  // las 800 filas en cada apertura.
   const qCiclosCruce = query(ref(db, CICLOS_RECORDS_V2_PATH), limitToLast(800));
-  escuchar(() => onValue(qCiclosCruce, async (snap) => {
-    let rawC = snap.val();
+  suscribirVentanaDelta({
+    clave: 'rtdb_ciclos_cruce_sap_v1',
+    ruta: CICLOS_RECORDS_V2_PATH,
+    consultaCompleta: qCiclosCruce,
+    ventana: (m) => ultimosPorClave(m, 800),
+    ttlCompletoMs: TTL_LECTURA.ciclosVentanaCompleta,
+    alError: () => {},
+    alRecibir: async (valC) => {
+    let rawC = valC;
     if (!rawC || Object.keys(rawC).length === 0) {
       const legacy = await get(ref(db, CICLOS_RECORDS_PATH)).catch(() => null);
       rawC = (legacy && legacy.val()) || {};
@@ -2395,7 +2404,8 @@ function subscribeToFirebase() {
     ciclosLoaded = true;
     if (ordersList.length) renderTable();
     renderCruceCiclosSap();
-  }, () => {}));
+    }
+  });
 
   // Catálogo de equipos: copia local de 6 h compartida con Ciclos y Centro 360°.
   leerConCache({
@@ -2408,16 +2418,28 @@ function subscribeToFirebase() {
     }
   });
 
-  // Lectura liviana y acotada de Hallazgos (moncon_hallazgos_v4) para cruce diario en Reporte WhatsApp
-  const qHallazgosVentana = query(ref(db, HALLAZGOS_PATH), limitToLast(300));
-  escuchar(() => onValue(qHallazgosVentana, (snap) => {
-    const rawH = snap.val() || {};
-    hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
-    const modal = document.getElementById('whatsappModal');
-    if (modal && !modal.classList.contains('hidden')) updateWhatsappPreview();
-  }, (err) => {
-    console.warn('Error leyendo hallazgos en Control SAP:', err);
-  }));
+}
+
+// Hallazgos (moncon_hallazgos_v4, últimos 300) para el cruce diario del Reporte WhatsApp:
+// la escucha se abre recién al abrir el reporte (antes bajaba en cada apertura de la página).
+let esperaHallazgosVentana = null;
+function asegurarHallazgosVentana() {
+  if (esperaHallazgosVentana) return esperaHallazgosVentana;
+  esperaHallazgosVentana = new Promise((listo) => {
+    const qHallazgosVentana = query(ref(db, HALLAZGOS_PATH), limitToLast(300));
+    const tope = setTimeout(listo, 8000);
+    escuchar(() => onValue(qHallazgosVentana, (snap) => {
+      const rawH = snap.val() || {};
+      hallazgosRawList = Array.isArray(rawH) ? rawH : Object.values(rawH);
+      clearTimeout(tope); listo();
+      const modal = document.getElementById('whatsappModal');
+      if (modal && !modal.classList.contains('hidden')) updateWhatsappPreview();
+    }, (err) => {
+      console.warn('Error leyendo hallazgos en Control SAP:', err);
+      clearTimeout(tope); listo();
+    }));
+  });
+  return esperaHallazgosVentana;
 }
 
 async function patchOrderField(key, patch, auditAction, auditDetail) {
@@ -3614,6 +3636,7 @@ function updateWhatsappPreview() {
 async function openWhatsappModal() {
   const input = document.getElementById('waDateInput');
   if (input && !input.value) input.value = formatDateLocal(new Date());
+  await asegurarHallazgosVentana();
   if (!hallazgosRawList.length) {
     try {
       const refH = ref(db, HALLAZGOS_PATH);
