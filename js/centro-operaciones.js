@@ -24,7 +24,7 @@ import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoG
 import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v2';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { planGuardadoSalud, aplicarParcheSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA } from './salud-guardada-core.js?v=2027-01-01v1';
-import { ESCRIBIR_SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v1';
+import { SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v2';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -2100,7 +2100,7 @@ function renderSaludPorQue(salud) {
 // Índice de salud guardado (etapa 4): tendencia 30/90 d y guardado del día
 // ----------------------------------------------------------------------------
 // Lee equipos_resumen_v1/{MH}/salud junto con el resto del equipo. Escribe solo si
-// ESCRIBIR_SALUD_GUARDADA (salud-guardada-config.js) es true: update() del nodo
+// SALUD_GUARDADA.escribirSaludGuardada (salud-guardada-config.js) es true: update() del nodo
 // «salud» (nunca set del resumen), 4 s después del último cálculo, sin repetir si
 // el día ya guardó lo mismo. Si la base lo rechaza (rol sin permiso), no reintenta.
 // ============================================================================
@@ -2111,7 +2111,7 @@ let saludGuardadoTimer = null;
 let saludGuardadoDenegado = false;
 
 function programarGuardadoSalud() {
-  if (!ESCRIBIR_SALUD_GUARDADA || saludGuardadoDenegado || !currentData) return;
+  if (SALUD_GUARDADA.escribirSaludGuardada !== true || saludGuardadoDenegado || !currentData) return;
   const mh = currentData.mh;
   clearTimeout(saludGuardadoTimer);
   saludGuardadoTimer = setTimeout(() => { guardarSaludDelDia(mh); }, ESPERA_GUARDADO_SALUD_MS);
@@ -2121,7 +2121,7 @@ async function guardarSaludDelDia(mh) {
   const d = currentData;
   // Sin la lectura previa no se recorta bien el historial: no se escribe.
   if (!d || d.mh !== mh || !d.salud || d.saludGuardadaLeida !== true) return;
-  const plan = planGuardadoSalud(mh, d.salud, d.saludGuardada, { ahora: Date.now(), habilitado: ESCRIBIR_SALUD_GUARDADA, base: NODE_RESUMEN_SALUD });
+  const plan = planGuardadoSalud(mh, d.salud, d.saludGuardada, { ahora: Date.now(), habilitado: SALUD_GUARDADA.escribirSaludGuardada === true, base: NODE_RESUMEN_SALUD });
   if (!plan) return;
   try {
     await update(ref(db, plan.ruta), plan.parche);

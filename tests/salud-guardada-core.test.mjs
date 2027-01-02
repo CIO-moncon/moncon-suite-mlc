@@ -5,7 +5,7 @@ import {
   planGuardadoSalud, aplicarParcheSalud, resumenSaludActual, serieSalud, eventosCambioSalud,
   rutaSaludEquipo, textoTendenciaSalud, DIAS_HISTORIAL_SALUD, MAX_DESCUENTOS_GUARDADOS
 } from '../js/salud-guardada-core.js';
-import { ESCRIBIR_SALUD_GUARDADA } from '../js/salud-guardada-config.js';
+import { SALUD_GUARDADA } from '../js/salud-guardada-config.js';
 import { construirLineaTiempoEquipo, FUENTES_LINEA } from '../js/linea-tiempo-core.js';
 
 // 2027-01-01 12:00 en Chile (UTC-3)
@@ -22,7 +22,8 @@ const SALUD = {
 const op = (extra = {}) => ({ ahora: AHORA, habilitado: true, ...extra });
 
 test('interruptor: la escritura viene apagada en el repositorio', () => {
-  assert.equal(ESCRIBIR_SALUD_GUARDADA, false);
+  assert.equal(SALUD_GUARDADA.escribirSaludGuardada, false);
+  assert.ok(Object.isFrozen(SALUD_GUARDADA));
 });
 
 test('flag apagado (o ausente) = sin parche, aunque haya índice', () => {

@@ -6,7 +6,7 @@
 //   dibuja la tendencia 30/90 días, los cambios de banda o saltos ≥ 10 puntos
 //   entran en la línea de tiempo y NO escribe nada en la base.
 // - Sin historial: «Sin historial aún», sin gráfico ni errores.
-// - Interruptor encendido (se sirve salud-guardada-config.js con true): un solo
+// - Interruptor encendido (se sirve el módulo con escribirSaludGuardada: true): un solo
 //   update() en equipos_resumen_v1/MH2704/salud con «actual», el día de hoy (Chile)
 //   y el día viejo (> 400 días) en null; al volver a calcular el mismo día no
 //   repite la escritura. Ninguna otra ruta se toca.
@@ -60,7 +60,15 @@ async function contexto({ ancho = 1366, tema = 'light', escribir = false } = {})
     const cuerpo = fs.readFileSync(path.join(FALSO, `${n}.js`), 'utf8');
     route.fulfill({ contentType: 'text/javascript', body: /from '\.\/estado\.js'/.test(cuerpo) ? estado + '\n' + cuerpo.replace(/^import .*from '\.\/estado\.js';?$/m, '') : cuerpo });
   });
-  if (escribir) await ctx.route(/\/js\/salud-guardada-config\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const ESCRIBIR_SALUD_GUARDADA = true;\n' }));
+  // Encendido: se sirve el módulo (js/ en la raíz, el trozo de assets/ en dist) con escribirSaludGuardada en true.
+  if (escribir) {
+    await ctx.route(/127\.0\.0\.1:\d+\/(js|assets)\/.+\.js/, async (route) => {
+      const resp = await route.fetch();
+      const cuerpo = await resp.text();
+      const nuevo = cuerpo.replace(/escribirSaludGuardada:\s*(false|!1)/g, () => { encendidos += 1; return 'escribirSaludGuardada:true'; });
+      route.fulfill({ response: resp, body: nuevo });
+    });
+  }
   await servirChartLocal(ctx);
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)(?!www\.gstatic\.com)(?!cdn\.jsdelivr\.net)/, (r) => r.abort());
   return ctx;
@@ -68,6 +76,7 @@ async function contexto({ ancho = 1366, tema = 'light', escribir = false } = {})
 const fallas = [];
 const ok = (cond, msg) => { if (!cond) fallas.push(msg); console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let encendidos = 0;
 
 async function abrir(ctx, mh) {
   const page = await ctx.newPage();
@@ -99,7 +108,7 @@ const tendencia = (page) => page.evaluate(() => {
   ok(t90.puntos === 79 && t90.pulsado === '90' && t90.grafico, `90 días: 79 puntos (${t90.puntos}), botón pulsado ${t90.pulsado}`);
   const ev = await page.evaluate(() => [...document.querySelectorAll('#coTimeline li[data-fuente="salud"]')].map((li) => ({ texto: li.textContent.replace(/\s+/g, ' ').trim(), enlace: li.querySelector('a')?.getAttribute('href') || '' })));
   ok(ev.length === 2 && /95 → 88 · Saludable → Precaución/.test(ev[1].texto) && /88 → 70 · Precaución → Alerta/.test(ev[0].texto), `línea de tiempo: 2 cambios de banda (${ev.map((e) => e.texto.slice(0, 60)).join(' | ')})`);
-  ok(ev.every((e) => /\?mh=MH2704#coSaludTendencia$/.test(e.enlace)), 'cada cambio enlaza a la tendencia del equipo');
+  ok(ev.every((e) => e.enlace.endsWith('?mh=MH2704#coSaludTendencia')), 'cada cambio enlaza a la tendencia del equipo');
   ok(await page.$('[data-tl-fuente="salud"]') !== null, 'filtro «Índice de salud» en la línea de tiempo');
   await espera(6000);
   const esc = await escrituras(page);
@@ -125,6 +134,7 @@ const tendencia = (page) => page.evaluate(() => {
   const hoy = hoyCl();
   const w = esc[0] || {};
   const claves = Object.keys(w.valor || {}).sort();
+  ok(encendidos >= 1, `interruptor encendido en el módulo servido (${encendidos})`);
   ok(esc.length === 1 && w.op === 'update' && w.path === RUTA, `un solo update() en ${RUTA} (${esc.map((x) => `${x.op} ${x.path}`).join(', ')})`);
   const titulo = await page.textContent('#coSaludPorQueTitulo');
   const score = Number((titulo.match(/Índice de salud (\d+)\/100/) || [])[1]);
