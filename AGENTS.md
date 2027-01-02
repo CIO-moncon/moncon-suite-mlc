@@ -164,11 +164,13 @@ Reglas de uso:
 |---|---|---|---|
 | Mediciones TAG (`?mh=`) | 17 000 | 100 | 150 |
 | Control SAP | 500 | 80 | 480 |
-| Portal (`index.html`) | 1 800 | 300 | 1 800 |
-| Hallazgos | 1 250 | 280 | 1 200 |
+| Portal (`index.html`) | 3 700 | 530 | 3 700 |
+| Hallazgos | 3 100 | 510 | 3 100 |
 | Seguimientos | 320 | 20 | 320 |
-| Centro 360° (`?mh=`) | 1 750 | 400 | 1 700 |
+| Centro 360° (`?mh=`) | 3 650 | 630 | 3 650 |
 
+- Los 3000 hallazgos de `datos-volumen.mjs` llevan fotos con la forma que queda tras «Revisar fotos» (1 de cada 3 con portada + 2 adjuntos; 1 de cada 10 de Terreno con 3 fotos en `media` y `adjuntos`; solo URLs de Cloudinary con miniatura w_400 por URL). Por eso Portal, Hallazgos y Centro 360° suben (enero 2027, ~+1,6 MB en fría y ~+200 KB en tibia). La prueba falla si alguna respuesta de la RTDB trae Base64: con fotos en Base64 (forma real antes de migrar, ~165 KB por hallazgo) la escucha de hallazgos activos bajaría cientos de MB.
+- Referencia real (exportación de producción, enero 2027): los 50 hallazgos activos pesaban 8,35 MB por apertura con Base64 y ~75 KB tras migrar.
 - Si una página nueva lee un nodo grande, agrégala a `PRESUPUESTO` en la prueba. Subir un presupuesto requiere decir por qué en el commit.
 
 ## Fotos de hallazgos: nunca Base64 en la RTDB

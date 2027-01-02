@@ -1,7 +1,7 @@
 // datos-volumen.mjs — datos sintéticos de volumen planta para medir bytes RTDB por página (bytes-rtdb.mjs).
 // Parte de tests/e2e/datos-grandes.mjs (400 equipos, 6000 registros de ciclos, 1500 hallazgos, 3000 OM)
 // y agrega: 12 meses de Mediciones TAG (26 registros por equipo, formato sections), 776 sensores Dynamox
-// con 180 días de lecturas diarias (~140 mil), 3000 hallazgos, 6000 OM, predicciones nocturnas y seguimientos.
+// con 180 días de lecturas diarias (~140 mil), 3000 hallazgos (con fotos ya migradas: solo URLs de Cloudinary), 6000 OM, predicciones nocturnas y seguimientos.
 import { DATOS_GRANDES } from './datos-grandes.mjs';
 
 const DIA = 86400000;
@@ -53,7 +53,14 @@ export function datosPlanta() {
     }
   }
   d.moncon_hallazgos_v4 = {};
-  for (let i = 0; i < 3000; i++) d.moncon_hallazgos_v4['h' + i] = { id: 'h' + i, equipo: MHS[i % N_EQ], area: areas[i % 5], criticidad: ['ALERTA', 'CRITICO', 'PRECAUCION'][i % 3], descripcion: 'Hallazgo de prueba número ' + i + ' con holgura en base y desalineamiento', recomendacion: 'Revisar y corregir', fecha: iso(i % 365), estado: i % 4 ? 'RESUELTO' : 'ACTIVO', tecnica: ['VIBRACION', 'TERMOGRAFIA', 'ACEITE'][i % 3], componente: 'Motor', inspector: 'Técnico ' + (i % 8) };
+  // Fotos con la forma que dejan Terreno/Hallazgos y «Revisar fotos» (solo URLs de Cloudinary,
+  // miniatura w_400 por URL; nunca Base64): 1 de cada 3 con foto + 2 adjuntos (web) y
+  // 1 de cada 10 con 3 fotos en media y adjuntos (Terreno).
+  const cld = (i, k) => `https://res.cloudinary.com/bdxmtmit/image/upload/v17980${String(i).padStart(5, '0')}${k}/cpf_terreno_hallazgos/h${i}_${k}_a1b2c3d4e5.jpg`;
+  const mini = (u) => u.replace('/upload/', '/upload/w_400,c_limit,q_auto,f_auto/');
+  const adj = (i, n) => Array.from({ length: n }, (_, k) => ({ id: `img-${i}-${k}`, tipo: 'image', etiqueta: '', url: cld(i, k), thumbUrl: mini(cld(i, k)), mimeType: 'image/jpeg', sizeBytes: 98000 + k, durationSec: null }));
+  const fotos = (i) => (i % 10 === 1 ? { foto: mini(cld(i, 0)), media: adj(i, 3), adjuntos: adj(i, 3), origen: 'pwa_terreno' } : (i % 3 === 0 ? { foto: mini(cld(i, 0)), adjuntos: adj(i, 2) } : {}));
+  for (let i = 0; i < 3000; i++) d.moncon_hallazgos_v4['h' + i] = { id: 'h' + i, equipo: MHS[i % N_EQ], area: areas[i % 5], criticidad: ['ALERTA', 'CRITICO', 'PRECAUCION'][i % 3], descripcion: 'Hallazgo de prueba número ' + i + ' con holgura en base y desalineamiento', recomendacion: 'Revisar y corregir', fecha: iso(i % 365), estado: i % 4 ? 'RESUELTO' : 'ACTIVO', tecnica: ['VIBRACION', 'TERMOGRAFIA', 'ACEITE'][i % 3], componente: 'Motor', inspector: 'Técnico ' + (i % 8), ...fotos(i) };
   d.sap_ordenes_v2 = {};
   for (let i = 0; i < 6000; i++) d.sap_ordenes_v2['o' + i] = { numeroOrden: String(40000000 + i), tagEquipo: MHS[i % N_EQ], semanaPlanificada: `PMS${String(1 + (i % 52)).padStart(2, '0')}-2026`, descripcion: 'OM predictiva', estadoSistema: i % 3 ? 'NOTI CTEC' : 'LIB', fechaInicio: iso(i % 365), actualizadoEn: AHORA - i * 1000 };
   d.resultados_predictivos_v1 = {};
