@@ -5,6 +5,8 @@
 // evalúa límites y genera diagnóstico automático de desgaste/contaminación.
 // ============================================================================
 
+import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
 import { db, ref, onValue, set, get, update, query, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
@@ -1633,6 +1635,8 @@ async function selectEquipo(mh) {
   currentMh = clean;
   $('oilEquipoInput').value = clean;
   $('oilEquipoSuggest').classList.add('hidden');
+  // Menú «Ir a…»: el mismo equipo en los demás módulos y «Salud del activo» (Centro 360°).
+  montarIrA($('oilEquipoInput').parentElement, clean, { id: 'oilIrA', donde: 'despues', actual: 'aceite', clase: 'no-print' });
 
   // Primero lo que ya hay en la copia local (instantáneo); luego se confirma con Firebase.
   const local = historicoAceite && historicoAceite[clean];
@@ -3032,7 +3036,7 @@ async function exportOilPdf() {
   const esEmbebido = window.parent !== window && /[?&]embebido=1\b/.test(String(location.search || ''));
   if (!esEmbebido) {
     let mhAuto = '';
-    try { mhAuto = String(new URLSearchParams(location.search).get('mh') || '').trim().toUpperCase(); } catch { /* nada */ }
+    try { mhAuto = leerMhDeUrl(location.search); } catch { /* nada */ }
     if (!mhAuto) {
       try {
         const ult = JSON.parse(localStorage.getItem('moncon_ultimo_import_aceite') || 'null');

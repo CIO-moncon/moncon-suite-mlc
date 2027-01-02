@@ -7,6 +7,8 @@
 //   - moncon_control_sap_v1/{om}  (sincronización automática Adjunto OK)
 // ============================================================================
 
+import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
 import { db, auth, ref, onValue, set, update, push, get, remove, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { escucharActivosCriticos, refrescarActivo, escuchar } from './rtdb-lectura.js?v=2026-12-30v2';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -584,6 +586,8 @@ function selectEquipment(rawMh, { preserveReadings = false } = {}) {
   const bannerMh = document.getElementById('newAssetMhLabel');
   const areaSelect = document.getElementById('areaSelect');
   const descInput = document.getElementById('equipoDescInput');
+  // Menú «Ir a…» del equipo (se oculta sin un MH válido).
+  montarIrA(hint, MH_REGEX.test(mh) ? mh : '', { id: 'omIrA', donde: 'despues', actual: 'informes', clase: 'no-print mt-2' });
 
   if (mhInput && mhInput.value.trim().toUpperCase() !== mh) {
     mhInput.value = mh;
@@ -2308,8 +2312,8 @@ async function startFirebaseSync() {
     if (currentMh) {
       selectEquipment(currentMh, { preserveReadings: true });
     } else {
-      const paramMh = new URLSearchParams(location.search).get('mh');
-      if (paramMh && MH_REGEX.test(paramMh.trim().toUpperCase())) selectEquipment(paramMh.trim().toUpperCase());
+      const paramMh = leerMhDeUrl(location.search);
+      if (paramMh && MH_REGEX.test(paramMh)) selectEquipment(paramMh);
       else populateMhCatalogUI();
     }
   }, (err) => {

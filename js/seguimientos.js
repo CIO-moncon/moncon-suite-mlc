@@ -14,6 +14,8 @@
 // vista previa (js/seguimientos-migracion-core.js) y solo escribe llaves nuevas
 // HAL_/MIG_I_/MIG_C_ tras confirmar, pasando antes por parcheSoloNuevas.
 // ============================================================================
+import { urlModulo } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
 import { db, ref, onValue, update, get, query, limitToLast, orderByChild, equalTo } from './firebase-config.js';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { leerConCache, suscribirVentanaDelta, escuchar, consultaClavesMh, TTL_LECTURA } from './rtdb-lectura.js?v=2026-12-30v2';
@@ -241,7 +243,9 @@ function pintarDetalle() {
   const cerrados = hist.filter((s) => s.estado === 'CERRADO');
   $('segDetTitulo').textContent = `${mh}${area(mh) || (hist[0] && hist[0].area) ? ` · ${area(mh) || hist[0].area}` : ''}`;
   $('segDetSub').textContent = `${abiertos.length} seguimiento(s) abierto(s) · ${cerrados.length} cerrado(s) en el historial`;
-  $('segDet360').setAttribute('href', `./centro-operaciones.html?mh=${encodeURIComponent(mh)}`);
+  $('segDet360').setAttribute('href', urlModulo('centro', { mh, hash: 'coSaludPorQue' }));
+  // Menú «Ir a…» del equipo; el Centro 360° ya tiene su botón propio (#segDet360).
+  montarIrA($('segDetSub'), mh, { id: 'segIrA', donde: 'despues', actual: 'seguimientos', excluir: ['centro'], clase: 'no-print mt-2' });
   $('segDetActivos').innerHTML = abiertos.length ? abiertos.map(tarjetaSeg).join('') : '<p class="text-xs text-gray-600 dark:text-gray-400">Sin seguimientos abiertos en este equipo.</p>';
   $('segDetHistorial').innerHTML = cerrados.length ? cerrados.map((s) => `<details class="rounded-lg border border-gray-200 p-3 dark:border-gray-800"><summary class="cursor-pointer text-xs font-medium text-gray-900 dark:text-gray-50">${esc(fechaCL(s.cierre && s.cierre.fecha, '—'))} · ${esc(s.titulo)} · ${esc(S.etiquetaMotivo('CERRAR', s.cierre && s.cierre.resultado) || 'Cerrado')}</summary><div class="mt-3">${tarjetaSeg(s)}</div></details>`).join('') : '<p class="text-xs text-gray-600 dark:text-gray-400">Sin seguimientos cerrados.</p>';
   det.classList.remove('hidden');

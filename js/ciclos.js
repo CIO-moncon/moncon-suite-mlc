@@ -14,6 +14,8 @@
 //   - Publica presencia de edición multiusuario vía MonconUI.marcarEdicion().
 // ============================================================================
 
+import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-30v2';
 import {
@@ -320,7 +322,7 @@ function applyInitialUrlFilters() {
   try {
     const params = new URLSearchParams(location.search);
     const areaParam = params.get('area');
-    const mhParam = params.get('mh') || params.get('equipo');
+    const mhParam = leerMhDeUrl(location.search);
     const statusParam = params.get('estado') || params.get('status');
 
     if (areaParam) {
@@ -333,7 +335,9 @@ function applyInitialUrlFilters() {
     }
     if (mhParam) {
       const searchEl = document.getElementById('searchInput');
-      if (searchEl) searchEl.value = mhParam.trim().toUpperCase();
+      if (searchEl) searchEl.value = mhParam;
+      // Menú «Ir a…» del equipo pedido por la URL, junto a la búsqueda.
+      montarIrA(searchEl ? (searchEl.closest('.grid') || searchEl.parentElement) : null, mhParam, { id: 'ciclosIrA', donde: 'antes', actual: 'ciclos', clase: 'no-print mb-3' });
     }
     if (statusParam) {
       const statusSel = document.getElementById('statusFilter');

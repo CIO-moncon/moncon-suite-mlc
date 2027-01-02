@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r170';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r171';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -51,7 +51,7 @@ const APP_SHELL_URLS = [
   './js/aceite-tendencias-core.js?v=2026-12-31m2',
   './js/alarmas-isa18.js?v=2026-12-28c',
   './js/amenazas-semanal-core.js?v=2027-01-01v1',
-  './js/analisis-aceite.js?v=2027-01-01v3',
+  './js/analisis-aceite.js?v=2027-01-01v4',
   './js/arbol-activos-core.js?v=2026-12-30v2',
   './js/arbol-activos.js?v=2026-12-30v3',
   './js/archivos-subidos.js?v=2026-12-30v1',
@@ -68,7 +68,7 @@ const APP_SHELL_URLS = [
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
   './js/ciclos-seguimientos.js?v=2027-01-01v1',
   './js/ciclos-tracker.js?v=2026-12-20a',
-  './js/ciclos.js?v=2027-01-01v7',
+  './js/ciclos.js?v=2027-01-01v8',
   './js/confiabilidad-detenciones.js?v=2026-12-26a',
   './js/confiabilidad.js?v=2027-01-01v1',
   './js/control-sap.js?v=2027-01-01v8',
@@ -115,7 +115,7 @@ const APP_SHELL_URLS = [
   './js/informe-gestion.js?v=2026-12-31v2',
   './js/informe-mensual.js?v=2027-01-01v5',
   './js/informes-om-core.js?v=2027-01-01v1',
-  './js/informes-om.js?v=2027-01-01v2',
+  './js/informes-om.js?v=2027-01-01v3',
   './js/intervenciones-core.js?v=2026-12-30v3',
   './js/intervenciones-ui.js?v=2026-12-30v2',
   './js/kpi-tendencia-portal.js?v=2026-12-29a',
@@ -125,7 +125,7 @@ const APP_SHELL_URLS = [
   './js/lubricante-grado-core.js?v=2026-12-31m1',
   './js/mapa-planta.js?v=2026-12-31v2',
   './js/mediciones-tag-graficos-core.js?v=2027-01-01v2',
-  './js/mediciones-tag.js?v=2027-01-01v7',
+  './js/mediciones-tag.js?v=2027-01-01v8',
   './js/moncon-cbm-kit.js',
   './js/motores-centro-core.js?v=2027-01-01v8',
   './js/orbitas-core.js?v=2026-12-26a',
@@ -154,7 +154,7 @@ const APP_SHELL_URLS = [
   './js/seguimientos-integracion-core.js?v=2027-01-01bv1',
   './js/seguimientos-migracion-core.js?v=2027-01-01bv1',
   './js/seguimientos-sugerencias-core.js?v=2027-01-01a',
-  './js/seguimientos.js?v=2027-01-01cv2',
+  './js/seguimientos.js?v=2027-01-01cv3',
   './js/severidad-tag-core.js?v=2027-01-01a',
   './js/tribologia-core.js?v=2026-12-31v1',
   './js/tv.js?v=2026-12-28c',
