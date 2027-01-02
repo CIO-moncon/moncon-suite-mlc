@@ -33,7 +33,7 @@ import { finSemanaPmsISO, hoySantiagoISO, calcularSemanaPms } from './semana-pms
 import { tipoOrdenSapCiclo } from './ciclos-indice.js?v=2027-01-01v2';
 import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 import { normalizarFrecuencia, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
-import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v2';
 
 export const VERSION_SALUD = 2;
 

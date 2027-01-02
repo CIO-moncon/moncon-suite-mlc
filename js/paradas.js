@@ -17,8 +17,8 @@ import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2027-01-01v4';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
-import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
-import { montarFiltroMh, montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
+import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { montarFiltroMh, montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 
 // ?mh=: alcance de parada y detenciones del equipo (desde el «¿Por qué este puntaje?»
 // del Centro 360° o el menú «Ir a…»); «Quitar filtro» vuelve a toda la planta.

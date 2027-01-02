@@ -10,7 +10,7 @@
 // Sin Firebase: no lee ni escribe en la base.
 // ============================================================================
 
-import { htmlIrA, htmlChipFiltroMh, urlSinFiltroMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { htmlIrA, htmlChipFiltroMh, urlSinFiltroMh } from './enlaces-equipo-core.js?v=2027-01-01v2';
 
 /**
  * Contenedor propio (id fijo) junto a `host`.

@@ -1604,7 +1604,7 @@ window.MonconUI = {
     if (widgetsIniciados) return;
     widgetsIniciados = true;
     const arrancar = () => {
-      import('./pancha-widget.js?v=2027-01-01v9').catch((e) => console.warn('[pancha]', e));
+      import('./pancha-widget.js?v=2027-01-01v10').catch((e) => console.warn('[pancha]', e));
       asegurarPaleta();
       import('./recorrido-novedades.js?v=2026-12-22f')
         .then((mod) => {

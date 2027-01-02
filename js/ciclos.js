@@ -14,8 +14,8 @@
 //   - Publica presencia de edición multiusuario vía MonconUI.marcarEdicion().
 // ============================================================================
 
-import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v1';
-import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
+import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2026-12-30v2';
 import {

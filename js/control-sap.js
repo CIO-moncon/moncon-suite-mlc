@@ -37,8 +37,8 @@ import { camposExcelSap, construirPayloadSap } from './sap-upsert-core.js?v=2026
 import { serialExcelAPartes } from './fechas-excel.js?v=2026-12-26by';
 import { enlaceCrearSeguimientoHtml, unirSeguimientosBitacora, resumenSemanaModulo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
 import { listaSeguimientos, seguimientosModuloDelDia, rutaSeguimientos } from './seguimientos-core.js?v=2027-01-01av1';
-import { leerMhDeUrl, leerParametro, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
-import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v1';
+import { leerMhDeUrl, leerParametro, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v2';
 
 // ?mh= (y ?om=): la tabla llega filtrada por ese equipo, con todas sus semanas
 // (una OM vencida es de una semana pasada), y la OM del enlace resaltada.

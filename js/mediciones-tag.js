@@ -4,8 +4,8 @@
 // L/A = Lado Derecho · L/B = Lado Izquierdo · Avisos SAP: A1 y A2
 // ============================================================================
 
-import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v1';
-import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
+import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-30v2';
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';

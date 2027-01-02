@@ -157,7 +157,7 @@ export function htmlIrA(mh, { actual = '', excluir = [], salud = null } = {}) {
     ? `<a href="${esc(urlSaludActivo(m))}" data-ir-a-modulo="centro" class="${CLS_SALUD}"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>Salud del activo${puntaje}<span class="sr-only"> de ${esc(m)} en el Centro 360°</span></a>`
     : '';
   const menu = lista.length
-    ? `<details class="w-full sm:w-auto" data-ir-a-menu><summary class="${CLS_BOTON} cursor-pointer select-none" aria-label="Ir a ${esc(m)} en otro módulo"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i>Ir a…<i class="fa-solid fa-chevron-down text-[10px] text-gray-500 dark:text-gray-400" aria-hidden="true"></i></summary>`
+    ? `<details class="max-w-full" data-ir-a-menu><summary class="${CLS_BOTON} cursor-pointer select-none" aria-label="Ir a ${esc(m)} en otro módulo"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i>Ir a…<i class="fa-solid fa-chevron-down text-[10px] text-gray-500 dark:text-gray-400" aria-hidden="true"></i></summary>`
       + `<ul class="mt-1.5 grid grid-cols-2 gap-1 rounded-lg border border-gray-200 bg-white p-1.5 shadow-xs dark:border-gray-800 dark:bg-gray-950 sm:grid-cols-3" role="list">`
       + lista.map((e) => `<li><a href="${esc(e.href)}" data-ir-a-modulo="${esc(e.modulo)}" class="${CLS_ITEM}"><i class="fa-solid ${esc(e.icono)} w-4 text-center text-gray-500 dark:text-gray-400" aria-hidden="true"></i><span class="min-w-0 truncate">${esc(e.etiqueta)}</span></a></li>`).join('')
       + '</ul></details>'

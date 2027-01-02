@@ -19,7 +19,7 @@ import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinar
 import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
 import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { esHallazgoAbierto, esHallazgoResuelto, estadoHallazgoNorm, ESTADOS_HALLAZGO_CERRADOS } from './umbrales-norma.js?v=2026-12-26r31';
-import { coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v2';
 
 /** « · Equipo MH2704» cuando la vista de Hallazgos viene filtrada por equipo (?mh=). */
 const textoEquipoSel = (sel) => (sel && sel.mh ? ` · Equipo ${sel.mh}` : '');

@@ -17,8 +17,8 @@ import { fechaCL, fechaHoraCL, fechaRef, nombreArchivoPdf } from './formato-cl.j
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { debounce } from './utils.js?v=2026-12-22f';
-import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
-import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v1';
+import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v2';
 
 // ?mh=: la tabla de sensores llega filtrada por ese equipo (aviso «Filtrado por»,
 // «Quitar filtro» y menú «Ir a…»); el TAG se compara con la misma normalización del MH.

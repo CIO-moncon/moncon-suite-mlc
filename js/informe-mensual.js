@@ -14,7 +14,7 @@
 
 import { esHallazgoAbierto, esHallazgoResuelto } from './umbrales-norma.js?v=2026-12-26r31';
 import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
-import { ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, saludActivoDe360 } from './centro-360-core.js?v=2027-01-01v8';
+import { ensamblarDatosEquipo360, aplicarCortesIntervencionDatos360, saludActivoDe360 } from './centro-360-core.js?v=2027-01-01v9';
 import { tagEquipoDeRegistro } from './dynamox-core.js?v=2027-01-01v1';
 
 const objetos = (v) => Object.entries(v && typeof v === 'object' ? v : {}).filter(([, x]) => x && typeof x === 'object');
