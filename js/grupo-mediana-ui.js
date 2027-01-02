@@ -8,7 +8,7 @@
 // el veredicto ni los avisos A1/A2 de la página. Sin grupo válido no muestra nada.
 // ============================================================================
 
-import { sincronizarPorEquipo } from './rtdb-lectura.js?v=2027-01-01v1';
+import { sincronizarPorEquipo } from './rtdb-lectura.js?v=2027-01-01v2';
 import {
   prepararEquipo,
   evaluarEquipoContraGrupo,

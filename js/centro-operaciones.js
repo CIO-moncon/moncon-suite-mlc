@@ -7,7 +7,7 @@
 import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, get, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2027-01-01v1';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2027-01-01v2';
 import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v2';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
 import { cicloEstandarDias, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';

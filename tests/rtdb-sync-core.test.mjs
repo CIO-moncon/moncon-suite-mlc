@@ -138,3 +138,8 @@ test('cableado: TAG, portal y Seguimientos comparten la copia incremental; el in
   assert.match(leer('js/seguimientos.js'), /sincronizarPorEquipo\(\{ clave: 'rtdb_tag_sync_v1'/);
   assert.match(leer('firebase-rules.json'), /"dynamox_lecturas_v2"[\s\S]*?"\.indexOn":\s*\[[^\]]*"fechaIso"/, 'índice fechaIso ya publicado');
 });
+
+test('pausa de escuchas con la pestaña oculta: 30 min (reabrir una escucha baja todo de nuevo)', async () => {
+  const { PAUSA_OCULTA_MS } = await import('../js/rtdb-lectura-core.js');
+  assert.equal(PAUSA_OCULTA_MS, 30 * 60 * 1000);
+});

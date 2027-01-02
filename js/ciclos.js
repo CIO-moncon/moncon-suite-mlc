@@ -17,7 +17,7 @@
 import { leerMhDeUrl } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
 import { db, ref, onValue, set, update, get, query, orderByChild, startAt, limitToLast } from './firebase-config.js';
-import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2027-01-01v1';
+import { leerConCache, consultaClavesMh, TTL_LECTURA, escuchar, suscribirVentanaDelta, suscribirResumenEquipos } from './rtdb-lectura.js?v=2027-01-01v2';
 import {
   CONFIG_PLANTA,
   normalizarAreaPlanta,

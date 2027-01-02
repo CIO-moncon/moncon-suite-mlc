@@ -19,7 +19,7 @@ function cargarBuscador() {
   }
   return cargaBuscador;
 }
-import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2027-01-01v1';
+import { suscribirResumenEquipos, suscribirKpisPortal } from './rtdb-lectura.js?v=2027-01-01v2';
 import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 // Igual que rtdb-lectura.js: firebase-config.js no lleva ?v= (misma instancia de la app).
 import { db, ref, get, query, orderByChild, startAt } from './firebase-config.js';

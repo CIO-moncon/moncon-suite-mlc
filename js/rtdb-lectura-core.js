@@ -19,8 +19,13 @@ export const TTL_LECTURA = Object.freeze({
   sapVentanaCompleta: 6 * 60 * 60 * 1000     // sap_ordenes_v2: igual que Ciclos (últimas 600 por clave)
 });
 
-/** Pestaña oculta más de este tiempo: se sueltan las escuchas en vivo y se reabren al volver. */
-export const PAUSA_OCULTA_MS = 5 * 60 * 1000;
+/**
+ * Pestaña oculta más de este tiempo: se sueltan las escuchas en vivo y se reabren al volver.
+ * Reabrir una escucha vuelve a bajar TODO el resultado de su consulta, mientras que una
+ * escucha abierta solo recibe los cambios; por eso la pausa es larga (30 min, antes 5):
+ * cambiar de app un rato en el teléfono ya no vuelve a bajar los hallazgos activos.
+ */
+export const PAUSA_OCULTA_MS = 30 * 60 * 1000;
 
 /** Rango de claves de equipo MH en nodos por equipo (excluye claves internas como _ruf_rul). */
 export const RANGO_CLAVES_MH = Object.freeze({ desde: 'MH', hasta: 'MH\uf8ff' });
