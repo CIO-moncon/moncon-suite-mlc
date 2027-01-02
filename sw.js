@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r168';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r169';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -78,7 +78,7 @@ const APP_SHELL_URLS = [
   './js/dynamox-prueba-ejemplo.js?v=2026-12-22a',
   './js/dynamox-prueba.js?v=2027-01-01v1',
   './js/dynamox-tendencias-core.js?v=2026-12-30v1',
-  './js/dynamox.js?v=2027-01-01v1',
+  './js/dynamox.js?v=2027-01-01v2',
   './js/emergente-registro-core.js?v=2026-12-30v1',
   './js/emergente-registro.js?v=2027-01-01v3',
   './js/enlaces-equipo-core.js?v=2027-01-01v1',

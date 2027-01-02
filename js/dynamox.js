@@ -17,6 +17,12 @@ import { fechaCL, fechaHoraCL, fechaRef, nombreArchivoPdf } from './formato-cl.j
 import { ensureXLSX, chartDisponible } from './vendor-loader.js?v=2026-12-30v1';
 import { leerLibroExcel } from './libro-excel.js?v=2026-12-28c';
 import { debounce } from './utils.js?v=2026-12-22f';
+import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v1';
+
+// ?mh=: la tabla de sensores llega filtrada por ese equipo (aviso «Filtrado por»,
+// «Quitar filtro» y menú «Ir a…»); el TAG se compara con la misma normalización del MH.
+let filtroMh = (() => { try { return leerMhDeUrl(location.search); } catch { return ''; } })();
 import {
   parsearExcelEnWorker,
   verificarArchivoDuplicado,
@@ -1327,6 +1333,7 @@ function getFilteredSensors() {
   const sortBy = document.getElementById('sortFilter')?.value || 'ATRASO_DESC';
 
   const filtered = sensorsList.filter((s) => {
+    if (filtroMh && !coincideMh(s.tagEquipo, filtroMh)) return false;
     if (area !== 'ALL' && s.area !== area) return false;
     if (gatewayVal !== 'ALL') {
       if (gatewayVal === '__NONE__') {
@@ -1497,7 +1504,7 @@ function hasActiveFilters() {
   const gw = document.getElementById('gatewayFilter')?.value || 'ALL';
   const conn = document.getElementById('conexionFilter')?.value || 'ALL';
   const sync = document.getElementById('syncFilter')?.value || 'ALL';
-  return Boolean(search || area !== 'ALL' || gw !== 'ALL' || conn !== 'ALL' || sync !== 'ALL' || quickLowBattery);
+  return Boolean(filtroMh || search || area !== 'ALL' || gw !== 'ALL' || conn !== 'ALL' || sync !== 'ALL' || quickLowBattery);
 }
 
 function updateBulkDeleteButtons(filtered, editable) {
@@ -1566,6 +1573,7 @@ function renderTable() {
   const filtered = getFilteredSensors();
   setText('visibleCount', filtered.length);
   updateQuickPillsState();
+  pintarFiltroEquipoDynamox();
 
   const editable = canEdit();
   updateBulkDeleteButtons(filtered, editable);
@@ -2766,6 +2774,7 @@ async function exportRoutePdf() {
   if (connSel && connSel.value !== 'ALL') filterParts.push(`Estado: ${connSel.selectedOptions[0].text}`);
   if (syncSel && syncSel.value !== 'ALL') filterParts.push(`Semáforo: ${syncSel.selectedOptions[0].text}`);
   if (quickLowBattery) filterParts.push('Batería < 20%');
+  if (filtroMh) filterParts.push(`Equipo: ${filtroMh}`);
   if (searchVal) filterParts.push(`Búsqueda: "${searchVal}"`);
   const filterSummary = filterParts.length ? filterParts.join(' · ') : 'Inventario completo (sin filtros)';
 
@@ -2888,8 +2897,17 @@ function exportFilteredCsv() {
 // CONTROLES, DRAG & DROP Y EVENTOS
 // ============================================================================
 
+// Aviso «Filtrado por MHxxxx» y menú «Ir a…» sobre los filtros de la tabla.
+function pintarFiltroEquipoDynamox() {
+  const buscador = document.getElementById('searchInput');
+  const host = buscador ? (buscador.closest('.grid') || buscador.parentElement) : null;
+  const aviso = montarFiltroMh(host, filtroMh, () => { filtroMh = ''; dynamoxCurrentPage = 1; renderTable(); }, { id: 'dxFiltroMh', donde: 'antes', clase: 'no-print mb-3 flex flex-wrap items-start gap-2' });
+  montarIrA(aviso, filtroMh, { id: 'dxIrA', donde: 'dentro', actual: 'dynamox', clase: 'no-print' });
+}
+
 function clearAllFilters() {
   quickLowBattery = false;
+  if (filtroMh) { filtroMh = ''; limpiarMhDeLaUrl(); }
   quickSinGatewayMode = false;
   const search = document.getElementById('searchInput');
   const area = document.getElementById('areaFilter');
