@@ -14,7 +14,7 @@ import { generateCorporatePdf, generateHallazgosDeckPdf, generateHallazgosBoleti
 import { limpio, b, cerrar, plural, encabezadoWa } from './wa-texto.js?v=2027-01-01v1';
 import { fechaCL } from './formato-cl.js?v=2026-12-28c';
 import { textoHallazgosWa } from './reportes-wa.js?v=2027-01-01v3';
-import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v3';
+import { filtrarParaPdf, opcionesPdfHallazgos, prepararLaminasHallazgosVisual, prepararBoletinTremorHallazgos, rangoPeriodo, planFotos } from './hallazgos-pdf-core.js?v=2027-01-01v4';
 import { cargarFotosPdf, fotoAJpegPdf, usarOriginalesLocalesPdf } from './pdf-fotos.js?v=2026-12-30v1';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-30v1';
 import { miniaturaCloudinary, visorCloudinary, subirACloudinary, cloudinaryConfigurado, portadaVideoCloudinary } from './cloudinary-core.js?v=2026-12-30v1';
@@ -30,6 +30,8 @@ import { tarjetaHallazgoHtml as tarjetaHallazgoVista } from './hallazgos-vista.j
 import { ordenarHallazgos, agruparHallazgos, pasaFiltroKpi, resumenKpis, FILTROS_KPI, leerVistaGuardada, escribirVistaEnUrl, normalizarModoOrden, normalizarAgrupacion, CLAVE_ORDEN, CLAVE_AGRUPAR, estadoVisible, ESTADO_META } from './hallazgos-orden.js?v=2026-12-31h3';
 import { rutaSeguimientos, idHallazgo, parcheSoloAgrega, cerrarSeguimiento } from './seguimientos-core.js?v=2027-01-01av1';
 import { parcheDesdeHallazgo, parcheCierreDesdeHallazgo, parcheFinSeguimientoDesdeHallazgo } from './seguimientos-integracion-core.js?v=2027-01-01bv1';
+import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarFiltroMh, montarIrA, limpiarMhDeLaUrl } from './enlaces-equipo.js?v=2027-01-01v1';
 import { normalizarFrecuencia, normalizarFechasPlan, planDeHallazgo, proximoAlMarcar, siguienteControl, proximosControles, estadoControl, resumenSeguimiento, estadoFormulario, aplicarEstadoFormulario, isoValido, MAX_FECHAS_PLAN, cicloEstandarDias } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 
 // ============================================================================
@@ -275,6 +277,9 @@ function requireEditMode(actionLabel = 'modificar hallazgos') {
 }
 let currentTab = 'activos';
 let quickFilterMode = 'ALL';
+// ?mh=: la vista llega filtrada por ese equipo (desde Ciclos, el Centro 360°,
+// el «¿Por qué este puntaje?» o el menú «Ir a…»); «Quitar filtro» lo limpia de la URL.
+let filtroMh = (() => { try { return leerMhDeUrl(window.location.search); } catch { return ''; } })();
 
 // Orden y agrupación de las tarjetas (js/hallazgos-orden.js): la URL manda
 // (?orden=, ?agrupar=), si no lo guardado en este navegador, si no «Prioridad».
@@ -681,6 +686,7 @@ function applyCommonFilters(list) {
   const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
   return list.filter(f => {
+    if (filtroMh && !coincideMh(f.equipo, filtroMh)) return false;
     if (area !== 'ALL' && f.area !== area) return false;
     if (origen !== 'ALL' && (f.origen || 'TERRENO') !== origen) return false;
     if (sev !== 'ALL' && f.severidad !== sev) return false;
@@ -724,6 +730,7 @@ function pintarFiltrosActivos(visibles, total) {
       : f === quickFilterMode;
     b.setAttribute('aria-pressed', activo ? 'true' : 'false');
   });
+  pintarFiltroEquipo(cont);
   if (!cont) return;
   const lista = filtrosActivosLista();
   cont.classList.toggle('hidden', !lista.length);
@@ -732,11 +739,20 @@ function pintarFiltrosActivos(visibles, total) {
     + (lista.length ? `<button type="button" data-quitar-filtro="todos" class="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-400/10 sm:min-h-8"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Limpiar</button>` : '');
 }
 
+// Aviso «Filtrado por MHxxxx» + menú «Ir a…» del equipo, sobre los chips de filtros.
+function pintarFiltroEquipo(cont) {
+  const host = cont || document.getElementById('activosGrid');
+  if (!host) return;
+  const aviso = montarFiltroMh(host, filtroMh, () => { filtroMh = ''; renderAll(); }, { id: 'hallFiltroMh', donde: 'antes' });
+  montarIrA(aviso, filtroMh, { id: 'hallIrA', donde: 'despues', actual: 'hallazgos', clase: 'no-print' });
+}
+
 function quitarFiltro(clave) {
   const limpiar = (id) => { const el = document.getElementById(id); if (el) el.value = id === 'searchInput' ? '' : 'ALL'; };
   if (clave === 'todos') {
     ['searchInput', 'areaFilter', 'origenFilter', 'sevFilter', 'techFilter'].forEach(limpiar);
     quickFilterMode = 'ALL';
+    if (filtroMh) { filtroMh = ''; limpiarMhDeLaUrl(); }
   } else if (clave === 'kpi') {
     quickFilterMode = 'ALL';
   } else {
@@ -2918,6 +2934,8 @@ function leerSeleccionPdf() {
     desde: document.getElementById('pdfSelDesde').value,
     hasta: document.getElementById('pdfSelHasta').value,
     estado: document.getElementById('pdfSelEstado').value,
+    // Con la vista filtrada por equipo (?mh=), el PDF sale solo de ese equipo y lo dice.
+    mh: filtroMh,
     severidades: Array.from(document.querySelectorAll('input[name="pdfSelSev"]:checked')).map((el) => el.value)
   };
 }
@@ -2959,7 +2977,7 @@ function pintarListaPdf() {
 
 function actualizarConteoPdf() {
   const n = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id))).length;
-  document.getElementById('pdfSelConteo').textContent = `${n} de ${pdfSel.visibles.length} hallazgo(s) en el PDF`;
+  document.getElementById('pdfSelConteo').textContent = `${n} de ${pdfSel.visibles.length} hallazgo(s) en el PDF${filtroMh ? ` · solo ${filtroMh}` : ''}`;
   const elegidos = pdfSel.visibles.filter((f) => !pdfSel.excluidos.has(String(f.id)));
   const plan = planFotos(elegidos);
   const txtFotos = document.getElementById('pdfSelFotosTxt');

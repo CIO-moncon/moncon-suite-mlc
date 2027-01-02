@@ -19,6 +19,10 @@ import { transformarCloudinary, TRANSF_PDF, TRANSF_PDF_CHICA } from './cloudinar
 import { ordenarHallazgos, agruparHallazgos, estadoVisible, ESTADO_META, edadDias, metaCriticidad, estaAbierto, rangoCriticidad } from './hallazgos-orden.js?v=2026-12-31h3';
 import { resumenSeguimiento } from './hallazgos-seguimiento.js?v=2027-01-01v1';
 import { esHallazgoAbierto, esHallazgoResuelto, estadoHallazgoNorm, ESTADOS_HALLAZGO_CERRADOS } from './umbrales-norma.js?v=2026-12-26r31';
+import { coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+
+/** « · Equipo MH2704» cuando la vista de Hallazgos viene filtrada por equipo (?mh=). */
+const textoEquipoSel = (sel) => (sel && sel.mh ? ` · Equipo ${sel.mh}` : '');
 
 // Lista única de estados cerrados de la suite (umbrales-norma). «Cerrado» en el PDF
 // es cerrado con intervención (sin DESCARTADO, que no entra al PDF); ATENDIDO,
@@ -111,6 +115,8 @@ export function filtrarParaPdf(lista, sel = {}) {
   const sevs = Array.isArray(sel.severidades) && sel.severidades.length ? sel.severidades : null;
   const filtrados = (Array.isArray(lista) ? lista : [])
     .filter((f) => f && f.equipo)
+    // Vista filtrada por equipo (?mh= en Hallazgos): el PDF sale solo de ese MH.
+    .filter((f) => !sel.mh || coincideMh(f.equipo, sel.mh))
     .filter((f) => estadoHallazgoNorm(f) !== 'DESCARTADO')
     .filter((f) => {
       if (estado === 'activos') return esActivo(f);
@@ -253,7 +259,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
 
   return {
     title: 'Registro de hallazgos',
-    subtitle: rango ? `${rango.texto} · ${textoEstado}` : `Todos los hallazgos · ${textoEstado}`,
+    subtitle: (rango ? `${rango.texto} · ${textoEstado}` : `Todos los hallazgos · ${textoEstado}`) + textoEquipoSel(sel),
     reference: referenciaPdf('HAL', /** @type {any} */ (hoy)),
     status: criticos > 0
       ? { text: criticos === 1 ? '1 CRÍTICO ACTIVO' : `${criticos} CRÍTICOS ACTIVOS`, tone: 'critical' }
@@ -261,6 +267,7 @@ export function opcionesPdfHallazgos(lista, ctx = {}) {
     meta: [
       { label: 'Fecha de emisión', value: stamp },
       { label: 'Período (detección)', value: rango ? rango.texto : 'Todos' },
+      ...(sel.mh ? [{ label: 'Equipo', value: String(sel.mh) }] : []),
       { label: 'Estado', value: textoEstado },
       { label: 'Severidad', value: sevs },
       { label: 'Hallazgos en el informe', value: String(lista.length) },
@@ -764,6 +771,7 @@ export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
     : sel.periodo === 'rango' && rango
       ? `${rango.texto.toUpperCase()} · SEMANA ${pms.week}`
       : `SEMANA ${pms.week}`;
+  const periodoPortadaEquipo = `${periodoPortada}${sel.mh ? ` · ${sel.mh}` : ''}`;
 
   const detalleArchivo = rango
     ? [rango.desde === '0000-01-01' ? 'inicio' : rango.desde, rango.hasta === '9999-12-31' ? 'hoy' : rango.hasta]
@@ -776,7 +784,7 @@ export function prepararLaminasHallazgosVisual(lista, ctx = {}) {
     organizacion,
     ubicacion,
     responsable,
-    periodoPortada,
+    periodoPortada: periodoPortadaEquipo,
     semanaPms: pms.code,
     fechaLarga: formatearFechaLargaCL(fechaPortada),
     totalHallazgos: resumen.kpis.total,
@@ -833,7 +841,7 @@ export function prepararBoletinTremorHallazgos(lista, ctx = {}) {
 
   return {
     titulo: 'Registro de hallazgos',
-    subtitulo: `${plantaLabel} · ${pms.code} · ${periodoTexto}`,
+    subtitulo: `${plantaLabel} · ${pms.code} · ${periodoTexto}${textoEquipoSel(sel)}`,
     plantaLabel,
     plantaNombre: plantaCruda,
     organizacion,

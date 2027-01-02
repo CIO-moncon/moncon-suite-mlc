@@ -133,3 +133,24 @@ test('ninguna página arma a mano «?mh=${…}» para los módulos del núcleo e
     assert.ok(!/\?mh=\$\{/.test(s), f);
   }
 });
+
+test('PDF de Hallazgos con la vista filtrada por equipo (?mh=): solo ese MH y lo dice', async () => {
+  const { filtrarParaPdf, opcionesPdfHallazgos, prepararBoletinTremorHallazgos, prepararLaminasHallazgosVisual } = await import('../js/hallazgos-pdf-core.js');
+  const lista = [
+    { id: 'A', equipo: 'MH2704', area: 'AREA 52', severidad: 'CRITICA', estado: 'ACTIVO', fechaDeteccion: '2026-12-20', componente: 'Motor' },
+    { id: 'B', equipo: 'MH-2704', area: 'AREA 52', severidad: 'MEDIA', estado: 'ACTIVO', fechaDeteccion: '2026-12-21', componente: 'Reductor' },
+    { id: 'C', equipo: 'MH27204', area: 'AREA 52', severidad: 'ALTA', estado: 'ACTIVO', fechaDeteccion: '2026-12-22', componente: 'Polea' }
+  ];
+  assert.deepEqual(filtrarParaPdf(lista, {}).map((f) => f.id).sort(), ['A', 'B', 'C'], 'sin filtro: todos');
+  const sel = { mh: 'MH2704' };
+  const solo = filtrarParaPdf(lista, sel);
+  assert.deepEqual(solo.map((f) => f.id).sort(), ['A', 'B'], 'MH27204 no entra');
+  const corp = opcionesPdfHallazgos(solo, { hoy: '2026-12-30', sel });
+  assert.match(corp.subtitle, / · Equipo MH2704$/);
+  assert.ok(corp.meta.some((m) => m.label === 'Equipo' && m.value === 'MH2704'));
+  const bol = prepararBoletinTremorHallazgos(solo, { hoy: '2026-12-30', sel });
+  assert.match(bol.subtitulo, /Equipo MH2704/);
+  const vis = prepararLaminasHallazgosVisual(solo, { hoy: '2026-12-30', sel });
+  assert.match(vis.periodoPortada, /MH2704$/);
+  assert.ok(!opcionesPdfHallazgos(lista, { hoy: '2026-12-30', sel: {} }).meta.some((m) => m.label === 'Equipo'), 'sin filtro, sin fila Equipo');
+});
