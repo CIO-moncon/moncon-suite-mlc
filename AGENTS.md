@@ -198,8 +198,18 @@ Reglas de uso:
 
 - Usa `window.MonconUI.toast/confirm` en vez de `alert/confirm`; requiere `ui.js` cargado.
 - Modo TV: `js/tv.js` más un script inline temprano que lee `?tv=1|0` y `localStorage.moncon_tv`; la clase `tv-mode` se aplica en `<html>`.
-- En Chart.js usa `devicePixelRatio: Math.max(2, devicePixelRatio)` y escala fuentes/líneas con `uiScale()` (1.6 en TV) para que se vean nítidos en pantalla grande.
+- En Chart.js usa `devicePixelRatio: Math.max(2, devicePixelRatio)` y escala fuentes/líneas con `uiScale()` (1.6 en TV) para que se vean nítidos en pantalla grande. El plugin global de `js/movimiento-core.js` le pone tope 2 en lienzos grandes (ver «Movimiento»): no lo subas a mano por gráfico.
 - El modo TV es global; no lo implementes solo en una página.
+
+## Movimiento: gráficos y animaciones que no gastan cuando no se ven (`js/movimiento-core.js`)
+
+- Lo instala `js/ui.js` una vez por página (`instalarMovimiento(window)`, idempotente; `window.__monconMovimiento.estado()` para pruebas). Solo presentación: nunca cambia qué datos se muestran. Sin librerías.
+- **Movimiento reducido** (`prefers-reduced-motion`): `Chart.defaults.animation = false` y cada gráfico sin animación (plugin `moncon-movimiento` en `beforeInit`/`beforeUpdate`, aunque el módulo pida `{ duration }`); las animaciones CSS infinitas quedan quietas.
+- **Animaciones CSS infinitas** (esqueletos `[data-skel]`, `fa-spin`, pulsos del mapa): se pausan con la pestaña oculta o fuera de la vista (IntersectionObserver) con Web Animations API, sin tocar estilos, y vuelven al verse. Un esqueleto que sigue vacío `PAUSA_ESQUELETO_MS` (10 s) deja de brillar (medido: el chip del clima sin red y la insignia de alarmas del Portal gastaban ~10 % de CPU en reposo, también en Modo TV). No agregues `setInterval`/rAF que repinten sin esto.
+- **Intervalos que repintan:** usa `bucleVisible(fn, ms, { ponerseAlDia })`: solo existe con la pestaña visible y al volver llama `fn` una vez (reloj del Portal) o no (`ponerseAlDia: false`, rotación del Modo TV).
+- **Densidad:** `dprTope(dpr, ancho, alto)` = tope `TOPE_DPR` (2) en lienzos grandes (≥ `AREA_LIENZO_GRANDE` px² CSS o sin tamaño aún); los chicos conservan la nativa y nunca sube (PDF con 1 sigue en 1). El plugin lo aplica a todo Chart.js; lienzos propios (forma de onda) lo llaman directo. En pantallas 3x los lienzos y sus imágenes en PDF pasan de 3× a 2× (el PDF del Centro 360° baja de ~377 a ~265 KB con las mismas 11 imágenes).
+- **No difiere el primer dibujo** de los gráficos: medido (412 px, CPU 4×), dibujar cuesta 1-35 ms por gráfico frente a cientos de ms de armado; para no armar gráficos bajo el pliegue usa `graficoVisible` de `vendor-loader.js` (Control SAP, Mapa), con su `forzarGraficoVisible` antes del PDF.
+- Pruebas: `tests/movimiento-core.test.mjs` y la e2e `tests/e2e/movimiento.mjs` (reducido, pestaña oculta con contadores de rAF/setInterval, fuera de vista, esqueleto, gráficos al entrar en vista con densidad 2, PDF del Centro 360°).
 
 ## Biblioteca técnica
 
