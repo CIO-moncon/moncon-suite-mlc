@@ -3707,7 +3707,15 @@ async function copiarResumenMandanteHallazgo(id) {
   }
 }
 
+// «Revisar fotos» (solo administrador): se carga recién al presionar el botón
+function abrirRevisionFotos() {
+  return import('./hallazgos-fotos-migracion.js?v=2027-01-02v2')
+    .then((m) => m.abrirRevisionFotos())
+    .catch((e) => notifyUser(`No se pudo abrir «Revisar fotos»: ${e && e.message ? e.message : e}`));
+}
+
 Object.assign(window, {
+  abrirRevisionFotos,
   copiarResumenMandanteHallazgo,
   removeMediaItem,
   openNewFindingModal,

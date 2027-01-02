@@ -68,6 +68,9 @@ function Hallazgos() {
           <Button type="button" variant="primary" onClick={() => w.exportPdfReport()} className="gap-2" title="Elegir qué hallazgos van al PDF corporativo">
             <Ico n="fa-file-pdf" regular /><span>PDF</span>
           </Button>
+          <Button type="button" variant="secondary" onClick={() => w.abrirRevisionFotos()} data-roles="administrador" className="gap-2" title="Revisar fotos guardadas en Base64 y migrarlas a Cloudinary (solo administrador)" aria-label="Revisar fotos">
+            <Ico n="fa-images" className="text-gray-500 dark:text-gray-400" /><span className="hidden xl:inline">Revisar fotos</span>
+          </Button>
           <Button type="button" variant="secondary" onClick={() => w.exportBackupJSON()} data-roles="administrador,analista" title="Exportar respaldo completo con fotos (.json)" aria-label="Exportar respaldo completo con fotos (.json)">
             <Ico n="fa-floppy-disk" />
           </Button>

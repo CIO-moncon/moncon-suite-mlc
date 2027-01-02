@@ -171,6 +171,16 @@ Reglas de uso:
 
 - Si una página nueva lee un nodo grande, agrégala a `PRESUPUESTO` en la prueba. Subir un presupuesto requiere decir por qué en el commit.
 
+## Fotos de hallazgos: nunca Base64 en la RTDB
+
+- `moncon_hallazgos_v4` (y `moncon_seguridad_v1`) guardan **solo URLs https** (Cloudinary; Storage en datos antiguos). Cada página que escucha los hallazgos activos baja el nodo entero al abrir: una foto en Base64 (100-260 KB) se descargaba en cada apertura (exportación de enero 2027: 95 % del nodo era Base64).
+- Núcleo puro `js/fotos-rtdb-core.js`: `esBase64`, `sinBase64` (guardia antes de cada escritura), `adjuntoSubido` (miniatura = la misma URL con `w_400,c_limit,q_auto,f_auto`; video = portada `so_0`), `adjuntoPendiente` (url vacía, `originalLocal`, `pendiente`), `planFotos` / `parcheMigracion` / `migrarFotos`.
+- Sin nube (sin red, Cloudinary caído o sin configurar): el adjunto va «pendiente» y el archivo queda en IndexedDB (`moncon_terreno_v1`; la web usa la cola `WEB-<id>` con `origen: 'web_hallazgos'`, que Terreno no lista). `subirOriginalesPendientes` (terreno-sync) lo sube al volver la conexión y parcha solo `url`/`thumbUrl`/`foto` (`parcheOriginalSubido`). Nunca una miniatura dataURL.
+- `saveFindings` pasa lo nuevo o cambiado por la guardia; en un registro antiguo que aún trae Base64 escribe solo los campos cambiados. Editar un hallazgo con foto antigua en Base64 la sube en ese momento. Un respaldo JSON importado sube sus fotos Base64 antes de escribir.
+- PDF (`fotosDeHallazgo`, `planFotosSeguridad`, galería de Seguridad): solo URLs remotas (derivados w_1024 / w_400); Base64 y pendientes no van.
+- «Revisar fotos» (botón **solo administrador** en Hallazgos, `js/hallazgos-fotos-migracion.js`, import dinámico): vista previa con hallazgos, campos, imágenes distintas y MB (no escribe); «Migrar» pide confirmar, descarga un respaldo JSON **antes** de escribir, sube cada Base64 una vez con el preset sin firma (sin API secret, sin `public_id`) y escribe `update()` por hallazgo (`moncon_hallazgos_v4/{id}`), nunca el nodo. Idempotente (lo ya migrado se salta) y reanudable (caché hash → secure_url en `localStorage` `moncon_migracion_fotos_v1`). Una miniatura Base64 junto a una foto que se sube no se sube aparte. Pruébala **solo** con el Firebase falso y Cloudinary simulado: `tests/e2e/hallazgos-fotos-migracion.mjs` (réplica sintética, o `EXPORT=/ruta/copia.json` con una copia de la exportación real).
+- Pruebas: `tests/fotos-rtdb-core.test.mjs`; e2e `terreno-miniatura`, `terreno-cloudinary` y `hallazgos-web-subida` fallan si una escritura a hallazgos lleva `data:image`.
+
 ## Forma de onda (Espectros IA › Diagnóstico numérico)
 
 - Lectores escritos desde la especificación en `js/forma-onda-lectores.js`: UFF/UNV dataset 58 (ASCII y 58b binario), CSV/TXT de alta frecuencia y WAV PCM. No copies código de pyuff ni vibro-formats (sin licencia clara).

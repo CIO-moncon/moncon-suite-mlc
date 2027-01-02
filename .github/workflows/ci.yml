@@ -141,6 +141,8 @@ jobs:
         run: node tests/e2e/seguimientos.mjs
       - name: Seguimientos «Revisar migración» solo administrador, vista previa por origen, confirma y escribe solo llaves nuevas (Firebase falso, 390 px, claro/oscuro, axe)
         run: node tests/e2e/seguimientos-migracion.mjs
+      - name: Hallazgos «Revisar fotos» solo administrador, vista previa de Base64 sin escribir, respaldo JSON, Cloudinary sin firma y update() por hallazgo, idempotente y reanudable (Firebase falso, Cloudinary simulado, 390 px, axe)
+        run: node tests/e2e/hallazgos-fotos-migracion.mjs
       - name: Centro 360° «¿Por qué este puntaje?» del índice de salud v2 (cada descuento con fuente, motivo, fecha y enlace; mismo número en los tres caminos; 390 px, claro/oscuro, axe, sin escrituras)
         run: node tests/e2e/salud-activo.mjs
       - name: Navegación por equipo (Centro 360° → «¿Por qué este puntaje?» → cada módulo filtrado por ?mh= → «Quitar filtro» con URL limpia; menú «Ir a…»; 390 px, claro/oscuro, axe, sin escrituras)

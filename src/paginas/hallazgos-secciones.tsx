@@ -1023,6 +1023,32 @@ export function Modales() {
     </div>
   </div>
 
+  {/* «Revisar fotos» (solo administrador): fotos en Base64 dentro de moncon_hallazgos_v4 → Cloudinary.
+      js/hallazgos-fotos-migracion.js arma la vista previa (no escribe) y «Migrar» sube con el
+      preset sin firma, descarga antes un respaldo JSON y escribe con update() por registro. */}
+  <div id="fotosModal" className="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="fotosTitulo" className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#090E1A] max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6">
+        <h3 id="fotosTitulo" className="text-base font-semibold text-gray-900 dark:text-gray-50 flex items-center gap-2 min-w-0">
+          <i className="fa-solid fa-images text-blue-700 dark:text-blue-400 shrink-0" aria-hidden="true"></i> <span>Fotos en Base64 → Cloudinary</span>
+        </h3>
+        <button id="fotosCerrarBtn" type="button" aria-label="Cerrar" onClick={() => w.closeModal('fotosModal')} className="shrink-0 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-50"><i className="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 space-y-3">
+        <p className="text-xs text-gray-600 dark:text-gray-400">Vista previa de las fotos guardadas en Base64 dentro de los hallazgos (cada página que escucha los hallazgos las baja en cada apertura). Nada se escribe hasta presionar «Migrar»: sube cada foto a Cloudinary con el preset sin firma, descarga antes un respaldo JSON y cambia solo esos campos por la URL (miniatura con w_400). Se puede repetir: lo ya migrado se salta.</p>
+        <p id="fotosResumen" className="text-xs font-medium text-gray-900 dark:text-gray-50" aria-live="polite"></p>
+        <div className="max-h-[36vh] overflow-y-auto" tabIndex={0} role="region" aria-label="Hallazgos con fotos en Base64"><ul id="fotosLista" className="space-y-1.5 text-xs"></ul></div>
+        <pre id="fotosLog" tabIndex={0} aria-label="Bitácora de la migración" className="hidden max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-2 text-[11px] text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 mono" aria-live="polite"></pre>
+        <p id="fotosError" role="alert" className="text-xs font-medium text-red-700 dark:text-red-400"></p>
+      </div>
+      <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 dark:border-gray-800 px-4 py-3 sm:px-6">
+        <button id="fotosRespaldoBtn" type="button" className="hidden px-3 py-2 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">Descargar respaldo otra vez</button>
+        <button id="fotosCancelar" type="button" onClick={() => w.closeModal('fotosModal')} className="px-3 py-2 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">Cancelar</button>
+        <button id="fotosMigrar" type="button" disabled data-roles="administrador" data-write-action="1" className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">Migrar</button>
+      </div>
+    </div>
+  </div>
+
   
   <div id="appToast" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] hidden max-w-md w-[calc(100%-2rem)] rounded-lg bg-gray-900 dark:bg-blue-600 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center"></div>
 

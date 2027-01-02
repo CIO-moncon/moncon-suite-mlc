@@ -169,4 +169,8 @@ test('escritores: Terreno, Hallazgos web e importación pasan por la guardia y n
   assert.match(h, /await subirBase64Importados\(nuevosJson\)/);
   // la portada solo acepta https
   assert.match(h, /const coverPhoto = \/\^https:\\\/\\\/\/i\.test\(rawCover\) \? rawCover : '';/);
+  // la migración solo usa el preset sin firma (sin API secret) y update() por registro
+  const mig = leer('js/hallazgos-fotos-migracion.js');
+  assert.doesNotMatch(mig, /api_secret|apiSecret|api_key|\bset\(/);
+  assert.match(mig, /update\(ref\(db, `\$\{NODO\}\/\$\{id\}`\), parche\)/);
 });
