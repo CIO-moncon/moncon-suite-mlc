@@ -17,6 +17,12 @@ import { debounce, escapeHtml as esc } from './utils.js?v=2026-12-22f';
 import { construirAlcanceParada, resumirEstadoParada, resumirDetenciones, normalizarHoraInicio } from './paradas-core.js?v=2027-01-01v4';
 import { generateCorporatePdf, subtituloPdf } from './pdf-diferido.js?v=2026-12-31v2';
 import { fechaCL, nombreArchivoPdf, referenciaPdf } from './formato-cl.js?v=2026-12-28c';
+import { leerMhDeUrl, coincideMh } from './enlaces-equipo-core.js?v=2027-01-01v1';
+import { montarFiltroMh, montarIrA } from './enlaces-equipo.js?v=2027-01-01v1';
+
+// ?mh=: alcance de parada y detenciones del equipo (desde el «¿Por qué este puntaje?»
+// del Centro 360° o el menú «Ir a…»); «Quitar filtro» vuelve a toda la planta.
+let filtroMh = (() => { try { return leerMhDeUrl(location.search); } catch { return ''; } })();
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_PARADAS = COL.paradasPlanta || 'moncon_paradas_v1';
@@ -66,7 +72,10 @@ async function renderConfiabilidad(lista, desde, hasta) {
 
 function renderDetenciones(hallazgos) {
   const desde90 = restarDias(hoyIso(), 90);
-  const r = resumirDetenciones(state.detenciones, { desde: desde90, hallazgos });
+  const detenciones = filtroMh
+    ? Object.fromEntries(Object.entries(state.detenciones || {}).filter(([, d]) => d && coincideMh(d.mh, filtroMh)))
+    : state.detenciones;
+  const r = resumirDetenciones(detenciones, { desde: desde90, hallazgos });
   renderConfiabilidad(r.lista, desde90, hoyIso()).catch((e) => console.warn('Confiabilidad:', e));
   const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
   setT('kpiDetImprevistas', r.total ? `${r.imprevistas} de ${r.total}` : '0');
@@ -178,7 +187,9 @@ function aplicarFiltros() {
   const prio = document.getElementById('paradaPrioFilter')?.value || 'TODAS';
   const cert = document.getElementById('paradaCertFilter')?.value || 'TODOS';
 
+  pintarFiltroEquipoParadas();
   state.filtered = state.items.filter((it) => {
+    if (filtroMh && !coincideMh(it.mh, filtroMh)) return false;
     if (ventana !== 'TODAS' && it.ventanaParada !== ventana) return false;
     if (area !== 'TODAS' && it.area !== area) return false;
     if (prio !== 'TODAS' && it.riesgo.codigo !== prio) return false;
@@ -191,6 +202,14 @@ function aplicarFiltros() {
   });
 
   render();
+}
+
+// Aviso «Filtrado por MHxxxx» y menú «Ir a…» sobre los indicadores.
+function pintarFiltroEquipoParadas() {
+  const main = document.getElementById('trMain');
+  const host = main ? main.firstElementChild : null;
+  const aviso = montarFiltroMh(host, filtroMh, () => { filtroMh = ''; recomputar(); }, { id: 'paradaFiltroMh', donde: 'antes', detalle: 'alcance y detenciones' });
+  montarIrA(aviso, filtroMh, { id: 'paradaIrA', donde: 'dentro', actual: 'paradas', clase: 'no-print' });
 }
 
 function render() {
