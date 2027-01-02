@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-01r164';
+const CACHE_VERSION = 'moncon-suite-v2027-01-01r165';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -37,7 +37,7 @@ const APP_SHELL_URLS = [
   './js/tremor/mapa-planta-ui.js?v=2026-12-27t1',
   './js/tremor/mediciones.js?v=2027-01-01v1',
   './js/tremor/paradas-ui.js?v=2026-12-31v1',
-  './js/tremor/portal.js?v=2027-01-01v8',
+  './js/tremor/portal.js?v=2027-01-01v9',
   './js/tremor/prueba-dynamox.js?v=2026-12-27t1',
   './js/tremor/react-kKU-ek19.js',
   './js/tremor/rolldown-runtime-Dl_DZoUm.js',
@@ -62,7 +62,7 @@ const APP_SHELL_URLS = [
   './js/biblioteca-simulador.js?v=2026-12-27tw4',
   './js/biblioteca-tecnica.js?v=2026-12-27tw4',
   './js/bitacora-sap-core.js?v=2027-01-01av2',
-  './js/centro-operaciones.js?v=2027-01-01v10',
+  './js/centro-operaciones.js?v=2027-01-01v11',
   './js/ciclos-guardado.js?v=2026-12-28c',
   './js/ciclos-import-core.js?v=2026-12-30v1',
   './js/ciclos-seguimientos-core.js?v=2027-01-01v1',
@@ -81,6 +81,7 @@ const APP_SHELL_URLS = [
   './js/dynamox.js?v=2027-01-01v1',
   './js/emergente-registro-core.js?v=2026-12-30v1',
   './js/emergente-registro.js?v=2027-01-01v3',
+  './js/enlaces-equipo-core.js?v=2027-01-01v1',
   './js/espectros-frecuencias.js?v=2026-12-18a',
   './js/espectros-ia.js?v=2026-12-31v2',
   './js/estadistica-robusta-core.js?v=2026-12-31m1',
@@ -99,7 +100,7 @@ const APP_SHELL_URLS = [
   './js/hallazgos-seguridad.js?v=2027-01-01v5',
   './js/hallazgos-terreno-bridge.js?v=2026-12-30v4',
   './js/hallazgos-vista.js?v=2027-01-01v1',
-  './js/hallazgos.js?v=2027-01-01v11',
+  './js/hallazgos.js?v=2027-01-01v12',
   './js/historial-contador-core.js?v=2026-12-26a',
   './js/historial-contador.js?v=2026-12-30v2',
   './js/import-actualizacion-core.js?v=2026-12-30v1',
@@ -111,7 +112,7 @@ const APP_SHELL_URLS = [
   './js/importar.js?v=2027-01-01v1',
   './js/informe-gestion-core.js?v=2026-12-26a',
   './js/informe-gestion.js?v=2026-12-31v2',
-  './js/informe-mensual.js?v=2027-01-01v4',
+  './js/informe-mensual.js?v=2027-01-01v5',
   './js/informes-om-core.js?v=2027-01-01v1',
   './js/informes-om.js?v=2027-01-01v2',
   './js/intervenciones-core.js?v=2026-12-30v3',
@@ -125,7 +126,7 @@ const APP_SHELL_URLS = [
   './js/mediciones-tag-graficos-core.js?v=2027-01-01v2',
   './js/mediciones-tag.js?v=2027-01-01v7',
   './js/moncon-cbm-kit.js',
-  './js/motores-centro-core.js?v=2027-01-01v7',
+  './js/motores-centro-core.js?v=2027-01-01v8',
   './js/orbitas-core.js?v=2026-12-26a',
   './js/orbitas.js?v=2026-12-31v2',
   './js/pancha-admin.js?v=2026-12-30v2',
@@ -135,7 +136,7 @@ const APP_SHELL_URLS = [
   './js/pdf-fotos.js?v=2026-12-30v1',
   './js/pdf-report.js?v=2026-12-31v2',
   './js/portal-clima-reloj.js?v=2026-12-30v1',
-  './js/portal-controlador.js?v=2027-01-01v6',
+  './js/portal-controlador.js?v=2027-01-01v7',
   './js/portal-heatmap-core.js?v=2027-01-01v1',
   './js/portal-heatmap.js?v=2027-01-01v1',
   './js/portal-moncon-pro.js?v=2027-01-01v1',
@@ -146,7 +147,7 @@ const APP_SHELL_URLS = [
   './js/rango-url.js?v=2026-12-20a',
   './js/rtdb-lectura.js?v=2026-12-30v2',
   './js/rul-robusto-core.js?v=2026-12-31m1',
-  './js/salud-activo-core.js?v=2027-01-01v3',
+  './js/salud-activo-core.js?v=2027-01-01v4',
   './js/sap-upsert-core.js?v=2026-12-26ay',
   './js/seguimientos-core.js?v=2027-01-01av1',
   './js/seguimientos-integracion-core.js?v=2027-01-01bv1',
@@ -201,16 +202,16 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-30v2',
   './js/auth.js?v=2026-12-30v1',
-  './js/ui.js?v=2027-01-01v9',
+  './js/ui.js?v=2027-01-01v10',
   './js/cache-local.js?v=2026-12-22j',
   // Terreno completo sin red: todo el grafo de terreno.html con su ?v= exacto
   // (tests/auditoria-general.test.mjs falla si falta uno).
-  './css/tailwind.min.css?v=2027-01-01v3',
+  './css/tailwind.min.css?v=2027-01-01v4',
   './js/audit.js?v=2026-12-06l',
   './js/terreno.js?v=2027-01-01v2',
   './js/utils.js?v=2026-12-22f',
   './js/paleta-comandos.js?v=2026-12-28c',
-  './js/pancha-widget.js?v=2027-01-01v8',
+  './js/pancha-widget.js?v=2027-01-01v9',
   './js/recorrido-novedades.js?v=2026-12-22f',
   './js/terreno-db.js?v=2026-12-30v1',
   './js/terreno-media.js?v=2026-12-30v2',
@@ -248,9 +249,9 @@ const APP_SHELL_URLS = [
   './js/pancha-acciones.js?v=2026-12-26a',
   './js/pancha-agente-chat.js?v=2026-12-26a',
   './js/pancha-rtdb-chat.js?v=2026-12-30v1',
-  './js/pancha-herramientas-chat.js?v=2027-01-01v8',
+  './js/pancha-herramientas-chat.js?v=2027-01-01v9',
   './js/biblioteca-rodamientos-datos.js?v=2026-12-20a',
-  './js/centro-360-core.js?v=2027-01-01v7',
+  './js/centro-360-core.js?v=2027-01-01v8',
   './js/kpis-compartidos-core.js?v=2027-01-01v2',
   './js/cruce-ciclos-sap.js?v=2027-01-01v3',
   './js/paradas-core.js?v=2027-01-01v4',
@@ -263,7 +264,7 @@ const APP_SHELL_URLS = [
   './js/buscador-equipos.js?v=2027-01-01v1',
   // Bajo demanda (velocidad 2): el portal importa el generador PPTX al pedirlo; se
   // precarga igual para que el PowerPoint funcione sin red.
-  './js/amenazas-pptx.js?v=2027-01-01v7',
+  './js/amenazas-pptx.js?v=2027-01-01v8',
   './js/indice-salud.js?v=2027-01-01v1',
   './js/equipos-maestro.js?v=2027-01-01v1',
   './js/vendor/minisearch.js?v=7.2.0'

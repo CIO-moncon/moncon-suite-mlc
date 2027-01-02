@@ -33,40 +33,28 @@ import { finSemanaPmsISO, hoySantiagoISO, calcularSemanaPms } from './semana-pms
 import { tipoOrdenSapCiclo } from './ciclos-indice.js?v=2027-01-01v2';
 import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 import { normalizarFrecuencia, CICLO_ESTANDAR_DIAS } from './hallazgos-seguimiento.js?v=2027-01-01v1';
+import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v1';
 
 export const VERSION_SALUD = 2;
 
 /** Aceite con muestra de más de estos días no cuenta como vigente para la confianza. */
 export const DIAS_ACEITE_VIGENTE = 90;
 
-/** Página de cada módulo (los enlaces llevan ?mh= y, si hay, el id o la OM). */
-export const PAGINA_MODULO = Object.freeze({
-  centro: './centro-operaciones.html',
-  ciclos: './ciclos.html',
-  hallazgos: './hallazgos.html',
-  seguimientos: './seguimientos.html',
-  tag: './mediciones-tag.html',
-  aceite: './analisis-aceite.html',
-  dynamox: './sensores-dynamox.html',
-  sap: './control-sap.html',
-  informes: './informes-om.html',
-  paradas: './paradas.html'
-});
+/** Página de cada módulo (los enlaces llevan ?mh= y, si hay, el id o la OM). Fuente: enlaces-equipo-core.js. */
+export const PAGINA_MODULO = Object.freeze(/** @type {Record<'centro'|'ciclos'|'hallazgos'|'seguimientos'|'tag'|'aceite'|'dynamox'|'sap'|'informes'|'paradas', string>} */ (Object.fromEntries(
+  ['centro', 'ciclos', 'hallazgos', 'seguimientos', 'tag', 'aceite', 'dynamox', 'sap', 'informes', 'paradas'].map((k) => [k, MODULOS_EQUIPO[k].pagina])
+)));
 
 /**
  * URL del módulo con el MH cargado: `./hallazgos.html?mh=MH2704&id=H1`.
+ * Desde la etapa 2 la arma urlModulo (enlaces-equipo-core.js), la única fuente
+ * de los enlaces por equipo.
  * @param {keyof typeof PAGINA_MODULO} modulo
  * @param {{mh?: string, id?: string, om?: string, hash?: string}} [p]
  * @returns {string}
  */
-export function enlaceModulo(modulo, { mh = '', id = '', om = '', hash = '' } = {}) {
-  const base = PAGINA_MODULO[modulo] || PAGINA_MODULO.centro;
-  const q = new URLSearchParams();
-  if (mh) q.set('mh', mh);
-  if (id) q.set('id', String(id));
-  if (om) q.set('om', String(om));
-  const s = q.toString();
-  return `${base}${s ? `?${s}` : ''}${hash ? `#${hash}` : ''}`;
+export function enlaceModulo(modulo, p = {}) {
+  return urlModulo(modulo, p);
 }
 
 const txt = (v) => String(v == null ? '' : v).trim();
