@@ -12,7 +12,9 @@
 // SAP (programada, ejecutada, vencida según su semana PMS), Informes OM,
 // detenciones de Paradas, RUL / zona D y anomalía Dynamox del análisis nocturno,
 // intervenciones (y los hitos locales del navegador, marcados «solo en este
-// equipo/navegador») y la última medición del ciclo.
+// equipo/navegador»), la última medición del ciclo y los cambios del índice de
+// salud guardado (etapa 4: cambio de banda o salto ≥ 10 puntos, desde
+// d.saludGuardada.historial, que la página ya leyó).
 //
 // Cada evento: { id, fecha ('aaaa-mm-dd' o '' = sin fecha), fuente, tipo,
 // titulo, detalle, nivel, enlace (urlModulo con ?mh=/?id=/?om=), local? }.
@@ -29,9 +31,11 @@ import { anomaliaDePrediccion } from './anomalia-dynamox.js?v=2026-12-27tw4';
 import { calcularSemanaPms, hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
 import { normalizarMh } from './equipos-maestro.js?v=2027-01-01v1';
 import { urlModulo } from './enlaces-equipo-core.js?v=2027-01-01v2';
+import { eventosCambioSalud } from './salud-guardada-core.js?v=2027-01-01v1';
 
 /** Fuentes en el orden de los filtros (y desempate dentro del mismo día). */
 export const FUENTES_LINEA = Object.freeze([
+  { clave: 'salud', etiqueta: 'Índice de salud' },
   { clave: 'detencion', etiqueta: 'Paradas' },
   { clave: 'intervencion', etiqueta: 'Intervenciones' },
   { clave: 'hallazgo', etiqueta: 'Hallazgos' },
@@ -260,6 +264,9 @@ export function construirLineaTiempoEquipo(data = {}, { hitos = [], ahora = Date
     if (!h || typeof h !== 'object') return;
     push('intervencion', fechaLinea(h.fecha), `Hito: ${corto(h.nota, 80) || 'sin nota'}${h.componente ? ` · ${txt(h.componente)}` : ''}`, TEXTO_LOCAL, 'SIN_DATO', url('centro', { hash: 'coTimelineSection' }), { local: true });
   });
+
+  // Índice de salud guardado (etapa 4): cambio de banda o salto ≥ 10 puntos.
+  eventosCambioSalud(d.saludGuardada && d.saludGuardada.historial, { mh }).forEach((e) => push('salud', e.fecha, e.titulo, e.detalle, e.nivel, e.enlace));
 
   // Ciclo de medición.
   const uc = d.cicloCfg && d.cicloCfg.ultimoCiclo;

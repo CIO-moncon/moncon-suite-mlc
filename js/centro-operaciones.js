@@ -6,7 +6,7 @@
 
 import { urlModulo, MODULOS_EQUIPO } from './enlaces-equipo-core.js?v=2027-01-01v2';
 import { montarIrA } from './enlaces-equipo.js?v=2027-01-01v2';
-import { db, ref, onValue, get, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
+import { db, ref, onValue, get, update, query, orderByChild, equalTo, limitToLast } from './firebase-config.js';
 import { leerConCache, consultaClavesMh, TTL_LECTURA, ESTADO_HALLAZGO_ACTIVO, fusionarHallazgos, escuchar, suscribirVentanaDelta } from './rtdb-lectura.js?v=2026-12-30v2';
 import { ultimosPorClave } from './ciclos-indice.js?v=2027-01-01v2';
 import { CONFIG_PLANTA, obtenerReglasArea } from './config-planta.js?v=2026-12-30v2';
@@ -21,8 +21,10 @@ import { generarBorradorSapOm, registrarFeedbackPancha } from './pancha-especial
 import { textoPorQueSalud, fechaClSalud } from './salud-activo-core.js?v=2027-01-01v5';
 import { leerInstantanea } from './cache-local.js?v=2026-12-22j';
 import { prepararEquipo, evaluarEquipoContraGrupo, puedeSerDelGrupo, lineaAvisoGrupo } from './grupo-mediana-core.js?v=2027-01-01v1';
-import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v1';
+import { construirLineaTiempoEquipo, filtrarLineaTiempo, contarPorFuente, FUENTES_LINEA, RANGOS_LINEA, TANDA_LINEA, fechaClLinea, TEXTO_LOCAL } from './linea-tiempo-core.js?v=2027-01-01v2';
 import { hoySantiagoISO } from './semana-pms.js?v=2026-12-26a';
+import { planGuardadoSalud, aplicarParcheSalud, serieSalud, textoTendenciaSalud, rutaSaludEquipo, ESPERA_GUARDADO_SALUD_MS, ETIQUETA_BANDA, ANCLA_TENDENCIA } from './salud-guardada-core.js?v=2027-01-01v1';
+import { ESCRIBIR_SALUD_GUARDADA } from './salud-guardada-config.js?v=2027-01-01v1';
 import { renderChipSemaforo, normalizarSeveridadHallazgo, limitesVibracionEquipo, evaluarVibracionConLimites, esHallazgoAbierto } from './umbrales-norma.js?v=2026-12-26r31';
 import { dictaminarEquipo, textoJefatura, calcularRul, rangoRulDePrediccion, textoRangoRul, textoRangoRulCorto, rulQueManda } from './decision-rul.js?v=2027-01-01v3';
 import { anomaliaDePrediccion, textoAnomalia } from './anomalia-dynamox.js?v=2026-12-27tw4';
@@ -986,6 +988,7 @@ function evaluateAndRender360(data) {
   // índice). Informativo: no cambia estados, alarmas, A1/A2, ISO ni el ciclo.
   data.salud = saludActivoDe360(aplicarCortesIntervencionDatos360(baseConRaw), { ahora: Date.now(), grupo: data.grupoAviso || null });
   renderSaludPorQue(data.salud);
+  programarGuardadoSalud();
 
   const hasVib = Boolean(lastVib);
   const hasOil = oilComps.some((c) => c && Array.isArray(c.samples) && c.samples.length > 0);
@@ -2093,6 +2096,107 @@ function renderSaludPorQue(salud) {
   box.setAttribute('aria-label', `Índice de salud ${salud.score} de 100, ${bandaTxt}. ${textoPorQueSalud(salud)}`);
 }
 
+// ============================================================================
+// Índice de salud guardado (etapa 4): tendencia 30/90 d y guardado del día
+// ----------------------------------------------------------------------------
+// Lee equipos_resumen_v1/{MH}/salud junto con el resto del equipo. Escribe solo si
+// ESCRIBIR_SALUD_GUARDADA (salud-guardada-config.js) es true: update() del nodo
+// «salud» (nunca set del resumen), 4 s después del último cálculo, sin repetir si
+// el día ya guardó lo mismo. Si la base lo rechaza (rol sin permiso), no reintenta.
+// ============================================================================
+const NODE_RESUMEN_SALUD = COL.equiposResumen || 'equipos_resumen_v1';
+let saludTendenciaDias = 30;
+let saludTendenciaChart = null;
+let saludGuardadoTimer = null;
+let saludGuardadoDenegado = false;
+
+function programarGuardadoSalud() {
+  if (!ESCRIBIR_SALUD_GUARDADA || saludGuardadoDenegado || !currentData) return;
+  const mh = currentData.mh;
+  clearTimeout(saludGuardadoTimer);
+  saludGuardadoTimer = setTimeout(() => { guardarSaludDelDia(mh); }, ESPERA_GUARDADO_SALUD_MS);
+}
+
+async function guardarSaludDelDia(mh) {
+  const d = currentData;
+  // Sin la lectura previa no se recorta bien el historial: no se escribe.
+  if (!d || d.mh !== mh || !d.salud || d.saludGuardadaLeida !== true) return;
+  const plan = planGuardadoSalud(mh, d.salud, d.saludGuardada, { ahora: Date.now(), habilitado: ESCRIBIR_SALUD_GUARDADA, base: NODE_RESUMEN_SALUD });
+  if (!plan) return;
+  try {
+    await update(ref(db, plan.ruta), plan.parche);
+    if (currentData !== d) return;
+    d.saludGuardada = aplicarParcheSalud(d.saludGuardada, plan.parche);
+    renderTendenciaSalud();
+    reconstruirTimeline(false);
+  } catch (e) {
+    saludGuardadoDenegado = true;
+    console.warn('No se guardó el índice de salud del día:', e && e.message ? e.message : e);
+  }
+}
+
+function cajaTendenciaSalud() {
+  let box = $(ANCLA_TENDENCIA);
+  if (box) return box;
+  const ancla = $('coSaludPorQue');
+  if (!ancla) return null;
+  box = document.createElement('div');
+  box.id = ANCLA_TENDENCIA;
+  box.className = 'rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 p-3 space-y-2 text-xs text-gray-700 dark:text-gray-300';
+  box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300">Tendencia del índice de salud</h3>
+      <div class="flex gap-1" role="group" aria-label="Rango de la tendencia">${[30, 90].map((n) => `<button type="button" data-salud-dias="${n}" class="${CHIP_TL}">${n} días</button>`).join('')}</div>
+    </div>
+    <p id="coSaludTendenciaTexto" class="text-xs text-gray-700 dark:text-gray-300" aria-live="polite">Sin historial aún</p>
+    <div id="coSaludTendenciaLienzo" class="hidden h-28 w-full"><canvas id="coSaludTendenciaChart" role="img" aria-label="Tendencia del índice de salud"></canvas></div>`;
+  ancla.insertAdjacentElement('afterend', box);
+  box.addEventListener('click', (ev) => {
+    const b = ev.target instanceof Element ? ev.target.closest('[data-salud-dias]') : null;
+    if (!b) return;
+    saludTendenciaDias = Number(b.getAttribute('data-salud-dias')) || 30;
+    renderTendenciaSalud();
+  });
+  return box;
+}
+
+function renderTendenciaSalud() {
+  const box = cajaTendenciaSalud();
+  if (!box || !currentData) return;
+  box.querySelectorAll('[data-salud-dias]').forEach((b) => {
+    const on = Number(b.getAttribute('data-salud-dias')) === saludTendenciaDias;
+    b.setAttribute('aria-pressed', String(on));
+    b.className = `${CHIP_TL} ${on ? CHIP_TL_ON : CHIP_TL_OFF}`;
+  });
+  const serie = serieSalud(currentData.saludGuardada && currentData.saludGuardada.historial, { dias: saludTendenciaDias, hoy: hoySantiagoISO() });
+  box.dataset.puntos = String(serie.length);
+  $('coSaludTendenciaTexto').textContent = serie.length ? `Últimos ${saludTendenciaDias} días · ${textoTendenciaSalud(serie)}` : 'Sin historial aún';
+  const lienzo = $('coSaludTendenciaLienzo');
+  const canvas = $('coSaludTendenciaChart');
+  if (saludTendenciaChart) { saludTendenciaChart.destroy(); saludTendenciaChart = null; }
+  lienzo.classList.toggle('hidden', !serie.length);
+  if (!serie.length || !canvas || !chartDisponible('centro-salud-tendencia', () => renderTendenciaSalud())) return;
+  canvas.setAttribute('aria-label', `Tendencia del índice de salud, últimos ${saludTendenciaDias} días: ${textoTendenciaSalud(serie)}`);
+  const ct = getChartTheme();
+  saludTendenciaChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: serie.map((p) => fechaClLinea(p.fecha).slice(0, 5)),
+      datasets: [{ label: 'Índice de salud', data: serie.map((p) => p.indice), borderColor: ct.series[0], backgroundColor: ct.series[0], borderWidth: 2, pointRadius: serie.length > 45 ? 0 : 2.5, tension: 0, spanGaps: true }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      devicePixelRatio: ct.dpr,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.parsed.y} · ${ETIQUETA_BANDA[serie[c.dataIndex].banda] || ''}` } } },
+      scales: {
+        x: { ticks: { color: ct.text, font: { size: 10 }, maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } },
+        y: { min: 0, max: 100, ticks: { color: ct.text, font: { size: 10 }, stepSize: 25 }, grid: { color: ct.grid } }
+      }
+    }
+  });
+}
+
 // «Fuera de su grupo» (informativo, 0 puntos) solo desde la copia local que ya dejó
 // Mediciones TAG (misma clave): aquí no se descarga el nodo completo.
 async function avisoGrupoDesdeCopia(mh, vibRaw) {
@@ -2184,7 +2288,7 @@ async function loadEquipo360(mhRaw) {
         }
       });
 
-  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw, intervRaw, seguimientosRaw, informesRaw] = await Promise.all([
+  const [cicloCfg, vibRaw, dynRaw, oilRaw, oilV2Raw, rulRaw, sapV2Raw, sensoresRaw, predRaw, intervRaw, seguimientosRaw, informesRaw, saludLeida] = await Promise.all([
     safeGet(`${COL.ciclosConfig || 'moncon_ciclos_config_v3'}/${mh}`),
     safeGet(`${COL.medicionesTag || 'moncon_mediciones_tag_v1'}/${mh}`),
     Promise.all(dynQueries).then((parts) => Object.assign({}, ...parts)),
@@ -2200,7 +2304,9 @@ async function loadEquipo360(mhRaw) {
     // Índice de salud v2: seguimientos del módulo del MH e Informes OM del MH (solo lectura,
     // ruta directa y consulta por «mh»; undefined si la lectura falla = «no consultados»).
     get(ref(db, `${COL.fichasEquipo || 'moncon_fichas_equipo_v1'}/seguimientos/${mh}`)).then((s) => s.val() || {}).catch(() => undefined),
-    get(query(ref(db, COL.historialInformes || 'historial_informes'), orderByChild('mh'), equalTo(mh))).then((s) => s.val() || {}).catch(() => undefined)
+    get(query(ref(db, COL.historialInformes || 'historial_informes'), orderByChild('mh'), equalTo(mh))).then((s) => s.val() || {}).catch(() => undefined),
+    // Etapa 4: índice guardado del equipo (solo su nodo «salud»; ok=false si la lectura falla).
+    get(ref(db, rutaSaludEquipo(mh, NODE_RESUMEN_SALUD) || `${NODE_RESUMEN_SALUD}/${mh}/salud`)).then((s) => ({ ok: true, valor: s.val() || null })).catch(() => ({ ok: false, valor: null }))
   ]);
   if (sensoresRaw && !sensoresDynamoxRaw) sensoresDynamoxRaw = sensoresRaw;
 
@@ -2211,6 +2317,8 @@ async function loadEquipo360(mhRaw) {
     seguimientosRaw, informesRaw
   });
   currentData._prediccionRaw = currentData.prediccion;
+  currentData.saludGuardada = saludLeida.valor;
+  currentData.saludGuardadaLeida = saludLeida.ok;
   const { vibRecords, oilComponents } = currentData;
   // «Fuera de su grupo» entra como aviso sin puntos cuando hay copia local de Mediciones TAG.
   avisoGrupoDesdeCopia(mh, vibRaw).then((g) => {
@@ -2219,10 +2327,12 @@ async function loadEquipo360(mhRaw) {
     const base = { ...currentData, prediccion: currentData._prediccionRaw !== undefined ? currentData._prediccionRaw : currentData.prediccion };
     currentData.salud = saludActivoDe360(aplicarCortesIntervencionDatos360(base), { ahora: Date.now(), grupo: g });
     renderSaludPorQue(currentData.salud);
+    programarGuardadoSalud();
   });
 
   availableSeries = buildCrossSeries(vibRecords, oilComponents);
   evaluateAndRender360(currentData);
+  renderTendenciaSalud();
   populateCrossSelectors();
   renderCrossChart();
   try { renderTriaxial(); } catch (e) { console.warn('Triaxial:', e); }

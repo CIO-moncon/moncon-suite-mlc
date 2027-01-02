@@ -125,7 +125,7 @@ test('filtros por fuente y rango; contar por fuente; tanda de 40', () => {
   assert.ok(r30.length && r30.every((e) => e.fecha >= '2026-12-11'), 'con rango los sin fecha quedan fuera');
   assert.ok(filtrarLineaTiempo(ev, { hoy: '2027-01-10' }).some((e) => !e.fecha), 'con «Todo» sí aparecen');
   assert.equal(TANDA_LINEA, 40);
-  assert.equal(FUENTES_LINEA.length, 12);
+  assert.equal(FUENTES_LINEA.length, 13);
 });
 
 test('vacío y tolerante: sin datos → []; sin MH no revienta', () => {
