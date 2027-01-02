@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'moncon-suite-v2027-01-02r187';
+const CACHE_VERSION = 'moncon-suite-v2027-01-02r188';
 // Caché aparte para librerías externas con versión fija en la URL (Firebase 10.12.0,
 // Font Awesome 6.5.1, Chart.js, Leaflet): no cambian, así que no se borran en cada
 // publicación, pero la caché lleva versión propia: al subir CDN_VERSION, 'activate'
@@ -92,7 +92,7 @@ const APP_SHELL_URLS = [
   './js/forma-onda-almacen.js?v=2026-12-26a',
   './js/forma-onda-diagnostico.js?v=2026-12-28c',
   './js/forma-onda-lectores.js?v=2026-12-26a',
-  './js/forma-onda-ui.js?v=2026-12-30v1',
+  './js/forma-onda-ui.js?v=2027-01-02v1',
   './js/grupo-mediana-core.js?v=2027-01-01v1',
   './js/grupo-mediana-ui.js?v=2027-01-02v1',
   './js/hallazgos-fotos-migracion.js?v=2027-01-02v2',

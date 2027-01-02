@@ -14,6 +14,7 @@ import { leerArchivoFormaOnda } from './forma-onda-lectores.js?v=2026-12-26a';
 import { analizarFormaOnda, generarSenalSintetica, TIPOS_SINTETICOS, reducirMinMax } from './workers/forma-onda-core.js?v=2026-12-28c';
 import { guardarSenal, listarSenales, leerSenal, borrarSenal } from './forma-onda-almacen.js?v=2026-12-26a';
 import { diagnosticoFormaOnda, crearHerramientaFormaOnda } from './forma-onda-diagnostico.js?v=2026-12-28c';
+import { dprTope } from './movimiento-core.js?v=2027-01-02v1';
 
 const RUTA_WORKER = './js/workers/forma-onda.worker.js?v=2026-12-30v1';
 const $ = (id) => document.getElementById(id);
@@ -115,11 +116,12 @@ async function diagnosticar() {
 // ---------------------------------------------------------------- dibujo
 // tam: tamaño CSS leído antes (dibujo progresivo); sin él se lee del lienzo.
 // Resolución = la de la pantalla: en 2x/3x igual que antes; en 1x ya no se
-// rasteriza al doble para después achicar.
+// rasteriza al doble para después achicar. Tope 2 en lienzos grandes (dprTope,
+// js/movimiento-core.js): en 3x el lienzo baja de 9× a 4× píxeles.
 function lienzo(canvas, tam) {
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
   const w = (tam ? tam.w : canvas.clientWidth) || 600;
   const h = (tam ? tam.h : canvas.clientHeight) || 180;
+  const dpr = dprTope(Math.max(1, window.devicePixelRatio || 1), w, h);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
